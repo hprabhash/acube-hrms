@@ -13,6 +13,10 @@ test("team attendance", async ({ page }, info) => {
   await expect(table).toBeVisible({ timeout: 15_000 });
   await expect(table.getByRole("row", { name: /Meenakshi/ })).toContainText("2 for HR");
   await expect(table.getByRole("row", { name: /Meena Krishnan/ })).toContainText("None");
+  // Z-32g2 (D-22b (5)): the team's overtime to approve.
+  const overtime = page.getByRole("main").getByRole("list", { name: /^Overtime, / });
+  await expect(overtime.getByRole("listitem", { name: /Meenakshi/ })).toContainText("3 h approved");
+  await expect(overtime.getByRole("listitem", { name: "Ravi Shankar" })).toContainText("not eligible for overtime pay");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-team-attendance.png`, fullPage: true });
 });

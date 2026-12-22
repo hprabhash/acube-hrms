@@ -4,7 +4,7 @@
 // for everyone; paid only for people HR marks eligible, with consent and the manager's approval.
 import { Fragment, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { ApiClient } from "@acube/api-client";
+import type { ApiClient, Schemas } from "@acube/api-client";
 import { EmptyState, ErrorState, LoadingRows, buttonClass, cardClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
@@ -12,6 +12,13 @@ import { cn } from "@/lib/utils";
 import { Avatar, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { monthName, overtimeMonth, shiftMonth, shortDay } from "./attendance-client";
 import { hm } from "./flags-logic";
+
+// Z-32g2 (D-22b (5)): whether the person's overtime is paid, and the manager's approval.
+function pay(r: Schemas["OvertimeRow"]): string {
+  if (!r.eligible) return "Not eligible for overtime pay";
+  if (!r.approval) return `${hm(r.payableMinutes)} payable, not approved yet`;
+  return `Approved ${hm(r.approval.minutes)} of ${hm(r.payableMinutes)} payable, by ${r.approval.approvedBy}`;
+}
 
 const COLUMNS = ["Worked", "Beyond the daily caps", "Beyond the week", "Overtime"] as const;
 
@@ -68,7 +75,7 @@ export function OvertimeReport({ api, today }: { api: ApiClient; today: string }
                         <Avatar name={r.employee.displayName} />
                         <div className="grid min-w-0">
                           <span className="truncate font-medium text-ac-fg">{r.employee.displayName}</span>
-                          <span className="text-[12px] text-ac-muted">{r.employee.employeeCode}</span>
+                          <span className="text-[12px] text-ac-muted">{`${r.employee.employeeCode} · ${pay(r)}`}</span>
                         </div>
                       </div>
                     </td>

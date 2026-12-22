@@ -749,6 +749,48 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/attendance/team/overtime": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My direct reports' overtime for a month
+         * @description Z-32g2 (owner decision D-22b (5)): the caller's current direct reports with overtime counted in the month, as the HR report counts it, with what is payable (weeks starting while they were eligible) and the caller's approval. Direct reports only.
+         */
+        readonly get: operations["listTeamOvertime"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/attendance/team/overtime/{employeeId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Approve a direct report's overtime for a month
+         * @description Z-32g2 (D-22b (5)): the direct manager approves up to the payable minutes (422 over_payable; 409 not_eligible when nothing is payable); 0 withdraws the approval. Changed or withdrawn until the month's payroll is approved (409 period_closed). Nobody approves their own (403); someone not the caller's direct report is 404. Payroll pays only approved minutes.
+         */
+        readonly put: operations["approveOvertime"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/audit-events": {
         readonly parameters: {
             readonly query?: never;
@@ -1865,6 +1907,32 @@ export type paths = {
          * @description give records the employee's written consent from a date (409 already_given when one is in force); revoke ends it on a date (409 not_given when none is). Revoking ends eligibility: the employee's assignments in progress on a shift crossing the state's night window end on that date, and one that would start on or after it refuses the revoke (409 night_assignment_scheduled), as an assignment cannot be withdrawn. A new night assignment then needs a new consent.
          */
         readonly post: operations["recordNightConsent"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/overtime-eligibility": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An employee's overtime eligibility
+         * @description Z-32g2 (owner decision D-22b (5)): whether HR has marked the employee overtime-eligible, with their written consent, and the history. No one is eligible until HR marks them.
+         */
+        readonly get: operations["getOvertimeEligibility"];
+        readonly put?: never;
+        /**
+         * Mark an employee overtime-eligible, or end it
+         * @description Z-32g2 (D-22b (5)): mark records eligibility from a date with the date the employee's written consent was given, on or before it (409 already_eligible when one is in force; 422 when the consent is later). end ends it on a date, with a reason, when consent is withdrawn or HR ends it (409 not_eligible when none is in force). Overtime is paid only for weeks starting while eligible, and only as the manager approves. Nobody marks themselves (403).
+         */
+        readonly post: operations["recordOvertimeEligibility"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -13814,6 +13882,51 @@ export type components = {
             readonly trustedDeviceDays?: number;
         };
         readonly OrgCode: string;
+        readonly OvertimeApproval: {
+            /** Format: date-time */
+            readonly approvedAt: string;
+            readonly approvedBy: string;
+            readonly minutes: number;
+        };
+        readonly OvertimeApprovalPut: {
+            /** @description The minutes approved, at most the payable minutes; 0 withdraws the approval. */
+            readonly minutes: number;
+        };
+        readonly OvertimeEligibility: {
+            readonly history: readonly components["schemas"]["OvertimeEligibilityRecord"][];
+            /** @description HR has marked the employee eligible, with consent, and not ended it. */
+            readonly inForce: boolean;
+        };
+        readonly OvertimeEligibilityCreate: {
+            /** @enum {string} */
+            readonly action: "mark" | "end";
+            /**
+             * Format: date
+             * @description Required with mark; on or before date.
+             */
+            readonly consentOn?: string;
+            /**
+             * Format: date
+             * @description The first eligible day (mark) or the last (end).
+             */
+            readonly date: string;
+            /** @description Required with end. */
+            readonly reason?: string;
+        };
+        readonly OvertimeEligibilityRecord: {
+            /**
+             * Format: date
+             * @description The date the employee's written consent was given.
+             */
+            readonly consentOn: string;
+            /** Format: date */
+            readonly eligibleFrom: string;
+            /** Format: date */
+            readonly endedOn: string | null;
+            readonly endReason: string | null;
+            /** Format: uuid */
+            readonly id: string;
+        };
         readonly OvertimeMonth: {
             readonly data: readonly components["schemas"]["OvertimeRow"][];
             readonly month: string;
@@ -13821,9 +13934,15 @@ export type components = {
             readonly weeklyLimitMinutes: number;
         };
         readonly OvertimeRow: {
+            /** @description The direct manager's approval for the month, or null. Payroll pays only approved minutes. */
+            readonly approval: components["schemas"]["OvertimeApproval"] | null;
+            /** @description Z-32g2 (D-22b (5)) marked overtime-eligible, with consent, for at least one week counted. */
+            readonly eligible: boolean;
             readonly employee: components["schemas"]["PersonRef"];
             /** @description The month's overtime, the sum of its weeks' rounded minutes. */
             readonly minutes: number;
+            /** @description The counted minutes of the weeks starting while eligible; the most the manager can approve. */
+            readonly payableMinutes: number;
             readonly weeks: readonly components["schemas"]["OvertimeWeek"][];
         };
         readonly OvertimeWeek: {
@@ -20299,6 +20418,9 @@ export interface operations {
                      *             "displayName": "Asha A"
                      *           },
                      *           "minutes": 180,
+                     *           "eligible": false,
+                     *           "payableMinutes": 0,
+                     *           "approval": null,
                      *           "weeks": [
                      *             {
                      *               "weekStart": "2026-11-02",
@@ -20368,6 +20490,130 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listTeamOvertime: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The month, `YYYY-MM`. Default the current month in the company's time zone. */
+                readonly month?: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The team's overtime. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "month": "2026-11",
+                     *       "weeklyLimitMinutes": 2880,
+                     *       "data": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "minutes": 180,
+                     *           "eligible": true,
+                     *           "payableMinutes": 180,
+                     *           "approval": null,
+                     *           "weeks": [
+                     *             {
+                     *               "weekStart": "2026-11-02",
+                     *               "workedMinutes": 2940,
+                     *               "dailyExcessMinutes": 180,
+                     *               "weeklyExcessMinutes": 60,
+                     *               "minutes": 180
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OvertimeMonth"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly approveOvertime: {
+        readonly parameters: {
+            readonly query: {
+                readonly month: string;
+            };
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "minutes": 180
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["OvertimeApprovalPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The report's month afterwards. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "minutes": 180,
+                     *       "eligible": true,
+                     *       "payableMinutes": 180,
+                     *       "approval": {
+                     *         "minutes": 180,
+                     *         "approvedBy": "Meena M",
+                     *         "approvedAt": "2026-12-01T05:00:00Z"
+                     *       },
+                     *       "weeks": [
+                     *         {
+                     *           "weekStart": "2026-11-02",
+                     *           "workedMinutes": 2940,
+                     *           "dailyExcessMinutes": 180,
+                     *           "weeklyExcessMinutes": 60,
+                     *           "minutes": 180
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OvertimeRow"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
@@ -24068,6 +24314,103 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["NightConsent"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getOvertimeEligibility: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The eligibility. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "inForce": true,
+                     *       "history": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e931",
+                     *           "eligibleFrom": "2026-12-01",
+                     *           "consentOn": "2026-11-28",
+                     *           "endedOn": null,
+                     *           "endReason": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OvertimeEligibility"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly recordOvertimeEligibility: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "action": "mark",
+                 *       "date": "2026-12-01",
+                 *       "consentOn": "2026-11-28"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["OvertimeEligibilityCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description The eligibility afterwards. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "inForce": true,
+                     *       "history": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e931",
+                     *           "eligibleFrom": "2026-12-01",
+                     *           "consentOn": "2026-11-28",
+                     *           "endedOn": null,
+                     *           "endReason": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OvertimeEligibility"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];

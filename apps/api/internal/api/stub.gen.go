@@ -180,6 +180,14 @@ func (Unserved) ListTeamAttendance(context.Context, ListTeamAttendanceRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListTeamOvertime(context.Context, ListTeamOvertimeRequestObject) (ListTeamOvertimeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ApproveOvertime(context.Context, ApproveOvertimeRequestObject) (ApproveOvertimeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAuditEvents(context.Context, ListAuditEventsRequestObject) (ListAuditEventsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -437,6 +445,14 @@ func (Unserved) GetNightConsent(context.Context, GetNightConsentRequestObject) (
 }
 
 func (Unserved) RecordNightConsent(context.Context, RecordNightConsentRequestObject) (RecordNightConsentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetOvertimeEligibility(context.Context, GetOvertimeEligibilityRequestObject) (GetOvertimeEligibilityResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RecordOvertimeEligibility(context.Context, RecordOvertimeEligibilityRequestObject) (RecordOvertimeEligibilityResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

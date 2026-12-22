@@ -281,8 +281,105 @@ attendance-overtime:
               data:
                 - employee: { id: "00000000-0000-7000-8000-0000000000a5", employeeCode: "ATS-000001", displayName: "Asha A" }
                   minutes: 180
+                  eligible: false
+                  payableMinutes: 0
+                  approval: null
                   weeks:
                     - { weekStart: "2026-11-02", workedMinutes: 2940, dailyExcessMinutes: 180, weeklyExcessMinutes: 60, minutes: 180 }
+      "422": *r422
+attendance-team-overtime:
+  get:
+    operationId: listTeamOvertime
+    tags: [Attendance]
+    summary: My direct reports' overtime for a month
+    description: >-
+      Z-32g2 (owner decision D-22b (5)): the caller's current direct reports with overtime counted
+      in the month, as the HR report counts it, with what is payable (weeks starting while they
+      were eligible) and the caller's approval. Direct reports only.
+    x-acube-authorization:
+      permission: self
+      scopes: [team]
+      resourceCheck: The caller's own current direct reports (app.bound_user_reports); no grant needed.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - *month
+    responses:
+      <<: *guarded
+      "200":
+        description: The team's overtime.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/attendance.yaml#/OvertimeMonth"
+            example:
+              month: "2026-11"
+              weeklyLimitMinutes: 2880
+              data:
+                - employee: { id: "00000000-0000-7000-8000-0000000000a5", employeeCode: "ATS-000001", displayName: "Asha A" }
+                  minutes: 180
+                  eligible: true
+                  payableMinutes: 180
+                  approval: null
+                  weeks:
+                    - { weekStart: "2026-11-02", workedMinutes: 2940, dailyExcessMinutes: 180, weeklyExcessMinutes: 60, minutes: 180 }
+      "422": *r422
+attendance-team-overtime-approval:
+  parameters:
+    - *employeeIdParam
+  put:
+    operationId: approveOvertime
+    tags: [Attendance]
+    summary: Approve a direct report's overtime for a month
+    description: >-
+      Z-32g2 (D-22b (5)): the direct manager approves up to the payable minutes (422 over_payable;
+      409 not_eligible when nothing is payable); 0 withdraws the approval. Changed or withdrawn
+      until the month's payroll is approved (409 period_closed). Nobody approves their own (403);
+      someone not the caller's direct report is 404. Payroll pays only approved minutes.
+    security: *unsafe
+    x-acube-authorization:
+      permission: self
+      scopes: [team]
+      resourceCheck: The caller's own current direct report (app.bound_user_manages_employee); otherwise 404.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: attendance.overtime_approved / attendance.overtime_approval_withdrawn
+    parameters:
+      - name: month
+        in: query
+        required: true
+        schema:
+          type: string
+          pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/attendance.yaml#/OvertimeApprovalPut"
+          example:
+            minutes: 180
+    responses:
+      <<: *guarded
+      "200":
+        description: The report's month afterwards.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/attendance.yaml#/OvertimeRow"
+            example:
+              employee: { id: "00000000-0000-7000-8000-0000000000a5", employeeCode: "ATS-000001", displayName: "Asha A" }
+              minutes: 180
+              eligible: true
+              payableMinutes: 180
+              approval: { minutes: 180, approvedBy: "Meena M", approvedAt: "2026-12-01T05:00:00Z" }
+              weeks:
+                - { weekStart: "2026-11-02", workedMinutes: 2940, dailyExcessMinutes: 180, weeklyExcessMinutes: 60, minutes: 180 }
+      "404": *r404
+      "409": *r409
       "422": *r422
 attendance-team:
   get:

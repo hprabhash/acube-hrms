@@ -325,11 +325,22 @@ const assignments = {
 
 function employeeServer(opts: { onWrite?: (c: Call) => Reply | undefined } = {}) {
   let consent = { inForce: false, history: [] as { id: string; givenOn: string; revokedOn: string | null }[] };
+  type Mark = { id: string; eligibleFrom: string; consentOn: string; endedOn: string | null; endReason: string | null };
+  let eligibility = { inForce: false, history: [] as Mark[] };
   return routedApi((c) => {
     const special = opts.onWrite?.(c);
     if (special) return special;
     if (c.method === "GET" && c.url === "/employees/e1/shift-assignments") return [200, assignments];
     if (c.method === "GET" && c.url === "/employees/e1/night-consent") return [200, consent];
+    if (c.method === "GET" && c.url === "/employees/e1/overtime-eligibility") return [200, eligibility];
+    if (c.method === "POST" && c.url === "/employees/e1/overtime-eligibility") {
+      const b = c.body as { action: string; date: string; consentOn?: string; reason?: string };
+      eligibility =
+        b.action === "mark"
+          ? { inForce: true, history: [{ id: "o1", eligibleFrom: b.date, consentOn: b.consentOn ?? "", endedOn: null, endReason: null }] }
+          : { inForce: false, history: eligibility.history.map((h) => ({ ...h, endedOn: b.date, endReason: b.reason ?? null })) };
+      return [200, eligibility];
+    }
     if (c.method === "GET" && c.url === "/shifts") return [200, { data: [general, us], rules }];
     if (c.method === "POST" && c.url === "/employees/e1/night-consent") {
       consent = { inForce: true, history: [{ id: "c1", givenOn: (c.body as { date: string }).date, revokedOn: null }] };
@@ -371,6 +382,41 @@ describe("EmployeeShift", () => {
     const c = await screen.findByRole("dialog", { name: "Record night-work consent" });
     await user.click(within(c).getByRole("button", { name: "Record consent" }));
     expect(await screen.findByText(/Night-work consent: in force since 16 Dec 2026/)).toBeTruthy();
+  });
+});
+
+describe("EmployeeShift overtime eligibility (Z-32g2)", () => {
+  it("marks someone overtime-eligible with their written consent, and ends it", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = employeeServer();
+    render(<EmployeeShift api={api} employeeId="e1" today="2026-12-16" canManage />);
+    const card = await screen.findByRole("region", { name: "Shift" });
+    expect(await within(card).findByText("Overtime pay: not eligible")).toBeTruthy();
+    await user.click(within(card).getByRole("button", { name: "Mark overtime-eligible" }));
+    const dialog = await screen.findByRole("dialog", { name: "Mark overtime-eligible" });
+    expect(within(dialog).getByText(/Overtime is paid only with the employee's written consent and the manager's approval/)).toBeTruthy();
+    await user.clear(within(dialog).getByLabelText("Written consent given on"));
+    await user.type(within(dialog).getByLabelText("Written consent given on"), "2026-12-14");
+    await user.click(within(dialog).getByRole("button", { name: "Mark eligible" }));
+    expect(await within(card).findByText("Overtime pay: eligible since 16 Dec 2026, consent given 14 Dec 2026")).toBeTruthy();
+    expect(calls.find((c) => c.method === "POST" && c.url === "/employees/e1/overtime-eligibility")?.body).toEqual({
+      action: "mark",
+      date: "2026-12-16",
+      consentOn: "2026-12-14",
+    });
+    await user.click(within(card).getByRole("button", { name: "End overtime eligibility" }));
+    const end = await screen.findByRole("dialog", { name: "End overtime eligibility" });
+    await user.type(within(end).getByLabelText("Reason"), "Consent withdrawn");
+    await user.click(within(end).getByRole("button", { name: "End eligibility" }));
+    expect(await within(card).findByText("Overtime pay: ended on 16 Dec 2026")).toBeTruthy();
+  });
+
+  it("shows the eligibility read-only without attendance.manage", async () => {
+    const { api } = employeeServer();
+    render(<EmployeeShift api={api} employeeId="e1" today="2026-12-16" canManage={false} />);
+    const card = await screen.findByRole("region", { name: "Shift" });
+    expect(await within(card).findByText("Overtime pay: not eligible")).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: "Mark overtime-eligible" })).toBeNull();
   });
 });
 

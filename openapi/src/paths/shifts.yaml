@@ -452,6 +452,83 @@ attendance-night-safeguards:
             example: *settings
       "422": *r422
 
+employee-overtime-eligibility:
+  parameters:
+    - *employeeId
+  get:
+    operationId: getOvertimeEligibility
+    tags: [Attendance]
+    summary: An employee's overtime eligibility
+    description: >-
+      Z-32g2 (owner decision D-22b (5)): whether HR has marked the employee overtime-eligible, with
+      their written consent, and the history. No one is eligible until HR marks them.
+    x-acube-authorization: *readEmployee
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The eligibility.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/shifts.yaml#/OvertimeEligibility"
+            example:
+              inForce: true
+              history:
+                - id: 00000000-0000-7000-8000-00000000e931
+                  eligibleFrom: "2026-12-01"
+                  consentOn: "2026-11-28"
+                  endedOn: null
+                  endReason: null
+      "404": *r404
+  post:
+    operationId: recordOvertimeEligibility
+    tags: [Attendance]
+    summary: Mark an employee overtime-eligible, or end it
+    description: >-
+      Z-32g2 (D-22b (5)): mark records eligibility from a date with the date the employee's written
+      consent was given, on or before it (409 already_eligible when one is in force; 422 when the
+      consent is later). end ends it on a date, with a reason, when consent is withdrawn or HR ends
+      it (409 not_eligible when none is in force). Overtime is paid only for weeks starting while
+      eligible, and only as the manager approves. Nobody marks themselves (403).
+    security: *unsafe
+    x-acube-authorization: *manageEmployee
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: attendance.overtime_eligibility_set / attendance.overtime_eligibility_ended
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/shifts.yaml#/OvertimeEligibilityCreate"
+          example:
+            action: mark
+            date: "2026-12-01"
+            consentOn: "2026-11-28"
+    responses:
+      <<: *guarded
+      "200":
+        description: The eligibility afterwards.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/shifts.yaml#/OvertimeEligibility"
+            example:
+              inForce: true
+              history:
+                - id: 00000000-0000-7000-8000-00000000e931
+                  eligibleFrom: "2026-12-01"
+                  consentOn: "2026-11-28"
+                  endedOn: null
+                  endReason: null
+      "404": *r404
+      "409": *r409
+      "422": *r422
 employee-night-consent:
   parameters:
     - *employeeId

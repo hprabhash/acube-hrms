@@ -369,6 +369,10 @@ paths:
     $ref: paths/attendance.yaml#/attendance-team
   /attendance/overtime:
     $ref: paths/attendance.yaml#/attendance-overtime
+  /attendance/team/overtime:
+    $ref: paths/attendance.yaml#/attendance-team-overtime
+  /attendance/team/overtime/{employeeId}:
+    $ref: paths/attendance.yaml#/attendance-team-overtime-approval
   /employees/{employeeId}/attendance/days:
     $ref: paths/attendance.yaml#/employee-attendance-days
   /me/timesheets:
@@ -859,6 +863,8 @@ paths:
     $ref: paths/shifts.yaml#/employee-shift-assignments
   /employees/{employeeId}/night-consent:
     $ref: paths/shifts.yaml#/employee-night-consent
+  /employees/{employeeId}/overtime-eligibility:
+    $ref: paths/shifts.yaml#/employee-overtime-eligibility
   /attendance-settings:
     $ref: paths/shifts.yaml#/attendance-settings
   /attendance-settings/night-safeguards:

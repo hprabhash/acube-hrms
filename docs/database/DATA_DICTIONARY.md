@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00179
+- **Schema version:** migration 00180
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 190 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 667 functions of schema `app`.
+- **Contents:** 192 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 669 functions of schema `app`.
 
 ## Conventions
 
@@ -2982,6 +2982,96 @@ Triggers:
 - `night_consents_no_delete`: `BEFORE DELETE ON public.night_consents FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `night_consents_no_truncate`: `BEFORE TRUNCATE ON public.night_consents FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 - `night_consents_stamp`: `BEFORE INSERT OR UPDATE ON public.night_consents FOR EACH ROW EXECUTE FUNCTION app.night_consent_stamp()`
+
+### `overtime_eligibility`
+
+Z-32g2 (D-22b (5)): HR marks an employee overtime-eligible from a date, with the date of their written consent; ended when consent is withdrawn or HR ends it. One open mark per employee; never deleted.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (consent_on, eligible_from, employee_id, id, tenant_id), UPDATE (end_reason, ended_on); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column              | Type                       | Null | Default    |
+| ------------------- | -------------------------- | ---- | ---------- |
+| `id`                | `uuid`                     | no   | `uuidv7()` |
+| `tenant_id`         | `uuid`                     | no   |            |
+| `employee_id`       | `uuid`                     | no   |            |
+| `eligible_from`     | `date`                     | no   |            |
+| `consent_on`        | `date`                     | no   |            |
+| `ended_on`          | `date`                     | yes  |            |
+| `end_reason`        | `text`                     | yes  |            |
+| `marked_by_user_id` | `uuid`                     | yes  |            |
+| `ended_by_user_id`  | `uuid`                     | yes  |            |
+| `created_at`        | `timestamp with time zone` | no   | `now()`    |
+
+Constraints and indexes:
+
+- Primary key `overtime_eligibility_pkey`: `PRIMARY KEY (id)`
+- Unique `overtime_eligibility_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `overtime_eligibility_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `overtime_eligibility_tenant_id_ended_by_user_id_fkey`: `FOREIGN KEY (tenant_id, ended_by_user_id) REFERENCES users(tenant_id, id)`
+- Foreign key `overtime_eligibility_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `overtime_eligibility_tenant_id_marked_by_user_id_fkey`: `FOREIGN KEY (tenant_id, marked_by_user_id) REFERENCES users(tenant_id, id)`
+- Check `overtime_eligibility_check`: `CHECK ((consent_on <= eligible_from))`
+- Check `overtime_eligibility_check1`: `CHECK (((ended_on IS NULL) OR (ended_on >= eligible_from)))`
+- Check `overtime_eligibility_check2`: `CHECK (((ended_on IS NULL) = (end_reason IS NULL)))`
+- Check `overtime_eligibility_end_reason_check`: `CHECK (((end_reason IS NULL) OR ((length(end_reason) >= 3) AND (length(end_reason) <= 500))))`
+- Index `overtime_eligibility_employee_idx`: `btree (tenant_id, employee_id, eligible_from)`
+- Index `overtime_eligibility_open`: `btree (tenant_id, employee_id) WHERE (ended_on IS NULL)`
+
+Row-level security policies:
+
+- `overtime_eligibility_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_covers_employee('attendance.manage'::text, employee_id) AND (NOT app.bound_user_is_employee(employee_id)))`
+- `overtime_eligibility_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_manages_employee(employee_id) OR app.bound_user_covers_employee('attendance.view'::text, employee_id) OR app.bound_user_covers_employee('attendance.manage'::text, employee_id))`
+- `overtime_eligibility_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_covers_employee('attendance.manage'::text, employee_id) AND (NOT app.bound_user_is_employee(employee_id)))`; with check `(app.bound_user_covers_employee('attendance.manage'::text, employee_id) AND (NOT app.bound_user_is_employee(employee_id)))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `overtime_eligibility_no_delete`: `BEFORE DELETE ON public.overtime_eligibility FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `overtime_eligibility_no_truncate`: `BEFORE TRUNCATE ON public.overtime_eligibility FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `overtime_eligibility_stamp`: `BEFORE INSERT OR UPDATE ON public.overtime_eligibility FOR EACH ROW EXECUTE FUNCTION app.overtime_eligibility_stamp()`
+
+### `overtime_approvals`
+
+Z-32g2 (D-22b (5)): the direct manager's approval of an eligible employee's overtime for a month, up to the payable minutes counted when approved; changed or withdrawn until the month's payroll is approved. Payroll pays these minutes (Z-32g3).
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` DELETE, SELECT; `acube_app` INSERT (approved_by_user_id, counted_minutes, employee_id, minutes, month, tenant_id), UPDATE (approved_at, approved_by_user_id, counted_minutes, minutes); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column                | Type                       | Null | Default |
+| --------------------- | -------------------------- | ---- | ------- |
+| `tenant_id`           | `uuid`                     | no   |         |
+| `employee_id`         | `uuid`                     | no   |         |
+| `month`               | `date`                     | no   |         |
+| `minutes`             | `integer`                  | no   |         |
+| `counted_minutes`     | `integer`                  | no   |         |
+| `approved_by_user_id` | `uuid`                     | no   |         |
+| `approved_at`         | `timestamp with time zone` | no   | `now()` |
+
+Constraints and indexes:
+
+- Primary key `overtime_approvals_pkey`: `PRIMARY KEY (tenant_id, employee_id, month)`
+- Foreign key `overtime_approvals_tenant_id_approved_by_user_id_fkey`: `FOREIGN KEY (tenant_id, approved_by_user_id) REFERENCES users(tenant_id, id)`
+- Foreign key `overtime_approvals_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `overtime_approvals_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `overtime_approvals_check`: `CHECK ((counted_minutes >= minutes))`
+- Check `overtime_approvals_minutes_check`: `CHECK (((minutes >= 1) AND (minutes <= 44640)))`
+- Check `overtime_approvals_month_check`: `CHECK ((EXTRACT(day FROM month) = (1)::numeric))`
+
+Row-level security policies:
+
+- `overtime_approvals_delete` (restrictive, DELETE, to acube_app); using `(app.bound_user_manages_employee(employee_id) AND (NOT app.bound_user_is_employee(employee_id)))`
+- `overtime_approvals_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_manages_employee(employee_id) AND (NOT app.bound_user_is_employee(employee_id)) AND (approved_by_user_id = ( SELECT app.current_user_id() AS current_user_id)))`
+- `overtime_approvals_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_manages_employee(employee_id) OR app.bound_user_covers_employee('attendance.view'::text, employee_id) OR app.bound_user_covers_employee('attendance.manage'::text, employee_id) OR app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text))`
+- `overtime_approvals_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_manages_employee(employee_id) AND (NOT app.bound_user_is_employee(employee_id)))`; with check `(app.bound_user_manages_employee(employee_id) AND (NOT app.bound_user_is_employee(employee_id)) AND (approved_by_user_id = ( SELECT app.current_user_id() AS current_user_id)))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `overtime_approvals_no_truncate`: `BEFORE TRUNCATE ON public.overtime_approvals FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `overtime_approvals_period`: `BEFORE INSERT OR DELETE OR UPDATE ON public.overtime_approvals FOR EACH ROW EXECUTE FUNCTION app.overtime_approval_period_guard()`
 
 ### `timesheet_weeks`
 
@@ -9386,6 +9476,8 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `onboarding_settings_guard()`                                                                                                                                                                                                                                                                    | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `open_claims(p_employee uuid)`                                                                                                                                                                                                                                                                   | `integer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_app, acube_owner      | How many of a person's claims wait for a decision (Z-26f, D-18 (4)): for the person and all-branch payroll people (salary readers, run managers and approvers); null for anyone else.                                                                                                                                                                                                                                                                                                                       |
 | `outbox_source()`                                                                                                                                                                                                                                                                                | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `overtime_approval_period_guard()`                                                                                                                                                                                                                                                               | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `overtime_eligibility_stamp()`                                                                                                                                                                                                                                                                   | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `pairs_minus(a jsonb, b jsonb)`                                                                                                                                                                                                                                                                  | `jsonb`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `password_rehashing(p_user uuid)`                                                                                                                                                                                                                                                                | `boolean`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `payroll_arrears_row()`                                                                                                                                                                                                                                                                          | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |

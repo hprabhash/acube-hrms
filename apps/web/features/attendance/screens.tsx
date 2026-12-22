@@ -10,6 +10,7 @@ import { AttendanceFlags } from "./flags";
 import { MyAttendance } from "./my-attendance";
 import { ShiftsAndRules } from "./shifts";
 import { TeamAttendance } from "./team-attendance";
+import { TeamOvertime } from "./team-overtime";
 
 function useApi(csrfToken?: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
@@ -38,9 +39,15 @@ export function AttendanceExportScreen({ csrfToken, today }: { csrfToken: string
   return <AttendanceExport api={useApi(csrfToken)} today={today} />;
 }
 
-/** A manager's direct reports' month (Z-32c; D-01, D-22b (8)). */
+/** A manager's direct reports' month (Z-32c; D-01, D-22b (8)), and their overtime to approve (Z-32g2). */
 export function TeamAttendanceScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
-  return <TeamAttendance api={useApi(csrfToken)} today={today} />;
+  const api = useApi(csrfToken);
+  return (
+    <div className="grid gap-6">
+      <TeamAttendance api={api} today={today} />
+      <TeamOvertime api={api} today={today} />
+    </div>
+  );
 }
 
 export function ShiftsScreen({ csrfToken, canManage, canSeeBranches }: { csrfToken: string; canManage: boolean; canSeeBranches: boolean }) {

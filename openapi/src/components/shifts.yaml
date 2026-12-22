@@ -376,6 +376,61 @@ NightConsent:
       type: array
       items:
         $ref: "#/NightConsentRecord"
+OvertimeEligibilityRecord:
+  type: object
+  additionalProperties: false
+  required: [id, eligibleFrom, consentOn, endedOn, endReason]
+  properties:
+    id:
+      type: string
+      format: uuid
+    eligibleFrom:
+      type: string
+      format: date
+    consentOn:
+      type: string
+      format: date
+      description: The date the employee's written consent was given.
+    endedOn:
+      type: [string, "null"]
+      format: date
+    endReason:
+      type: [string, "null"]
+      maxLength: 500
+OvertimeEligibility:
+  type: object
+  additionalProperties: false
+  required: [inForce, history]
+  properties:
+    inForce:
+      type: boolean
+      description: HR has marked the employee eligible, with consent, and not ended it.
+    history:
+      type: array
+      maxItems: 200
+      items:
+        $ref: "#/OvertimeEligibilityRecord"
+OvertimeEligibilityCreate:
+  type: object
+  additionalProperties: false
+  required: [action, date]
+  properties:
+    action:
+      type: string
+      enum: [mark, end]
+    date:
+      type: string
+      format: date
+      description: The first eligible day (mark) or the last (end).
+    consentOn:
+      type: string
+      format: date
+      description: Required with mark; on or before date.
+    reason:
+      type: string
+      minLength: 3
+      maxLength: 500
+      description: Required with end.
 NightConsentCreate:
   type: object
   additionalProperties: false

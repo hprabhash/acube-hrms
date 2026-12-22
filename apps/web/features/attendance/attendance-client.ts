@@ -160,3 +160,16 @@ export const exportAttendance = (api: ApiClient, body: Schemas["AttendanceExport
 // Z-32g1 (D-22b (5)): the month's counted overtime of the people the caller's grant covers.
 export type OvertimeMonth = Schemas["OvertimeMonth"];
 export const overtimeMonth = (api: ApiClient, month: string) => call<OvertimeMonth>(() => api.GET("/attendance/overtime", { params: { query: { month } } }));
+
+// Z-32g2 (D-22b (5)): overtime eligibility, marked by HR with the employee's written consent, and
+// the direct manager's monthly approval of the payable overtime.
+export type OvertimeEligibility = Schemas["OvertimeEligibility"];
+export type OvertimeRow = Schemas["OvertimeRow"];
+export const getOvertimeEligibility = (api: ApiClient, employeeId: string) =>
+  call<OvertimeEligibility>(() => api.GET("/employees/{employeeId}/overtime-eligibility", { params: { path: { employeeId } } }));
+export const recordOvertimeEligibility = (api: ApiClient, employeeId: string, body: Schemas["OvertimeEligibilityCreate"]) =>
+  call<OvertimeEligibility>(() => api.POST("/employees/{employeeId}/overtime-eligibility", { params: { path: { employeeId } }, body }));
+export const teamOvertime = (api: ApiClient, month: string) =>
+  call<OvertimeMonth>(() => api.GET("/attendance/team/overtime", { params: { query: { month } } }));
+export const approveOvertime = (api: ApiClient, employeeId: string, month: string, minutes: number) =>
+  call<OvertimeRow>(() => api.PUT("/attendance/team/overtime/{employeeId}", { params: { path: { employeeId }, query: { month } }, body: { minutes } }));

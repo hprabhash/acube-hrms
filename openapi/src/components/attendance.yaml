@@ -222,11 +222,46 @@ OvertimeMonth:
       maxItems: 5000
       items:
         $ref: "#/OvertimeRow"
+OvertimeApproval:
+  type: object
+  additionalProperties: false
+  required: [minutes, approvedBy, approvedAt]
+  properties:
+    minutes:
+      type: integer
+      minimum: 1
+    approvedBy:
+      type: string
+    approvedAt:
+      type: string
+      format: date-time
+OvertimeApprovalPut:
+  type: object
+  additionalProperties: false
+  required: [minutes]
+  properties:
+    minutes:
+      type: integer
+      minimum: 0
+      maximum: 44640
+      description: The minutes approved, at most the payable minutes; 0 withdraws the approval.
 OvertimeRow:
   type: object
   additionalProperties: false
-  required: [employee, weeks, minutes]
+  required: [employee, weeks, minutes, eligible, payableMinutes, approval]
   properties:
+    eligible:
+      type: boolean
+      description: Z-32g2 (D-22b (5)) marked overtime-eligible, with consent, for at least one week counted.
+    payableMinutes:
+      type: integer
+      minimum: 0
+      description: The counted minutes of the weeks starting while eligible; the most the manager can approve.
+    approval:
+      oneOf:
+        - $ref: "#/OvertimeApproval"
+        - type: "null"
+      description: The direct manager's approval for the month, or null. Payroll pays only approved minutes.
     employee:
       $ref: "./common.yaml#/schemas/PersonRef"
     weeks:

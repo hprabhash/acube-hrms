@@ -57,7 +57,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- 00068 (IMP-146): the shift and night-work names.
   -- 00073 (IMP-156): attendance.flag_decided.
   -- 00176 (Z-32d, D-08): attendance.register_exported.
-  'attendance.correction_cancelled,attendance.correction_requested,attendance.flag_decided,attendance.night_consent_recorded,attendance.night_consent_revoked,attendance.night_safeguards_confirmed,attendance.punched,attendance.register_exported,attendance.settings_updated,audit.export_started,auth.oidc_sign_in_succeeded,'
+  'attendance.correction_cancelled,attendance.correction_requested,attendance.flag_decided,attendance.night_consent_recorded,attendance.night_consent_revoked,attendance.night_safeguards_confirmed,attendance.overtime_approval_withdrawn,attendance.overtime_approved,attendance.overtime_eligibility_ended,attendance.overtime_eligibility_set,attendance.punched,attendance.register_exported,attendance.settings_updated,audit.export_started,auth.oidc_sign_in_succeeded,'
   'auth.session_revoked,auth.sign_in_succeeded,auth.signed_out,auth.totp_enrolment_started,auth.trusted_device_revoked,'
   -- 00079 (IMP-166): claim.settings_updated. 00169 (Z-30b, IMP-297): comp_off.cancelled and comp_off.requested.
   'auth.two_step_succeeded,branch.default_shift_set,claim.settings_updated,claim_type.created,claim_type.suggested_added,claim_type.updated,client.created,client.updated,comp_off.cancelled,comp_off.requested,department.created,department.updated,'

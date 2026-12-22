@@ -11,6 +11,9 @@ const month = (m: string, data: unknown[]) => ({ month: m, weeklyLimitMinutes: 2
 const asha = {
   employee: { id: "e1", employeeCode: "ATS-000001", displayName: "Asha A" },
   minutes: 270,
+  eligible: true,
+  payableMinutes: 30,
+  approval: { minutes: 30, approvedBy: "Meena M", approvedAt: "2026-12-01T05:00:00Z" },
   weeks: [
     { weekStart: "2026-11-02", workedMinutes: 2940, dailyExcessMinutes: 180, weeklyExcessMinutes: 60, minutes: 180 },
     { weekStart: "2026-11-09", workedMinutes: 500, dailyExcessMinutes: 20, weeklyExcessMinutes: 0, minutes: 30 },
@@ -29,7 +32,7 @@ describe("OvertimeReport", () => {
     expect(await screen.findByText("None for December 2026.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Previous month" }));
     const table = await screen.findByRole("table", { name: "Overtime, November 2026" });
-    expect(within(table).getByRole("row", { name: /Asha A.*4 h 30 m/ })).toBeTruthy();
+    expect(within(table).getByRole("row", { name: /Asha A.*Approved 30 m of 30 m payable, by Meena M.*4 h 30 m/ })).toBeTruthy();
     expect(within(table).getByRole("row", { name: /Week of 2 Nov 2026.*49 h.*3 h.*1 h.*3 h/ })).toBeTruthy();
     expect(within(table).getByRole("row", { name: /Week of 9 Nov 2026.*8 h 20 m.*20 m.*0 m.*30 m/ })).toBeTruthy();
     expect(screen.getByText(/beyond each day's state daily cap or beyond 48 h in the week, whichever is more/)).toBeTruthy();

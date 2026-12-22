@@ -21,10 +21,12 @@ import {
   createShift,
   getAttendanceSettings,
   getNightConsent,
+  getOvertimeEligibility,
   hours,
   listShiftAssignments,
   listShifts,
   recordNightConsent,
+  recordOvertimeEligibility,
   setBranchShift,
   shortDay,
   updateRules,
@@ -694,6 +696,9 @@ export function EmployeeShift({ api, employeeId, today, canManage }: { api: ApiC
   const [shifts, setShifts] = useState<readonly Shift[]>([]);
   const [changing, setChanging] = useState(false);
   const [consenting, setConsenting] = useState(false);
+  // Z-32g2 (D-22b (5)): overtime is paid only for people HR marks eligible, with written consent.
+  const [eligibility, reloadEligibility] = useLoad(() => getOvertimeEligibility(api, employeeId), [api, employeeId]);
+  const [marking, setMarking] = useState(false);
   useEffect(() => {
     if (!canManage) return;
     void listShifts(api).then((r) => r.kind === "ok" && setShifts(r.data.data));
@@ -706,6 +711,9 @@ export function EmployeeShift({ api, employeeId, today, canManage }: { api: ApiC
   const c = consent.kind === "ok" ? consent.data : null;
   const open = c?.history.find((h) => h.revokedOn === null) ?? null;
   const last = c?.history[0] ?? null;
+  const el = eligibility.kind === "ok" ? eligibility.data : null;
+  const elOpen = el?.history.find((h) => h.endedOn === null) ?? null;
+  const elLast = el?.history[0] ?? null;
   return (
     <section aria-labelledby="emp-shift-h" className={sectionClass}>
       <Heading
@@ -758,6 +766,70 @@ export function EmployeeShift({ api, employeeId, today, canManage }: { api: ApiC
           </button>
         )}
       </div>
+      {el && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-ac-border pt-3 text-[13px]">
+          <span className="flex-1 text-ac-fg">
+            {elOpen
+              ? `Overtime pay: eligible since ${shortDay(elOpen.eligibleFrom)}, consent given ${shortDay(elOpen.consentOn)}`
+              : elLast?.endedOn
+                ? `Overtime pay: ended on ${shortDay(elLast.endedOn)}`
+                : "Overtime pay: not eligible"}
+          </span>
+          {canManage && (
+            <button type="button" className={smallButton} onClick={() => setMarking(true)}>
+              {elOpen ? "End overtime eligibility" : "Mark overtime-eligible"}
+            </button>
+          )}
+        </div>
+      )}
+      <RecordEditor<Schemas["OvertimeEligibility"]>
+        open={marking}
+        onOpenChange={setMarking}
+        title={elOpen ? "End overtime eligibility" : "Mark overtime-eligible"}
+        submitLabel={elOpen ? "End eligibility" : "Mark eligible"}
+        fields={
+          elOpen
+            ? [
+                { name: "date", label: "Last eligible day", required: true, inputType: "date", hint: "Weeks starting after this day are not paid." },
+                { name: "reason", label: "Reason", required: true, maxLength: 500, hint: "For example, consent withdrawn." },
+              ]
+            : [
+                {
+                  name: "date",
+                  label: "Eligible from",
+                  required: true,
+                  inputType: "date",
+                  hint: "Overtime is paid only with the employee's written consent and the manager's approval, for weeks starting on or after this day (owner decision D-22b).",
+                },
+                { name: "consentOn", label: "Written consent given on", required: true, inputType: "date", hint: "On or before the first eligible day." },
+              ]
+        }
+        initial={{ date: today, consentOn: today, reason: "" }}
+        editing={false}
+        conflictField="date"
+        check={(v) => ({
+          consentOn: !elOpen && v.consentOn && v.date && v.consentOn > v.date ? "The consent must be given on or before the first eligible day." : undefined,
+          reason: elOpen && (v.reason ?? "").trim().length < 3 ? "Give a reason of at least 3 characters." : undefined,
+        })}
+        conflictMessages={{
+          already_eligible: "The employee is already marked overtime-eligible.",
+          not_eligible: "The employee is not marked overtime-eligible.",
+        }}
+        invalidMessages={{
+          consentOn: { after_start: "The consent must be given on or before the first eligible day." },
+          date: { invalid: "The eligibility cannot end before it started." },
+        }}
+        save={(v) =>
+          recordOvertimeEligibility(
+            api,
+            employeeId,
+            elOpen
+              ? { action: "end", date: v.date ?? today, reason: (v.reason ?? "").trim() }
+              : { action: "mark", date: v.date ?? today, consentOn: v.consentOn ?? today },
+          )
+        }
+        onSaved={reloadEligibility}
+      />
       <RecordEditor<Schemas["ShiftAssignment"]>
         open={changing}
         onOpenChange={setChanging}

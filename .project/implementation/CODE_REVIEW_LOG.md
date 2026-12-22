@@ -1590,3 +1590,13 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Caps:** these come from app.employee_shift_days for every day, including days without a shift, so each day uses its state's cap.
 - **Versioning:** a limit changed today never rewrites a past week (the test checks November keeps 48 hours).
 - **Probe:** removing the rounding failed TestOvertimeCounted (20 minutes, want 30).
+
+## Z-32g2: overtime eligibility and approval (IMP-310), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Tenancy and authority** are enforced twice:
+  - in the API: the covered-employee checks and the direct-manager query;
+  - in row-level security: inserting and updating eligibility needs attendance.manage covering the employee, not oneself; approval writes need the direct manager, not oneself, stamped as the current user.
+- **The frozen month** is guarded in the API and again by the trigger. A probe that removed the API check still returned 409 period_closed from the database guard.
+- **Probe:** treating every week as payable failed TestOvertimeEligibilityAndApproval.
+- **Accessibility:** the browser test found a "Change" button whose accessible name didn't contain its label (WCAG 2.5.3). Its name is now "Change the approval for …".

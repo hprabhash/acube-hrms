@@ -3205,6 +3205,33 @@ Object.assign(LISTS, {
     inForce: false,
     history: [{ id: id(1521), givenOn: "2026-06-01", revokedOn: "2026-10-31" }],
   },
+  // Z-32g2 (D-22b (5)): overtime eligibility with consent, and a manager's team overtime to approve.
+  [`/api/v1/employees/${id(802)}/overtime-eligibility`]: {
+    inForce: true,
+    history: [{ id: id(1541), eligibleFrom: "2026-12-01", consentOn: "2026-11-28", endedOn: null, endReason: null }],
+  },
+  "/api/v1/attendance/team/overtime": {
+    month: "2026-12",
+    weeklyLimitMinutes: 2880,
+    data: [
+      {
+        employee: { id: id(802), employeeCode: "ATS-000802", displayName: "Meenakshi Sundaram Venkataraman Iyer" },
+        minutes: 270,
+        eligible: true,
+        payableMinutes: 270,
+        approval: { minutes: 180, approvedBy: "Meena Krishnan", approvedAt: "2026-12-20T05:00:00Z" },
+        weeks: [{ weekStart: "2026-11-30", workedMinutes: 2940, dailyExcessMinutes: 180, weeklyExcessMinutes: 60, minutes: 270 }],
+      },
+      {
+        employee: { id: id(803), employeeCode: "ATS-000803", displayName: "Ravi Shankar" },
+        minutes: 60,
+        eligible: false,
+        payableMinutes: 0,
+        approval: null,
+        weeks: [{ weekStart: "2026-12-07", workedMinutes: 2940, dailyExcessMinutes: 60, weeklyExcessMinutes: 60, minutes: 60 }],
+      },
+    ],
+  },
   // Z-32c (D-01, D-22b (8)): a manager's direct reports' month, with a long name and no flags.
   "/api/v1/attendance/team": {
     month: "2026-12",
@@ -3230,6 +3257,9 @@ Object.assign(LISTS, {
       {
         employee: { id: id(802), employeeCode: "ATS-000802", displayName: "Meenakshi Sundaram Venkataraman Iyer" },
         minutes: 270,
+        eligible: true,
+        payableMinutes: 270,
+        approval: { minutes: 180, approvedBy: "Meena Krishnan", approvedAt: "2026-12-20T05:00:00Z" },
         weeks: [
           { weekStart: "2026-11-30", workedMinutes: 2940, dailyExcessMinutes: 180, weeklyExcessMinutes: 60, minutes: 180 },
           { weekStart: "2026-12-07", workedMinutes: 2950, dailyExcessMinutes: 20, weeklyExcessMinutes: 70, minutes: 90 },

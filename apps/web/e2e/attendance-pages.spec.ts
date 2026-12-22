@@ -50,6 +50,8 @@ test("HR's corrections and an employee's attendance", async ({ page }, info) => 
   await expect(page.getByRole("main").getByRole("list", { name: "This month" })).toBeVisible();
   // IMP-147: the shift with its history, and the late marks in the month.
   await expect(page.getByRole("main").getByRole("region", { name: "Shift", exact: true })).toContainText("General · 09:00–18:00");
+  // Z-32g2 (D-22b (5)): overtime eligibility, with the consent date.
+  await expect(page.getByRole("main").getByRole("region", { name: "Shift", exact: true })).toContainText("Overtime pay: eligible since 1 Dec 2026, consent given 28 Nov 2026");
   await expect(page.getByRole("main").getByRole("list", { name: "This month" })).toContainText("Late marks");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-employee.png`, fullPage: true });
@@ -122,6 +124,7 @@ test("the overtime report", async ({ page }, info) => {
   const table = page.getByRole("main").getByRole("table", { name: /^Overtime, / });
   await expect(table).toContainText("Meenakshi Sundaram Venkataraman Iyer", { timeout: 15_000 });
   await expect(table).toContainText("4 h 30 m");
+  await expect(table).toContainText("Approved 3 h of 4 h 30 m payable, by Meena Krishnan");
   await expect(page.getByRole("main")).toContainText("whichever is more");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-overtime.png`, fullPage: true });

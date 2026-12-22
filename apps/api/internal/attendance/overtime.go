@@ -88,61 +88,18 @@ func overtimeWeeks(ctx context.Context, tx db.Tx, emp openapi_types.UUID, first 
 	return out, nil
 }
 
-// ListAttendanceOvertime is the month's overtime of the people the caller's grant covers.
+// ListAttendanceOvertime is the month's overtime of the people the caller's grant covers, with
+// what is payable and the manager's approval (Z-32g2).
 func (h *Handlers) ListAttendanceOvertime(ctx context.Context, req api.ListAttendanceOvertimeRequestObject) (api.ListAttendanceOvertimeResponseObject, error) {
-	out := api.OvertimeMonth{Data: []api.OvertimeRow{}}
+	var out api.OvertimeMonth
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
 		if err := needRead(ctx, tx); err != nil {
 			return err
 		}
-		first, err := firstOf(ctx, tx, req.Params.Month)
-		if err != nil {
-			return err
-		}
-		out.Month = first.Format("2006-01")
-		last := first.AddDate(0, 1, -1)
-		rules, err := attendanceRules(ctx, tx)
-		if err != nil {
-			return err
-		}
-		out.WeeklyLimitMinutes = rules.on(last).overtimeWeekly
-		// Only people with punches or an approved correction in the weeks: nobody else worked.
-		rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+displayName+` FROM employees e
-			WHERE (app.bound_user_covers_employee('attendance.view', e.id) OR app.bound_user_covers_employee('attendance.manage', e.id))
-			  AND (EXISTS (SELECT 1 FROM attendance_punches p WHERE p.employee_id = e.id AND p.punched_at >= $1::date - 8 AND p.punched_at < $2::date + 2)
-			    OR EXISTS (SELECT 1 FROM attendance_corrections c WHERE c.employee_id = e.id AND c.status = 'approved' AND c.work_date BETWEEN $1::date - 7 AND $2))
-			ORDER BY e.employee_code`, first, last)
-		if err != nil {
-			return err
-		}
-		var people []api.PersonRef
-		for rows.Next() {
-			var p api.PersonRef
-			if err := rows.Scan(&p.Id, &p.EmployeeCode, &p.DisplayName); err != nil {
-				rows.Close()
-				return err
-			}
-			people = append(people, p)
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return err
-		}
-		for _, p := range people {
-			weeks, err := overtimeWeeks(ctx, tx, p.Id, first, rules)
-			if err != nil {
-				return err
-			}
-			if len(weeks) == 0 {
-				continue
-			}
-			row := api.OvertimeRow{Employee: p, Weeks: weeks}
-			for _, w := range weeks {
-				row.Minutes += w.Minutes
-			}
-			out.Data = append(out.Data, row)
-		}
-		return nil
+		var err error
+		out, err = overtimeOf(ctx, tx, req.Params.Month,
+			`(app.bound_user_covers_employee('attendance.view', e.id) OR app.bound_user_covers_employee('attendance.manage', e.id))`)
+		return err
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err

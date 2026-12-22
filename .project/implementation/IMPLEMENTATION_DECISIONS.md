@@ -7908,3 +7908,23 @@ Owner decision D-22b (5), first part. Research 2026-12-15 section 2 gives the pr
 - **Rest days:** a rest day's work counts toward the week. There is no separate rest-day premium; comp-off covers holiday work (Z-30).
 - **Web:** HR › Attendance › Overtime shows each person's weeks and how each was counted. Shifts & rules › Overtime holds the weekly limit.
 - **Not yet:** pay (eligibility, consent, the manager's approval, and payroll at twice the rate) is Z-32g2 onward.
+
+## IMP-310: Z-32g2, overtime eligibility, consent and the manager's approval; DECIDED
+
+This is owner decision D-22b (5), second part. Migration 00180 adds overtime_eligibility and overtime_approvals; db test 199 covers it.
+
+- **Eligibility.** HR (attendance.manage covering the employee) marks a person overtime-eligible from a date.
+  - The mark records the date the employee's written consent was given, which must be on or before that date (OSH Code s.27, first proviso).
+  - HR ends the mark with a reason when consent is withdrawn.
+  - There is one open mark per employee. Marks are never deleted, and nobody marks themselves.
+  - The mark is shown on the employee's Shift card, next to the night-work consent.
+- **Payable.** A week's counted overtime is payable when the employee was eligible on its Monday. This is a recommended default: weeks are counted whole (IMP-309).
+- **Approval.**
+  - The employee's current direct manager approves a month's overtime, up to the payable minutes. The approver is stamped; the counted minutes are kept.
+  - The manager can change or withdraw the approval (PUT minutes 0) until the month's payroll is approved. After that, the database refuses it (ACB12), under the same lock as payroll approval.
+  - Nobody approves their own overtime.
+  - Someone with no reporting manager cannot have overtime approved until HR assigns one. The approval is the manager's under D-22b (5).
+- **Web.**
+  - Team › Attendance lists the reports' overtime, with Approve, Change and Withdraw.
+  - The HR Overtime report shows each person's pay state and approval.
+- **Next.** Payroll pays approved minutes at twice the ordinary rate (Z-32g3).
