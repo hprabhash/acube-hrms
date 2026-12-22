@@ -160,6 +160,30 @@ func (Unserved) GetAttendanceCorrection(context.Context, GetAttendanceCorrection
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListAttendanceDevices(context.Context, ListAttendanceDevicesRequestObject) (ListAttendanceDevicesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RegisterAttendanceDevice(context.Context, RegisterAttendanceDeviceRequestObject) (RegisterAttendanceDeviceResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RetireAttendanceDevice(context.Context, RetireAttendanceDeviceRequestObject) (RetireAttendanceDeviceResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListDeviceUsers(context.Context, ListDeviceUsersRequestObject) (ListDeviceUsersResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UnmapDeviceUser(context.Context, UnmapDeviceUserRequestObject) (UnmapDeviceUserResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) MapDeviceUser(context.Context, MapDeviceUserRequestObject) (MapDeviceUserResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ExportAttendanceRegister(context.Context, ExportAttendanceRegisterRequestObject) (ExportAttendanceRegisterResponseObject, error) {
 	return nil, ErrNotImplemented
 }

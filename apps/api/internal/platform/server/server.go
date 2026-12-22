@@ -46,7 +46,13 @@ type Options struct {
 	// tests; IMP-119). Outside /api/v1 and the contract: the signature in each URL is the
 	// authorization, so it takes no session, origin check or CSRF token. nil mounts nothing.
 	Storage http.Handler
+	// Devices serves biometric devices' pushes at DevicePath (Z-33b, D-22). Outside /api/v1 and the
+	// contract: the secret in the device's address is the authorization. nil mounts nothing.
+	Devices http.Handler
 }
+
+// DevicePath is where biometric devices push (Z-33b); devices.Path.
+const DevicePath = "/api/devices"
 
 // StoragePath is where the local storage adapter's pre-signed URLs point. It sits under /api so
 // the web app's proxy forwards it (ADR-007).
@@ -80,6 +86,9 @@ func Handler(o Options) http.Handler {
 
 	if o.Storage != nil {
 		r.Handle(StoragePath, o.Storage)
+	}
+	if o.Devices != nil {
+		r.Mount(DevicePath, o.Devices)
 	}
 
 	r.Route("/api/v1", func(api chi.Router) {

@@ -65,6 +65,7 @@ function server(opts: { onWrite?: (c: Call) => Reply | undefined } = {}) {
     if (c.method === "GET" && c.url === "/shifts") return [200, { data: shifts, rules }];
     if (c.method === "GET" && c.url === "/attendance-settings") return [200, st];
     if (c.method === "GET" && c.url === "/attendance/geofences") return [200, { data: [] }];
+    if (c.method === "GET" && c.url === "/attendance/devices") return [200, { devicesEnabled: false, data: [] }];
     if (c.method === "GET" && c.url === "/branches") return [200, { data: [{ id: "b1", code: "HO", name: "Chennai head office", city: "Chennai", state: "Tamil Nadu", stateCode: "IN-TN", defaultShiftId: "s1", status: "active", version: '"4"' }], page: { nextCursor: null } }];
     if (c.method === "POST" && c.url === "/shifts") {
       const s = { ...general, ...(c.body as object), id: "s3", source: null, branches: [], version: '"9"' };

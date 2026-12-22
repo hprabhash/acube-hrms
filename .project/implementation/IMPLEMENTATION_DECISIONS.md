@@ -7979,3 +7979,29 @@ This is owner decision D-22 (geofence part). Migration 00183, db test 202, TestG
   - No position, whether refused, unavailable or timed out, counts as outside with no distance. A punch is never blocked.
 - **Mark.** A day with a punch outside and no approved work from home is marked outside_office. Like over_daily_limit, the mark shows only in the manager's and HR's views; the employee sees each punch's place but not the mark.
 - **Left for later.** A punch's place is not editable by HR; a correction replaces the day's times but keeps the punch record. The position's accuracy is not used: a punch reported at the edge counts by its centre.
+
+## IMP-314: Z-33b, the biometric device base; DECIDED
+
+This is owner decision D-22 (devices part). Migration 00184, db test 203, TestDevicePush and TestDevices with the simulator (internal/devices/devicesim).
+
+- **Switch.** attendance_settings.devices_enabled, off by default. It is part of the attendance rules, so it is versioned and an org admin's lock covers it. HR turns it on in the Biometric devices section of Attendance › Shifts & rules. While it is off, every push is refused with 403.
+- **Registry.**
+  - HR with attendance.manage over all branches registers a device with a name, its serial number and a branch.
+  - The API makes a 256-bit secret, keeps only its SHA-256, and shows the server address <origin>/api/devices/<secret> once.
+  - A serial is unique among a company's active devices (409 serial_taken). Retiring is final; a retired serial can be registered again.
+- **Mapping.** HR maps each user ID on a device to one employee, found by employee code; an employee has one ID per device. Unmapping keeps the punches already recorded; that ID's later records are counted as unknown.
+- **Protocol (internal/devices).** The eSSL and ZKTeco push protocol ("ADMS"), mounted at /api/devices/<secret>/iclock/..., outside /api/v1 and the contract:
+  - GET cdata is the handshake, answered with the options.
+  - POST cdata with table=ATTLOG carries records: tab-separated lines of the user ID and the local time. Other tables are acknowledged and not kept.
+  - getrequest and devicecmd answer OK, and no commands are sent.
+  - Each request needs the secret and the serial (SN) to match an active device, and marks it seen. At most 1000 records and 1 MiB per request.
+  - Research is from vendor and third-party descriptions (ZKTeco PUSH SDK introduction and the Attendance PUSH Communication Protocol table of contents; open-source ADMS servers), 2026-12-22. The protocol's own encryption and comm-key exchange are not used.
+- **Recording (app.device_push).** A definer function on the unbound auth pool, as sign-in uses.
+  - Each record of a mapped user becomes a punch at the device's local time in the company's time zone. Its direction is the opposite of that day's last punch, and its source is device.
+  - Repeats, records out of order (at or before the day's last punch), records more than 5 minutes in the future, and records in an approved payroll month are ignored.
+  - Each push with records is audited by the database as attendance.device_punches_received, with the counts.
+- **Status.** A device is online with a push in the last 15 minutes, offline after that, and "never" before its first push.
+- **External steps (KL-181).** These need a real device:
+  - whether a model's firmware accepts a path in the server address;
+  - whether the device's clock and status fields need more than this base reads;
+  - whether its "in" and "out" keys should decide the direction instead of alternation.

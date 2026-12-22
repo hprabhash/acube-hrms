@@ -54,8 +54,16 @@ func (x problem) VisitRecordOvertimeEligibilityResponse(w http.ResponseWriter) e
 	return x.Write(w)
 }
 
-func (x problem) VisitListRostersResponse(w http.ResponseWriter) error   { return x.Write(w) }
-func (x problem) VisitSetRosterResponse(w http.ResponseWriter) error     { return x.Write(w) }
-func (x problem) VisitListGeofencesResponse(w http.ResponseWriter) error { return x.Write(w) }
-func (x problem) VisitSetGeofenceResponse(w http.ResponseWriter) error   { return x.Write(w) }
-func (x problem) VisitEndRosterResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitListRostersResponse(w http.ResponseWriter) error           { return x.Write(w) }
+func (x problem) VisitSetRosterResponse(w http.ResponseWriter) error             { return x.Write(w) }
+func (x problem) VisitListGeofencesResponse(w http.ResponseWriter) error         { return x.Write(w) }
+func (x problem) VisitListAttendanceDevicesResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitRegisterAttendanceDeviceResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitRetireAttendanceDeviceResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListDeviceUsersResponse(w http.ResponseWriter) error        { return x.Write(w) }
+func (x problem) VisitMapDeviceUserResponse(w http.ResponseWriter) error          { return x.Write(w) }
+func (x problem) VisitUnmapDeviceUserResponse(w http.ResponseWriter) error        { return x.Write(w) }
+func (x problem) VisitSetGeofenceResponse(w http.ResponseWriter) error            { return x.Write(w) }
+func (x problem) VisitEndRosterResponse(w http.ResponseWriter) error              { return x.Write(w) }

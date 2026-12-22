@@ -22,6 +22,17 @@ const MARK_WORDS: Record<AttendanceDay["marks"][number], string> = {
   outside_office: "Outside the office",
 };
 
+/**
+ * A punch in words: its direction and source (the web, or a biometric device, Z-33b), and where the
+ * branch geofence placed it (Z-33a, D-22).
+ */
+export function punchWords(p: AttendanceDay["punches"][number]): string {
+  const what = `${p.direction === "in" ? "Check-in" : "Check-out"} ${p.source === "device" ? "on a device" : "on the web"}`;
+  if (!p.location) return what;
+  const far = p.distanceMetres === undefined ? "location not given" : `${p.distanceMetres.toLocaleString("en-IN")} m`;
+  return `${what}, ${p.location === "inside" ? "at the office" : "outside the office"} (${far})`;
+}
+
 /** The day's marks in words: "Late · Over the daily limit". */
 export function markWords(d: AttendanceDay): string {
   return d.marks.map((m) => MARK_WORDS[m]).join(" · ");
@@ -200,7 +211,7 @@ export function DayPanel({ day, today, timeZone, action }: { day: AttendanceDay;
                 <LogOut aria-hidden="true" className="size-4 text-ac-muted" />
               )}
               <span className="font-semibold">{clock(p.punchedAt, timeZone)}</span>
-              <span className="text-ac-muted">· {p.direction === "in" ? "Check-in" : "Check-out"} on the web</span>
+              <span className="text-ac-muted">· {punchWords(p)}</span>
             </li>
           ))}
         </ol>

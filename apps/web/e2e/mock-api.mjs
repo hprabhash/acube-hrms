@@ -786,6 +786,7 @@ const ATT_SETTINGS = {
   overtimeRatePercent: 200,
   overtimeDayDivisor: 26,
   overtimeDailyMinutes: 480,
+  devicesEnabled: true,
   source: "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
   safeguards: {
     items: ["transport", "gps", "cctv"],
@@ -3197,6 +3198,14 @@ Object.assign(LISTS, {
   // Shifts and attendance policy (IMP-147).
   "/api/v1/shifts": { data: SHIFTS, rules: STATE_RULES },
   "/api/v1/attendance-settings": ATT_SETTINGS,
+  // Z-33b (D-22): one device online with a long name, one retired.
+  "/api/v1/attendance/devices": {
+    devicesEnabled: true,
+    data: [
+      { id: id(1561), name: "Front door turnstile by the main reception and security desk", serial: "CQZ7231260001", branchId: id(2), branchName: "Chennai head office", status: "active", connection: "online", lastPushAt: "2026-12-11T04:10:00Z", mappedUsers: 12, createdAt: "2026-12-01T05:00:00Z" },
+      { id: id(1562), name: "Old gate", serial: "OLD0001", branchId: id(2), branchName: "Chennai head office", status: "retired", connection: "offline", lastPushAt: "2026-11-30T04:10:00Z", mappedUsers: 0, createdAt: "2026-06-01T05:00:00Z" },
+    ],
+  },
   // Z-33a (D-22): one branch with its geofence on, one off (the default).
   "/api/v1/attendance/geofences": {
     data: [

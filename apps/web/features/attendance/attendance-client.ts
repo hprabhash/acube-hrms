@@ -213,3 +213,18 @@ export type BranchGeofence = Schemas["BranchGeofence"];
 export const listGeofences = (api: ApiClient) => call<Schemas["BranchGeofenceList"]>(() => api.GET("/attendance/geofences"));
 export const setGeofence = (api: ApiClient, branchId: string, body: Schemas["BranchGeofencePut"]) =>
   call<BranchGeofence>(() => api.PUT("/attendance/geofences/{branchId}", { params: { path: { branchId } }, body }));
+
+// Z-33b (D-22): biometric devices, switched off by default.
+export type AttendanceDevice = Schemas["AttendanceDevice"];
+export type DeviceUser = Schemas["DeviceUser"];
+export const listDevices = (api: ApiClient) => call<Schemas["AttendanceDeviceList"]>(() => api.GET("/attendance/devices"));
+export const registerDevice = (api: ApiClient, body: Schemas["AttendanceDeviceCreate"]) =>
+  call<Schemas["AttendanceDeviceRegistered"]>(() => api.POST("/attendance/devices", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body }));
+export const retireDevice = (api: ApiClient, deviceId: string) =>
+  call<AttendanceDevice>(() => api.POST("/attendance/devices/{deviceId}/retire", { params: { path: { deviceId } } }));
+export const listDeviceUsers = (api: ApiClient, deviceId: string) =>
+  call<Schemas["DeviceUserList"]>(() => api.GET("/attendance/devices/{deviceId}/users", { params: { path: { deviceId } } }));
+export const mapDeviceUser = (api: ApiClient, deviceId: string, deviceUser: string, employeeId: string) =>
+  call<DeviceUser>(() => api.PUT("/attendance/devices/{deviceId}/users/{deviceUser}", { params: { path: { deviceId, deviceUser } }, body: { employeeId } }));
+export const unmapDeviceUser = (api: ApiClient, deviceId: string, deviceUser: string) =>
+  call<null>(() => api.DELETE("/attendance/devices/{deviceId}/users/{deviceUser}", { params: { path: { deviceId, deviceUser } } }));

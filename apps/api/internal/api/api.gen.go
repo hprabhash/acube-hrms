@@ -693,6 +693,45 @@ func (e AttendanceDayKind) Valid() bool {
 	}
 }
 
+// Defines values for AttendanceDeviceConnection.
+const (
+	Never   AttendanceDeviceConnection = "never"
+	Offline AttendanceDeviceConnection = "offline"
+	Online  AttendanceDeviceConnection = "online"
+)
+
+// Valid indicates whether the value is a known member of the AttendanceDeviceConnection enum.
+func (e AttendanceDeviceConnection) Valid() bool {
+	switch e {
+	case Never:
+		return true
+	case Offline:
+		return true
+	case Online:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AttendanceDeviceStatus.
+const (
+	AttendanceDeviceStatusActive  AttendanceDeviceStatus = "active"
+	AttendanceDeviceStatusRetired AttendanceDeviceStatus = "retired"
+)
+
+// Valid indicates whether the value is a known member of the AttendanceDeviceStatus enum.
+func (e AttendanceDeviceStatus) Valid() bool {
+	switch e {
+	case AttendanceDeviceStatusActive:
+		return true
+	case AttendanceDeviceStatusRetired:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AttendanceFlagDecisionDecision.
 const (
 	ConfirmLop AttendanceFlagDecisionDecision = "confirm_lop"
@@ -3896,12 +3935,15 @@ func (e PunchLocation) Valid() bool {
 
 // Defines values for PunchSource.
 const (
-	Web PunchSource = "web"
+	Device PunchSource = "device"
+	Web    PunchSource = "web"
 )
 
 // Valid indicates whether the value is a known member of the PunchSource enum.
 func (e PunchSource) Valid() bool {
 	switch e {
+	case Device:
+		return true
 	case Web:
 		return true
 	default:
@@ -6825,6 +6867,55 @@ type AttendanceDay struct {
 // AttendanceDayKind What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. A half day or an absence is a question for HR in `flag` (IMP-156), never a kind; a late mark is in `marks` (IMP-146).
 type AttendanceDayKind string
 
+// AttendanceDevice Z-33b (owner decision D-22): a biometric device speaking the eSSL and ZKTeco push protocol. Its secret is shown once, when registered. A device is offline after 15 minutes without a push.
+type AttendanceDevice struct {
+	BranchId   openapi_types.UUID `json:"branchId"`
+	BranchName string             `json:"branchName"`
+
+	// Connection online, a push in the last 15 minutes; offline, none since; never, no push yet.
+	Connection  AttendanceDeviceConnection `json:"connection"`
+	CreatedAt   time.Time                  `json:"createdAt"`
+	Id          openapi_types.UUID         `json:"id"`
+	LastPushAt  *time.Time                 `json:"lastPushAt"`
+	MappedUsers int                        `json:"mappedUsers"`
+	Name        string                     `json:"name"`
+	Serial      string                     `json:"serial"`
+	Status      AttendanceDeviceStatus     `json:"status"`
+}
+
+// AttendanceDeviceConnection online, a push in the last 15 minutes; offline, none since; never, no push yet.
+type AttendanceDeviceConnection string
+
+// AttendanceDeviceStatus defines model for AttendanceDevice.Status.
+type AttendanceDeviceStatus string
+
+// AttendanceDeviceCreate defines model for AttendanceDeviceCreate.
+type AttendanceDeviceCreate struct {
+	BranchId openapi_types.UUID `json:"branchId"`
+	Name     string             `json:"name"`
+
+	// Serial The serial number the device reports (SN).
+	Serial string `json:"serial"`
+}
+
+// AttendanceDeviceList defines model for AttendanceDeviceList.
+type AttendanceDeviceList struct {
+	Data           []AttendanceDevice `json:"data"`
+	DevicesEnabled bool               `json:"devicesEnabled"`
+}
+
+// AttendanceDeviceRegistered defines model for AttendanceDeviceRegistered.
+type AttendanceDeviceRegistered struct {
+	// Device Z-33b (owner decision D-22): a biometric device speaking the eSSL and ZKTeco push protocol. Its secret is shown once, when registered. A device is offline after 15 minutes without a push.
+	Device AttendanceDevice `json:"device"`
+
+	// PushPath The path to give the device as its server address after the host, /api/devices/<secret>; the device appends /iclock/... Shown once.
+	PushPath string `json:"pushPath"`
+
+	// Secret The device's secret, shown once; only its hash is kept.
+	Secret string `json:"secret"`
+}
+
 // AttendanceExportRequest defines model for AttendanceExportRequest.
 type AttendanceExportRequest struct {
 	// BranchId Only the people in this branch on the month's last day (or today, for the current month).
@@ -6919,6 +7010,9 @@ type AttendanceSettings struct {
 	// AbsentFlagEnabled A working day with no punches and no leave is flagged "Absent?" for HR to confirm as loss of pay (IMP-156). Provisional default on; never automatic.
 	AbsentFlagEnabled bool `json:"absentFlagEnabled"`
 
+	// DevicesEnabled Z-33b (owner decision D-22): whether biometric devices may push punches. Off by default; while off, every device's push is refused.
+	DevicesEnabled bool `json:"devicesEnabled"`
+
 	// EarlyLeaveMinutes Z-32a (owner decision D-22b (1)): a check-out more than this many minutes before the shift ends marks the day early leave, recorded only, never leave or pay. Default 15; 0 turns it off.
 	EarlyLeaveMinutes int `json:"earlyLeaveMinutes"`
 
@@ -6959,6 +7053,9 @@ type AttendanceSettings struct {
 type AttendanceSettingsPut struct {
 	// AbsentFlagEnabled Left out, unchanged.
 	AbsentFlagEnabled *bool `json:"absentFlagEnabled,omitempty"`
+
+	// DevicesEnabled Z-33b (D-22): biometric devices on or off. Left out, unchanged.
+	DevicesEnabled *bool `json:"devicesEnabled,omitempty"`
 
 	// EarlyLeaveMinutes Left out, unchanged (Z-32a).
 	EarlyLeaveMinutes *int `json:"earlyLeaveMinutes,omitempty"`
@@ -8070,6 +8167,24 @@ type DesignationPatch struct {
 	GradeId *openapi_types.UUID `json:"gradeId"`
 	Name    *string             `json:"name,omitempty"`
 	Status  *ActiveStatus       `json:"status,omitempty"`
+}
+
+// DeviceUser defines model for DeviceUser.
+type DeviceUser struct {
+	DeviceUserId string             `json:"deviceUserId"`
+	DisplayName  string             `json:"displayName"`
+	EmployeeCode string             `json:"employeeCode"`
+	EmployeeId   openapi_types.UUID `json:"employeeId"`
+}
+
+// DeviceUserList defines model for DeviceUserList.
+type DeviceUserList struct {
+	Data []DeviceUser `json:"data"`
+}
+
+// DeviceUserPut defines model for DeviceUserPut.
+type DeviceUserPut struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
 }
 
 // DisableReason Why sign-in is disabled (owner decision D-06); recorded in the audit log.
@@ -13387,7 +13502,7 @@ type Punch struct {
 	Location  *PunchLocation `json:"location,omitempty"`
 	PunchedAt time.Time      `json:"punchedAt"`
 
-	// Source Where the punch came from. Only the web today (IMP-067).
+	// Source Where the punch came from, the web (IMP-067) or a biometric device (Z-33b, D-22).
 	Source PunchSource `json:"source"`
 }
 
@@ -13397,7 +13512,7 @@ type PunchDirection string
 // PunchLocation Z-33a (D-22): only where the branch's geofence is on, whether the punch was inside or outside the office radius; a refused location is outside. Absent where the geofence is off. The coordinates are never stored.
 type PunchLocation string
 
-// PunchSource Where the punch came from. Only the web today (IMP-067).
+// PunchSource Where the punch came from, the web (IMP-067) or a biometric device (Z-33b, D-22).
 type PunchSource string
 
 // PunchCreate defines model for PunchCreate.
@@ -16959,6 +17074,12 @@ type ListAttendanceCorrectionsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// RegisterAttendanceDeviceParams defines parameters for RegisterAttendanceDevice.
+type RegisterAttendanceDeviceParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListAttendanceFlagsParams defines parameters for ListAttendanceFlags.
 type ListAttendanceFlagsParams struct {
 	From       *openapi_types.Date   `form:"from,omitempty" json:"from,omitempty"`
@@ -18295,6 +18416,12 @@ type UpdateAttendanceSettingsJSONRequestBody = AttendanceSettingsPut
 // ConfirmNightSafeguardsJSONRequestBody defines body for ConfirmNightSafeguards for application/json ContentType.
 type ConfirmNightSafeguardsJSONRequestBody = NightSafeguardsPut
 
+// RegisterAttendanceDeviceJSONRequestBody defines body for RegisterAttendanceDevice for application/json ContentType.
+type RegisterAttendanceDeviceJSONRequestBody = AttendanceDeviceCreate
+
+// MapDeviceUserJSONRequestBody defines body for MapDeviceUser for application/json ContentType.
+type MapDeviceUserJSONRequestBody = DeviceUserPut
+
 // ExportAttendanceRegisterJSONRequestBody defines body for ExportAttendanceRegister for application/json ContentType.
 type ExportAttendanceRegisterJSONRequestBody = AttendanceExportRequest
 
@@ -19440,6 +19567,24 @@ type ServerInterface interface {
 	// GetAttendanceCorrection An attendance correction
 	// (GET /attendance/corrections/{correctionId})
 	GetAttendanceCorrection(w http.ResponseWriter, r *http.Request, correctionId openapi_types.UUID)
+	// ListAttendanceDevices Biometric devices
+	// (GET /attendance/devices)
+	ListAttendanceDevices(w http.ResponseWriter, r *http.Request)
+	// RegisterAttendanceDevice Register a biometric device
+	// (POST /attendance/devices)
+	RegisterAttendanceDevice(w http.ResponseWriter, r *http.Request, params RegisterAttendanceDeviceParams)
+	// RetireAttendanceDevice Retire a biometric device
+	// (POST /attendance/devices/{deviceId}/retire)
+	RetireAttendanceDevice(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID)
+	// ListDeviceUsers A device's user IDs
+	// (GET /attendance/devices/{deviceId}/users)
+	ListDeviceUsers(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID)
+	// UnmapDeviceUser Remove a device user ID's mapping
+	// (DELETE /attendance/devices/{deviceId}/users/{deviceUser})
+	UnmapDeviceUser(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID, deviceUser string)
+	// MapDeviceUser Map a device user ID to an employee
+	// (PUT /attendance/devices/{deviceId}/users/{deviceUser})
+	MapDeviceUser(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID, deviceUser string)
 	// ExportAttendanceRegister Export a month's attendance as CSV
 	// (POST /attendance/exports)
 	ExportAttendanceRegister(w http.ResponseWriter, r *http.Request)
@@ -21161,6 +21306,42 @@ func (_ Unimplemented) ListAttendanceCorrections(w http.ResponseWriter, r *http.
 // GetAttendanceCorrection An attendance correction
 // (GET /attendance/corrections/{correctionId})
 func (_ Unimplemented) GetAttendanceCorrection(w http.ResponseWriter, r *http.Request, correctionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAttendanceDevices Biometric devices
+// (GET /attendance/devices)
+func (_ Unimplemented) ListAttendanceDevices(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RegisterAttendanceDevice Register a biometric device
+// (POST /attendance/devices)
+func (_ Unimplemented) RegisterAttendanceDevice(w http.ResponseWriter, r *http.Request, params RegisterAttendanceDeviceParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RetireAttendanceDevice Retire a biometric device
+// (POST /attendance/devices/{deviceId}/retire)
+func (_ Unimplemented) RetireAttendanceDevice(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListDeviceUsers A device's user IDs
+// (GET /attendance/devices/{deviceId}/users)
+func (_ Unimplemented) ListDeviceUsers(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UnmapDeviceUser Remove a device user ID's mapping
+// (DELETE /attendance/devices/{deviceId}/users/{deviceUser})
+func (_ Unimplemented) UnmapDeviceUser(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID, deviceUser string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MapDeviceUser Map a device user ID to an employee
+// (PUT /attendance/devices/{deviceId}/users/{deviceUser})
+func (_ Unimplemented) MapDeviceUser(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID, deviceUser string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -25475,6 +25656,183 @@ func (siw *ServerInterfaceWrapper) GetAttendanceCorrection(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAttendanceCorrection(w, r, correctionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAttendanceDevices operation middleware
+func (siw *ServerInterfaceWrapper) ListAttendanceDevices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAttendanceDevices(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RegisterAttendanceDevice operation middleware
+func (siw *ServerInterfaceWrapper) RegisterAttendanceDevice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RegisterAttendanceDeviceParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterAttendanceDevice(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetireAttendanceDevice operation middleware
+func (siw *ServerInterfaceWrapper) RetireAttendanceDevice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "deviceId" -------------
+	var deviceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deviceId", chi.URLParam(r, "deviceId"), &deviceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deviceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetireAttendanceDevice(w, r, deviceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDeviceUsers operation middleware
+func (siw *ServerInterfaceWrapper) ListDeviceUsers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "deviceId" -------------
+	var deviceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deviceId", chi.URLParam(r, "deviceId"), &deviceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deviceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDeviceUsers(w, r, deviceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnmapDeviceUser operation middleware
+func (siw *ServerInterfaceWrapper) UnmapDeviceUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "deviceId" -------------
+	var deviceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deviceId", chi.URLParam(r, "deviceId"), &deviceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deviceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "deviceUser" -------------
+	var deviceUser string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deviceUser", chi.URLParam(r, "deviceUser"), &deviceUser, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deviceUser", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnmapDeviceUser(w, r, deviceId, deviceUser)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MapDeviceUser operation middleware
+func (siw *ServerInterfaceWrapper) MapDeviceUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "deviceId" -------------
+	var deviceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deviceId", chi.URLParam(r, "deviceId"), &deviceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deviceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "deviceUser" -------------
+	var deviceUser string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deviceUser", chi.URLParam(r, "deviceUser"), &deviceUser, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deviceUser", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MapDeviceUser(w, r, deviceId, deviceUser)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -42856,6 +43214,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/attendance/geofences/{branchId}", wrapper.SetGeofence)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/attendance/devices", wrapper.ListAttendanceDevices)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/attendance/devices", wrapper.RegisterAttendanceDevice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/attendance/devices/{deviceId}/retire", wrapper.RetireAttendanceDevice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/attendance/devices/{deviceId}/users", wrapper.ListDeviceUsers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/attendance/devices/{deviceId}/users/{deviceUser}", wrapper.UnmapDeviceUser)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/attendance/devices/{deviceId}/users/{deviceUser}", wrapper.MapDeviceUser)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/employees/{employeeId}/rosters/{rosterId}/end", wrapper.EndRoster)
 	})
 	r.Group(func(r chi.Router) {
@@ -51196,6 +51572,1222 @@ type GetAttendanceCorrectiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetAttendanceCorrectiondefaultApplicationProblemPlusJSONResponse) VisitGetAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAttendanceDevicesRequestObject struct {
+}
+
+type ListAttendanceDevicesResponseObject interface {
+	VisitListAttendanceDevicesResponse(w http.ResponseWriter) error
+}
+
+type ListAttendanceDevices200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListAttendanceDevices200JSONResponse struct {
+	Body    AttendanceDeviceList
+	Headers ListAttendanceDevices200ResponseHeaders
+}
+
+func (response ListAttendanceDevices200JSONResponse) VisitListAttendanceDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAttendanceDevices401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAttendanceDevices401ApplicationProblemPlusJSONResponse) VisitListAttendanceDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAttendanceDevices403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListAttendanceDevices403ApplicationProblemPlusJSONResponse) VisitListAttendanceDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAttendanceDevices429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListAttendanceDevices429ApplicationProblemPlusJSONResponse) VisitListAttendanceDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAttendanceDevicesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListAttendanceDevicesdefaultApplicationProblemPlusJSONResponse) VisitListAttendanceDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterAttendanceDeviceRequestObject struct {
+	Params RegisterAttendanceDeviceParams
+	Body   *RegisterAttendanceDeviceJSONRequestBody
+}
+
+type RegisterAttendanceDeviceResponseObject interface {
+	VisitRegisterAttendanceDeviceResponse(w http.ResponseWriter) error
+}
+
+type RegisterAttendanceDevice201ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RegisterAttendanceDevice201JSONResponse struct {
+	Body    AttendanceDeviceRegistered
+	Headers RegisterAttendanceDevice201ResponseHeaders
+}
+
+func (response RegisterAttendanceDevice201JSONResponse) VisitRegisterAttendanceDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterAttendanceDevice401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterAttendanceDevice401ApplicationProblemPlusJSONResponse) VisitRegisterAttendanceDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterAttendanceDevice403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterAttendanceDevice403ApplicationProblemPlusJSONResponse) VisitRegisterAttendanceDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterAttendanceDevice409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterAttendanceDevice409ApplicationProblemPlusJSONResponse) VisitRegisterAttendanceDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterAttendanceDevice422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterAttendanceDevice422ApplicationProblemPlusJSONResponse) VisitRegisterAttendanceDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterAttendanceDevice429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterAttendanceDevice429ApplicationProblemPlusJSONResponse) VisitRegisterAttendanceDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterAttendanceDevicedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RegisterAttendanceDevicedefaultApplicationProblemPlusJSONResponse) VisitRegisterAttendanceDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetireAttendanceDeviceRequestObject struct {
+	DeviceId openapi_types.UUID `json:"deviceId"`
+}
+
+type RetireAttendanceDeviceResponseObject interface {
+	VisitRetireAttendanceDeviceResponse(w http.ResponseWriter) error
+}
+
+type RetireAttendanceDevice200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RetireAttendanceDevice200JSONResponse struct {
+	Body    AttendanceDevice
+	Headers RetireAttendanceDevice200ResponseHeaders
+}
+
+func (response RetireAttendanceDevice200JSONResponse) VisitRetireAttendanceDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetireAttendanceDevice401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RetireAttendanceDevice401ApplicationProblemPlusJSONResponse) VisitRetireAttendanceDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetireAttendanceDevice403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RetireAttendanceDevice403ApplicationProblemPlusJSONResponse) VisitRetireAttendanceDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetireAttendanceDevice404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RetireAttendanceDevice404ApplicationProblemPlusJSONResponse) VisitRetireAttendanceDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetireAttendanceDevice409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RetireAttendanceDevice409ApplicationProblemPlusJSONResponse) VisitRetireAttendanceDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetireAttendanceDevice429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RetireAttendanceDevice429ApplicationProblemPlusJSONResponse) VisitRetireAttendanceDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetireAttendanceDevicedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RetireAttendanceDevicedefaultApplicationProblemPlusJSONResponse) VisitRetireAttendanceDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDeviceUsersRequestObject struct {
+	DeviceId openapi_types.UUID `json:"deviceId"`
+}
+
+type ListDeviceUsersResponseObject interface {
+	VisitListDeviceUsersResponse(w http.ResponseWriter) error
+}
+
+type ListDeviceUsers200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListDeviceUsers200JSONResponse struct {
+	Body    DeviceUserList
+	Headers ListDeviceUsers200ResponseHeaders
+}
+
+func (response ListDeviceUsers200JSONResponse) VisitListDeviceUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDeviceUsers401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListDeviceUsers401ApplicationProblemPlusJSONResponse) VisitListDeviceUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDeviceUsers403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListDeviceUsers403ApplicationProblemPlusJSONResponse) VisitListDeviceUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDeviceUsers404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListDeviceUsers404ApplicationProblemPlusJSONResponse) VisitListDeviceUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDeviceUsers429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListDeviceUsers429ApplicationProblemPlusJSONResponse) VisitListDeviceUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDeviceUsersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListDeviceUsersdefaultApplicationProblemPlusJSONResponse) VisitListDeviceUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnmapDeviceUserRequestObject struct {
+	DeviceId   openapi_types.UUID `json:"deviceId"`
+	DeviceUser string             `json:"deviceUser"`
+}
+
+type UnmapDeviceUserResponseObject interface {
+	VisitUnmapDeviceUserResponse(w http.ResponseWriter) error
+}
+
+type UnmapDeviceUser204Response = NoContentResponse
+
+func (response UnmapDeviceUser204Response) VisitUnmapDeviceUserResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type UnmapDeviceUser401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UnmapDeviceUser401ApplicationProblemPlusJSONResponse) VisitUnmapDeviceUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnmapDeviceUser403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UnmapDeviceUser403ApplicationProblemPlusJSONResponse) VisitUnmapDeviceUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnmapDeviceUser404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UnmapDeviceUser404ApplicationProblemPlusJSONResponse) VisitUnmapDeviceUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnmapDeviceUser429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UnmapDeviceUser429ApplicationProblemPlusJSONResponse) VisitUnmapDeviceUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnmapDeviceUserdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UnmapDeviceUserdefaultApplicationProblemPlusJSONResponse) VisitUnmapDeviceUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MapDeviceUserRequestObject struct {
+	DeviceId   openapi_types.UUID `json:"deviceId"`
+	DeviceUser string             `json:"deviceUser"`
+	Body       *MapDeviceUserJSONRequestBody
+}
+
+type MapDeviceUserResponseObject interface {
+	VisitMapDeviceUserResponse(w http.ResponseWriter) error
+}
+
+type MapDeviceUser200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type MapDeviceUser200JSONResponse struct {
+	Body    DeviceUser
+	Headers MapDeviceUser200ResponseHeaders
+}
+
+func (response MapDeviceUser200JSONResponse) VisitMapDeviceUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MapDeviceUser401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response MapDeviceUser401ApplicationProblemPlusJSONResponse) VisitMapDeviceUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MapDeviceUser403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response MapDeviceUser403ApplicationProblemPlusJSONResponse) VisitMapDeviceUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MapDeviceUser404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response MapDeviceUser404ApplicationProblemPlusJSONResponse) VisitMapDeviceUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MapDeviceUser409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response MapDeviceUser409ApplicationProblemPlusJSONResponse) VisitMapDeviceUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MapDeviceUser422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response MapDeviceUser422ApplicationProblemPlusJSONResponse) VisitMapDeviceUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MapDeviceUser429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response MapDeviceUser429ApplicationProblemPlusJSONResponse) VisitMapDeviceUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MapDeviceUserdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response MapDeviceUserdefaultApplicationProblemPlusJSONResponse) VisitMapDeviceUserResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -155178,6 +156770,24 @@ type StrictServerInterface interface {
 	// GetAttendanceCorrection An attendance correction
 	// (GET /attendance/corrections/{correctionId})
 	GetAttendanceCorrection(ctx context.Context, request GetAttendanceCorrectionRequestObject) (GetAttendanceCorrectionResponseObject, error)
+	// ListAttendanceDevices Biometric devices
+	// (GET /attendance/devices)
+	ListAttendanceDevices(ctx context.Context, request ListAttendanceDevicesRequestObject) (ListAttendanceDevicesResponseObject, error)
+	// RegisterAttendanceDevice Register a biometric device
+	// (POST /attendance/devices)
+	RegisterAttendanceDevice(ctx context.Context, request RegisterAttendanceDeviceRequestObject) (RegisterAttendanceDeviceResponseObject, error)
+	// RetireAttendanceDevice Retire a biometric device
+	// (POST /attendance/devices/{deviceId}/retire)
+	RetireAttendanceDevice(ctx context.Context, request RetireAttendanceDeviceRequestObject) (RetireAttendanceDeviceResponseObject, error)
+	// ListDeviceUsers A device's user IDs
+	// (GET /attendance/devices/{deviceId}/users)
+	ListDeviceUsers(ctx context.Context, request ListDeviceUsersRequestObject) (ListDeviceUsersResponseObject, error)
+	// UnmapDeviceUser Remove a device user ID's mapping
+	// (DELETE /attendance/devices/{deviceId}/users/{deviceUser})
+	UnmapDeviceUser(ctx context.Context, request UnmapDeviceUserRequestObject) (UnmapDeviceUserResponseObject, error)
+	// MapDeviceUser Map a device user ID to an employee
+	// (PUT /attendance/devices/{deviceId}/users/{deviceUser})
+	MapDeviceUser(ctx context.Context, request MapDeviceUserRequestObject) (MapDeviceUserResponseObject, error)
 	// ExportAttendanceRegister Export a month's attendance as CSV
 	// (POST /attendance/exports)
 	ExportAttendanceRegister(ctx context.Context, request ExportAttendanceRegisterRequestObject) (ExportAttendanceRegisterResponseObject, error)
@@ -157812,6 +159422,176 @@ func (sh *strictHandler) GetAttendanceCorrection(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAttendanceCorrectionResponseObject); ok {
 		if err := validResponse.VisitGetAttendanceCorrectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAttendanceDevices operation middleware
+func (sh *strictHandler) ListAttendanceDevices(w http.ResponseWriter, r *http.Request) {
+	var request ListAttendanceDevicesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAttendanceDevices(ctx, request.(ListAttendanceDevicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAttendanceDevices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAttendanceDevicesResponseObject); ok {
+		if err := validResponse.VisitListAttendanceDevicesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RegisterAttendanceDevice operation middleware
+func (sh *strictHandler) RegisterAttendanceDevice(w http.ResponseWriter, r *http.Request, params RegisterAttendanceDeviceParams) {
+	var request RegisterAttendanceDeviceRequestObject
+
+	request.Params = params
+
+	var body RegisterAttendanceDeviceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RegisterAttendanceDevice(ctx, request.(RegisterAttendanceDeviceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RegisterAttendanceDevice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RegisterAttendanceDeviceResponseObject); ok {
+		if err := validResponse.VisitRegisterAttendanceDeviceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RetireAttendanceDevice operation middleware
+func (sh *strictHandler) RetireAttendanceDevice(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID) {
+	var request RetireAttendanceDeviceRequestObject
+
+	request.DeviceId = deviceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RetireAttendanceDevice(ctx, request.(RetireAttendanceDeviceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RetireAttendanceDevice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RetireAttendanceDeviceResponseObject); ok {
+		if err := validResponse.VisitRetireAttendanceDeviceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDeviceUsers operation middleware
+func (sh *strictHandler) ListDeviceUsers(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID) {
+	var request ListDeviceUsersRequestObject
+
+	request.DeviceId = deviceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDeviceUsers(ctx, request.(ListDeviceUsersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDeviceUsers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDeviceUsersResponseObject); ok {
+		if err := validResponse.VisitListDeviceUsersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnmapDeviceUser operation middleware
+func (sh *strictHandler) UnmapDeviceUser(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID, deviceUser string) {
+	var request UnmapDeviceUserRequestObject
+
+	request.DeviceId = deviceId
+	request.DeviceUser = deviceUser
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UnmapDeviceUser(ctx, request.(UnmapDeviceUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnmapDeviceUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnmapDeviceUserResponseObject); ok {
+		if err := validResponse.VisitUnmapDeviceUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MapDeviceUser operation middleware
+func (sh *strictHandler) MapDeviceUser(w http.ResponseWriter, r *http.Request, deviceId openapi_types.UUID, deviceUser string) {
+	var request MapDeviceUserRequestObject
+
+	request.DeviceId = deviceId
+	request.DeviceUser = deviceUser
+
+	var body MapDeviceUserJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MapDeviceUser(ctx, request.(MapDeviceUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MapDeviceUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MapDeviceUserResponseObject); ok {
+		if err := validResponse.VisitMapDeviceUserResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

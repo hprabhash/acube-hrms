@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { routedApi } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 import { BranchGeofences } from "./geofences";
-import { markWords } from "./month-view";
+import { markWords, punchWords } from "./month-view";
 import { MyAttendance } from "./my-attendance";
 
 const TZ = "Asia/Kolkata";
@@ -118,6 +118,13 @@ describe("BranchGeofences", () => {
     await user.selectOptions(within(dialog).getByLabelText("Geofence"), "off");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await within(dialog).findByText(/An org admin has locked this setting/)).toBeTruthy();
+  });
+
+  it("says where each punch came from and whether it was at the office", () => {
+    expect(punchWords({ direction: "in", source: "web", location: "inside", distanceMetres: 120 } as never)).toBe("Check-in on the web, at the office (120 m)");
+    expect(punchWords({ direction: "out", source: "device" } as never)).toBe("Check-out on a device");
+    expect(punchWords({ direction: "in", source: "web", location: "outside" } as never)).toBe("Check-in on the web, outside the office (location not given)");
+    expect(punchWords({ direction: "out", source: "web", location: "outside", distanceMetres: 1919 } as never)).toBe("Check-out on the web, outside the office (1,919 m)");
   });
 
   it("names the outside-office mark", () => {

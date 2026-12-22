@@ -869,6 +869,14 @@ paths:
     $ref: paths/shifts.yaml#/attendance-geofences
   /attendance/geofences/{branchId}:
     $ref: paths/shifts.yaml#/attendance-geofence
+  /attendance/devices:
+    $ref: paths/shifts.yaml#/attendance-devices
+  /attendance/devices/{deviceId}/retire:
+    $ref: paths/shifts.yaml#/attendance-device-retire
+  /attendance/devices/{deviceId}/users:
+    $ref: paths/shifts.yaml#/attendance-device-users
+  /attendance/devices/{deviceId}/users/{deviceUser}:
+    $ref: paths/shifts.yaml#/attendance-device-user
   /employees/{employeeId}/rosters/{rosterId}/end:
     $ref: paths/shifts.yaml#/employee-roster-end
   /employees/{employeeId}/overtime-eligibility:

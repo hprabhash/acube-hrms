@@ -1625,3 +1625,16 @@ Codex unavailable until 2027-01-11; self-review of the diff.
   - A refused position not counting as outside failed TestGeofence.
   - Dropping the work-from-home exemption from the mark failed it too.
 - **Process slip.** The contract check regenerates the API client, and I ran it while the cp13 browser run was building: browser batches 2 and 3 failed their type check. They are rerun at the end of cp13.
+
+## Z-33b: the biometric device base (IMP-314), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Trust boundary.** A device has no session. The push route is outside /api/v1, with the origin check and CSRF not applied, so the secret in the path is the authorization, and the serial must match it as well.
+  - app.device_push is granted to acube_auth only, never to acube_app; db test 203 checks both.
+  - key_hash is not selectable by acube_app, and only the function sets last_push_at.
+- **Alternation and ordering.** Alternation copies the stamp trigger's rule, a day's punches alternating in, out. Records are sorted by time, and a record at or before the day's last punch is skipped, so the trigger's repeat check never aborts a whole push.
+- **Rate limiting.** The push route has no rate limit; guessing a 256-bit secret is not practical, and the 1 MiB and 1000-record caps bound the work per request. Noted in KL-181.
+- **Probes.**
+  - Treating a switched-off company as on failed TestDevicePush.
+  - Moving the offline threshold to 30 minutes failed TestDevices.
+  - Removing the parser's record cap failed TestParseAttLog.

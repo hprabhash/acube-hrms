@@ -647,6 +647,102 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/attendance/devices": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Biometric devices
+         * @description Z-33b (owner decision D-22): the company's biometric devices, newest first, with whether they are switched on for the company (off by default) and each one's connection.
+         */
+        readonly get: operations["listAttendanceDevices"];
+        readonly put?: never;
+        /**
+         * Register a biometric device
+         * @description Z-33b (D-22): registers a device for a branch by its serial (409 serial_taken while another active device has it) and returns its secret and push path once. Registering works while devices are switched off; pushes are refused until they are on.
+         */
+        readonly post: operations["registerAttendanceDevice"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/attendance/devices/{deviceId}/retire": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly deviceId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Retire a biometric device
+         * @description Z-33b (D-22): the device's pushes are refused from now on. Final; a retired device is kept with its punches.
+         */
+        readonly post: operations["retireAttendanceDevice"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/attendance/devices/{deviceId}/users": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly deviceId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A device's user IDs
+         * @description Z-33b (D-22): which employee each of the device's user IDs is, by user ID.
+         */
+        readonly get: operations["listDeviceUsers"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/attendance/devices/{deviceId}/users/{deviceUser}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly deviceId: string;
+                /** @description The user ID on the device (its own numbering, not a UUID). */
+                readonly deviceUser: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Map a device user ID to an employee
+         * @description Z-33b (D-22): the device's user ID is this employee from now on; a user ID already mapped is remapped. An employee has one user ID per device (409 employee_mapped). An active device only (409 device_retired).
+         */
+        readonly put: operations["mapDeviceUser"];
+        readonly post?: never;
+        /**
+         * Remove a device user ID's mapping
+         * @description Z-33b (D-22): the user ID's later pushes are counted as unknown; punches already recorded stay.
+         */
+        readonly delete: operations["unmapDeviceUser"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/attendance/exports": {
         readonly parameters: {
             readonly query?: never;
@@ -10339,6 +10435,46 @@ export type components = {
             /** @description An approved work-from-home day (IMP-154, item 21); on a working day without punches it counts as present (kind worked). */
             readonly workFromHome: boolean;
         };
+        /** @description Z-33b (owner decision D-22): a biometric device speaking the eSSL and ZKTeco push protocol. Its secret is shown once, when registered. A device is offline after 15 minutes without a push. */
+        readonly AttendanceDevice: {
+            /** Format: uuid */
+            readonly branchId: string;
+            readonly branchName: string;
+            /**
+             * @description online, a push in the last 15 minutes; offline, none since; never, no push yet.
+             * @enum {string}
+             */
+            readonly connection: "online" | "offline" | "never";
+            /** Format: date-time */
+            readonly createdAt: string;
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            readonly lastPushAt: string | null;
+            readonly mappedUsers: number;
+            readonly name: string;
+            readonly serial: string;
+            /** @enum {string} */
+            readonly status: "active" | "retired";
+        };
+        readonly AttendanceDeviceCreate: {
+            /** Format: uuid */
+            readonly branchId: string;
+            readonly name: string;
+            /** @description The serial number the device reports (SN). */
+            readonly serial: string;
+        };
+        readonly AttendanceDeviceList: {
+            readonly data: readonly components["schemas"]["AttendanceDevice"][];
+            readonly devicesEnabled: boolean;
+        };
+        readonly AttendanceDeviceRegistered: {
+            readonly device: components["schemas"]["AttendanceDevice"];
+            /** @description The path to give the device as its server address after the host, /api/devices/<secret>; the device appends /iclock/... Shown once. */
+            readonly pushPath: string;
+            /** @description The device's secret, shown once; only its hash is kept. */
+            readonly secret: string;
+        };
         readonly AttendanceExportRequest: {
             /**
              * Format: uuid
@@ -10416,6 +10552,8 @@ export type components = {
         readonly AttendanceSettings: {
             /** @description A working day with no punches and no leave is flagged "Absent?" for HR to confirm as loss of pay (IMP-156). Provisional default on; never automatic. */
             readonly absentFlagEnabled: boolean;
+            /** @description Z-33b (owner decision D-22): whether biometric devices may push punches. Off by default; while off, every device's push is refused. */
+            readonly devicesEnabled: boolean;
             /** @description Z-32a (owner decision D-22b (1)): a check-out more than this many minutes before the shift ends marks the day early leave, recorded only, never leave or pay. Default 15; 0 turns it off. */
             readonly earlyLeaveMinutes: number;
             /** @description Z-32e (KL-126): the day of the month every holder of attendance.manage is reminded, once, to decide last month's flags (the worker's job). Default 1; 0 turns the reminder off. */
@@ -10443,6 +10581,8 @@ export type components = {
         readonly AttendanceSettingsPut: {
             /** @description Left out, unchanged. */
             readonly absentFlagEnabled?: boolean;
+            /** @description Z-33b (D-22): biometric devices on or off. Left out, unchanged. */
+            readonly devicesEnabled?: boolean;
             /** @description Left out, unchanged (Z-32a). */
             readonly earlyLeaveMinutes?: number;
             /** @description Left out, unchanged (Z-32e). */
@@ -11301,6 +11441,20 @@ export type components = {
             readonly gradeId?: string | null;
             readonly name?: string;
             readonly status?: components["schemas"]["ActiveStatus"];
+        };
+        readonly DeviceUser: {
+            readonly deviceUserId: string;
+            readonly displayName: string;
+            readonly employeeCode: string;
+            /** Format: uuid */
+            readonly employeeId: string;
+        };
+        readonly DeviceUserList: {
+            readonly data: readonly components["schemas"]["DeviceUser"][];
+        };
+        readonly DeviceUserPut: {
+            /** Format: uuid */
+            readonly employeeId: string;
         };
         /**
          * @description Why sign-in is disabled (owner decision D-06); recorded in the audit log.
@@ -15368,10 +15522,10 @@ export type components = {
             /** Format: date-time */
             readonly punchedAt: string;
             /**
-             * @description Where the punch came from. Only the web today (IMP-067).
+             * @description Where the punch came from, the web (IMP-067) or a biometric device (Z-33b, D-22).
              * @enum {string}
              */
-            readonly source: "web";
+            readonly source: "web" | "device";
         };
         readonly PunchCreate: {
             /** @enum {string} */
@@ -20113,6 +20267,7 @@ export interface operations {
                      *       "overtimeRatePercent": 200,
                      *       "overtimeDayDivisor": 26,
                      *       "overtimeDailyMinutes": 480,
+                     *       "devicesEnabled": false,
                      *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [
@@ -20189,6 +20344,7 @@ export interface operations {
                      *       "overtimeRatePercent": 200,
                      *       "overtimeDayDivisor": 26,
                      *       "overtimeDailyMinutes": 480,
+                     *       "devicesEnabled": false,
                      *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [
@@ -20273,6 +20429,7 @@ export interface operations {
                      *       "overtimeRatePercent": 200,
                      *       "overtimeDayDivisor": 26,
                      *       "overtimeDailyMinutes": 480,
+                     *       "devicesEnabled": false,
                      *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [
@@ -20411,6 +20568,262 @@ export interface operations {
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listAttendanceDevices: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The devices. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "devicesEnabled": true,
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e961",
+                     *           "name": "Front door",
+                     *           "serial": "CQZ7231260001",
+                     *           "branchId": "00000000-0000-7000-8000-00000000e951",
+                     *           "branchName": "Chennai head office",
+                     *           "status": "active",
+                     *           "connection": "online",
+                     *           "lastPushAt": "2026-12-22T04:10:00Z",
+                     *           "mappedUsers": 12,
+                     *           "createdAt": "2026-12-20T05:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AttendanceDeviceList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly registerAttendanceDevice: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Front door",
+                 *       "serial": "CQZ7231260001",
+                 *       "branchId": "00000000-0000-7000-8000-00000000e951"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AttendanceDeviceCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Registered; the secret is not shown again. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "device": {
+                     *         "id": "00000000-0000-7000-8000-00000000e961",
+                     *         "name": "Front door",
+                     *         "serial": "CQZ7231260001",
+                     *         "branchId": "00000000-0000-7000-8000-00000000e951",
+                     *         "branchName": "Chennai head office",
+                     *         "status": "active",
+                     *         "connection": "never",
+                     *         "lastPushAt": null,
+                     *         "mappedUsers": 0,
+                     *         "createdAt": "2026-12-20T05:00:00Z"
+                     *       },
+                     *       "pushPath": "/api/devices/EXAMPLEdeviceSECRETshownONCEnotREAL_01234567",
+                     *       "secret": "EXAMPLEdeviceSECRETshownONCEnotREAL_01234567"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AttendanceDeviceRegistered"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly retireAttendanceDevice: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly deviceId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The device, retired. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e961",
+                     *       "name": "Front door",
+                     *       "serial": "CQZ7231260001",
+                     *       "branchId": "00000000-0000-7000-8000-00000000e951",
+                     *       "branchName": "Chennai head office",
+                     *       "status": "retired",
+                     *       "connection": "online",
+                     *       "lastPushAt": "2026-12-22T04:10:00Z",
+                     *       "mappedUsers": 12,
+                     *       "createdAt": "2026-12-20T05:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AttendanceDevice"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listDeviceUsers: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly deviceId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The mapped user IDs. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "deviceUserId": "7",
+                     *           "employeeId": "00000000-0000-7000-8000-00000000e971",
+                     *           "employeeCode": "ATS-000007",
+                     *           "displayName": "Asha A"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["DeviceUserList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly mapDeviceUser: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly deviceId: string;
+                /** @description The user ID on the device (its own numbering, not a UUID). */
+                readonly deviceUser: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeId": "00000000-0000-7000-8000-00000000e971"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["DeviceUserPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The mapping. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "deviceUserId": "7",
+                     *       "employeeId": "00000000-0000-7000-8000-00000000e971",
+                     *       "employeeCode": "ATS-000007",
+                     *       "displayName": "Asha A"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["DeviceUser"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly unmapDeviceUser: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly deviceId: string;
+                /** @description The user ID on the device (its own numbering, not a UUID). */
+                readonly deviceUser: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];

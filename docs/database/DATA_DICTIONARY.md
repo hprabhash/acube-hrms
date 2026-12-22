@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00183
+- **Schema version:** migration 00184
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 194 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 672 functions of schema `app`.
+- **Contents:** 196 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 674 functions of schema `app`.
 
 ## Conventions
 
@@ -2643,18 +2643,21 @@ Web check-ins and check-outs (IMP-067). Never changed or deleted; a correction o
 | `source`          | `text`                     | no   | `'web'::text` |                                                                                                            |
 | `location`        | `text`                     | yes  |               | Z-33a (D-22): inside or outside the branch geofence at the punch; null where it is off. Never coordinates. |
 | `distance_metres` | `integer`                  | yes  |               | Z-33a (D-22): metres from the office; null when off or the location was refused.                           |
+| `device_id`       | `uuid`                     | yes  |               | Z-33b (D-22): the device a device punch came from.                                                         |
 
 Constraints and indexes:
 
 - Primary key `attendance_punches_pkey`: `PRIMARY KEY (id)`
 - Unique `attendance_punches_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `attendance_punches_device_fk`: `FOREIGN KEY (tenant_id, device_id) REFERENCES attendance_devices(tenant_id, id)`
 - Foreign key `attendance_punches_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
 - Foreign key `attendance_punches_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `attendance_punches_device_source`: `CHECK (((source = 'device'::text) = (device_id IS NOT NULL)))`
 - Check `attendance_punches_direction_check`: `CHECK ((direction = ANY (ARRAY['in'::text, 'out'::text])))`
 - Check `attendance_punches_distance_located`: `CHECK (((location IS NOT NULL) OR (distance_metres IS NULL)))`
 - Check `attendance_punches_distance_metres_check`: `CHECK (((distance_metres >= 0) AND (distance_metres <= 20100000)))`
 - Check `attendance_punches_location_check`: `CHECK ((location = ANY (ARRAY['inside'::text, 'outside'::text])))`
-- Check `attendance_punches_source_check`: `CHECK ((source = 'web'::text))`
+- Check `attendance_punches_source_check`: `CHECK ((source = ANY (ARRAY['web'::text, 'device'::text])))`
 - Index `attendance_punches_employee_idx`: `btree (tenant_id, employee_id, work_date, punched_at)`
 
 Row-level security policies:
@@ -2861,7 +2864,7 @@ Per company (IMP-146): the late grace minutes (provisional default 15, BR-ATT-00
 
 - **Row-level security:** yes
 - **Data class:** Internal
-- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (absent_flag_enabled, early_leave_minutes, flag_review_day, grace_minutes, half_day_minutes, missed_checkout_flag_days, overtime_daily_minutes, overtime_day_divisor, overtime_rate_percent, overtime_weekly_minutes, safeguards, safeguards_confirmed_at, safeguards_confirmed_by); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (absent_flag_enabled, devices_enabled, early_leave_minutes, flag_review_day, grace_minutes, half_day_minutes, missed_checkout_flag_days, overtime_daily_minutes, overtime_day_divisor, overtime_rate_percent, overtime_weekly_minutes, safeguards, safeguards_confirmed_at, safeguards_confirmed_by); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
 | Column                      | Type                       | Null | Default        | Description                                                                                                                                                      |
 | --------------------------- | -------------------------- | ---- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2880,6 +2883,7 @@ Per company (IMP-146): the late grace minutes (provisional default 15, BR-ATT-00
 | `overtime_rate_percent`     | `integer`                  | no   | `200`          | Z-32g3 (D-22b (5)): approved overtime is paid at this percent of the ordinary hourly rate; 200 (twice, OSH Code s.27) by default.                                |
 | `overtime_day_divisor`      | `integer`                  | no   | `26`           | Z-32g3: the ordinary daily rate is the month's wages divided by this; 26 (OSH Central Rules r.69(3)) by default.                                                 |
 | `overtime_daily_minutes`    | `integer`                  | no   | `480`          | Z-32g3: the ordinary hourly rate is the daily rate divided by these normal daily hours; 8 hours by default.                                                      |
+| `devices_enabled`           | `boolean`                  | no   | `false`        | Z-33b (D-22): whether biometric devices may push punches; off by default.                                                                                        |
 
 Constraints and indexes:
 
@@ -2954,6 +2958,88 @@ Triggers:
 - `branch_geofences_no_truncate`: `BEFORE TRUNCATE ON public.branch_geofences FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 - `branch_geofences_stamp`: `BEFORE INSERT OR UPDATE ON public.branch_geofences FOR EACH ROW EXECUTE FUNCTION app.branch_geofence_stamp()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.branch_geofences DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('attendance')`
+
+### `attendance_devices`
+
+Z-33b (D-22): a company's biometric devices: branch, serial and the hash of the secret in its push address; retired, never deleted. last_push_at is set only by app.device_push.
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` INSERT (branch_id, id, key_hash, name, serial, tenant_id), SELECT (branch_id, created_at, created_by, id, last_push_at, name, retired_at, serial, status, tenant_id), UPDATE (branch_id, name, status); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column         | Type                       | Null | Default          |
+| -------------- | -------------------------- | ---- | ---------------- |
+| `id`           | `uuid`                     | no   | `uuidv7()`       |
+| `tenant_id`    | `uuid`                     | no   |                  |
+| `branch_id`    | `uuid`                     | no   |                  |
+| `name`         | `text`                     | no   |                  |
+| `serial`       | `text`                     | no   |                  |
+| `key_hash`     | `bytea`                    | no   |                  |
+| `status`       | `text`                     | no   | `'active'::text` |
+| `last_push_at` | `timestamp with time zone` | yes  |                  |
+| `created_by`   | `uuid`                     | yes  |                  |
+| `created_at`   | `timestamp with time zone` | no   | `now()`          |
+| `retired_at`   | `timestamp with time zone` | yes  |                  |
+
+Constraints and indexes:
+
+- Primary key `attendance_devices_pkey`: `PRIMARY KEY (id)`
+- Unique `attendance_devices_key_hash_key`: `UNIQUE (key_hash)`
+- Unique `attendance_devices_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `attendance_devices_tenant_id_branch_id_fkey`: `FOREIGN KEY (tenant_id, branch_id) REFERENCES branches(tenant_id, id)`
+- Foreign key `attendance_devices_tenant_id_created_by_fkey`: `FOREIGN KEY (tenant_id, created_by) REFERENCES users(tenant_id, id)`
+- Foreign key `attendance_devices_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `attendance_devices_check`: `CHECK (((status = 'retired'::text) = (retired_at IS NOT NULL)))`
+- Check `attendance_devices_key_hash_check`: `CHECK ((length(key_hash) = 32))`
+- Check `attendance_devices_name_check`: `CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 80)))`
+- Check `attendance_devices_serial_check`: `CHECK ((serial ~ '^[A-Za-z0-9_-]{4,40}$'::text))`
+- Check `attendance_devices_status_check`: `CHECK ((status = ANY (ARRAY['active'::text, 'retired'::text])))`
+- Index `attendance_devices_serial_idx`: `btree (tenant_id, serial) WHERE (status = 'active'::text)`
+
+Row-level security policies:
+
+- `attendance_devices_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('attendance.manage'::text) AS bound_user_all_scope)`
+- `attendance_devices_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('attendance.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('attendance.manage'::text) AS bound_user_all_scope)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `attendance_devices_guard`: `BEFORE INSERT OR UPDATE ON public.attendance_devices FOR EACH ROW EXECUTE FUNCTION app.attendance_device_guard()`
+- `attendance_devices_no_delete`: `BEFORE DELETE ON public.attendance_devices FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `attendance_devices_no_truncate`: `BEFORE TRUNCATE ON public.attendance_devices FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
+### `attendance_device_users`
+
+Z-33b (D-22): which employee a device's user ID is; one ID and one employee per device. Removed to unmap.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` DELETE, SELECT; `acube_app` INSERT (device_id, device_user_id, employee_id, tenant_id); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column           | Type                       | Null | Default    |
+| ---------------- | -------------------------- | ---- | ---------- |
+| `id`             | `uuid`                     | no   | `uuidv7()` |
+| `tenant_id`      | `uuid`                     | no   |            |
+| `device_id`      | `uuid`                     | no   |            |
+| `device_user_id` | `text`                     | no   |            |
+| `employee_id`    | `uuid`                     | no   |            |
+| `created_at`     | `timestamp with time zone` | no   | `now()`    |
+
+Constraints and indexes:
+
+- Primary key `attendance_device_users_pkey`: `PRIMARY KEY (id)`
+- Unique `attendance_device_users_device_id_device_user_id_key`: `UNIQUE (device_id, device_user_id)`
+- Unique `attendance_device_users_device_id_employee_id_key`: `UNIQUE (device_id, employee_id)`
+- Foreign key `attendance_device_users_tenant_id_device_id_fkey`: `FOREIGN KEY (tenant_id, device_id) REFERENCES attendance_devices(tenant_id, id)`
+- Foreign key `attendance_device_users_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `attendance_device_users_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `attendance_device_users_device_user_id_check`: `CHECK ((device_user_id ~ '^[0-9A-Za-z]{1,24}$'::text))`
+
+Row-level security policies:
+
+- `attendance_device_users_delete` (restrictive, DELETE, to acube_app); using `( SELECT app.bound_user_all_scope('attendance.manage'::text) AS bound_user_all_scope)`
+- `attendance_device_users_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('attendance.manage'::text) AS bound_user_all_scope)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ### `employee_shift_assignments`
 
@@ -9261,6 +9347,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `assertion_purge(p_limit integer)`                                                                                                                                                                                                                                                               | `integer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner, acube_worker   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `attendance_day(p_employee uuid, p_at timestamp with time zone)`                                                                                                                                                                                                                                 | `date`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | definer  | acube_app, acube_owner      | The attendance day of an instant for an employee the caller may read (IMP-146): a night shift's hours after midnight belong to its start date.                                                                                                                                                                                                                                                                                                                                                              |
 | `attendance_day_of(p_tenant uuid, p_employee uuid, p_at timestamp with time zone)`                                                                                                                                                                                                               | `date`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | definer  | acube_owner                 | The attendance day of an instant for an employee of a company (IMP-146), for the punch stamp; owner only.                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `attendance_device_guard()`                                                                                                                                                                                                                                                                      | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | invoker  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `attendance_flag_kind_guard()`                                                                                                                                                                                                                                                                   | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 | A flag's kind and minutes change only when a dismissed flag is raised again, open, as the other kind; audited as attendance_flag.reraised (Z-32e, KL-127).                                                                                                                                                                                                                                                                                                                                                  |
 | `attendance_flag_period_guard()`                                                                                                                                                                                                                                                                 | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `attendance_flag_reviews_run(p_now timestamp with time zone)`                                                                                                                                                                                                                                    | `integer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner, acube_worker   | The worker's monthly reminder (Z-32e, KL-126): on each active company's flag_review_day, tells every active holder of attendance.manage once to decide last month's attendance flags.                                                                                                                                                                                                                                                                                                                       |
@@ -9374,6 +9461,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `delete_employee_documents(p_tenant uuid, p_documents uuid[])`                                                                                                                                                                                                                                   | `integer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 | Deletes the given employee documents of a company and their files, queueing the stored objects in file_object_purges (IMP-185). A document kept as the proof of a bank or PAN change is left. Owner only.                                                                                                                                                                                                                                                                                                   |
 | `delete_helpdesk_tickets(p_tenant uuid, p_tickets uuid[])`                                                                                                                                                                                                                                       | `integer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 | Deletes help desk tickets of a company with their messages and events (IMP-185). Owner only.                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `designation_grade_guard()`                                                                                                                                                                                                                                                                      | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `device_push(p_key_hash bytea, p_serial text, p_records jsonb)`                                                                                                                                                                                                                                  | `TABLE(outcome text, accepted integer, ignored integer, unknown_users integer)`                                                                                                                                                                                                                                                                                                                                                                                                                                           | definer  | acube_auth, acube_owner     | Z-33b (D-22): records a biometric device's push as device punches; auth pool only.                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `digest_field(p_tag integer, p_bytes bytea)`                                                                                                                                                                                                                                                     | `bytea`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `employee_aadhaar_guard()`                                                                                                                                                                                                                                                                       | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `employee_aadhaar_removed()`                                                                                                                                                                                                                                                                     | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |

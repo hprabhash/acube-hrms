@@ -22,8 +22,8 @@ Punch:
       enum: [in, out]
     source:
       type: string
-      enum: [web]
-      description: Where the punch came from. Only the web today (IMP-067).
+      enum: [web, device]
+      description: Where the punch came from, the web (IMP-067) or a biometric device (Z-33b, D-22).
     location:
       type: string
       enum: [inside, outside]

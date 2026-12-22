@@ -53401,6 +53401,474 @@
     }
    }
   },
+  "/attendance/devices": {
+   "get": {
+    "operationId": "listAttendanceDevices",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Biometric devices",
+    "description": "Z-33b (owner decision D-22): the company's biometric devices, newest first, with whether they are switched on for the company (off by default) and each one's connection.",
+    "x-acube-authorization": {
+     "permission": "attendance.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "attendance.view or attendance.manage; records of the caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The devices.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AttendanceDeviceList"
+        },
+        "example": {
+         "devicesEnabled": true,
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-00000000e961",
+           "name": "Front door",
+           "serial": "CQZ7231260001",
+           "branchId": "00000000-0000-7000-8000-00000000e951",
+           "branchName": "Chennai head office",
+           "status": "active",
+           "connection": "online",
+           "lastPushAt": "2026-12-22T04:10:00Z",
+           "mappedUsers": 12,
+           "createdAt": "2026-12-20T05:00:00Z"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "registerAttendanceDevice",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Register a biometric device",
+    "description": "Z-33b (D-22): registers a device for a branch by its serial (409 serial_taken while another active device has it) and returns its secret and push path once. Registering works while devices are switched off; pushes are refused until they are on.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "attendance.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "attendance.device_registered",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AttendanceDeviceCreate"
+       },
+       "example": {
+        "name": "Front door",
+        "serial": "CQZ7231260001",
+        "branchId": "00000000-0000-7000-8000-00000000e951"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Registered; the secret is not shown again.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AttendanceDeviceRegistered"
+        },
+        "example": {
+         "device": {
+          "id": "00000000-0000-7000-8000-00000000e961",
+          "name": "Front door",
+          "serial": "CQZ7231260001",
+          "branchId": "00000000-0000-7000-8000-00000000e951",
+          "branchName": "Chennai head office",
+          "status": "active",
+          "connection": "never",
+          "lastPushAt": null,
+          "mappedUsers": 0,
+          "createdAt": "2026-12-20T05:00:00Z"
+         },
+         "pushPath": "/api/devices/EXAMPLEdeviceSECRETshownONCEnotREAL_01234567",
+         "secret": "EXAMPLEdeviceSECRETshownONCEnotREAL_01234567"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/attendance/devices/{deviceId}/retire": {
+   "parameters": [
+    {
+     "name": "deviceId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "retireAttendanceDevice",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Retire a biometric device",
+    "description": "Z-33b (D-22): the device's pushes are refused from now on. Final; a retired device is kept with its punches.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "attendance.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "attendance.device_retired",
+    "responses": {
+     "200": {
+      "description": "The device, retired.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AttendanceDevice"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000e961",
+         "name": "Front door",
+         "serial": "CQZ7231260001",
+         "branchId": "00000000-0000-7000-8000-00000000e951",
+         "branchName": "Chennai head office",
+         "status": "retired",
+         "connection": "online",
+         "lastPushAt": "2026-12-22T04:10:00Z",
+         "mappedUsers": 12,
+         "createdAt": "2026-12-20T05:00:00Z"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/attendance/devices/{deviceId}/users": {
+   "parameters": [
+    {
+     "name": "deviceId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "listDeviceUsers",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "A device's user IDs",
+    "description": "Z-33b (D-22): which employee each of the device's user IDs is, by user ID.",
+    "x-acube-authorization": {
+     "permission": "attendance.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "attendance.view or attendance.manage; records of the caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The mapped user IDs.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeviceUserList"
+        },
+        "example": {
+         "data": [
+          {
+           "deviceUserId": "7",
+           "employeeId": "00000000-0000-7000-8000-00000000e971",
+           "employeeCode": "ATS-000007",
+           "displayName": "Asha A"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/attendance/devices/{deviceId}/users/{deviceUser}": {
+   "parameters": [
+    {
+     "name": "deviceId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    {
+     "name": "deviceUser",
+     "description": "The user ID on the device (its own numbering, not a UUID).",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "pattern": "^[0-9A-Za-z]{1,24}$"
+     }
+    }
+   ],
+   "put": {
+    "operationId": "mapDeviceUser",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Map a device user ID to an employee",
+    "description": "Z-33b (D-22): the device's user ID is this employee from now on; a user ID already mapped is remapped. An employee has one user ID per device (409 employee_mapped). An active device only (409 device_retired).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "attendance.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "attendance.device_user_mapped",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeviceUserPut"
+       },
+       "example": {
+        "employeeId": "00000000-0000-7000-8000-00000000e971"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The mapping.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeviceUser"
+        },
+        "example": {
+         "deviceUserId": "7",
+         "employeeId": "00000000-0000-7000-8000-00000000e971",
+         "employeeCode": "ATS-000007",
+         "displayName": "Asha A"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "unmapDeviceUser",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Remove a device user ID's mapping",
+    "description": "Z-33b (D-22): the user ID's later pushes are counted as unknown; punches already recorded stay.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "attendance.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "attendance.device_user_unmapped",
+    "responses": {
+     "204": {
+      "$ref": "#/components/responses/NoContent"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/employees/{employeeId}/rosters/{rosterId}/end": {
    "parameters": [
     {
@@ -53753,6 +54221,7 @@
          "overtimeRatePercent": 200,
          "overtimeDayDivisor": 26,
          "overtimeDailyMinutes": 480,
+         "devicesEnabled": false,
          "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
          "safeguards": {
           "items": [
@@ -53863,6 +54332,7 @@
          "overtimeRatePercent": 200,
          "overtimeDayDivisor": 26,
          "overtimeDailyMinutes": 480,
+         "devicesEnabled": false,
          "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
          "safeguards": {
           "items": [
@@ -53989,6 +54459,7 @@
          "overtimeRatePercent": 200,
          "overtimeDayDivisor": 26,
          "overtimeDailyMinutes": 480,
+         "devicesEnabled": false,
          "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
          "safeguards": {
           "items": [
@@ -64413,9 +64884,10 @@
      "source": {
       "type": "string",
       "enum": [
-       "web"
+       "web",
+       "device"
       ],
-      "description": "Where the punch came from. Only the web today (IMP-067)."
+      "description": "Where the punch came from, the web (IMP-067) or a biometric device (Z-33b, D-22)."
      },
      "location": {
       "type": "string",
@@ -84418,6 +84890,193 @@
      }
     }
    },
+   "AttendanceDevice": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "name",
+     "serial",
+     "branchId",
+     "branchName",
+     "status",
+     "connection",
+     "lastPushAt",
+     "mappedUsers",
+     "createdAt"
+    ],
+    "description": "Z-33b (owner decision D-22): a biometric device speaking the eSSL and ZKTeco push protocol. Its secret is shown once, when registered. A device is offline after 15 minutes without a push.",
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "name": {
+      "type": "string"
+     },
+     "serial": {
+      "type": "string"
+     },
+     "branchId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "branchName": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "active",
+       "retired"
+      ]
+     },
+     "connection": {
+      "type": "string",
+      "enum": [
+       "online",
+       "offline",
+       "never"
+      ],
+      "description": "online, a push in the last 15 minutes; offline, none since; never, no push yet."
+     },
+     "lastPushAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "mappedUsers": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "createdAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "AttendanceDeviceList": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "data",
+     "devicesEnabled"
+    ],
+    "properties": {
+     "devicesEnabled": {
+      "type": "boolean"
+     },
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/AttendanceDevice"
+      }
+     }
+    }
+   },
+   "AttendanceDeviceCreate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "serial",
+     "branchId"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+     },
+     "serial": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{4,40}$",
+      "description": "The serial number the device reports (SN)."
+     },
+     "branchId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "AttendanceDeviceRegistered": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "device",
+     "pushPath",
+     "secret"
+    ],
+    "properties": {
+     "device": {
+      "$ref": "#/components/schemas/AttendanceDevice"
+     },
+     "pushPath": {
+      "type": "string",
+      "description": "The path to give the device as its server address after the host, /api/devices/<secret>; the device appends /iclock/... Shown once."
+     },
+     "secret": {
+      "type": "string",
+      "description": "The device's secret, shown once; only its hash is kept."
+     }
+    }
+   },
+   "DeviceUser": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "deviceUserId",
+     "employeeId",
+     "employeeCode",
+     "displayName"
+    ],
+    "properties": {
+     "deviceUserId": {
+      "type": "string",
+      "pattern": "^[0-9A-Za-z]{1,24}$"
+     },
+     "employeeId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "employeeCode": {
+      "type": "string"
+     },
+     "displayName": {
+      "type": "string"
+     }
+    }
+   },
+   "DeviceUserList": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DeviceUser"
+      }
+     }
+    }
+   },
+   "DeviceUserPut": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "employeeId"
+    ],
+    "properties": {
+     "employeeId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
    "RosterEnd": {
     "type": "object",
     "additionalProperties": false,
@@ -84592,12 +85251,17 @@
      "overtimeRatePercent",
      "overtimeDayDivisor",
      "overtimeDailyMinutes",
+     "devicesEnabled",
      "source",
      "safeguards",
      "rules",
      "version"
     ],
     "properties": {
+     "devicesEnabled": {
+      "type": "boolean",
+      "description": "Z-33b (owner decision D-22): whether biometric devices may push punches. Off by default; while off, every device's push is refused."
+     },
      "graceMinutes": {
       "type": "integer",
       "description": "Minutes after a shift's start (a flexi shift's core start) before a check-in is marked late. Provisional default 15 (BR-ATT-001); a late mark is recorded only."
@@ -84679,6 +85343,10 @@
      "graceMinutes"
     ],
     "properties": {
+     "devicesEnabled": {
+      "type": "boolean",
+      "description": "Z-33b (D-22): biometric devices on or off. Left out, unchanged."
+     },
      "graceMinutes": {
       "type": "integer",
       "minimum": 0,

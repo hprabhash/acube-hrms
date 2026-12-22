@@ -28,6 +28,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/authn"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/contract"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/devices"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/identity"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/identity/password"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/config"
@@ -147,7 +148,7 @@ func build(t *testing.T, origin string, withGoogle bool) *Env {
 		t.Fatal(err)
 	}
 	e.Store, e.Scanner = store, &SwitchScanner{}
-	e.H = server.Handler(server.Options{PublicOrigin: origin, Log: log, Storage: store.Handler(),
+	e.H = server.Handler(server.Options{PublicOrigin: origin, Log: log, Storage: store.Handler(), Devices: devices.Handler(h.Auth, log),
 		API: api.Routes(serve.New(h, serve.Providers{Storage: store, Scanner: e.Scanner,
 			Platform: db.NewPlatform(e.D.Pool(t, testdb.Platform)), Email: e.Email}), c, log)})
 	return e

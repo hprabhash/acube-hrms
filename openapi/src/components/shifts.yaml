@@ -262,8 +262,13 @@ NightSafeguardsPut:
         $ref: "#/SafeguardItem"
 AttendanceSettings:
   type: object
-  required: [graceMinutes, halfDayMinutes, absentFlagEnabled, earlyLeaveMinutes, missedCheckOutFlagDays, flagReviewDay, overtimeWeeklyMinutes, overtimeRatePercent, overtimeDayDivisor, overtimeDailyMinutes, source, safeguards, rules, version]
+  required: [graceMinutes, halfDayMinutes, absentFlagEnabled, earlyLeaveMinutes, missedCheckOutFlagDays, flagReviewDay, overtimeWeeklyMinutes, overtimeRatePercent, overtimeDayDivisor, overtimeDailyMinutes, devicesEnabled, source, safeguards, rules, version]
   properties:
+    devicesEnabled:
+      type: boolean
+      description: >-
+        Z-33b (owner decision D-22): whether biometric devices may push punches. Off by default; while
+        off, every device's push is refused.
     graceMinutes:
       type: integer
       description: Minutes after a shift's start (a flexi shift's core start) before a check-in is marked late. Provisional default 15 (BR-ATT-001); a late mark is recorded only.
@@ -337,6 +342,9 @@ AttendanceSettingsPut:
   additionalProperties: false
   required: [graceMinutes]
   properties:
+    devicesEnabled:
+      type: boolean
+      description: "Z-33b (D-22): biometric devices on or off. Left out, unchanged."
     graceMinutes:
       type: integer
       minimum: 0
@@ -652,3 +660,113 @@ BranchGeofencePut:
       type: integer
       minimum: 50
       maximum: 2000
+AttendanceDevice:
+  type: object
+  additionalProperties: false
+  required: [id, name, serial, branchId, branchName, status, connection, lastPushAt, mappedUsers, createdAt]
+  description: >-
+    Z-33b (owner decision D-22): a biometric device speaking the eSSL and ZKTeco push protocol. Its
+    secret is shown once, when registered. A device is offline after 15 minutes without a push.
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    serial:
+      type: string
+    branchId:
+      type: string
+      format: uuid
+    branchName:
+      type: string
+    status:
+      type: string
+      enum: [active, retired]
+    connection:
+      type: string
+      enum: [online, offline, never]
+      description: online, a push in the last 15 minutes; offline, none since; never, no push yet.
+    lastPushAt:
+      type: [string, "null"]
+      format: date-time
+    mappedUsers:
+      type: integer
+      minimum: 0
+    createdAt:
+      type: string
+      format: date-time
+AttendanceDeviceList:
+  type: object
+  additionalProperties: false
+  required: [data, devicesEnabled]
+  properties:
+    devicesEnabled:
+      type: boolean
+    data:
+      type: array
+      items:
+        $ref: "#/AttendanceDevice"
+AttendanceDeviceCreate:
+  type: object
+  additionalProperties: false
+  required: [name, serial, branchId]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 80
+    serial:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{4,40}$'
+      description: The serial number the device reports (SN).
+    branchId:
+      type: string
+      format: uuid
+AttendanceDeviceRegistered:
+  type: object
+  additionalProperties: false
+  required: [device, pushPath, secret]
+  properties:
+    device:
+      $ref: "#/AttendanceDevice"
+    pushPath:
+      type: string
+      description: >-
+        The path to give the device as its server address after the host, /api/devices/<secret>; the
+        device appends /iclock/... Shown once.
+    secret:
+      type: string
+      description: The device's secret, shown once; only its hash is kept.
+DeviceUser:
+  type: object
+  additionalProperties: false
+  required: [deviceUserId, employeeId, employeeCode, displayName]
+  properties:
+    deviceUserId:
+      type: string
+      pattern: '^[0-9A-Za-z]{1,24}$'
+    employeeId:
+      type: string
+      format: uuid
+    employeeCode:
+      type: string
+    displayName:
+      type: string
+DeviceUserList:
+  type: object
+  additionalProperties: false
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/DeviceUser"
+DeviceUserPut:
+  type: object
+  additionalProperties: false
+  required: [employeeId]
+  properties:
+    employeeId:
+      type: string
+      format: uuid

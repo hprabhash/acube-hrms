@@ -37,6 +37,7 @@ const DATABASE_ONLY = new Set([
   "report.schedule_sent", // written only by app.report_schedules_run, the worker's job (00086, IMP-180): no API writer
   "attendance_flag.reopened", // written only by app.reopen_flag_on_correction when a correction is approved (00104, IMP-227)
   "attendance_flag.reraised", // written only by app.attendance_flag_kind_guard when a dismissed flag is raised again as the other kind (00177, IMP-307)
+  "attendance.device_punches_received", // written only by app.device_push when a biometric device's push has records (00184, Z-33b, IMP-314)
   "auth.password_rehashed", // written only by app.auth_rehash_password after a password sign-in (00107, KL-46)
   "auth.reauth_failed", // written only by app.auth_record_reauth_failure after a wrong re-authentication (00105, D-04)
   "auth.reauth_locked", // written only by app.auth_record_reauth_failure when it starts a lock (00105, D-04)

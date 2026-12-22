@@ -24,6 +24,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/authn"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/contract"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/devices"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/identity"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/identity/password"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/config"
@@ -247,6 +248,8 @@ func run(ctx context.Context, getenv config.Lookup, stderr io.Writer) error {
 		// Modules mount their routes here as they are built; unserved operations answer 404.
 		API:     api.Routes(serve.New(handlers, providers), spec, log),
 		Storage: storageHandler,
+		// Z-33b (D-22): biometric device pushes, refused while a company has devices switched off.
+		Devices: devices.Handler(handlers.Auth, log),
 	})
 	log.Info("listening", "addr", ln.Addr().String())
 	err = server.Run(ctx, srv, ln, shutdownGrace)

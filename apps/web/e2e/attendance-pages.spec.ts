@@ -73,6 +73,8 @@ test("shifts and rules (IMP-147)", async ({ page }, info) => {
   await expect(main.getByRole("region", { name: "Branch shifts" })).toBeVisible();
   // Z-33a (D-22): the branch geofences, off by default.
   await expect(main.getByRole("table", { name: "Branch geofences" })).toContainText("On · 200 m");
+  // Z-33b (D-22): the biometric devices.
+  await expect(main.getByRole("table", { name: "Biometric devices" })).toContainText("Online");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-shifts.png`, fullPage: true });
   await main.getByRole("button", { name: "Add shift" }).click();
