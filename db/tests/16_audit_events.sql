@@ -77,6 +77,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- 00072 (IMP-154): leave.policy_updated, leave.year_closed, wfh.cancelled and wfh.requested.
   -- 00168 (Z-30a2, IMP-296): leave.document_attached.
   'leave.balance_adjusted,leave.cancelled,leave.document_attached,leave.policy_updated,leave.requested,leave.settings_updated,leave.type_created,leave.type_updated,leave.year_closed,' ||
+  -- 00193 (Z-37b, IMP-322): the licence names.
+  'licence.created,licence.seat_assigned,licence.seat_released,licence.updated,' ||
   -- 00077 (IMP-164): loan.settings_updated.
   'loan.approved,loan.cancelled,loan.list_viewed,loan.perquisite_terms_set,loan.rejected,loan.requested,loan.settings_updated,loan.settlement_set,'
   -- 00164 (Z-28e, IMP-291): statutory_filing.recorded and .removed; 00165 (Z-28f, IMP-292): payroll_run.lwf_register_exported (found by checkpoint cp9).

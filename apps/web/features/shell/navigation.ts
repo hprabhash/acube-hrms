@@ -10,6 +10,7 @@
 import type { Schemas } from "@acube/api-client";
 
 export type IconName =
+  | "AppWindow"
   | "FolderArchive"
   | "LayoutDashboard"
   | "TrendingUp"
@@ -554,6 +555,14 @@ export const MENU: MenuSection[] = [
         icon: "Mouse",
         anyOf: ["assets.view", "assets.manage"],
       },
+      {
+        // Z-37b (D-27 (6)): software licences with seats and an expiry warning.
+        id: "asset-licences",
+        label: "Software licences",
+        href: "/assets/licences",
+        icon: "AppWindow",
+        anyOf: ["assets.view", "assets.manage"],
+      },
     ],
   },
   {
@@ -688,6 +697,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/assets",
   "/assets/requests",
   "/assets/accessories",
+  "/assets/licences",
   "/reports",
   "/hr",
   "/team/leave",

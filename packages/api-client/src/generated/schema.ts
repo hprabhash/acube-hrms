@@ -3810,6 +3810,101 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/licences": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Software licences
+         * @description Licences by name with their seats in use (Z-37b, D-27 (6)). Filter by branch or text in the name or publisher.
+         */
+        readonly get: operations["listLicences"];
+        readonly put?: never;
+        /**
+         * Add a licence
+         * @description Adds a licence with its seats and expiry date.
+         */
+        readonly post: operations["createLicence"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/licences/{licenceId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly licenceId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A licence
+         * @description A licence with every seat given, open first.
+         */
+        readonly get: operations["getLicence"];
+        /**
+         * Edit a licence
+         * @description Replaces the licence's details. Seats never drop below those in use (409 seats_in_use).
+         */
+        readonly put: operations["replaceLicence"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/licences/{licenceId}/seats": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly licenceId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Give a seat
+         * @description Gives a free seat to an employee (409 no_seat_free when every seat is in use).
+         */
+        readonly post: operations["assignLicenceSeat"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/licences/{licenceId}/seats/{seatId}/release": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly licenceId: string;
+                readonly seatId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Release a seat
+         * @description Ends a seat on a day, once (409 already_released); the seat is then free for someone else.
+         */
+        readonly post: operations["releaseLicenceSeat"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/live-sessions": {
         readonly parameters: {
             readonly query?: never;
@@ -4874,6 +4969,26 @@ export type paths = {
          * @description Z-30a2 (D-20 (2)): the employee attaches a ready leave_document file they uploaded, such as a medical certificate, to their own pending or approved request (409 not_open otherwise), up to three (409 document_limit). A file not theirs, not ready or of another purpose is a 422 /fileId. Once a document is attached the request no longer shows its certificate missing. A file is attached once, so a retry answers 422 /fileId and changes nothing.
          */
         readonly post: operations["attachLeaveDocument"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/licences": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My software licences
+         * @description The licence seats the caller holds now. Needs an employee record (409 no_employee_record).
+         */
+        readonly get: operations["listMyLicences"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -9913,6 +10028,8 @@ export type components = {
         /** @description The accessories settings (IMP-168; owner decision 2026-12-16 item 16, BR-AST-001): the editable categories (seeded Mouse, Headset, Charger) and the low-stock mark (2, a provisional default). Area assets of the policy settings: versioned, audited, lockable by an org admin. */
         readonly AccessorySettings: {
             readonly categories: readonly components["schemas"]["AccessoryCategory"][];
+            /** @description How many days before a licence expires its managers are warned (Z-37b; 30, a provisional default). */
+            readonly licenceWarningDays: number;
             readonly lowStockLevel: number;
             /** @description The source of the values in force (the latest version's, else the owner's default). */
             readonly source: string;
@@ -9922,6 +10039,8 @@ export type components = {
         readonly AccessorySettingsPut: {
             /** @description Every existing category (422 /categories missing otherwise; hide one instead), then any new ones. Names are unique whatever the case. */
             readonly categories: readonly components["schemas"]["AccessoryCategoryPut"][];
+            /** @description Left out, it is unchanged (Z-37b). */
+            readonly licenceWarningDays?: number;
             readonly lowStockLevel: number;
         };
         readonly AccessoryWrite: {
@@ -13470,6 +13589,86 @@ export type components = {
             /** Format: uuid */
             readonly signatureFileId: string | null;
         };
+        readonly Licence: {
+            /** @description The branch that keeps it; null when only all-branch IT keeps it. */
+            readonly branch: components["schemas"]["Ref"] | null;
+            /** Format: date */
+            readonly expiresOn: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            readonly notes: string | null;
+            readonly publisher: string | null;
+            readonly seats: number;
+            /** @description Seats given and not released. */
+            readonly seatsUsed: number;
+            /** Format: date-time */
+            readonly updatedAt: string;
+        };
+        readonly LicenceDetail: components["schemas"]["Licence"] & {
+            /** @description Seats, open first, then by date given, newest first. */
+            readonly seatList: readonly components["schemas"]["LicenceSeat"][];
+        };
+        readonly LicenceList: {
+            /** @description By name. */
+            readonly data: readonly components["schemas"]["Licence"][];
+            /** @description How many days before an expiry the managers are warned (the assets settings). */
+            readonly warningDays: number;
+        };
+        readonly LicenceRef: {
+            /** Format: date */
+            readonly expiresOn: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            readonly publisher: string | null;
+        };
+        readonly LicenceSeat: {
+            /** Format: date */
+            readonly assignedOn: string;
+            readonly employee: components["schemas"]["PersonRef"];
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date */
+            readonly releasedOn: string | null;
+        };
+        readonly LicenceSeatAssign: {
+            /**
+             * Format: date
+             * @description Not in the future (422 future).
+             */
+            readonly assignedOn: string;
+            /**
+             * Format: uuid
+             * @description A current employee (422 unknown) without an open seat of this licence (409 already_assigned).
+             */
+            readonly employeeId: string;
+        };
+        readonly LicenceSeatRelease: {
+            /**
+             * Format: date
+             * @description From the day the seat was given to today (422 out_of_range).
+             */
+            readonly releasedOn: string;
+        };
+        readonly LicenceWrite: {
+            /**
+             * Format: uuid
+             * @description As for an asset (Z-37a), a branch the caller manages (403), known (422); null keeps it with all-branch IT.
+             */
+            readonly branchId?: string | null;
+            /**
+             * Format: date
+             * @description A new date warns again.
+             */
+            readonly expiresOn?: string | null;
+            /** @description Unique in the company, whatever the case (409 name_taken). */
+            readonly name: string;
+            readonly notes?: string | null;
+            readonly publisher?: string | null;
+            /** @description Never fewer than the seats in use (409 seats_in_use). */
+            readonly seats: number;
+        };
         /**
          * @description fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly amount the structure splits (the gross: on the gross basis the CTC itself, on the with_employer_costs basis what is left of the CTC after the employer's costs; IMP-189); percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
          * @enum {string}
@@ -13926,6 +14125,16 @@ export type components = {
             /** @description Monthly wages under the Code from the salary in force; null without one. */
             readonly wages: string | null;
             readonly yearsCounted: number;
+        };
+        readonly MyLicence: {
+            /** Format: date */
+            readonly assignedOn: string;
+            readonly licence: components["schemas"]["LicenceRef"];
+            /** Format: uuid */
+            readonly seatId: string;
+        };
+        readonly MyLicenceList: {
+            readonly data: readonly components["schemas"]["MyLicence"][];
         };
         readonly MyLoans: {
             readonly advance: components["schemas"]["LoanProduct"];
@@ -19211,6 +19420,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "lowStockLevel": 2,
+                     *       "licenceWarningDays": 30,
                      *       "categories": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-00000000a811",
@@ -19297,6 +19507,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "lowStockLevel": 2,
+                     *       "licenceWarningDays": 30,
                      *       "categories": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-00000000a811",
@@ -33140,6 +33351,391 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listLicences: {
+        readonly parameters: {
+            readonly query?: {
+                readonly branchId?: string;
+                readonly q?: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Licences. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000e1",
+                     *           "name": "Figma Professional",
+                     *           "publisher": "Figma",
+                     *           "seats": 5,
+                     *           "seatsUsed": 1,
+                     *           "expiresOn": "2027-01-20",
+                     *           "branch": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a2",
+                     *             "name": "Head office"
+                     *           },
+                     *           "notes": null,
+                     *           "updatedAt": "2026-12-01T05:30:00Z"
+                     *         }
+                     *       ],
+                     *       "warningDays": 30
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LicenceList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createLicence: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Figma Professional",
+                 *       "publisher": "Figma",
+                 *       "seats": 5,
+                 *       "expiresOn": "2027-01-20",
+                 *       "branchId": "00000000-0000-7000-8000-0000000000a2",
+                 *       "notes": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LicenceWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Added. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000e1",
+                     *       "name": "Figma Professional",
+                     *       "publisher": "Figma",
+                     *       "seats": 5,
+                     *       "seatsUsed": 1,
+                     *       "expiresOn": "2027-01-20",
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office"
+                     *       },
+                     *       "notes": null,
+                     *       "updatedAt": "2026-12-01T05:30:00Z",
+                     *       "seatList": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000e2",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "assignedOn": "2026-12-01",
+                     *           "releasedOn": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LicenceDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getLicence: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly licenceId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The licence. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000e1",
+                     *       "name": "Figma Professional",
+                     *       "publisher": "Figma",
+                     *       "seats": 5,
+                     *       "seatsUsed": 1,
+                     *       "expiresOn": "2027-01-20",
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office"
+                     *       },
+                     *       "notes": null,
+                     *       "updatedAt": "2026-12-01T05:30:00Z",
+                     *       "seatList": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000e2",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "assignedOn": "2026-12-01",
+                     *           "releasedOn": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LicenceDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly replaceLicence: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly licenceId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Figma Professional",
+                 *       "publisher": "Figma",
+                 *       "seats": 5,
+                 *       "expiresOn": "2027-01-20",
+                 *       "branchId": "00000000-0000-7000-8000-0000000000a2",
+                 *       "notes": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LicenceWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000e1",
+                     *       "name": "Figma Professional",
+                     *       "publisher": "Figma",
+                     *       "seats": 5,
+                     *       "seatsUsed": 1,
+                     *       "expiresOn": "2027-01-20",
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office"
+                     *       },
+                     *       "notes": null,
+                     *       "updatedAt": "2026-12-01T05:30:00Z",
+                     *       "seatList": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000e2",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "assignedOn": "2026-12-01",
+                     *           "releasedOn": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LicenceDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly assignLicenceSeat: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly licenceId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                 *       "assignedOn": "2026-12-01"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LicenceSeatAssign"];
+            };
+        };
+        readonly responses: {
+            /** @description Given. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000e1",
+                     *       "name": "Figma Professional",
+                     *       "publisher": "Figma",
+                     *       "seats": 5,
+                     *       "seatsUsed": 1,
+                     *       "expiresOn": "2027-01-20",
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office"
+                     *       },
+                     *       "notes": null,
+                     *       "updatedAt": "2026-12-01T05:30:00Z",
+                     *       "seatList": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000e2",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "assignedOn": "2026-12-01",
+                     *           "releasedOn": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LicenceDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly releaseLicenceSeat: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly licenceId: string;
+                readonly seatId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "releasedOn": "2026-12-15"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LicenceSeatRelease"];
+            };
+        };
+        readonly responses: {
+            /** @description Released. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000e1",
+                     *       "name": "Figma Professional",
+                     *       "publisher": "Figma",
+                     *       "seats": 5,
+                     *       "seatsUsed": 1,
+                     *       "expiresOn": "2027-01-20",
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office"
+                     *       },
+                     *       "notes": null,
+                     *       "updatedAt": "2026-12-01T05:30:00Z",
+                     *       "seatList": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000e2",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "assignedOn": "2026-12-01",
+                     *           "releasedOn": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LicenceDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listLiveSessions: {
         readonly parameters: {
             readonly query?: never;
@@ -37072,6 +37668,47 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyLicences: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Seats. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "seatId": "00000000-0000-7000-8000-0000000000e2",
+                     *           "licence": {
+                     *             "id": "00000000-0000-7000-8000-0000000000e1",
+                     *             "name": "Figma Professional",
+                     *             "publisher": "Figma",
+                     *             "expiresOn": "2027-01-20"
+                     *           },
+                     *           "assignedOn": "2026-12-01"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyLicenceList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

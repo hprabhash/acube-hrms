@@ -925,7 +925,7 @@ export function AccessorySettingsForm({
           if (!busy) void save();
         }}
       >
-        <div className="sm:max-w-xs">
+        <div className="grid gap-4 sm:max-w-xs">
           <TextField
             label="Mark as low at (in stock)"
             hint="This many or fewer is shown as low stock. Never refused."
@@ -934,6 +934,17 @@ export function AccessorySettingsForm({
             disabled={off}
             error={errors.lowStockLevel}
             onChange={(e) => setDraft({ ...d, lowStockLevel: e.target.value })}
+          />
+          <TextField
+            label="Warn before a licence expires (days)"
+            hint="IT managing the licence's branch is told once, this many days before it expires (Z-37b)."
+            inputMode="numeric"
+            value={d.licenceWarningDays}
+            disabled={off}
+            error={errors.licenceWarningDays}
+            onChange={(e) =>
+              setDraft({ ...d, licenceWarningDays: e.target.value })
+            }
           />
         </div>
         <fieldset className="grid gap-3">

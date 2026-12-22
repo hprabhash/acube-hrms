@@ -5,6 +5,7 @@ import { createApiClient } from "@acube/api-client";
 import { AssetRequests } from "./asset-requests";
 import { AssetInventory, AssetPage } from "./inventory";
 import { MyAccessories } from "./accessories";
+import { LicenceList, LicencePage, MyLicences } from "./licences";
 import { MyAssets } from "./my-assets";
 
 function useApi(csrfToken?: string) {
@@ -27,6 +28,7 @@ export function MyAssetsScreen({
     <div className="grid gap-6">
       <MyAssets api={api} today={today} />
       <MyAccessories api={api} />
+      <MyLicences api={api} />
     </div>
   );
 }
@@ -43,6 +45,42 @@ export function AssetInventoryScreen({
   return (
     <AssetInventory
       api={useApi(csrfToken)}
+      canManage={canManage}
+      today={today}
+    />
+  );
+}
+
+// Software licences (Z-37b, D-27 (6)).
+export function LicenceListScreen({
+  csrfToken,
+  canManage,
+  today,
+}: {
+  csrfToken: string;
+  canManage: boolean;
+  today: string;
+}) {
+  return (
+    <LicenceList api={useApi(csrfToken)} canManage={canManage} today={today} />
+  );
+}
+
+export function LicenceScreen({
+  csrfToken,
+  licenceId,
+  canManage,
+  today,
+}: {
+  csrfToken: string;
+  licenceId: string;
+  canManage: boolean;
+  today: string;
+}) {
+  return (
+    <LicencePage
+      api={useApi(csrfToken)}
+      licenceId={licenceId}
       canManage={canManage}
       today={today}
     />

@@ -14847,6 +14847,48 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/licences:
+    get:
+      operationId: listMyLicences
+      tags:
+        - Assets
+      summary: My software licences
+      description: The licence seats the caller holds now. Needs an employee record (409 no_employee_record).
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own devices and requests; another person's IDs return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: Seats.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyLicenceList"
+              example:
+                data:
+                  - seatId: 00000000-0000-7000-8000-0000000000e2
+                    licence:
+                      id: 00000000-0000-7000-8000-0000000000e1
+                      name: Figma Professional
+                      publisher: Figma
+                      expiresOn: "2027-01-20"
+                    assignedOn: "2026-12-01"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /employees/{employeeId}/assets:
     parameters:
       - name: employeeId
@@ -34239,6 +34281,441 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /licences:
+    get:
+      operationId: listLicences
+      tags:
+        - Assets
+      summary: Software licences
+      description: Licences by name with their seats in use (Z-37b, D-27 (6)). Filter by branch or text in the name or publisher.
+      x-acube-authorization:
+        permission: assets.view
+        scopes:
+          - all
+          - branch
+        resourceCheck: Assets kept by a branch the grant covers; an asset without a branch needs an all-branch grant (Z-37a, D-27 (1)). Requests follow the requester's branch. assets.manage also reads. Out of reach is 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: branchId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: Licences.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenceList"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000e1
+                    name: Figma Professional
+                    publisher: Figma
+                    seats: 5
+                    seatsUsed: 1
+                    expiresOn: "2027-01-20"
+                    branch:
+                      id: 00000000-0000-7000-8000-0000000000a2
+                      name: Head office
+                    notes: null
+                    updatedAt: "2026-12-01T05:30:00Z"
+                warningDays: 30
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createLicence
+      tags:
+        - Assets
+      summary: Add a licence
+      description: Adds a licence with its seats and expiry date.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.manage
+        scopes:
+          - all
+          - branch
+        resourceCheck: "As for reading: the asset's branch (or an all-branch grant for one without a branch), and for a request the requester's branch. Out of reach is 404."
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: licence.created
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenceWrite"
+            example:
+              name: Figma Professional
+              publisher: Figma
+              seats: 5
+              expiresOn: "2027-01-20"
+              branchId: 00000000-0000-7000-8000-0000000000a2
+              notes: null
+      responses:
+        "201":
+          description: Added.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenceDetail"
+              example:
+                id: 00000000-0000-7000-8000-0000000000e1
+                name: Figma Professional
+                publisher: Figma
+                seats: 5
+                seatsUsed: 1
+                expiresOn: "2027-01-20"
+                branch:
+                  id: 00000000-0000-7000-8000-0000000000a2
+                  name: Head office
+                notes: null
+                updatedAt: "2026-12-01T05:30:00Z"
+                seatList:
+                  - id: 00000000-0000-7000-8000-0000000000e2
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    assignedOn: "2026-12-01"
+                    releasedOn: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /licences/{licenceId}:
+    parameters:
+      - name: licenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getLicence
+      tags:
+        - Assets
+      summary: A licence
+      description: A licence with every seat given, open first.
+      x-acube-authorization:
+        permission: assets.view
+        scopes:
+          - all
+          - branch
+        resourceCheck: Assets kept by a branch the grant covers; an asset without a branch needs an all-branch grant (Z-37a, D-27 (1)). Requests follow the requester's branch. assets.manage also reads. Out of reach is 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The licence.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenceDetail"
+              example:
+                id: 00000000-0000-7000-8000-0000000000e1
+                name: Figma Professional
+                publisher: Figma
+                seats: 5
+                seatsUsed: 1
+                expiresOn: "2027-01-20"
+                branch:
+                  id: 00000000-0000-7000-8000-0000000000a2
+                  name: Head office
+                notes: null
+                updatedAt: "2026-12-01T05:30:00Z"
+                seatList:
+                  - id: 00000000-0000-7000-8000-0000000000e2
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    assignedOn: "2026-12-01"
+                    releasedOn: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: replaceLicence
+      tags:
+        - Assets
+      summary: Edit a licence
+      description: Replaces the licence's details. Seats never drop below those in use (409 seats_in_use).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.manage
+        scopes:
+          - all
+          - branch
+        resourceCheck: "As for reading: the asset's branch (or an all-branch grant for one without a branch), and for a request the requester's branch. Out of reach is 404."
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: licence.updated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenceWrite"
+            example:
+              name: Figma Professional
+              publisher: Figma
+              seats: 5
+              expiresOn: "2027-01-20"
+              branchId: 00000000-0000-7000-8000-0000000000a2
+              notes: null
+      responses:
+        "200":
+          description: Saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenceDetail"
+              example:
+                id: 00000000-0000-7000-8000-0000000000e1
+                name: Figma Professional
+                publisher: Figma
+                seats: 5
+                seatsUsed: 1
+                expiresOn: "2027-01-20"
+                branch:
+                  id: 00000000-0000-7000-8000-0000000000a2
+                  name: Head office
+                notes: null
+                updatedAt: "2026-12-01T05:30:00Z"
+                seatList:
+                  - id: 00000000-0000-7000-8000-0000000000e2
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    assignedOn: "2026-12-01"
+                    releasedOn: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /licences/{licenceId}/seats:
+    parameters:
+      - name: licenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: assignLicenceSeat
+      tags:
+        - Assets
+      summary: Give a seat
+      description: Gives a free seat to an employee (409 no_seat_free when every seat is in use).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.manage
+        scopes:
+          - all
+          - branch
+        resourceCheck: "As for reading: the asset's branch (or an all-branch grant for one without a branch), and for a request the requester's branch. Out of reach is 404."
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: licence.seat_assigned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenceSeatAssign"
+            example:
+              employeeId: 00000000-0000-7000-8000-0000000000a5
+              assignedOn: "2026-12-01"
+      responses:
+        "200":
+          description: Given.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenceDetail"
+              example:
+                id: 00000000-0000-7000-8000-0000000000e1
+                name: Figma Professional
+                publisher: Figma
+                seats: 5
+                seatsUsed: 1
+                expiresOn: "2027-01-20"
+                branch:
+                  id: 00000000-0000-7000-8000-0000000000a2
+                  name: Head office
+                notes: null
+                updatedAt: "2026-12-01T05:30:00Z"
+                seatList:
+                  - id: 00000000-0000-7000-8000-0000000000e2
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    assignedOn: "2026-12-01"
+                    releasedOn: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /licences/{licenceId}/seats/{seatId}/release:
+    parameters:
+      - name: licenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: seatId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: releaseLicenceSeat
+      tags:
+        - Assets
+      summary: Release a seat
+      description: Ends a seat on a day, once (409 already_released); the seat is then free for someone else.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.manage
+        scopes:
+          - all
+          - branch
+        resourceCheck: "As for reading: the asset's branch (or an all-branch grant for one without a branch), and for a request the requester's branch. Out of reach is 404."
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: licence.seat_released
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LicenceSeatRelease"
+            example:
+              releasedOn: "2026-12-15"
+      responses:
+        "200":
+          description: Released.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenceDetail"
+              example:
+                id: 00000000-0000-7000-8000-0000000000e1
+                name: Figma Professional
+                publisher: Figma
+                seats: 5
+                seatsUsed: 1
+                expiresOn: "2027-01-20"
+                branch:
+                  id: 00000000-0000-7000-8000-0000000000a2
+                  name: Head office
+                notes: null
+                updatedAt: "2026-12-01T05:30:00Z"
+                seatList:
+                  - id: 00000000-0000-7000-8000-0000000000e2
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    assignedOn: "2026-12-01"
+                    releasedOn: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /me/accessories:
     get:
       operationId: listMyAccessories
@@ -34748,6 +35225,7 @@ paths:
                 $ref: "#/components/schemas/AccessorySettings"
               example:
                 lowStockLevel: 2
+                licenceWarningDays: 30
                 categories:
                   - id: 00000000-0000-7000-8000-00000000a811
                     name: Mouse
@@ -34824,6 +35302,7 @@ paths:
                 $ref: "#/components/schemas/AccessorySettings"
               example:
                 lowStockLevel: 2
+                licenceWarningDays: 30
                 categories:
                   - id: 00000000-0000-7000-8000-00000000a811
                     name: Mouse
@@ -48671,6 +49150,52 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MyAsset"
+    LicenceRef:
+      type: object
+      required:
+        - id
+        - name
+        - publisher
+        - expiresOn
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        publisher:
+          type:
+            - string
+            - "null"
+        expiresOn:
+          type:
+            - string
+            - "null"
+          format: date
+    MyLicence:
+      type: object
+      required:
+        - seatId
+        - licence
+        - assignedOn
+      properties:
+        seatId:
+          type: string
+          format: uuid
+        licence:
+          $ref: "#/components/schemas/LicenceRef"
+        assignedOn:
+          type: string
+          format: date
+    MyLicenceList:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyLicence"
     AssetRef:
       type: object
       required:
@@ -58969,6 +59494,163 @@ components:
             - string
             - "null"
           format: date
+    Licence:
+      type: object
+      required:
+        - id
+        - name
+        - publisher
+        - seats
+        - seatsUsed
+        - expiresOn
+        - branch
+        - notes
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        publisher:
+          type:
+            - string
+            - "null"
+        seats:
+          type: integer
+          minimum: 1
+        seatsUsed:
+          type: integer
+          minimum: 0
+          description: Seats given and not released.
+        expiresOn:
+          type:
+            - string
+            - "null"
+          format: date
+        branch:
+          description: The branch that keeps it; null when only all-branch IT keeps it.
+          oneOf:
+            - $ref: "#/components/schemas/Ref"
+            - type: "null"
+        notes:
+          type:
+            - string
+            - "null"
+        updatedAt:
+          type: string
+          format: date-time
+    LicenceList:
+      type: object
+      required:
+        - data
+        - warningDays
+      properties:
+        data:
+          type: array
+          description: By name.
+          items:
+            $ref: "#/components/schemas/Licence"
+        warningDays:
+          type: integer
+          description: How many days before an expiry the managers are warned (the assets settings).
+    LicenceWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - seats
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Unique in the company, whatever the case (409 name_taken).
+        publisher:
+          type:
+            - string
+            - "null"
+          maxLength: 120
+        seats:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          description: Never fewer than the seats in use (409 seats_in_use).
+        expiresOn:
+          type:
+            - string
+            - "null"
+          format: date
+          description: A new date warns again.
+        branchId:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: As for an asset (Z-37a), a branch the caller manages (403), known (422); null keeps it with all-branch IT.
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+    LicenceSeat:
+      type: object
+      required:
+        - id
+        - employee
+        - assignedOn
+        - releasedOn
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee:
+          $ref: "#/components/schemas/PersonRef"
+        assignedOn:
+          type: string
+          format: date
+        releasedOn:
+          type:
+            - string
+            - "null"
+          format: date
+    LicenceDetail:
+      allOf:
+        - $ref: "#/components/schemas/Licence"
+        - type: object
+          required:
+            - seatList
+          properties:
+            seatList:
+              type: array
+              description: Seats, open first, then by date given, newest first.
+              items:
+                $ref: "#/components/schemas/LicenceSeat"
+    LicenceSeatAssign:
+      type: object
+      additionalProperties: false
+      required:
+        - employeeId
+        - assignedOn
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+          description: A current employee (422 unknown) without an open seat of this licence (409 already_assigned).
+        assignedOn:
+          type: string
+          format: date
+          description: Not in the future (422 future).
+    LicenceSeatRelease:
+      type: object
+      additionalProperties: false
+      required:
+        - releasedOn
+      properties:
+        releasedOn:
+          type: string
+          format: date
+          description: From the day the seat was given to today (422 out_of_range).
     MyAccessory:
       type: object
       required:
@@ -59226,6 +59908,7 @@ components:
       description: "The accessories settings (IMP-168; owner decision 2026-12-16 item 16, BR-AST-001): the editable categories (seeded Mouse, Headset, Charger) and the low-stock mark (2, a provisional default). Area assets of the policy settings: versioned, audited, lockable by an org admin."
       required:
         - lowStockLevel
+        - licenceWarningDays
         - categories
         - source
         - version
@@ -59234,6 +59917,11 @@ components:
           type: integer
           minimum: 0
           maximum: 1000
+        licenceWarningDays:
+          type: integer
+          minimum: 1
+          maximum: 365
+          description: How many days before a licence expires its managers are warned (Z-37b; 30, a provisional default).
         categories:
           type: array
           items:
@@ -59274,6 +59962,11 @@ components:
           type: integer
           minimum: 0
           maximum: 1000
+        licenceWarningDays:
+          type: integer
+          minimum: 1
+          maximum: 365
+          description: Left out, it is unchanged (Z-37b).
         categories:
           type: array
           maxItems: 100
@@ -62975,7 +63668,7 @@ x-acube-reserved-modules:
   - module: "Timesheet policy: the handbook's 8-hour rule with extra-hours approval (the owner's item 15 keeps the 12-hour daily limit; the deadline, reminders, daily note, reopening and Done % are built as company settings, IMP-160)"
     requirements: TIME-006 (part)
     decision: BR-TIM-001; BR-APR-001
-  - module: Asset recovery for loss or damage, licences, vendors, maintenance, help desk and an approval chain for requests (inventory, custody with acknowledgement and IT-staged requests are built on provisional rules, IMP-069)
+  - module: Asset recovery from pay, vendors and purchasing, depreciation and an approval chain for requests (not built, by owner decision D-27); maintenance and the help desk (inventory, custody, transfers, branches and licences are built, IMP-069, IMP-321, IMP-322)
     requirements: AST-005; AST-006; AST-007
     decision: BR-AST-001; BR-APR-001
   - module: Filings, payroll reports, bank advice, journals and payslip PDFs (settings, components, structures, salary revisions, monthly runs and payslips are built on provisional rules under the owner's 2026-12-12 decision, IMP-078 to IMP-080)

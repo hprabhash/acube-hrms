@@ -19,6 +19,10 @@ export type Urgency = Schemas["Urgency"];
 export type HandoverCondition = Schemas["HandoverCondition"];
 export type ReturnCondition = Schemas["ReturnCondition"];
 export type HeldAsset = Schemas["HeldAsset"];
+export type Licence = Schemas["Licence"];
+export type LicenceDetail = Schemas["LicenceDetail"];
+export type LicenceWrite = Schemas["LicenceWrite"];
+export type MyLicence = Schemas["MyLicence"];
 
 const page = <T>(
   r: Result<{
@@ -129,6 +133,50 @@ export const transferAsset = (
       body,
     }),
   );
+// Software licences (Z-37b, D-27 (6)): seats given to people and an expiry warning.
+export const listLicences = (api: ApiClient) =>
+  call<Schemas["LicenceList"]>(() => api.GET("/licences"));
+export const getLicence = (api: ApiClient, licenceId: string) =>
+  call<LicenceDetail>(() =>
+    api.GET("/licences/{licenceId}", { params: { path: { licenceId } } }),
+  );
+export const createLicence = (api: ApiClient, body: LicenceWrite) =>
+  call<LicenceDetail>(() =>
+    api.POST("/licences", { params: { header: key() }, body }),
+  );
+export const replaceLicence = (
+  api: ApiClient,
+  licenceId: string,
+  body: LicenceWrite,
+) =>
+  call<LicenceDetail>(() =>
+    api.PUT("/licences/{licenceId}", { params: { path: { licenceId } }, body }),
+  );
+export const giveSeat = (
+  api: ApiClient,
+  licenceId: string,
+  body: Schemas["LicenceSeatAssign"],
+) =>
+  call<LicenceDetail>(() =>
+    api.POST("/licences/{licenceId}/seats", {
+      params: { path: { licenceId } },
+      body,
+    }),
+  );
+export const releaseSeat = (
+  api: ApiClient,
+  licenceId: string,
+  seatId: string,
+  body: Schemas["LicenceSeatRelease"],
+) =>
+  call<LicenceDetail>(() =>
+    api.POST("/licences/{licenceId}/seats/{seatId}/release", {
+      params: { path: { licenceId, seatId } },
+      body,
+    }),
+  );
+export const myLicences = (api: ApiClient) =>
+  call<{ data: readonly MyLicence[] }>(() => api.GET("/me/licences"));
 // Held devices (Z-37a, D-27 (5)): a manager's team, and one employee's for their profile.
 export const teamAssets = (api: ApiClient) =>
   call<{ data: readonly HeldAsset[] }>(() => api.GET("/team/assets"));

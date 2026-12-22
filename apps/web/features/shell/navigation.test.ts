@@ -127,14 +127,15 @@ describe("buildMenu", () => {
       "people",
       ["timesheet-weeks"],
     ]);
-    // Assets (S13): either asset code shows the inventory, requests and accessories (IMP-169) under Operations.
+    // Assets (S13): either asset code shows the inventory, requests and accessories (IMP-169) under Operations,
+    // and software licences since Z-37b (D-27 (6)).
     expect(shape(["assets.view"])).toContainEqual([
       "operations",
-      ["asset-inventory", "asset-requests", "asset-accessories"],
+      ["asset-inventory", "asset-requests", "asset-accessories", "asset-licences"],
     ]);
     expect(shape(["assets.manage"])).toContainEqual([
       "operations",
-      ["asset-inventory", "asset-requests", "asset-accessories"],
+      ["asset-inventory", "asset-requests", "asset-accessories", "asset-licences"],
     ]);
     // Reports (S14): reports.view shows Reports first under Insights.
     // The people overview (IMP-072) comes first under People for the same code.

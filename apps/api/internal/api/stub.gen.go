@@ -900,6 +900,30 @@ func (Unserved) CloseLeaveYear(context.Context, CloseLeaveYearRequestObject) (Cl
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListLicences(context.Context, ListLicencesRequestObject) (ListLicencesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateLicence(context.Context, CreateLicenceRequestObject) (CreateLicenceResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetLicence(context.Context, GetLicenceRequestObject) (GetLicenceResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ReplaceLicence(context.Context, ReplaceLicenceRequestObject) (ReplaceLicenceResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AssignLicenceSeat(context.Context, AssignLicenceSeatRequestObject) (AssignLicenceSeatResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ReleaseLicenceSeat(context.Context, ReleaseLicenceSeatRequestObject) (ReleaseLicenceSeatResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListLiveSessions(context.Context, ListLiveSessionsRequestObject) (ListLiveSessionsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1153,6 +1177,10 @@ func (Unserved) CancelMyLeaveRequest(context.Context, CancelMyLeaveRequestReques
 }
 
 func (Unserved) AttachLeaveDocument(context.Context, AttachLeaveDocumentRequestObject) (AttachLeaveDocumentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyLicences(context.Context, ListMyLicencesRequestObject) (ListMyLicencesResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

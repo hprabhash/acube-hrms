@@ -3125,8 +3125,29 @@ Object.assign(LISTS, {
       { assignmentId: "0198b000-0000-7000-8000-00000000f102", item: { id: ACC_ITEM, name: "Logitech M185", category: "Mouse" }, quantity: 1, issuedOn: "2026-11-10" },
     ],
   },
+  // Z-37b (D-27 (6)): software licences, one expiring within the warning days, one full.
+  "/api/v1/licences": {
+    data: [
+      { id: id(1701), name: "Adobe Acrobat Pro for teams with a long edition name", publisher: "Adobe", seats: 10, seatsUsed: 4, expiresOn: "2026-12-30", branch: { id: id(2), name: "Head office" }, notes: null, updatedAt: "2026-12-01T05:30:00Z" },
+      { id: id(1702), name: "Microsoft 365 Business", publisher: "Microsoft", seats: 5, seatsUsed: 5, expiresOn: null, branch: null, notes: null, updatedAt: "2026-12-01T05:30:00Z" },
+    ],
+    warningDays: 30,
+  },
+  [`/api/v1/licences/${id(1701)}`]: {
+    id: id(1701), name: "Adobe Acrobat Pro for teams with a long edition name", publisher: "Adobe", seats: 10, seatsUsed: 1, expiresOn: "2026-12-30", branch: { id: id(2), name: "Head office" }, notes: "Renew through the reseller.", updatedAt: "2026-12-01T05:30:00Z",
+    seatList: [
+      { id: id(1711), employee: { id: id(1), employeeCode: "ATS-000001", displayName: "Asha A" }, assignedOn: "2026-12-01", releasedOn: null },
+      { id: id(1712), employee: { id: id(3), employeeCode: "ATS-000003", displayName: "Arjun S" }, assignedOn: "2026-06-01", releasedOn: "2026-11-30" },
+    ],
+  },
+  "/api/v1/me/licences": {
+    data: [
+      { seatId: id(1711), licence: { id: id(1701), name: "Adobe Acrobat Pro for teams with a long edition name", publisher: "Adobe", expiresOn: "2026-12-30" }, assignedOn: "2026-12-01" },
+    ],
+  },
   "/api/v1/accessory-settings": {
     lowStockLevel: 2,
+    licenceWarningDays: 30,
     categories: [
       { id: ACC_MOUSE, name: "Mouse", active: true, items: 1 },
       { id: ACC_HEADSET, name: "Headset", active: true, items: 1 },

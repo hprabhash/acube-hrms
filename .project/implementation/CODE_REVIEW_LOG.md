@@ -1725,3 +1725,13 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Transfer atomicity.** One transaction: lock the device, close the open handover, set in stock, open the new one through the same handOver path as a hand-over (the custody guard still demands a device in stock), notify both, audit.
 - **Worker.** asset_returns_due_run is a definer granted to acube_worker only (db test 210), skips locked rows, and stamps due_notified_on so a rerun sends nothing.
 - **Accepted.** A withdrawn due date (set back to none) is not offered in the UI; IT records a return or transfer instead. Accessories stay company-wide by design.
+
+## Z-37b: software licences (IMP-322), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Seat count races.** The API checks seats and an open seat under FOR UPDATE on the licence (manageLicence), and the database repeats the count in app.guard_licence_seat under the same lock, so a concurrent give cannot exceed the seats; the partial unique index keeps one open seat per person. Db test 211 covers the third seat on a licence of two, the cut below seats in use, the release before the given date, and a second release.
+- **Reach.** Licences follow the asset pattern: row security by branch for viewers and IT, plus a holder reading the licences they have a seat of. The API adds the branch reach (licenceReach) to the list and the page, so a seat holder with assets.view in another branch does not see their own licence in the IT list. Seat writes through another branch are refused by the guard (42501), as db test 211 shows.
+- **Names.** The name check reads only licences in reach; a name taken in another branch is still refused by the unique index (409 name_taken), and creates and edits take a per-company advisory lock so two adds with one name answer 409, not 500.
+- **Worker.** licence_expiry_run is a definer for acube_worker only, skips locked rows, stamps expiry_warned_on, and a changed expiry date clears the stamp in the licence trigger.
+- **Problems found while building.** The notification title may not carry a name placeholder (its check allows only date-like ones), so the title is generic and the date carries the detail; branch IT could not read the warning days (asset_settings is all-branch only), fixed with a definer; the Down dropped licence_seats while a licences policy still referred to it, fixed by dropping the policy first.
+- **Accepted.** Licence keys and costs are not stored; neither is in D-27 (6).

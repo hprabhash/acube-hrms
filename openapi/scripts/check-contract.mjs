@@ -56,7 +56,8 @@ const RESERVED_SEGMENTS = [
   // full-and-final settlement (IMP-125), on the same provisional rules.
   // "income" left on 2026-12-22: project income is built on owner decision D-26 (Z-36), under
   // the billing permission.
-  "licenses",
+  // "licenses" left on 2026-12-22: software licences are built on owner decision D-27 (Z-37b),
+  // spelt "licences" in paths. "custody" stays: a device's custody is read through its asset.
   "custody",
   "maintenance",
   "organizations",

@@ -8123,3 +8123,14 @@ This is owner decision D-27 (1), (2), (4) and (5); it resolves those parts of KL
 - **Views (D-27 (5)).** A manager reads the devices their current direct reports hold (D-01): listTeamAssets, a Team devices table on My team shown only when the team holds one. The employee profile gains an Assets tab (listEmployeeAssets) for assets.view or assets.manage holders; the employee and their manager may also read it through the API.
 - **Rule change in tests.** TestInventory expected a branch-only grant to be refused the inventory (403); it now reads its branch's assets (comment added).
 - **Demo data.** The demo devices belong to the Chennai head office, the spare keyboard to no branch.
+
+## IMP-322: Z-37b, software licences with seats and an expiry warning; DECIDED
+
+This is owner decision D-27 (6); it resolves that part of KL-95. Migration 00193, db test 211, TestLicences, TestLicenceWarningSetting, z37b-licences.test, the software licences browser check.
+
+- **Licences.** A licence has a name (unique in the company, whatever the case), an optional publisher, a number of seats (1 to 100,000), an optional expiry date, optional notes and an optional branch. It is kept like a device (Z-37a): asset viewers read and IT writes in the branches its grant covers; without a branch only all-branch IT keeps it. Out of reach is 404; a branch a grant cannot manage is 403.
+- **Seats.** IT gives a seat to a current employee (on or after their joining date, never in the future) and releases it on a day from when it was given to today, once. One open seat per person per licence. The database counts the seats under the licence's lock (app.guard_licence_seat), so two IT administrators cannot give the last seat twice, and a licence never has fewer seats than are in use (app.guard_licence_seats; the API answers 409 seats_in_use first). Every write is audited (licence.created, licence.updated, licence.seat_assigned, licence.seat_released).
+- **Expiry warning.** asset_settings.licence_warning_days (30 days, a provisional operational default with no statutory basis) is edited with the accessory settings, versioned and lockable like them. The worker (app.licence_expiry_run, hourly, granted to acube_worker only) tells IT covering the licence's branch once when the expiry is that close (licence.expiring, by email too); a new expiry date warns again. Branch IT reads the warning days through app.licence_warning_days, as it reads no assets settings.
+- **Employee view.** My assets lists the software a person has a seat of (listMyLicences); nothing shows when they have none.
+- **Not built.** Licence keys are not stored (a secret), and costs and renewals are not tracked: neither is asked for by D-27 (6).
+- **Contract.** The segment "licenses" is no longer reserved; paths use the British "licences". The reserved module now names only what D-27 leaves out or is still to come. The Idempotency-Key count pin rises to 67 for createLicence (comment added).

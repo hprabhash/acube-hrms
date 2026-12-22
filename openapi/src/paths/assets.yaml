@@ -662,3 +662,247 @@ asset-request-advance:
       "404": *r404
       "409": *r409
       "422": *r422
+
+_licence: &licence
+  id: 00000000-0000-7000-8000-0000000000e1
+  name: Figma Professional
+  publisher: Figma
+  seats: 5
+  seatsUsed: 1
+  expiresOn: "2027-01-20"
+  branch: { id: 00000000-0000-7000-8000-0000000000a2, name: Head office }
+  notes: null
+  updatedAt: "2026-12-01T05:30:00Z"
+_licenceDetail: &licenceDetail
+  <<: *licence
+  seatList:
+    - { id: 00000000-0000-7000-8000-0000000000e2, employee: *person, assignedOn: "2026-12-01", releasedOn: null }
+_licenceWrite: &licenceWrite
+  name: Figma Professional
+  publisher: Figma
+  seats: 5
+  expiresOn: "2027-01-20"
+  branchId: 00000000-0000-7000-8000-0000000000a2
+  notes: null
+_licenceId: &licenceId
+  name: licenceId
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+
+licences:
+  get:
+    operationId: listLicences
+    tags: [Assets]
+    summary: Software licences
+    description: Licences by name with their seats in use (Z-37b, D-27 (6)). Filter by branch or text in the name or publisher.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: branchId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+    responses:
+      <<: *guarded
+      "200":
+        description: Licences.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/LicenceList"
+            example: { data: [*licence], warningDays: 30 }
+  post:
+    operationId: createLicence
+    tags: [Assets]
+    summary: Add a licence
+    description: Adds a licence with its seats and expiry date.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: licence.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/assets.yaml#/LicenceWrite"
+          example: *licenceWrite
+    responses:
+      <<: *guarded
+      "201":
+        description: Added.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/LicenceDetail"
+            example: *licenceDetail
+      "409": *r409
+      "422": *r422
+
+licence:
+  parameters:
+    - *licenceId
+  get:
+    operationId: getLicence
+    tags: [Assets]
+    summary: A licence
+    description: A licence with every seat given, open first.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The licence.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/LicenceDetail"
+            example: *licenceDetail
+      "404": *r404
+  put:
+    operationId: replaceLicence
+    tags: [Assets]
+    summary: Edit a licence
+    description: Replaces the licence's details. Seats never drop below those in use (409 seats_in_use).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: licence.updated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/assets.yaml#/LicenceWrite"
+          example: *licenceWrite
+    responses:
+      <<: *guarded
+      "200":
+        description: Saved.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/LicenceDetail"
+            example: *licenceDetail
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+licence-seats:
+  parameters:
+    - *licenceId
+  post:
+    operationId: assignLicenceSeat
+    tags: [Assets]
+    summary: Give a seat
+    description: Gives a free seat to an employee (409 no_seat_free when every seat is in use).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: licence.seat_assigned
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/assets.yaml#/LicenceSeatAssign"
+          example: { employeeId: 00000000-0000-7000-8000-0000000000a5, assignedOn: "2026-12-01" }
+    responses:
+      <<: *guarded
+      "200":
+        description: Given.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/LicenceDetail"
+            example: *licenceDetail
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+licence-seat-release:
+  parameters:
+    - *licenceId
+    - name: seatId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: releaseLicenceSeat
+    tags: [Assets]
+    summary: Release a seat
+    description: Ends a seat on a day, once (409 already_released); the seat is then free for someone else.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: licence.seat_released
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/assets.yaml#/LicenceSeatRelease"
+          example: { releasedOn: "2026-12-15" }
+    responses:
+      <<: *guarded
+      "200":
+        description: Released.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/LicenceDetail"
+            example: *licenceDetail
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+me-licences:
+  get:
+    operationId: listMyLicences
+    tags: [Assets]
+    summary: My software licences
+    description: The licence seats the caller holds now. Needs an employee record (409 no_employee_record).
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Seats.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/MyLicenceList"
+            example:
+              data:
+                - { seatId: 00000000-0000-7000-8000-0000000000e2, licence: { id: 00000000-0000-7000-8000-0000000000e1, name: Figma Professional, publisher: Figma, expiresOn: "2027-01-20" }, assignedOn: "2026-12-01" }
+      "409": *r409

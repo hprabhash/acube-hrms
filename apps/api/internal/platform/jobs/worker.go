@@ -320,6 +320,43 @@ func AssetsDue(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, err
 	return n, nil
 }
 
+// licenceExpiryArgs warns the asset managers of a licence's branch once when its expiry is within
+// the company's warning days (Z-37b; owner decision D-27 (6)), through app.licence_expiry_run,
+// granted to acube_worker alone. Hourly, with the due-back job's interval.
+type licenceExpiryArgs struct{}
+
+func (licenceExpiryArgs) Kind() string { return "licences.expiring" }
+
+func (licenceExpiryArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: Maintenance, MaxAttempts: MaxAttempts}
+}
+
+type licenceExpiryWorker struct {
+	river.WorkerDefaults[licenceExpiryArgs]
+	pool *pgxpool.Pool
+	log  *slog.Logger
+}
+
+func (w *licenceExpiryWorker) Work(ctx context.Context, _ *river.Job[licenceExpiryArgs]) error {
+	n, err := LicencesExpiring(ctx, w.pool, time.Now())
+	if err != nil {
+		return err
+	}
+	w.log.Info("licence expiry warnings sent", "licences", n)
+	return nil
+}
+
+// LicencesExpiring runs app.licence_expiry_run for the Indian date of now and returns how many
+// licences were warned about. Running it again warns about none until an expiry date changes.
+func LicencesExpiring(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, error) {
+	var n int
+	today := now.In(indiaTime).Format(time.DateOnly)
+	if err := pool.QueryRow(ctx, `SELECT app.licence_expiry_run($1::date)`, today).Scan(&n); err != nil {
+		return 0, fmt.Errorf("jobs: licence expiry warnings failed: %w", err)
+	}
+	return n, nil
+}
+
 // ReportScheduleInterval is how often the scheduled report job runs (IMP-180). An operational
 // DEFAULT, short enough that a schedule goes within a quarter hour of its set time; how often and
 // when are each schedule's own.
@@ -389,6 +426,7 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 	river.AddWorker(workers, &announcementsDueWorker{pool: pool, log: log})
 	river.AddWorker(workers, &settlementDueWorker{pool: pool, log: log})
 	river.AddWorker(workers, &assetDueWorker{pool: pool, log: log})
+	river.AddWorker(workers, &licenceExpiryWorker{pool: pool, log: log})
 	river.AddWorker(workers, &reportSchedulesWorker{pool: pool, log: log})
 	river.AddWorker(workers, &retentionWorker{pool: pool, log: log})
 	if opts.Storage != nil {
@@ -414,6 +452,8 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 			func() (river.JobArgs, *river.InsertOpts) { return settlementDueArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(AssetDueInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return assetDueArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+		river.NewPeriodicJob(river.PeriodicInterval(AssetDueInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return licenceExpiryArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(ReportScheduleInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return reportSchedulesArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(RetentionInterval),

@@ -145,10 +145,15 @@ export type CategoryDraft = {
   active: boolean;
   items: number;
 };
-export type SettingsDraft = { lowStockLevel: string; categories: CategoryDraft[] };
+export type SettingsDraft = {
+  lowStockLevel: string;
+  licenceWarningDays: string;
+  categories: CategoryDraft[];
+};
 
 export const settingsDraftOf = (s: AccessorySettings): SettingsDraft => ({
   lowStockLevel: String(s.lowStockLevel),
+  licenceWarningDays: String(s.licenceWarningDays),
   categories: s.categories.map((c) => ({
     id: c.id,
     name: c.name,
@@ -163,6 +168,10 @@ export function settingsErrors(d: SettingsDraft): Record<string, string> {
   const n = whole(d.lowStockLevel);
   if (!Number.isInteger(n) || n < 0 || n > 1000)
     e.lowStockLevel = "Give 0 to 1,000.";
+  // Z-37b (D-27 (6)): how many days before a licence expires its managers are warned.
+  const w = whole(d.licenceWarningDays);
+  if (!Number.isInteger(w) || w < 1 || w > 365)
+    e.licenceWarningDays = "Give 1 to 365 days.";
   const seen = new Set<string>();
   d.categories.forEach((c, i) => {
     const name = c.name.trim();
@@ -177,6 +186,7 @@ export function settingsErrors(d: SettingsDraft): Record<string, string> {
 
 export const settingsPutOf = (d: SettingsDraft): AccessorySettingsPut => ({
   lowStockLevel: whole(d.lowStockLevel),
+  licenceWarningDays: whole(d.licenceWarningDays),
   categories: d.categories.map((c) => ({
     id: c.id,
     name: c.name.trim(),

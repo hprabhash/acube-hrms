@@ -437,6 +437,8 @@ paths:
     $ref: paths/saved-reports.yaml#/saved-report-schedule
   /me/assets:
     $ref: paths/assets.yaml#/me-assets
+  /me/licences:
+    $ref: paths/assets.yaml#/me-licences
   /employees/{employeeId}/assets:
     $ref: paths/assets.yaml#/employee-assets
   /payroll/settings:
@@ -807,6 +809,14 @@ paths:
     $ref: paths/assets.yaml#/asset-return
   /assets/{assetId}/transfer:
     $ref: paths/assets.yaml#/asset-transfer
+  /licences:
+    $ref: paths/assets.yaml#/licences
+  /licences/{licenceId}:
+    $ref: paths/assets.yaml#/licence
+  /licences/{licenceId}/seats:
+    $ref: paths/assets.yaml#/licence-seats
+  /licences/{licenceId}/seats/{seatId}/release:
+    $ref: paths/assets.yaml#/licence-seat-release
   /me/accessories:
     $ref: paths/accessories.yaml#/me-accessories
   /accessories:
@@ -1329,7 +1339,7 @@ x-acube-reserved-modules:
       decision: BR-TIM-001; BR-APR-001,
     }
   - {
-      module: "Asset recovery for loss or damage, licences, vendors, maintenance, help desk and an approval chain for requests (inventory, custody with acknowledgement and IT-staged requests are built on provisional rules, IMP-069)",
+      module: "Asset recovery from pay, vendors and purchasing, depreciation and an approval chain for requests (not built, by owner decision D-27); maintenance and the help desk (inventory, custody, transfers, branches and licences are built, IMP-069, IMP-321, IMP-322)",
       requirements: AST-005; AST-006; AST-007,
       decision: BR-AST-001; BR-APR-001,
     }

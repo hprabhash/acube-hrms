@@ -114,3 +114,33 @@ test("asset requests", async ({ page }, info) => {
     path: `${EVIDENCE}/${info.project.name}-reject.png`,
   });
 });
+
+// Z-37b (D-27 (6)): software licences, one licence with its seats, and the employee's own.
+test("software licences", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/assets/licences");
+  const main = page.getByRole("main");
+  const table = main.getByRole("table", { name: "Software licences" });
+  await expect(table).toContainText("Adobe Acrobat Pro", { timeout: 15_000 });
+  await expect(table).toContainText("4 of 10");
+  await expect(table).toContainText("All branches");
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-licences.png`,
+    fullPage: true,
+  });
+  await table.getByRole("link", { name: /^Adobe Acrobat Pro/ }).click();
+  await expect(main.getByRole("table", { name: "Seats" })).toContainText("Asha A", { timeout: 15_000 });
+  await main.getByRole("button", { name: "Give a seat" }).click();
+  await expect(page.getByRole("dialog", { name: /^Give a seat of Adobe/ })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-licence-seat.png`,
+  });
+  await signInAs(page, "e2e-employee");
+  await page.goto("/me/assets");
+  await expect(
+    page.getByRole("main").getByRole("list", { name: "Software you have a seat of" }),
+  ).toContainText("Adobe Acrobat Pro", { timeout: 15_000 });
+});

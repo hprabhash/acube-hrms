@@ -364,3 +364,159 @@ AssetRequestAdvance:
       type: [string, "null"]
       maxLength: 1000
       description: Shown to the requester. Required to reject.
+# Software licences (Z-37b; owner decision D-27 (6)): seats given to employees, an expiry date
+# and a warning to the asset managers of the licence's branch.
+Licence:
+  type: object
+  required: [id, name, publisher, seats, seatsUsed, expiresOn, branch, notes, updatedAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    publisher:
+      type: [string, "null"]
+    seats:
+      type: integer
+      minimum: 1
+    seatsUsed:
+      type: integer
+      minimum: 0
+      description: Seats given and not released.
+    expiresOn:
+      type: [string, "null"]
+      format: date
+    branch:
+      description: The branch that keeps it; null when only all-branch IT keeps it.
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Ref"
+        - type: "null"
+    notes:
+      type: [string, "null"]
+    updatedAt:
+      type: string
+      format: date-time
+LicenceList:
+  type: object
+  required: [data, warningDays]
+  properties:
+    data:
+      type: array
+      description: By name.
+      items:
+        $ref: "#/Licence"
+    warningDays:
+      type: integer
+      description: How many days before an expiry the managers are warned (the assets settings).
+LicenceSeat:
+  type: object
+  required: [id, employee, assignedOn, releasedOn]
+  properties:
+    id:
+      type: string
+      format: uuid
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    assignedOn:
+      type: string
+      format: date
+    releasedOn:
+      type: [string, "null"]
+      format: date
+LicenceDetail:
+  allOf:
+    - $ref: "#/Licence"
+    - type: object
+      required: [seatList]
+      properties:
+        seatList:
+          type: array
+          description: Seats, open first, then by date given, newest first.
+          items:
+            $ref: "#/LicenceSeat"
+LicenceWrite:
+  type: object
+  additionalProperties: false
+  required: [name, seats]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+      description: Unique in the company, whatever the case (409 name_taken).
+    publisher:
+      type: [string, "null"]
+      maxLength: 120
+    seats:
+      type: integer
+      minimum: 1
+      maximum: 100000
+      description: Never fewer than the seats in use (409 seats_in_use).
+    expiresOn:
+      type: [string, "null"]
+      format: date
+      description: A new date warns again.
+    branchId:
+      type: [string, "null"]
+      format: uuid
+      description: As for an asset (Z-37a), a branch the caller manages (403), known (422); null keeps it with all-branch IT.
+    notes:
+      type: [string, "null"]
+      maxLength: 1000
+LicenceSeatAssign:
+  type: object
+  additionalProperties: false
+  required: [employeeId, assignedOn]
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+      description: A current employee (422 unknown) without an open seat of this licence (409 already_assigned).
+    assignedOn:
+      type: string
+      format: date
+      description: Not in the future (422 future).
+LicenceSeatRelease:
+  type: object
+  additionalProperties: false
+  required: [releasedOn]
+  properties:
+    releasedOn:
+      type: string
+      format: date
+      description: From the day the seat was given to today (422 out_of_range).
+MyLicence:
+  type: object
+  required: [seatId, licence, assignedOn]
+  properties:
+    seatId:
+      type: string
+      format: uuid
+    licence:
+      $ref: "#/LicenceRef"
+    assignedOn:
+      type: string
+      format: date
+LicenceRef:
+  type: object
+  required: [id, name, publisher, expiresOn]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    publisher:
+      type: [string, "null"]
+    expiresOn:
+      type: [string, "null"]
+      format: date
+MyLicenceList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/MyLicence"

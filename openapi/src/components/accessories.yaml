@@ -201,12 +201,17 @@ AccessorySettings:
     The accessories settings (IMP-168; owner decision 2026-12-16 item 16, BR-AST-001): the editable
     categories (seeded Mouse, Headset, Charger) and the low-stock mark (2, a provisional default).
     Area assets of the policy settings: versioned, audited, lockable by an org admin.
-  required: [lowStockLevel, categories, source, version]
+  required: [lowStockLevel, licenceWarningDays, categories, source, version]
   properties:
     lowStockLevel:
       type: integer
       minimum: 0
       maximum: 1000
+    licenceWarningDays:
+      type: integer
+      minimum: 1
+      maximum: 365
+      description: How many days before a licence expires its managers are warned (Z-37b; 30, a provisional default).
     categories:
       type: array
       items:
@@ -241,6 +246,11 @@ AccessorySettingsPut:
       type: integer
       minimum: 0
       maximum: 1000
+    licenceWarningDays:
+      type: integer
+      minimum: 1
+      maximum: 365
+      description: Left out, it is unchanged (Z-37b).
     categories:
       type: array
       maxItems: 100
