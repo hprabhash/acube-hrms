@@ -1864,3 +1864,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Same people as the count.** drillOf selects from people() (cover, filters, joiner rule, position on the last day) with each report's own condition; the test compares every headcount row's count with its list, and the Coimbatore-only reader gets nobody in head office.
 - **Generator collision, caught.** A `kind` enum of joiners and leavers renamed payroll's generated constants of the same values (the build broke); `kind` is now a pattern-checked string.
 - **Web.** Counts are buttons only where the Reports page provides the drill context; the button's name begins with its visible number (WCAG 2.5.3). Saved and team reports show plain counts. The page's description now names the Excel and PDF exports (Z-40d1) and the drill-down.
+
+## Z-40e1: scheduled report emails name the report; attachment choice and switch (IMP-338), self-review 2026-12-23
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Test order.** The database, Go and web tests were run red first. Ignoring the aggregate rule failed TestReportScheduleAttachment. Two owner-decided rule changes updated older tests, each with a comment: db/tests/110 and TestSavedReportSchedule (the notice now names the report and links to it) and saved-reports.test (the body now carries attachFormat null).
+- **Grants.** Both new columns needed column-level INSERT and UPDATE grants for acube_app (found by 403s in the tests); the Down revokes them.
+- **Name in a notice.** The saved report's name (1 to 100 characters, no control or bidirectional characters) now reaches the in-app notice and the email. Only recipients who can still open the report are told (unchanged), and the email is plain text with the subject from the template.
+- **Self-inflicted stalls.** Two shell commands waited on standard input (a stray `cat` and a mistyped `psql`); stopped by task ID, nothing else affected.

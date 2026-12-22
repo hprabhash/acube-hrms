@@ -255,12 +255,14 @@ describe("SavedReportView", () => {
     const put = calls.find(
       (c) => c.url === "/reports/saved/s1/schedule" && c.method === "PUT",
     );
+    // Z-40e1 (owner decision D-30 (2)) added attachFormat: null is a link only, as before.
     expect(put?.body).toEqual({
       cadence: "weekly",
       weekday: 5,
       dayOfMonth: null,
       sendTime: "09:00",
       recipientIds: ["u2"],
+      attachFormat: null,
     });
     expect(await screen.findByText("Report scheduled.")).toBeTruthy();
   });

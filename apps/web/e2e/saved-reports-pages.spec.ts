@@ -31,6 +31,8 @@ test("saved reports", async ({ page }, info) => {
   await main.getByRole("button", { name: "Schedule", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Divya Natarajan")).toBeVisible();
+  // Z-40e1 (D-30 (2)): an aggregate report's schedule may attach a file.
+  await expect(dialog.getByRole("combobox", { name: "Attach a file" })).toHaveValue("pdf");
   await expectClean(page);
   await page.screenshot({
     path: `${EVIDENCE}/${info.project.name}-schedule.png`,

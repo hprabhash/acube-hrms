@@ -4076,7 +4076,8 @@
          ],
          "outgoingEmail": {
           "delivery": "console"
-         }
+         },
+         "reportAttachments": false
         }
        }
       }
@@ -4101,7 +4102,7 @@
      "Notifications"
     ],
     "summary": "Save notification email settings",
-    "description": "Changes the listed category switches and templates. A subject or intro with another placeholder (422 /templates/{i}/subject or /intro, code placeholder), a subject with a line break (code line_break), an unknown type or one that sends no email (422 /templates/{i}/notificationType), or a mandatory email turned off (422 /templates/{i}/enabled, code mandatory) is refused.",
+    "description": "Changes the listed category switches and templates. A subject or intro with another placeholder (422 /templates/{i}/subject or /intro, code placeholder), a subject with a line break (code line_break), an unknown type or one that sends no email (422 /templates/{i}/notificationType), or a mandatory email turned off (422 /templates/{i}/enabled, code mandatory) is refused. reportAttachments (Z-40e, owner decision D-30 (2)) lets schedules of aggregate reports attach a file; turned off, every schedule sends a link only.",
     "security": [
      {
       "session": [],
@@ -4203,7 +4204,8 @@
          ],
          "outgoingEmail": {
           "delivery": "console"
-         }
+         },
+         "reportAttachments": false
         }
        }
       }
@@ -21791,6 +21793,7 @@
             "sendTime": "09:00",
             "nextRunOn": "2027-01-01",
             "lastSentAt": null,
+            "attachFormat": null,
             "recipients": [
              {
               "id": "00000000-0000-7000-8000-0000000000a1",
@@ -21809,7 +21812,8 @@
            "name": "HR"
           }
          ],
-         "emailReady": false
+         "emailReady": false,
+         "attachmentsOn": false
         }
        }
       }
@@ -22024,6 +22028,7 @@
           "sendTime": "09:00",
           "nextRunOn": "2027-01-01",
           "lastSentAt": null,
+          "attachFormat": null,
           "recipients": [
            {
             "id": "00000000-0000-7000-8000-0000000000a1",
@@ -22147,6 +22152,7 @@
           "sendTime": "09:00",
           "nextRunOn": "2027-01-01",
           "lastSentAt": null,
+          "attachFormat": null,
           "recipients": [
            {
             "id": "00000000-0000-7000-8000-0000000000a1",
@@ -22310,6 +22316,7 @@
            "sendTime": "09:00",
            "nextRunOn": "2027-01-01",
            "lastSentAt": null,
+           "attachFormat": null,
            "recipients": [
             {
              "id": "00000000-0000-7000-8000-0000000000a1",
@@ -22512,7 +22519,8 @@
            "id": "00000000-0000-7000-8000-0000000000a1",
            "displayName": "Hema HR"
           }
-         ]
+         ],
+         "attachable": false
         }
        }
       }
@@ -22635,6 +22643,7 @@
           "sendTime": "09:00",
           "nextRunOn": "2027-01-01",
           "lastSentAt": null,
+          "attachFormat": null,
           "recipients": [
            {
             "id": "00000000-0000-7000-8000-0000000000a1",
@@ -63429,7 +63438,8 @@
      "categories",
      "templates",
      "placeholders",
-     "outgoingEmail"
+     "outgoingEmail",
+     "reportAttachments"
     ],
     "properties": {
      "categories": {
@@ -63473,6 +63483,10 @@
         "description": "console is the demo's console sink; smtp is the operator's SMTP server (IMP-172); none is no outgoing email."
        }
       }
+     },
+     "reportAttachments": {
+      "type": "boolean",
+      "description": "Z-40e (owner decision D-30 (2)): whether schedules of aggregate reports (counts, hours and rates, never people or pay) may attach a CSV, Excel or PDF file to their email. Off by default."
      }
     }
    },
@@ -63481,6 +63495,10 @@
     "additionalProperties": false,
     "minProperties": 1,
     "properties": {
+     "reportAttachments": {
+      "type": "boolean",
+      "description": "Z-40e (D-30 (2)) the company's switch for scheduled report attachments."
+     },
      "categories": {
       "type": "array",
       "minItems": 1,
@@ -72255,6 +72273,7 @@
      "sendTime",
      "nextRunOn",
      "lastSentAt",
+     "attachFormat",
      "recipients"
     ],
     "properties": {
@@ -72295,6 +72314,17 @@
        "null"
       ],
       "format": "date-time"
+     },
+     "attachFormat": {
+      "description": "Z-40e (owner decision D-30 (2)): the file attached to each recipient's email, made under their own access; null for a link only. Attached only while the company allows attachments.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/ReportFileFormat"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "recipients": {
       "type": [
@@ -72419,7 +72449,8 @@
     "required": [
      "data",
      "roles",
-     "emailReady"
+     "emailReady",
+     "attachmentsOn"
     ],
     "properties": {
      "data": {
@@ -72439,6 +72470,10 @@
      "emailReady": {
       "type": "boolean",
       "description": "Whether the company sends email now (IMP-172); schedules wait until it does."
+     },
+     "attachmentsOn": {
+      "type": "boolean",
+      "description": "Z-40e (D-30 (2)) whether the company lets schedules of aggregate reports attach a file."
      }
     }
    },
@@ -72711,9 +72746,14 @@
     "type": "object",
     "additionalProperties": false,
     "required": [
-     "data"
+     "data",
+     "attachable"
     ],
     "properties": {
+     "attachable": {
+      "type": "boolean",
+      "description": "Z-40e (owner decision D-30 (2)): whether its schedule may attach a file: an aggregate report while the company allows attachments."
+     },
      "data": {
       "type": "array",
       "description": "Active users of the company who can open the saved report, by name.",
@@ -72765,6 +72805,17 @@
        "type": "string",
        "format": "uuid"
       }
+     },
+     "attachFormat": {
+      "description": "Z-40e (D-30 (2)): a file to attach, or null (the default) for a link only. Only for an aggregate report (headcount, joiners and leavers, leave, attendance, timesheet hours, help desk; 422 /attachFormat not_aggregate otherwise) while the company allows attachments (422 /attachFormat attachments_off otherwise).",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/ReportFileFormat"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     }
    },

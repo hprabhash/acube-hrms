@@ -196,10 +196,14 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:own, $q$SELECT app.report_email_ready()
 SELECT version AS v_before FROM saved_reports WHERE id = :rep::uuid \gset
 SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date - 3 AS due \gset
 SELECT pg_temp.assert_eq(pg_temp.run_job(now()), '1 2 0', 'one schedule sent to two people');
-SELECT pg_temp.assert_eq((SELECT string_agg(u.display_name || ':' || n.link_path || ':' || (n.title LIKE 'A scheduled report is ready to open (%)')::text, ',' ORDER BY u.display_name)
+-- Z-40e1 (owner decision D-30 (1), 2026-12-20) changed this rule: the notice and the email name the
+-- report and its period and link to the saved report (until then a fixed title and /reports/saved,
+-- never the name). Still never the figures. The report (renamed above) is last month's: on its last day.
+SELECT to_char(date_trunc('month', now() AT TIME ZONE 'Asia/Kolkata') - interval '1 day', 'FMDD Mon YYYY') AS lastday \gset
+SELECT pg_temp.assert_eq((SELECT string_agg(u.display_name || ':' || n.link_path || ':' || n.title, ',' ORDER BY u.display_name)
                             FROM notifications n JOIN users u ON u.id = n.recipient_user_id WHERE n.notification_type = 'report.scheduled'),
-  'Pavan Peer:/reports/saved:true,Rekha Owner:/reports/saved:true', 'a fixed title and the link, never the report''s name');
-SELECT pg_temp.assert_eq((SELECT count(*) FROM notifications WHERE notification_type = 'report.scheduled' AND title LIKE '%headcount%'), 0::bigint, 'no name in the title');
+  'Pavan Peer:/reports/saved/' || :rep || ':Headcount last month, on ' || :'lastday' || ',Rekha Owner:/reports/saved/' || :rep || ':Headcount last month, on ' || :'lastday',
+  'the report''s name and day, and its own link');
 SELECT pg_temp.assert_eq((SELECT string_agg(d.status, ',') FROM notification_deliveries d JOIN notifications n ON n.id = d.notification_id WHERE n.notification_type = 'report.scheduled'),
   'queued,queued', 'both emails queued');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM app.auth_email_outbox o JOIN notifications n ON n.id = o.source_id WHERE n.notification_type = 'report.scheduled' AND o.kind = 'notification'),

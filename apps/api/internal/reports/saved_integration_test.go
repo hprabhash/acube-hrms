@@ -361,8 +361,12 @@ func TestSavedReportSchedule(t *testing.T) {
 	if sentV := apitest.JSON[savedReport](t, e.Do(http.MethodGet, path, hr, nil), 200); sentV.Version == s.Version {
 		t.Fatalf("a send moved the next day but kept version %s", sentV.Version)
 	}
-	if n := e.Count(`SELECT count(*) FROM notifications WHERE notification_type = 'report.scheduled' AND (link_path <> '/reports/saved' OR title LIKE '%headcount%')`); n != 0 {
-		t.Fatalf("%d notices carry more than the link", n)
+	// Z-40e1 (owner decision D-30 (1), 2026-12-20) changed this rule: the notice names the report and
+	// its period and links to the saved report (until then /reports/saved and a fixed title). Still
+	// never the figures.
+	if n := e.Count(`SELECT count(*) FROM notifications WHERE notification_type = 'report.scheduled' AND link_path = '/reports/saved/' || $1
+		AND title ~ '^Monthly headcount, on [0-9]{1,2} [A-Z][a-z]{2} [0-9]{4}$'`, r.ID); n != 2 {
+		t.Fatalf("%d notices name the report and its day and link to it, want 2", n)
 	}
 	if n := e.Count(`SELECT count(*) FROM notification_deliveries d JOIN notifications n ON n.id = d.notification_id
 		WHERE n.notification_type = 'report.scheduled' AND d.status = 'queued'`); n != 2 {

@@ -197,7 +197,8 @@ func settings(ctx context.Context, tx db.Tx, smtp bool) (api.NotificationSetting
 	on := map[string]bool{}
 	var a, p, s, an, hd bool
 	err := tx.QueryRow(ctx, `SELECT coalesce(bool_and(approvals_email), true), coalesce(bool_and(payroll_email), true), coalesce(bool_and(system_email), true),
-		coalesce(bool_and(announcements_email), true), coalesce(bool_and(helpdesk_email), true) FROM notification_settings`).Scan(&a, &p, &s, &an, &hd)
+		coalesce(bool_and(announcements_email), true), coalesce(bool_and(helpdesk_email), true), coalesce(bool_and(report_attachments), false)
+		FROM notification_settings`).Scan(&a, &p, &s, &an, &hd, &out.ReportAttachments)
 	if err != nil {
 		return out, err
 	}
@@ -327,6 +328,14 @@ func (h *Handlers) UpdateNotificationSettings(ctx context.Context, req api.Updat
 				return err
 			}
 			changed = append(changed, "categories")
+		}
+		// Z-40e1 (D-30 (2)): the company's switch for scheduled report attachments.
+		if in.ReportAttachments != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO notification_settings (tenant_id, report_attachments) VALUES ($1, $2)
+				ON CONFLICT (tenant_id) DO UPDATE SET report_attachments = EXCLUDED.report_attachments`, b.TenantID, *in.ReportAttachments); err != nil {
+				return err
+			}
+			changed = append(changed, "report_attachments")
 		}
 		if out, err = settings(ctx, tx, h.Email.Configured()); err != nil {
 			return err

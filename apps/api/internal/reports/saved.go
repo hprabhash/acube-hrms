@@ -193,7 +193,7 @@ func nameTaken(err error) error {
 const savedSelect = `SELECT r.id, r.name, r.report_key, r.period, r.from_date, r.to_date,
 	r.branch_id, br.name, r.department_id, dp.name, r.owner_user_id, ou.display_name, r.owner_user_id = $1,
 	r.created_at, r.updated_at, r.version,
-	s.id, s.cadence, s.weekday, s.day_of_month, to_char(s.send_time, 'HH24:MI'), s.next_run_on, s.last_sent_at
+	s.id, s.cadence, s.weekday, s.day_of_month, to_char(s.send_time, 'HH24:MI'), s.next_run_on, s.last_sent_at, s.attach_format
 	FROM saved_reports r
 	LEFT JOIN branches br ON br.tenant_id = r.tenant_id AND br.id = r.branch_id
 	LEFT JOIN departments dp ON dp.tenant_id = r.tenant_id AND dp.id = r.department_id
@@ -222,8 +222,9 @@ func readSaved(ctx context.Context, tx db.Tx, b db.Binding, where string, args .
 		var weekday, dom *int
 		var next *time.Time
 		var last *time.Time
+		var attach *string
 		if err := rows.Scan(&s.Id, &s.Name, &key, &per, &from, &to, &bid, &bname, &did, &dname, &s.Owner.Id, &oname, &s.Mine,
-			&s.CreatedAt, &s.UpdatedAt, &version, &sid, &cadence, &weekday, &dom, &sendTime, &next, &last); err != nil {
+			&s.CreatedAt, &s.UpdatedAt, &version, &sid, &cadence, &weekday, &dom, &sendTime, &next, &last, &attach); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -247,6 +248,10 @@ func readSaved(ctx context.Context, tx db.Tx, b db.Binding, where string, args .
 		if sid != nil {
 			s.Schedule = &api.ReportSchedule{Cadence: api.ReportCadence(*cadence), Weekday: weekday, DayOfMonth: dom, SendTime: *sendTime,
 				NextRunOn: openapi_types.Date{Time: *next}, LastSentAt: last}
+			if attach != nil {
+				f := api.ReportFileFormat(*attach)
+				s.Schedule.AttachFormat = &f
+			}
 			if s.Mine {
 				schedules[*sid] = len(out)
 				s.Schedule.Recipients = &[]api.UserRef{}
@@ -402,7 +407,7 @@ func (h *Handlers) ListSavedReports(ctx context.Context, _ api.ListSavedReportsR
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, `SELECT app.report_email_ready()`).Scan(&out.EmailReady)
+		return tx.QueryRow(ctx, `SELECT app.report_email_ready(), app.report_attachments_on()`).Scan(&out.EmailReady, &out.AttachmentsOn)
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err
@@ -999,8 +1004,17 @@ func (h *Handlers) GetSavedReportAudience(ctx context.Context, req api.GetSavedR
 			return err
 		}
 		var err error
-		out.Data, err = audience(ctx, tx, req.SavedReportId)
-		return err
+		if out.Data, err = audience(ctx, tx, req.SavedReportId); err != nil {
+			return err
+		}
+		var key string
+		var on bool
+		if err := tx.QueryRow(ctx, `SELECT r.report_key, app.report_attachments_on() FROM saved_reports r
+			WHERE r.tenant_id = app.current_tenant_id() AND r.id = $1`, req.SavedReportId).Scan(&key, &on); err != nil {
+			return err
+		}
+		out.Attachable = on && Attachable(api.SavedReportKey(key))
+		return nil
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err
@@ -1082,12 +1096,33 @@ func (h *Handlers) SetReportSchedule(ctx context.Context, req api.SetReportSched
 		if len(recipients) == 0 || len(recipients) > 50 {
 			return module.Invalid("/recipientIds", "required", "Choose 1 to 50 people.")
 		}
+		// Z-40e1 (D-30 (2)): a file only for an aggregate report, while the company allows it.
+		var attach *string
+		if in.AttachFormat != nil {
+			f := string(*in.AttachFormat)
+			if f != "csv" && f != "xlsx" && f != "pdf" {
+				return module.Invalid("/attachFormat", "not_allowed", "Choose CSV, Excel or PDF.")
+			}
+			var key string
+			var on bool
+			if err := tx.QueryRow(ctx, `SELECT r.report_key, app.report_attachments_on() FROM saved_reports r
+				WHERE r.tenant_id = app.current_tenant_id() AND r.id = $1`, req.SavedReportId).Scan(&key, &on); err != nil {
+				return err
+			}
+			if !on {
+				return module.Invalid("/attachFormat", "attachments_off", "Your company sends scheduled reports as a link only.")
+			}
+			if !Attachable(api.SavedReportKey(key)) {
+				return module.Invalid("/attachFormat", "not_aggregate", "This report lists people or money, so it is sent as a link only.")
+			}
+			attach = &f
+		}
 		var sid openapi_types.UUID
-		if err := tx.QueryRow(ctx, `INSERT INTO report_schedules (tenant_id, saved_report_id, cadence, weekday, day_of_month, send_time)
-			VALUES ($1, $2, $3, $4, $5, $6::time)
+		if err := tx.QueryRow(ctx, `INSERT INTO report_schedules (tenant_id, saved_report_id, cadence, weekday, day_of_month, send_time, attach_format)
+			VALUES ($1, $2, $3, $4, $5, $6::time, $7)
 			ON CONFLICT (tenant_id, saved_report_id) DO UPDATE SET cadence = EXCLUDED.cadence, weekday = EXCLUDED.weekday,
-			  day_of_month = EXCLUDED.day_of_month, send_time = EXCLUDED.send_time
-			RETURNING id`, b.TenantID, req.SavedReportId, string(in.Cadence), weekday, day, in.SendTime).Scan(&sid); err != nil {
+			  day_of_month = EXCLUDED.day_of_month, send_time = EXCLUDED.send_time, attach_format = EXCLUDED.attach_format
+			RETURNING id`, b.TenantID, req.SavedReportId, string(in.Cadence), weekday, day, in.SendTime, attach).Scan(&sid); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM report_schedule_recipients WHERE tenant_id = app.current_tenant_id() AND schedule_id = $1`, sid); err != nil {
@@ -1103,8 +1138,11 @@ func (h *Handlers) SetReportSchedule(ctx context.Context, req api.SetReportSched
 		if out, err = readOne(ctx, tx, b, req.SavedReportId); err != nil {
 			return err
 		}
-		return savedAudit(ctx, tx, b, "report.schedule_set", req.SavedReportId, map[string]string{"cadence": string(in.Cadence),
-			"recipients": strconv.Itoa(len(recipients))})
+		params := map[string]string{"cadence": string(in.Cadence), "recipients": strconv.Itoa(len(recipients))}
+		if attach != nil {
+			params["attach"] = *attach
+		}
+		return savedAudit(ctx, tx, b, "report.schedule_set", req.SavedReportId, params)
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err
@@ -1133,4 +1171,17 @@ func (h *Handlers) RemoveReportSchedule(ctx context.Context, req api.RemoveRepor
 		return p, err
 	}
 	return api.RemoveReportSchedule204Response{}, nil
+}
+
+// Attachable reports whether a saved report's schedule may attach a file (Z-40e, owner decision
+// D-30 (2), (3)): aggregate reports only, those of counts, hours and rates. Reports that list people
+// (utilisation, assets, access review) or hold money (billable expenses, project income, claims and advances) are
+// sent as a link only. A provisional default (IMP-338).
+func Attachable(k api.SavedReportKey) bool {
+	switch k {
+	case api.SavedReportKeyHeadcount, api.SavedReportKeyMovement, api.SavedReportKeyLeave, api.SavedReportKeyAttendance,
+		api.SavedReportKeyTimesheets, api.SavedReportKeyHelpdesk:
+		return true
+	}
+	return false
 }

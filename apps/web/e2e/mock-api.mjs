@@ -408,7 +408,7 @@ const SAVED_REPORT = {
   id: id(1801), name: "Monthly headcount", reportKey: "headcount", period: "last_month", from: null, to: null,
   branch: null, department: null, owner: { id: id(1), displayName: "Karthik Raman" }, mine: true,
   sharedWith: [{ id: id(1802), name: "Regional reporting leads, South and West" }],
-  schedule: { cadence: "monthly", weekday: null, dayOfMonth: 1, sendTime: "09:00", nextRunOn: "2027-01-01", lastSentAt: null,
+  schedule: { cadence: "monthly", weekday: null, dayOfMonth: 1, sendTime: "09:00", nextRunOn: "2027-01-01", lastSentAt: null, attachFormat: "pdf",
     recipients: [{ id: id(1), displayName: "Karthik Raman" }, { id: id(1803), displayName: "Divya Natarajan" }] },
   createdAt: "2026-12-16T05:00:00Z", updatedAt: "2026-12-16T05:00:00Z", version: '"1"',
 };// ---- Notifications (IMP-136) ----
@@ -458,6 +458,7 @@ const NOTE_SETTINGS = {
   ],
   placeholders: ["{first_name}", "{company}", "{link}"],
   outgoingEmail: { delivery: "console" },
+  reportAttachments: true,
 };
 
 /** The inbox for a query: one category, or the unread ones only. */
@@ -2594,6 +2595,7 @@ Object.assign(LISTS, {
     ],
     roles: [{ id: id(1802), name: "Regional reporting leads, South and West" }],
     emailReady: false,
+    attachmentsOn: true,
   },
   [`/api/v1/reports/saved/${id(1801)}`]: SAVED_REPORT,
   [`/api/v1/reports/saved/${id(1801)}/run`]: {
@@ -2605,6 +2607,7 @@ Object.assign(LISTS, {
   },
   [`/api/v1/reports/saved/${id(1801)}/audience`]: {
     data: [{ id: id(1803), displayName: "Divya Natarajan" }, { id: id(1), displayName: "Karthik Raman" }],
+    attachable: true,
   },
   // Z-40b1 (D-24 (5)): utilisation, assets and help desk, with a long name and an empty value each.
   "/api/v1/reports/utilisation": {

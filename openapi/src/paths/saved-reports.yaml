@@ -77,6 +77,7 @@ _schedule: &schedule
   sendTime: "09:00"
   nextRunOn: "2027-01-01"
   lastSentAt: null
+  attachFormat: null
   recipients: [*ownerRef]
 _saved: &saved
   id: 00000000-0000-7000-8000-00000000e180
@@ -126,7 +127,7 @@ saved-reports:
           application/json:
             schema:
               $ref: "../components/saved-reports.yaml#/SavedReports"
-            example: { data: [*saved], roles: [{ id: 00000000-0000-7000-8000-00000000e181, name: HR }], emailReady: false }
+            example: { data: [*saved], roles: [{ id: 00000000-0000-7000-8000-00000000e181, name: HR }], emailReady: false, attachmentsOn: false }
   post:
     operationId: createSavedReport
     tags: [Reports]
@@ -352,7 +353,7 @@ saved-report-audience:
           application/json:
             schema:
               $ref: "../components/saved-reports.yaml#/SavedReportAudience"
-            example: { data: [*ownerRef] }
+            example: { data: [*ownerRef], attachable: false }
       "404": *r404
 
 saved-report-schedule:

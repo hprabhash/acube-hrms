@@ -6121,7 +6121,7 @@ export type paths = {
         readonly get: operations["getNotificationSettings"];
         /**
          * Save notification email settings
-         * @description Changes the listed category switches and templates. A subject or intro with another placeholder (422 /templates/{i}/subject or /intro, code placeholder), a subject with a line break (code line_break), an unknown type or one that sends no email (422 /templates/{i}/notificationType), or a mandatory email turned off (422 /templates/{i}/enabled, code mandatory) is refused.
+         * @description Changes the listed category switches and templates. A subject or intro with another placeholder (422 /templates/{i}/subject or /intro, code placeholder), a subject with a line break (code line_break), an unknown type or one that sends no email (422 /templates/{i}/notificationType), or a mandatory email turned off (422 /templates/{i}/enabled, code mandatory) is refused. reportAttachments (Z-40e, owner decision D-30 (2)) lets schedules of aggregate reports attach a file; turned off, every schedule sends a link only.
          */
         readonly put: operations["updateNotificationSettings"];
         readonly post?: never;
@@ -15067,10 +15067,14 @@ export type components = {
             };
             /** @description The only placeholders a subject or intro may hold. */
             readonly placeholders: readonly ("{first_name}" | "{company}" | "{link}")[];
+            /** @description Z-40e (owner decision D-30 (2)): whether schedules of aggregate reports (counts, hours and rates, never people or pay) may attach a CSV, Excel or PDF file to their email. Off by default. */
+            readonly reportAttachments: boolean;
             readonly templates: readonly components["schemas"]["NotificationTemplate"][];
         };
         readonly NotificationSettingsUpdate: {
             readonly categories?: readonly components["schemas"]["EmailPreference"][];
+            /** @description Z-40e (D-30 (2)) the company's switch for scheduled report attachments. */
+            readonly reportAttachments?: boolean;
             readonly templates?: readonly {
                 readonly enabled: boolean;
                 readonly intro: string;
@@ -16976,6 +16980,8 @@ export type components = {
             readonly joiningDate: string;
         };
         readonly ReportSchedule: {
+            /** @description Z-40e (owner decision D-30 (2)): the file attached to each recipient's email, made under their own access; null for a link only. Attached only while the company allows attachments. */
+            readonly attachFormat: components["schemas"]["ReportFileFormat"] | null;
             readonly cadence: components["schemas"]["ReportCadence"];
             /** @description The day of a monthly or quarterly schedule; null for a weekly one. */
             readonly dayOfMonth: number | null;
@@ -16994,6 +17000,8 @@ export type components = {
             readonly weekday: number | null;
         };
         readonly ReportScheduleInput: {
+            /** @description Z-40e (D-30 (2)): a file to attach, or null (the default) for a link only. Only for an aggregate report (headcount, joiners and leavers, leave, attendance, timesheet hours, help desk; 422 /attachFormat not_aggregate otherwise) while the company allows attachments (422 /attachFormat attachments_off otherwise). */
+            readonly attachFormat?: components["schemas"]["ReportFileFormat"] | null;
             readonly cadence: components["schemas"]["ReportCadence"];
             readonly dayOfMonth?: number | null;
             /** @description Users of the company who can open the saved report (getSavedReportAudience); 422 /recipientIds otherwise. */
@@ -17617,6 +17625,8 @@ export type components = {
             readonly version: components["schemas"]["Version"];
         };
         readonly SavedReportAudience: {
+            /** @description Z-40e (owner decision D-30 (2)): whether its schedule may attach a file: an aggregate report while the company allows attachments. */
+            readonly attachable: boolean;
             /** @description Active users of the company who can open the saved report, by name. */
             readonly data: readonly components["schemas"]["UserRef"][];
         };
@@ -17689,6 +17699,8 @@ export type components = {
             readonly utilisation: components["schemas"]["UtilisationReport"] | null;
         };
         readonly SavedReports: {
+            /** @description Z-40e (D-30 (2)) whether the company lets schedules of aggregate reports attach a file. */
+            readonly attachmentsOn: boolean;
             /** @description The caller's saved reports, then those shared with a role they hold. */
             readonly data: readonly components["schemas"]["SavedReport"][];
             /** @description Whether the company sends email now (IMP-172); schedules wait until it does. */
@@ -42629,7 +42641,8 @@ export interface operations {
                      *       ],
                      *       "outgoingEmail": {
                      *         "delivery": "console"
-                     *       }
+                     *       },
+                     *       "reportAttachments": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["NotificationSettings"];
@@ -42726,7 +42739,8 @@ export interface operations {
                      *       ],
                      *       "outgoingEmail": {
                      *         "delivery": "console"
-                     *       }
+                     *       },
+                     *       "reportAttachments": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["NotificationSettings"];
@@ -53341,6 +53355,7 @@ export interface operations {
                      *             "sendTime": "09:00",
                      *             "nextRunOn": "2027-01-01",
                      *             "lastSentAt": null,
+                     *             "attachFormat": null,
                      *             "recipients": [
                      *               {
                      *                 "id": "00000000-0000-7000-8000-0000000000a1",
@@ -53359,7 +53374,8 @@ export interface operations {
                      *           "name": "HR"
                      *         }
                      *       ],
-                     *       "emailReady": false
+                     *       "emailReady": false,
+                     *       "attachmentsOn": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["SavedReports"];
@@ -53499,6 +53515,7 @@ export interface operations {
                      *         "sendTime": "09:00",
                      *         "nextRunOn": "2027-01-01",
                      *         "lastSentAt": null,
+                     *         "attachFormat": null,
                      *         "recipients": [
                      *           {
                      *             "id": "00000000-0000-7000-8000-0000000000a1",
@@ -53587,6 +53604,7 @@ export interface operations {
                      *         "sendTime": "09:00",
                      *         "nextRunOn": "2027-01-01",
                      *         "lastSentAt": null,
+                     *         "attachFormat": null,
                      *         "recipients": [
                      *           {
                      *             "id": "00000000-0000-7000-8000-0000000000a1",
@@ -53657,7 +53675,8 @@ export interface operations {
                      *           "id": "00000000-0000-7000-8000-0000000000a1",
                      *           "displayName": "Hema HR"
                      *         }
-                     *       ]
+                     *       ],
+                     *       "attachable": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["SavedReportAudience"];
@@ -53762,6 +53781,7 @@ export interface operations {
                      *           "sendTime": "09:00",
                      *           "nextRunOn": "2027-01-01",
                      *           "lastSentAt": null,
+                     *           "attachFormat": null,
                      *           "recipients": [
                      *             {
                      *               "id": "00000000-0000-7000-8000-0000000000a1",
@@ -53875,6 +53895,7 @@ export interface operations {
                      *         "sendTime": "09:00",
                      *         "nextRunOn": "2027-01-01",
                      *         "lastSentAt": null,
+                     *         "attachFormat": null,
                      *         "recipients": [
                      *           {
                      *             "id": "00000000-0000-7000-8000-0000000000a1",

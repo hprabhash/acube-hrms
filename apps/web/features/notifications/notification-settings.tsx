@@ -25,6 +25,8 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
   const [state, reload] = useLoad(() => getSettings(api), [api]);
   const [saved, setSaved] = useState<NotificationSettings | null>(null);
   const [on, setOn] = useState<OnMap>({});
+  // Z-40e1 (D-30 (2)): the company's switch for scheduled report attachments.
+  const [attach, setAttach] = useState(false);
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState<Flash>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -34,11 +36,14 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
     if (state.kind === "ok") {
       setSaved(state.data);
       setOn(asMap(state.data));
+      setAttach(state.data.reportAttachments);
     }
   }, [state]);
 
   const changed = useMemo(() => (saved ? saved.categories.filter((c) => on[c.category] !== c.enabled).map((c) => ({ category: c.category, enabled: on[c.category]! })) : []), [saved, on]);
-  const dirty = changed.length > 0;
+  const attachChanged = saved != null && attach !== saved.reportAttachments;
+  const count = changed.length + (attachChanged ? 1 : 0);
+  const dirty = count > 0;
 
   useEffect(() => {
     if (!dirty) return;
@@ -55,12 +60,16 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
     setBusy(true);
     setFlash(null);
     setProblem(null);
-    const r = await updateSettings(api, { categories: changed as EmailPreference[] });
+    const r = await updateSettings(api, {
+      ...(changed.length > 0 ? { categories: changed as EmailPreference[] } : {}),
+      ...(attachChanged ? { reportAttachments: attach } : {}),
+    });
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") return setProblem(notificationRefusal(r));
     setSaved(r.data);
     setOn(asMap(r.data));
+    setAttach(r.data.reportAttachments);
     setFlash({ title: "Notification settings saved", detail: "They apply to the next emails." });
   }
 
@@ -102,6 +111,20 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
         </ul>
       </fieldset>
       <fieldset className={cn(cardClass, "min-w-0")}>
+        <legend className="sr-only">Scheduled reports</legend>
+        <div className="flex items-center gap-4 px-5 py-4">
+          <div className="grid min-w-0 flex-1 gap-0.5">
+            <label htmlFor={`${descId}-attach`} className="cursor-pointer text-[13px] font-medium text-ac-fg">
+              Attach files to scheduled report emails
+            </label>
+            <span className="text-[12px] text-ac-muted">
+              Only for reports of counts, hours and rates, never of people or pay. Each file is made under the recipient&apos;s own access. Off, every scheduled report is a link.
+            </span>
+          </div>
+          <Switch id={`${descId}-attach`} checked={attach} disabled={busy} onCheckedChange={setAttach} />
+        </div>
+      </fieldset>
+      <fieldset className={cn(cardClass, "min-w-0")}>
         <legend className="sr-only">Outgoing email</legend>
         <div className="flex flex-wrap items-center gap-4 px-5 py-4">
           <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-ac-surface-2 text-ac-fg-2">
@@ -130,8 +153,8 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
         </div>
       </fieldset>
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border border-ac-border bg-ac-card px-4 py-3 shadow-xs">
-        <p className="mr-auto text-[12px] text-ac-muted">{dirty ? `${changed.length} unsaved ${changed.length === 1 ? "change" : "changes"}` : "Changes are audited as notification.settings_updated"}</p>
-        <button type="button" className={buttonClass} disabled={!dirty || busy} onClick={() => (setOn(asMap(saved)), setProblem(null))}>
+        <p className="mr-auto text-[12px] text-ac-muted">{dirty ? `${count} unsaved ${count === 1 ? "change" : "changes"}` : "Changes are audited as notification.settings_updated"}</p>
+        <button type="button" className={buttonClass} disabled={!dirty || busy} onClick={() => (setOn(asMap(saved)), setAttach(saved.reportAttachments), setProblem(null))}>
           Discard
         </button>
         <button type="submit" className={primaryClass} disabled={!dirty || busy}>

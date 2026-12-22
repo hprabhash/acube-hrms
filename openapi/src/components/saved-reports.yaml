@@ -91,7 +91,7 @@ ReportCadence:
 ReportSchedule:
   type: object
   additionalProperties: false
-  required: [cadence, weekday, dayOfMonth, sendTime, nextRunOn, lastSentAt, recipients]
+  required: [cadence, weekday, dayOfMonth, sendTime, nextRunOn, lastSentAt, attachFormat, recipients]
   properties:
     cadence:
       $ref: "#/ReportCadence"
@@ -116,6 +116,13 @@ ReportSchedule:
     lastSentAt:
       type: [string, "null"]
       format: date-time
+    attachFormat:
+      description: >-
+        Z-40e (owner decision D-30 (2)): the file attached to each recipient's email, made under their
+        own access; null for a link only. Attached only while the company allows attachments.
+      oneOf:
+        - $ref: "./reports.yaml#/ReportFileFormat"
+        - type: "null"
     recipients:
       type: [array, "null"]
       description: Who it tells (the owner's view only; null for anyone else).
@@ -148,6 +155,15 @@ ReportScheduleInput:
       items:
         type: string
         format: uuid
+    attachFormat:
+      description: >-
+        Z-40e (D-30 (2)): a file to attach, or null (the default) for a link only. Only for an aggregate
+        report (headcount, joiners and leavers, leave, attendance, timesheet hours, help desk; 422
+        /attachFormat not_aggregate otherwise) while the company allows attachments (422 /attachFormat
+        attachments_off otherwise).
+      oneOf:
+        - $ref: "./reports.yaml#/ReportFileFormat"
+        - type: "null"
 SavedReport:
   type: object
   additionalProperties: false
@@ -201,7 +217,7 @@ SavedReport:
 SavedReports:
   type: object
   additionalProperties: false
-  required: [data, roles, emailReady]
+  required: [data, roles, emailReady, attachmentsOn]
   properties:
     data:
       type: array
@@ -216,6 +232,9 @@ SavedReports:
     emailReady:
       type: boolean
       description: Whether the company sends email now (IMP-172); schedules wait until it does.
+    attachmentsOn:
+      type: boolean
+      description: Z-40e (D-30 (2)) whether the company lets schedules of aggregate reports attach a file.
 SavedReportRun:
   type: object
   additionalProperties: false
@@ -303,8 +322,13 @@ SavedReportExport:
 SavedReportAudience:
   type: object
   additionalProperties: false
-  required: [data]
+  required: [data, attachable]
   properties:
+    attachable:
+      type: boolean
+      description: >-
+        Z-40e (owner decision D-30 (2)): whether its schedule may attach a file: an aggregate report
+        while the company allows attachments.
     data:
       type: array
       description: Active users of the company who can open the saved report, by name.

@@ -168,7 +168,7 @@ NotificationTemplate:
       description: Whether the company changed the subject, the intro or the switch.
 NotificationSettings:
   type: object
-  required: [categories, templates, placeholders, outgoingEmail]
+  required: [categories, templates, placeholders, outgoingEmail, reportAttachments]
   properties:
     categories:
       type: array
@@ -193,11 +193,19 @@ NotificationSettings:
           type: string
           enum: [console, smtp, none]
           description: console is the demo's console sink; smtp is the operator's SMTP server (IMP-172); none is no outgoing email.
+    reportAttachments:
+      type: boolean
+      description: >-
+        Z-40e (owner decision D-30 (2)): whether schedules of aggregate reports (counts, hours and
+        rates, never people or pay) may attach a CSV, Excel or PDF file to their email. Off by default.
 NotificationSettingsUpdate:
   type: object
   additionalProperties: false
   minProperties: 1
   properties:
+    reportAttachments:
+      type: boolean
+      description: Z-40e (D-30 (2)) the company's switch for scheduled report attachments.
     categories:
       type: array
       minItems: 1

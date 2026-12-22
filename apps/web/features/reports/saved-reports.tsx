@@ -445,6 +445,9 @@ export function ScheduleDialog({
     sc?.recipients ? sc.recipients.map((u) => u.id) : [],
   );
   const [people] = useLoad(() => savedAudience(api, s.id), [api, s.id]);
+  // Z-40e1 (D-30 (2)): a file only for an aggregate report while the company allows it.
+  const [attach, setAttach] = useState<string>(sc?.attachFormat ?? "");
+  const attachable = people.kind === "ok" && people.data.attachable;
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -464,6 +467,7 @@ export function ScheduleDialog({
       dayOfMonth: cadence === "weekly" ? null : Number(day),
       sendTime: time,
       recipientIds: chosen,
+      attachFormat: attachable && attach ? (attach as "csv" | "xlsx" | "pdf") : null,
     });
     setBusy(false);
     if (r.kind === "ok") {
@@ -485,7 +489,7 @@ export function ScheduleDialog({
       open
       onOpenChange={(o) => !o && onClose()}
       title={`Schedule · ${s.name}`}
-      description="Delivered by email to the people you choose: a link to the saved report, never the figures. Each of them sees only what their own access shows."
+      description="Delivered by email to the people you choose: the report's name and period and a link to it. Each of them sees only what their own access shows."
       submitLabel="Schedule"
       busy={busy}
       problem={problem}
@@ -531,6 +535,20 @@ export function ScheduleDialog({
           onChange={(e) => setTime(e.target.value)}
         />
       </div>
+      {attachable && (
+        <SelectField
+          label="Attach a file"
+          value={attach}
+          hint="Made for each recipient under their own access when it is sent."
+          options={[
+            { value: "", label: "No file, a link only" },
+            { value: "csv", label: "CSV" },
+            { value: "xlsx", label: "Excel workbook" },
+            { value: "pdf", label: "PDF" },
+          ]}
+          onChange={(e) => setAttach(e.target.value)}
+        />
+      )}
       <fieldset className="grid gap-1.5">
         <legend className="mb-1 text-[13px] text-ac-fg">Recipients</legend>
         <p className="text-[12px] text-ac-muted">

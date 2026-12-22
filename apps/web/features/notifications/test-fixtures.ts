@@ -25,5 +25,6 @@ export const settings = (over: Record<string, unknown> = {}) => ({
   ],
   placeholders: ["{first_name}", "{company}", "{link}"],
   outgoingEmail: { delivery: "console" },
+  reportAttachments: false,
   ...over,
 });

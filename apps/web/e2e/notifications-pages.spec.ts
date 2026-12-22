@@ -62,6 +62,8 @@ test("the company's notification settings and email templates", async ({ page },
   await expect(main.getByRole("switch", { name: "Email for Help desk" })).toHaveAttribute("aria-checked", "false", { timeout: 15_000 });
   await expect(main.getByRole("group", { name: /Outgoing email/ })).toContainText("Console (demo)");
   await expect(main).not.toContainText("Connected");
+  // Z-40e1 (D-30 (2)): the company's switch for scheduled report attachments.
+  await expect(main.getByRole("switch", { name: "Attach files to scheduled report emails" })).toHaveAttribute("aria-checked", "true");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-settings.png`, fullPage: true });
 

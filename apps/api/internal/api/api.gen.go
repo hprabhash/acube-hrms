@@ -12156,7 +12156,10 @@ type NotificationSettings struct {
 
 	// Placeholders The only placeholders a subject or intro may hold.
 	Placeholders []NotificationSettingsPlaceholders `json:"placeholders"`
-	Templates    []NotificationTemplate             `json:"templates"`
+
+	// ReportAttachments Z-40e (owner decision D-30 (2)): whether schedules of aggregate reports (counts, hours and rates, never people or pay) may attach a CSV, Excel or PDF file to their email. Off by default.
+	ReportAttachments bool                   `json:"reportAttachments"`
+	Templates         []NotificationTemplate `json:"templates"`
 }
 
 // NotificationSettingsOutgoingEmailDelivery console is the demo's console sink; smtp is the operator's SMTP server (IMP-172); none is no outgoing email.
@@ -12168,7 +12171,10 @@ type NotificationSettingsPlaceholders string
 // NotificationSettingsUpdate defines model for NotificationSettingsUpdate.
 type NotificationSettingsUpdate struct {
 	Categories *[]EmailPreference `json:"categories,omitempty"`
-	Templates  *[]struct {
+
+	// ReportAttachments Z-40e (D-30 (2)) the company's switch for scheduled report attachments.
+	ReportAttachments *bool `json:"reportAttachments,omitempty"`
+	Templates         *[]struct {
 		Enabled          bool   `json:"enabled"`
 		Intro            string `json:"intro"`
 		NotificationType string `json:"notificationType"`
@@ -14683,6 +14689,9 @@ type ReportPerson struct {
 
 // ReportSchedule defines model for ReportSchedule.
 type ReportSchedule struct {
+	// AttachFormat Z-40e (owner decision D-30 (2)): the file attached to each recipient's email, made under their own access; null for a link only. Attached only while the company allows attachments.
+	AttachFormat *ReportFileFormat `json:"attachFormat"`
+
 	// Cadence Weekly on a weekday; monthly on a day 1 to 28; quarterly on that day of January, April, July and October.
 	Cadence ReportCadence `json:"cadence"`
 
@@ -14705,6 +14714,9 @@ type ReportSchedule struct {
 
 // ReportScheduleInput defines model for ReportScheduleInput.
 type ReportScheduleInput struct {
+	// AttachFormat Z-40e (D-30 (2)): a file to attach, or null (the default) for a link only. Only for an aggregate report (headcount, joiners and leavers, leave, attendance, timesheet hours, help desk; 422 /attachFormat not_aggregate otherwise) while the company allows attachments (422 /attachFormat attachments_off otherwise).
+	AttachFormat *ReportFileFormat `json:"attachFormat"`
+
 	// Cadence Weekly on a weekday; monthly on a day 1 to 28; quarterly on that day of January, April, July and October.
 	Cadence    ReportCadence `json:"cadence"`
 	DayOfMonth *int          `json:"dayOfMonth"`
@@ -15476,6 +15488,9 @@ type SavedReport struct {
 
 // SavedReportAudience defines model for SavedReportAudience.
 type SavedReportAudience struct {
+	// Attachable Z-40e (owner decision D-30 (2)): whether its schedule may attach a file: an aggregate report while the company allows attachments.
+	Attachable bool `json:"attachable"`
+
 	// Data Active users of the company who can open the saved report, by name.
 	Data []UserRef `json:"data"`
 }
@@ -15556,6 +15571,9 @@ type SavedReportUpdate struct {
 
 // SavedReports defines model for SavedReports.
 type SavedReports struct {
+	// AttachmentsOn Z-40e (D-30 (2)) whether the company lets schedules of aggregate reports attach a file.
+	AttachmentsOn bool `json:"attachmentsOn"`
+
 	// Data The caller's saved reports, then those shared with a role they hold.
 	Data []SavedReport `json:"data"`
 

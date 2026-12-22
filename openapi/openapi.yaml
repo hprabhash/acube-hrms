@@ -2802,6 +2802,7 @@ paths:
                   - "{link}"
                 outgoingEmail:
                   delivery: console
+                reportAttachments: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -2815,7 +2816,7 @@ paths:
       tags:
         - Notifications
       summary: Save notification email settings
-      description: Changes the listed category switches and templates. A subject or intro with another placeholder (422 /templates/{i}/subject or /intro, code placeholder), a subject with a line break (code line_break), an unknown type or one that sends no email (422 /templates/{i}/notificationType), or a mandatory email turned off (422 /templates/{i}/enabled, code mandatory) is refused.
+      description: Changes the listed category switches and templates. A subject or intro with another placeholder (422 /templates/{i}/subject or /intro, code placeholder), a subject with a line break (code line_break), an unknown type or one that sends no email (422 /templates/{i}/notificationType), or a mandatory email turned off (422 /templates/{i}/enabled, code mandatory) is refused. reportAttachments (Z-40e, owner decision D-30 (2)) lets schedules of aggregate reports attach a file; turned off, every schedule sends a link only.
       security:
         - session: []
           csrfToken: []
@@ -2883,6 +2884,7 @@ paths:
                   - "{link}"
                 outgoingEmail:
                   delivery: console
+                reportAttachments: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -14996,6 +14998,7 @@ paths:
                       sendTime: "09:00"
                       nextRunOn: "2027-01-01"
                       lastSentAt: null
+                      attachFormat: null
                       recipients:
                         - id: 00000000-0000-7000-8000-0000000000a1
                           displayName: Hema HR
@@ -15006,6 +15009,7 @@ paths:
                   - id: 00000000-0000-7000-8000-00000000e181
                     name: HR
                 emailReady: false
+                attachmentsOn: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -15156,6 +15160,7 @@ paths:
                   sendTime: "09:00"
                   nextRunOn: "2027-01-01"
                   lastSentAt: null
+                  attachFormat: null
                   recipients:
                     - id: 00000000-0000-7000-8000-0000000000a1
                       displayName: Hema HR
@@ -15241,6 +15246,7 @@ paths:
                   sendTime: "09:00"
                   nextRunOn: "2027-01-01"
                   lastSentAt: null
+                  attachFormat: null
                   recipients:
                     - id: 00000000-0000-7000-8000-0000000000a1
                       displayName: Hema HR
@@ -15355,6 +15361,7 @@ paths:
                     sendTime: "09:00"
                     nextRunOn: "2027-01-01"
                     lastSentAt: null
+                    attachFormat: null
                     recipients:
                       - id: 00000000-0000-7000-8000-0000000000a1
                         displayName: Hema HR
@@ -15492,6 +15499,7 @@ paths:
                 data:
                   - id: 00000000-0000-7000-8000-0000000000a1
                     displayName: Hema HR
+                attachable: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -15577,6 +15585,7 @@ paths:
                   sendTime: "09:00"
                   nextRunOn: "2027-01-01"
                   lastSentAt: null
+                  attachFormat: null
                   recipients:
                     - id: 00000000-0000-7000-8000-0000000000a1
                       displayName: Hema HR
@@ -44536,6 +44545,7 @@ components:
         - templates
         - placeholders
         - outgoingEmail
+        - reportAttachments
       properties:
         categories:
           type: array
@@ -44567,11 +44577,17 @@ components:
                 - smtp
                 - none
               description: console is the demo's console sink; smtp is the operator's SMTP server (IMP-172); none is no outgoing email.
+        reportAttachments:
+          type: boolean
+          description: "Z-40e (owner decision D-30 (2)): whether schedules of aggregate reports (counts, hours and rates, never people or pay) may attach a CSV, Excel or PDF file to their email. Off by default."
     NotificationSettingsUpdate:
       type: object
       additionalProperties: false
       minProperties: 1
       properties:
+        reportAttachments:
+          type: boolean
+          description: Z-40e (D-30 (2)) the company's switch for scheduled report attachments.
         categories:
           type: array
           minItems: 1
@@ -50962,6 +50978,7 @@ components:
         - sendTime
         - nextRunOn
         - lastSentAt
+        - attachFormat
         - recipients
       properties:
         cadence:
@@ -50993,6 +51010,11 @@ components:
             - string
             - "null"
           format: date-time
+        attachFormat:
+          description: "Z-40e (owner decision D-30 (2)): the file attached to each recipient's email, made under their own access; null for a link only. Attached only while the company allows attachments."
+          oneOf:
+            - $ref: "#/components/schemas/ReportFileFormat"
+            - type: "null"
         recipients:
           type:
             - array
@@ -51076,6 +51098,7 @@ components:
         - data
         - roles
         - emailReady
+        - attachmentsOn
       properties:
         data:
           type: array
@@ -51090,6 +51113,9 @@ components:
         emailReady:
           type: boolean
           description: Whether the company sends email now (IMP-172); schedules wait until it does.
+        attachmentsOn:
+          type: boolean
+          description: Z-40e (D-30 (2)) whether the company lets schedules of aggregate reports attach a file.
     SavedReportInput:
       type: object
       additionalProperties: false
@@ -51257,7 +51283,11 @@ components:
       additionalProperties: false
       required:
         - data
+        - attachable
       properties:
+        attachable:
+          type: boolean
+          description: "Z-40e (owner decision D-30 (2)): whether its schedule may attach a file: an aggregate report while the company allows attachments."
         data:
           type: array
           description: Active users of the company who can open the saved report, by name.
@@ -51297,6 +51327,11 @@ components:
           items:
             type: string
             format: uuid
+        attachFormat:
+          description: "Z-40e (D-30 (2)): a file to attach, or null (the default) for a link only. Only for an aggregate report (headcount, joiners and leavers, leave, attendance, timesheet hours, help desk; 422 /attachFormat not_aggregate otherwise) while the company allows attachments (422 /attachFormat attachments_off otherwise)."
+          oneOf:
+            - $ref: "#/components/schemas/ReportFileFormat"
+            - type: "null"
     AssetTag:
       type: string
       pattern: ^[A-Z0-9][A-Z0-9-]{1,19}$
