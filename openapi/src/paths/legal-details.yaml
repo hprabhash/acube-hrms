@@ -194,3 +194,64 @@ legal-details-letterhead:
       "412": *r412
       "422": *r422
       "428": *r428
+
+# Z-41a (owner decision D-32; BR-HR-001): the employee ID prefix and the next code.
+employee-ids:
+  get:
+    operationId: getEmployeeIdSettings
+    tags: [Organization]
+    summary: Employee ID prefix and the next code
+    description: >-
+      The company's employee ID prefix, the code the next new employee gets and whether the prefix is
+      locked (it is once the company has an employee, D-32 (1)). Codes are the prefix, a hyphen and a
+      six-digit number from 000001, seven digits after 999999; numbers are never reused.
+    x-acube-authorization: *read
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The prefix and the next code.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/legal-details.yaml#/EmployeeIdSettings"
+            example: { prefix: ATS, nextCode: ATS-000692, locked: true }
+  put:
+    operationId: updateEmployeeIdPrefix
+    tags: [Organization]
+    summary: Change the employee ID prefix
+    description: >-
+      Only before the company's first employee (D-32 (1)): afterwards 409 prefix_locked. A prefix of
+      another company is 409 prefix_taken; one that is not 2 to 10 upper-case letters and digits,
+      starting with a letter, is 422 /prefix. The API upper-cases and trims it.
+    security: *unsafe
+    x-acube-authorization: *write
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: organization.employee_id_prefix_changed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/legal-details.yaml#/EmployeeIdPrefixPut"
+          example: { prefix: ATS }
+    responses:
+      <<: *guarded
+      "200":
+        description: The prefix and the next code.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/legal-details.yaml#/EmployeeIdSettings"
+            example: { prefix: ATS, nextCode: ATS-000001, locked: false }
+      "409": *r409
+      "422": *r422

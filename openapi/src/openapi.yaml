@@ -143,6 +143,8 @@ paths:
     $ref: paths/legal-details.yaml#/legal-details
   /organization/legal-details/letterhead:
     $ref: paths/legal-details.yaml#/legal-details-letterhead
+  /organization/employee-ids:
+    $ref: paths/legal-details.yaml#/employee-ids
   /notification-settings:
     $ref: paths/organization.yaml#/notification-settings
   /notification-settings/templates/{notificationType}/test:

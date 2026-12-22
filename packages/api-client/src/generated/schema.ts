@@ -6176,6 +6176,30 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/organization/employee-ids": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Employee ID prefix and the next code
+         * @description The company's employee ID prefix, the code the next new employee gets and whether the prefix is locked (it is once the company has an employee, D-32 (1)). Codes are the prefix, a hyphen and a six-digit number from 000001, seven digits after 999999; numbers are never reused.
+         */
+        readonly get: operations["getEmployeeIdSettings"];
+        /**
+         * Change the employee ID prefix
+         * @description Only before the company's first employee (D-32 (1)): afterwards 409 prefix_locked. A prefix of another company is 409 prefix_taken; one that is not 2 to 10 upper-case letters and digits, starting with a letter, is 422 /prefix. The API upper-cases and trims it.
+         */
+        readonly put: operations["updateEmployeeIdPrefix"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/organization/legal-details": {
         readonly parameters: {
             readonly query?: never;
@@ -12726,6 +12750,17 @@ export type components = {
         readonly EmployeeDocumentReject: {
             /** @description What the employee should fix; shown to them. */
             readonly note: string;
+        };
+        readonly EmployeeIdPrefixPut: {
+            readonly prefix: string;
+        };
+        /** @description Z-41a (owner decision D-32) the employee ID prefix, the next code and the lock. */
+        readonly EmployeeIdSettings: {
+            /** @description True once the company has an employee; the prefix then never changes. */
+            readonly locked: boolean;
+            /** @description The code the next new employee gets (PREFIX-000001; seven digits after 999999). */
+            readonly nextCode: string;
+            readonly prefix: string;
         };
         readonly EmployeePage: {
             readonly data: readonly components["schemas"]["EmployeeSummary"][];
@@ -42827,6 +42862,81 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getEmployeeIdSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The prefix and the next code. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "prefix": "ATS",
+                     *       "nextCode": "ATS-000692",
+                     *       "locked": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeIdSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateEmployeeIdPrefix: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "prefix": "ATS"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EmployeeIdPrefixPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The prefix and the next code. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "prefix": "ATS",
+                     *       "nextCode": "ATS-000001",
+                     *       "locked": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeIdSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

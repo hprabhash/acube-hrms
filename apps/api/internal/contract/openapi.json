@@ -3999,6 +3999,137 @@
     }
    }
   },
+  "/organization/employee-ids": {
+   "get": {
+    "operationId": "getEmployeeIdSettings",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Employee ID prefix and the next code",
+    "description": "The company's employee ID prefix, the code the next new employee gets and whether the prefix is locked (it is once the company has an employee, D-32 (1)). Codes are the prefix, a hyphen and a six-digit number from 000001, seven digits after 999999; numbers are never reused.",
+    "x-acube-authorization": {
+     "permission": "organization.settings.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The caller's organization only; organization.settings.manage also reads."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The prefix and the next code.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeIdSettings"
+        },
+        "example": {
+         "prefix": "ATS",
+         "nextCode": "ATS-000692",
+         "locked": true
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateEmployeeIdPrefix",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Change the employee ID prefix",
+    "description": "Only before the company's first employee (D-32 (1)): afterwards 409 prefix_locked. A prefix of another company is 409 prefix_taken; one that is not 2 to 10 upper-case letters and digits, starting with a letter, is 422 /prefix. The API upper-cases and trims it.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; the caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "organization.employee_id_prefix_changed",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EmployeeIdPrefixPut"
+       },
+       "example": {
+        "prefix": "ATS"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The prefix and the next code.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeIdSettings"
+        },
+        "example": {
+         "prefix": "ATS",
+         "nextCode": "ATS-000001",
+         "locked": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/notification-settings": {
    "get": {
     "operationId": "getNotificationSettings",
@@ -63369,6 +63500,44 @@
        "null"
       ],
       "format": "uuid"
+     }
+    }
+   },
+   "EmployeeIdSettings": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "prefix",
+     "nextCode",
+     "locked"
+    ],
+    "description": "Z-41a (owner decision D-32) the employee ID prefix, the next code and the lock.",
+    "properties": {
+     "prefix": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+     },
+     "nextCode": {
+      "type": "string",
+      "description": "The code the next new employee gets (PREFIX-000001; seven digits after 999999)."
+     },
+     "locked": {
+      "type": "boolean",
+      "description": "True once the company has an employee; the prefix then never changes."
+     }
+    }
+   },
+   "EmployeeIdPrefixPut": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "prefix"
+    ],
+    "properties": {
+     "prefix": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 12
      }
     }
    },

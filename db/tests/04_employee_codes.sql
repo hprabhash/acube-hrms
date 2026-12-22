@@ -31,13 +31,21 @@ SET ROLE acube_owner;
 SELECT pg_temp.assert_fails('SELECT app.next_employee_code()', 'P0002', 'code without a tenant');
 RESET ROLE;
 
--- After ATS-999999 the sequence refuses (behaviour beyond that is an open decision).
+-- Z-41a (owner decision D-32 (3), 2026-12-20) changed this rule: after ATS-999999 the number grows
+-- to seven digits (until then the sequence refused); the last is ATS-9999999.
 UPDATE employee_id_sequences SET next_value = 999999 WHERE tenant_id = '00000000-0000-7000-8000-00000000000a';
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT pg_temp.assert_true(EXISTS (SELECT 1 FROM app.bind_session(repeat('a', 64))), 'bind tenant A');
 SET LOCAL ROLE acube_owner;
-SELECT pg_temp.assert_eq(app.next_employee_code(), 'ATS-999999', 'last code');
-SELECT pg_temp.assert_fails('SELECT app.next_employee_code()', '23514', 'code beyond 999999');
+SELECT pg_temp.assert_eq(app.next_employee_code(), 'ATS-999999', 'last six-digit code');
+SELECT pg_temp.assert_eq(app.next_employee_code(), 'ATS-1000000', 'then seven digits');
+ROLLBACK;
+UPDATE employee_id_sequences SET next_value = 9999999 WHERE tenant_id = '00000000-0000-7000-8000-00000000000a';
+BEGIN; SET LOCAL ROLE acube_app;
+SELECT pg_temp.assert_true(EXISTS (SELECT 1 FROM app.bind_session(repeat('a', 64))), 'bind tenant A');
+SET LOCAL ROLE acube_owner;
+SELECT pg_temp.assert_eq(app.next_employee_code(), 'ATS-9999999', 'the last code');
+SELECT pg_temp.assert_fails('SELECT app.next_employee_code()', '23514', 'code beyond 9999999');
 ROLLBACK;
 
 -- A fresh tenant starts at 000001.

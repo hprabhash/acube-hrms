@@ -1872,3 +1872,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Grants.** Both new columns needed column-level INSERT and UPDATE grants for acube_app (found by 403s in the tests); the Down revokes them.
 - **Name in a notice.** The saved report's name (1 to 100 characters, no control or bidirectional characters) now reaches the in-app notice and the email. Only recipients who can still open the report are told (unchanged), and the email is plain text with the subject from the template.
 - **Self-inflicted stalls.** Two shell commands waited on standard input (a stray `cat` and a mistyped `psql`); stopped by task ID, nothing else affected.
+
+## Z-41a: employee ID rules (IMP-339), self-review 2026-12-23
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Test order.** The database, Go and web tests were run red first. Ignoring the lock outcome failed TestEmployeeIDSettings.
+- **Found by the tests.** lpad cuts a seven-digit number to six characters (ATS-100000 for 1,000,000): an app.employee_code_number helper now pads only below a million, used by the code function, the guard and the state. The first guard refused any code ahead of the counter for every role and broke 66 database tests whose fixtures insert codes as the owner; the rule now applies to bound transactions (the product's paths), and an owner-level insert moves the counter past its code, so numbers are still never reused.
+- **Rule changes, with comments.** db/tests/04 (seven digits after 999999, by D-32 (3)). db/tests/16 gains the new audit action. db/tests/39's worker list gains five worker functions of Z-37 to Z-39, an existing gap that this full run caught.
+- **Concurrency.** The prefix change takes the counter's row lock, as issuing a code does, so a first employee and a prefix change never cross.

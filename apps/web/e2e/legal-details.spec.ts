@@ -16,6 +16,10 @@ test("Admin › Settings › Organisation: the legal details", async ({ page }, 
   await expect(main.getByText(/Source: Owner decision 2026-12-16 \(item 28\)/)).toBeVisible({ timeout: 15_000 });
   await expect(main.getByLabel("Registered name")).toHaveValue("Fictional Example Technologies Private Limited");
   await expect(main.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "Organisation" })).toHaveAttribute("aria-current", "page");
+  // Z-41a (D-32): the employee ID prefix, locked once there are employees, and the next code.
+  const ids = main.getByRole("region", { name: "Employee IDs" });
+  await expect(ids.getByText("ATS-000692")).toBeVisible();
+  await expect(ids.getByText(/Locked once the company has an employee/)).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-settings.png`, fullPage: true });
   await main.getByLabel("TAN").fill("BLR123456B");

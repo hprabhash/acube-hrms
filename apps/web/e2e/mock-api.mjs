@@ -3550,6 +3550,8 @@ Object.assign(LISTS, {
   ),
   // The manager's team view (D-01, Z-11): Meena's direct reports, in the limited view.
   "/api/v1/team/members": { data: TEAM_MEMBERS },
+  // Z-41a (D-32): the employee ID prefix and the next code.
+  "/api/v1/organization/employee-ids": { prefix: "ATS", nextCode: "ATS-000692", locked: true },
   // Z-40d2 (D-24 (8)): the people behind a count (one list whatever the row).
   "/api/v1/reports/people": {
     report: "headcount", from: "2026-12-12", to: "2026-12-12",

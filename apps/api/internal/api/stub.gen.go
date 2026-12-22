@@ -1444,6 +1444,14 @@ func (Unserved) GetOperation(context.Context, GetOperationRequestObject) (GetOpe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetEmployeeIdSettings(context.Context, GetEmployeeIdSettingsRequestObject) (GetEmployeeIdSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateEmployeeIdPrefix(context.Context, UpdateEmployeeIdPrefixRequestObject) (UpdateEmployeeIdPrefixResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetLegalDetails(context.Context, GetLegalDetailsRequestObject) (GetLegalDetailsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

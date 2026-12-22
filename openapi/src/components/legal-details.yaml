@@ -182,3 +182,27 @@ LetterheadPut:
     signatureFileId:
       type: [string, "null"]
       format: uuid
+EmployeeIdSettings:
+  type: object
+  additionalProperties: false
+  required: [prefix, nextCode, locked]
+  description: Z-41a (owner decision D-32) the employee ID prefix, the next code and the lock.
+  properties:
+    prefix:
+      type: string
+      pattern: "^[A-Z][A-Z0-9]{1,9}$"
+    nextCode:
+      type: string
+      description: The code the next new employee gets (PREFIX-000001; seven digits after 999999).
+    locked:
+      type: boolean
+      description: True once the company has an employee; the prefix then never changes.
+EmployeeIdPrefixPut:
+  type: object
+  additionalProperties: false
+  required: [prefix]
+  properties:
+    prefix:
+      type: string
+      minLength: 2
+      maxLength: 12
