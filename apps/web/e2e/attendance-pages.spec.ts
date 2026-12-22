@@ -115,6 +115,18 @@ test("the flags reminder's link opens Flags for HR", async ({ page }) => {
   await expect(page.getByRole("main").getByRole("table", { name: "Flags for HR" })).toBeVisible({ timeout: 15_000 });
 });
 
+// Z-32g1 (D-22b (5)): the Overtime tab.
+test("the overtime report", async ({ page }, info) => {
+  await signInAs(page, "e2e-admin");
+  await page.goto("/hr/attendance?tab=overtime");
+  const table = page.getByRole("main").getByRole("table", { name: /^Overtime, / });
+  await expect(table).toContainText("Meenakshi Sundaram Venkataraman Iyer", { timeout: 15_000 });
+  await expect(table).toContainText("4 h 30 m");
+  await expect(page.getByRole("main")).toContainText("whichever is more");
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-overtime.png`, fullPage: true });
+});
+
 // Z-32d (D-08): the Export tab, for attendance.export. The export itself is the API's (TestAttendanceExport).
 test("the attendance export", async ({ page }, info) => {
   await signInAs(page, "e2e-admin");

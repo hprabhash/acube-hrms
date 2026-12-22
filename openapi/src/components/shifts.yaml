@@ -262,7 +262,7 @@ NightSafeguardsPut:
         $ref: "#/SafeguardItem"
 AttendanceSettings:
   type: object
-  required: [graceMinutes, halfDayMinutes, absentFlagEnabled, earlyLeaveMinutes, missedCheckOutFlagDays, flagReviewDay, source, safeguards, rules, version]
+  required: [graceMinutes, halfDayMinutes, absentFlagEnabled, earlyLeaveMinutes, missedCheckOutFlagDays, flagReviewDay, overtimeWeeklyMinutes, source, safeguards, rules, version]
   properties:
     graceMinutes:
       type: integer
@@ -297,6 +297,13 @@ AttendanceSettings:
       description: >-
         Z-32e (KL-126): the day of the month every holder of attendance.manage is reminded, once, to
         decide last month's flags (the worker's job). Default 1; 0 turns the reminder off.
+    overtimeWeeklyMinutes:
+      type: integer
+      minimum: 600
+      maximum: 4320
+      description: >-
+        Z-32g1 (D-22b (5)): overtime counts the minutes worked in a week beyond this, when that is
+        more than the minutes beyond the daily caps. Default 2880 (48 hours).
     source:
       type: string
       description: The source of the values in force (the attendance area's latest version, IMP-152).
@@ -340,6 +347,11 @@ AttendanceSettingsPut:
       minimum: 0
       maximum: 28
       description: Left out, unchanged (Z-32e).
+    overtimeWeeklyMinutes:
+      type: integer
+      minimum: 600
+      maximum: 4320
+      description: Left out, unchanged (Z-32g1).
 NightConsentRecord:
   type: object
   required: [id, givenOn, revokedOn]

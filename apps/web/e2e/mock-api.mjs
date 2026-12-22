@@ -782,6 +782,7 @@ const ATT_SETTINGS = {
   earlyLeaveMinutes: 15,
   missedCheckOutFlagDays: 3,
   flagReviewDay: 1,
+  overtimeWeeklyMinutes: 2880,
   source: "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
   safeguards: {
     items: ["transport", "gps", "cctv"],
@@ -3221,6 +3222,21 @@ Object.assign(LISTS, {
     page: { limit: 25, nextCursor: null },
   },
   // IMP-157: flags for HR, with a long name, a decided flag and one frozen by an approved payroll.
+  // Z-32g1 (D-22b (5)): the month's counted overtime, with a long name.
+  "/api/v1/attendance/overtime": {
+    month: "2026-12",
+    weeklyLimitMinutes: 2880,
+    data: [
+      {
+        employee: { id: id(802), employeeCode: "ATS-000802", displayName: "Meenakshi Sundaram Venkataraman Iyer" },
+        minutes: 270,
+        weeks: [
+          { weekStart: "2026-11-30", workedMinutes: 2940, dailyExcessMinutes: 180, weeklyExcessMinutes: 60, minutes: 180 },
+          { weekStart: "2026-12-07", workedMinutes: 2950, dailyExcessMinutes: 20, weeklyExcessMinutes: 70, minutes: 90 },
+        ],
+      },
+    ],
+  },
   "/api/v1/attendance/flags": {
     data: [
       { id: id(1531), employee: { id: id(802), employeeCode: "ATS-000802", displayName: "Meenakshi Sundaram Venkataraman Iyer" }, workDate: "2026-12-09", kind: "absent", workedMinutes: 0, status: "open", decidedBy: null, decidedAt: null, reason: null, frozen: false },

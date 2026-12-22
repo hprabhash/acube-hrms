@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
 import { AttendanceExport } from "./attendance-export";
+import { OvertimeReport } from "./overtime";
 import { AttendanceCorrections } from "./corrections";
 import { EmployeeAttendance } from "./employee-attendance";
 import { AttendanceFlags } from "./flags";
@@ -25,6 +26,11 @@ export function CorrectionsScreen({ csrfToken }: { csrfToken: string }) {
 /** Flags for HR (IMP-157): attendance.manage only. */
 export function FlagsScreen({ csrfToken }: { csrfToken: string }) {
   return <AttendanceFlags api={useApi(csrfToken)} />;
+}
+
+/** The month's counted overtime (Z-32g1; D-22b (5)): attendance.view or attendance.manage. */
+export function OvertimeScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
+  return <OvertimeReport api={useApi(csrfToken)} today={today} />;
 }
 
 /** A month's attendance as a private CSV file (Z-32d; D-08): attendance.export. */

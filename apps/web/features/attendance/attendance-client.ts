@@ -156,3 +156,7 @@ export const teamMonth = (api: ApiClient, month: string) => call<TeamAttendanceM
 // Z-32d (D-08): a month's attendance as a private CSV export file of the caller's.
 export const exportAttendance = (api: ApiClient, body: Schemas["AttendanceExportRequest"]) =>
   call<Schemas["SavedReportExport"]>(() => api.POST("/attendance/exports", { body }));
+
+// Z-32g1 (D-22b (5)): the month's counted overtime of the people the caller's grant covers.
+export type OvertimeMonth = Schemas["OvertimeMonth"];
+export const overtimeMonth = (api: ApiClient, month: string) => call<OvertimeMonth>(() => api.GET("/attendance/overtime", { params: { query: { month } } }));

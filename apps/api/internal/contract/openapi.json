@@ -17380,6 +17380,93 @@
     }
    }
   },
+  "/attendance/overtime": {
+   "get": {
+    "operationId": "listAttendanceOvertime",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Overtime counted in a month",
+    "description": "Z-32g1 (owner decision D-22b (5); research 2026-12-15 section 2, provisional defaults; no compliance claimed): the overtime of the people the caller's attendance.view or attendance.manage grant covers, counted for everyone whether or not it is paid. A week runs Monday to Sunday and counts in the month of its Sunday. It counts the larger of the minutes beyond each day's state daily cap and the minutes beyond the weekly limit (48 hours by default, a company setting), the more favourable to the worker (OSH Code s.27). The week's total is rounded as the Central Rules r.69(2) do: under 15 minutes of an hour nothing, 15 to 30 minutes half an hour, over 30 minutes an hour. Only people and weeks with overtime are listed.",
+    "x-acube-authorization": {
+     "permission": "attendance.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Employees the grant covers (attendance.view or attendance.manage)."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "month",
+      "in": "query",
+      "description": "The month, `YYYY-MM`. Default the current month in the company's time zone.",
+      "schema": {
+       "type": "string",
+       "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The month's overtime.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OvertimeMonth"
+        },
+        "example": {
+         "month": "2026-11",
+         "weeklyLimitMinutes": 2880,
+         "data": [
+          {
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "employeeCode": "ATS-000001",
+            "displayName": "Asha A"
+           },
+           "minutes": 180,
+           "weeks": [
+            {
+             "weekStart": "2026-11-02",
+             "workedMinutes": 2940,
+             "dailyExcessMinutes": 180,
+             "weeklyExcessMinutes": 60,
+             "minutes": 180
+            }
+           ]
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/employees/{employeeId}/attendance/days": {
    "parameters": [
     {
@@ -52732,6 +52819,7 @@
          "earlyLeaveMinutes": 15,
          "missedCheckOutFlagDays": 3,
          "flagReviewDay": 1,
+         "overtimeWeeklyMinutes": 2880,
          "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
          "safeguards": {
           "items": [
@@ -52838,6 +52926,7 @@
          "earlyLeaveMinutes": 15,
          "missedCheckOutFlagDays": 3,
          "flagReviewDay": 1,
+         "overtimeWeeklyMinutes": 2880,
          "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
          "safeguards": {
           "items": [
@@ -52960,6 +53049,7 @@
          "earlyLeaveMinutes": 15,
          "missedCheckOutFlagDays": 3,
          "flagReviewDay": 1,
+         "overtimeWeeklyMinutes": 2880,
          "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
          "safeguards": {
           "items": [
@@ -64025,6 +64115,96 @@
       "maxItems": 500,
       "items": {
        "$ref": "#/components/schemas/TeamAttendanceRow"
+      }
+     }
+    }
+   },
+   "OvertimeWeek": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "weekStart",
+     "workedMinutes",
+     "dailyExcessMinutes",
+     "weeklyExcessMinutes",
+     "minutes"
+    ],
+    "properties": {
+     "weekStart": {
+      "type": "string",
+      "format": "date",
+      "description": "The week's Monday."
+     },
+     "workedMinutes": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "dailyExcessMinutes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The minutes worked beyond each day's state daily cap, summed."
+     },
+     "weeklyExcessMinutes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The minutes worked beyond the weekly limit."
+     },
+     "minutes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The larger of the two, rounded (r.69(2))."
+     }
+    }
+   },
+   "OvertimeRow": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "employee",
+     "weeks",
+     "minutes"
+    ],
+    "properties": {
+     "employee": {
+      "$ref": "#/components/schemas/PersonRef"
+     },
+     "weeks": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+       "$ref": "#/components/schemas/OvertimeWeek"
+      }
+     },
+     "minutes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The month's overtime, the sum of its weeks' rounded minutes."
+     }
+    }
+   },
+   "OvertimeMonth": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "month",
+     "weeklyLimitMinutes",
+     "data"
+    ],
+    "properties": {
+     "month": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+     },
+     "weeklyLimitMinutes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The weekly limit in force at the month's end (Z-32g1); each week uses the one in force on its Monday."
+     },
+     "data": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+       "$ref": "#/components/schemas/OvertimeRow"
       }
      }
     }
@@ -83017,6 +83197,7 @@
      "earlyLeaveMinutes",
      "missedCheckOutFlagDays",
      "flagReviewDay",
+     "overtimeWeeklyMinutes",
      "source",
      "safeguards",
      "rules",
@@ -83054,6 +83235,12 @@
       "minimum": 0,
       "maximum": 28,
       "description": "Z-32e (KL-126): the day of the month every holder of attendance.manage is reminded, once, to decide last month's flags (the worker's job). Default 1; 0 turns the reminder off."
+     },
+     "overtimeWeeklyMinutes": {
+      "type": "integer",
+      "minimum": 600,
+      "maximum": 4320,
+      "description": "Z-32g1 (D-22b (5)): overtime counts the minutes worked in a week beyond this, when that is more than the minutes beyond the daily caps. Default 2880 (48 hours)."
      },
      "source": {
       "type": "string",
@@ -83112,6 +83299,12 @@
       "minimum": 0,
       "maximum": 28,
       "description": "Left out, unchanged (Z-32e)."
+     },
+     "overtimeWeeklyMinutes": {
+      "type": "integer",
+      "minimum": 600,
+      "maximum": 4320,
+      "description": "Left out, unchanged (Z-32g1)."
      }
     }
    },

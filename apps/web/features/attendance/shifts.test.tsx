@@ -40,6 +40,7 @@ const settings = (items: string[] = [], confirmedBy: string | null = null) => ({
   earlyLeaveMinutes: 15,
   missedCheckOutFlagDays: 3,
   flagReviewDay: 1,
+  overtimeWeeklyMinutes: 2880,
   source: "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
   safeguards: {
     items,
@@ -267,6 +268,27 @@ describe("ShiftsAndRules", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Off · no monthly reminder to decide flags")).toBeTruthy();
     expect(calls.find((c) => c.method === "PUT" && c.url === "/attendance-settings")?.body).toEqual({ graceMinutes: 15, flagReviewDay: 0 });
+  });
+
+  it("shows and changes the weekly overtime limit (Z-32g1)", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server();
+    render(<ShiftsAndRules api={api} canManage />);
+    const rulesCard = await screen.findByRole("region", { name: "Attendance rules" });
+    expect(within(rulesCard).getByText("Overtime")).toBeTruthy();
+    expect(within(rulesCard).getByText("Counted beyond each day's state cap or beyond 48 h in a week, whichever is more · paid only when HR marks someone eligible")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Change overtime" }));
+    const dialog = await screen.findByRole("dialog", { name: "Change the weekly overtime limit" });
+    const field = within(dialog).getByLabelText("Overtime after (hours a week)");
+    await user.clear(field);
+    await user.type(field, "80");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByText("Give 10 to 72 hours.")).toBeTruthy();
+    await user.clear(field);
+    await user.type(field, "50");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/beyond 50 h in a week/)).toBeTruthy();
+    expect(calls.find((c) => c.method === "PUT" && c.url === "/attendance-settings")?.body).toEqual({ graceMinutes: 15, overtimeWeeklyMinutes: 3000 });
   });
 
   it("turns the Absent? flag off (IMP-157)", async () => {

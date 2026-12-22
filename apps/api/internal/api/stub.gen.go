@@ -172,6 +172,10 @@ func (Unserved) DecideAttendanceFlag(context.Context, DecideAttendanceFlagReques
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListAttendanceOvertime(context.Context, ListAttendanceOvertimeRequestObject) (ListAttendanceOvertimeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListTeamAttendance(context.Context, ListTeamAttendanceRequestObject) (ListTeamAttendanceResponseObject, error) {
 	return nil, ErrNotImplemented
 }

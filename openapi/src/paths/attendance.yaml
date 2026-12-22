@@ -242,6 +242,48 @@ attendance-exports:
       "409": *r409
       "422": *r422
 
+attendance-overtime:
+  get:
+    operationId: listAttendanceOvertime
+    tags: [Attendance]
+    summary: Overtime counted in a month
+    description: >-
+      Z-32g1 (owner decision D-22b (5); research 2026-12-15 section 2, provisional defaults; no
+      compliance claimed): the overtime of the people the caller's attendance.view or
+      attendance.manage grant covers, counted for everyone whether or not it is paid. A week runs
+      Monday to Sunday and counts in the month of its Sunday. It counts the larger of the minutes
+      beyond each day's state daily cap and the minutes beyond the weekly limit (48 hours by
+      default, a company setting), the more favourable to the worker (OSH Code s.27). The week's
+      total is rounded as the Central Rules r.69(2) do: under 15 minutes of an hour nothing, 15 to
+      30 minutes half an hour, over 30 minutes an hour. Only people and weeks with overtime are
+      listed.
+    x-acube-authorization:
+      permission: attendance.view
+      scopes: [branch, all]
+      resourceCheck: Employees the grant covers (attendance.view or attendance.manage).
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - *month
+    responses:
+      <<: *guarded
+      "200":
+        description: The month's overtime.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/attendance.yaml#/OvertimeMonth"
+            example:
+              month: "2026-11"
+              weeklyLimitMinutes: 2880
+              data:
+                - employee: { id: "00000000-0000-7000-8000-0000000000a5", employeeCode: "ATS-000001", displayName: "Asha A" }
+                  minutes: 180
+                  weeks:
+                    - { weekStart: "2026-11-02", workedMinutes: 2940, dailyExcessMinutes: 180, weeklyExcessMinutes: 60, minutes: 180 }
+      "422": *r422
 attendance-team:
   get:
     operationId: listTeamAttendance

@@ -76,12 +76,15 @@ function Heading({ id, title, action }: { id: string; title: string; action?: Re
  * canSeeBranches (organization.structure.view): the branches are listed with their shift; without
  * it they are not read, and each shift still names the branches it is the default for.
  */
+// Whole hours, else hours and minutes (Z-32g1).
+const hoursOf = (m: number) => (m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} m`);
+
 export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api: ApiClient; canManage: boolean; canSeeBranches?: boolean }) {
   const [shifts, reloadShifts] = useLoad(() => listShifts(api), [api]);
   const [settings, reloadSettings] = useLoad(() => getAttendanceSettings(api), [api]);
   const [editing, setEditing] = useState<{ mode: "add" } | { mode: "edit"; shift: Shift } | null>(null);
   const [policy] = useLoad(() => listPolicySettings(api), [api]);
-  const [rule, setRule] = useState<"grace" | "half" | "absent" | "early" | "missed" | "review" | null>(null);
+  const [rule, setRule] = useState<"grace" | "half" | "absent" | "early" | "missed" | "review" | "overtime" | null>(null);
   if (shifts.kind === "loading" || settings.kind === "loading") return <LoadingRows label="Loading shifts and rules" />;
   if (shifts.kind !== "ok") return <ErrorState message={failMessage(shifts)} onRetry={reloadShifts} />;
   if (settings.kind !== "ok") return <ErrorState message={failMessage(settings)} onRetry={reloadSettings} />;
@@ -280,6 +283,21 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
                 </button>
               )}
             </li>
+            {/* Z-32g1 (D-22b (5)): overtime counted and reported; paid only for eligible people (later units). */}
+            <li className={rowClass}>
+              <span className="grid flex-1 gap-0.5">
+                <span className="font-semibold text-ac-fg">Overtime</span>
+                <span className="text-[12px] text-ac-muted">
+                  {`Counted beyond each day's state cap or beyond ${hoursOf(st.overtimeWeeklyMinutes)} in a week, whichever is more · paid only when HR marks someone eligible`}
+                </span>
+              </span>
+              <span className="font-semibold text-ac-fg">{`${hoursOf(st.overtimeWeeklyMinutes)} / week`}</span>
+              {editRules && (
+                <button type="button" className={smallButton} onClick={() => setRule("overtime")}>
+                  Change overtime
+                </button>
+              )}
+            </li>
             {(
               [
                 ["Geofence", "Not used (BR-DATA-001)"],
@@ -436,6 +454,31 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
         })}
         invalidMessages={{ missedCheckOutFlagDays: { out_of_range: "Give 1 to 30 working days." } }}
         save={(v) => updateRules(api, st.version, { graceMinutes: st.graceMinutes, missedCheckOutFlagDays: Number(v.missedCheckOutFlagDays) })}
+        conflictMessages={RULE_CONFLICTS}
+        onSaved={reloadSettings}
+      />
+      <RecordEditor<Schemas["AttendanceSettings"]>
+        open={rule === "overtime"}
+        onOpenChange={(o) => !o && setRule(null)}
+        title="Change the weekly overtime limit"
+        submitLabel="Save"
+        fields={[
+          {
+            name: "hours",
+            label: "Overtime after (hours a week)",
+            required: true,
+            inputType: "number",
+            hint: "A week counts the hours beyond this, or beyond each day's state cap, whichever is more. 10 to 72 hours. Default 48 (owner decision D-22b; research 2026-12-15).",
+          },
+        ]}
+        initial={{ hours: String(st.overtimeWeeklyMinutes / 60) }}
+        editing
+        conflictField="hours"
+        check={(v) => ({
+          hours: /^\d+$/.test(v.hours ?? "") && Number(v.hours) >= 10 && Number(v.hours) <= 72 ? undefined : "Give 10 to 72 hours.",
+        })}
+        invalidMessages={{ overtimeWeeklyMinutes: { out_of_range: "Give 10 to 72 hours." } }}
+        save={(v) => updateRules(api, st.version, { graceMinutes: st.graceMinutes, overtimeWeeklyMinutes: Number(v.hours) * 60 })}
         conflictMessages={RULE_CONFLICTS}
         onSaved={reloadSettings}
       />

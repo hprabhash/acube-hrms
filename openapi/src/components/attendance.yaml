@@ -205,6 +205,63 @@ AttendanceExportRequest:
       type: string
       format: uuid
       description: Only the people in this branch on the month's last day (or today, for the current month).
+OvertimeMonth:
+  type: object
+  additionalProperties: false
+  required: [month, weeklyLimitMinutes, data]
+  properties:
+    month:
+      type: string
+      pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+    weeklyLimitMinutes:
+      type: integer
+      minimum: 0
+      description: The weekly limit in force at the month's end (Z-32g1); each week uses the one in force on its Monday.
+    data:
+      type: array
+      maxItems: 5000
+      items:
+        $ref: "#/OvertimeRow"
+OvertimeRow:
+  type: object
+  additionalProperties: false
+  required: [employee, weeks, minutes]
+  properties:
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    weeks:
+      type: array
+      maxItems: 6
+      items:
+        $ref: "#/OvertimeWeek"
+    minutes:
+      type: integer
+      minimum: 0
+      description: The month's overtime, the sum of its weeks' rounded minutes.
+OvertimeWeek:
+  type: object
+  additionalProperties: false
+  required: [weekStart, workedMinutes, dailyExcessMinutes, weeklyExcessMinutes, minutes]
+  properties:
+    weekStart:
+      type: string
+      format: date
+      description: The week's Monday.
+    workedMinutes:
+      type: integer
+      minimum: 0
+    dailyExcessMinutes:
+      type: integer
+      minimum: 0
+      description: The minutes worked beyond each day's state daily cap, summed.
+    weeklyExcessMinutes:
+      type: integer
+      minimum: 0
+      description: The minutes worked beyond the weekly limit.
+    minutes:
+      type: integer
+      minimum: 0
+      description: The larger of the two, rounded (r.69(2)).
 TeamAttendanceRow:
   type: object
   additionalProperties: false

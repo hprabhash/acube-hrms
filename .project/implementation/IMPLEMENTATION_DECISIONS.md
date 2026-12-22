@@ -7895,3 +7895,16 @@ Owner decision D-22b (4), with D-16 (1). Migration 00178, db test 197.
 - **The charge:** a confirmed late flag is loss of pay on its day in `app.payroll_unpaid_leave`. So the next monthly run computed after the decision charges it as late unpaid leave on its own payslip line (Z-23b's LOP_ADJ, at the month's salary). A decision taken after that run was computed is charged in the run after, as late leave is.
 - **Web:** Flags for HR offers Decide on such a flag, marked "Payroll approved · the next monthly run charges it". The dialog says the decision is final and charged in the next monthly run.
 - **Test updates (commented):** db test 97, section 5, which pinned the old freeze; web flags.test.tsx, whose frozen flag is now a decided one.
+
+## IMP-309: Z-32g1, overtime counted and reported; DECIDED
+
+Owner decision D-22b (5), first part. Research 2026-12-15 section 2 gives the provisional defaults; no compliance is claimed. Migration 00179, db test 198.
+
+- **Who:** overtime is counted for everyone the caller's attendance grant covers, whether or not it is paid (`GET /attendance/overtime?month=`). It is counted on read from the same days the attendance views read, so corrections and the night shifts' start dates count as they do there.
+- **A week:** Monday to Sunday, counted in the month of its Sunday, so each week counts exactly once. This is a recommended default under the owner's autonomy directive.
+- **The count:** the larger of the minutes beyond each day's state daily cap ("the daily cap", D-22b (5); app.attendance_state_rules) and the minutes beyond the weekly limit. This is the OSH Code s.27 "whichever is more favourable".
+  - The weekly limit is 48 hours by default; it is a company setting of 10 to 72 hours, versioned and lockable with the attendance area. Each week uses the version in force on its Monday.
+- **Rounding:** each week's total follows Central Rules r.69(2). Of each part-hour, under 15 minutes counts nothing, 15 to 30 minutes counts half an hour, and over 30 minutes counts an hour.
+- **Rest days:** a rest day's work counts toward the week. There is no separate rest-day premium; comp-off covers holiday work (Z-30).
+- **Web:** HR › Attendance › Overtime shows each person's weeks and how each was counted. Shifts & rules › Overtime holds the weekly limit.
+- **Not yet:** pay (eligibility, consent, the manager's approval, and payroll at twice the rate) is Z-32g2 onward.

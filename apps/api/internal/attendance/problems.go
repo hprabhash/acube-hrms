@@ -45,3 +45,4 @@ func (x problem) VisitListTeamAttendanceResponse(w http.ResponseWriter) error   
 func (x problem) VisitExportAttendanceRegisterResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
+func (x problem) VisitListAttendanceOvertimeResponse(w http.ResponseWriter) error { return x.Write(w) }

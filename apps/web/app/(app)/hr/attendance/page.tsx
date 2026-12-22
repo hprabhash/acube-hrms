@@ -3,10 +3,11 @@
 // Design AttendanceAdmin.dc.html L1347: Corrections | Shifts & rules; the leave policy is under Leave.
 // IMP-157: Flags for HR (half-day and "Absent?" days for HR to decide), for attendance.manage.
 // Z-32d (D-08): Export, a month's attendance as a private CSV file, for attendance.export.
+// Z-32g1 (D-22b (5)): Overtime, the month's counted overtime.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
-import { AttendanceExportScreen, CorrectionsScreen, FlagsScreen, ShiftsScreen } from "@/features/attendance/screens";
+import { AttendanceExportScreen, CorrectionsScreen, FlagsScreen, OvertimeScreen, ShiftsScreen } from "@/features/attendance/screens";
 import { businessDate, pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Attendance" };
@@ -14,6 +15,7 @@ export const metadata: Metadata = { title: "Attendance" };
 const TABS = [
   { id: "corrections", label: "Corrections" },
   { id: "flags", label: "Flags for HR" },
+  { id: "overtime", label: "Overtime" },
   { id: "shifts", label: "Shifts & rules" },
   { id: "export", label: "Export" },
 ] as const;
@@ -37,6 +39,8 @@ export default async function AttendanceAdminPage({ searchParams }: { searchPara
             <TabLinks label="Attendance sections" current={tab} tabs={tabs.map((t) => ({ ...t, href: `/hr/attendance?tab=${t.id}` }))} />
             {tab === "flags" ? (
               <FlagsScreen csrfToken={session.csrfToken} />
+            ) : tab === "overtime" ? (
+              <OvertimeScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />
             ) : tab === "export" ? (
               <AttendanceExportScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />
             ) : tab === "shifts" ? (

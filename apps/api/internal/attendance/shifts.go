@@ -649,13 +649,13 @@ func readSettings(ctx context.Context, tx db.Tx) (api.AttendanceSettings, time.T
 	var v time.Time
 	var items []string
 	// The source is the latest version's (IMP-152), else the area's default.
-	err := tx.QueryRow(ctx, `SELECT a.grace_minutes, a.half_day_minutes, a.absent_flag_enabled, a.early_leave_minutes, a.missed_checkout_flag_days, a.flag_review_day,
+	err := tx.QueryRow(ctx, `SELECT a.grace_minutes, a.half_day_minutes, a.absent_flag_enabled, a.early_leave_minutes, a.missed_checkout_flag_days, a.flag_review_day, a.overtime_weekly_minutes,
 		a.safeguards, a.safeguards_confirmed_at,
 		(SELECT u.display_name FROM users u WHERE u.id = a.safeguards_confirmed_by), a.updated_at,
 		coalesce((SELECT v.source FROM policy_setting_versions v WHERE v.area = 'attendance' ORDER BY v.version DESC LIMIT 1),
 			(SELECT p.default_source FROM app.policy_setting_areas p WHERE p.key = 'attendance'))
 		FROM attendance_settings a WHERE a.tenant_id = app.current_tenant_id()`).Scan(&s.GraceMinutes, &s.HalfDayMinutes, &s.AbsentFlagEnabled,
-		&s.EarlyLeaveMinutes, &s.MissedCheckOutFlagDays, &s.FlagReviewDay, &items, &s.Safeguards.ConfirmedAt, &s.Safeguards.ConfirmedBy, &v, &s.Source)
+		&s.EarlyLeaveMinutes, &s.MissedCheckOutFlagDays, &s.FlagReviewDay, &s.OvertimeWeeklyMinutes, &items, &s.Safeguards.ConfirmedAt, &s.Safeguards.ConfirmedBy, &v, &s.Source)
 	if err != nil {
 		return s, v, err
 	}
@@ -729,10 +729,16 @@ func (h *Handlers) UpdateAttendanceSettings(ctx context.Context, req api.UpdateA
 		if review != nil && (*review < 0 || *review > 28) {
 			return module.Invalid("/flagReviewDay", "out_of_range", "Give a day from 1 to 28, or 0 to turn the reminder off.")
 		}
+		// Z-32g1 (D-22b (5)): the weekly overtime limit, 10 to 72 hours.
+		weekly := req.Body.OvertimeWeeklyMinutes
+		if weekly != nil && (*weekly < 600 || *weekly > 4320) {
+			return module.Invalid("/overtimeWeeklyMinutes", "out_of_range", "Give 600 to 4320 minutes (10 to 72 hours).")
+		}
 		tag, err := tx.Exec(ctx, `UPDATE attendance_settings SET grace_minutes = $2, half_day_minutes = coalesce($3, half_day_minutes),
 			absent_flag_enabled = coalesce($4, absent_flag_enabled), early_leave_minutes = coalesce($5, early_leave_minutes),
-			missed_checkout_flag_days = coalesce($6, missed_checkout_flag_days), flag_review_day = coalesce($7, flag_review_day)
-			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, g, half, absent, early, missed, review)
+			missed_checkout_flag_days = coalesce($6, missed_checkout_flag_days), flag_review_day = coalesce($7, flag_review_day),
+			overtime_weekly_minutes = coalesce($8, overtime_weekly_minutes)
+			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, g, half, absent, early, missed, review, weekly)
 		if err != nil {
 			return err
 		}
@@ -757,6 +763,9 @@ func (h *Handlers) UpdateAttendanceSettings(ctx context.Context, req api.UpdateA
 		}
 		if review != nil {
 			details["flagReviewDay"] = fmt.Sprint(*review)
+		}
+		if weekly != nil {
+			details["overtimeWeeklyMinutes"] = fmt.Sprint(*weekly)
 		}
 		return auditDetails(ctx, tx, b, "attendance.settings_updated", "attendance_settings", b.TenantID, details)
 	})

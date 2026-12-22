@@ -1582,3 +1582,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Charging:** no payroll code changed. TestLateFlagCharged shows November's run charging an October flag confirmed after October was approved: one day, "Unpaid leave charged for Oct 2026".
 - **Timing:** a late decision taken after the next run is computed but before it is approved is charged one run later, as for late leave (D-16 (1)). It is never lost and never charged twice, because the adjustment compares the charge with what earlier runs charged.
 - **Probe:** allowing the re-raise in an approved month failed TestFlagsAfterApproval with a 409 from the guard. Before 00178, both new API tests and db test 197 failed.
+
+## Z-32g1: overtime counted and reported (IMP-309), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Scope and cost:** only covered people with punches or an approved correction in the weeks are read; each reads at most two months of days. A month view per person per request is the same cost as the attendance export.
+- **Caps:** these come from app.employee_shift_days for every day, including days without a shift, so each day uses its state's cap.
+- **Versioning:** a limit changed today never rewrites a past week (the test checks November keeps 48 hours).
+- **Probe:** removing the rounding failed TestOvertimeCounted (20 minutes, want 30).

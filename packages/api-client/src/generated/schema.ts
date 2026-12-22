@@ -709,6 +709,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/attendance/overtime": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Overtime counted in a month
+         * @description Z-32g1 (owner decision D-22b (5); research 2026-12-15 section 2, provisional defaults; no compliance claimed): the overtime of the people the caller's attendance.view or attendance.manage grant covers, counted for everyone whether or not it is paid. A week runs Monday to Sunday and counts in the month of its Sunday. It counts the larger of the minutes beyond each day's state daily cap and the minutes beyond the weekly limit (48 hours by default, a company setting), the more favourable to the worker (OSH Code s.27). The week's total is rounded as the Central Rules r.69(2) do: under 15 minutes of an hour nothing, 15 to 30 minutes half an hour, over 30 minutes an hour. Only people and weeks with overtime are listed.
+         */
+        readonly get: operations["listAttendanceOvertime"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/attendance/team": {
         readonly parameters: {
             readonly query?: never;
@@ -10247,6 +10267,8 @@ export type components = {
             readonly halfDayMinutes: number;
             /** @description Z-32a (D-22b (2)): a day with a check-in and no check-out is marked missed check-out at once and, still without a correction after this many working days, flagged for HR like "Absent?". Default 3. */
             readonly missedCheckOutFlagDays: number;
+            /** @description Z-32g1 (D-22b (5)): overtime counts the minutes worked in a week beyond this, when that is more than the minutes beyond the daily caps. Default 2880 (48 hours). */
+            readonly overtimeWeeklyMinutes: number;
             readonly rules: readonly components["schemas"]["StateRule"][];
             readonly safeguards: components["schemas"]["NightSafeguards"];
             /** @description The source of the values in force (the attendance area's latest version, IMP-152). */
@@ -10265,6 +10287,8 @@ export type components = {
             readonly halfDayMinutes?: number;
             /** @description Left out, unchanged (Z-32a). */
             readonly missedCheckOutFlagDays?: number;
+            /** @description Left out, unchanged (Z-32g1). */
+            readonly overtimeWeeklyMinutes?: number;
         };
         /**
          * @description Everyone in the company, one branch, or one department (the employee's current position).
@@ -13790,6 +13814,32 @@ export type components = {
             readonly trustedDeviceDays?: number;
         };
         readonly OrgCode: string;
+        readonly OvertimeMonth: {
+            readonly data: readonly components["schemas"]["OvertimeRow"][];
+            readonly month: string;
+            /** @description The weekly limit in force at the month's end (Z-32g1); each week uses the one in force on its Monday. */
+            readonly weeklyLimitMinutes: number;
+        };
+        readonly OvertimeRow: {
+            readonly employee: components["schemas"]["PersonRef"];
+            /** @description The month's overtime, the sum of its weeks' rounded minutes. */
+            readonly minutes: number;
+            readonly weeks: readonly components["schemas"]["OvertimeWeek"][];
+        };
+        readonly OvertimeWeek: {
+            /** @description The minutes worked beyond each day's state daily cap, summed. */
+            readonly dailyExcessMinutes: number;
+            /** @description The larger of the two, rounded (r.69(2)). */
+            readonly minutes: number;
+            /** @description The minutes worked beyond the weekly limit. */
+            readonly weeklyExcessMinutes: number;
+            /**
+             * Format: date
+             * @description The week's Monday.
+             */
+            readonly weekStart: string;
+            readonly workedMinutes: number;
+        };
         readonly PageInfo: {
             readonly limit: number;
             /** @description Opaque cursor for the next page, or null on the last page. */
@@ -19753,6 +19803,7 @@ export interface operations {
                      *       "earlyLeaveMinutes": 15,
                      *       "missedCheckOutFlagDays": 3,
                      *       "flagReviewDay": 1,
+                     *       "overtimeWeeklyMinutes": 2880,
                      *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [
@@ -19825,6 +19876,7 @@ export interface operations {
                      *       "earlyLeaveMinutes": 15,
                      *       "missedCheckOutFlagDays": 3,
                      *       "flagReviewDay": 1,
+                     *       "overtimeWeeklyMinutes": 2880,
                      *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [
@@ -19905,6 +19957,7 @@ export interface operations {
                      *       "earlyLeaveMinutes": 15,
                      *       "missedCheckOutFlagDays": 3,
                      *       "flagReviewDay": 1,
+                     *       "overtimeWeeklyMinutes": 2880,
                      *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [
@@ -20210,6 +20263,60 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listAttendanceOvertime: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The month, `YYYY-MM`. Default the current month in the company's time zone. */
+                readonly month?: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The month's overtime. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "month": "2026-11",
+                     *       "weeklyLimitMinutes": 2880,
+                     *       "data": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "minutes": 180,
+                     *           "weeks": [
+                     *             {
+                     *               "weekStart": "2026-11-02",
+                     *               "workedMinutes": 2940,
+                     *               "dailyExcessMinutes": 180,
+                     *               "weeklyExcessMinutes": 60,
+                     *               "minutes": 180
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OvertimeMonth"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
