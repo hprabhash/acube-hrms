@@ -898,7 +898,8 @@ func endNightAssignments(ctx context.Context, tx db.Tx, employee openapi_types.U
 			return err
 		}
 	}
-	return nil
+	// Z-32h: rosters holding a night shift end too.
+	return endNightRosters(ctx, tx, employee, on, from, to)
 }
 
 func readConsent(ctx context.Context, tx db.Tx, employee openapi_types.UUID) (api.NightConsent, error) {

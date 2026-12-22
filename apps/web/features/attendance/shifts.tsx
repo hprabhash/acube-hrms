@@ -33,6 +33,7 @@ import {
   updateShift,
 } from "./attendance-client";
 import { hm, thresholdMinutes } from "./flags-logic";
+import { Rosters } from "./rosters";
 import { SAFEGUARD_ITEMS, WEEK_OPTIONS, safeguardLabel, shiftBody, shiftSub, shiftTime, type SafeguardItem, type Shift } from "./shifts-logic";
 
 const sectionClass = cn(cardClass, "grid content-start gap-3 p-5 min-w-0");
@@ -846,6 +847,8 @@ export function EmployeeShift({ api, employeeId, today, canManage }: { api: ApiC
           )}
         </div>
       )}
+      {/* Z-32h (D-22b (6)): weekly rotating rosters, before the assignment. */}
+      <Rosters api={api} employeeId={employeeId} today={today} canManage={canManage} shifts={shifts} />
       <RecordEditor<Schemas["OvertimeEligibility"]>
         open={marking}
         onOpenChange={setMarking}

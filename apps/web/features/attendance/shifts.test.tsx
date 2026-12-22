@@ -365,6 +365,7 @@ function employeeServer(opts: { onWrite?: (c: Call) => Reply | undefined } = {})
     if (c.method === "GET" && c.url === "/employees/e1/shift-assignments") return [200, assignments];
     if (c.method === "GET" && c.url === "/employees/e1/night-consent") return [200, consent];
     if (c.method === "GET" && c.url === "/employees/e1/overtime-eligibility") return [200, eligibility];
+    if (c.method === "GET" && c.url === "/employees/e1/rosters") return [200, { data: [] }];
     if (c.method === "POST" && c.url === "/employees/e1/overtime-eligibility") {
       const b = c.body as { action: string; date: string; consentOn?: string; reason?: string };
       eligibility =

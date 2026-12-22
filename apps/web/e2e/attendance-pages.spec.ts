@@ -50,6 +50,8 @@ test("HR's corrections and an employee's attendance", async ({ page }, info) => 
   await expect(page.getByRole("main").getByRole("list", { name: "This month" })).toBeVisible();
   // IMP-147: the shift with its history, and the late marks in the month.
   await expect(page.getByRole("main").getByRole("region", { name: "Shift", exact: true })).toContainText("General · 09:00–18:00");
+  // Z-32h (D-22b (6)): the rotating roster.
+  await expect(page.getByRole("main").getByRole("table", { name: "Roster from 2 Nov 2026" })).toContainText("Rest");
   // Z-32g2 (D-22b (5)): overtime eligibility, with the consent date.
   await expect(page.getByRole("main").getByRole("region", { name: "Shift", exact: true })).toContainText("Overtime pay: eligible since 1 Dec 2026, consent given 28 Nov 2026");
   await expect(page.getByRole("main").getByRole("list", { name: "This month" })).toContainText("Late marks");

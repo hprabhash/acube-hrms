@@ -408,6 +408,99 @@ NightConsent:
       type: array
       items:
         $ref: "#/NightConsentRecord"
+RosterDay:
+  oneOf:
+    - $ref: "#/DayShift"
+    - type: "null"
+  description: The day's shift, or null for a rest day.
+Roster:
+  type: object
+  additionalProperties: false
+  required: [id, startsOn, endsOn, weeks, createdAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    startsOn:
+      type: string
+      format: date
+      description: A Monday; week 1 starts here and the weeks repeat.
+    endsOn:
+      type: [string, "null"]
+      format: date
+    weeks:
+      type: array
+      minItems: 1
+      maxItems: 4
+      items:
+        type: array
+        minItems: 7
+        maxItems: 7
+        description: Monday to Sunday.
+        items:
+          $ref: "#/RosterDay"
+    createdAt:
+      type: string
+      format: date-time
+RosterList:
+  type: object
+  additionalProperties: false
+  required: [data]
+  properties:
+    data:
+      type: array
+      maxItems: 500
+      items:
+        $ref: "#/Roster"
+RosterCreate:
+  type: object
+  additionalProperties: false
+  required: [startsOn, weeks]
+  properties:
+    startsOn:
+      type: string
+      format: date
+    weeks:
+      type: array
+      minItems: 1
+      maxItems: 4
+      items:
+        type: array
+        minItems: 7
+        maxItems: 7
+        items:
+          type: [string, "null"]
+          format: uuid
+RosterWarning:
+  type: object
+  additionalProperties: false
+  required: [code, message]
+  properties:
+    code:
+      type: string
+      enum: [short_notice]
+    message:
+      type: string
+RosterSet:
+  type: object
+  additionalProperties: false
+  required: [roster, warnings]
+  properties:
+    roster:
+      $ref: "#/Roster"
+    warnings:
+      type: array
+      maxItems: 10
+      items:
+        $ref: "#/RosterWarning"
+RosterEnd:
+  type: object
+  additionalProperties: false
+  required: [endsOn]
+  properties:
+    endsOn:
+      type: string
+      format: date
 OvertimeEligibilityRecord:
   type: object
   additionalProperties: false

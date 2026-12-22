@@ -7945,3 +7945,23 @@ This completes owner decision D-22b (5). Migration 00181 adds three settings; db
   - These sources are secondary (taxmann, ESIC pages, CGIT orders), read on 2026-12-22.
 - **Approval refusal.** Approving the run refuses with 409 overtime_changed when the month's approvals differ from the codes the run paid. The check runs after leaveChanged, which takes the lock that overtime approvals take.
 - **Not done.** There is no quarterly overtime cap (research: KA 50 h, MH and TG 144 h). D-22b (5) asks for none. It is recorded for the adviser in KNOWN_LIMITATIONS.
+
+## IMP-312: Z-32h, weekly rotating rosters; DECIDED
+
+This is owner decision D-22b (6). Migration 00182 adds employee_rosters and redefines app.employee_shift_days; db test 201 covers it.
+
+- **Shape.** A roster is 1 to 4 weeks, Monday to Sunday. Each day is an active shift or a rest day.
+  - It repeats from its start, which must be a Monday: week n is used in the n-th week, round and round.
+  - While in force it decides each day's shift, before the assignment and the branch default.
+  - A rest day has no shift, so it gets no late marks and no flags. A rostered day works on its own weekday, whatever the shift's usual days.
+- **Changes.**
+  - A new roster ends the one in force the day before it starts. If a roster already starts on or after that date, the request is refused (409 roster_scheduled).
+  - Rosters are never deleted. An ended roster only ends earlier.
+  - Neither starting nor ending reaches into an approved payroll month (409 period_closed).
+- **Notice.** A start with less than 21 days' notice is allowed, with the warning short_notice in the response and the audit detail shortNotice. It is never blocked (D-22b (6)).
+- **Night work.**
+  - A night shift in a roster needs the night safeguards and the woman's consent by the start, through the definer guard (ACB10), the same rule as assignments.
+  - Revoking consent ends the rosters that hold a night shift the day before the revoke. A night roster starting on or after the revoke date blocks the revoke, as assignments do.
+  - Each shift must fit the state's daily cap.
+- **Access.** attendance.manage covering the employee sets and ends rosters. The employee, the manager and attendance readers can read them.
+- **Web.** The employee's Shift card shows the rosters. Setting one uses a grid of shift choices, one to four weeks.

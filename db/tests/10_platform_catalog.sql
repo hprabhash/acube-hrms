@@ -713,7 +713,8 @@ SELECT pg_temp.assert_eq(
   -- and attendance_flag_reviews_run (definer, acube_worker: the monthly flag review reminder). 665 to 667.
   -- 00180 (Z-32g2): +2, overtime_eligibility_stamp (invoker trigger: stamps who marked and ended an overtime eligibility)
   -- and overtime_approval_period_guard (definer trigger: an overtime approval is final once the month's payroll is approved). 667 to 669.
-  '669 87865a2670bff35c9f9e411e3b79eca5', 'app function catalogue fingerprint');
+  -- 00182 (Z-32h): +1, employee_roster_guard (definer trigger: a roster's weeks, active shifts, and night safeguards and consent). 669 to 670.
+  '670 d025d649bf0e42dc69819ab73d80d136', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

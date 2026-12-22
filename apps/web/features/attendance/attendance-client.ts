@@ -173,3 +173,12 @@ export const teamOvertime = (api: ApiClient, month: string) =>
   call<OvertimeMonth>(() => api.GET("/attendance/team/overtime", { params: { query: { month } } }));
 export const approveOvertime = (api: ApiClient, employeeId: string, month: string, minutes: number) =>
   call<OvertimeRow>(() => api.PUT("/attendance/team/overtime/{employeeId}", { params: { path: { employeeId }, query: { month } }, body: { minutes } }));
+
+// Z-32h (D-22b (6)): an employee's weekly rotating rosters.
+export type Roster = Schemas["Roster"];
+export const listRosters = (api: ApiClient, employeeId: string) =>
+  call<Schemas["RosterList"]>(() => api.GET("/employees/{employeeId}/rosters", { params: { path: { employeeId } } }));
+export const setRoster = (api: ApiClient, employeeId: string, body: Schemas["RosterCreate"]) =>
+  call<Schemas["RosterSet"]>(() => api.POST("/employees/{employeeId}/rosters", { params: { path: { employeeId } }, body }));
+export const endRoster = (api: ApiClient, employeeId: string, rosterId: string, endsOn: string) =>
+  call<Roster>(() => api.POST("/employees/{employeeId}/rosters/{rosterId}/end", { params: { path: { employeeId, rosterId } }, body: { endsOn } }));

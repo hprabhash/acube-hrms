@@ -98,6 +98,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-00000000e921` | Tenant A's General shift (IMP-146) | 09:00-18:00, 60-minute break, Monday to Friday, provisional default |
 | `00000000-0000-7000-8000-00000000e922` | A shift assignment of tenant A (IMP-146) | the General shift from a date, open-ended |
 | `00000000-0000-7000-8000-00000000e923` | A night-work consent of tenant A (IMP-146) | given, not revoked |
+| `00000000-0000-7000-8000-00000000e941` | A weekly roster of tenant A (Z-32h) | one week, Monday to Friday General |
 | `00000000-0000-7000-8000-00000000e931` | An overtime eligibility mark of tenant A (Z-32g2) | in force, consent given before |
 | `00000000-0000-7000-8000-00000000d7a1` | Tenant A's policy document Employee handbook (IMP-176) | category handbook, acknowledgement required |
 | `00000000-0000-7000-8000-00000000d7a2` | Version 2 of that document (IMP-176) | effective 2027-01-01, published by HR |

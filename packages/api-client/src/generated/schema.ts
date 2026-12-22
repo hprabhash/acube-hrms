@@ -2039,6 +2039,55 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employees/{employeeId}/rosters": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An employee's rosters
+         * @description Z-32h (owner decision D-22b (6)): the employee's weekly rotating rosters, latest first. While in force a roster decides each day's shift before the assignment and the branch default; a rest day (null) has no shift.
+         */
+        readonly get: operations["listRosters"];
+        readonly put?: never;
+        /**
+         * Set an employee's roster
+         * @description Z-32h (D-22b (6)): a roster of 1 to 4 weeks, Monday to Sunday, each day an active shift or null (a rest day), repeating from startsOn (a Monday; 422 not_monday). The roster in force ends the day before (409 roster_scheduled when one starts on or after the date). Not in an approved payroll month (409 period_closed). At least one working day (422 no_working_day). A night shift needs the night safeguards and the employee's consent (409 night_safeguards_missing), and no shift may exceed the state's daily limit (422 daily_cap). Less than 21 days' notice is allowed with the warning short_notice.
+         */
+        readonly post: operations["setRoster"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/rosters/{rosterId}/end": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly rosterId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * End an employee's roster
+         * @description Z-32h (D-22b (6)): the roster's last day, on or after its start and not earlier than the end of an approved payroll month (409 period_closed); an ended roster only ends earlier.
+         */
+        readonly post: operations["endRoster"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employees/{employeeId}/salaries": {
         readonly parameters: {
             readonly query?: never;
@@ -15669,6 +15718,43 @@ export type components = {
             readonly name: string;
             readonly requiresTwoStep: boolean;
         };
+        readonly Roster: {
+            /** Format: date-time */
+            readonly createdAt: string;
+            /** Format: date */
+            readonly endsOn: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            /**
+             * Format: date
+             * @description A Monday; week 1 starts here and the weeks repeat.
+             */
+            readonly startsOn: string;
+            readonly weeks: readonly (readonly components["schemas"]["RosterDay"][])[];
+        };
+        readonly RosterCreate: {
+            /** Format: date */
+            readonly startsOn: string;
+            readonly weeks: readonly (readonly (string | null)[])[];
+        };
+        /** @description The day's shift, or null for a rest day. */
+        readonly RosterDay: components["schemas"]["DayShift"] | null;
+        readonly RosterEnd: {
+            /** Format: date */
+            readonly endsOn: string;
+        };
+        readonly RosterList: {
+            readonly data: readonly components["schemas"]["Roster"][];
+        };
+        readonly RosterSet: {
+            readonly roster: components["schemas"]["Roster"];
+            readonly warnings: readonly components["schemas"]["RosterWarning"][];
+        };
+        readonly RosterWarning: {
+            /** @enum {string} */
+            readonly code: "short_notice";
+            readonly message: string;
+        };
         /**
          * @description Each component rounded half up to the rupee (IMP-162; item 8). The only rule the engine has.
          * @enum {string}
@@ -24759,6 +24845,268 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listRosters: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The rosters. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e941",
+                     *           "startsOn": "2027-01-04",
+                     *           "endsOn": null,
+                     *           "weeks": [
+                     *             [
+                     *               {
+                     *                 "id": "00000000-0000-7000-8000-00000000e921",
+                     *                 "name": "General",
+                     *                 "startTime": "09:00",
+                     *                 "endTime": "18:00"
+                     *               },
+                     *               {
+                     *                 "id": "00000000-0000-7000-8000-00000000e921",
+                     *                 "name": "General",
+                     *                 "startTime": "09:00",
+                     *                 "endTime": "18:00"
+                     *               },
+                     *               {
+                     *                 "id": "00000000-0000-7000-8000-00000000e921",
+                     *                 "name": "General",
+                     *                 "startTime": "09:00",
+                     *                 "endTime": "18:00"
+                     *               },
+                     *               {
+                     *                 "id": "00000000-0000-7000-8000-00000000e921",
+                     *                 "name": "General",
+                     *                 "startTime": "09:00",
+                     *                 "endTime": "18:00"
+                     *               },
+                     *               {
+                     *                 "id": "00000000-0000-7000-8000-00000000e921",
+                     *                 "name": "General",
+                     *                 "startTime": "09:00",
+                     *                 "endTime": "18:00"
+                     *               },
+                     *               null,
+                     *               null
+                     *             ]
+                     *           ],
+                     *           "createdAt": "2026-12-22T05:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["RosterList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setRoster: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "startsOn": "2027-01-04",
+                 *       "weeks": [
+                 *         [
+                 *           "00000000-0000-7000-8000-00000000e921",
+                 *           "00000000-0000-7000-8000-00000000e921",
+                 *           "00000000-0000-7000-8000-00000000e921",
+                 *           "00000000-0000-7000-8000-00000000e921",
+                 *           "00000000-0000-7000-8000-00000000e921",
+                 *           null,
+                 *           null
+                 *         ]
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RosterCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description The roster set, with any warnings. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "roster": {
+                     *         "id": "00000000-0000-7000-8000-00000000e941",
+                     *         "startsOn": "2027-01-04",
+                     *         "endsOn": null,
+                     *         "weeks": [
+                     *           [
+                     *             {
+                     *               "id": "00000000-0000-7000-8000-00000000e921",
+                     *               "name": "General",
+                     *               "startTime": "09:00",
+                     *               "endTime": "18:00"
+                     *             },
+                     *             {
+                     *               "id": "00000000-0000-7000-8000-00000000e921",
+                     *               "name": "General",
+                     *               "startTime": "09:00",
+                     *               "endTime": "18:00"
+                     *             },
+                     *             {
+                     *               "id": "00000000-0000-7000-8000-00000000e921",
+                     *               "name": "General",
+                     *               "startTime": "09:00",
+                     *               "endTime": "18:00"
+                     *             },
+                     *             {
+                     *               "id": "00000000-0000-7000-8000-00000000e921",
+                     *               "name": "General",
+                     *               "startTime": "09:00",
+                     *               "endTime": "18:00"
+                     *             },
+                     *             {
+                     *               "id": "00000000-0000-7000-8000-00000000e921",
+                     *               "name": "General",
+                     *               "startTime": "09:00",
+                     *               "endTime": "18:00"
+                     *             },
+                     *             null,
+                     *             null
+                     *           ]
+                     *         ],
+                     *         "createdAt": "2026-12-22T05:00:00Z"
+                     *       },
+                     *       "warnings": [
+                     *         {
+                     *           "code": "short_notice",
+                     *           "message": "The roster starts in 13 days, with less than 21 days' notice."
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["RosterSet"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly endRoster: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly rosterId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "endsOn": "2027-01-31"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RosterEnd"];
+            };
+        };
+        readonly responses: {
+            /** @description The roster afterwards. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e941",
+                     *       "startsOn": "2027-01-04",
+                     *       "endsOn": "2027-01-31",
+                     *       "weeks": [
+                     *         [
+                     *           {
+                     *             "id": "00000000-0000-7000-8000-00000000e921",
+                     *             "name": "General",
+                     *             "startTime": "09:00",
+                     *             "endTime": "18:00"
+                     *           },
+                     *           {
+                     *             "id": "00000000-0000-7000-8000-00000000e921",
+                     *             "name": "General",
+                     *             "startTime": "09:00",
+                     *             "endTime": "18:00"
+                     *           },
+                     *           {
+                     *             "id": "00000000-0000-7000-8000-00000000e921",
+                     *             "name": "General",
+                     *             "startTime": "09:00",
+                     *             "endTime": "18:00"
+                     *           },
+                     *           {
+                     *             "id": "00000000-0000-7000-8000-00000000e921",
+                     *             "name": "General",
+                     *             "startTime": "09:00",
+                     *             "endTime": "18:00"
+                     *           },
+                     *           {
+                     *             "id": "00000000-0000-7000-8000-00000000e921",
+                     *             "name": "General",
+                     *             "startTime": "09:00",
+                     *             "endTime": "18:00"
+                     *           },
+                     *           null,
+                     *           null
+                     *         ]
+                     *       ],
+                     *       "createdAt": "2026-12-22T05:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Roster"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];

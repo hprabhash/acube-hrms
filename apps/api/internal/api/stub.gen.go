@@ -484,6 +484,18 @@ func (Unserved) SetEmployeePtExemption(context.Context, SetEmployeePtExemptionRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListRosters(context.Context, ListRostersRequestObject) (ListRostersResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetRoster(context.Context, SetRosterRequestObject) (SetRosterResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) EndRoster(context.Context, EndRosterRequestObject) (EndRosterResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListEmployeeSalaries(context.Context, ListEmployeeSalariesRequestObject) (ListEmployeeSalariesResponseObject, error) {
 	return nil, ErrNotImplemented
 }

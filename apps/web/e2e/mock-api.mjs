@@ -3208,6 +3208,21 @@ Object.assign(LISTS, {
     inForce: false,
     history: [{ id: id(1521), givenOn: "2026-06-01", revokedOn: "2026-10-31" }],
   },
+  // Z-32h (D-22b (6)): a two-week rotating roster, with a long shift name.
+  [`/api/v1/employees/${id(802)}/rosters`]: {
+    data: [
+      {
+        id: id(1551),
+        startsOn: "2026-11-02",
+        endsOn: null,
+        weeks: [
+          [SHIFT_REF, SHIFT_REF, SHIFT_REF, SHIFT_REF, SHIFT_REF, null, null],
+          [{ id: id(1503), name: SHIFTS[2].name, startTime: "18:30", endTime: "03:30" }, null, null, null, null, null, null],
+        ],
+        createdAt: "2026-11-01T05:00:00Z",
+      },
+    ],
+  },
   // Z-32g2 (D-22b (5)): overtime eligibility with consent, and a manager's team overtime to approve.
   [`/api/v1/employees/${id(802)}/overtime-eligibility`]: {
     inForce: true,
