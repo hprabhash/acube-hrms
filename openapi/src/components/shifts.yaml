@@ -262,7 +262,7 @@ NightSafeguardsPut:
         $ref: "#/SafeguardItem"
 AttendanceSettings:
   type: object
-  required: [graceMinutes, halfDayMinutes, absentFlagEnabled, earlyLeaveMinutes, missedCheckOutFlagDays, flagReviewDay, overtimeWeeklyMinutes, source, safeguards, rules, version]
+  required: [graceMinutes, halfDayMinutes, absentFlagEnabled, earlyLeaveMinutes, missedCheckOutFlagDays, flagReviewDay, overtimeWeeklyMinutes, overtimeRatePercent, overtimeDayDivisor, overtimeDailyMinutes, source, safeguards, rules, version]
   properties:
     graceMinutes:
       type: integer
@@ -304,6 +304,23 @@ AttendanceSettings:
       description: >-
         Z-32g1 (D-22b (5)): overtime counts the minutes worked in a week beyond this, when that is
         more than the minutes beyond the daily caps. Default 2880 (48 hours).
+    overtimeRatePercent:
+      type: integer
+      minimum: 100
+      maximum: 400
+      description: >-
+        Z-32g3 (D-22b (5)): approved overtime is paid at this percent of the ordinary hourly rate.
+        Default 200 (twice, OSH Code s.27), provisional for the adviser.
+    overtimeDayDivisor:
+      type: integer
+      minimum: 20
+      maximum: 31
+      description: Z-32g3, the ordinary daily rate is the month's wages divided by this. Default 26 (OSH Central Rules r.69(3)).
+    overtimeDailyMinutes:
+      type: integer
+      minimum: 360
+      maximum: 720
+      description: Z-32g3, the ordinary hourly rate is the daily rate divided by these normal daily hours. Default 480 (8 hours).
     source:
       type: string
       description: The source of the values in force (the attendance area's latest version, IMP-152).
@@ -352,6 +369,21 @@ AttendanceSettingsPut:
       minimum: 600
       maximum: 4320
       description: Left out, unchanged (Z-32g1).
+    overtimeRatePercent:
+      type: integer
+      minimum: 100
+      maximum: 400
+      description: Left out, unchanged (Z-32g3).
+    overtimeDayDivisor:
+      type: integer
+      minimum: 20
+      maximum: 31
+      description: Left out, unchanged (Z-32g3).
+    overtimeDailyMinutes:
+      type: integer
+      minimum: 360
+      maximum: 720
+      description: Left out, unchanged (Z-32g3).
 NightConsentRecord:
   type: object
   required: [id, givenOn, revokedOn]

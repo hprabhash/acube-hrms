@@ -650,12 +650,14 @@ func readSettings(ctx context.Context, tx db.Tx) (api.AttendanceSettings, time.T
 	var items []string
 	// The source is the latest version's (IMP-152), else the area's default.
 	err := tx.QueryRow(ctx, `SELECT a.grace_minutes, a.half_day_minutes, a.absent_flag_enabled, a.early_leave_minutes, a.missed_checkout_flag_days, a.flag_review_day, a.overtime_weekly_minutes,
+		a.overtime_rate_percent, a.overtime_day_divisor, a.overtime_daily_minutes,
 		a.safeguards, a.safeguards_confirmed_at,
 		(SELECT u.display_name FROM users u WHERE u.id = a.safeguards_confirmed_by), a.updated_at,
 		coalesce((SELECT v.source FROM policy_setting_versions v WHERE v.area = 'attendance' ORDER BY v.version DESC LIMIT 1),
 			(SELECT p.default_source FROM app.policy_setting_areas p WHERE p.key = 'attendance'))
 		FROM attendance_settings a WHERE a.tenant_id = app.current_tenant_id()`).Scan(&s.GraceMinutes, &s.HalfDayMinutes, &s.AbsentFlagEnabled,
-		&s.EarlyLeaveMinutes, &s.MissedCheckOutFlagDays, &s.FlagReviewDay, &s.OvertimeWeeklyMinutes, &items, &s.Safeguards.ConfirmedAt, &s.Safeguards.ConfirmedBy, &v, &s.Source)
+		&s.EarlyLeaveMinutes, &s.MissedCheckOutFlagDays, &s.FlagReviewDay, &s.OvertimeWeeklyMinutes,
+		&s.OvertimeRatePercent, &s.OvertimeDayDivisor, &s.OvertimeDailyMinutes, &items, &s.Safeguards.ConfirmedAt, &s.Safeguards.ConfirmedBy, &v, &s.Source)
 	if err != nil {
 		return s, v, err
 	}
@@ -734,11 +736,23 @@ func (h *Handlers) UpdateAttendanceSettings(ctx context.Context, req api.UpdateA
 		if weekly != nil && (*weekly < 600 || *weekly > 4320) {
 			return module.Invalid("/overtimeWeeklyMinutes", "out_of_range", "Give 600 to 4320 minutes (10 to 72 hours).")
 		}
+		// Z-32g3 (D-22b (5)): the overtime pay rate, provisional defaults for the adviser.
+		rate, divisor, daily := req.Body.OvertimeRatePercent, req.Body.OvertimeDayDivisor, req.Body.OvertimeDailyMinutes
+		if rate != nil && (*rate < 100 || *rate > 400) {
+			return module.Invalid("/overtimeRatePercent", "out_of_range", "Give 100 to 400 percent.")
+		}
+		if divisor != nil && (*divisor < 20 || *divisor > 31) {
+			return module.Invalid("/overtimeDayDivisor", "out_of_range", "Give 20 to 31 days.")
+		}
+		if daily != nil && (*daily < 360 || *daily > 720) {
+			return module.Invalid("/overtimeDailyMinutes", "out_of_range", "Give 360 to 720 minutes (6 to 12 hours).")
+		}
 		tag, err := tx.Exec(ctx, `UPDATE attendance_settings SET grace_minutes = $2, half_day_minutes = coalesce($3, half_day_minutes),
 			absent_flag_enabled = coalesce($4, absent_flag_enabled), early_leave_minutes = coalesce($5, early_leave_minutes),
 			missed_checkout_flag_days = coalesce($6, missed_checkout_flag_days), flag_review_day = coalesce($7, flag_review_day),
-			overtime_weekly_minutes = coalesce($8, overtime_weekly_minutes)
-			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, g, half, absent, early, missed, review, weekly)
+			overtime_weekly_minutes = coalesce($8, overtime_weekly_minutes), overtime_rate_percent = coalesce($9, overtime_rate_percent),
+			overtime_day_divisor = coalesce($10, overtime_day_divisor), overtime_daily_minutes = coalesce($11, overtime_daily_minutes)
+			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, g, half, absent, early, missed, review, weekly, rate, divisor, daily)
 		if err != nil {
 			return err
 		}
@@ -766,6 +780,11 @@ func (h *Handlers) UpdateAttendanceSettings(ctx context.Context, req api.UpdateA
 		}
 		if weekly != nil {
 			details["overtimeWeeklyMinutes"] = fmt.Sprint(*weekly)
+		}
+		for k, x := range map[string]*int{"overtimeRatePercent": rate, "overtimeDayDivisor": divisor, "overtimeDailyMinutes": daily} {
+			if x != nil {
+				details[k] = fmt.Sprint(*x)
+			}
 		}
 		return auditDetails(ctx, tx, b, "attendance.settings_updated", "attendance_settings", b.TenantID, details)
 	})

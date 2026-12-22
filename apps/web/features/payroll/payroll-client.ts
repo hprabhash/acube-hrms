@@ -199,6 +199,8 @@ export function runRefusal(code: string | undefined): string {
       return "Add one-time pay to this off-cycle run before computing it.";
     case "off_cycle_input":
       return "Loss of pay belongs to the monthly run, not an off-cycle run.";
+    case "overtime_changed":
+      return "Approved overtime in this month changed after the run was computed. Compute it again, then approve.";
     case "leave_changed":
       return "Unpaid leave or loss-of-pay attendance days in this month changed after the run was computed. Compute it again, then approve.";
     case "inputs_changed":

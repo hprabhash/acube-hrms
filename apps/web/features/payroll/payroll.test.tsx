@@ -411,6 +411,8 @@ describe("PayrollRunPage", () => {
 
   it("asks to compute again when unpaid leave changed before approval", () => {
     // Z-32e (KL-127): leave_changed also covers attendance flags HR confirmed or reopened, so the words name both.
+    // Z-32g3 (D-22b (5)): a manager changed approved overtime after the run was computed.
+    expect(runRefusal("overtime_changed")).toBe("Approved overtime in this month changed after the run was computed. Compute it again, then approve.");
     expect(runRefusal("leave_changed")).toBe("Unpaid leave or loss-of-pay attendance days in this month changed after the run was computed. Compute it again, then approve.");
     // Z-23b's leave_adjusted had no sentence (found in Z-27g); Z-27g adds leave_encashed.
     expect(runRefusal("leave_adjusted")).toBe("Another run has charged or refunded some of this late unpaid leave since this run was computed. Compute it again, then approve.");

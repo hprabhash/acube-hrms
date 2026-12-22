@@ -6898,6 +6898,15 @@ type AttendanceSettings struct {
 	// MissedCheckOutFlagDays Z-32a (D-22b (2)): a day with a check-in and no check-out is marked missed check-out at once and, still without a correction after this many working days, flagged for HR like "Absent?". Default 3.
 	MissedCheckOutFlagDays int `json:"missedCheckOutFlagDays"`
 
+	// OvertimeDailyMinutes Z-32g3, the ordinary hourly rate is the daily rate divided by these normal daily hours. Default 480 (8 hours).
+	OvertimeDailyMinutes int `json:"overtimeDailyMinutes"`
+
+	// OvertimeDayDivisor Z-32g3, the ordinary daily rate is the month's wages divided by this. Default 26 (OSH Central Rules r.69(3)).
+	OvertimeDayDivisor int `json:"overtimeDayDivisor"`
+
+	// OvertimeRatePercent Z-32g3 (D-22b (5)): approved overtime is paid at this percent of the ordinary hourly rate. Default 200 (twice, OSH Code s.27), provisional for the adviser.
+	OvertimeRatePercent int `json:"overtimeRatePercent"`
+
 	// OvertimeWeeklyMinutes Z-32g1 (D-22b (5)): overtime counts the minutes worked in a week beyond this, when that is more than the minutes beyond the daily caps. Default 2880 (48 hours).
 	OvertimeWeeklyMinutes int             `json:"overtimeWeeklyMinutes"`
 	Rules                 []StateRule     `json:"rules"`
@@ -6927,6 +6936,15 @@ type AttendanceSettingsPut struct {
 
 	// MissedCheckOutFlagDays Left out, unchanged (Z-32a).
 	MissedCheckOutFlagDays *int `json:"missedCheckOutFlagDays,omitempty"`
+
+	// OvertimeDailyMinutes Left out, unchanged (Z-32g3).
+	OvertimeDailyMinutes *int `json:"overtimeDailyMinutes,omitempty"`
+
+	// OvertimeDayDivisor Left out, unchanged (Z-32g3).
+	OvertimeDayDivisor *int `json:"overtimeDayDivisor,omitempty"`
+
+	// OvertimeRatePercent Left out, unchanged (Z-32g3).
+	OvertimeRatePercent *int `json:"overtimeRatePercent,omitempty"`
 
 	// OvertimeWeeklyMinutes Left out, unchanged (Z-32g1).
 	OvertimeWeeklyMinutes *int `json:"overtimeWeeklyMinutes,omitempty"`

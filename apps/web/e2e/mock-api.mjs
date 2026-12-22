@@ -783,6 +783,9 @@ const ATT_SETTINGS = {
   missedCheckOutFlagDays: 3,
   flagReviewDay: 1,
   overtimeWeeklyMinutes: 2880,
+  overtimeRatePercent: 200,
+  overtimeDayDivisor: 26,
+  overtimeDailyMinutes: 480,
   source: "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
   safeguards: {
     items: ["transport", "gps", "cctv"],

@@ -64,6 +64,8 @@ test("shifts and rules (IMP-147)", async ({ page }, info) => {
   const main = page.getByRole("main");
   await expect(main.getByRole("region", { name: "Shifts", exact: true })).toContainText("US support for the North American enterprise customers", { timeout: 15_000 });
   await expect(main.getByRole("region", { name: "Attendance rules" })).toContainText("After a 15-minute grace · recorded only");
+  // Z-32g3 (D-22b (5)): the overtime pay rate, provisional defaults.
+  await expect(main.getByRole("region", { name: "Attendance rules" })).toContainText("paid at 200% of the hourly rate: the month's wages ÷ 26 days ÷ 8 h");
   await expect(main.getByRole("table", { name: /State limits/ })).toContainText("Karnataka");
   await expect(main.getByRole("region", { name: "Night-work safeguards" })).toContainText("Not complete");
   await expect(main.getByRole("region", { name: "Branch shifts" })).toBeVisible();

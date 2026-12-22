@@ -7928,3 +7928,20 @@ This is owner decision D-22b (5), second part. Migration 00180 adds overtime_eli
   - Team › Attendance lists the reports' overtime, with Approve, Change and Withdraw.
   - The HR Overtime report shows each person's pay state and approval.
 - **Next.** Payroll pays approved minutes at twice the ordinary rate (Z-32g3).
+
+## IMP-311: Z-32g3, overtime paid through payroll; DECIDED (provisional statutory values)
+
+This completes owner decision D-22b (5). Migration 00181 adds three settings; db test 200 covers them. The defaults are provisional (D-10) and await the adviser; no compliance is claimed.
+
+- **What is paid.** A monthly run pays each person's overtime approved by their manager for the run's month (Z-32g2). It is one line, coded `OT_<minutes>`, named "Overtime (3 h 30 m)".
+- **Price.** The amount is the minutes × the rate percent × the month's "wages" ÷ (100 × the day divisor × the normal daily minutes), rounded to the paisa (half up).
+  - "Wages" are the salary in force: the wage components, with excluded pay above half counted back. Sources: OSH Code s.2(1)(zzj), MoLE FAQ Q230, the engine's monthlyPFWages.
+  - Defaults: 200% (OSH Code s.27, twice the rate), 26 days (OSH Central Rules r.69(3)), 8 hours.
+  - All three are attendance settings: editable, versioned and lockable. Payroll reads the current values when it computes.
+- **Treatment.** The line is excluded-class, taxable, one-time pay.
+  - Overtime allowance is outside "wages" under Code on Wages s.2(y) and Code on Social Security s.2(88), and EPF "basic wages" exclude it (EPF Act s.2(b)(ii); CGIT Delhi order of 27 Oct 2025; Madras High Court, read via indiankanoon).
+  - It still counts in the 50% test, as the engine's excluded class does.
+  - ESI treatment under the old Act (contribution yes, coverage no; ESIC wage instructions) differs from the new Code's reading. **Adviser item:** the engine follows its excluded class.
+  - These sources are secondary (taxmann, ESIC pages, CGIT orders), read on 2026-12-22.
+- **Approval refusal.** Approving the run refuses with 409 overtime_changed when the month's approvals differ from the codes the run paid. The check runs after leaveChanged, which takes the lock that overtime approvals take.
+- **Not done.** There is no quarterly overtime cap (research: KA 50 h, MH and TG 144 h). D-22b (5) asks for none. It is recorded for the adviser in KNOWN_LIMITATIONS.

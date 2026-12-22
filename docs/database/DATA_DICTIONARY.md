@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00180
+- **Schema version:** migration 00181
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 192 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 669 functions of schema `app`.
@@ -2856,7 +2856,7 @@ Per company (IMP-146): the late grace minutes (provisional default 15, BR-ATT-00
 
 - **Row-level security:** yes
 - **Data class:** Internal
-- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (absent_flag_enabled, early_leave_minutes, flag_review_day, grace_minutes, half_day_minutes, missed_checkout_flag_days, overtime_weekly_minutes, safeguards, safeguards_confirmed_at, safeguards_confirmed_by); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (absent_flag_enabled, early_leave_minutes, flag_review_day, grace_minutes, half_day_minutes, missed_checkout_flag_days, overtime_daily_minutes, overtime_day_divisor, overtime_rate_percent, overtime_weekly_minutes, safeguards, safeguards_confirmed_at, safeguards_confirmed_by); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
 | Column                      | Type                       | Null | Default        | Description                                                                                                                                                      |
 | --------------------------- | -------------------------- | ---- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2872,6 +2872,9 @@ Per company (IMP-146): the late grace minutes (provisional default 15, BR-ATT-00
 | `missed_checkout_flag_days` | `integer`                  | no   | `3`            |                                                                                                                                                                  |
 | `flag_review_day`           | `integer`                  | no   | `1`            | Z-32e (KL-126): the day of the month HR is reminded to decide last month's attendance flags; 0 turns the reminder off.                                           |
 | `overtime_weekly_minutes`   | `integer`                  | no   | `2880`         | Z-32g1 (D-22b (5)): overtime counts the minutes in a week beyond this when more than those beyond the daily caps; 48 hours by default.                           |
+| `overtime_rate_percent`     | `integer`                  | no   | `200`          | Z-32g3 (D-22b (5)): approved overtime is paid at this percent of the ordinary hourly rate; 200 (twice, OSH Code s.27) by default.                                |
+| `overtime_day_divisor`      | `integer`                  | no   | `26`           | Z-32g3: the ordinary daily rate is the month's wages divided by this; 26 (OSH Central Rules r.69(3)) by default.                                                 |
+| `overtime_daily_minutes`    | `integer`                  | no   | `480`          | Z-32g3: the ordinary hourly rate is the daily rate divided by these normal daily hours; 8 hours by default.                                                      |
 
 Constraints and indexes:
 
@@ -2884,6 +2887,9 @@ Constraints and indexes:
 - Check `attendance_settings_grace_minutes_check`: `CHECK (((grace_minutes >= 0) AND (grace_minutes <= 120)))`
 - Check `attendance_settings_half_day_minutes_check`: `CHECK (((half_day_minutes >= 0) AND (half_day_minutes <= 720)))`
 - Check `attendance_settings_missed_checkout_flag_days_check`: `CHECK (((missed_checkout_flag_days >= 1) AND (missed_checkout_flag_days <= 30)))`
+- Check `attendance_settings_overtime_daily_minutes_check`: `CHECK (((overtime_daily_minutes >= 360) AND (overtime_daily_minutes <= 720)))`
+- Check `attendance_settings_overtime_day_divisor_check`: `CHECK (((overtime_day_divisor >= 20) AND (overtime_day_divisor <= 31)))`
+- Check `attendance_settings_overtime_rate_percent_check`: `CHECK (((overtime_rate_percent >= 100) AND (overtime_rate_percent <= 400)))`
 - Check `attendance_settings_overtime_weekly_minutes_check`: `CHECK (((overtime_weekly_minutes >= 600) AND (overtime_weekly_minutes <= 4320)))`
 - Check `attendance_settings_safeguards_check`: `CHECK ((safeguards <@ ARRAY['transport'::text, 'gps'::text, 'verified_drivers'::text, 'guards'::text, 'cctv'::text, 'lighting'::text, 'emergency_numbers'::text, 'icc'::text]))`
 

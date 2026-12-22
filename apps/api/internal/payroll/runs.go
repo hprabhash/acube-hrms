@@ -1015,6 +1015,12 @@ func (h *Handlers) ApprovePayrollRun(ctx context.Context, req api.ApprovePayroll
 			// to HR), so the words name both.
 			return module.Conflict("leave_changed", "Unpaid leave or loss-of-pay attendance days in this month changed since this run was computed. Compute it again, then approve.")
 		}
+		// Z-32g3 (D-22b (5)): after leaveChanged, which takes the lock overtime approvals take.
+		if changed, err := overtimeChanged(ctx, tx, req.RunId); err != nil {
+			return err
+		} else if changed {
+			return module.Conflict("overtime_changed", "Approved overtime in this month changed since this run was computed. Compute it again, then approve.")
+		}
 		if changed, err := earlierRunUnlocked(ctx, tx, req.RunId); err != nil {
 			return err
 		} else if changed {
@@ -1387,6 +1393,10 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	}
 	// Z-27g (KL-122): the days closed years encashed under the OSH Code, not yet paid.
 	if err := loadLeaveEncashments(ctx, tx, period, people); err != nil {
+		return err
+	}
+	// Z-32g3 (D-22b (5)): the month's overtime the managers approved.
+	if err := loadOvertime(ctx, tx, period, people); err != nil {
 		return err
 	}
 	// Z-26g (D-18 (8)): March pays the unused yearly benefits of types set to pay them out.

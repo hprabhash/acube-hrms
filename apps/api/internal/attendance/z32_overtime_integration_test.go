@@ -94,4 +94,17 @@ func TestOvertimeCounted(t *testing.T) {
 	if m := apitest.JSON[overtimeMonth](t, e.Do(http.MethodGet, "/api/v1/attendance/overtime?month="+next, h, nil), 200); m.WeeklyLimitMinutes != 3000 {
 		t.Fatalf("next month: %+v", m)
 	}
+	// Z-32g3: the overtime pay rate settings, bounded and audited.
+	s2 := apitest.JSON[struct{ Version string }](t, e.Do(http.MethodGet, "/api/v1/attendance-settings", h, nil), 200)
+	for _, bad := range []map[string]any{{"overtimeRatePercent": 500}, {"overtimeDayDivisor": 19}, {"overtimeDailyMinutes": 300}} {
+		bad["graceMinutes"] = 15
+		apitest.Status(t, e.Do(http.MethodPut, "/api/v1/attendance-settings", h, bad, "If-Match", s2.Version), 422, "out of range")
+	}
+	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/attendance-settings", h, map[string]any{"graceMinutes": 15, "overtimeRatePercent": 150, "overtimeDayDivisor": 30, "overtimeDailyMinutes": 540}, "If-Match", s2.Version), 200, "rate")
+	if got := apitest.JSON[struct{ OvertimeRatePercent, OvertimeDayDivisor, OvertimeDailyMinutes int }](t, e.Do(http.MethodGet, "/api/v1/attendance-settings", h, nil), 200); got.OvertimeRatePercent != 150 || got.OvertimeDayDivisor != 30 || got.OvertimeDailyMinutes != 540 {
+		t.Fatalf("rate settings: %+v", got)
+	}
+	if n := e.Count(`SELECT count(*) FROM audit_events WHERE action = 'attendance.settings_updated' AND details->>'overtimeRatePercent' = '150'`); n != 1 {
+		t.Fatalf("audited: %d", n)
+	}
 }

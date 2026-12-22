@@ -41,6 +41,9 @@ const settings = (items: string[] = [], confirmedBy: string | null = null) => ({
   missedCheckOutFlagDays: 3,
   flagReviewDay: 1,
   overtimeWeeklyMinutes: 2880,
+  overtimeRatePercent: 200,
+  overtimeDayDivisor: 26,
+  overtimeDailyMinutes: 480,
   source: "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
   safeguards: {
     items,
@@ -289,6 +292,35 @@ describe("ShiftsAndRules", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await screen.findByText(/beyond 50 h in a week/)).toBeTruthy();
     expect(calls.find((c) => c.method === "PUT" && c.url === "/attendance-settings")?.body).toEqual({ graceMinutes: 15, overtimeWeeklyMinutes: 3000 });
+  });
+
+  it("shows and changes the overtime pay rate (Z-32g3)", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server();
+    render(<ShiftsAndRules api={api} canManage />);
+    const rulesCard = await screen.findByRole("region", { name: "Attendance rules" });
+    expect(within(rulesCard).getByText("Overtime pay")).toBeTruthy();
+    expect(within(rulesCard).getByText("Approved overtime is paid at 200% of the hourly rate: the month's wages ÷ 26 days ÷ 8 h · provisional defaults for the adviser")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Change overtime pay" }));
+    const dialog = await screen.findByRole("dialog", { name: "Change the overtime pay rate" });
+    const rate = within(dialog).getByLabelText("Rate (% of the hourly rate)");
+    await user.clear(rate);
+    await user.type(rate, "500");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByText("Give 100 to 400 percent.")).toBeTruthy();
+    await user.clear(rate);
+    await user.type(rate, "150");
+    const hours = within(dialog).getByLabelText("Normal daily hours");
+    await user.clear(hours);
+    await user.type(hours, "9");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/paid at 150% of the hourly rate: the month's wages ÷ 26 days ÷ 9 h/)).toBeTruthy();
+    expect(calls.find((c) => c.method === "PUT" && c.url === "/attendance-settings")?.body).toEqual({
+      graceMinutes: 15,
+      overtimeRatePercent: 150,
+      overtimeDayDivisor: 26,
+      overtimeDailyMinutes: 540,
+    });
   });
 
   it("turns the Absent? flag off (IMP-157)", async () => {

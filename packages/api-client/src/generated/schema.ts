@@ -6284,7 +6284,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Approve a payroll run
-         * @description Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed), nor charged or refunded some of its late unpaid leave of an earlier month since (409 leave_adjusted; Z-23b), nor paid some of its year-end leave encashment since (409 leave_encashed; Z-27g), nor when approved unpaid leave or confirmed attendance flags in the month have changed since (409 leave_changed), nor when an earlier run of the tax year was unlocked since (409 earlier_run_unlocked), nor when any other input it read has changed since (409 inputs_changed; the run's inputsChanged lists them): compute it again (IMP-093, IMP-095, IMP-098, IMP-101).
+         * @description Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed), nor charged or refunded some of its late unpaid leave of an earlier month since (409 leave_adjusted; Z-23b), nor paid some of its year-end leave encashment since (409 leave_encashed; Z-27g), nor when approved unpaid leave or confirmed attendance flags in the month have changed since (409 leave_changed), nor when the month's approved overtime has changed since (409 overtime_changed; Z-32g3), nor when an earlier run of the tax year was unlocked since (409 earlier_run_unlocked), nor when any other input it read has changed since (409 inputs_changed; the run's inputsChanged lists them): compute it again (IMP-093, IMP-095, IMP-098, IMP-101).
          */
         readonly post: operations["approvePayrollRun"];
         readonly delete?: never;
@@ -10335,6 +10335,12 @@ export type components = {
             readonly halfDayMinutes: number;
             /** @description Z-32a (D-22b (2)): a day with a check-in and no check-out is marked missed check-out at once and, still without a correction after this many working days, flagged for HR like "Absent?". Default 3. */
             readonly missedCheckOutFlagDays: number;
+            /** @description Z-32g3, the ordinary hourly rate is the daily rate divided by these normal daily hours. Default 480 (8 hours). */
+            readonly overtimeDailyMinutes: number;
+            /** @description Z-32g3, the ordinary daily rate is the month's wages divided by this. Default 26 (OSH Central Rules r.69(3)). */
+            readonly overtimeDayDivisor: number;
+            /** @description Z-32g3 (D-22b (5)): approved overtime is paid at this percent of the ordinary hourly rate. Default 200 (twice, OSH Code s.27), provisional for the adviser. */
+            readonly overtimeRatePercent: number;
             /** @description Z-32g1 (D-22b (5)): overtime counts the minutes worked in a week beyond this, when that is more than the minutes beyond the daily caps. Default 2880 (48 hours). */
             readonly overtimeWeeklyMinutes: number;
             readonly rules: readonly components["schemas"]["StateRule"][];
@@ -10355,6 +10361,12 @@ export type components = {
             readonly halfDayMinutes?: number;
             /** @description Left out, unchanged (Z-32a). */
             readonly missedCheckOutFlagDays?: number;
+            /** @description Left out, unchanged (Z-32g3). */
+            readonly overtimeDailyMinutes?: number;
+            /** @description Left out, unchanged (Z-32g3). */
+            readonly overtimeDayDivisor?: number;
+            /** @description Left out, unchanged (Z-32g3). */
+            readonly overtimeRatePercent?: number;
             /** @description Left out, unchanged (Z-32g1). */
             readonly overtimeWeeklyMinutes?: number;
         };
@@ -19923,6 +19935,9 @@ export interface operations {
                      *       "missedCheckOutFlagDays": 3,
                      *       "flagReviewDay": 1,
                      *       "overtimeWeeklyMinutes": 2880,
+                     *       "overtimeRatePercent": 200,
+                     *       "overtimeDayDivisor": 26,
+                     *       "overtimeDailyMinutes": 480,
                      *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [
@@ -19996,6 +20011,9 @@ export interface operations {
                      *       "missedCheckOutFlagDays": 3,
                      *       "flagReviewDay": 1,
                      *       "overtimeWeeklyMinutes": 2880,
+                     *       "overtimeRatePercent": 200,
+                     *       "overtimeDayDivisor": 26,
+                     *       "overtimeDailyMinutes": 480,
                      *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [
@@ -20077,6 +20095,9 @@ export interface operations {
                      *       "missedCheckOutFlagDays": 3,
                      *       "flagReviewDay": 1,
                      *       "overtimeWeeklyMinutes": 2880,
+                     *       "overtimeRatePercent": 200,
+                     *       "overtimeDayDivisor": 26,
+                     *       "overtimeDailyMinutes": 480,
                      *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [

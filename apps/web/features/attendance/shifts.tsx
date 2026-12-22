@@ -86,7 +86,7 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
   const [settings, reloadSettings] = useLoad(() => getAttendanceSettings(api), [api]);
   const [editing, setEditing] = useState<{ mode: "add" } | { mode: "edit"; shift: Shift } | null>(null);
   const [policy] = useLoad(() => listPolicySettings(api), [api]);
-  const [rule, setRule] = useState<"grace" | "half" | "absent" | "early" | "missed" | "review" | "overtime" | null>(null);
+  const [rule, setRule] = useState<"grace" | "half" | "absent" | "early" | "missed" | "review" | "overtime" | "otpay" | null>(null);
   if (shifts.kind === "loading" || settings.kind === "loading") return <LoadingRows label="Loading shifts and rules" />;
   if (shifts.kind !== "ok") return <ErrorState message={failMessage(shifts)} onRetry={reloadShifts} />;
   if (settings.kind !== "ok") return <ErrorState message={failMessage(settings)} onRetry={reloadSettings} />;
@@ -300,6 +300,21 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
                 </button>
               )}
             </li>
+            {/* Z-32g3 (D-22b (5)): the overtime pay rate, provisional defaults (research 2026-12-15 2.2). */}
+            <li className={rowClass}>
+              <span className="grid flex-1 gap-0.5">
+                <span className="font-semibold text-ac-fg">Overtime pay</span>
+                <span className="text-[12px] text-ac-muted">
+                  {`Approved overtime is paid at ${st.overtimeRatePercent}% of the hourly rate: the month's wages ÷ ${st.overtimeDayDivisor} days ÷ ${hoursOf(st.overtimeDailyMinutes)} · provisional defaults for the adviser`}
+                </span>
+              </span>
+              <span className="font-semibold text-ac-fg">{`${st.overtimeRatePercent}%`}</span>
+              {editRules && (
+                <button type="button" className={smallButton} onClick={() => setRule("otpay")}>
+                  Change overtime pay
+                </button>
+              )}
+            </li>
             {(
               [
                 ["Geofence", "Not used (BR-DATA-001)"],
@@ -456,6 +471,55 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
         })}
         invalidMessages={{ missedCheckOutFlagDays: { out_of_range: "Give 1 to 30 working days." } }}
         save={(v) => updateRules(api, st.version, { graceMinutes: st.graceMinutes, missedCheckOutFlagDays: Number(v.missedCheckOutFlagDays) })}
+        conflictMessages={RULE_CONFLICTS}
+        onSaved={reloadSettings}
+      />
+      <RecordEditor<Schemas["AttendanceSettings"]>
+        open={rule === "otpay"}
+        onOpenChange={(o) => !o && setRule(null)}
+        title="Change the overtime pay rate"
+        submitLabel="Save"
+        fields={[
+          {
+            name: "rate",
+            label: "Rate (% of the hourly rate)",
+            required: true,
+            inputType: "number",
+            hint: "100 to 400. Default 200, twice the rate (OSH Code s.27).",
+          },
+          {
+            name: "divisor",
+            label: "Days in the month's rate",
+            required: true,
+            inputType: "number",
+            hint: "The daily rate is the month's wages divided by this. 20 to 31. Default 26 (OSH Central Rules r.69(3)).",
+          },
+          { name: "hours", label: "Normal daily hours", required: true, inputType: "number", hint: "The hourly rate is the daily rate divided by these. 6 to 12. Default 8." },
+        ]}
+        initial={{ rate: String(st.overtimeRatePercent), divisor: String(st.overtimeDayDivisor), hours: String(st.overtimeDailyMinutes / 60) }}
+        editing
+        conflictField="rate"
+        check={(v) => {
+          const whole = (x: string | undefined, lo: number, hi: number) => /^\d+$/.test(x ?? "") && Number(x) >= lo && Number(x) <= hi;
+          return {
+            rate: whole(v.rate, 100, 400) ? undefined : "Give 100 to 400 percent.",
+            divisor: whole(v.divisor, 20, 31) ? undefined : "Give 20 to 31 days.",
+            hours: /^\d+(\.5)?$/.test(v.hours ?? "") && Number(v.hours) >= 6 && Number(v.hours) <= 12 ? undefined : "Give 6 to 12 hours, in half hours.",
+          };
+        }}
+        invalidMessages={{
+          overtimeRatePercent: { out_of_range: "Give 100 to 400 percent." },
+          overtimeDayDivisor: { out_of_range: "Give 20 to 31 days." },
+          overtimeDailyMinutes: { out_of_range: "Give 6 to 12 hours, in half hours." },
+        }}
+        save={(v) =>
+          updateRules(api, st.version, {
+            graceMinutes: st.graceMinutes,
+            overtimeRatePercent: Number(v.rate),
+            overtimeDayDivisor: Number(v.divisor),
+            overtimeDailyMinutes: Math.round(Number(v.hours) * 60),
+          })
+        }
         conflictMessages={RULE_CONFLICTS}
         onSaved={reloadSettings}
       />

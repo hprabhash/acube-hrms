@@ -1600,3 +1600,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **The frozen month** is guarded in the API and again by the trigger. A probe that removed the API check still returned 409 period_closed from the database guard.
 - **Probe:** treating every week as payable failed TestOvertimeEligibilityAndApproval.
 - **Accessibility:** the browser test found a "Change" button whose accessible name didn't contain its label (WCAG 2.5.3). Its name is now "Change the approval for …".
+
+## Z-32g3: overtime pay through payroll (IMP-311), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Arithmetic** uses big.Int: paise × minutes × percent can exceed int64 for large salaries.
+- **Pricing source:** pricing uses the salary in force, not prorated: overtime is paid for hours worked, not days.
+- **Without a salary:** a person without a salary gets no overtime line. The run already lists them as having no salary.
+- **Probes:** removing the loader failed TestOvertimePaid (overtime 0). Removing the approval check failed it too (200 instead of 409).

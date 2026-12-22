@@ -29705,7 +29705,7 @@ paths:
       tags:
         - Payroll
       summary: Approve a payroll run
-      description: "Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed), nor charged or refunded some of its late unpaid leave of an earlier month since (409 leave_adjusted; Z-23b), nor paid some of its year-end leave encashment since (409 leave_encashed; Z-27g), nor when approved unpaid leave or confirmed attendance flags in the month have changed since (409 leave_changed), nor when an earlier run of the tax year was unlocked since (409 earlier_run_unlocked), nor when any other input it read has changed since (409 inputs_changed; the run's inputsChanged lists them): compute it again (IMP-093, IMP-095, IMP-098, IMP-101)."
+      description: "Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed), nor charged or refunded some of its late unpaid leave of an earlier month since (409 leave_adjusted; Z-23b), nor paid some of its year-end leave encashment since (409 leave_encashed; Z-27g), nor when approved unpaid leave or confirmed attendance flags in the month have changed since (409 leave_changed), nor when the month's approved overtime has changed since (409 overtime_changed; Z-32g3), nor when an earlier run of the tax year was unlocked since (409 earlier_run_unlocked), nor when any other input it read has changed since (409 inputs_changed; the run's inputsChanged lists them): compute it again (IMP-093, IMP-095, IMP-098, IMP-101)."
       security:
         - session: []
           csrfToken: []
@@ -37370,6 +37370,9 @@ paths:
                 missedCheckOutFlagDays: 3
                 flagReviewDay: 1
                 overtimeWeeklyMinutes: 2880
+                overtimeRatePercent: 200
+                overtimeDayDivisor: 26
+                overtimeDailyMinutes: 480
                 source: Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)
                 safeguards:
                   items:
@@ -37444,6 +37447,9 @@ paths:
                 missedCheckOutFlagDays: 3
                 flagReviewDay: 1
                 overtimeWeeklyMinutes: 2880
+                overtimeRatePercent: 200
+                overtimeDayDivisor: 26
+                overtimeDailyMinutes: 480
                 source: Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)
                 safeguards:
                   items:
@@ -37531,6 +37537,9 @@ paths:
                 missedCheckOutFlagDays: 3
                 flagReviewDay: 1
                 overtimeWeeklyMinutes: 2880
+                overtimeRatePercent: 200
+                overtimeDayDivisor: 26
+                overtimeDailyMinutes: 480
                 source: Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)
                 safeguards:
                   items:
@@ -59350,6 +59359,9 @@ components:
         - missedCheckOutFlagDays
         - flagReviewDay
         - overtimeWeeklyMinutes
+        - overtimeRatePercent
+        - overtimeDayDivisor
+        - overtimeDailyMinutes
         - source
         - safeguards
         - rules
@@ -59386,6 +59398,21 @@ components:
           minimum: 600
           maximum: 4320
           description: "Z-32g1 (D-22b (5)): overtime counts the minutes worked in a week beyond this, when that is more than the minutes beyond the daily caps. Default 2880 (48 hours)."
+        overtimeRatePercent:
+          type: integer
+          minimum: 100
+          maximum: 400
+          description: "Z-32g3 (D-22b (5)): approved overtime is paid at this percent of the ordinary hourly rate. Default 200 (twice, OSH Code s.27), provisional for the adviser."
+        overtimeDayDivisor:
+          type: integer
+          minimum: 20
+          maximum: 31
+          description: Z-32g3, the ordinary daily rate is the month's wages divided by this. Default 26 (OSH Central Rules r.69(3)).
+        overtimeDailyMinutes:
+          type: integer
+          minimum: 360
+          maximum: 720
+          description: Z-32g3, the ordinary hourly rate is the daily rate divided by these normal daily hours. Default 480 (8 hours).
         source:
           type: string
           description: The source of the values in force (the attendance area's latest version, IMP-152).
@@ -59435,6 +59462,21 @@ components:
           minimum: 600
           maximum: 4320
           description: Left out, unchanged (Z-32g1).
+        overtimeRatePercent:
+          type: integer
+          minimum: 100
+          maximum: 400
+          description: Left out, unchanged (Z-32g3).
+        overtimeDayDivisor:
+          type: integer
+          minimum: 20
+          maximum: 31
+          description: Left out, unchanged (Z-32g3).
+        overtimeDailyMinutes:
+          type: integer
+          minimum: 360
+          maximum: 720
+          description: Left out, unchanged (Z-32g3).
     NightSafeguardsPut:
       type: object
       additionalProperties: false
