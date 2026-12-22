@@ -1532,6 +1532,18 @@ func (Unserved) ExportPayrollForm130Draft(context.Context, ExportPayrollForm130D
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListGradeBands(context.Context, ListGradeBandsRequestObject) (ListGradeBandsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ClearGradeBand(context.Context, ClearGradeBandRequestObject) (ClearGradeBandResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetGradeBand(context.Context, SetGradeBandRequestObject) (SetGradeBandResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListPayrollLoans(context.Context, ListPayrollLoansRequestObject) (ListPayrollLoansResponseObject, error) {
 	return nil, ErrNotImplemented
 }

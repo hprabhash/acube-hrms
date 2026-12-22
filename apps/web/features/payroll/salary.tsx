@@ -30,6 +30,8 @@ import { formatDate, ScrollRegion, tdClass, thClass } from "@/features/employees
 import {
   addStructure,
   addStructureFromTemplate,
+  bandWarning,
+  bandWords,
   components,
   confirmCtcReview,
   ctcReview,
@@ -38,6 +40,7 @@ import {
   preview,
   recordSalary,
   salaries,
+  salaryBand,
   SETUP_WORDS,
   structures,
   updateStructure,
@@ -586,6 +589,10 @@ function RevisionDialog({
 }) {
   const [structureId, setStructureId] = useState(person.salary?.structure.id && options.some((s) => s.id === person.salary!.structure.id) ? person.salary.structure.id : (options[0]?.id ?? ""));
   const [ctc, setCtc] = useState("");
+  // Z-41b: the person's grade band, a warning only (never a refusal).
+  const [bandState] = useLoad(() => salaryBand(api, person.id), [api, person.id]);
+  const band = bandState.kind === "ok" ? bandState.data : null;
+  const warning = bandWarning(ctc, band);
   const [from, setFrom] = useState(person.salary ? today() : person.joiningDate);
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<{ structureId?: string; ctc?: string; from?: string; reason?: string }>({});
@@ -641,6 +648,16 @@ function RevisionDialog({
         <SelectField label="Structure" value={structureId} error={errors.structureId} onChange={(e) => setStructureId(e.target.value)} options={options.map((s) => ({ value: s.id, label: s.name }))} />
       )}
       <TextField label="Annual CTC (₹)" inputMode="decimal" value={ctc} error={errors.ctc} onChange={(e) => setCtc(e.target.value)} />
+      {band?.ctcMin && band.ctcMax && (
+        <p className="text-[12px] text-ac-muted">
+          Grade {band.gradeCode} {band.gradeName}: {bandWords(band.ctcMin, band.ctcMax)} a year.
+        </p>
+      )}
+      {warning && (
+        <p role="status" className="rounded-lg border border-ac-warning/40 bg-ac-warning-soft px-3 py-2 text-[13px] text-ac-fg">
+          {warning}
+        </p>
+      )}
       <TextField label="Effective from" type="date" value={from} min={person.joiningDate} error={errors.from} onChange={(e) => setFrom(e.target.value)} />
       <TextField label="Reason (shown in the audit log)" value={reason} error={errors.reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
     </FormDialog>

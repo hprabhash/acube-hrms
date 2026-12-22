@@ -4,6 +4,7 @@
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { call, type Result } from "@/lib/api-result";
 import { exportRefusal } from "@/features/files/export-messages";
+import { money } from "./payroll-logic";
 
 export type PayrollRun = Schemas["PayrollRun"];
 export type PayrollRunDetail = Schemas["PayrollRunDetail"];
@@ -147,6 +148,43 @@ export const confirmCtcReview = (api: ApiClient, body: Schemas["CtcReviewConfirm
 export const payrollEmployees = async (api: ApiClient) => list<PayrollEmployee>(await call(() => api.GET("/payroll/employees")));
 export const salaries = async (api: ApiClient, employeeId: string) =>
   list<EmployeeSalary>(await call(() => api.GET("/employees/{employeeId}/salaries", { params: { path: { employeeId } } })));
+/** The person's current grade and its CTC band, with the salary list (Z-41b); null with no grade. */
+export type EmployeeGradeBand = Schemas["EmployeeGradeBand"];
+export const salaryBand = async (api: ApiClient, employeeId: string): Promise<Result<EmployeeGradeBand | null>> => {
+  const r = await call<Schemas["EmployeeSalaryList"]>(() => api.GET("/employees/{employeeId}/salaries", { params: { path: { employeeId } } }));
+  return r.kind === "ok" ? { kind: "ok", data: r.data.gradeBand ?? null } : r;
+};
+
+// ---- CTC bands by grade (Z-41b, KL-118; IMP-340) ----
+export type GradeBand = Schemas["GradeBand"];
+export type GradeBandList = Schemas["GradeBandList"];
+export const gradeBands = (api: ApiClient) => call<GradeBandList>(() => api.GET("/payroll/grade-bands"));
+export const setGradeBand = (api: ApiClient, gradeId: string, body: Schemas["GradeBandWrite"]) =>
+  call<GradeBand>(() => api.PUT("/payroll/grade-bands/{gradeId}", { params: { path: { gradeId } }, body }));
+export const clearGradeBand = (api: ApiClient, gradeId: string) =>
+  call<void>(() => api.DELETE("/payroll/grade-bands/{gradeId}", { params: { path: { gradeId } } }));
+
+/** Whole paise of a rupee string ("950000.5" → 95000050n), or null when it is not one. */
+const toPaise = (v: string): bigint | null => {
+  const m = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(v.trim());
+  return m ? BigInt(m[1]!) * 100n + BigInt((m[2] ?? "0").padEnd(2, "0")) : null;
+};
+const asRupees = (p: bigint) => `${p / 100n}.${String(p % 100n).padStart(2, "0")}`;
+
+/** The band a grade has, in words: "₹6,00,000 to ₹9,00,000". */
+export const bandWords = (min: string, max: string) => `${money(min)} to ${money(max)}`;
+
+/** A warning when an annual CTC is outside the grade's band; null inside it, with no band or no amount. Never a refusal. */
+export function bandWarning(ctc: string, band: EmployeeGradeBand | null): string | null {
+  if (!band?.ctcMin || !band.ctcMax) return null;
+  const v = toPaise(ctc);
+  const lo = toPaise(band.ctcMin);
+  const hi = toPaise(band.ctcMax);
+  if (v === null || lo === null || hi === null || v === 0n) return null;
+  const side = v < lo ? "below" : v > hi ? "above" : null;
+  return side ? `${money(asRupees(v))} is ${side} the ${band.gradeCode} ${band.gradeName} band (${bandWords(band.ctcMin, band.ctcMax)}). You can still save it.` : null;
+}
+
 export const recordSalary = (api: ApiClient, employeeId: string, body: Schemas["EmployeeSalaryCreate"]) =>
   call<EmployeeSalary>(() => api.POST("/employees/{employeeId}/salaries", { params: { path: { employeeId }, header: key() }, body }));
 

@@ -23,7 +23,7 @@ GROUPS = [
     ("Leave", "leave_types leave_settings leave_requests leave_request_files comp_off_requests leave_adjustments leave_policy_settings leave_refusals leave_year_closings "
      "leave_year_closing_lines work_from_home_requests"),
     ("Assets", "assets asset_requests asset_custody asset_settings accessory_categories accessory_items accessory_assignments software_licences licence_seats asset_maintenance accessory_part_returns"),
-    ("Payroll", "payroll_settings salary_components salary_structures salary_structure_lines employee_salaries "
+    ("Payroll", "payroll_settings salary_components salary_structures salary_structure_lines grade_ctc_bands employee_salaries "
      "employee_salary_lines payroll_runs payroll_run_lines payroll_run_line_items payroll_run_line_salaries payroll_run_lop "
      "payroll_run_variable payroll_run_arrears payroll_run_leave_adjustments payroll_run_leave_encashments payroll_run_holds payroll_hold_releases payroll_run_unlocks payroll_bank_advices "
      "payroll_bank_advice_payments statutory_output_settings statutory_filing_records statutory_rule_versions statutory_rule_confirmations "
@@ -73,6 +73,7 @@ DATA_CLASS.update({t: "Personal" for t in _PERSONAL.split()})
 DATA_CLASS.update({t: "Internal" for t in _INTERNAL.split()})
 DATA_CLASS.update({
     "project_assignment_rates": "Sensitive (business-confidential)",
+    "grade_ctc_bands": "Sensitive (business-confidential)",
     # Z-28e: the company's statutory payments, challans and receipt numbers.
     "statutory_filing_records": "Sensitive (business-confidential)",
     # IMP-185: retention periods and runs hold counts only; an erasure request names a former employee and why.

@@ -321,8 +321,9 @@ describe("DesignationsPanel", () => {
   });
 });
 
-// IMP-145 (ORG-005): grades by level with their designations and people; no CTC band while
-// BR-PAY-002 is open; a designation links a grade.
+// IMP-145 (ORG-005): grades by level with their designations and people; a designation links a
+// grade. Z-41b changed the band column: bands exist now as pay data kept on Payroll settings, so
+// the column says where they live (it said "waits for BR-PAY-002" before).
 const g1 = { id: "gr1", code: "G1", name: "Associate", level: 1, status: "active", designations: [{ id: "d9", name: "Intern" }], people: 3, version: '"3"' };
 const g2 = { id: "gr2", code: "G2", name: "Engineer I", level: 2, status: "inactive", designations: [], people: 0, version: '"4"' };
 
@@ -335,7 +336,7 @@ function gradeServer(onWrite?: (c: Call) => Reply | undefined) {
   return routedApi((c) => {
     const special = onWrite?.(c);
     if (special) return special;
-    if (c.method === "GET" && c.url === "/grades") return [200, { data: grades, ctcBand: { status: "not_set", note: "Not set · waits for BR-PAY-002" } }];
+    if (c.method === "GET" && c.url === "/grades") return [200, { data: grades, ctcBand: { status: "payroll_only", note: "Pay data · set in Payroll settings" } }];
     if (c.method === "GET" && c.url === "/designations") return [200, { data: desigs }];
     if (c.method === "POST" && c.url === "/grades") {
       const row = { id: "gr3", status: "active", designations: [], people: 0, version: '"1"', ...(c.body as object) } as unknown as typeof g1;
@@ -366,10 +367,10 @@ describe("GradesPanel", () => {
     expect(within(rows[1]!).getByRole("rowheader", { name: /G1 Associate/ })).toBeTruthy();
     expect(within(rows[1]!).getByText("Intern")).toBeTruthy();
     expect(within(rows[1]!).getByText("3 people")).toBeTruthy();
-    expect(within(rows[1]!).getByText("Not set · waits for BR-PAY-002")).toBeTruthy();
+    expect(within(rows[1]!).getByText("Pay data · set in Payroll settings")).toBeTruthy();
     expect(within(rows[2]!).getByText("No designations")).toBeTruthy();
     expect(within(rows[2]!).getByText("Inactive")).toBeTruthy();
-    expect(screen.getByText(/CTC bands wait for the owner's decision on BR-PAY-002/)).toBeTruthy();
+    expect(screen.getByText(/CTC bands are pay data: payroll settings managers set them on Payroll settings/)).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
   });
 

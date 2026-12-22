@@ -2213,3 +2213,88 @@ report-tax-declarations:
                   nps: "0.00"
                   homeLoanInterest: "0.00"
                   declared: "75000.00"
+
+_gradeId: &gradeId
+  name: gradeId
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+_gradeBandEx: &gradeBandEx
+  grade: { id: 00000000-0000-7000-8000-0000000000b1, code: G2, name: Senior, level: 2, status: active }
+  ctcMin: "600000.00"
+  ctcMax: "900000.00"
+grade-bands:
+  get:
+    operationId: listGradeBands
+    tags: [Payroll]
+    summary: CTC bands by grade
+    description: >-
+      Every grade with its annual CTC band, if set (Z-41b, KL-118; provisional, each company enters
+      its own). A band is pay data, so only payroll settings managers see this list.
+    x-acube-authorization: *settings
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Bands.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/GradeBandList"
+            example: { data: [*gradeBandEx], locked: false }
+grade-band:
+  parameters:
+    - *gradeId
+  put:
+    operationId: setGradeBand
+    tags: [Payroll]
+    summary: Set a grade's CTC band
+    description: >-
+      Sets the grade's annual band from ctcMin to ctcMax (422 /ctcMax when the minimum is above the
+      maximum, 422 /ctcMin when it is zero). A version of the payroll settings; refused while an
+      org admin has locked them (409 setting_locked).
+    security: *unsafe
+    x-acube-authorization: *settings
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: payroll.ctc_band_set
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/GradeBandWrite"
+          example: { ctcMin: "600000.00", ctcMax: "900000.00" }
+    responses:
+      <<: *guarded
+      "200":
+        description: Saved.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/GradeBand"
+            example: *gradeBandEx
+      "404": *r404
+      "409": *r409
+      "422": *r422
+  delete:
+    operationId: clearGradeBand
+    tags: [Payroll]
+    summary: Clear a grade's CTC band
+    description: The grade has no band afterwards. Refused while the payroll settings are locked (409 setting_locked).
+    security: *unsafe
+    x-acube-authorization: *settings
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: payroll.ctc_band_set
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409

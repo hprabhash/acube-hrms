@@ -1880,3 +1880,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Found by the tests.** lpad cuts a seven-digit number to six characters (ATS-100000 for 1,000,000): an app.employee_code_number helper now pads only below a million, used by the code function, the guard and the state. The first guard refused any code ahead of the counter for every role and broke 66 database tests whose fixtures insert codes as the owner; the rule now applies to bound transactions (the product's paths), and an owner-level insert moves the counter past its code, so numbers are still never reused.
 - **Rule changes, with comments.** db/tests/04 (seven digits after 999999, by D-32 (3)). db/tests/16 gains the new audit action. db/tests/39's worker list gains five worker functions of Z-37 to Z-39, an existing gap that this full run caught.
 - **Concurrency.** The prefix change takes the counter's row lock, as issuing a code does, so a first employee and a prefix change never cross.
+
+## Z-41b: CTC bands by grade (IMP-340), self-review 2026-12-23
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Test order.** The database, Go and web tests were run red first. Skipping the handler's minimum check failed TestGradeBands. The database CHECK still refuses a zero minimum, but with a general message.
+- **Found by the checks.** The first row policy read bands with `current_user_has_permission('payroll.salary.view')`, which allows branch-limited grants. It now needs all-branch payroll grants, like every payroll read. A "Set band" button whose accessible name did not contain its visible text failed axe (label-content-name-mismatch).
+- **Rule changes, with comments.** The grades list's band status changes from not_set to payroll_only. masterdata_integration_test, structure.test and the mock were updated with comments. db/tests/16 gains payroll.ctc_band_set.
+- **Data classification.** grade_ctc_bands is Sensitive (business-confidential), like project rates.
+- **A side effect.** Opening the salary revision dialog reads the salary list for the band, so it records employee_salary.viewed, as opening the history does. This is accepted because the dialog shows that person's pay range.

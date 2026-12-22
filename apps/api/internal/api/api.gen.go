@@ -2174,13 +2174,13 @@ func (e Gender) Valid() bool {
 
 // Defines values for GradeListCtcBandStatus.
 const (
-	NotSet GradeListCtcBandStatus = "not_set"
+	PayrollOnly GradeListCtcBandStatus = "payroll_only"
 )
 
 // Valid indicates whether the value is a known member of the GradeListCtcBandStatus enum.
 func (e GradeListCtcBandStatus) Valid() bool {
 	switch e {
-	case NotSet:
+	case PayrollOnly:
 		return true
 	default:
 		return false
@@ -9148,6 +9148,15 @@ type EmployeeDocumentReject struct {
 	Note string `json:"note"`
 }
 
+// EmployeeGradeBand defines model for EmployeeGradeBand.
+type EmployeeGradeBand struct {
+	CtcMax    *Rupees            `json:"ctcMax"`
+	CtcMin    *Rupees            `json:"ctcMin"`
+	GradeCode string             `json:"gradeCode"`
+	GradeId   openapi_types.UUID `json:"gradeId"`
+	GradeName string             `json:"gradeName"`
+}
+
 // EmployeeIdPrefixPut defines model for EmployeeIdPrefixPut.
 type EmployeeIdPrefixPut struct {
 	Prefix string `json:"prefix"`
@@ -9278,6 +9287,9 @@ type EmployeeSalaryCreate struct {
 type EmployeeSalaryList struct {
 	// Data Newest effective date first. The first whose date has come is the current salary.
 	Data []EmployeeSalary `json:"data"`
+
+	// GradeBand For payroll readers only (null on the person's own salary): the grade of the person's current designation and its CTC band (Z-41b), or null with no grade. A salary outside the band is shown as a warning and never refused.
+	GradeBand *EmployeeGradeBand `json:"gradeBand"`
 }
 
 // EmployeeSignInStatus The employee's sign-in account: none (no account yet), invited (an invitation was sent and not yet accepted), active (they sign in) or disabled. HR offers to send or re-send an invitation only for none and invited (KL-84).
@@ -10032,6 +10044,40 @@ type Grade struct {
 	Version Version `json:"version"`
 }
 
+// GradeBand defines model for GradeBand.
+type GradeBand struct {
+	// CtcMax The band's highest annual CTC, or null when the grade has no band.
+	CtcMax *Rupees `json:"ctcMax"`
+
+	// CtcMin The band's lowest annual CTC, or null when the grade has no band.
+	CtcMin *Rupees `json:"ctcMin"`
+	Grade  struct {
+		Code   string             `json:"code"`
+		Id     openapi_types.UUID `json:"id"`
+		Level  int                `json:"level"`
+		Name   string             `json:"name"`
+		Status ActiveStatus       `json:"status"`
+	} `json:"grade"`
+}
+
+// GradeBandList defines model for GradeBandList.
+type GradeBandList struct {
+	// Data Every grade, by level then code, with its band if set.
+	Data []GradeBand `json:"data"`
+
+	// Locked Whether an org admin has locked the payroll settings; a locked band does not change (409 setting_locked).
+	Locked bool `json:"locked"`
+}
+
+// GradeBandWrite defines model for GradeBandWrite.
+type GradeBandWrite struct {
+	// CtcMax Indian rupees as a decimal string, like "40000.00".
+	CtcMax Rupees `json:"ctcMax"`
+
+	// CtcMin Indian rupees as a decimal string, like "40000.00".
+	CtcMin Rupees `json:"ctcMin"`
+}
+
 // GradeCreate defines model for GradeCreate.
 type GradeCreate struct {
 	Code  string `json:"code"`
@@ -10041,7 +10087,7 @@ type GradeCreate struct {
 
 // GradeList defines model for GradeList.
 type GradeList struct {
-	// CtcBand CTC bands are not set while BR-PAY-002 (the wage definition and salary structures) is open; nothing checks a salary against a grade.
+	// CtcBand A grade's CTC band is pay data (Z-41b): payroll settings managers set it on Payroll settings (listGradeBands), and only payroll readers see it, so the grades list says where it lives.
 	CtcBand struct {
 		Note   string                 `json:"note"`
 		Status GradeListCtcBandStatus `json:"status"`
@@ -20274,6 +20320,9 @@ type RecordStatutoryFilingJSONRequestBody = StatutoryFilingRecordPut
 // ExportPayrollForm130DraftJSONRequestBody defines body for ExportPayrollForm130Draft for application/json ContentType.
 type ExportPayrollForm130DraftJSONRequestBody = Form130DraftRequest
 
+// SetGradeBandJSONRequestBody defines body for SetGradeBand for application/json ContentType.
+type SetGradeBandJSONRequestBody = GradeBandWrite
+
 // SetLoanPerquisiteTermsJSONRequestBody defines body for SetLoanPerquisiteTerms for application/json ContentType.
 type SetLoanPerquisiteTermsJSONRequestBody = LoanPerquisiteTermsInput
 
@@ -22076,6 +22125,15 @@ type ServerInterface interface {
 	// ExportPayrollForm130Draft A Form 130 Part B/C draft for one employee and tax year
 	// (POST /payroll/form130-draft/{taxYear})
 	ExportPayrollForm130Draft(w http.ResponseWriter, r *http.Request, taxYear int)
+	// ListGradeBands CTC bands by grade
+	// (GET /payroll/grade-bands)
+	ListGradeBands(w http.ResponseWriter, r *http.Request)
+	// ClearGradeBand Clear a grade's CTC band
+	// (DELETE /payroll/grade-bands/{gradeId})
+	ClearGradeBand(w http.ResponseWriter, r *http.Request, gradeId openapi_types.UUID)
+	// SetGradeBand Set a grade's CTC band
+	// (PUT /payroll/grade-bands/{gradeId})
+	SetGradeBand(w http.ResponseWriter, r *http.Request, gradeId openapi_types.UUID)
 	// ListPayrollLoans Loans and advances
 	// (GET /payroll/loans)
 	ListPayrollLoans(w http.ResponseWriter, r *http.Request)
@@ -24961,6 +25019,24 @@ func (_ Unimplemented) RecordStatutoryFiling(w http.ResponseWriter, r *http.Requ
 // ExportPayrollForm130Draft A Form 130 Part B/C draft for one employee and tax year
 // (POST /payroll/form130-draft/{taxYear})
 func (_ Unimplemented) ExportPayrollForm130Draft(w http.ResponseWriter, r *http.Request, taxYear int) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListGradeBands CTC bands by grade
+// (GET /payroll/grade-bands)
+func (_ Unimplemented) ListGradeBands(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ClearGradeBand Clear a grade's CTC band
+// (DELETE /payroll/grade-bands/{gradeId})
+func (_ Unimplemented) ClearGradeBand(w http.ResponseWriter, r *http.Request, gradeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetGradeBand Set a grade's CTC band
+// (PUT /payroll/grade-bands/{gradeId})
+func (_ Unimplemented) SetGradeBand(w http.ResponseWriter, r *http.Request, gradeId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -38319,6 +38395,72 @@ func (siw *ServerInterfaceWrapper) ExportPayrollForm130Draft(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
+// ListGradeBands operation middleware
+func (siw *ServerInterfaceWrapper) ListGradeBands(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGradeBands(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ClearGradeBand operation middleware
+func (siw *ServerInterfaceWrapper) ClearGradeBand(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "gradeId" -------------
+	var gradeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "gradeId", chi.URLParam(r, "gradeId"), &gradeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "gradeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearGradeBand(w, r, gradeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetGradeBand operation middleware
+func (siw *ServerInterfaceWrapper) SetGradeBand(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "gradeId" -------------
+	var gradeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "gradeId", chi.URLParam(r, "gradeId"), &gradeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "gradeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetGradeBand(w, r, gradeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPayrollLoans operation middleware
 func (siw *ServerInterfaceWrapper) ListPayrollLoans(w http.ResponseWriter, r *http.Request) {
 
@@ -45758,6 +45900,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/components", wrapper.CreateSalaryComponent)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payroll/grade-bands", wrapper.ListGradeBands)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/payroll/grade-bands/{gradeId}", wrapper.ClearGradeBand)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/payroll/grade-bands/{gradeId}", wrapper.SetGradeBand)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/payroll/components/{componentId}", wrapper.ReplaceSalaryComponent)
@@ -125922,6 +126073,618 @@ func (response ExportPayrollForm130DraftdefaultApplicationProblemPlusJSONRespons
 	return err
 }
 
+type ListGradeBandsRequestObject struct {
+}
+
+type ListGradeBandsResponseObject interface {
+	VisitListGradeBandsResponse(w http.ResponseWriter) error
+}
+
+type ListGradeBands200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListGradeBands200JSONResponse struct {
+	Body    GradeBandList
+	Headers ListGradeBands200ResponseHeaders
+}
+
+func (response ListGradeBands200JSONResponse) VisitListGradeBandsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGradeBands401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListGradeBands401ApplicationProblemPlusJSONResponse) VisitListGradeBandsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGradeBands403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListGradeBands403ApplicationProblemPlusJSONResponse) VisitListGradeBandsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGradeBands429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListGradeBands429ApplicationProblemPlusJSONResponse) VisitListGradeBandsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGradeBandsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListGradeBandsdefaultApplicationProblemPlusJSONResponse) VisitListGradeBandsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClearGradeBandRequestObject struct {
+	GradeId openapi_types.UUID `json:"gradeId"`
+}
+
+type ClearGradeBandResponseObject interface {
+	VisitClearGradeBandResponse(w http.ResponseWriter) error
+}
+
+type ClearGradeBand204Response = NoContentResponse
+
+func (response ClearGradeBand204Response) VisitClearGradeBandResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type ClearGradeBand401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ClearGradeBand401ApplicationProblemPlusJSONResponse) VisitClearGradeBandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClearGradeBand403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ClearGradeBand403ApplicationProblemPlusJSONResponse) VisitClearGradeBandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClearGradeBand404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ClearGradeBand404ApplicationProblemPlusJSONResponse) VisitClearGradeBandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClearGradeBand409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ClearGradeBand409ApplicationProblemPlusJSONResponse) VisitClearGradeBandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClearGradeBand429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ClearGradeBand429ApplicationProblemPlusJSONResponse) VisitClearGradeBandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClearGradeBanddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ClearGradeBanddefaultApplicationProblemPlusJSONResponse) VisitClearGradeBandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGradeBandRequestObject struct {
+	GradeId openapi_types.UUID `json:"gradeId"`
+	Body    *SetGradeBandJSONRequestBody
+}
+
+type SetGradeBandResponseObject interface {
+	VisitSetGradeBandResponse(w http.ResponseWriter) error
+}
+
+type SetGradeBand200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type SetGradeBand200JSONResponse struct {
+	Body    GradeBand
+	Headers SetGradeBand200ResponseHeaders
+}
+
+func (response SetGradeBand200JSONResponse) VisitSetGradeBandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGradeBand401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetGradeBand401ApplicationProblemPlusJSONResponse) VisitSetGradeBandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGradeBand403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetGradeBand403ApplicationProblemPlusJSONResponse) VisitSetGradeBandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGradeBand404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetGradeBand404ApplicationProblemPlusJSONResponse) VisitSetGradeBandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGradeBand409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SetGradeBand409ApplicationProblemPlusJSONResponse) VisitSetGradeBandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGradeBand422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response SetGradeBand422ApplicationProblemPlusJSONResponse) VisitSetGradeBandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGradeBand429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetGradeBand429ApplicationProblemPlusJSONResponse) VisitSetGradeBandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGradeBanddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SetGradeBanddefaultApplicationProblemPlusJSONResponse) VisitSetGradeBandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPayrollLoansRequestObject struct {
 }
 
@@ -169130,6 +169893,15 @@ type StrictServerInterface interface {
 	// ExportPayrollForm130Draft A Form 130 Part B/C draft for one employee and tax year
 	// (POST /payroll/form130-draft/{taxYear})
 	ExportPayrollForm130Draft(ctx context.Context, request ExportPayrollForm130DraftRequestObject) (ExportPayrollForm130DraftResponseObject, error)
+	// ListGradeBands CTC bands by grade
+	// (GET /payroll/grade-bands)
+	ListGradeBands(ctx context.Context, request ListGradeBandsRequestObject) (ListGradeBandsResponseObject, error)
+	// ClearGradeBand Clear a grade's CTC band
+	// (DELETE /payroll/grade-bands/{gradeId})
+	ClearGradeBand(ctx context.Context, request ClearGradeBandRequestObject) (ClearGradeBandResponseObject, error)
+	// SetGradeBand Set a grade's CTC band
+	// (PUT /payroll/grade-bands/{gradeId})
+	SetGradeBand(ctx context.Context, request SetGradeBandRequestObject) (SetGradeBandResponseObject, error)
 	// ListPayrollLoans Loans and advances
 	// (GET /payroll/loans)
 	ListPayrollLoans(ctx context.Context, request ListPayrollLoansRequestObject) (ListPayrollLoansResponseObject, error)
@@ -180657,6 +181429,89 @@ func (sh *strictHandler) ExportPayrollForm130Draft(w http.ResponseWriter, r *htt
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExportPayrollForm130DraftResponseObject); ok {
 		if err := validResponse.VisitExportPayrollForm130DraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListGradeBands operation middleware
+func (sh *strictHandler) ListGradeBands(w http.ResponseWriter, r *http.Request) {
+	var request ListGradeBandsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListGradeBands(ctx, request.(ListGradeBandsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListGradeBands")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListGradeBandsResponseObject); ok {
+		if err := validResponse.VisitListGradeBandsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ClearGradeBand operation middleware
+func (sh *strictHandler) ClearGradeBand(w http.ResponseWriter, r *http.Request, gradeId openapi_types.UUID) {
+	var request ClearGradeBandRequestObject
+
+	request.GradeId = gradeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ClearGradeBand(ctx, request.(ClearGradeBandRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ClearGradeBand")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ClearGradeBandResponseObject); ok {
+		if err := validResponse.VisitClearGradeBandResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetGradeBand operation middleware
+func (sh *strictHandler) SetGradeBand(w http.ResponseWriter, r *http.Request, gradeId openapi_types.UUID) {
+	var request SetGradeBandRequestObject
+
+	request.GradeId = gradeId
+
+	var body SetGradeBandJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetGradeBand(ctx, request.(SetGradeBandRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetGradeBand")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetGradeBandResponseObject); ok {
+		if err := validResponse.VisitSetGradeBandResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

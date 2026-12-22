@@ -104,3 +104,6 @@ func (x problem) VisitRejectTaxProofResponse(w http.ResponseWriter) error       
 func (x problem) VisitUndoTaxProofDecisionResponse(w http.ResponseWriter) error   { return x.Write(w) }
 func (x problem) VisitSendTaxProofRemindersResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitPushTaxProofsToPayrollResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListGradeBandsResponse(w http.ResponseWriter) error         { return x.Write(w) }
+func (x problem) VisitSetGradeBandResponse(w http.ResponseWriter) error           { return x.Write(w) }
+func (x problem) VisitClearGradeBandResponse(w http.ResponseWriter) error         { return x.Write(w) }

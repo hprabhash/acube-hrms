@@ -812,6 +812,9 @@ func (h *Handlers) ListEmployeeSalaries(ctx context.Context, req api.ListEmploye
 		if out.Data, err = readSalaries(ctx, tx, req.EmployeeId, nil); err != nil {
 			return err
 		}
+		if out.GradeBand, err = salaryBand(ctx, tx, req.EmployeeId); err != nil {
+			return err
+		}
 		return audit(ctx, tx, b, "employee_salary.viewed", "employee", req.EmployeeId.String())
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {

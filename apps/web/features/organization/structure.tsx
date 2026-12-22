@@ -371,8 +371,8 @@ export function DesignationsPanel({ api, canManage, refresh = 0, onChanged }: Li
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-IN")} ${n === 1 ? one : many}`;
 
 /** Grades (ORG-005; Organisation.dc.html "Designations & grades"): code, band name and level, the
- * designations linked to each and the people holding them. CTC bands wait for BR-PAY-002, so the
- * column says so and the form has no band fields. Grades are made inactive, never deleted. */
+ * designations linked to each and the people holding them. A CTC band is pay data kept on Payroll
+ * settings (Z-41b), so the column says where it lives and the form has no band fields. Grades are made inactive, never deleted. */
 export function GradesPanel({ api, canManage, refresh = 0, onChanged }: Linked) {
   const [state, reload] = useLoad(() => listGrades(api), [api, refresh]);
   const ed = useEditor<Grade>();
@@ -395,7 +395,7 @@ export function GradesPanel({ api, canManage, refresh = 0, onChanged }: Linked) 
             Grades
           </h2>
           <p className="text-[13px] text-ac-muted">
-            {plural(grades.length, "grade", "grades")}. CTC bands wait for the owner&apos;s decision on BR-PAY-002, so none are set here.
+            {plural(grades.length, "grade", "grades")}. CTC bands are pay data: payroll settings managers set them on Payroll settings.
           </p>
         </div>
         {canManage && (

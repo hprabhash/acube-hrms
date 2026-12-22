@@ -241,7 +241,9 @@ func TestGrades(t *testing.T) {
 		Data    []gradeRow
 		CtcBand struct{ Status, Note string }
 	}](t, e.Do(http.MethodGet, "/api/v1/grades", s, nil), 200)
-	if len(list.Data) != 2 || list.Data[0].Code != "G1" || list.Data[1].Code != "G2" || list.CtcBand.Status != "not_set" || !strings.Contains(list.CtcBand.Note, "BR-PAY-002") {
+	// Z-41b: bands exist now, as pay data kept by payroll; the grades list says where they live
+	// (it was "not_set" while BR-PAY-002 was open).
+	if len(list.Data) != 2 || list.Data[0].Code != "G1" || list.Data[1].Code != "G2" || list.CtcBand.Status != "payroll_only" || !strings.Contains(list.CtcBand.Note, "Payroll settings") {
 		t.Fatalf("grades %+v", list)
 	}
 	if got := list.Data[1]; len(got.Designations) != 1 || got.Designations[0].Name != des.Name || got.People != people || people == 0 {

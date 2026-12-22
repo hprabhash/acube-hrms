@@ -16148,6 +16148,149 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /payroll/grade-bands:
+    get:
+      operationId: listGradeBands
+      tags:
+        - Payroll
+      summary: CTC bands by grade
+      description: Every grade with its annual CTC band, if set (Z-41b, KL-118; provisional, each company enters its own). A band is pay data, so only payroll settings managers see this list.
+      x-acube-authorization:
+        permission: payroll.settings.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll settings", payroll V E a).
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: Bands.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GradeBandList"
+              example:
+                data:
+                  - grade:
+                      id: 00000000-0000-7000-8000-0000000000b1
+                      code: G2
+                      name: Senior
+                      level: 2
+                      status: active
+                    ctcMin: "600000.00"
+                    ctcMax: "900000.00"
+                locked: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/grade-bands/{gradeId}:
+    parameters:
+      - name: gradeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: setGradeBand
+      tags:
+        - Payroll
+      summary: Set a grade's CTC band
+      description: Sets the grade's annual band from ctcMin to ctcMax (422 /ctcMax when the minimum is above the maximum, 422 /ctcMin when it is zero). A version of the payroll settings; refused while an org admin has locked them (409 setting_locked).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.settings.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll settings", payroll V E a).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: payroll.ctc_band_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GradeBandWrite"
+            example:
+              ctcMin: "600000.00"
+              ctcMax: "900000.00"
+      responses:
+        "200":
+          description: Saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GradeBand"
+              example:
+                grade:
+                  id: 00000000-0000-7000-8000-0000000000b1
+                  code: G2
+                  name: Senior
+                  level: 2
+                  status: active
+                ctcMin: "600000.00"
+                ctcMax: "900000.00"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: clearGradeBand
+      tags:
+        - Payroll
+      summary: Clear a grade's CTC band
+      description: The grade has no band afterwards. Refused while the payroll settings are locked (409 setting_locked).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.settings.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll settings", payroll V E a).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: payroll.ctc_band_set
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /payroll/components/{componentId}:
     parameters:
       - name: componentId
@@ -39398,8 +39541,8 @@ paths:
                     people: 1
                     version: '"1796962900529421"'
                 ctcBand:
-                  status: not_set
-                  note: Not set · waits for BR-PAY-002
+                  status: payroll_only
+                  note: Pay data · set in Payroll settings
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -52007,6 +52150,68 @@ components:
           $ref: "#/components/schemas/WageClass"
         taxable:
           type: boolean
+    GradeBand:
+      type: object
+      required:
+        - grade
+        - ctcMin
+        - ctcMax
+      properties:
+        grade:
+          type: object
+          required:
+            - id
+            - code
+            - name
+            - level
+            - status
+          properties:
+            id:
+              type: string
+              format: uuid
+            code:
+              type: string
+            name:
+              type: string
+            level:
+              type: integer
+            status:
+              $ref: "#/components/schemas/ActiveStatus"
+        ctcMin:
+          description: The band's lowest annual CTC, or null when the grade has no band.
+          oneOf:
+            - $ref: "#/components/schemas/Rupees"
+            - type: "null"
+        ctcMax:
+          description: The band's highest annual CTC, or null when the grade has no band.
+          oneOf:
+            - $ref: "#/components/schemas/Rupees"
+            - type: "null"
+    GradeBandList:
+      type: object
+      required:
+        - data
+        - locked
+      properties:
+        data:
+          type: array
+          description: Every grade, by level then code, with its band if set.
+          items:
+            $ref: "#/components/schemas/GradeBand"
+        locked:
+          type: boolean
+          description: Whether an org admin has locked the payroll settings; a locked band does not change (409 setting_locked).
+    GradeBandWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - ctcMin
+        - ctcMax
+      properties:
+        ctcMin:
+          $ref: "#/components/schemas/Rupees"
+        ctcMax:
+          $ref: "#/components/schemas/Rupees"
     SalaryComponentUpdate:
       type: object
       additionalProperties: false
@@ -61876,6 +62081,30 @@ components:
         misconduct:
           type: boolean
           description: On a termination only, payroll's record of a dismissal for misconduct; no statutory bonus (Code on Wages s.29) or Telangana compensation. Absent is false; never with retrenchment.
+    EmployeeGradeBand:
+      type: object
+      required:
+        - gradeId
+        - gradeCode
+        - gradeName
+        - ctcMin
+        - ctcMax
+      properties:
+        gradeId:
+          type: string
+          format: uuid
+        gradeCode:
+          type: string
+        gradeName:
+          type: string
+        ctcMin:
+          oneOf:
+            - $ref: "#/components/schemas/Rupees"
+            - type: "null"
+        ctcMax:
+          oneOf:
+            - $ref: "#/components/schemas/Rupees"
+            - type: "null"
     EmployeeSalary:
       type: object
       required:
@@ -61946,6 +62175,11 @@ components:
       required:
         - data
       properties:
+        gradeBand:
+          description: "For payroll readers only (null on the person's own salary): the grade of the person's current designation and its CTC band (Z-41b), or null with no grade. A salary outside the band is shown as a warning and never refused."
+          oneOf:
+            - $ref: "#/components/schemas/EmployeeGradeBand"
+            - type: "null"
         data:
           type: array
           items:
@@ -64498,7 +64732,7 @@ components:
             $ref: "#/components/schemas/Grade"
         ctcBand:
           type: object
-          description: CTC bands are not set while BR-PAY-002 (the wage definition and salary structures) is open; nothing checks a salary against a grade.
+          description: "A grade's CTC band is pay data (Z-41b): payroll settings managers set it on Payroll settings (listGradeBands), and only payroll readers see it, so the grades list says where it lives."
           required:
             - status
             - note
@@ -64506,7 +64740,7 @@ components:
             status:
               type: string
               enum:
-                - not_set
+                - payroll_only
             note:
               type: string
     GradeCreate:

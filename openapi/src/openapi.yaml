@@ -467,6 +467,10 @@ paths:
     $ref: paths/payroll.yaml#/settings
   /payroll/components:
     $ref: paths/payroll.yaml#/components
+  /payroll/grade-bands:
+    $ref: paths/payroll.yaml#/grade-bands
+  /payroll/grade-bands/{gradeId}:
+    $ref: paths/payroll.yaml#/grade-band
   /payroll/components/{componentId}:
     $ref: paths/payroll.yaml#/component
   /payroll/salary-structures:

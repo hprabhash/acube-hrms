@@ -2,7 +2,7 @@ package org
 
 // Grades (IMP-144, ORG-005): code, name and level, active or inactive, never deleted. A
 // designation links one active grade of its company. People per grade come from
-// app.grade_headcounts (counts only). The CTC band is not set while BR-PAY-002 is open.
+// app.grade_headcounts (counts only). The CTC band is pay data, kept by payroll (Z-41b).
 
 import (
 	"context"
@@ -19,8 +19,10 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
 )
 
-// ctcBandNote is what the grades answer says in place of a CTC band.
-const ctcBandNote = "Not set · waits for BR-PAY-002"
+// ctcBandNote is what the grades answer says in place of a CTC band: a band is pay data, set and
+// read on Payroll settings by payroll settings managers (Z-41b), never shown to everyone who sees
+// the grades.
+const ctcBandNote = "Pay data · set in Payroll settings"
 
 const gradeCols = `id, code, name, level, status, updated_at`
 
@@ -88,7 +90,7 @@ func oneGrade(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Grade, 
 
 func (h *Handlers) ListGrades(ctx context.Context, _ api.ListGradesRequestObject) (api.ListGradesResponseObject, error) {
 	out := api.GradeList{Data: []api.Grade{}}
-	out.CtcBand.Status, out.CtcBand.Note = api.NotSet, ctcBandNote
+	out.CtcBand.Status, out.CtcBand.Note = api.PayrollOnly, ctcBandNote
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 		if err := module.Need(ctx, tx, structureView); err != nil {
 			return err

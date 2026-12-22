@@ -4,7 +4,8 @@
 // statutory deductions and the default tax regime, then the salary components. The values are
 // provisional defaults until the owner's CA confirms them (owner decisions 2026-12-16 items 7, 8,
 // F3; BR-PAY-002, BR-PAY-003); the payroll area's source and an org admin's lock (IMP-152) show
-// here. Not drawn, because they are not built: statutory registrations and payslip templates.
+// here, then the CTC band of each grade (Z-41b; pay data, so payroll settings managers only). Not
+// drawn, because they are not built: statutory registrations and payslip templates.
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Lock, Plus } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
@@ -28,7 +29,12 @@ import { lockLine } from "@/features/policy-settings/policy-settings-logic";
 import { cutoffWords, cycleErrors, payDateWords, templateLine, type CycleField } from "./pay-cycle-logic";
 import {
   addComponent,
+  bandWords,
+  clearGradeBand,
   components,
+  gradeBands,
+  setGradeBand,
+  type GradeBand,
   getSettings,
   saveSettings,
   SETUP_WORDS,
@@ -124,6 +130,7 @@ export function PayrollSettings({ api, canManage }: { api: ApiClient; canManage:
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       {canManage && <SettingsForm api={api} />}
       <Components api={api} canManage={canManage} />
+      {canManage && <GradeBands api={api} />}
     </div>
   );
 }
@@ -564,6 +571,162 @@ function ComponentDialog({ api, component, onClose, onSaved }: { api: ApiClient;
       )}
       <Check label="Taxable" checked={taxable} onChange={setTaxable} />
       {component && <Check label="Active" checked={active} onChange={setActive} hint="An inactive component can't be added to structures or one-time pay." />}
+    </FormDialog>
+  );
+}
+
+const RUPEES = /^\d{1,10}(\.\d{1,2})?$/;
+const gradeName = (b: GradeBand) => `${b.grade.code} ${b.grade.name}`;
+
+/** Each grade's annual CTC band (Z-41b, KL-118; provisional, the company's own figures): a salary
+ * outside it is a warning on the revision, never a refusal. Covered by the payroll lock. */
+export function GradeBands({ api }: { api: ApiClient }) {
+  const [state, reload] = useLoad(() => gradeBands(api), [api]);
+  const [editing, setEditing] = useState<GradeBand | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const locked = state.kind === "ok" && state.data.locked;
+
+  async function clear(b: GradeBand) {
+    setProblem(null);
+    setSaved(null);
+    const r = await clearGradeBand(api, b.grade.id);
+    if (r.kind === "ok") {
+      setSaved(`Band cleared for ${gradeName(b)}.`);
+      return reload();
+    }
+    if (r.kind === "signed_out") return goToSignIn();
+    setProblem(failMessage(r));
+  }
+
+  return (
+    <Section
+      title="CTC bands by grade"
+      description="The annual CTC range each grade pays, the company's own figures. A salary revision outside the person's grade band shows a warning and can still be saved. Only payroll settings managers see bands."
+    >
+      {locked && (
+        <p className="flex items-center gap-2 text-[13px] text-ac-muted">
+          <Lock aria-hidden="true" className="size-4" />
+          An org admin has locked the payroll settings, so bands do not change until they unlock them.
+        </p>
+      )}
+      {saved && (
+        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
+          {saved}
+        </p>
+      )}
+      {problem && (
+        <p role="alert" className="text-[13px] text-ac-error">
+          {problem}
+        </p>
+      )}
+      {state.kind === "loading" ? (
+        <LoadingRows label="Loading CTC bands" />
+      ) : state.kind !== "ok" ? (
+        <ErrorState message={failMessage(state)} onRetry={reload} />
+      ) : state.data.data.length === 0 ? (
+        <p className="text-[13px] text-ac-muted">No grades yet. Add grades under Settings, Organisation, Structure.</p>
+      ) : (
+        <div className="overflow-hidden rounded-lg border border-ac-border">
+          <ScrollRegion label="CTC bands table">
+            <table aria-label="CTC bands by grade" className="w-full min-w-[560px] border-collapse text-[13px]">
+              <thead className="border-b border-ac-border bg-ac-surface-2">
+                <tr>
+                  <th scope="col" className={thClass}>Grade</th>
+                  <th scope="col" className={thClass}>Level</th>
+                  <th scope="col" className={thClass}>Annual CTC band</th>
+                  {!locked && (
+                    <th scope="col" className={thClass}>
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {state.data.data.map((b) => (
+                  <tr key={b.grade.id} className="border-b border-ac-border last:border-0">
+                    <td className={tdClass}>
+                      <span className="font-mono text-[12.5px]">{b.grade.code}</span> <span className="font-semibold text-ac-fg">{b.grade.name}</span>
+                      {b.grade.status === "inactive" && <span className="text-ac-muted"> (inactive)</span>}
+                    </td>
+                    <td className={tdClass}>{b.grade.level}</td>
+                    <td className={cn(tdClass, "tabular-nums")}>{b.ctcMin && b.ctcMax ? bandWords(b.ctcMin, b.ctcMax) : <span className="text-ac-muted">No band</span>}</td>
+                    {!locked && (
+                      <td className={cn(tdClass, "whitespace-nowrap text-right")}>
+                        <button type="button" className={buttonClass} aria-label={`Set band of ${gradeName(b)}`} onClick={() => setEditing(b)}>
+                          Set band
+                        </button>
+                        {b.ctcMin && (
+                          <button type="button" className={cn(buttonClass, "ml-2")} aria-label={`Clear the band of ${gradeName(b)}`} onClick={() => void clear(b)}>
+                            Clear
+                          </button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollRegion>
+        </div>
+      )}
+      {editing && (
+        <BandDialog
+          api={api}
+          band={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setSaved(`Band saved for ${gradeName(editing)}.`);
+            setEditing(null);
+            reload();
+          }}
+        />
+      )}
+    </Section>
+  );
+}
+
+function BandDialog({ api, band, onClose, onSaved }: { api: ApiClient; band: GradeBand; onClose: () => void; onSaved: () => void }) {
+  const [min, setMin] = useState(band.ctcMin ?? "");
+  const [max, setMax] = useState(band.ctcMax ?? "");
+  const [errors, setErrors] = useState<{ min?: string; max?: string }>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    const e: typeof errors = {};
+    if (!RUPEES.test(min.trim()) || Number(min) <= 0) e.min = "Enter the lowest annual CTC in rupees, above zero.";
+    if (!RUPEES.test(max.trim())) e.max = "Enter the highest annual CTC in rupees.";
+    else if (!e.min && Number(max) < Number(min)) e.max = "The highest CTC is at least the lowest.";
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    setBusy(true);
+    setProblem(null);
+    const r = await setGradeBand(api, band.grade.id, { ctcMin: Number(min).toFixed(2), ctcMax: Number(max).toFixed(2) });
+    setBusy(false);
+    if (r.kind === "ok") return onSaved();
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "invalid") {
+      if (r.fields.ctcMin) return setErrors({ min: "Enter the lowest annual CTC in rupees, above zero." });
+      if (r.fields.ctcMax) return setErrors({ max: "The highest CTC is at least the lowest." });
+    }
+    if (r.kind === "conflict" && r.code === "setting_locked") return setProblem("An org admin has locked the payroll settings. Ask them to unlock it.");
+    setProblem(failMessage(r));
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`CTC band of ${gradeName(band)}`}
+      description="The annual CTC this grade pays, from the lowest to the highest. A change is recorded as a new version of the payroll settings."
+      submitLabel="Save band"
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+    >
+      <TextField label="Lowest annual CTC (₹)" inputMode="decimal" value={min} error={errors.min} onChange={(e) => setMin(e.target.value)} />
+      <TextField label="Highest annual CTC (₹)" inputMode="decimal" value={max} error={errors.max} onChange={(e) => setMax(e.target.value)} />
     </FormDialog>
   );
 }

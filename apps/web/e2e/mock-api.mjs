@@ -1455,7 +1455,7 @@ Object.assign(LISTS, {
       version: `"${i + 1}"`,
     })),
   },
-  // IMP-145: grades (no CTC band while BR-PAY-002 is open) and master data, with long names.
+  // IMP-145: grades and master data, with long names; bands are pay data on Payroll settings (Z-41b).
   "/api/v1/grades": {
     data: [
       { code: "G1", name: "Associate", level: 1, people: 12 },
@@ -1469,7 +1469,7 @@ Object.assign(LISTS, {
       version: `"${i + 1}"`,
       ...g,
     })),
-    ctcBand: { status: "not_set", note: "Not set · waits for BR-PAY-002" },
+    ctcBand: { status: "payroll_only", note: "Pay data · set in Payroll settings" },
   },
   "/api/v1/master-lists": {
     data: [
@@ -2883,6 +2883,14 @@ Object.assign(LISTS, {
         value: "5000.00",
       },
     ],
+  },
+  // Z-41b (KL-118): CTC bands by grade, one with a long name and no band.
+  "/api/v1/payroll/grade-bands": {
+    data: [
+      { grade: { id: id(4101), code: "G1", name: "Associate", level: 1, status: "active" }, ctcMin: "300000.00", ctcMax: "450000.00" },
+      { grade: { id: id(4102), code: "G7", name: "Senior manager, regional delivery and client operations", level: 7, status: "active" }, ctcMin: null, ctcMax: null },
+    ],
+    locked: false,
   },
   "/api/v1/payroll/components": {
     data: [

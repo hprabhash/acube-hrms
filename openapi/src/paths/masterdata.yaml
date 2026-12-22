@@ -127,8 +127,8 @@ _grade: &grade
   people: 1
   version: '"1796962900529421"'
 _ctcBand: &ctcBand
-  status: not_set
-  note: Not set · waits for BR-PAY-002
+  status: payroll_only
+  note: Pay data · set in Payroll settings
 
 master-lists:
   get:

@@ -209,12 +209,14 @@ GradeList:
         $ref: "#/Grade"
     ctcBand:
       type: object
-      description: CTC bands are not set while BR-PAY-002 (the wage definition and salary structures) is open; nothing checks a salary against a grade.
+      description: >-
+        A grade's CTC band is pay data (Z-41b): payroll settings managers set it on Payroll settings
+        (listGradeBands), and only payroll readers see it, so the grades list says where it lives.
       required: [status, note]
       properties:
         status:
           type: string
-          enum: [not_set]
+          enum: [payroll_only]
         note:
           type: string
 GradeCreate:

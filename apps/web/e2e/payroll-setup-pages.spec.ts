@@ -16,6 +16,9 @@ test("payroll settings", async ({ page }, info) => {
   await expect(main.getByText(/nothing is saved yet/)).toBeVisible();
   // Z-29a (KL-141): the bonus is the leave policy's; this form points there.
   await expect(main.getByText(/maternity medical bonus is set in Leave › Policy/)).toBeVisible();
+  // Z-41b: each grade's CTC band.
+  await expect(main.getByRole("table", { name: "CTC bands by grade" })).toContainText("₹3,00,000 to ₹4,50,000");
+  await expect(main.getByRole("table", { name: "CTC bands by grade" })).toContainText("No band");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-settings.png`, fullPage: true });
   await main.getByRole("button", { name: "Add component" }).click();

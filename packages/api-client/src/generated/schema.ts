@@ -6518,6 +6518,52 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/grade-bands": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * CTC bands by grade
+         * @description Every grade with its annual CTC band, if set (Z-41b, KL-118; provisional, each company enters its own). A band is pay data, so only payroll settings managers see this list.
+         */
+        readonly get: operations["listGradeBands"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/grade-bands/{gradeId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly gradeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Set a grade's CTC band
+         * @description Sets the grade's annual band from ctcMin to ctcMax (422 /ctcMax when the minimum is above the maximum, 422 /ctcMin when it is zero). A version of the payroll settings; refused while an org admin has locked them (409 setting_locked).
+         */
+        readonly put: operations["setGradeBand"];
+        readonly post?: never;
+        /**
+         * Clear a grade's CTC band
+         * @description The grade has no band afterwards. Refused while the payroll settings are locked (409 setting_locked).
+         */
+        readonly delete: operations["clearGradeBand"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/loans": {
         readonly parameters: {
             readonly query?: never;
@@ -12751,6 +12797,14 @@ export type components = {
             /** @description What the employee should fix; shown to them. */
             readonly note: string;
         };
+        readonly EmployeeGradeBand: {
+            readonly ctcMax: components["schemas"]["Rupees"] | null;
+            readonly ctcMin: components["schemas"]["Rupees"] | null;
+            readonly gradeCode: string;
+            /** Format: uuid */
+            readonly gradeId: string;
+            readonly gradeName: string;
+        };
         readonly EmployeeIdPrefixPut: {
             readonly prefix: string;
         };
@@ -12860,6 +12914,8 @@ export type components = {
         readonly EmployeeSalaryList: {
             /** @description Newest effective date first. The first whose date has come is the current salary. */
             readonly data: readonly components["schemas"]["EmployeeSalary"][];
+            /** @description For payroll readers only (null on the person's own salary): the grade of the person's current designation and its CTC band (Z-41b), or null with no grade. A salary outside the band is shown as a warning and never refused. */
+            readonly gradeBand?: components["schemas"]["EmployeeGradeBand"] | null;
         };
         /**
          * @description The employee's sign-in account: none (no account yet), invited (an invitation was sent and not yet accepted), active (they sign in) or disabled. HR offers to send or re-send an invitation only for none and invited (KL-84).
@@ -13481,17 +13537,41 @@ export type components = {
             readonly status: components["schemas"]["ActiveStatus"];
             readonly version: components["schemas"]["Version"];
         };
+        readonly GradeBand: {
+            /** @description The band's highest annual CTC, or null when the grade has no band. */
+            readonly ctcMax: components["schemas"]["Rupees"] | null;
+            /** @description The band's lowest annual CTC, or null when the grade has no band. */
+            readonly ctcMin: components["schemas"]["Rupees"] | null;
+            readonly grade: {
+                readonly code: string;
+                /** Format: uuid */
+                readonly id: string;
+                readonly level: number;
+                readonly name: string;
+                readonly status: components["schemas"]["ActiveStatus"];
+            };
+        };
+        readonly GradeBandList: {
+            /** @description Every grade, by level then code, with its band if set. */
+            readonly data: readonly components["schemas"]["GradeBand"][];
+            /** @description Whether an org admin has locked the payroll settings; a locked band does not change (409 setting_locked). */
+            readonly locked: boolean;
+        };
+        readonly GradeBandWrite: {
+            readonly ctcMax: components["schemas"]["Rupees"];
+            readonly ctcMin: components["schemas"]["Rupees"];
+        };
         readonly GradeCreate: {
             readonly code: string;
             readonly level: number;
             readonly name: string;
         };
         readonly GradeList: {
-            /** @description CTC bands are not set while BR-PAY-002 (the wage definition and salary structures) is open; nothing checks a salary against a grade. */
+            /** @description A grade's CTC band is pay data (Z-41b): payroll settings managers set it on Payroll settings (listGradeBands), and only payroll readers see it, so the grades list says where it lives. */
             readonly ctcBand: {
                 readonly note: string;
                 /** @enum {string} */
-                readonly status: "not_set";
+                readonly status: "payroll_only";
             };
             readonly data: readonly components["schemas"]["Grade"][];
         };
@@ -28332,8 +28412,8 @@ export interface operations {
                      *         }
                      *       ],
                      *       "ctcBand": {
-                     *         "status": "not_set",
-                     *         "note": "Not set · waits for BR-PAY-002"
+                     *         "status": "payroll_only",
+                     *         "note": "Pay data · set in Payroll settings"
                      *       }
                      *     }
                      */
@@ -44156,6 +44236,122 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listGradeBands: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Bands. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "grade": {
+                     *             "id": "00000000-0000-7000-8000-0000000000b1",
+                     *             "code": "G2",
+                     *             "name": "Senior",
+                     *             "level": 2,
+                     *             "status": "active"
+                     *           },
+                     *           "ctcMin": "600000.00",
+                     *           "ctcMax": "900000.00"
+                     *         }
+                     *       ],
+                     *       "locked": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["GradeBandList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setGradeBand: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly gradeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "ctcMin": "600000.00",
+                 *       "ctcMax": "900000.00"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["GradeBandWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "grade": {
+                     *         "id": "00000000-0000-7000-8000-0000000000b1",
+                     *         "code": "G2",
+                     *         "name": "Senior",
+                     *         "level": 2,
+                     *         "status": "active"
+                     *       },
+                     *       "ctcMin": "600000.00",
+                     *       "ctcMax": "900000.00"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["GradeBand"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly clearGradeBand: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly gradeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
