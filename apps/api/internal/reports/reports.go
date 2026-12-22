@@ -90,7 +90,9 @@ func period(from, to openapi_types.Date) error {
 
 // people is the CTE of employees a report may count, with their position on day $1 (or their
 // last one before it): covered by reports.view both today and in their branch on day $1
-// (CL-S14-1 #1), optionally in one branch or department.
+// (CL-S14-1 #1), optionally in one branch or department. The cover is tested once per statement
+// as a set (IMP-225's functions), not per person (Z-40a, D-24 (9)); an all-branch holder covers
+// every branch, and a person with no position goes through the per-branch check as before.
 func people(branch, department *openapi_types.UUID, args *[]any) string {
 	q := `people AS (
 	  SELECT e.id, e.joining_date, e.exit_date, pos.branch_id, pos.department_id
@@ -98,9 +100,10 @@ func people(branch, department *openapi_types.UUID, args *[]any) string {
 	    LEFT JOIN LATERAL (SELECT p.branch_id, p.department_id FROM employee_positions p
 	                        WHERE p.employee_id = e.id AND p.effective_from <= $1
 	                        ORDER BY p.effective_from DESC LIMIT 1) pos ON true
-	   WHERE app.bound_user_covers_employee('reports.view', e.id)
+	   WHERE ((SELECT app.bound_user_all_scope('reports.view')) OR e.id IN (SELECT app.bound_user_covered_employees('reports.view')))
 	     AND NOT app.joiner_never_joined(e.id) -- IMP-121: a joiner counts once HR confirms the joining
-	     AND app.bound_user_covers_branch('reports.view', pos.branch_id)`
+	     AND CASE WHEN (SELECT app.bound_user_all_scope('reports.view')) AND pos.branch_id IS NOT NULL THEN true
+	              ELSE app.bound_user_covers_branch('reports.view', pos.branch_id) END`
 	if branch != nil {
 		*args = append(*args, uuid.UUID(*branch))
 		q += fmt.Sprintf(" AND pos.branch_id = $%d", len(*args))
@@ -172,33 +175,54 @@ func (h *Handlers) GetHeadcountReport(ctx context.Context, req api.GetHeadcountR
 }
 
 // movementOf is joiners and leavers over a checked period, under the caller's binding.
+// Owner decision D-24 (2) (Z-40a): attrition is leavers over the average of opening and closing
+// headcount, for the period, each month of it and the 12 months to its last day; leavers who
+// resigned are voluntary and every other leaver involuntary (app.report_voluntary_leavers).
 func movementOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope) (api.MovementReport, error) {
 	out := api.MovementReport{From: from, To: to, Months: []api.MovementMonth{}}
-	args := []any{to.Time, from.Time}
-	cte := `WITH ` + people(s.Branch, s.Department, &args)
+	rollFrom := to.Time.AddDate(-1, 0, 1)
+	args := []any{to.Time, from.Time, rollFrom}
+	cte := `WITH ` + people(s.Branch, s.Department, &args) + `,
+	  vol AS (SELECT v AS id FROM app.report_voluntary_leavers(least($2::date, $3::date), $1::date) v)`
+	// counts over [a, b] as opening, closing, joiners, leavers, voluntary leavers.
+	counts := func(a, b string) string {
+		return `count(*) FILTER (WHERE joining_date <= ` + a + ` AND (exit_date IS NULL OR exit_date >= ` + a + `))::int,
+	         count(*) FILTER (WHERE joining_date <= ` + b + ` AND (exit_date IS NULL OR exit_date >= ` + b + `))::int,
+	         count(*) FILTER (WHERE joining_date BETWEEN ` + a + ` AND ` + b + `)::int,
+	         count(*) FILTER (WHERE exit_date BETWEEN ` + a + ` AND ` + b + `)::int,
+	         count(*) FILTER (WHERE exit_date BETWEEN ` + a + ` AND ` + b + ` AND id IN (SELECT id FROM vol))::int`
+	}
+	var vol, rollJoiners, rollVol int
+	r := &out.Rolling12
 	if err := tx.QueryRow(ctx, cte+`
-	  SELECT count(*) FILTER (WHERE joining_date <= $2 AND (exit_date IS NULL OR exit_date >= $2))::int,
-	         count(*) FILTER (WHERE joining_date <= $1 AND (exit_date IS NULL OR exit_date >= $1))::int,
-	         count(*) FILTER (WHERE joining_date BETWEEN $2 AND $1)::int,
-	         count(*) FILTER (WHERE exit_date BETWEEN $2 AND $1)::int
-	    FROM people`, args...).Scan(&out.Opening, &out.Closing, &out.Joiners, &out.Leavers); err != nil {
+	  SELECT `+counts("$2::date", "$1::date")+`, `+counts("$3::date", "$1::date")+`
+	    FROM people`, args...).Scan(&out.Opening, &out.Closing, &out.Joiners, &out.Leavers, &vol,
+		&r.Opening, &r.Closing, &rollJoiners, &r.Leavers, &rollVol); err != nil {
 		return out, err
 	}
+	out.VoluntaryLeavers, out.InvoluntaryLeavers = vol, out.Leavers-vol
+	r.From, r.To = openapi_types.Date{Time: rollFrom}, to
+	r.VoluntaryLeavers, r.InvoluntaryLeavers = rollVol, r.Leavers-rollVol
+	r.AttritionPercent = Attrition(r.Leavers, r.Opening, r.Closing)
 	rows, err := tx.Query(ctx, cte+`
-	  SELECT to_char(m, 'YYYY-MM'),
-	         (SELECT count(*) FROM people WHERE joining_date BETWEEN greatest(m::date, $2) AND least((m + interval '1 month')::date - 1, $1))::int,
-	         (SELECT count(*) FROM people WHERE exit_date BETWEEN greatest(m::date, $2) AND least((m + interval '1 month')::date - 1, $1))::int
+	  SELECT to_char(g.m, 'YYYY-MM'), `+counts("b.a", "b.z")+`
 	    FROM generate_series(date_trunc('month', $2::date)::date, $1::date, interval '1 month') g(m)
-	   ORDER BY m`, args...)
+	   CROSS JOIN LATERAL (SELECT greatest(g.m::date, $2::date) AS a, least((g.m + interval '1 month')::date - 1, $1::date) AS z) b
+	   LEFT JOIN people ON true
+	   GROUP BY g.m, b.a, b.z
+	   ORDER BY g.m`, args...)
 	if err != nil {
 		return out, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var m api.MovementMonth
-		if err := rows.Scan(&m.Month, &m.Joiners, &m.Leavers); err != nil {
+		var v int
+		if err := rows.Scan(&m.Month, &m.Opening, &m.Closing, &m.Joiners, &m.Leavers, &v); err != nil {
 			return out, err
 		}
+		m.VoluntaryLeavers, m.InvoluntaryLeavers = v, m.Leavers-v
+		m.AttritionPercent = Attrition(m.Leavers, m.Opening, m.Closing)
 		out.Months = append(out.Months, m)
 	}
 	if err := rows.Err(); err != nil {
@@ -229,7 +253,7 @@ func (h *Handlers) GetMovementReport(ctx context.Context, req api.GetMovementRep
 }
 
 // Attrition is leavers over the average of opening and closing headcount, as a percentage to
-// two places (a provisional formula, IMP-070); nil when there is nobody to divide by.
+// two places (owner decision D-24 (2)); nil when there is nobody to divide by.
 func Attrition(leavers, opening, closing int) *string {
 	if opening+closing == 0 {
 		return nil
@@ -240,20 +264,23 @@ func Attrition(leavers, opening, closing int) *string {
 	return &s
 }
 
-// leaveOf is leave by type over a checked period, under the caller's binding.
+// leaveOf is leave by type over a checked period, under the caller's binding: requests with a
+// day in the period, counting only their days inside it (owner decision D-24 (3), Z-40a); the
+// database splits the few that cross the period's ends (app.report_leave_days_inside).
 func leaveOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope) (api.LeaveReport, error) {
 	out := api.LeaveReport{From: from, To: to, Rows: []api.LeaveReportRow{}}
 	args := []any{to.Time, from.Time}
 	rows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`
 	  SELECT t.id, t.code, t.name, t.paid,
-	         coalesce(sum(r.days) FILTER (WHERE r.status = 'approved'), 0)::float8,
+	         coalesce(sum(CASE WHEN r.start_date >= $2 AND r.end_date <= $1 THEN r.days
+	                           ELSE app.report_leave_days_inside(r.id, $2, $1) END) FILTER (WHERE r.status = 'approved'), 0)::float8,
 	         count(*) FILTER (WHERE r.status = 'approved')::int,
 	         count(*) FILTER (WHERE r.status = 'pending')::int,
 	         count(DISTINCT r.employee_id) FILTER (WHERE r.status = 'approved')::int
 	    FROM leave_requests r
 	    JOIN people pp ON pp.id = r.employee_id
 	    JOIN leave_types t ON t.id = r.leave_type_id
-	   WHERE r.start_date BETWEEN $2 AND $1 AND r.status IN ('approved', 'pending')
+	   WHERE r.start_date <= $1 AND r.end_date >= $2 AND r.status IN ('approved', 'pending')
 	   GROUP BY t.id, t.code, t.name, t.paid
 	   ORDER BY t.code`, args...)
 	if err != nil {

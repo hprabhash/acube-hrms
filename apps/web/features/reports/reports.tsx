@@ -46,6 +46,7 @@ import {
   type BillableExpenseReport,
 } from "./reports-client";
 import { money, paise, rupees } from "@/features/payroll/payroll-logic";
+import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
 import { SaveReportDialog } from "./save-report-dialog";
 
 export type ReportId =
@@ -506,15 +507,22 @@ export function MovementResult({ r, exportButton }: Shown<MovementReport>) {
     ["Closing headcount", num(r.closing)],
     ["Joiners", num(r.joiners)],
     ["Leavers", num(r.leavers)],
+    // Z-40a (D-24 (2)): resigning is voluntary; every other exit is involuntary.
+    ["Resigned", num(r.voluntaryLeavers)],
+    ["Other exits", num(r.involuntaryLeavers)],
     ["Attrition", r.attritionPercent == null ? "—" : `${r.attritionPercent}%`],
+    [
+      `Attrition, 12 months to ${dayLabel(r.rolling12.to)}`,
+      r.rolling12.attritionPercent == null ? "—" : `${r.rolling12.attritionPercent}%`,
+    ],
   ];
   return (
     <ReportCard
       title="Joiners and leavers"
-      note="Attrition is leavers divided by the average of opening and closing headcount (a provisional formula). People count in the headcount on their last day, so someone leaving on the first or last day of the period appears in both."
+      note="Attrition is leavers divided by the average of opening and closing headcount, for the period, each month and the 12 months to its last day. Resigning is voluntary; every other exit is involuntary. People count in the headcount on their last day, so someone leaving on the first or last day of the period appears in both."
       exportButton={exportButton}
     >
-      <dl className="grid grid-cols-2 gap-3 border-t border-ac-border px-5 py-4 sm:grid-cols-3 lg:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-3 border-t border-ac-border px-5 py-4 sm:grid-cols-4">
         {tiles.map(([k, v]) => (
           <div
             key={k}
@@ -543,6 +551,13 @@ export function MovementResult({ r, exportButton }: Shown<MovementReport>) {
           },
           { head: "Joiners", cell: (m) => num(m.joiners), numeric: true },
           { head: "Leavers", cell: (m) => num(m.leavers), numeric: true },
+          { head: "Resigned", cell: (m) => num(m.voluntaryLeavers), numeric: true },
+          { head: "Other exits", cell: (m) => num(m.involuntaryLeavers), numeric: true },
+          {
+            head: "Attrition",
+            cell: (m) => (m.attritionPercent == null ? "—" : `${m.attritionPercent}%`),
+            numeric: true,
+          },
         ]}
       />
     </ReportCard>
@@ -576,13 +591,13 @@ export function LeaveResult({ r, exportButton }: Shown<LeaveReport>) {
   return (
     <ReportCard
       title="Leave by type"
-      note="Requests that start in the period. Waiting requests are counted but their days are not."
+      note="Leave with a day in the period. A request that crosses the period's first or last day counts only its days inside the period. Waiting requests are counted but their days are not."
       exportButton={exportButton}
     >
       {rows.length === 0 ? (
         <div className="border-t border-ac-border">
           <EmptyState title="No leave">
-            No approved or waiting leave starts in this period.
+            No approved or waiting leave falls in this period.
           </EmptyState>
         </div>
       ) : (

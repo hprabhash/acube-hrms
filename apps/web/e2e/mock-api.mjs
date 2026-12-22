@@ -2520,7 +2520,11 @@ Object.assign(LISTS, {
     closing: 13,
     joiners: 5,
     leavers: 1,
+    // Z-40a (D-24 (2)): the split, and the 12 months to the last day.
+    voluntaryLeavers: 1,
+    involuntaryLeavers: 0,
     attritionPercent: "9.09",
+    rolling12: { from: "2025-12-13", to: "2026-12-12", opening: 9, closing: 13, leavers: 1, voluntaryLeavers: 1, involuntaryLeavers: 0, attritionPercent: "9.09" },
     months: [
       "01",
       "02",
@@ -2536,8 +2540,13 @@ Object.assign(LISTS, {
       "12",
     ].map((m, i) => ({
       month: `2026-${m}`,
+      opening: 9 + Math.floor(i / 3),
+      closing: 9 + Math.floor((i + 1) / 3),
       joiners: i % 3 === 0 ? 1 : 0,
       leavers: i === 5 ? 1 : 0,
+      voluntaryLeavers: i === 5 ? 1 : 0,
+      involuntaryLeavers: 0,
+      attritionPercent: i === 5 ? "9.52" : "0.00",
     })),
   },
   "/api/v1/reports/leave": {

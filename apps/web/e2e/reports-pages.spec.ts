@@ -23,6 +23,14 @@ test("reports", async ({ page }, info) => {
   await expect(
     main.getByRole("table", { name: "Joiners and leavers by month" }),
   ).toBeVisible();
+  // Z-40a (D-24 (2)): resignations and other exits, and the 12 months to the last day.
+  await expect(main.getByText("Resigned", { exact: true }).first()).toBeVisible();
+  await expect(main.getByText("Attrition, 12 months to 12 Dec 2026")).toBeVisible();
+  await expect(
+    main
+      .getByRole("table", { name: "Joiners and leavers by month" })
+      .getByRole("columnheader", { name: "Other exits" }),
+  ).toBeVisible();
   await expectClean(page);
   await page.screenshot({
     path: `${EVIDENCE}/${info.project.name}-movement.png`,

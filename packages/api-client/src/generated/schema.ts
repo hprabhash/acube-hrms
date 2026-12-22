@@ -8805,7 +8805,7 @@ export type paths = {
         };
         /**
          * Joiners and leavers
-         * @description Opening and closing headcount, joiners, leavers by month and attrition for a period. Needs reports.view and employees.directory.view; counts only people both grants cover.
+         * @description Opening and closing headcount, joiners, leavers (voluntary and involuntary) and attrition for a period, by month, and attrition over the 12 months ending on its last day (owner decision D-24 (2)). Needs reports.view and employees.directory.view; counts only people both grants cover.
          */
         readonly get: operations["getMovementReport"];
         readonly put?: never;
@@ -13640,12 +13640,14 @@ export type components = {
             readonly to: string;
         };
         readonly LeaveReportRow: {
-            /** @description Days of approved requests that start in the period. */
+            /** @description Approved leave days that fall inside the period: a request crossing the period's first or last day counts only its working days inside it, with its half days at its own ends (owner decision D-24 (3), Z-40a). */
             readonly approvedDays: number;
+            /** @description Approved requests with a day inside the period. */
             readonly approvedRequests: number;
             readonly leaveType: components["schemas"]["LeaveTypeRef"];
+            /** @description Pending requests with a day inside the period. */
             readonly pendingRequests: number;
-            /** @description People with an approved request. */
+            /** @description People with an approved request inside the period. */
             readonly people: number;
         };
         readonly LeaveRequest: {
@@ -14356,26 +14358,42 @@ export type components = {
             readonly max: number;
             readonly min: number;
         };
+        /** @description One calendar month of the period, cut to the period's first and last days (owner decision D-24 (2), Z-40a): its opening and closing headcount, joiners, leavers and their split, and its attrition. */
         readonly MovementMonth: {
+            /** @description The month's leavers divided by the average of its opening and closing headcount; null when both are zero. */
+            readonly attritionPercent: components["schemas"]["Percent"] | null;
+            /** @description People employed on the month's last day in the period. */
+            readonly closing: number;
+            /** @description Every other leaver (D-24 (2)). */
+            readonly involuntaryLeavers: number;
             readonly joiners: number;
             readonly leavers: number;
             readonly month: string;
+            /** @description People employed on the month's first day in the period. */
+            readonly opening: number;
+            /** @description Leavers who resigned (D-24 (2)). */
+            readonly voluntaryLeavers: number;
         };
         readonly MovementReport: {
-            /** @description Leavers divided by the average of opening and closing headcount, as a percentage (a provisional formula, IMP-070); null when both are zero. */
+            /** @description Leavers divided by the average of opening and closing headcount, as a percentage (owner decision D-24 (2)); null when both are zero. */
             readonly attritionPercent: components["schemas"]["Percent"] | null;
             /** @description People employed on the last day. */
             readonly closing: number;
             /** Format: date */
             readonly from: string;
+            /** @description Every other leaver, including those who left without an exit case (D-24 (2)). */
+            readonly involuntaryLeavers: number;
             readonly joiners: number;
             /** @description People whose last day falls in the period. */
             readonly leavers: number;
             readonly months: readonly components["schemas"]["MovementMonth"][];
             /** @description People employed on the first day. */
             readonly opening: number;
+            readonly rolling12: components["schemas"]["RollingAttrition"];
             /** Format: date */
             readonly to: string;
+            /** @description Leavers who resigned (owner decision D-24 (2)). */
+            readonly voluntaryLeavers: number;
         };
         readonly MyAccessory: {
             /** Format: uuid */
@@ -16942,6 +16960,19 @@ export type components = {
             readonly description: string | null;
             readonly name: string;
             readonly requiresTwoStep: boolean;
+        };
+        /** @description The 12 months ending on the report's last day (owner decision D-24 (2), Z-40a), whatever the period chosen. */
+        readonly RollingAttrition: {
+            readonly attritionPercent: components["schemas"]["Percent"] | null;
+            readonly closing: number;
+            /** Format: date */
+            readonly from: string;
+            readonly involuntaryLeavers: number;
+            readonly leavers: number;
+            readonly opening: number;
+            /** Format: date */
+            readonly to: string;
+            readonly voluntaryLeavers: number;
         };
         readonly Roster: {
             /** Format: date-time */
@@ -52392,12 +52423,29 @@ export interface operations {
                      *       "closing": 12,
                      *       "joiners": 3,
                      *       "leavers": 1,
+                     *       "voluntaryLeavers": 1,
+                     *       "involuntaryLeavers": 0,
                      *       "attritionPercent": "9.09",
+                     *       "rolling12": {
+                     *         "from": "2026-01-01",
+                     *         "to": "2026-12-31",
+                     *         "opening": 10,
+                     *         "closing": 12,
+                     *         "leavers": 1,
+                     *         "voluntaryLeavers": 1,
+                     *         "involuntaryLeavers": 0,
+                     *         "attritionPercent": "9.09"
+                     *       },
                      *       "months": [
                      *         {
                      *           "month": "2026-01",
+                     *           "opening": 10,
+                     *           "closing": 11,
                      *           "joiners": 1,
-                     *           "leavers": 0
+                     *           "leavers": 0,
+                     *           "voluntaryLeavers": 0,
+                     *           "involuntaryLeavers": 0,
+                     *           "attritionPercent": "0.00"
                      *         }
                      *       ]
                      *     }

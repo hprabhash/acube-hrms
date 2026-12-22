@@ -10352,13 +10352,17 @@ type LeaveReport struct {
 
 // LeaveReportRow defines model for LeaveReportRow.
 type LeaveReportRow struct {
-	// ApprovedDays Days of approved requests that start in the period.
-	ApprovedDays     float32      `json:"approvedDays"`
+	// ApprovedDays Approved leave days that fall inside the period: a request crossing the period's first or last day counts only its working days inside it, with its half days at its own ends (owner decision D-24 (3), Z-40a).
+	ApprovedDays float32 `json:"approvedDays"`
+
+	// ApprovedRequests Approved requests with a day inside the period.
 	ApprovedRequests int          `json:"approvedRequests"`
 	LeaveType        LeaveTypeRef `json:"leaveType"`
-	PendingRequests  int          `json:"pendingRequests"`
 
-	// People People with an approved request.
+	// PendingRequests Pending requests with a day inside the period.
+	PendingRequests int `json:"pendingRequests"`
+
+	// People People with an approved request inside the period.
 	People int `json:"people"`
 }
 
@@ -11327,30 +11331,53 @@ type MonthRangePut struct {
 	Min int `json:"min"`
 }
 
-// MovementMonth defines model for MovementMonth.
+// MovementMonth One calendar month of the period, cut to the period's first and last days (owner decision D-24 (2), Z-40a): its opening and closing headcount, joiners, leavers and their split, and its attrition.
 type MovementMonth struct {
-	Joiners int    `json:"joiners"`
-	Leavers int    `json:"leavers"`
-	Month   string `json:"month"`
+	// AttritionPercent The month's leavers divided by the average of its opening and closing headcount; null when both are zero.
+	AttritionPercent *Percent `json:"attritionPercent"`
+
+	// Closing People employed on the month's last day in the period.
+	Closing int `json:"closing"`
+
+	// InvoluntaryLeavers Every other leaver (D-24 (2)).
+	InvoluntaryLeavers int    `json:"involuntaryLeavers"`
+	Joiners            int    `json:"joiners"`
+	Leavers            int    `json:"leavers"`
+	Month              string `json:"month"`
+
+	// Opening People employed on the month's first day in the period.
+	Opening int `json:"opening"`
+
+	// VoluntaryLeavers Leavers who resigned (D-24 (2)).
+	VoluntaryLeavers int `json:"voluntaryLeavers"`
 }
 
 // MovementReport defines model for MovementReport.
 type MovementReport struct {
-	// AttritionPercent Leavers divided by the average of opening and closing headcount, as a percentage (a provisional formula, IMP-070); null when both are zero.
+	// AttritionPercent Leavers divided by the average of opening and closing headcount, as a percentage (owner decision D-24 (2)); null when both are zero.
 	AttritionPercent *Percent `json:"attritionPercent"`
 
 	// Closing People employed on the last day.
 	Closing int                `json:"closing"`
 	From    openapi_types.Date `json:"from"`
-	Joiners int                `json:"joiners"`
+
+	// InvoluntaryLeavers Every other leaver, including those who left without an exit case (D-24 (2)).
+	InvoluntaryLeavers int `json:"involuntaryLeavers"`
+	Joiners            int `json:"joiners"`
 
 	// Leavers People whose last day falls in the period.
 	Leavers int             `json:"leavers"`
 	Months  []MovementMonth `json:"months"`
 
 	// Opening People employed on the first day.
-	Opening int                `json:"opening"`
-	To      openapi_types.Date `json:"to"`
+	Opening int `json:"opening"`
+
+	// Rolling12 The 12 months ending on the report's last day (owner decision D-24 (2), Z-40a), whatever the period chosen.
+	Rolling12 RollingAttrition   `json:"rolling12"`
+	To        openapi_types.Date `json:"to"`
+
+	// VoluntaryLeavers Leavers who resigned (owner decision D-24 (2)).
+	VoluntaryLeavers int `json:"voluntaryLeavers"`
 }
 
 // MyAccessory defines model for MyAccessory.
@@ -14654,6 +14681,18 @@ type RoleUpdate struct {
 	Description     *string `json:"description"`
 	Name            string  `json:"name"`
 	RequiresTwoStep bool    `json:"requiresTwoStep"`
+}
+
+// RollingAttrition The 12 months ending on the report's last day (owner decision D-24 (2), Z-40a), whatever the period chosen.
+type RollingAttrition struct {
+	AttritionPercent   *Percent           `json:"attritionPercent"`
+	Closing            int                `json:"closing"`
+	From               openapi_types.Date `json:"from"`
+	InvoluntaryLeavers int                `json:"involuntaryLeavers"`
+	Leavers            int                `json:"leavers"`
+	Opening            int                `json:"opening"`
+	To                 openapi_types.Date `json:"to"`
+	VoluntaryLeavers   int                `json:"voluntaryLeavers"`
 }
 
 // Roster defines model for Roster.

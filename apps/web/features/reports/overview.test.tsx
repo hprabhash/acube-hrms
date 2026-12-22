@@ -65,7 +65,11 @@ function api(o: Opts = {}) {
           closing: 13,
           joiners: year ? 4 : 1,
           leavers: year ? 1 : 0,
+          // Z-40a (D-24 (2)): the split and the 12 months to the last day, required in the contract.
+          voluntaryLeavers: year ? 1 : 0,
+          involuntaryLeavers: 0,
           attritionPercent: year ? "8.70" : "0.00",
+          rolling12: { from: "2025-12-13", to: q.get("to"), opening: 10, closing: 13, leavers: 1, voluntaryLeavers: 1, involuntaryLeavers: 0, attritionPercent: "8.70" },
           months: [],
         },
       ];

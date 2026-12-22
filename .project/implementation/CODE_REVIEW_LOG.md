@@ -1804,3 +1804,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Changed tests.** db test 112's "nor its appraisals" now expects HR's sign-off after closing to pass and checks that a removal is still refused; the web close message test; the employee's closed-cycle wording; each with a comment.
 - **Lean rows.** The HR cycle query passes NULL for the self-review and the comments; the shared scanner gives an empty comment in that case, and rows never carry the rating. The full readers are unchanged.
 - **Accepted.** Department names come from the position covering the period's last day; a position change on that very day takes the new one (effective_from is inclusive).
+
+## Z-40a: report definitions and speed (IMP-331), self-review 2026-12-23
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Scope unchanged.** The people query now tests the reader's cover as a set once per statement (IMP-225's functions) and short-cuts the branch test for an all-branch holder only when the person has a branch; a person with no position still goes through app.bound_user_covers_branch as before. TestHeadcount, TestMovement and the branch reporter's checks are unchanged and pass.
+- **New definers.** app.report_voluntary_leavers and app.report_leave_days_inside each limit themselves to the employees the caller covers with reports.view (db test 220: a reporter for another branch gets nothing). They return ids and day counts only; exit reasons and leave details stay unreadable.
+- **Monthly rows.** One grouped query over the months and the people (LEFT JOIN, so months with nobody still appear) replaces a pair of subqueries a month.
+- **Changed tests.** TestModuleReports's expected leave days follow the new rule (they used start dates); the web test reading "25.00%" now reads the period's tile, as the 12 months' tile shows the same figure; each with a comment.
+- **Accepted.** An exit without an exit case counts as involuntary, as D-24 (2) puts it ("other exits"). The rolling 12 months use the people placed by their position on the report's last day, as every report groups them.

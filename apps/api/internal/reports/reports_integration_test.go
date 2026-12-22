@@ -188,8 +188,13 @@ func TestModuleReports(t *testing.T) {
 
 	var wantDays float64
 	var wantPending int
-	if err := owner.QueryRow(ctx, `SELECT coalesce(sum(days) FILTER (WHERE status = 'approved'), 0)::float8, count(*) FILTER (WHERE status = 'pending')
-	    FROM leave_requests WHERE tenant_id = $1 AND start_date BETWEEN $2 AND $3`, apitest.TenantA, from, to).Scan(&wantDays, &wantPending); err != nil {
+	// Z-40a (D-24 (3)) changed the rule: requests with a day in the period, counting only their days
+	// inside it (they used to be counted whole by their start date).
+	if err := owner.QueryRow(ctx, `SELECT coalesce(sum(CASE WHEN start_date >= $2::date AND end_date <= $3::date THEN days
+	        ELSE least(days, app.leave_halves(tenant_id, employee_id, greatest(start_date, $2::date), least(end_date, $3::date),
+	             CASE WHEN start_date >= $2::date THEN start_half ELSE 'full' END, CASE WHEN end_date <= $3::date THEN end_half ELSE 'full' END) / 2.0) END)
+	        FILTER (WHERE status = 'approved'), 0)::float8, count(*) FILTER (WHERE status = 'pending')
+	    FROM leave_requests WHERE tenant_id = $1 AND start_date <= $3::date AND end_date >= $2::date`, apitest.TenantA, from, to).Scan(&wantDays, &wantPending); err != nil {
 		t.Fatal(err)
 	}
 	lv := apitest.JSON[struct {

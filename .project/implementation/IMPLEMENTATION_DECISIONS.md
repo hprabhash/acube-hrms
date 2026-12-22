@@ -8209,3 +8209,44 @@ KL-166, KL-168, KL-169 closed. Migration 00201, db test 219, TestAppraisalDrafts
 - **Drafts (KL-166).** The employee saves a draft of their self-review as often as they like while it is still to be written in an open cycle (appraisal_self_review_drafts, one per appraisal). Only they read, change or clear it; HR and the appraiser never do (row security). Submitting the self-review clears it. Saving a draft is not audited: it is private and decides nothing.
 - **Sign-off after closing (KL-168).** Closing no longer freezes a rated appraisal: HR covering the employee (never the employee or the appraiser) may still sign it off, and the employee then sees the rating. Nothing else in a closed cycle changes: no self-reviews, drafts, ratings, appraiser changes, removals or additions, and the cycle is never reopened. Appraisals not rated at closing stay unrated. The close dialog says how many are rated and how many are not.
 - **The department of the period (KL-169).** Appraisal lists show the department the employee (and the appraiser) held on the last day of the cycle's period, or the current one when no position covered that day. HR's cycle page reads its rows in one query without the self-reviews and the rating comments, which the rows never show.
+
+## IMP-331: Z-40a, report definitions (owner decision D-24 (1) to (4), (9)); DECIDED
+
+KL-96 partly closed (definitions); KL-180 partly closed (headcount, movement and leave reports at the decided volume). Migration 00202, db test 220, TestReportDefinitions, TestReportPerformance (build tags integration perf), z40a-definitions.test, the reports browser checks.
+
+- **Headcount (D-24 (1)).** As built: a person counts on a day when they joined by then and had not left before it; the last day counts.
+- **Attrition (D-24 (2)).** Leavers divided by the average of opening and closing headcount, for the period, for each calendar month in it (cut to the period's ends) and for the 12 months ending on its last day, whatever period is chosen. Leavers split into voluntary, whose latest exit case (not withdrawn or cancelled) is a resignation, and involuntary, every other leaver, including someone who left without an exit case. Readers need not read exit cases: the database gives the resigned leavers they cover (app.report_voluntary_leavers).
+- **Leave (D-24 (3)).** Leave with a day in the period counts only its days inside the period: a request inside it counts whole; one crossing the period's first or last day counts its working days inside, worked out as the request's own days were (weekly offs and holidays, app.leave_halves), its half days only at its own ends, never more than the request's days (app.report_leave_days_inside). Approved and pending requests are those with a day in the period.
+- **Grouping (D-24 (4)).** As built: by position on the report's last day.
+- **Performance (D-24 (9)).** The reports test the reader's cover once per statement (the IMP-225 set functions) instead of per person. Measured on this machine at 2,000 employees with five years of leave (80,000 requests) and exits, 30 samples each, for an all-branch and a one-branch reader. Before the change, 9 of 10 were over target (p95 0.1 to 1.9 s); after it, all 10 are within (p95 47 to 173 ms). The attendance, timesheet and new reports are measured with Z-40b; five years of attendance punches were not seeded, as too heavy for this machine.
+
+Before:
+
+| Report | Request | p50 ms | p95 ms | Verdict (300 ms) |
+| --- | --- | --- | --- | --- |
+| Headcount, all branches | `/reports/headcount?on=2026-06-30` | 569 | 616 | OVER |
+| Joiners and leavers, a year, all branches | `/reports/movement?from=2026-01-01&to=2026-12-31` | 1330 | 1383 | OVER |
+| Joiners and leavers, a month, all branches | `/reports/movement?from=2026-03-01&to=2026-03-31` | 1330 | 1367 | OVER |
+| Leave, a year, all branches | `/reports/leave?from=2026-01-01&to=2026-12-31` | 1853 | 1897 | OVER |
+| Leave, a month, all branches | `/reports/leave?from=2026-03-01&to=2026-03-31` | 444 | 471 | OVER |
+| Headcount, one branch | `/reports/headcount?on=2026-06-30` | 375 | 417 | OVER |
+| Joiners and leavers, a year, one branch | `/reports/movement?from=2026-01-01&to=2026-12-31` | 892 | 944 | OVER |
+| Joiners and leavers, a month, one branch | `/reports/movement?from=2026-03-01&to=2026-03-31` | 890 | 930 | OVER |
+| Leave, a year, one branch | `/reports/leave?from=2026-01-01&to=2026-12-31` | 363 | 413 | OVER |
+| Leave, a month, one branch | `/reports/leave?from=2026-03-01&to=2026-03-31` | 104 | 109 | within |
+
+After:
+
+| Report | Request | p50 ms | p95 ms | Verdict (300 ms) |
+| --- | --- | --- | --- | --- |
+| Headcount, all branches | `/reports/headcount?on=2026-06-30` | 42 | 47 | within |
+| Joiners and leavers, a year, all branches | `/reports/movement?from=2026-01-01&to=2026-12-31` | 122 | 131 | within |
+| Joiners and leavers, a month, all branches | `/reports/movement?from=2026-03-01&to=2026-03-31` | 136 | 144 | within |
+| Leave, a year, all branches | `/reports/leave?from=2026-01-01&to=2026-12-31` | 133 | 145 | within |
+| Leave, a month, all branches | `/reports/leave?from=2026-03-01&to=2026-03-31` | 96 | 108 | within |
+| Headcount, one branch | `/reports/headcount?on=2026-06-30` | 58 | 61 | within |
+| Joiners and leavers, a year, one branch | `/reports/movement?from=2026-01-01&to=2026-12-31` | 160 | 173 | within |
+| Joiners and leavers, a month, one branch | `/reports/movement?from=2026-03-01&to=2026-03-31` | 159 | 170 | within |
+| Leave, a year, one branch | `/reports/leave?from=2026-01-01&to=2026-12-31` | 104 | 123 | within |
+| Leave, a month, one branch | `/reports/leave?from=2026-03-01&to=2026-03-31` | 99 | 102 | within |
+

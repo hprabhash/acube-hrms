@@ -105,8 +105,9 @@ movement:
     tags: [Reports]
     summary: Joiners and leavers
     description: >-
-      Opening and closing headcount, joiners, leavers by month and attrition for a period. Needs
-      reports.view and employees.directory.view; counts only people both grants cover.
+      Opening and closing headcount, joiners, leavers (voluntary and involuntary) and attrition for a
+      period, by month, and attrition over the 12 months ending on its last day (owner decision D-24
+      (2)). Needs reports.view and employees.directory.view; counts only people both grants cover.
     x-acube-authorization:
       permission: reports.view
       scopes: [branch, all]
@@ -131,8 +132,11 @@ movement:
               closing: 12
               joiners: 3
               leavers: 1
+              voluntaryLeavers: 1
+              involuntaryLeavers: 0
               attritionPercent: "9.09"
-              months: [{ month: "2026-01", joiners: 1, leavers: 0 }]
+              rolling12: { from: "2026-01-01", to: "2026-12-31", opening: 10, closing: 12, leavers: 1, voluntaryLeavers: 1, involuntaryLeavers: 0, attritionPercent: "9.09" }
+              months: [{ month: "2026-01", opening: 10, closing: 11, joiners: 1, leavers: 0, voluntaryLeavers: 0, involuntaryLeavers: 0, attritionPercent: "0.00" }]
 
 leave:
   get:

@@ -54,8 +54,12 @@ function api(exportReply: [number, unknown?] = [200, { exportId: "x1", fileId: "
           closing: 5,
           joiners: 3,
           leavers: 1,
+          // Z-40a (D-24 (2)): the split, each month's attrition and the 12 months to the last day.
+          voluntaryLeavers: 1,
+          involuntaryLeavers: 0,
           attritionPercent: "25.00",
-          months: [{ month: "2026-01", joiners: 2, leavers: 0 }],
+          rolling12: { from: "2025-12-13", to: "2026-12-12", opening: 3, closing: 5, leavers: 1, voluntaryLeavers: 1, involuntaryLeavers: 0, attritionPercent: "25.00" },
+          months: [{ month: "2026-01", opening: 3, closing: 5, joiners: 2, leavers: 0, voluntaryLeavers: 0, involuntaryLeavers: 0, attritionPercent: "0.00" }],
         },
       ];
     if (c.url === "/reports/leave")
@@ -176,7 +180,8 @@ describe("Reports", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Joiners and leavers" }),
     );
-    expect(await screen.findByText("25.00%")).toBeTruthy();
+    // Z-40a: the 12 months' attrition tile shows the same figure here, so read the period's tile.
+    expect((await screen.findByText("Attrition", { selector: "dt" })).nextElementSibling?.textContent).toBe("25.00%");
     expect(
       screen.getByRole("table", { name: "Joiners and leavers by month" })
         .textContent,
