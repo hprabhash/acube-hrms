@@ -4221,6 +4221,27 @@ func (e ReportCadence) Valid() bool {
 	}
 }
 
+// Defines values for ReportFileFormat.
+const (
+	Csv  ReportFileFormat = "csv"
+	Pdf  ReportFileFormat = "pdf"
+	Xlsx ReportFileFormat = "xlsx"
+)
+
+// Valid indicates whether the value is a known member of the ReportFileFormat enum.
+func (e ReportFileFormat) Valid() bool {
+	switch e {
+	case Csv:
+		return true
+	case Pdf:
+		return true
+	case Xlsx:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReportItemKind.
 const (
 	ReportItemKindDeduction ReportItemKind = "deduction"
@@ -14547,13 +14568,16 @@ type ReportDepartment struct {
 	Name string             `json:"name"`
 }
 
-// ReportExportRequest A report's table to export as CSV (owner decision D-08): the same report, period and filters as its GET. Headcount counts the people employed on `to`; the others need `from` (422 required) and cover at most 366 days (422 too_long).
+// ReportExportRequest A report's table to export as CSV, Excel or PDF (owner decisions D-08, D-24 (7)): the same report, period and filters as its GET. Headcount counts the people employed on `to`; the others need `from` (422 required) and cover at most 366 days (422 too_long).
 type ReportExportRequest struct {
 	// BranchId Only people in this branch, by their position on the last day.
 	BranchId *openapi_types.UUID `json:"branchId,omitempty"`
 
 	// DepartmentId Only people in this department, by their position on the last day.
 	DepartmentId *openapi_types.UUID `json:"departmentId,omitempty"`
+
+	// Format Z-40d1 (owner decision D-24 (7)): the export file's format. csv, UTF-8 with a byte order mark (D-08); xlsx, an Excel workbook of one sheet with numbers as numbers and no formulas; pdf, an A4 table with the title and period on every page (standard fonts: characters outside Western European text print as "?").
+	Format *ReportFileFormat `json:"format,omitempty"`
 
 	// From First day of the period; not for headcount.
 	From *openapi_types.Date `json:"from,omitempty"`
@@ -14564,6 +14588,9 @@ type ReportExportRequest struct {
 	// To Last day of the period, or headcount's day.
 	To openapi_types.Date `json:"to"`
 }
+
+// ReportFileFormat Z-40d1 (owner decision D-24 (7)): the export file's format. csv, UTF-8 with a byte order mark (D-08); xlsx, an Excel workbook of one sheet with numbers as numbers and no formulas; pdf, an A4 table with the title and period on every page (standard fonts: characters outside Western European text print as "?").
+type ReportFileFormat string
 
 // ReportItem defines model for ReportItem.
 type ReportItem struct {
@@ -19465,6 +19492,12 @@ type UpdateSavedReportParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// ExportSavedReportParams defines parameters for ExportSavedReport.
+type ExportSavedReportParams struct {
+	// Format The file's format (Z-40d1, D-24 (7)); CSV when left out.
+	Format *ReportFileFormat `form:"format,omitempty" json:"format,omitempty"`
+}
+
 // GetTimesheetReportParams defines parameters for GetTimesheetReport.
 type GetTimesheetReportParams struct {
 	// From First day of the period.
@@ -22289,9 +22322,9 @@ type ServerInterface interface {
 	// GetSavedReportAudience Who may receive a saved report's schedule
 	// (GET /reports/saved/{savedReportId}/audience)
 	GetSavedReportAudience(w http.ResponseWriter, r *http.Request, savedReportId openapi_types.UUID)
-	// ExportSavedReport Export a saved report as CSV
+	// ExportSavedReport Export a saved report as CSV, Excel or PDF
 	// (POST /reports/saved/{savedReportId}/export)
-	ExportSavedReport(w http.ResponseWriter, r *http.Request, savedReportId openapi_types.UUID)
+	ExportSavedReport(w http.ResponseWriter, r *http.Request, savedReportId openapi_types.UUID, params ExportSavedReportParams)
 	// RunSavedReport Run a saved report
 	// (GET /reports/saved/{savedReportId}/run)
 	RunSavedReport(w http.ResponseWriter, r *http.Request, savedReportId openapi_types.UUID)
@@ -25561,9 +25594,9 @@ func (_ Unimplemented) GetSavedReportAudience(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ExportSavedReport Export a saved report as CSV
+// ExportSavedReport Export a saved report as CSV, Excel or PDF
 // (POST /reports/saved/{savedReportId}/export)
-func (_ Unimplemented) ExportSavedReport(w http.ResponseWriter, r *http.Request, savedReportId openapi_types.UUID) {
+func (_ Unimplemented) ExportSavedReport(w http.ResponseWriter, r *http.Request, savedReportId openapi_types.UUID, params ExportSavedReportParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -42539,8 +42572,24 @@ func (siw *ServerInterfaceWrapper) ExportSavedReport(w http.ResponseWriter, r *h
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportSavedReportParams
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ExportSavedReport(w, r, savedReportId)
+		siw.Handler.ExportSavedReport(w, r, savedReportId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -153229,6 +153278,7 @@ func (response GetSavedReportAudiencedefaultApplicationProblemPlusJSONResponse) 
 
 type ExportSavedReportRequestObject struct {
 	SavedReportId openapi_types.UUID `json:"savedReportId"`
+	Params        ExportSavedReportParams
 }
 
 type ExportSavedReportResponseObject interface {
@@ -168537,7 +168587,7 @@ type StrictServerInterface interface {
 	// GetSavedReportAudience Who may receive a saved report's schedule
 	// (GET /reports/saved/{savedReportId}/audience)
 	GetSavedReportAudience(ctx context.Context, request GetSavedReportAudienceRequestObject) (GetSavedReportAudienceResponseObject, error)
-	// ExportSavedReport Export a saved report as CSV
+	// ExportSavedReport Export a saved report as CSV, Excel or PDF
 	// (POST /reports/saved/{savedReportId}/export)
 	ExportSavedReport(ctx context.Context, request ExportSavedReportRequestObject) (ExportSavedReportResponseObject, error)
 	// RunSavedReport Run a saved report
@@ -183414,10 +183464,11 @@ func (sh *strictHandler) GetSavedReportAudience(w http.ResponseWriter, r *http.R
 }
 
 // ExportSavedReport operation middleware
-func (sh *strictHandler) ExportSavedReport(w http.ResponseWriter, r *http.Request, savedReportId openapi_types.UUID) {
+func (sh *strictHandler) ExportSavedReport(w http.ResponseWriter, r *http.Request, savedReportId openapi_types.UUID, params ExportSavedReportParams) {
 	var request ExportSavedReportRequestObject
 
 	request.SavedReportId = savedReportId
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ExportSavedReport(ctx, request.(ExportSavedReportRequestObject))

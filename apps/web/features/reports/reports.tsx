@@ -18,7 +18,7 @@ import {
   cardClass,
 } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
-import { ExportFileButton } from "@/features/files/export-button";
+import { ExportFormats } from "./export-formats";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -188,12 +188,13 @@ export function Reports({
         : "Choose a day."
       : periodProblem(from, to);
   const period: Period = { from, to, ...scope };
-  // Z-09b3a (D-08): the API makes the file, a private export file of the viewer's.
+  // Z-09b3a (D-08): the API makes the file, a private export file of the viewer's; as CSV, Excel or
+  // PDF since Z-40d1 (D-24 (7)), CSV sending no format.
   const exportFor: ExportFor = canExport
     ? (request) => (
-        <ExportFileButton
+        <ExportFormats
           api={api}
-          start={() => exportReport(api, request)}
+          start={(format) => exportReport(api, format === "csv" ? request : { ...request, format })}
           openUrl={openUrl}
           forbidden="You need the report export permission to export. Ask an administrator."
         />

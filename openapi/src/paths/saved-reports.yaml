@@ -286,9 +286,16 @@ saved-report-export:
   post:
     operationId: exportSavedReport
     tags: [Reports]
-    summary: Export a saved report as CSV
+    summary: Export a saved report as CSV, Excel or PDF
+    parameters:
+      - name: format
+        in: query
+        required: false
+        description: The file's format (Z-40d1, D-24 (7)); CSV when left out.
+        schema:
+          $ref: "../components/reports.yaml#/ReportFileFormat"
     description: >-
-      Runs the report as runSavedReport does and makes its table a private CSV export file of the
+      Runs the report as runSavedReport does and makes its table a private export file of the
       caller's (owner decision D-08): it needs reports.export besides the report's own access; it
       waits (409 export_running) while another export of the company runs; a person starts at most
       export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is

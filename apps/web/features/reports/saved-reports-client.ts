@@ -46,9 +46,12 @@ export const runSaved = (api: ApiClient, id: string) =>
   call<SavedReportRun>(() =>
     api.GET("/reports/saved/{savedReportId}/run", { params: saved(id) }),
   );
-export const exportSaved = (api: ApiClient, id: string) =>
+/** Z-40d1 (D-24 (7)): as CSV, Excel or PDF; CSV sends no format. */
+export const exportSaved = (api: ApiClient, id: string, format: Schemas["ReportFileFormat"] = "csv") =>
   call<Schemas["SavedReportExport"]>(() =>
-    api.POST("/reports/saved/{savedReportId}/export", { params: saved(id) }),
+    api.POST("/reports/saved/{savedReportId}/export", {
+      params: format === "csv" ? saved(id) : { ...saved(id), query: { format } },
+    }),
   );
 export const savedAudience = (api: ApiClient, id: string) =>
   call<Schemas["SavedReportAudience"]>(() =>

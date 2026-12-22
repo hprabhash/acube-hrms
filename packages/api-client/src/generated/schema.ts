@@ -9004,8 +9004,8 @@ export type paths = {
         readonly get?: never;
         readonly put?: never;
         /**
-         * Export a saved report as CSV
-         * @description Runs the report as runSavedReport does and makes its table a private CSV export file of the caller's (owner decision D-08): it needs reports.export besides the report's own access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is refused (422, field error too_many_rows) and leaves no file. Download it through getFileDownloadLink; it is deleted after 24 hours. Every export is audited with the report, period and row count, never the figures.
+         * Export a saved report as CSV, Excel or PDF
+         * @description Runs the report as runSavedReport does and makes its table a private export file of the caller's (owner decision D-08): it needs reports.export besides the report's own access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is refused (422, field error too_many_rows) and leaves no file. Download it through getFileDownloadLink; it is deleted after 24 hours. Every export is audited with the report, period and row count, never the figures.
          */
         readonly post: operations["exportSavedReport"];
         readonly delete?: never;
@@ -16894,7 +16894,7 @@ export type components = {
             readonly id: string;
             readonly name: string;
         };
-        /** @description A report's table to export as CSV (owner decision D-08): the same report, period and filters as its GET. Headcount counts the people employed on `to`; the others need `from` (422 required) and cover at most 366 days (422 too_long). */
+        /** @description A report's table to export as CSV, Excel or PDF (owner decisions D-08, D-24 (7)): the same report, period and filters as its GET. Headcount counts the people employed on `to`; the others need `from` (422 required) and cover at most 366 days (422 too_long). */
         readonly ReportExportRequest: {
             /**
              * Format: uuid
@@ -16906,6 +16906,7 @@ export type components = {
              * @description Only people in this department, by their position on the last day.
              */
             readonly departmentId?: string;
+            readonly format?: components["schemas"]["ReportFileFormat"];
             /**
              * Format: date
              * @description First day of the period; not for headcount.
@@ -16918,6 +16919,12 @@ export type components = {
              */
             readonly to: string;
         };
+        /**
+         * @description Z-40d1 (owner decision D-24 (7)): the export file's format. csv, UTF-8 with a byte order mark (D-08); xlsx, an Excel workbook of one sheet with numbers as numbers and no formulas; pdf, an A4 table with the title and period on every page (standard fonts: characters outside Western European text print as "?").
+         * @default csv
+         * @enum {string}
+         */
+        readonly ReportFileFormat: "csv" | "xlsx" | "pdf";
         readonly ReportItem: {
             readonly code: string;
             /** @enum {string} */
@@ -53550,7 +53557,10 @@ export interface operations {
     };
     readonly exportSavedReport: {
         readonly parameters: {
-            readonly query?: never;
+            readonly query?: {
+                /** @description The file's format (Z-40d1, D-24 (7)); CSV when left out. */
+                readonly format?: components["schemas"]["ReportFileFormat"];
+            };
             readonly header?: never;
             readonly path: {
                 readonly savedReportId: string;

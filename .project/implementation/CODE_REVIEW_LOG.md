@@ -1847,3 +1847,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Definers.** They mirror the company report's rules (employment days, the joiner rule, billable by the assignment on the work date, leave split at the period's ends) and the project dashboard's exposure (a person's whole week of hours). They read only the caller's tenant, are granted to acube_app only (the catalogue pins moved from 708 to 711), and the Down drops them (checked).
 - **Shared formula.** availableHours is now one function for the company and project reports.
 - **Accepted.** All-branch holders see only the projects naming them as manager here; they have the company report. A person on a managed project shows their hours on other projects too (totals only, as on the project dashboard).
+
+## Z-40d1: reports exported as CSV, Excel or PDF (IMP-336), self-review 2026-12-23
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Test order.** db test 225 and the web test were run red first. The xlsxfile and report PDF unit tests were written before their code but first run only after it, as the cp17 Go suite was running; the PDF test then failed on its own expectation (the title is also in the document information) and now counts drawn text only. The integration test was written after the handlers. Ignoring the format (always CSV) failed it.
+- **Migration slip, caught.** 00207's first draft copied 00187's Down sections, so goose refused it and a following `down` rolled back 00206 by mistake; 00206 was reapplied at once, 00207 rebuilt from the function's exact lines, and its Down checked (225 fails after it, passes again after up).
+- **Safety.** Excel cells are inline text or plain numbers, never formulas; control characters XML cannot hold are dropped; long decimals (over 15 digits) stay text. The same permission, limits, expiry and audit apply to every format; the audit names the format, never the figures. An unknown format is 422 (not_allowed), as other enums.
+- **Not browser-checked.** The mock personas hold no reports.export and the mock has no export route, so the File type control is covered by vitest with axe, not Playwright.
+- **Accepted.** PDF prints "?" for characters outside WinAnsi (no font embedded); the time made is shown in UTC.

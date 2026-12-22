@@ -780,7 +780,7 @@ ReportExportRequest:
   additionalProperties: false
   required: [report, to]
   description: >-
-    A report's table to export as CSV (owner decision D-08): the same report, period and filters
+    A report's table to export as CSV, Excel or PDF (owner decisions D-08, D-24 (7)): the same report, period and filters
     as its GET. Headcount counts the people employed on `to`; the others need `from` (422 required)
     and cover at most 366 days (422 too_long).
   properties:
@@ -802,3 +802,14 @@ ReportExportRequest:
       type: string
       format: uuid
       description: Only people in this department, by their position on the last day.
+    format:
+      $ref: "#/ReportFileFormat"
+ReportFileFormat:
+  type: string
+  enum: [csv, xlsx, pdf]
+  default: csv
+  description: >-
+    Z-40d1 (owner decision D-24 (7)): the export file's format. csv, UTF-8 with a byte order mark (D-08);
+    xlsx, an Excel workbook of one sheet with numbers as numbers and no formulas; pdf, an A4 table
+    with the title and period on every page (standard fonts: characters outside Western European
+    text print as "?").

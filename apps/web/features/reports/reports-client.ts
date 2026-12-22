@@ -121,6 +121,9 @@ export function num(n: number): string {
   return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(n);
 }
 
+/** Z-40d1 (D-24 (7)): an export file's format; CSV when left out. */
+export type ReportFileFormat = Schemas["ReportFileFormat"];
+
 /** Z-09b3a (D-08): the API makes a report's table a private export file of the viewer's. */
 export const exportReport = (api: ApiClient, body: Schemas["ReportExportRequest"]) =>
   call<Schemas["SavedReportExport"]>(() => api.POST("/reports/exports", { body }));

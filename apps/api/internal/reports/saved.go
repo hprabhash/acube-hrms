@@ -839,9 +839,11 @@ func (h *Handlers) ExportSavedReport(ctx context.Context, req api.ExportSavedRep
 			return err
 		}
 		header, rows := Table(r)
-		name := exportName(r)
-		outcome, m, err := exports.Record(ctx, tx, h.Store, b.TenantID, "saved_report", name, "text/csv", CSV(header, rows), len(rows),
-			map[string]any{"saved_report_id": req.SavedReportId.String(), "from": r.From.Format("2006-01-02"), "to": r.To.Format("2006-01-02")})
+		// Z-40d1 (D-24 (7)): CSV, Excel or PDF; the PDF is headed by the saved report's name.
+		format := formatOf(req.Params.Format)
+		name, contentType, content := fileOf(format, exportName(r), r.SavedReport.Name+": "+reportTitles[r.SavedReport.ReportKey], periodText(r), header, rows, time.Now().UTC())
+		outcome, m, err := exports.Record(ctx, tx, h.Store, b.TenantID, "saved_report", name, contentType, content, len(rows),
+			map[string]any{"saved_report_id": req.SavedReportId.String(), "from": r.From.Format("2006-01-02"), "to": r.To.Format("2006-01-02"), "format": format})
 		if errors.Is(err, storage.ErrUnavailable) {
 			return module.Refuse(httpx.Unavailable())
 		}
@@ -854,7 +856,7 @@ func (h *Handlers) ExportSavedReport(ctx context.Context, req api.ExportSavedRep
 		out = api.SavedReportExport{ExportId: uuid.MustParse(m.ExportID), FileId: uuid.MustParse(m.FileID), FileName: name, Rows: len(rows), ExpiresAt: m.ExpiresAt}
 		// Who exported what and when, never the figures.
 		return savedAudit(ctx, tx, b, "report.saved_exported", req.SavedReportId, map[string]string{"reportKey": string(r.SavedReport.ReportKey),
-			"from": r.From.Format("2006-01-02"), "to": r.To.Format("2006-01-02"), "rows": strconv.Itoa(len(rows)), "exportId": m.ExportID})
+			"from": r.From.Format("2006-01-02"), "to": r.To.Format("2006-01-02"), "rows": strconv.Itoa(len(rows)), "exportId": m.ExportID, "format": format})
 	}))
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err
@@ -913,9 +915,11 @@ func (h *Handlers) ExportReport(ctx context.Context, req api.ExportReportRequest
 			}
 			header, rows = incomeTable(x)
 		}
-		name := exportName(r)
-		params := map[string]any{"report": string(body.Report), "from": r.From.Format("2006-01-02"), "to": r.To.Format("2006-01-02")}
-		outcome, m, err := exports.Record(ctx, tx, h.Store, b.TenantID, "report", name, "text/csv", CSV(header, rows), len(rows), params)
+		// Z-40d1 (D-24 (7)): CSV, Excel or PDF.
+		format := formatOf(body.Format)
+		name, contentType, content := fileOf(format, exportName(r), reportTitles[body.Report], periodText(r), header, rows, time.Now().UTC())
+		params := map[string]any{"report": string(body.Report), "from": r.From.Format("2006-01-02"), "to": r.To.Format("2006-01-02"), "format": format}
+		outcome, m, err := exports.Record(ctx, tx, h.Store, b.TenantID, "report", name, contentType, content, len(rows), params)
 		if errors.Is(err, storage.ErrUnavailable) {
 			return module.Refuse(httpx.Unavailable())
 		}
@@ -928,7 +932,7 @@ func (h *Handlers) ExportReport(ctx context.Context, req api.ExportReportRequest
 		out = api.SavedReportExport{ExportId: uuid.MustParse(m.ExportID), FileId: uuid.MustParse(m.FileID), FileName: name, Rows: len(rows), ExpiresAt: m.ExpiresAt}
 		// Who exported what and when, never the figures.
 		return db.RecordAuditDetails(ctx, tx, b, "report.exported", "export", m.ExportID, httpx.RequestIDFrom(ctx), map[string]string{
-			"reportKey": string(body.Report), "from": r.From.Format("2006-01-02"), "to": r.To.Format("2006-01-02"), "rows": strconv.Itoa(len(rows)), "exportId": m.ExportID})
+			"reportKey": string(body.Report), "from": r.From.Format("2006-01-02"), "to": r.To.Format("2006-01-02"), "rows": strconv.Itoa(len(rows)), "exportId": m.ExportID, "format": format})
 	}))
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err

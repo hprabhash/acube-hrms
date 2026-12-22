@@ -15278,8 +15278,15 @@ paths:
       operationId: exportSavedReport
       tags:
         - Reports
-      summary: Export a saved report as CSV
-      description: "Runs the report as runSavedReport does and makes its table a private CSV export file of the caller's (owner decision D-08): it needs reports.export besides the report's own access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is refused (422, field error too_many_rows) and leaves no file. Download it through getFileDownloadLink; it is deleted after 24 hours. Every export is audited with the report, period and row count, never the figures."
+      summary: Export a saved report as CSV, Excel or PDF
+      parameters:
+        - name: format
+          in: query
+          required: false
+          description: The file's format (Z-40d1, D-24 (7)); CSV when left out.
+          schema:
+            $ref: "#/components/schemas/ReportFileFormat"
+      description: "Runs the report as runSavedReport does and makes its table a private export file of the caller's (owner decision D-08): it needs reports.export besides the report's own access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is refused (422, field error too_many_rows) and leaves no file. Download it through getFileDownloadLink; it is deleted after 24 hours. Every export is audited with the report, period and row count, never the figures."
       security:
         - session: []
           csrfToken: []
@@ -50701,13 +50708,21 @@ components:
         - claims_advances
         - access_review
       description: "The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours, billable expenses (Z-26e), project income (Z-36), timesheet utilisation, assets or help desk (Z-40b1), claims and advances or the access review (Z-40b2; the access review is as of now, whatever the period). Project income is exported only (exportReport); it is never a saved report (422 not_saveable), as its run would carry rate data. Each also needs its module's read codes when it is run (RPT-001)."
+    ReportFileFormat:
+      type: string
+      enum:
+        - csv
+        - xlsx
+        - pdf
+      default: csv
+      description: 'Z-40d1 (owner decision D-24 (7)): the export file''s format. csv, UTF-8 with a byte order mark (D-08); xlsx, an Excel workbook of one sheet with numbers as numbers and no formulas; pdf, an A4 table with the title and period on every page (standard fonts: characters outside Western European text print as "?").'
     ReportExportRequest:
       type: object
       additionalProperties: false
       required:
         - report
         - to
-      description: "A report's table to export as CSV (owner decision D-08): the same report, period and filters as its GET. Headcount counts the people employed on `to`; the others need `from` (422 required) and cover at most 366 days (422 too_long)."
+      description: "A report's table to export as CSV, Excel or PDF (owner decisions D-08, D-24 (7)): the same report, period and filters as its GET. Headcount counts the people employed on `to`; the others need `from` (422 required) and cover at most 366 days (422 too_long)."
       properties:
         report:
           $ref: "#/components/schemas/SavedReportKey"
@@ -50727,6 +50742,8 @@ components:
           type: string
           format: uuid
           description: Only people in this department, by their position on the last day.
+        format:
+          $ref: "#/components/schemas/ReportFileFormat"
     SavedReportPeriod:
       type: string
       enum:

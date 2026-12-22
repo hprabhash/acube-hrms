@@ -20,7 +20,7 @@ import {
   dangerClass,
 } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
-import { ExportFileButton } from "@/features/files/export-button";
+import { ExportFormats } from "./export-formats";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -351,9 +351,9 @@ function ScheduleSummary({
 /** The saved report's export (D-08), made by the API (features/files/export-button.tsx). */
 function ExportSavedButton({ api, id, openUrl }: { api: ApiClient; id: string; openUrl: (url: string) => void }) {
   return (
-    <ExportFileButton
+    <ExportFormats
       api={api}
-      start={() => exportSaved(api, id)}
+      start={(format) => exportSaved(api, id, format)}
       openUrl={openUrl}
       forbidden="You need the report export permission to export. Ask an administrator."
     />

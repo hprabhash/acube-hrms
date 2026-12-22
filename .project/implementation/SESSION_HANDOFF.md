@@ -233,3 +233,4 @@ Every provisional default is a row in `.project/BUSINESS_RULE_DECISIONS.md` mark
 - 2026-12-23: Z-40b2 (claims and advances, access review; 00204, db test 222, IMP-333) committed; every report of D-24 (5) is built. Next: Z-40c (team and project scopes, D-24 (6)).
 - 2026-12-23: Z-40c1 (managers' team reports of leave, attendance and timesheet hours; 00205, db test 223, IMP-334) committed. Next: Z-40c2 (project managers' utilisation and hours, D-24 (6)).
 - 2026-12-23: Z-40c2 (project managers' utilisation; 00206, db test 224, IMP-335) committed. Next: Z-40d (Excel and PDF exports, drill-down; D-24 (7), (8)).
+- 2026-12-23: cp17 Go: the whole integration suite passed (70 packages, exit 0) after Z-40b2 to Z-40c2. Z-40d1 (CSV, Excel and PDF exports; 00207, db test 225, IMP-336) committed. Next: cp17 vitest and Playwright, then Z-40d2 (drill-down, D-24 (8)).
