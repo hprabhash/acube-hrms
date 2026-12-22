@@ -73,6 +73,8 @@ var moduleCodes = map[api.SavedReportKey][]string{
 	api.SavedReportKeyTimesheets: {"timesheets.view", "projects.master.view"},
 	// Z-26e (D-18 (6)): claims billable to a client project; the billing code, all branches.
 	api.SavedReportKeyBillableExpenses: {"projects.master.view", "projects.billing.view"},
+	// Z-36 (D-26 (8)): project income; the billing code, all branches.
+	api.SavedReportKeyProjectIncome: {"projects.master.view", "projects.billing.view"},
 }
 
 // period checks from and to: to on or after from, at most MaxDays days counting both ends.
@@ -398,6 +400,43 @@ func billableExpensesOf(ctx context.Context, tx db.Tx, from, to openapi_types.Da
 		out.Rows = append(out.Rows, r)
 	}
 	return out, rows.Err()
+}
+
+// projectIncomeOf is the income from timesheet hours by month, client, project and currency over a
+// checked period (Z-36; owner decision D-26 (5) to (7)), for the people the caller's reports.view
+// covers, with the billable claims beside it. app.project_income gives the hours to all-branch
+// billing viewers only.
+func projectIncomeOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope) (api.ProjectIncomeReport, error) {
+	out := api.ProjectIncomeReport{From: from, To: to, Rows: []api.ProjectIncomeRow{}, Expenses: []api.BillableExpenseReportRow{}}
+	args := []any{to.Time, from.Time}
+	rows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`
+	  SELECT to_char(x.month, 'YYYY-MM'), c.id, c.code, c.name, pr.id, pr.code, pr.name, x.currency,
+	         coalesce(sum(x.hours) FILTER (WHERE x.approved), 0)::float4, coalesce(sum(x.amount) FILTER (WHERE x.approved), 0)::numeric(16, 2)::text,
+	         coalesce(sum(x.hours) FILTER (WHERE NOT x.approved), 0)::float4, coalesce(sum(x.amount) FILTER (WHERE NOT x.approved), 0)::numeric(16, 2)::text
+	    FROM app.project_income($2, $1) x
+	    JOIN people pp ON pp.id = x.employee_id
+	    JOIN projects pr ON pr.id = x.project_id
+	    JOIN clients c ON c.id = pr.client_id
+	   GROUP BY x.month, c.id, c.code, c.name, pr.id, pr.code, pr.name, x.currency
+	   ORDER BY x.month, c.name, pr.name, x.currency`, args...)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r api.ProjectIncomeRow
+		if err := rows.Scan(&r.Month, &r.Client.Id, &r.Client.Code, &r.Client.Name, &r.Project.Id, &r.Project.Code, &r.Project.Name, &r.Currency,
+			&r.ApprovedHours, &r.ApprovedAmount, &r.PendingHours, &r.PendingAmount); err != nil {
+			return out, err
+		}
+		out.Rows = append(out.Rows, r)
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	ex, err := billableExpensesOf(ctx, tx, from, to, s)
+	out.Expenses = ex.Rows
+	return out, err
 }
 
 func (h *Handlers) GetBillableExpenseReport(ctx context.Context, req api.GetBillableExpenseReportRequestObject) (api.GetBillableExpenseReportResponseObject, error) {

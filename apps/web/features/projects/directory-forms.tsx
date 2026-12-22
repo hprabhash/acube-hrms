@@ -33,6 +33,7 @@ import {
   type Project,
   type ProjectStatus,
 } from "./projects-client";
+import { assignmentConflict, assignmentFieldText } from "./assignment-rules";
 
 export type Choice = { value: string; label: string };
 type Errors = Record<string, string>;
@@ -779,10 +780,11 @@ export function AssignForm({
     const out = refusal(
       r,
       (pointer) => (pointer === "allocationPercent" ? "allocation" : ASSIGN_TEXT[pointer] ? pointer : undefined),
-      (code) => (code === "overlapping_assignment" ? "This person already has an assignment on this project for some of these dates." : undefined),
+      assignmentConflict,
     );
     const fields: Errors = {};
-    for (const [pointer, k] of Object.entries(out.fields)) fields[k] = ASSIGN_TEXT[pointer]!;
+    // Z-36 (D-26 (2), (3)): the project's start and the person's last working day in words.
+    for (const [pointer, k] of Object.entries(out.fields)) fields[k] = (r.kind === "invalid" && assignmentFieldText(r.fields[pointer]!)) || ASSIGN_TEXT[pointer]!;
     if (Object.keys(fields).length) show(fields);
     setProblem(out.problem);
   }
@@ -891,10 +893,11 @@ export function ChangeAssignmentForm({ api, assignment, onClose, onSaved }: { ap
     const out = refusal(
       r,
       (pointer) => (pointer === "allocationPercent" ? "allocation" : ASSIGN_TEXT[pointer] ? pointer : undefined),
-      (code) => (code === "overlapping_assignment" ? "This person already has an assignment on this project for some of these dates." : undefined),
+      assignmentConflict,
     );
     const fields: Errors = {};
-    for (const [pointer, k] of Object.entries(out.fields)) fields[k] = ASSIGN_TEXT[pointer]!;
+    // Z-36 (D-26 (2), (3)): the project's start and the person's last working day in words.
+    for (const [pointer, k] of Object.entries(out.fields)) fields[k] = (r.kind === "invalid" && assignmentFieldText(r.fields[pointer]!)) || ASSIGN_TEXT[pointer]!;
     setErrors(fields);
     setProblem(out.problem);
   }

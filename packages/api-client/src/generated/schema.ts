@@ -1209,6 +1209,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/billing/income": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Income by client, project and month
+         * @description Income from timesheet hours across the company (Z-36; owner decision D-26 (5) to (9)): approved hours on a project times the hourly rate in force on each day, by month, client, project and currency; hours of weeks still waiting for approval are shown apart as pending. Totals stay in their own currency and are never converted. Hours without a rate in force earn nothing. Expense claims billable to the projects (D-18 (6)) are listed beside the income, never added to it. No invoicing. The period is at most 366 days long (422 too_long). Exported through exportReport (report project_income); never a saved report.
+         */
+        readonly get: operations["getIncome"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/branches": {
         readonly parameters: {
             readonly query?: never;
@@ -8281,6 +8301,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/projects/{projectId}/billing/income": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly projectId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A project's income by month
+         * @description The project's income from timesheet hours (Z-36; owner decision D-26 (5) to (8)), as getProjectIncomeReport gives it for this project only, for every person on the project, with the expense claims billable to it beside. The period is at most 366 days long (422 too_long).
+         */
+        readonly get: operations["getProjectIncome"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/projects/{projectId}/billing/rates": {
         readonly parameters: {
             readonly query?: never;
@@ -8460,7 +8502,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Save a report view
-         * @description A name of 1 to 100 characters, unique among the caller's saved reports whatever the case (422 /name, 409 name_taken), a report the caller may run now (403 otherwise), a period (fixed dates of at most 366 days: 422 /to), optional branch and department of the company (422 /branchId, /departmentId) and roles to share with (422 /sharedRoleIds).
+         * @description A name of 1 to 100 characters, unique among the caller's saved reports whatever the case (422 /name, 409 name_taken), a report the caller may run now (403 otherwise), a period (fixed dates of at most 366 days: 422 /to), optional branch and department of the company (422 /branchId, /departmentId) and roles to share with (422 /sharedRoleIds). Project income is never saved (422 /reportKey not_saveable, Z-36): it is read under the billing permission.
          */
         readonly post: operations["createSavedReport"];
         readonly delete?: never;
@@ -15588,6 +15630,33 @@ export type components = {
             /** Format: uuid */
             readonly projectId: string;
         };
+        /** @description Income from timesheet hours (Z-36; owner decision D-26): by month, client, project and currency, with the billable expense claims of the period beside it (not added). No invoicing. */
+        readonly ProjectIncomeReport: {
+            readonly expenses: readonly components["schemas"]["BillableExpenseReportRow"][];
+            /** Format: date */
+            readonly from: string;
+            readonly rows: readonly components["schemas"]["ProjectIncomeRow"][];
+            /** Format: date */
+            readonly to: string;
+        };
+        readonly ProjectIncomeRow: {
+            /** @description Approved hours times the rate in force each day. */
+            readonly approvedAmount: string;
+            /** Format: float */
+            readonly approvedHours: number;
+            readonly client: components["schemas"]["NamedRef"];
+            /** @description The rates' ISO 4217 currency; amounts are never converted. */
+            readonly currency: string;
+            /** @description The calendar month of the hours, YYYY-MM. */
+            readonly month: string;
+            readonly pendingAmount: string;
+            /**
+             * Format: float
+             * @description Hours of weeks submitted and still waiting for approval.
+             */
+            readonly pendingHours: number;
+            readonly project: components["schemas"]["NamedRef"];
+        };
         readonly ProjectPage: {
             readonly data: readonly components["schemas"]["Project"][];
             readonly page: components["schemas"]["PageInfo"];
@@ -16470,10 +16539,10 @@ export type components = {
             readonly to?: string | null;
         };
         /**
-         * @description The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours or billable expenses (Z-26e). Each also needs its module's read codes when it is run (RPT-001).
+         * @description The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours, billable expenses (Z-26e) or project income (Z-36). Project income is exported only (exportReport); it is never a saved report (422 not_saveable), as its run would carry rate data. Each also needs its module's read codes when it is run (RPT-001).
          * @enum {string}
          */
-        readonly SavedReportKey: "headcount" | "movement" | "leave" | "attendance" | "timesheets" | "billable_expenses";
+        readonly SavedReportKey: "headcount" | "movement" | "leave" | "attendance" | "timesheets" | "billable_expenses" | "project_income";
         /**
          * @description A rolling period resolved on the company's today when the report is run (quarters and financial years from 1 April; "this" periods end today), or fixed dates (from and to, at most 366 days). Headcount counts on the period's last day.
          * @enum {string}
@@ -22165,6 +22234,97 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["MissingRateList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getIncome: {
+        readonly parameters: {
+            readonly query: {
+                readonly from: string;
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Income. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "from": "2026-02-01",
+                     *       "to": "2026-03-31",
+                     *       "rows": [
+                     *         {
+                     *           "month": "2026-02",
+                     *           "client": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a7",
+                     *             "code": "CL1",
+                     *             "name": "Client CL1"
+                     *           },
+                     *           "project": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a8",
+                     *             "code": "P1",
+                     *             "name": "Project P1"
+                     *           },
+                     *           "currency": "INR",
+                     *           "approvedHours": 8,
+                     *           "approvedAmount": "8000.00",
+                     *           "pendingHours": 0,
+                     *           "pendingAmount": "0.00"
+                     *         },
+                     *         {
+                     *           "month": "2026-03",
+                     *           "client": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a7",
+                     *             "code": "CL1",
+                     *             "name": "Client CL1"
+                     *           },
+                     *           "project": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a8",
+                     *             "code": "P1",
+                     *             "name": "Project P1"
+                     *           },
+                     *           "currency": "INR",
+                     *           "approvedHours": 0,
+                     *           "approvedAmount": "0.00",
+                     *           "pendingHours": 6,
+                     *           "pendingAmount": "7200.00"
+                     *         }
+                     *       ],
+                     *       "expenses": [
+                     *         {
+                     *           "client": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a7",
+                     *             "code": "CL1",
+                     *             "name": "Client CL1"
+                     *           },
+                     *           "project": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a8",
+                     *             "code": "P1",
+                     *             "name": "Project P1"
+                     *           },
+                     *           "verified": "1200.00",
+                     *           "waiting": "750.00",
+                     *           "claims": 3,
+                     *           "people": 1
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ProjectIncomeReport"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
@@ -49748,6 +49908,100 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getProjectIncome: {
+        readonly parameters: {
+            readonly query: {
+                readonly from: string;
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path: {
+                readonly projectId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Income. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "from": "2026-02-01",
+                     *       "to": "2026-03-31",
+                     *       "rows": [
+                     *         {
+                     *           "month": "2026-02",
+                     *           "client": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a7",
+                     *             "code": "CL1",
+                     *             "name": "Client CL1"
+                     *           },
+                     *           "project": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a8",
+                     *             "code": "P1",
+                     *             "name": "Project P1"
+                     *           },
+                     *           "currency": "INR",
+                     *           "approvedHours": 8,
+                     *           "approvedAmount": "8000.00",
+                     *           "pendingHours": 0,
+                     *           "pendingAmount": "0.00"
+                     *         },
+                     *         {
+                     *           "month": "2026-03",
+                     *           "client": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a7",
+                     *             "code": "CL1",
+                     *             "name": "Client CL1"
+                     *           },
+                     *           "project": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a8",
+                     *             "code": "P1",
+                     *             "name": "Project P1"
+                     *           },
+                     *           "currency": "INR",
+                     *           "approvedHours": 0,
+                     *           "approvedAmount": "0.00",
+                     *           "pendingHours": 6,
+                     *           "pendingAmount": "7200.00"
+                     *         }
+                     *       ],
+                     *       "expenses": [
+                     *         {
+                     *           "client": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a7",
+                     *             "code": "CL1",
+                     *             "name": "Client CL1"
+                     *           },
+                     *           "project": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a8",
+                     *             "code": "P1",
+                     *             "name": "Project P1"
+                     *           },
+                     *           "verified": "1200.00",
+                     *           "waiting": "750.00",
+                     *           "claims": 3,
+                     *           "people": 1
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ProjectIncomeReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];

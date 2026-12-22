@@ -276,6 +276,10 @@ func (Unserved) ListAssignmentsWithoutRate(context.Context, ListAssignmentsWitho
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetIncome(context.Context, GetIncomeRequestObject) (GetIncomeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListBranches(context.Context, ListBranchesRequestObject) (ListBranchesResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1901,6 +1905,10 @@ func (Unserved) ListAssignmentRates(context.Context, ListAssignmentRatesRequestO
 }
 
 func (Unserved) SetAssignmentRate(context.Context, SetAssignmentRateRequestObject) (SetAssignmentRateResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetProjectIncome(context.Context, GetProjectIncomeRequestObject) (GetProjectIncomeResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

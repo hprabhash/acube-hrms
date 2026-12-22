@@ -421,6 +421,10 @@ func (h *Handlers) CreateSavedReport(ctx context.Context, req api.CreateSavedRep
 		if !known {
 			return module.Invalid("/reportKey", "invalid", "Choose a report.")
 		}
+		// Z-36: the income is read under the billing permission and exported, never saved.
+		if in.ReportKey == api.SavedReportKeyProjectIncome {
+			return module.Invalid("/reportKey", "not_saveable", "Project income cannot be saved. Export it from Billing, Income.")
+		}
 		// The owner must be able to run it now.
 		if err := need(ctx, tx, codes...); err != nil {
 			return err
@@ -717,6 +721,17 @@ func Table(r api.SavedReportRun) ([]string, [][]string) {
 	return []string{}, rows
 }
 
+// incomeTable is the project income export (Z-36; D-26 (5), (6), (8)): one row a month, project
+// and currency, never converted. The billable claims are a report of their own (billable_expenses).
+// The income is exported only, never saved: a saved run would carry rate data under reports.view.
+func incomeTable(r api.ProjectIncomeReport) ([]string, [][]string) {
+	rows := [][]string{}
+	for _, x := range r.Rows {
+		rows = append(rows, []string{x.Month, x.Client.Name, x.Project.Name, x.Currency, num(x.ApprovedHours), x.ApprovedAmount, num(x.PendingHours), x.PendingAmount})
+	}
+	return []string{"Month", "Client", "Project", "Currency", "Approved hours", "Income", "Waiting hours", "Waiting income"}, rows
+}
+
 // CSV writes the header and rows with CRLF line ends after a UTF-8 byte order mark (csvfile.Bytes).
 func CSV(header []string, rows [][]string) []byte { return csvfile.Bytes(header, rows) }
 
@@ -727,7 +742,7 @@ func exportName(r api.SavedReportRun) string {
 	}
 	names := map[api.SavedReportKey]string{api.SavedReportKeyMovement: "joiners-leavers", api.SavedReportKeyLeave: "leave",
 		api.SavedReportKeyAttendance: "attendance", api.SavedReportKeyTimesheets: "timesheet-hours",
-		api.SavedReportKeyBillableExpenses: "billable-expenses"}
+		api.SavedReportKeyBillableExpenses: "billable-expenses", api.SavedReportKeyProjectIncome: "project-income"}
 	return names[r.SavedReport.ReportKey] + "-" + r.From.Format("2006-01-02") + "-to-" + r.To.Format("2006-01-02") + ".csv"
 }
 
@@ -798,12 +813,21 @@ func (h *Handlers) ExportReport(ctx context.Context, req api.ExportReportRequest
 				return err
 			}
 			r.From = *body.From
-			err = runPeriod(ctx, tx, &r, sc)
+			if body.Report != api.SavedReportKeyProjectIncome {
+				err = runPeriod(ctx, tx, &r, sc)
+			}
 		}
 		if err != nil {
 			return err
 		}
 		header, rows := Table(r)
+		if body.Report == api.SavedReportKeyProjectIncome {
+			x, err := projectIncomeOf(ctx, tx, r.From, r.To, sc)
+			if err != nil {
+				return err
+			}
+			header, rows = incomeTable(x)
+		}
 		name := exportName(r)
 		params := map[string]any{"report": string(body.Report), "from": r.From.Format("2006-01-02"), "to": r.To.Format("2006-01-02")}
 		outcome, m, err := exports.Record(ctx, tx, h.Store, b.TenantID, "report", name, "text/csv", CSV(header, rows), len(rows), params)

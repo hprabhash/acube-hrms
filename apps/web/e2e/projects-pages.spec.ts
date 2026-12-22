@@ -85,6 +85,8 @@ test("a project with assignments and rates", async ({ page }, info) => {
   const main = page.getByRole("main");
   await expect(main.getByRole("table", { name: "Assignments" })).toContainText("Arjun Subramanian", { timeout: 15_000 });
   await expect(main.getByRole("table", { name: "Billing rates" })).toContainText("No rate: earns nothing");
+  // Z-36 (D-26 (8)): the project's income by month.
+  await expect(main.getByRole("table", { name: "Income by month" })).toContainText("Jun 2026");
   // Z-34a (D-23 (1)): the hours booked, with a query on a submitted entry.
   await expect(main.getByRole("table", { name: "Hours booked to this project" })).toContainText("Reconcile split-tender GST rounding");
   await expectClean(page);
@@ -103,4 +105,18 @@ test("my projects", async ({ page }, info) => {
   await expect(main.getByRole("table", { name: "All my projects" })).toContainText("Internal HR system", { timeout: 15_000 });
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-projects.png`, fullPage: true });
+});
+
+// Z-36 (D-26 (8)): the company's income by client, project and month, with export.
+test("project income", async ({ page }, info) => {
+  await signInAs(page, "e2e-admin");
+  await page.goto("/projects/income");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("table", { name: "Income by month and project" })).toContainText("Customer self-service portal", { timeout: 15_000 });
+  await expect(main.getByRole("table", { name: "Billable expense claims" })).toContainText("Northwind Retail");
+  await expect(main.getByText(/1 billable assignment has no rate today/)).toBeVisible();
+  await main.getByLabel("Show by").selectOption("client");
+  await expect(main.getByRole("table", { name: "Income by client" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${DIRECTORY}/${info.project.name}-income.png`, fullPage: true });
 });

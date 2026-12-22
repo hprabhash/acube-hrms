@@ -54,7 +54,8 @@ const RESERVED_SEGMENTS = [
   // "exits" left on 2026-12-15: exit cases, clearance and the end of sign-in are built on
   // provisional rules (IMP-124, BR-EXT-001 open). "settlements" left the same day with the
   // full-and-final settlement (IMP-125), on the same provisional rules.
-  "income",
+  // "income" left on 2026-12-22: project income is built on owner decision D-26 (Z-36), under
+  // the billing permission.
   "licenses",
   "custody",
   "maintenance",

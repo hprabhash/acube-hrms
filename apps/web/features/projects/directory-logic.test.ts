@@ -146,19 +146,27 @@ describe("validation", () => {
 
 describe("directoryCan", () => {
   const g = (code: string, scope = "all") => ({ code, scope });
+  // Z-36: the answer also says whether the income tab is offered (viewIncome).
   it("offers client changes only to all-branch holders, as the API (Codex IMP-134, High)", () => {
     expect(directoryCan([g("projects.master.manage"), g("projects.assignments.view"), g("projects.assignments.manage")])).toEqual({
       manageProjects: true,
       manageClients: true,
       viewAssignments: true,
       manageAssignments: true,
+      viewIncome: false,
     });
     expect(directoryCan([g("projects.master.manage", "branches"), g("projects.assignments.view", "branches")])).toEqual({
       manageProjects: true,
       manageClients: false,
       viewAssignments: true,
       manageAssignments: false,
+      viewIncome: false,
     });
-    expect(directoryCan([g("projects.master.view")])).toEqual({ manageProjects: false, manageClients: false, viewAssignments: false, manageAssignments: false });
+    expect(directoryCan([g("projects.master.view")])).toEqual({ manageProjects: false, manageClients: false, viewAssignments: false, manageAssignments: false, viewIncome: false });
+  });
+
+  it("offers project income to all-branch billing viewers only, as the API (Z-36; D-26 (8))", () => {
+    expect(directoryCan([g("projects.master.view"), g("projects.billing.view")]).viewIncome).toBe(true);
+    expect(directoryCan([g("projects.master.view"), g("projects.billing.view", "branches")]).viewIncome).toBe(false);
   });
 });

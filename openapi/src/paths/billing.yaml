@@ -128,6 +128,78 @@ project-billing-rates:
       "404": *r404
       "422": *r422
 
+project-billing-income:
+  parameters:
+    - name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getProjectIncome
+    tags: [Billing]
+    summary: A project's income by month
+    description: >-
+      The project's income from timesheet hours (Z-36; owner decision D-26 (5) to (8)), as
+      getProjectIncomeReport gives it for this project only, for every person on the project, with
+      the expense claims billable to it beside. The period is at most 366 days long (422 too_long).
+    x-acube-authorization: *billingView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+    responses:
+      <<: *guarded
+      "200":
+        description: Income.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/reports.yaml#/ProjectIncomeReport"
+            example:
+              from: "2026-02-01"
+              to: "2026-03-31"
+              rows:
+                - month: "2026-02"
+                  client: { id: "00000000-0000-7000-8000-0000000000a7", code: "CL1", name: "Client CL1" }
+                  project: { id: "00000000-0000-7000-8000-0000000000a8", code: "P1", name: "Project P1" }
+                  currency: INR
+                  approvedHours: 8
+                  approvedAmount: "8000.00"
+                  pendingHours: 0
+                  pendingAmount: "0.00"
+                - month: "2026-03"
+                  client: { id: "00000000-0000-7000-8000-0000000000a7", code: "CL1", name: "Client CL1" }
+                  project: { id: "00000000-0000-7000-8000-0000000000a8", code: "P1", name: "Project P1" }
+                  currency: INR
+                  approvedHours: 0
+                  approvedAmount: "0.00"
+                  pendingHours: 6
+                  pendingAmount: "7200.00"
+              expenses:
+                - client: { id: "00000000-0000-7000-8000-0000000000a7", code: "CL1", name: "Client CL1" }
+                  project: { id: "00000000-0000-7000-8000-0000000000a8", code: "P1", name: "Project P1" }
+                  verified: "1200.00"
+                  waiting: "750.00"
+                  claims: 3
+                  people: 1
+      "404": *r404
+      "422": *r422
+
 assignment-billing-rates:
   parameters: *assignmentPath
   get:
@@ -199,6 +271,76 @@ assignment-billing-rates:
               hourlyRate: { amount: "1800.00", currency: INR }
       "404": *r404
       "409": *r409
+      "422": *r422
+
+billing-income:
+  get:
+    operationId: getIncome
+    tags: [Billing]
+    summary: Income by client, project and month
+    description: >-
+      Income from timesheet hours across the company (Z-36; owner decision D-26 (5) to (9)):
+      approved hours on a project times the hourly rate in force on each day, by month, client,
+      project and currency; hours of weeks still waiting for approval are shown apart as pending.
+      Totals stay in their own currency and are never converted. Hours without a rate in force earn
+      nothing. Expense claims billable to the projects (D-18 (6)) are listed beside the income, never
+      added to it. No invoicing. The period is at most 366 days long (422 too_long). Exported through
+      exportReport (report project_income); never a saved report.
+    x-acube-authorization:
+      <<: *billingView
+      resourceCheck: Records of the caller's organization only; also needs projects.master.view. No other permission ever returns rates.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+    responses:
+      <<: *guarded
+      "200":
+        description: Income.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/reports.yaml#/ProjectIncomeReport"
+            example:
+              from: "2026-02-01"
+              to: "2026-03-31"
+              rows:
+                - month: "2026-02"
+                  client: { id: "00000000-0000-7000-8000-0000000000a7", code: "CL1", name: "Client CL1" }
+                  project: { id: "00000000-0000-7000-8000-0000000000a8", code: "P1", name: "Project P1" }
+                  currency: INR
+                  approvedHours: 8
+                  approvedAmount: "8000.00"
+                  pendingHours: 0
+                  pendingAmount: "0.00"
+                - month: "2026-03"
+                  client: { id: "00000000-0000-7000-8000-0000000000a7", code: "CL1", name: "Client CL1" }
+                  project: { id: "00000000-0000-7000-8000-0000000000a8", code: "P1", name: "Project P1" }
+                  currency: INR
+                  approvedHours: 0
+                  approvedAmount: "0.00"
+                  pendingHours: 6
+                  pendingAmount: "7200.00"
+              expenses:
+                - client: { id: "00000000-0000-7000-8000-0000000000a7", code: "CL1", name: "Client CL1" }
+                  project: { id: "00000000-0000-7000-8000-0000000000a8", code: "P1", name: "Project P1" }
+                  verified: "1200.00"
+                  waiting: "750.00"
+                  claims: 3
+                  people: 1
       "422": *r422
 
 billing-missing-rates:

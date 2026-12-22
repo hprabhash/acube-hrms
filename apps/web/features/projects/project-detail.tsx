@@ -30,6 +30,8 @@ import {
 } from "./projects-client";
 import { BillablePill, ProjectDialog, ProjectStatusPill } from "./projects";
 import { ProjectHours } from "./project-hours";
+import { ProjectIncome } from "./income";
+import { assignmentConflict, assignmentFieldText } from "./assignment-rules";
 
 export function ProjectDetail({
   api,
@@ -100,6 +102,8 @@ export function ProjectDetail({
       </section>
       <Assignments api={api} project={p} canAssign={canAssign} onChanged={() => setChanges((n) => n + 1)} />
       {canViewRates && <Rates api={api} project={p} today={today} canSetRates={canSetRates} changes={changes} />}
+      {/* Z-36 (D-26 (8)): the project's income, for billing holders. */}
+      {canViewRates && <ProjectIncome api={api} projectId={p.id} today={today} />}
       {/* Z-34a (D-23 (1)): the hours booked, for the project's manager or HR. */}
       <ProjectHours api={api} projectId={p.id} today={today} canExport={canExportHours} />
       {editing && (
@@ -282,7 +286,8 @@ function AssignmentDialog({ api, project, row, onClose, onSaved }: { api: ApiCli
     setBusy(false);
     if (r.kind === "ok") return onSaved();
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "conflict") return setProblem("This person is already assigned to the project for some of these dates.");
+    // Z-36 (D-26 (1), (3)): a closed project or a leaver is refused in words.
+    if (r.kind === "conflict") return setProblem(assignmentConflict(r.code) ?? "This person is already assigned to the project for some of these dates.");
     if (r.kind === "invalid") {
       const next: Record<string, string | undefined> = {};
       for (const [k, code] of Object.entries(r.fields)) {
@@ -292,7 +297,7 @@ function AssignmentDialog({ api, project, row, onClose, onSaved }: { api: ApiCli
             ? "Enter an allocation above 0 and up to 100."
             : k === "endDate" && code === "before_start"
               ? "The end date cannot be before the start date."
-              : fieldMessage(code, ASSIGN_LABELS[k]!);
+              : (assignmentFieldText(code) ?? fieldMessage(code, ASSIGN_LABELS[k]!));
       }
       setErrors(next);
       if (!Object.keys(next).length) setProblem(failMessage(r));

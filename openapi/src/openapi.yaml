@@ -899,10 +899,14 @@ paths:
     $ref: paths/shifts.yaml#/attendance-night-safeguards
   /projects/{projectId}/billing/rates:
     $ref: paths/billing.yaml#/project-billing-rates
+  /projects/{projectId}/billing/income:
+    $ref: paths/billing.yaml#/project-billing-income
   /projects/{projectId}/assignments/{assignmentId}/billing/rates:
     $ref: paths/billing.yaml#/assignment-billing-rates
   /billing/assignments-without-rate:
     $ref: paths/billing.yaml#/billing-missing-rates
+  /billing/income:
+    $ref: paths/billing.yaml#/billing-income
   /audit-events:
     $ref: paths/audit.yaml#/audit-events
   /audit-events/exports:
@@ -1317,11 +1321,6 @@ x-acube-reserved-modules:
       module: "Timesheet policy: the handbook's 8-hour rule with extra-hours approval (the owner's item 15 keeps the 12-hour daily limit; the deadline, reminders, daily note, reopening and Done % are built as company settings, IMP-160)",
       requirements: TIME-006 (part),
       decision: BR-TIM-001; BR-APR-001,
-    }
-  - {
-      module: Project income,
-      requirements: PRJ-008,
-      decision: BR-TIM-001 (needs approved timesheet hours),
     }
   - {
       module: "Asset recovery for loss or damage, licences, vendors, maintenance, help desk and an approval chain for requests (inventory, custody with acknowledgement and IT-staged requests are built on provisional rules, IMP-069)",

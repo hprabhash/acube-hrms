@@ -7,6 +7,7 @@ import { ClientsProjects, type DirectoryCan, type DirectoryTab } from "./directo
 import { MyProjects } from "./my-projects";
 import { PmDashboard } from "./pm-dashboard";
 import { ResourcePlanner } from "./planner";
+import { IncomeView } from "./income";
 import { ProjectDetail } from "./project-detail";
 
 function useApi(csrfToken: string) {
@@ -43,4 +44,9 @@ export function PmDashboardScreen({ csrfToken, today, week }: { csrfToken: strin
 
 export function ResourcePlannerScreen({ csrfToken, today, month, canEdit }: { csrfToken: string; today: string; month?: string; canEdit: boolean }) {
   return <ResourcePlanner api={useApi(csrfToken)} today={today} initialMonth={month} canEdit={canEdit} />;
+}
+
+// Z-36 (D-26 (8)): the company's project income.
+export function IncomeScreen({ csrfToken, today, canExport }: { csrfToken: string; today: string; canExport: boolean }) {
+  return <IncomeView api={useApi(csrfToken)} today={today} canExport={canExport} />;
 }

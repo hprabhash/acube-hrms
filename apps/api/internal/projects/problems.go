@@ -20,6 +20,8 @@ func (x problem) VisitSetAssignmentRateResponse(w http.ResponseWriter) error    
 func (x problem) VisitListAssignmentsWithoutRateResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
+func (x problem) VisitGetProjectIncomeResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitGetIncomeResponse(w http.ResponseWriter) error        { return x.Write(w) }
 
 func (p problem) VisitListAssignmentsResponse(w http.ResponseWriter) error       { return p.Write(w) }
 func (p problem) VisitGetProjectHoursResponse(w http.ResponseWriter) error       { return p.Write(w) }

@@ -50,13 +50,16 @@ import { SaveReportDialog } from "./save-report-dialog";
 
 export type ReportId =
   "headcount" | "movement" | "leave" | "attendance" | "timesheets" | "billable_expenses";
-export const TITLES: Record<ReportId, string> = {
+// Z-36: project income is exported from Clients & projects, Income, and never saved; it has a title
+// for completeness only.
+export const TITLES: Record<ReportId | "project_income", string> = {
   headcount: "Headcount",
   movement: "Joiners and leavers",
   leave: "Leave",
   attendance: "Attendance",
   timesheets: "Timesheet hours",
   billable_expenses: "Billable expenses",
+  project_income: "Project income",
 };
 
 function Bar({ value, max }: { value: number; max: number }) {

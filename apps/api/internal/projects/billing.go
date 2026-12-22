@@ -215,3 +215,105 @@ func (h *Handlers) ListAssignmentsWithoutRate(ctx context.Context, req api.ListA
 	}
 	return api.ListAssignmentsWithoutRate200JSONResponse{Body: out}, nil
 }
+
+// incomeOf is income from timesheet hours (Z-36; owner decision D-26 (5) to (8)): approved hours
+// times the rate in force each day, by month, client, project and currency, with hours still waiting
+// for approval apart, and the expense claims billable to the projects beside (D-18 (6)); one project
+// or all. No invoicing. app.project_income and app.billable_expense_claims answer all-branch billing
+// viewers only.
+func incomeOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, project *openapi_types.UUID) (api.ProjectIncomeReport, error) {
+	out := api.ProjectIncomeReport{From: from, To: to, Rows: []api.ProjectIncomeRow{}, Expenses: []api.BillableExpenseReportRow{}}
+	if to.Time.Before(from.Time) {
+		return out, module.Invalid("/to", "before_from", "The last day cannot be before the first.")
+	}
+	if to.Time.Sub(from.Time) >= 366*24*time.Hour {
+		return out, module.Invalid("/to", "too_long", "Choose a period of at most 366 days.")
+	}
+	rows, err := tx.Query(ctx, `SELECT to_char(x.month, 'YYYY-MM'), c.id, c.code, c.name, p.id, p.code, p.name, x.currency,
+		  coalesce(sum(x.hours) FILTER (WHERE x.approved), 0)::float4, coalesce(sum(x.amount) FILTER (WHERE x.approved), 0)::numeric(16, 2)::text,
+		  coalesce(sum(x.hours) FILTER (WHERE NOT x.approved), 0)::float4, coalesce(sum(x.amount) FILTER (WHERE NOT x.approved), 0)::numeric(16, 2)::text
+		FROM app.project_income($2, $3) x JOIN projects p ON p.id = x.project_id JOIN clients c ON c.tenant_id = p.tenant_id AND c.id = p.client_id
+		WHERE $1::uuid IS NULL OR x.project_id = $1
+		GROUP BY x.month, c.id, c.code, c.name, p.id, p.code, p.name, x.currency
+		ORDER BY x.month, c.name, p.name, x.currency`, project, from.Time, to.Time)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r api.ProjectIncomeRow
+		if err := rows.Scan(&r.Month, &r.Client.Id, &r.Client.Code, &r.Client.Name, &r.Project.Id, &r.Project.Code, &r.Project.Name, &r.Currency,
+			&r.ApprovedHours, &r.ApprovedAmount, &r.PendingHours, &r.PendingAmount); err != nil {
+			return out, err
+		}
+		out.Rows = append(out.Rows, r)
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	rows, err = tx.Query(ctx, `SELECT c.id, c.code, c.name, p.id, p.code, p.name,
+		  coalesce(sum(x.amount) FILTER (WHERE x.status = 'verified'), 0)::numeric(14, 2)::text,
+		  coalesce(sum(x.amount) FILTER (WHERE x.status <> 'verified'), 0)::numeric(14, 2)::text,
+		  count(*)::int, count(DISTINCT x.employee_id)::int
+		FROM app.billable_expense_claims($2, $3) x JOIN projects p ON p.id = x.project_id JOIN clients c ON c.tenant_id = p.tenant_id AND c.id = p.client_id
+		WHERE $1::uuid IS NULL OR x.project_id = $1
+		GROUP BY c.id, c.code, c.name, p.id, p.code, p.name
+		ORDER BY c.name, p.name`, project, from.Time, to.Time)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r api.BillableExpenseReportRow
+		if err := rows.Scan(&r.Client.Id, &r.Client.Code, &r.Client.Name, &r.Project.Id, &r.Project.Code, &r.Project.Name,
+			&r.Verified, &r.Waiting, &r.Claims, &r.People); err != nil {
+			return out, err
+		}
+		out.Expenses = append(out.Expenses, r)
+	}
+	return out, rows.Err()
+}
+
+// GetProjectIncome is one project's income (incomeOf).
+func (h *Handlers) GetProjectIncome(ctx context.Context, req api.GetProjectIncomeRequestObject) (api.GetProjectIncomeResponseObject, error) {
+	var out api.ProjectIncomeReport
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if err := needAll(ctx, tx, billingView); err != nil {
+			return err
+		}
+		var n int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM projects WHERE id = $1`, req.ProjectId).Scan(&n); err != nil {
+			return err
+		}
+		if n == 0 {
+			return module.NotFound()
+		}
+		var err error
+		out, err = incomeOf(ctx, tx, req.Params.From, req.Params.To, &req.ProjectId)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.GetProjectIncome200JSONResponse{Body: out}, nil
+}
+
+// GetIncome is the company's income by client, project and month (incomeOf; D-26 (8)).
+func (h *Handlers) GetIncome(ctx context.Context, req api.GetIncomeRequestObject) (api.GetIncomeResponseObject, error) {
+	var out api.ProjectIncomeReport
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if err := needAll(ctx, tx, billingView); err != nil {
+			return err
+		}
+		if err := module.Need(ctx, tx, "projects.master.view"); err != nil {
+			return err
+		}
+		var err error
+		out, err = incomeOf(ctx, tx, req.Params.From, req.Params.To, nil)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.GetIncome200JSONResponse{Body: out}, nil
+}

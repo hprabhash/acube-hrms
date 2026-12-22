@@ -173,12 +173,20 @@ type Grant = { code: string; scope: string };
  * What the directory offers, from the session's grants. Clients need projects.master.manage for
  * every branch: the API refuses a branch-limited grant (IMP-064), so the screen does not offer it.
  */
-export function directoryCan(grants: readonly Grant[]): { manageProjects: boolean; manageClients: boolean; viewAssignments: boolean; manageAssignments: boolean } {
+export function directoryCan(grants: readonly Grant[]): {
+  manageProjects: boolean;
+  manageClients: boolean;
+  viewAssignments: boolean;
+  manageAssignments: boolean;
+  viewIncome: boolean;
+} {
   const has = (code: string) => grants.some((g) => g.code === code);
   return {
     manageProjects: has("projects.master.manage"),
     manageClients: grants.some((g) => g.code === "projects.master.manage" && g.scope === "all"),
     viewAssignments: has("projects.assignments.view"),
     manageAssignments: has("projects.assignments.manage"),
+    // Z-36 (D-26 (8)): income is read with billing access for all branches, as the API.
+    viewIncome: grants.some((g) => g.code === "projects.billing.view" && g.scope === "all"),
   };
 }

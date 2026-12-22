@@ -73,7 +73,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-33 | Geofence and the biometric device base, off by default (D-22) | ATT-002, ATT-006 | done: Z-33a branch geofence (IMP-313, migration 00183, db test 202); Z-33b device base with a simulator (IMP-314, migration 00184, db test 203; real-device test KL-181) |
 | Z-34 | Timesheets: PM view and query, withdraw, settings permission, export, hour rules (D-23) | KL-94, 134 to 137, 87 | done (IMP-315 to IMP-317; migrations 00185 to 00187; KL-134, 135 resolved; KL-94 partly, billing from hours in Z-36; KL-136 waits for SMTP, KL-137 unchanged) |
 | Z-35 | Holidays: types, optional, tentative, copy, branches (D-25) | KL-71 | done (IMP-318, IMP-319; migrations 00189, 00190; KL-71 resolved) |
-| Z-36 | Projects: assignment checks, income (D-26) | KL-89, PRJ-008 | todo |
+| Z-36 | Projects: assignment checks, income (D-26) | KL-89, PRJ-008 | done (IMP-320; migration 00191; KL-89 resolved) |
 | Z-37 | Assets: the ten features (D-27); partial accessory returns | KL-95, KL-145 | todo |
 | Z-38 | Policies: due dates, audiences, effective date, email, lock (D-29) | KL-151, KL-152 | todo |
 | Z-39 | Appraisals: eligibility, joiners, manager change, nudges, closing (D-31) | KL-165, 166, 168, 169 | todo |

@@ -37,7 +37,7 @@ import { ProjectStatusPill } from "./projects";
 import { formatDate, getProjectHours, listAllAssignments, listAllClients, listAllProjects, type Assignment, type Client, type Project } from "./projects-client";
 
 export type DirectoryTab = "projects" | "clients" | "assignments";
-export type DirectoryCan = { manageProjects: boolean; manageClients: boolean; viewAssignments: boolean; manageAssignments: boolean };
+export type DirectoryCan = { manageProjects: boolean; manageClients: boolean; viewAssignments: boolean; manageAssignments: boolean; viewIncome: boolean };
 
 type Data = {
   projects: Project[];
@@ -96,6 +96,7 @@ export function ClientsProjects({ api, tab, today, can, initialQuery = "" }: { a
     { id: "projects", label: "Projects", href: "/projects?tab=projects", count: data?.projects.length },
     { id: "clients", label: "Clients", href: "/projects?tab=clients", count: data?.clients?.length },
     ...(can.viewAssignments ? [{ id: "assignments", label: "Assignments", href: "/projects?tab=assignments", count: data?.assignments?.length }] : []),
+    ...(can.viewIncome ? [{ id: "income", label: "Income", href: "/projects/income" }] : []),
   ];
   const actions: ReactNode[] = [];
   actions.push(

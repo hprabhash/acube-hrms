@@ -101,6 +101,10 @@ const DATABASE_ONLY = new Set([
   "user.trusted_devices_revoked",
   // 00170 (Z-30c, IMP-298): app.recount_leave, on a weekly-off change or a published holiday calendar.
   "leave.recounted",
+  // 00191 (Z-36, D-26 (3), (4)): triggers, when an assignment or project stops being billable and
+  // when an employee's last working day is set.
+  "project.billing_rates_closed",
+  "project.assignment_ended_on_exit",
 ]);
 
 const contractNames = new Set();

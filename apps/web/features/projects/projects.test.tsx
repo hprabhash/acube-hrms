@@ -45,6 +45,8 @@ function detailApi(over: (c: Call) => [number, unknown?] | undefined = () => und
     if (c.url === "/projects/p1") return [200, project, { etag: '"2"' }];
     if (c.url === "/projects/p1/assignments" && c.method === "GET") return [200, page([assignment("a1")])];
     if (c.url === "/projects/p1/billing/rates") return [200, { onDate: "2026-12-11", data: [{ assignmentId: "a1", employee: assignment("a1").employee, hourlyRate: null }] }];
+    // Z-36: billing holders also see the project's income.
+    if (c.url === "/projects/p1/billing/income") return [200, { from: "2026-04-01", to: "2027-03-31", rows: [], expenses: [] }];
     if (c.url === "/employees") return [200, people];
     return [500];
   });
@@ -85,6 +87,34 @@ describe("ProjectDetail", () => {
     await user.click(within(dialog).getByRole("button", { name: "Assign" }));
     await screen.findByRole("table", { name: "Assignments" });
     expect(sent!.body).toEqual({ employeeId: "e2", startDate: "2026-12-01", allocationPercent: "50", billable: false });
+  });
+
+  // Z-36 (D-26 (1) to (3)): the API's assignment refusals in words.
+  it("says why an assignment is refused", async () => {
+    let n = 0;
+    const { api } = detailApi((c) => {
+      if (c.url === "/projects/p1/assignments" && c.method === "POST")
+        return ++n === 1 ? [409, { code: "employee_left" }] : [422, { code: "validation_failed", errors: [{ pointer: "/endDate", code: "after_last_day", message: "x" }] }];
+    });
+    const user = userEvent.setup();
+    render(<ProjectDetail api={api} projectId="p1" today="2026-12-11" canManage canAssign canViewRates={false} canSetRates={false} />);
+    await user.click(await screen.findByRole("button", { name: "Assign someone" }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByRole("option", { name: "Divya Natarajan · ATS-000102" });
+    await user.selectOptions(within(dialog).getByLabelText("Person"), "e2");
+    await user.type(within(dialog).getByLabelText("Start date"), "2026-12-01");
+    await user.type(within(dialog).getByLabelText("Allocation (%)"), "50");
+    await user.selectOptions(within(dialog).getByLabelText("Billing"), "false");
+    await user.click(within(dialog).getByRole("button", { name: "Assign" }));
+    expect(await within(dialog).findByText("This person has left the company.")).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Assign" }));
+    expect(await within(dialog).findByText("Use a date on or before this person's last working day.")).toBeTruthy();
+  });
+
+  it("shows the project's income to billing holders", async () => {
+    const { api } = detailApi();
+    render(<ProjectDetail api={api} projectId="p1" today="2026-12-11" canManage canAssign canViewRates canSetRates={false} />);
+    expect(await screen.findByText("No income in 2026–27")).toBeTruthy();
   });
 
   it("shows rates to billing holders and flags work without a rate", async () => {

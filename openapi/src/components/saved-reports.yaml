@@ -4,10 +4,11 @@
 # company, by email with a link and never the figures, once the company sends email (IMP-172).
 SavedReportKey:
   type: string
-  enum: [headcount, movement, leave, attendance, timesheets, billable_expenses]
+  enum: [headcount, movement, leave, attendance, timesheets, billable_expenses, project_income]
   description: >-
-    The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours
-    or billable expenses (Z-26e).
+    The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours,
+    billable expenses (Z-26e) or project income (Z-36). Project income is exported only (exportReport);
+    it is never a saved report (422 not_saveable), as its run would carry rate data.
     Each also needs its module's read codes when it is run (RPT-001).
 SavedReportPeriod:
   type: string

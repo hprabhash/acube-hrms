@@ -39,7 +39,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'exit.former_access_ended,exit.former_access_granted,'
   -- 00170 (Z-30c, IMP-298): leave.recounted, written by app.recount_leave.
   -- 00189 (Z-35a, D-25 (3)): holiday.confirmed and holiday.moved, written by app.settle_tentative_holiday.
-  'first_admin.invitation_reissued,holiday.confirmed,holiday.moved,leave.recounted,notification.template_tested,policy_setting.locked,policy_setting.unlocked,report.schedule_sent,retention.purged,retention_terms.confirmed,retention_terms.updated,role.created,role.retired,role.updated,role_change.applied,role_change.cancelled,role_change.invalidated,role_change.rejected,role_change.requested,'
+  -- 00191 (Z-36, D-26 (3), (4)): project.assignment_ended_on_exit and project.billing_rates_closed, written by the triggers.
+  'first_admin.invitation_reissued,holiday.confirmed,holiday.moved,leave.recounted,notification.template_tested,policy_setting.locked,policy_setting.unlocked,project.assignment_ended_on_exit,project.billing_rates_closed,report.schedule_sent,retention.purged,retention_terms.confirmed,retention_terms.updated,role.created,role.retired,role.updated,role_change.applied,role_change.cancelled,role_change.invalidated,role_change.rejected,role_change.requested,'
   'role_grant.approved,role_grant.cancelled,role_grant.invalidated,role_grant.rejected,role_grant.requested,'
   'second_admin.cancelled,second_admin.completed,second_admin.expired,second_admin.fulfilled,second_admin.requested,second_admin.voided,'
   -- 00122 (Z-20, D-10): statutory_format.confirmed, statutory_rule.confirmed and statutory_rule.versioned.

@@ -1702,3 +1702,17 @@ Codex unavailable until 2027-01-11; self-review of the diff.
   
   The new UI and dashboard tests were run red first.
 - **Rule changes with updated tests.** Two holiday UI tests compared the exact body.
+
+## Z-36: project rules and income (IMP-320), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Leaks.** Income is rate data times hours. Every path to it is behind all-branch projects.billing.view:
+  - the definer function checks the bound user's scope (db test 209: branch billing viewer, employee, other company, owner and platform role all read nothing);
+  - the two GETs use needAll;
+  - the export needs reports.export and the report's codes, including billing.
+  
+  The saved report path was removed because its run is under reports.view. The contract checker caught this before review.
+- **Triggers.** Both triggers are definers with a pinned search_path and schema-qualified names. They lock the assignments they change and audit each change. The exit trigger deletes only assignments that start after the last working day: hours cannot exist on them, because timesheet entries must fall within an assignment.
+- **Money.** Amounts are summed in SQL as numeric and rounded to 2 places only at the output. The browser sums in hundredths, so float drift cannot reach a total.
+- **Probes.** TestAssignmentRules failed when the update rule or the leaver rule was skipped. Db test 209 was red before 00191. The UI tests were red first, including the missing-rate warning.
+- **Rule changes with updated tests.** The directoryCan expectations.

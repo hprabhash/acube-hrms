@@ -8079,3 +8079,29 @@ This is owner decision D-25 (2), and it completes KL-71. Migration 00190, db tes
   - It is approved, refused and cancelled before the date like any leave, so a chosen day is a holiday for that person only. A choice cannot be credited as an adjustment.
 - **What employees see.** My holidays lists the optional days with a Choose button (while the limit allows and the day is ahead), the state of each choice, and "You have chosen N of M". Next holiday, the calendar file and the dashboard count an optional day only once it is chosen and approved.
 - **Rule change in tests.** Two holiday UI tests compared the exact body; a body now also carries the optional mark. Updated with comments.
+
+## IMP-320: Z-36, project assignment rules and income; DECIDED
+
+This is owner decision D-26, and it resolves KL-89 and PRJ-008. Migration 00191, db test 209, TestAssignmentRules, TestProjectIncome, TestProjectIncomeReport.
+
+- **Assignment rules (D-26 (1) to (3)).** The API refuses a new assignment:
+  - on a closed project (409 project_closed);
+  - starting before the start of a project that has not started yet (422 /startDate before_project_start);
+  - for a person who has left (409 employee_left);
+  - starting after, or running past, the person's last working day (422 after_last_day).
+  
+  An update that sets the end date is checked against the last working day.
+- **The exit trigger.** When an employee's last working day (employees.exit_date, set from the exit case's final last working day) is set or moves earlier, a database trigger ends their assignments on it, removes those starting after it, and audits each as project.assignment_ended_on_exit. A withdrawn exit reopens nothing.
+- **Stopping billing (D-26 (4)).** When an assignment or its project stops being billable, a trigger ends the rate in force on the company's today and removes later rates, audited as project.billing_rates_closed. Earlier rates stay, so earlier hours keep their income and later hours earn none. Applying it to a project that stops being billable follows from "rates only on billable assignments of billable projects" (BR-PRJ-001). Once, at migration time, rates still in force on non-billable work end the same way.
+- **Income (D-26 (5) to (7)).** app.project_income computes it for all-branch projects.billing.view holders: approved timesheet hours times the hourly rate in force each day.
+  - Submitted weeks are shown apart as pending; drafts and rejected weeks earn nothing; hours without a rate earn nothing.
+  - Figures are kept by month and currency and never converted.
+  - Billable expense claims (D-18 (6)) are listed beside the income, never added to it.
+- **Where it appears (D-26 (8)).**
+  - On each project's page (getProjectIncome).
+  - Company-wide at Clients & projects, Income (getIncome; also needs projects.master.view), shown by month and project, client, project or month, with totals per currency.
+  - The company-wide view warns how many billable assignments have no rate today, so hours are never silently counted as zero (PRJ-008 acceptance).
+  - It exports through exportReport (report project_income, reports.export, audited as report.exported).
+  - No invoices (D-26 (9)).
+- **Not a saved report.** Project income is never saved (422 not_saveable; the database refuses the kind too). Its run would carry rate data under reports.view, which the contract's billing rule forbids: rate data is read under the billing permission only. "income" left the contract's reserved segments and modules.
+- **Rule change in tests.** directoryCan now also answers viewIncome, so its exact-object expectations gained viewIncome: false (comments added).

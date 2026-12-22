@@ -623,6 +623,20 @@ const PROJECT = {
   approvedHours: "2112.50",
   version: '"7"',
 };
+// Z-36: an income report with a long client and project name, two currencies and a claim.
+const INCOME = (months) => {
+  const client = { id: id(971), code: "NORTHWIND", name: "Northwind Retail and Wholesale Distribution Private Limited" };
+  const project = { id: id(951), code: "NW-PORTAL", name: "Customer self-service portal rebuild and data migration programme" };
+  return {
+    from: "2026-04-01",
+    to: "2027-03-31",
+    rows: months.flatMap((month, i) => [
+      { month, client, project, currency: "INR", approvedHours: 120 + i, approvedAmount: "288000.00", pendingHours: i === 1 ? 40 : 0, pendingAmount: i === 1 ? "96000.00" : "0.00" },
+      ...(i === 1 ? [{ month, client, project: { ...project, id: id(952), code: "NW-US", name: "Northwind US storefront" }, currency: "USD", approvedHours: 12.5, approvedAmount: "625.00", pendingHours: 0, pendingAmount: "0.00" }] : []),
+    ]),
+    expenses: [{ client, project, verified: "18250.00", waiting: "4200.50", claims: 7, people: 3 }],
+  };
+};
 const ASSIGNMENT = {
   id: id(961),
   project: { id: id(951), code: "NW-PORTAL-REBUILD", name: PROJECT.name, client: PROJECT.client },
@@ -1954,6 +1968,10 @@ Object.assign(LISTS, {
       },
     ],
   },
+  // Z-36 (D-26): income from approved hours, pending apart, per currency, claims beside.
+  [`/api/v1/projects/${id(951)}/billing/income`]: INCOME([`2026-05`, `2026-06`]),
+  "/api/v1/billing/income": INCOME([`2026-05`, `2026-06`, `2026-07`]),
+  "/api/v1/billing/assignments-without-rate": { onDate: "2026-12-11", data: [{ assignmentId: id(963), projectId: id(951), employeeId: id(804) }] },
   // Notifications (IMP-136): every category, many unread, the longest titles and bodies, a link
   // that would leave the site, and Today, Yesterday and Earlier in the company's time zone.
   "/api/v1/me/notifications/unread-count": { unread: 128 },

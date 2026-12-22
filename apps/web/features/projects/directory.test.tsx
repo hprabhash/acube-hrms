@@ -57,7 +57,7 @@ const asg = (id: string, over: Record<string, unknown> = {}) => ({
   version: '"3"',
   ...over,
 });
-const ALL: DirectoryCan = { manageProjects: true, manageClients: true, viewAssignments: true, manageAssignments: true };
+const ALL: DirectoryCan = { manageProjects: true, manageClients: true, viewAssignments: true, manageAssignments: true, viewIncome: false };
 
 function api(over: (c: Call) => Reply | undefined = () => undefined) {
   return routedApi((c) => {
@@ -95,6 +95,18 @@ describe("Projects tab", () => {
     await user.clear(screen.getByRole("searchbox", { name: "Search projects or clients" }));
     await user.type(screen.getByRole("searchbox", { name: "Search projects or clients" }), "nothing like it");
     expect(screen.getByText("Nothing matches")).toBeTruthy();
+  });
+
+  // Z-36 (D-26 (8)): the income tab, for all-branch billing viewers.
+  it("links the income tab only for billing viewers", async () => {
+    const { api: a } = api();
+    const { unmount } = render(<ClientsProjects api={a} tab="projects" today={TODAY} can={ALL} />);
+    await screen.findByRole("table", { name: "Projects" });
+    expect(within(screen.getByRole("navigation", { name: "Project sections" })).queryByRole("link", { name: /Income/ })).toBeNull();
+    unmount();
+    render(<ClientsProjects api={a} tab="projects" today={TODAY} can={{ ...ALL, viewIncome: true }} />);
+    await screen.findByRole("table", { name: "Projects" });
+    expect(within(screen.getByRole("navigation", { name: "Project sections" })).getByRole("link", { name: /Income/ }).getAttribute("href")).toBe("/projects/income");
   });
 
   it("shows cards", async () => {
@@ -164,7 +176,7 @@ describe("Projects tab", () => {
 
   it("offers no editing without the permission", async () => {
     const { api: a } = api();
-    render(<ClientsProjects api={a} tab="projects" today={TODAY} can={{ manageProjects: false, manageClients: false, viewAssignments: true, manageAssignments: false }} />);
+    render(<ClientsProjects api={a} tab="projects" today={TODAY} can={{ manageProjects: false, manageClients: false, viewAssignments: true, manageAssignments: false, viewIncome: false }} />);
     await screen.findByRole("table", { name: "Projects" });
     expect(screen.queryByRole("button", { name: "New project" })).toBeNull();
     expect(screen.getByRole("button", { name: "Request assignment change" })).toBeTruthy();
@@ -181,7 +193,7 @@ describe("Projects tab", () => {
 describe("Clients tab", () => {
   it("offers no client changes to a branch-scoped project manager (Codex IMP-134, Low)", async () => {
     const { api: a } = api();
-    render(<ClientsProjects api={a} tab="clients" today={TODAY} can={{ manageProjects: true, manageClients: false, viewAssignments: true, manageAssignments: true }} />);
+    render(<ClientsProjects api={a} tab="clients" today={TODAY} can={{ manageProjects: true, manageClients: false, viewAssignments: true, manageAssignments: true, viewIncome: false }} />);
     await screen.findByRole("table", { name: "Clients" });
     expect(screen.queryByRole("button", { name: "Add client" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit Kaveri Retail" })).toBeNull();
@@ -362,7 +374,7 @@ describe("Assignments tab", () => {
   it("offers the people already on assignments when the directory is closed to the caller", async () => {
     const { api: a } = api((c) => (c.url === "/employees" ? [403, { status: 403, title: "Forbidden", code: "forbidden" }] : undefined));
     const user = userEvent.setup();
-    render(<ClientsProjects api={a} tab="assignments" today={TODAY} can={{ manageProjects: false, manageClients: false, viewAssignments: true, manageAssignments: false }} />);
+    render(<ClientsProjects api={a} tab="assignments" today={TODAY} can={{ manageProjects: false, manageClients: false, viewAssignments: true, manageAssignments: false, viewIncome: false }} />);
     await user.click(await screen.findByRole("button", { name: "Request assignment change" }));
     const form = await screen.findByRole("dialog", { name: "Request an assignment change" });
     expect(await within(form).findByRole("option", { name: "Karan Mehta · ATS-000103" })).toBeTruthy();
@@ -379,7 +391,7 @@ describe("Assignments tab", () => {
       return undefined;
     });
     const user = userEvent.setup();
-    render(<ClientsProjects api={a} tab="assignments" today={TODAY} can={{ manageProjects: false, manageClients: false, viewAssignments: true, manageAssignments: false }} />);
+    render(<ClientsProjects api={a} tab="assignments" today={TODAY} can={{ manageProjects: false, manageClients: false, viewAssignments: true, manageAssignments: false, viewIncome: false }} />);
     await screen.findByRole("table", { name: "Assignments" });
     expect(screen.queryByRole("button", { name: /^Change / })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Request assignment change" }));

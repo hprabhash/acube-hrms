@@ -39,7 +39,6 @@ These have no paths, schemas, fields, permissions or workflows, because their bu
 | Attendance and check-in                       | BR-ATT-001, BR-APR-001, BR-DATA-001                                  |
 | Leave and work from home                      | BR-LVE-001, BR-LVE-002, BR-APR-001                                   |
 | Timesheets                                    | BR-TIM-001, BR-APR-001                                               |
-| Project income (PRJ-008)                      | BR-TIM-001, because income is approved billable hours times the rate |
 | Assets, custody, licences and maintenance     | BR-AST-001, BR-APR-001                                               |
 | Payroll and statutory                         | BR-PAY-001 to BR-PAY-003                                             |
 | Salary structures                             | BR-PAY-002, BR-TAX-001                                               |

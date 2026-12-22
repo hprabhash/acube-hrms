@@ -4432,6 +4432,7 @@ const (
 	SavedReportKeyHeadcount        SavedReportKey = "headcount"
 	SavedReportKeyLeave            SavedReportKey = "leave"
 	SavedReportKeyMovement         SavedReportKey = "movement"
+	SavedReportKeyProjectIncome    SavedReportKey = "project_income"
 	SavedReportKeyTimesheets       SavedReportKey = "timesheets"
 )
 
@@ -4447,6 +4448,8 @@ func (e SavedReportKey) Valid() bool {
 	case SavedReportKeyLeave:
 		return true
 	case SavedReportKeyMovement:
+		return true
+	case SavedReportKeyProjectIncome:
 		return true
 	case SavedReportKeyTimesheets:
 		return true
@@ -13481,6 +13484,33 @@ type ProjectHoursPeriod struct {
 	ProjectId   openapi_types.UUID `json:"projectId"`
 }
 
+// ProjectIncomeReport Income from timesheet hours (Z-36; owner decision D-26): by month, client, project and currency, with the billable expense claims of the period beside it (not added). No invoicing.
+type ProjectIncomeReport struct {
+	Expenses []BillableExpenseReportRow `json:"expenses"`
+	From     openapi_types.Date         `json:"from"`
+	Rows     []ProjectIncomeRow         `json:"rows"`
+	To       openapi_types.Date         `json:"to"`
+}
+
+// ProjectIncomeRow defines model for ProjectIncomeRow.
+type ProjectIncomeRow struct {
+	// ApprovedAmount Approved hours times the rate in force each day.
+	ApprovedAmount string   `json:"approvedAmount"`
+	ApprovedHours  float32  `json:"approvedHours"`
+	Client         NamedRef `json:"client"`
+
+	// Currency The rates' ISO 4217 currency; amounts are never converted.
+	Currency string `json:"currency"`
+
+	// Month The calendar month of the hours, YYYY-MM.
+	Month         string `json:"month"`
+	PendingAmount string `json:"pendingAmount"`
+
+	// PendingHours Hours of weeks submitted and still waiting for approval.
+	PendingHours float32  `json:"pendingHours"`
+	Project      NamedRef `json:"project"`
+}
+
 // ProjectPage defines model for ProjectPage.
 type ProjectPage struct {
 	Data []Project `json:"data"`
@@ -13719,7 +13749,7 @@ type ReportExportRequest struct {
 	// From First day of the period; not for headcount.
 	From *openapi_types.Date `json:"from,omitempty"`
 
-	// Report The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours or billable expenses (Z-26e). Each also needs its module's read codes when it is run (RPT-001).
+	// Report The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours, billable expenses (Z-26e) or project income (Z-36). Project income is exported only (exportReport); it is never a saved report (422 not_saveable), as its run would carry rate data. Each also needs its module's read codes when it is run (RPT-001).
 	Report SavedReportKey `json:"report"`
 
 	// To Last day of the period, or headcount's day.
@@ -14507,7 +14537,7 @@ type SavedReport struct {
 	// Period A rolling period resolved on the company's today when the report is run (quarters and financial years from 1 April; "this" periods end today), or fixed dates (from and to, at most 366 days). Headcount counts on the period's last day.
 	Period SavedReportPeriod `json:"period"`
 
-	// ReportKey The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours or billable expenses (Z-26e). Each also needs its module's read codes when it is run (RPT-001).
+	// ReportKey The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours, billable expenses (Z-26e) or project income (Z-36). Project income is exported only (exportReport); it is never a saved report (422 not_saveable), as its run would carry rate data. Each also needs its module's read codes when it is run (RPT-001).
 	ReportKey SavedReportKey  `json:"reportKey"`
 	Schedule  *ReportSchedule `json:"schedule"`
 
@@ -14551,7 +14581,7 @@ type SavedReportInput struct {
 	// Period A rolling period resolved on the company's today when the report is run (quarters and financial years from 1 April; "this" periods end today), or fixed dates (from and to, at most 366 days). Headcount counts on the period's last day.
 	Period SavedReportPeriod `json:"period"`
 
-	// ReportKey The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours or billable expenses (Z-26e). Each also needs its module's read codes when it is run (RPT-001).
+	// ReportKey The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours, billable expenses (Z-26e) or project income (Z-36). Project income is exported only (exportReport); it is never a saved report (422 not_saveable), as its run would carry rate data. Each also needs its module's read codes when it is run (RPT-001).
 	ReportKey SavedReportKey `json:"reportKey"`
 
 	// SharedRoleIds Roles of the company whose holders (with reports.view) may open it. None by default.
@@ -14561,7 +14591,7 @@ type SavedReportInput struct {
 	To *openapi_types.Date `json:"to"`
 }
 
-// SavedReportKey The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours or billable expenses (Z-26e). Each also needs its module's read codes when it is run (RPT-001).
+// SavedReportKey The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours, billable expenses (Z-26e) or project income (Z-36). Project income is exported only (exportReport); it is never a saved report (422 not_saveable), as its run would carry rate data. Each also needs its module's read codes when it is run (RPT-001).
 type SavedReportKey string
 
 // SavedReportPeriod A rolling period resolved on the company's today when the report is run (quarters and financial years from 1 April; "this" periods end today), or fixed dates (from and to, at most 366 days). Headcount counts on the period's last day.
@@ -17339,6 +17369,12 @@ type ListAssignmentsWithoutRateParams struct {
 	OnDate openapi_types.Date `form:"onDate" json:"onDate"`
 }
 
+// GetIncomeParams defines parameters for GetIncome.
+type GetIncomeParams struct {
+	From openapi_types.Date `form:"from" json:"from"`
+	To   openapi_types.Date `form:"to" json:"to"`
+}
+
 // ListBranchesParams defines parameters for ListBranches.
 type ListBranchesParams struct {
 	Status *ActiveStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -18339,6 +18375,12 @@ type UpdateAssignmentParams struct {
 type SetAssignmentRateParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// GetProjectIncomeParams defines parameters for GetProjectIncome.
+type GetProjectIncomeParams struct {
+	From openapi_types.Date `form:"from" json:"from"`
+	To   openapi_types.Date `form:"to" json:"to"`
 }
 
 // ListProjectRatesOnParams defines parameters for ListProjectRatesOn.
@@ -19850,6 +19892,9 @@ type ServerInterface interface {
 	// ListAssignmentsWithoutRate Billable work without a rate
 	// (GET /billing/assignments-without-rate)
 	ListAssignmentsWithoutRate(w http.ResponseWriter, r *http.Request, params ListAssignmentsWithoutRateParams)
+	// GetIncome Income by client, project and month
+	// (GET /billing/income)
+	GetIncome(w http.ResponseWriter, r *http.Request, params GetIncomeParams)
 	// ListBranches Branches
 	// (GET /branches)
 	ListBranches(w http.ResponseWriter, r *http.Request, params ListBranchesParams)
@@ -21071,6 +21116,9 @@ type ServerInterface interface {
 	// SetAssignmentRate Set a rate from a date
 	// (POST /projects/{projectId}/assignments/{assignmentId}/billing/rates)
 	SetAssignmentRate(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, assignmentId openapi_types.UUID, params SetAssignmentRateParams)
+	// GetProjectIncome A project's income by month
+	// (GET /projects/{projectId}/billing/income)
+	GetProjectIncome(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, params GetProjectIncomeParams)
 	// ListProjectRatesOn Rates on a project on a date
 	// (GET /projects/{projectId}/billing/rates)
 	ListProjectRatesOn(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, params ListProjectRatesOnParams)
@@ -21694,6 +21742,12 @@ func (_ Unimplemented) SignOut(w http.ResponseWriter, r *http.Request) {
 // ListAssignmentsWithoutRate Billable work without a rate
 // (GET /billing/assignments-without-rate)
 func (_ Unimplemented) ListAssignmentsWithoutRate(w http.ResponseWriter, r *http.Request, params ListAssignmentsWithoutRateParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetIncome Income by client, project and month
+// (GET /billing/income)
+func (_ Unimplemented) GetIncome(w http.ResponseWriter, r *http.Request, params GetIncomeParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24136,6 +24190,12 @@ func (_ Unimplemented) ListAssignmentRates(w http.ResponseWriter, r *http.Reques
 // SetAssignmentRate Set a rate from a date
 // (POST /projects/{projectId}/assignments/{assignmentId}/billing/rates)
 func (_ Unimplemented) SetAssignmentRate(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, assignmentId openapi_types.UUID, params SetAssignmentRateParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetProjectIncome A project's income by month
+// (GET /projects/{projectId}/billing/income)
+func (_ Unimplemented) GetProjectIncome(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, params GetProjectIncomeParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -26844,6 +26904,52 @@ func (siw *ServerInterfaceWrapper) ListAssignmentsWithoutRate(w http.ResponseWri
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAssignmentsWithoutRate(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetIncome operation middleware
+func (siw *ServerInterfaceWrapper) GetIncome(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetIncomeParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetIncome(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -39645,6 +39751,61 @@ func (siw *ServerInterfaceWrapper) SetAssignmentRate(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetProjectIncome operation middleware
+func (siw *ServerInterfaceWrapper) GetProjectIncome(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetProjectIncomeParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProjectIncome(w, r, projectId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProjectRatesOn operation middleware
 func (siw *ServerInterfaceWrapper) ListProjectRatesOn(w http.ResponseWriter, r *http.Request) {
 
@@ -43718,6 +43879,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/projects/{projectId}/billing/rates", wrapper.ListProjectRatesOn)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/projects/{projectId}/billing/income", wrapper.GetProjectIncome)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/projects/{projectId}/assignments/{assignmentId}/billing/rates", wrapper.ListAssignmentRates)
 	})
 	r.Group(func(r chi.Router) {
@@ -43725,6 +43889,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/billing/assignments-without-rate", wrapper.ListAssignmentsWithoutRate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/billing/income", wrapper.GetIncome)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/audit-events", wrapper.ListAuditEvents)
@@ -57438,6 +57605,198 @@ type ListAssignmentsWithoutRatedefaultApplicationProblemPlusJSONResponse struct 
 }
 
 func (response ListAssignmentsWithoutRatedefaultApplicationProblemPlusJSONResponse) VisitListAssignmentsWithoutRateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIncomeRequestObject struct {
+	Params GetIncomeParams
+}
+
+type GetIncomeResponseObject interface {
+	VisitGetIncomeResponse(w http.ResponseWriter) error
+}
+
+type GetIncome200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetIncome200JSONResponse struct {
+	Body    ProjectIncomeReport
+	Headers GetIncome200ResponseHeaders
+}
+
+func (response GetIncome200JSONResponse) VisitGetIncomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIncome401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetIncome401ApplicationProblemPlusJSONResponse) VisitGetIncomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIncome403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetIncome403ApplicationProblemPlusJSONResponse) VisitGetIncomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIncome422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response GetIncome422ApplicationProblemPlusJSONResponse) VisitGetIncomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIncome429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetIncome429ApplicationProblemPlusJSONResponse) VisitGetIncomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIncomedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetIncomedefaultApplicationProblemPlusJSONResponse) VisitGetIncomeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -142830,6 +143189,224 @@ func (response SetAssignmentRatedefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type GetProjectIncomeRequestObject struct {
+	ProjectId openapi_types.UUID `json:"projectId"`
+	Params    GetProjectIncomeParams
+}
+
+type GetProjectIncomeResponseObject interface {
+	VisitGetProjectIncomeResponse(w http.ResponseWriter) error
+}
+
+type GetProjectIncome200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetProjectIncome200JSONResponse struct {
+	Body    ProjectIncomeReport
+	Headers GetProjectIncome200ResponseHeaders
+}
+
+func (response GetProjectIncome200JSONResponse) VisitGetProjectIncomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectIncome401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetProjectIncome401ApplicationProblemPlusJSONResponse) VisitGetProjectIncomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectIncome403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetProjectIncome403ApplicationProblemPlusJSONResponse) VisitGetProjectIncomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectIncome404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetProjectIncome404ApplicationProblemPlusJSONResponse) VisitGetProjectIncomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectIncome422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response GetProjectIncome422ApplicationProblemPlusJSONResponse) VisitGetProjectIncomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectIncome429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetProjectIncome429ApplicationProblemPlusJSONResponse) VisitGetProjectIncomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectIncomedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetProjectIncomedefaultApplicationProblemPlusJSONResponse) VisitGetProjectIncomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListProjectRatesOnRequestObject struct {
 	ProjectId openapi_types.UUID `json:"projectId"`
 	Params    ListProjectRatesOnParams
@@ -158623,6 +159200,9 @@ type StrictServerInterface interface {
 	// ListAssignmentsWithoutRate Billable work without a rate
 	// (GET /billing/assignments-without-rate)
 	ListAssignmentsWithoutRate(ctx context.Context, request ListAssignmentsWithoutRateRequestObject) (ListAssignmentsWithoutRateResponseObject, error)
+	// GetIncome Income by client, project and month
+	// (GET /billing/income)
+	GetIncome(ctx context.Context, request GetIncomeRequestObject) (GetIncomeResponseObject, error)
 	// ListBranches Branches
 	// (GET /branches)
 	ListBranches(ctx context.Context, request ListBranchesRequestObject) (ListBranchesResponseObject, error)
@@ -159844,6 +160424,9 @@ type StrictServerInterface interface {
 	// SetAssignmentRate Set a rate from a date
 	// (POST /projects/{projectId}/assignments/{assignmentId}/billing/rates)
 	SetAssignmentRate(ctx context.Context, request SetAssignmentRateRequestObject) (SetAssignmentRateResponseObject, error)
+	// GetProjectIncome A project's income by month
+	// (GET /projects/{projectId}/billing/income)
+	GetProjectIncome(ctx context.Context, request GetProjectIncomeRequestObject) (GetProjectIncomeResponseObject, error)
 	// ListProjectRatesOn Rates on a project on a date
 	// (GET /projects/{projectId}/billing/rates)
 	ListProjectRatesOn(ctx context.Context, request ListProjectRatesOnRequestObject) (ListProjectRatesOnResponseObject, error)
@@ -162030,6 +162613,32 @@ func (sh *strictHandler) ListAssignmentsWithoutRate(w http.ResponseWriter, r *ht
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAssignmentsWithoutRateResponseObject); ok {
 		if err := validResponse.VisitListAssignmentsWithoutRateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetIncome operation middleware
+func (sh *strictHandler) GetIncome(w http.ResponseWriter, r *http.Request, params GetIncomeParams) {
+	var request GetIncomeRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetIncome(ctx, request.(GetIncomeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetIncome")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetIncomeResponseObject); ok {
+		if err := validResponse.VisitGetIncomeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -173658,6 +174267,33 @@ func (sh *strictHandler) SetAssignmentRate(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetAssignmentRateResponseObject); ok {
 		if err := validResponse.VisitSetAssignmentRateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProjectIncome operation middleware
+func (sh *strictHandler) GetProjectIncome(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, params GetProjectIncomeParams) {
+	var request GetProjectIncomeRequestObject
+
+	request.ProjectId = projectId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProjectIncome(ctx, request.(GetProjectIncomeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProjectIncome")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProjectIncomeResponseObject); ok {
+		if err := validResponse.VisitGetProjectIncomeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

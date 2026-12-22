@@ -260,6 +260,41 @@ func manageable(ctx context.Context, tx db.Tx, project openapi_types.UUID) error
 	return nil
 }
 
+// assignmentRules applies owner decision D-26 (1) to (3) (Z-36): a new assignment is never on a
+// closed project, never starts before the start of a project that has not started yet, and is never
+// for a person who has left; no assignment runs past the person's last working day (on create, and
+// when an update sets the end date). The database ends open assignments on a last working day when
+// it is set (00191).
+func assignmentRules(ctx context.Context, tx db.Tx, project, employee openapi_types.UUID, start time.Time, end *time.Time, create bool) error {
+	var status, person string
+	var projectStart, today time.Time
+	var lastDay *time.Time
+	if err := tx.QueryRow(ctx, `SELECT p.status, p.start_date, (now() AT TIME ZONE t.timezone)::date, e.status, e.exit_date
+		FROM projects p JOIN tenants t ON t.id = p.tenant_id JOIN employees e ON e.tenant_id = p.tenant_id AND e.id = $2
+		WHERE p.id = $1`, project, employee).Scan(&status, &projectStart, &today, &person, &lastDay); err != nil {
+		return err
+	}
+	if create && status == "closed" {
+		return module.Conflict("project_closed", "The project is closed; it takes no new assignments")
+	}
+	if create && projectStart.After(today) && start.Before(projectStart) {
+		return module.Invalid("/startDate", "before_project_start", "Start on or after the project's start, "+projectStart.Format("2 Jan 2006")+".")
+	}
+	if create && person == "exited" {
+		return module.Conflict("employee_left", "This person has left the company")
+	}
+	if lastDay != nil {
+		day := lastDay.Format("2 Jan 2006")
+		if create && start.After(*lastDay) {
+			return module.Invalid("/startDate", "after_last_day", "This person's last working day is "+day+"; start on or before it.")
+		}
+		if end == nil || end.After(*lastDay) {
+			return module.Invalid("/endDate", "after_last_day", "This person's last working day is "+day+"; end the assignment on or before it.")
+		}
+	}
+	return nil
+}
+
 func overlap(err error) error {
 	if db.SQLState(err) == stateExclusion {
 		return module.Conflict("overlapping_assignment", "This person is already assigned to the project for some of these dates")
@@ -299,6 +334,9 @@ func (h *Handlers) CreateAssignment(ctx context.Context, req api.CreateAssignmen
 		}
 		if n == 0 {
 			return module.Invalid("/employeeId", "not_found", "Choose an employee of this company.")
+		}
+		if err := assignmentRules(ctx, tx, req.ProjectId, in.EmployeeId, in.StartDate.Time, dateOf(in.EndDate), true); err != nil {
+			return err
 		}
 		var id openapi_types.UUID
 		err := tx.QueryRow(ctx, `INSERT INTO project_assignments (tenant_id, project_id, employee_id, start_date, end_date, allocation_percent, billable, role_on_project)
@@ -358,6 +396,9 @@ func (h *Handlers) UpdateAssignment(ctx context.Context, req api.UpdateAssignmen
 			end = dateOf(in.EndDate)
 			if end != nil && end.Before(cur.StartDate.Time) {
 				return module.Invalid("/endDate", "before_start", "The end date cannot be before the start date.")
+			}
+			if err := assignmentRules(ctx, tx, req.ProjectId, cur.Employee.Id, cur.StartDate.Time, end, false); err != nil {
+				return err
 			}
 		}
 		if in.AllocationPercent != nil {
