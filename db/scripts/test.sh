@@ -40,6 +40,7 @@ echo "== recreate $DB"
 "${PSQL[@]}" -d postgres -c "CREATE DATABASE $DB OWNER acube_owner"
 "${PSQL[@]}" -d "$DB" -f db/bootstrap/database.sql >/dev/null
 
+bash db/scripts/check-down-guards.sh
 echo "== migrations: up, down to zero, up"
 migrate_up >/dev/null 2>&1 || { migrate_up; exit 1; }
 goose reset >/dev/null 2>&1 || { goose reset; exit 1; }

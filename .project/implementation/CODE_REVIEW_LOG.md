@@ -1657,3 +1657,9 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Rule changes with updated tests.**
   - The navigation test, the timesheet rules test, db tests 25 and 99, and the access counts (63 to 65 codes).
   - The demo grants: the org admin's codes gain timesheets.settings.manage, and the timesheet codes gain timesheets.export, matching the system roles' defaults.
+
+## Down guards on every migration, self-review 2026-12-22
+
+- **The gap.** While writing Z-34 I found that migrations 00031, 00054, 00099, 00100, 00183 and 00184 lacked the local-only guard on their Down sections. Every migration from 00008 should refuse its Down outside a local test database (production is fix-forward). Two of the six are my own (Z-33a, Z-33b).
+- **The check.** db/scripts/check-down-guards.sh now fails naming any migration from 00008 without the guard, and db/scripts/test.sh runs it before the migration cycle. It failed first, naming exactly the six.
+- **The fix.** The six gained the guard. Only their Down sections changed, so no database's applied schema changes. Each guard refuses on the maintenance database, and the Downs of 00183 and 00184 ran on the test database (down to 182 and up).

@@ -87,6 +87,18 @@ COMMENT ON FUNCTION app.my_geofence() IS 'Z-33a (D-22): the bound user''s own br
 INSERT INTO app.application_audit_actions (action) VALUES ('attendance.geofence_set');
 
 -- +goose Down
+-- LOCAL TEST TEARDOWN ONLY (fix-forward in production). Same guard as 00008; added 2026-12-22,
+-- when db/scripts/check-down-guards.sh found it missing.
+-- +goose StatementBegin
+DO $$
+BEGIN
+  IF current_database() !~ '^(acube_test(_[a-z0-9_]+)?|acube_attack_baseline)$'
+     OR NOT (inet_server_addr() IS NULL OR inet_server_addr() <<= inet '127.0.0.0/8' OR inet_server_addr() = inet '::1') THEN
+    RAISE EXCEPTION '00183 Down is for local test databases only';
+  END IF;
+END
+$$;
+-- +goose StatementEnd
 DELETE FROM app.application_audit_actions WHERE action = 'attendance.geofence_set';
 DROP FUNCTION app.my_geofence();
 REVOKE INSERT (location, distance_metres) ON attendance_punches FROM acube_app;
