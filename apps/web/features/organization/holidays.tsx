@@ -3,15 +3,31 @@
 // Calendars are per year, either organisation-wide or for one branch. A draft takes new
 // holidays and is published once; a published calendar is read-only and visible to
 // employees. Dates are calendar dates, shown without time-zone shifts.
+// Z-35a (D-25): each holiday has a type (a label only) and may be tentative; HR adds a holiday to
+// several draft calendars of a year at once, copies a calendar to the next year (festival dates
+// marked tentative to check), and confirms or moves a tentative holiday once published.
 import { useMemo, useState } from "react";
-import { CalendarDays, CalendarPlus, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { CalendarCheck, CalendarDays, CalendarPlus, Copy, MoveRight, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Busy, EmptyState, ErrorState, LoadingRows, SelectField, StatusPill, buttonClass, cardClass, dangerClass, primaryClass } from "@/components/app/kit";
+import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, SelectField, StatusPill, TextField, buttonClass, cardClass, dangerClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { addHoliday, changeHoliday, createCalendar, listBranches, listCalendars, listMyHolidays, publishCalendar, removeHoliday, type Calendar, type Holiday } from "./org-client";
+import {
+  addHoliday,
+  changeHoliday,
+  copyCalendar,
+  createCalendar,
+  listBranches,
+  listCalendars,
+  listMyHolidays,
+  publishCalendar,
+  removeHoliday,
+  settleHoliday,
+  type Calendar,
+  type Holiday,
+} from "./org-client";
 import { RecordEditor } from "./record-editor";
 import { holidaysIcs, icsFileName } from "./ics";
 import { saveFile } from "@/lib/save-file";
@@ -22,6 +38,19 @@ const longDate = fmt({ weekday: "long", day: "numeric", month: "long", year: "nu
 const monthYear = fmt({ month: "long", year: "numeric" });
 const shortDay = fmt({ weekday: "short" });
 const isWeekend = (iso: string) => [0, 6].includes(day(iso).getUTCDay());
+
+const TYPES: { value: Holiday["type"]; label: string }[] = [
+  { value: "national", label: "National" },
+  { value: "festival", label: "Festival" },
+  { value: "regional", label: "Regional" },
+  { value: "company", label: "Company" },
+];
+/** The type label, with the tentative mark (D-25 (1), (3)). */
+const marks = (h: Holiday) => `${TYPES.find((t) => t.value === h.type)?.label ?? "Company"}${h.tentative ? " · tentative" : ""}`;
+const DATE_STATUS = [
+  { value: "confirmed", label: "Confirmed" },
+  { value: "tentative", label: "Tentative, to confirm later" },
+];
 
 function byMonth(holidays: readonly Holiday[]) {
   const groups = new Map<string, Holiday[]>();
@@ -49,8 +78,9 @@ function DateTile({ iso }: { iso: string }) {
 }
 
 type RowActions = { onEdit: (h: Holiday) => void; onRemove: (h: Holiday) => void };
+type SettleActions = { onConfirm: (h: Holiday) => void; onMove: (h: Holiday) => void };
 
-function HolidayRow({ h, actions }: { h: Holiday; actions?: RowActions }) {
+function HolidayRow({ h, actions, settle }: { h: Holiday; actions?: RowActions; settle?: SettleActions }) {
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <DateTile iso={h.date} />
@@ -60,7 +90,20 @@ function HolidayRow({ h, actions }: { h: Holiday; actions?: RowActions }) {
           {longDate.format(day(h.date))}
           {isWeekend(h.date) && <span className="text-ac-warning"> · falls on a weekend, no extra day off</span>}
         </span>
+        <span className={cn("text-[12px]", h.tentative ? "text-ac-warning" : "text-ac-muted")}>{marks(h)}</span>
       </div>
+      {settle && h.tentative && (
+        <div className="flex shrink-0 gap-1">
+          <button type="button" className={cn(buttonClass, "px-2.5")} aria-label={`Confirm ${h.name}`} onClick={() => settle.onConfirm(h)}>
+            <CalendarCheck aria-hidden="true" className="size-4" />
+            <span className="max-sm:sr-only">Confirm</span>
+          </button>
+          <button type="button" className={cn(buttonClass, "px-2.5")} aria-label={`Move ${h.name}`} onClick={() => settle.onMove(h)}>
+            <MoveRight aria-hidden="true" className="size-4" />
+            <span className="max-sm:sr-only">Move</span>
+          </button>
+        </div>
+      )}
       {actions && (
         <div className="flex shrink-0 gap-1">
           <button type="button" className={cn(buttonClass, "px-2.5")} aria-label={`Edit ${h.name}`} onClick={() => actions.onEdit(h)}>
@@ -77,7 +120,7 @@ function HolidayRow({ h, actions }: { h: Holiday; actions?: RowActions }) {
   );
 }
 
-function MonthList({ year, holidays, actions }: { year: number; holidays: readonly Holiday[]; actions?: RowActions }) {
+function MonthList({ year, holidays, actions, settle }: { year: number; holidays: readonly Holiday[]; actions?: RowActions; settle?: SettleActions }) {
   return (
     <ul aria-label={`Holidays in ${year}`} className={cn(cardClass, "overflow-hidden")}>
       {byMonth(holidays).map(([month, hs]) => (
@@ -90,7 +133,7 @@ function MonthList({ year, holidays, actions }: { year: number; holidays: readon
           </h3>
           <ul className="divide-y divide-ac-border border-b border-ac-border">
             {hs.map((h) => (
-              <HolidayRow key={h.id} h={h} actions={actions} />
+              <HolidayRow key={h.id} h={h} actions={actions} settle={settle} />
             ))}
           </ul>
         </li>
@@ -108,8 +151,10 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState<Holiday | null>(null);
   const [removing, setRemoving] = useState<Holiday | null>(null);
+  const [moving, setMoving] = useState<Holiday | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
 
   const years = useMemo(() => {
     const ys = new Set<number>([initialYear, initialYear + 1]);
@@ -123,14 +168,28 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
   const scopes = [{ value: "", label: "Whole organisation" }, ...(branches.kind === "ok" ? branches.data.filter((b) => b.status === "active").map((b) => ({ value: b.id, label: b.name })) : [])];
   const cal = cals.data.find((c) => c.year === year && (c.branch?.id ?? "") === scope);
   const scopeName = scopes.find((s) => s.value === scope)?.label ?? "Whole organisation";
+  const nameOf = (c: Calendar) => c.branch?.name ?? "Whole organisation";
+  // D-25 (5): the other draft calendars of the year a new holiday may join as well.
+  const others = cal ? cals.data.filter((c) => c.year === year && c.status === "draft" && c.id !== cal.id) : [];
+  const nextStarted = cals.data.some((c) => c.year === year + 1 && (c.branch?.id ?? "") === scope);
+  const tentativeCount = cal?.holidays.filter((h) => h.tentative).length ?? 0;
 
-  async function act(fn: () => Promise<Result<Calendar>>) {
+  async function act<T>(fn: () => Promise<Result<T>>, done?: (data: T) => void) {
     setBusy(true);
     setProblem(null);
+    setNotice("");
     const r = await fn();
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") setProblem(r.kind === "conflict" && r.code === "calendar_published" ? "This calendar is already published." : failMessage(r));
+    if (r.kind !== "ok") {
+      const messages: Record<string, string> = {
+        calendar_published: "This calendar is already published.",
+        calendar_exists: `The ${year + 1} calendar has already been started.`,
+        not_tentative: "This holiday is no longer tentative.",
+        date_taken: "This date already has a holiday.",
+      };
+      setProblem(r.kind === "conflict" && r.code && messages[r.code] ? messages[r.code]! : failMessage(r));
+    } else done?.(r.data);
     reload();
   }
 
@@ -139,8 +198,28 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
       <div className="flex flex-wrap items-end gap-3">
         <SelectField label="Year" className="w-32" value={String(year)} onChange={(e) => setYear(Number(e.target.value))} options={years.map((y) => ({ value: String(y), label: String(y) }))} />
         <SelectField label="Calendar" className="w-60" value={scope} onChange={(e) => setScope(e.target.value)} options={scopes} />
+        {cal && !nextStarted && (
+          <button
+            type="button"
+            className={cn(buttonClass, cal.status === "published" && "ml-auto")}
+            disabled={busy}
+            onClick={() =>
+              act(
+                () => copyCalendar(api, cal.id),
+                (r) =>
+                  setNotice(
+                    `Copied ${r.copied} ${r.copied === 1 ? "holiday" : "holidays"} to a ${year + 1} draft. Festival dates are marked tentative to check.` +
+                      (r.skipped.length ? ` Not copied, no such day in ${year + 1}: ${r.skipped.join(", ")}.` : ""),
+                  ),
+              )
+            }
+          >
+            <Copy aria-hidden="true" className="size-4" />
+            Copy to {year + 1}
+          </button>
+        )}
         {cal?.status === "draft" && (
-          <div className="ml-auto flex flex-wrap gap-2">
+          <div className={cn("flex flex-wrap gap-2", nextStarted && "ml-auto")}>
             <button type="button" className={buttonClass} onClick={() => setAdding(true)}>
               <Plus aria-hidden="true" className="size-4" />
               Add holiday
@@ -162,6 +241,9 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
           {problem}
         </p>
       )}
+      <p role="status" className={cn("text-[13px] text-ac-fg", notice ? "rounded-lg bg-ac-success-soft px-4 py-3" : "sr-only")}>
+        {notice}
+      </p>
       {!cal ? (
         <EmptyState
           title={`No ${year} calendar yet`}
@@ -181,6 +263,7 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
             <StatusPill status={cal.status} />
             <span>
               {year} calendar · {scopeName} · {cal.holidays.length} {cal.holidays.length === 1 ? "holiday" : "holidays"}
+              {tentativeCount > 0 && ` · ${tentativeCount} tentative`}
               {cal.status === "draft"
                 ? " · not yet visible to employees"
                 : cal.publishedAt
@@ -195,6 +278,18 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
               year={year}
               holidays={cal.holidays}
               actions={cal.status === "draft" ? { onEdit: setEditing, onRemove: setRemoving } : undefined}
+              settle={
+                cal.status === "published"
+                  ? {
+                      onConfirm: (h) =>
+                        act(
+                          () => settleHoliday(api, h.id, {}),
+                          () => setNotice(`${h.name} confirmed on ${longDate.format(day(h.date))}.`),
+                        ),
+                      onMove: setMoving,
+                    }
+                  : undefined
+              }
             />
           )}
           {cal.status === "draft" && (
@@ -209,9 +304,30 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
               fields={[
                 { name: "name", label: "Name", required: true, maxLength: 200 },
                 { name: "date", label: "Date", required: true, inputType: "date", hint: `A date in ${year}.` },
+                { name: "type", label: "Type", kind: "select", options: TYPES, hint: "A label in the calendar; it changes no rules." },
+                { name: "dateStatus", label: "Date status", kind: "select", options: DATE_STATUS },
+                ...(others.length
+                  ? [
+                      {
+                        name: "also",
+                        label: "Also add to",
+                        kind: "checks" as const,
+                        options: others.map((c) => ({ value: c.id, label: nameOf(c) })),
+                        hint: `Other ${year} draft calendars, one per branch.`,
+                      },
+                    ]
+                  : []),
               ]}
-              initial={{ name: "", date: "" }}
-              save={(v) => addHoliday(api, cal.id, { date: v.date!, name: v.name!.trim() })}
+              initial={{ name: "", date: "", type: "company", dateStatus: "confirmed", also: "" }}
+              save={(v) =>
+                addHoliday(api, cal.id, {
+                  date: v.date!,
+                  name: v.name!.trim(),
+                  type: v.type as Holiday["type"],
+                  tentative: v.dateStatus === "tentative",
+                  ...(v.also ? { alsoCalendarIds: v.also.split(",") } : {}),
+                })
+              }
               onSaved={reload}
             />
           )}
@@ -227,9 +343,13 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
               fields={[
                 { name: "name", label: "Name", required: true, maxLength: 200 },
                 { name: "date", label: "Date", required: true, inputType: "date", hint: `A date in ${year}.` },
+                { name: "type", label: "Type", kind: "select", options: TYPES, hint: "A label in the calendar; it changes no rules." },
+                { name: "dateStatus", label: "Date status", kind: "select", options: DATE_STATUS },
               ]}
-              initial={{ name: editing?.name ?? "", date: editing?.date ?? "" }}
-              save={(v) => changeHoliday(api, cal.id, editing!.id, { date: v.date!, name: v.name!.trim() })}
+              initial={{ name: editing?.name ?? "", date: editing?.date ?? "", type: editing?.type ?? "company", dateStatus: editing?.tentative ? "tentative" : "confirmed" }}
+              save={(v) =>
+                changeHoliday(api, cal.id, editing!.id, { date: v.date!, name: v.name!.trim(), type: v.type as Holiday["type"], tentative: v.dateStatus === "tentative" })
+              }
               onSaved={reload}
             />
           )}
@@ -259,6 +379,19 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
               </div>
             </DialogContent>
           </Dialog>
+          <MoveDialog
+            holiday={moving}
+            year={year}
+            busy={busy}
+            onClose={() => setMoving(null)}
+            onMove={async (h, date) => {
+              await act(
+                () => settleHoliday(api, h.id, { date }),
+                () => setNotice(`${h.name} moved to ${longDate.format(day(date))}. The people it applies to are told.`),
+              );
+              setMoving(null);
+            }}
+          />
           <Dialog open={confirming} onOpenChange={(o) => !busy && setConfirming(o)}>
             <DialogContent>
               <DialogTitle>Publish the {year} calendar?</DialogTitle>
@@ -289,6 +422,47 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
         </>
       )}
     </div>
+  );
+}
+
+// D-25 (3): a tentative holiday of a published calendar moves to its confirmed date.
+function MoveDialog({
+  holiday,
+  year,
+  busy,
+  onClose,
+  onMove,
+}: {
+  holiday: Holiday | null;
+  year: number;
+  busy: boolean;
+  onClose: () => void;
+  onMove: (h: Holiday, date: string) => Promise<void>;
+}) {
+  const [date, setDate] = useState("");
+  const [error, setError] = useState<string>();
+  return (
+    <FormDialog
+      open={holiday !== null}
+      onOpenChange={(o) => {
+        if (!o) {
+          setDate("");
+          setError(undefined);
+          onClose();
+        }
+      }}
+      title={`Move ${holiday?.name ?? "holiday"}`}
+      description={`Now ${holiday ? longDate.format(day(holiday.date)) : ""}. Leave touching either date is counted again, and the people this calendar applies to are told.`}
+      submitLabel="Move holiday"
+      busy={busy}
+      onSubmit={async () => {
+        if (!date.startsWith(String(year))) return setError(`Choose a date in ${year}.`);
+        await onMove(holiday!, date);
+        setDate("");
+      }}
+    >
+      <TextField label="New date" type="date" required value={date} error={error} onChange={(e) => setDate(e.target.value)} />
+    </FormDialog>
   );
 }
 

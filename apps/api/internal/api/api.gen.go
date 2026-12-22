@@ -2220,6 +2220,30 @@ func (e HolidayCalendarStatus) Valid() bool {
 	}
 }
 
+// Defines values for HolidayType.
+const (
+	HolidayTypeCompany  HolidayType = "company"
+	HolidayTypeFestival HolidayType = "festival"
+	HolidayTypeNational HolidayType = "national"
+	HolidayTypeRegional HolidayType = "regional"
+)
+
+// Valid indicates whether the value is a known member of the HolidayType enum.
+func (e HolidayType) Valid() bool {
+	switch e {
+	case HolidayTypeCompany:
+		return true
+	case HolidayTypeFestival:
+		return true
+	case HolidayTypeNational:
+		return true
+	case HolidayTypeRegional:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IntegrationCategory.
 const (
 	IntegrationCategoryAttendance    IntegrationCategory = "attendance"
@@ -2807,19 +2831,19 @@ func (e NotificationSettingsOutgoingEmailDelivery) Valid() bool {
 
 // Defines values for NotificationSettingsPlaceholders.
 const (
-	Company   NotificationSettingsPlaceholders = "{company}"
-	FirstName NotificationSettingsPlaceholders = "{first_name}"
-	Link      NotificationSettingsPlaceholders = "{link}"
+	NotificationSettingsPlaceholdersCompany   NotificationSettingsPlaceholders = "{company}"
+	NotificationSettingsPlaceholdersFirstName NotificationSettingsPlaceholders = "{first_name}"
+	NotificationSettingsPlaceholdersLink      NotificationSettingsPlaceholders = "{link}"
 )
 
 // Valid indicates whether the value is a known member of the NotificationSettingsPlaceholders enum.
 func (e NotificationSettingsPlaceholders) Valid() bool {
 	switch e {
-	case Company:
+	case NotificationSettingsPlaceholdersCompany:
 		return true
-	case FirstName:
+	case NotificationSettingsPlaceholdersFirstName:
 		return true
-	case Link:
+	case NotificationSettingsPlaceholdersLink:
 		return true
 	default:
 		return false
@@ -9581,6 +9605,12 @@ type Holiday struct {
 	Date openapi_types.Date `json:"date"`
 	Id   openapi_types.UUID `json:"id"`
 	Name string             `json:"name"`
+
+	// Tentative The date is tentative until HR confirms or moves it (D-25 (3)). A tentative holiday is a holiday all the same until it is moved.
+	Tentative bool `json:"tentative"`
+
+	// Type A label shown in the calendar (D-25 (1)); it changes no rules.
+	Type HolidayType `json:"type"`
 }
 
 // HolidayCalendar defines model for HolidayCalendar.
@@ -9609,17 +9639,44 @@ type HolidayCalendarList struct {
 	Data []HolidayCalendar `json:"data"`
 }
 
+// HolidayCopy defines model for HolidayCopy.
+type HolidayCopy struct {
+	Calendar HolidayCalendar `json:"calendar"`
+	Copied   int             `json:"copied"`
+
+	// Skipped Holidays not copied because their day does not exist next year (29 February).
+	Skipped []string `json:"skipped"`
+}
+
 // HolidayCreate defines model for HolidayCreate.
 type HolidayCreate struct {
+	// AlsoCalendarIds Other draft calendars of the same year the holiday joins as well, one per branch HR ticks (D-25 (5)). Adding only, never on a correction. Left out, the holiday joins this calendar only.
+	AlsoCalendarIds *[]openapi_types.UUID `json:"alsoCalendarIds,omitempty"`
+
 	// Date Must fall in the calendar's year; one holiday per date.
 	Date openapi_types.Date `json:"date"`
 	Name string             `json:"name"`
+
+	// Tentative Left out, false.
+	Tentative *bool `json:"tentative,omitempty"`
+
+	// Type A label shown in the calendar (D-25 (1)); it changes no rules.
+	Type *HolidayType `json:"type,omitempty"`
 }
 
 // HolidayList defines model for HolidayList.
 type HolidayList struct {
 	Data []Holiday `json:"data"`
 }
+
+// HolidaySettle defines model for HolidaySettle.
+type HolidaySettle struct {
+	// Date Left out, null or the same date, the holiday is confirmed; another date moves it there.
+	Date *openapi_types.Date `json:"date"`
+}
+
+// HolidayType A label shown in the calendar (D-25 (1)); it changes no rules.
+type HolidayType string
 
 // Hours Decimal hours as a string.
 type Hours = string
@@ -17458,6 +17515,12 @@ type CreateHolidayCalendarParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// CopyHolidayCalendarParams defines parameters for CopyHolidayCalendar.
+type CopyHolidayCalendarParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // AddHolidayParams defines parameters for AddHoliday.
 type AddHolidayParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
@@ -18650,6 +18713,9 @@ type AddHolidayJSONRequestBody = HolidayCreate
 
 // ChangeHolidayJSONRequestBody defines body for ChangeHoliday for application/json ContentType.
 type ChangeHolidayJSONRequestBody = HolidayCreate
+
+// SettleTentativeHolidayJSONRequestBody defines body for SettleTentativeHoliday for application/json ContentType.
+type SettleTentativeHolidayJSONRequestBody = HolidaySettle
 
 // CreateAnnouncementJSONRequestBody defines body for CreateAnnouncement for application/json ContentType.
 type CreateAnnouncementJSONRequestBody = AnnouncementInput
@@ -19973,6 +20039,9 @@ type ServerInterface interface {
 	// CreateHolidayCalendar Create a holiday calendar
 	// (POST /holiday-calendars)
 	CreateHolidayCalendar(w http.ResponseWriter, r *http.Request, params CreateHolidayCalendarParams)
+	// CopyHolidayCalendar Copy a calendar to the next year
+	// (POST /holiday-calendars/{calendarId}/copy)
+	CopyHolidayCalendar(w http.ResponseWriter, r *http.Request, calendarId openapi_types.UUID, params CopyHolidayCalendarParams)
 	// AddHoliday Add a holiday
 	// (POST /holiday-calendars/{calendarId}/holidays)
 	AddHoliday(w http.ResponseWriter, r *http.Request, calendarId openapi_types.UUID, params AddHolidayParams)
@@ -19985,6 +20054,9 @@ type ServerInterface interface {
 	// PublishHolidayCalendar Publish a holiday calendar
 	// (POST /holiday-calendars/{calendarId}/publish)
 	PublishHolidayCalendar(w http.ResponseWriter, r *http.Request, calendarId openapi_types.UUID)
+	// SettleTentativeHoliday Confirm or move a tentative holiday
+	// (POST /holidays/{holidayId}/settle)
+	SettleTentativeHoliday(w http.ResponseWriter, r *http.Request, holidayId openapi_types.UUID)
 	// ListAnnouncements Announcements
 	// (GET /hr/announcements)
 	ListAnnouncements(w http.ResponseWriter, r *http.Request, params ListAnnouncementsParams)
@@ -22054,6 +22126,12 @@ func (_ Unimplemented) CreateHolidayCalendar(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CopyHolidayCalendar Copy a calendar to the next year
+// (POST /holiday-calendars/{calendarId}/copy)
+func (_ Unimplemented) CopyHolidayCalendar(w http.ResponseWriter, r *http.Request, calendarId openapi_types.UUID, params CopyHolidayCalendarParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // AddHoliday Add a holiday
 // (POST /holiday-calendars/{calendarId}/holidays)
 func (_ Unimplemented) AddHoliday(w http.ResponseWriter, r *http.Request, calendarId openapi_types.UUID, params AddHolidayParams) {
@@ -22075,6 +22153,12 @@ func (_ Unimplemented) ChangeHoliday(w http.ResponseWriter, r *http.Request, cal
 // PublishHolidayCalendar Publish a holiday calendar
 // (POST /holiday-calendars/{calendarId}/publish)
 func (_ Unimplemented) PublishHolidayCalendar(w http.ResponseWriter, r *http.Request, calendarId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SettleTentativeHoliday Confirm or move a tentative holiday
+// (POST /holidays/{holidayId}/settle)
+func (_ Unimplemented) SettleTentativeHoliday(w http.ResponseWriter, r *http.Request, holidayId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29580,6 +29664,56 @@ func (siw *ServerInterfaceWrapper) CreateHolidayCalendar(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// CopyHolidayCalendar operation middleware
+func (siw *ServerInterfaceWrapper) CopyHolidayCalendar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "calendarId" -------------
+	var calendarId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "calendarId", chi.URLParam(r, "calendarId"), &calendarId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "calendarId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CopyHolidayCalendarParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CopyHolidayCalendar(w, r, calendarId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AddHoliday operation middleware
 func (siw *ServerInterfaceWrapper) AddHoliday(w http.ResponseWriter, r *http.Request) {
 
@@ -29717,6 +29851,32 @@ func (siw *ServerInterfaceWrapper) PublishHolidayCalendar(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PublishHolidayCalendar(w, r, calendarId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SettleTentativeHoliday operation middleware
+func (siw *ServerInterfaceWrapper) SettleTentativeHoliday(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "holidayId" -------------
+	var holidayId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "holidayId", chi.URLParam(r, "holidayId"), &holidayId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "holidayId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SettleTentativeHoliday(w, r, holidayId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -42137,6 +42297,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/holiday-calendars/{calendarId}/publish", wrapper.PublishHolidayCalendar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/holiday-calendars/{calendarId}/copy", wrapper.CopyHolidayCalendar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/holidays/{holidayId}/settle", wrapper.SettleTentativeHoliday)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/permissions", wrapper.ListPermissions)
@@ -75021,6 +75187,244 @@ func (response CreateHolidayCalendardefaultApplicationProblemPlusJSONResponse) V
 	return err
 }
 
+type CopyHolidayCalendarRequestObject struct {
+	CalendarId openapi_types.UUID `json:"calendarId"`
+	Params     CopyHolidayCalendarParams
+}
+
+type CopyHolidayCalendarResponseObject interface {
+	VisitCopyHolidayCalendarResponse(w http.ResponseWriter) error
+}
+
+type CopyHolidayCalendar201ResponseHeaders struct {
+	ETag       *string
+	Location   *string
+	XRequestId *string
+}
+
+type CopyHolidayCalendar201JSONResponse struct {
+	Body    HolidayCopy
+	Headers CopyHolidayCalendar201ResponseHeaders
+}
+
+func (response CopyHolidayCalendar201JSONResponse) VisitCopyHolidayCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CopyHolidayCalendar401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CopyHolidayCalendar401ApplicationProblemPlusJSONResponse) VisitCopyHolidayCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CopyHolidayCalendar403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CopyHolidayCalendar403ApplicationProblemPlusJSONResponse) VisitCopyHolidayCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CopyHolidayCalendar404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CopyHolidayCalendar404ApplicationProblemPlusJSONResponse) VisitCopyHolidayCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CopyHolidayCalendar409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CopyHolidayCalendar409ApplicationProblemPlusJSONResponse) VisitCopyHolidayCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CopyHolidayCalendar429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CopyHolidayCalendar429ApplicationProblemPlusJSONResponse) VisitCopyHolidayCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CopyHolidayCalendardefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CopyHolidayCalendardefaultApplicationProblemPlusJSONResponse) VisitCopyHolidayCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AddHolidayRequestObject struct {
 	CalendarId openapi_types.UUID `json:"calendarId"`
 	Params     AddHolidayParams
@@ -75944,6 +76348,249 @@ type PublishHolidayCalendardefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response PublishHolidayCalendardefaultApplicationProblemPlusJSONResponse) VisitPublishHolidayCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SettleTentativeHolidayRequestObject struct {
+	HolidayId openapi_types.UUID `json:"holidayId"`
+	Body      *SettleTentativeHolidayJSONRequestBody
+}
+
+type SettleTentativeHolidayResponseObject interface {
+	VisitSettleTentativeHolidayResponse(w http.ResponseWriter) error
+}
+
+type SettleTentativeHoliday200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type SettleTentativeHoliday200JSONResponse struct {
+	Body    HolidayCalendar
+	Headers SettleTentativeHoliday200ResponseHeaders
+}
+
+func (response SettleTentativeHoliday200JSONResponse) VisitSettleTentativeHolidayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SettleTentativeHoliday401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SettleTentativeHoliday401ApplicationProblemPlusJSONResponse) VisitSettleTentativeHolidayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SettleTentativeHoliday403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SettleTentativeHoliday403ApplicationProblemPlusJSONResponse) VisitSettleTentativeHolidayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SettleTentativeHoliday404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SettleTentativeHoliday404ApplicationProblemPlusJSONResponse) VisitSettleTentativeHolidayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SettleTentativeHoliday409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SettleTentativeHoliday409ApplicationProblemPlusJSONResponse) VisitSettleTentativeHolidayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SettleTentativeHoliday422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response SettleTentativeHoliday422ApplicationProblemPlusJSONResponse) VisitSettleTentativeHolidayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SettleTentativeHoliday429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SettleTentativeHoliday429ApplicationProblemPlusJSONResponse) VisitSettleTentativeHolidayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SettleTentativeHolidaydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SettleTentativeHolidaydefaultApplicationProblemPlusJSONResponse) VisitSettleTentativeHolidayResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -158165,6 +158812,9 @@ type StrictServerInterface interface {
 	// CreateHolidayCalendar Create a holiday calendar
 	// (POST /holiday-calendars)
 	CreateHolidayCalendar(ctx context.Context, request CreateHolidayCalendarRequestObject) (CreateHolidayCalendarResponseObject, error)
+	// CopyHolidayCalendar Copy a calendar to the next year
+	// (POST /holiday-calendars/{calendarId}/copy)
+	CopyHolidayCalendar(ctx context.Context, request CopyHolidayCalendarRequestObject) (CopyHolidayCalendarResponseObject, error)
 	// AddHoliday Add a holiday
 	// (POST /holiday-calendars/{calendarId}/holidays)
 	AddHoliday(ctx context.Context, request AddHolidayRequestObject) (AddHolidayResponseObject, error)
@@ -158177,6 +158827,9 @@ type StrictServerInterface interface {
 	// PublishHolidayCalendar Publish a holiday calendar
 	// (POST /holiday-calendars/{calendarId}/publish)
 	PublishHolidayCalendar(ctx context.Context, request PublishHolidayCalendarRequestObject) (PublishHolidayCalendarResponseObject, error)
+	// SettleTentativeHoliday Confirm or move a tentative holiday
+	// (POST /holidays/{holidayId}/settle)
+	SettleTentativeHoliday(ctx context.Context, request SettleTentativeHolidayRequestObject) (SettleTentativeHolidayResponseObject, error)
 	// ListAnnouncements Announcements
 	// (GET /hr/announcements)
 	ListAnnouncements(ctx context.Context, request ListAnnouncementsRequestObject) (ListAnnouncementsResponseObject, error)
@@ -163700,6 +164353,33 @@ func (sh *strictHandler) CreateHolidayCalendar(w http.ResponseWriter, r *http.Re
 	}
 }
 
+// CopyHolidayCalendar operation middleware
+func (sh *strictHandler) CopyHolidayCalendar(w http.ResponseWriter, r *http.Request, calendarId openapi_types.UUID, params CopyHolidayCalendarParams) {
+	var request CopyHolidayCalendarRequestObject
+
+	request.CalendarId = calendarId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CopyHolidayCalendar(ctx, request.(CopyHolidayCalendarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CopyHolidayCalendar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CopyHolidayCalendarResponseObject); ok {
+		if err := validResponse.VisitCopyHolidayCalendarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // AddHoliday operation middleware
 func (sh *strictHandler) AddHoliday(w http.ResponseWriter, r *http.Request, calendarId openapi_types.UUID, params AddHolidayParams) {
 	var request AddHolidayRequestObject
@@ -163814,6 +164494,39 @@ func (sh *strictHandler) PublishHolidayCalendar(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PublishHolidayCalendarResponseObject); ok {
 		if err := validResponse.VisitPublishHolidayCalendarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SettleTentativeHoliday operation middleware
+func (sh *strictHandler) SettleTentativeHoliday(w http.ResponseWriter, r *http.Request, holidayId openapi_types.UUID) {
+	var request SettleTentativeHolidayRequestObject
+
+	request.HolidayId = holidayId
+
+	var body SettleTentativeHolidayJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SettleTentativeHoliday(ctx, request.(SettleTentativeHolidayRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SettleTentativeHoliday")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SettleTentativeHolidayResponseObject); ok {
+		if err := validResponse.VisitSettleTentativeHolidayResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -23,6 +23,10 @@ func (x problem) VisitAddHolidayResponse(w http.ResponseWriter) error           
 func (x problem) VisitPublishHolidayCalendarResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitListMyHolidaysResponse(w http.ResponseWriter) error         { return x.Write(w) }
 
+// Z-35a (D-25 (3), (4)): copying a calendar, settling a tentative holiday.
+func (x problem) VisitCopyHolidayCalendarResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitSettleTentativeHolidayResponse(w http.ResponseWriter) error { return x.Write(w) }
+
 // IMP-144: master data and grades.
 func (x problem) VisitListMasterListsResponse(w http.ResponseWriter) error   { return x.Write(w) }
 func (x problem) VisitListMasterValuesResponse(w http.ResponseWriter) error  { return x.Write(w) }

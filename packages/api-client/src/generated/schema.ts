@@ -2482,6 +2482,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/holiday-calendars/{calendarId}/copy": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly calendarId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Copy a calendar to the next year
+         * @description Starts the next year's calendar for the same branch (or the whole organization) as a draft, with each holiday on the same day and month, its name and type (D-25 (4)). Every festival holiday is marked tentative for HR to check; the others keep their mark. A holiday on 29 February is not copied to a year without one and is listed as skipped. 409 calendar_exists if the next year's calendar has already been started.
+         */
+        readonly post: operations["copyHolidayCalendar"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/holiday-calendars/{calendarId}/holidays": {
         readonly parameters: {
             readonly query?: never;
@@ -2495,7 +2517,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Add a holiday
-         * @description Only draft calendars can change.
+         * @description Only draft calendars can change. With alsoCalendarIds the holiday joins those draft calendars of the same year as well, in one step (D-25 (5)): 404 if one is not the company's, 409 calendar_published if one is published, 422 wrong_year if one is of another year, 409 date_taken if the date is taken in any of them.
          */
         readonly post: operations["addHoliday"];
         readonly delete?: never;
@@ -2517,7 +2539,7 @@ export type paths = {
         readonly get?: never;
         /**
          * Correct a holiday
-         * @description Changes a holiday's date or name. Only draft calendars can change (409 calendar_published); the date stays in the calendar's year, one holiday per date (409 date_taken).
+         * @description Changes a holiday's date, name, type or tentative mark. Only draft calendars can change (409 calendar_published); the date stays in the calendar's year, one holiday per date (409 date_taken). alsoCalendarIds is for adding only (422). In a published calendar a tentative holiday is confirmed or moved with settleTentativeHoliday.
          */
         readonly put: operations["changeHoliday"];
         readonly post?: never;
@@ -2547,6 +2569,28 @@ export type paths = {
          * @description Makes the calendar visible to employees and notifies them. Publishing twice returns 409.
          */
         readonly post: operations["publishHolidayCalendar"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/holidays/{holidayId}/settle": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly holidayId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Confirm or move a tentative holiday
+         * @description In a published calendar, confirms a tentative holiday or moves it to its confirmed date (D-25 (3)); it is no longer tentative after either. A move needs both dates after today, in the calendar's year (422 past, 422 wrong_year) and free in the calendar (409 date_taken); it recounts the leave touching either date and tells the calendar's branch (or everyone) (D-20 (4)). 409 not_tentative for a holiday that is not tentative or a calendar still in draft, where the holiday is simply corrected.
+         */
+        readonly post: operations["settleTentativeHoliday"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -12669,6 +12713,9 @@ export type components = {
             /** Format: uuid */
             readonly id: string;
             readonly name: string;
+            /** @description The date is tentative until HR confirms or moves it (D-25 (3)). A tentative holiday is a holiday all the same until it is moved. */
+            readonly tentative: boolean;
+            readonly type: components["schemas"]["HolidayType"];
         };
         readonly HolidayCalendar: {
             /** @description The branch, or null for the organization-wide calendar. */
@@ -12693,17 +12740,40 @@ export type components = {
         readonly HolidayCalendarList: {
             readonly data: readonly components["schemas"]["HolidayCalendar"][];
         };
+        readonly HolidayCopy: {
+            readonly calendar: components["schemas"]["HolidayCalendar"];
+            readonly copied: number;
+            /** @description Holidays not copied because their day does not exist next year (29 February). */
+            readonly skipped: readonly string[];
+        };
         readonly HolidayCreate: {
+            /** @description Other draft calendars of the same year the holiday joins as well, one per branch HR ticks (D-25 (5)). Adding only, never on a correction. Left out, the holiday joins this calendar only. */
+            readonly alsoCalendarIds?: readonly string[];
             /**
              * Format: date
              * @description Must fall in the calendar's year; one holiday per date.
              */
             readonly date: string;
             readonly name: string;
+            /** @description Left out, false. */
+            readonly tentative?: boolean;
+            readonly type?: components["schemas"]["HolidayType"];
         };
         readonly HolidayList: {
             readonly data: readonly components["schemas"]["Holiday"][];
         };
+        readonly HolidaySettle: {
+            /**
+             * Format: date
+             * @description Left out, null or the same date, the holiday is confirmed; another date moves it there.
+             */
+            readonly date?: string | null;
+        };
+        /**
+         * @description A label shown in the calendar (D-25 (1)); it changes no rules.
+         * @enum {string}
+         */
+        readonly HolidayType: "national" | "festival" | "regional" | "company";
         /** @description Decimal hours as a string. */
         readonly Hours: string;
         /** @description The formats in force today for the registration numbers (Z-28a2; owner decision D-28 (3)): the statutory rule family id_formats, whole-value patterns the payroll adviser confirms and locks. Values are checked after upper-casing and dropping spaces (and, for the EPF and ESI codes, / and -). */
@@ -26750,7 +26820,9 @@ export interface operations {
                      *             {
                      *               "id": "00000000-0000-7000-8000-0000000000c3",
                      *               "date": "2026-01-26",
-                     *               "name": "Example holiday"
+                     *               "name": "Example holiday",
+                     *               "type": "national",
+                     *               "tentative": false
                      *             }
                      *           ]
                      *         }
@@ -26808,7 +26880,9 @@ export interface operations {
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000c3",
                      *           "date": "2026-01-26",
-                     *           "name": "Example holiday"
+                     *           "name": "Example holiday",
+                     *           "type": "national",
+                     *           "tentative": false
                      *         }
                      *       ]
                      *     }
@@ -26820,6 +26894,62 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly copyHolidayCalendar: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                readonly calendarId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The next year's draft calendar. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "calendar": {
+                     *         "id": "00000000-0000-7000-8000-0000000000c5",
+                     *         "branch": null,
+                     *         "year": 2027,
+                     *         "status": "draft",
+                     *         "publishedAt": null,
+                     *         "holidays": [
+                     *           {
+                     *             "id": "00000000-0000-7000-8000-0000000000c3",
+                     *             "date": "2027-01-26",
+                     *             "name": "Example holiday",
+                     *             "type": "national",
+                     *             "tentative": false
+                     *           }
+                     *         ]
+                     *       },
+                     *       "copied": 1,
+                     *       "skipped": []
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["HolidayCopy"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -26841,7 +26971,8 @@ export interface operations {
                 /**
                  * @example {
                  *       "date": "2026-01-26",
-                 *       "name": "Example holiday"
+                 *       "name": "Example holiday",
+                 *       "type": "national"
                  *     }
                  */
                 readonly "application/json": components["schemas"]["HolidayCreate"];
@@ -26868,7 +26999,9 @@ export interface operations {
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000c3",
                      *           "date": "2026-01-26",
-                     *           "name": "Example holiday"
+                     *           "name": "Example holiday",
+                     *           "type": "national",
+                     *           "tentative": false
                      *         }
                      *       ]
                      *     }
@@ -26925,7 +27058,9 @@ export interface operations {
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000c3",
                      *           "date": "2026-01-26",
-                     *           "name": "Example holiday"
+                     *           "name": "Example holiday",
+                     *           "type": "national",
+                     *           "tentative": false
                      *         }
                      *       ]
                      *     }
@@ -26972,7 +27107,9 @@ export interface operations {
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000c3",
                      *           "date": "2026-01-26",
-                     *           "name": "Example holiday"
+                     *           "name": "Example holiday",
+                     *           "type": "national",
+                     *           "tentative": false
                      *         }
                      *       ]
                      *     }
@@ -27017,7 +27154,9 @@ export interface operations {
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000c3",
                      *           "date": "2026-01-26",
-                     *           "name": "Example holiday"
+                     *           "name": "Example holiday",
+                     *           "type": "national",
+                     *           "tentative": false
                      *         }
                      *       ]
                      *     }
@@ -27029,6 +27168,63 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly settleTentativeHoliday: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly holidayId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "date": "2026-03-21"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["HolidaySettle"];
+            };
+        };
+        readonly responses: {
+            /** @description The calendar holding the holiday. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000c5",
+                     *       "branch": null,
+                     *       "year": 2026,
+                     *       "status": "published",
+                     *       "publishedAt": "2026-12-06T05:00:00Z",
+                     *       "holidays": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000c3",
+                     *           "date": "2026-01-26",
+                     *           "name": "Example holiday",
+                     *           "type": "national",
+                     *           "tentative": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["HolidayCalendar"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -36012,7 +36208,9 @@ export interface operations {
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000c3",
                      *           "date": "2026-01-26",
-                     *           "name": "Example holiday"
+                     *           "name": "Example holiday",
+                     *           "type": "national",
+                     *           "tentative": false
                      *         }
                      *       ]
                      *     }

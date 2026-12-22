@@ -1672,3 +1672,20 @@ Codex unavailable until 2027-01-11; self-review of the diff.
   - three pins (14, 56 and 95) had not followed the deliberate changes of Z-33a, Z-33b and Z-34.
 - **The fixes.** Both breaches are fixed forward in 00188, not by editing the committed migrations; the pins are updated with comments. All five tests pass again.
 - **The lesson.** A unit that adds a table, a notice or a permission runs db tests 01, 14, 56/95 (where touched) and 168 among its targeted tests.
+
+## Z-35a: holiday types, tentative dates, copy, branches per holiday (IMP-318), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Why the mark changes nothing.** A tentative holiday stays a holiday for every reader. None of the eleven SQL functions and Go readers of holidays had to change, and a reader cannot misread the mark.
+- **Authority.**
+  - A published calendar stays read-only under row security. The only write into one is app.settle_tentative_holiday, a definer function that checks holidays.calendar.manage, the tenant, the tentative mark, the dates and the year itself, and recounts leave in the same transaction.
+  - The copy and the add to several calendars are plain inserts under the existing draft and permission policies.
+- **Defects found while testing.**
+  - The confirm and move audit names were first registered as application names; the database writes them. Moved to database_audit_actions (db tests 14 and 16).
+  - A test helper signed in a user that only some fixtures make; the test now makes its own user without the permission.
+  - A generator name collision: the new enum value company made oapi-codegen prefix the notification placeholder constants, so activity uses the prefixed names.
+- **Probes.**
+  - Copying a confirmed festival without marking it tentative survived at first, because every festival in the test was tentative. A confirmed festival was added, and the probe then failed the test.
+  - Ignoring alsoCalendarIds failed TestHolidayTypesTentative.
+  - Dropping the tentative mark from the row failed 2 UI tests.
+- **Rule changes with updated tests.** Two holiday UI tests compared the exact body; the dashboard fixture's holidays gained type and tentative.

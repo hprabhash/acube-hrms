@@ -173,7 +173,7 @@ func (h *Handlers) UpdateMyNotificationPreferences(ctx context.Context, req api.
 
 var (
 	placeholderRE = regexp.MustCompile(`\{(first_name|company|link)\}`)
-	allowedText   = []api.NotificationSettingsPlaceholders{api.FirstName, api.Company, api.Link}
+	allowedText   = []api.NotificationSettingsPlaceholders{api.NotificationSettingsPlaceholdersFirstName, api.NotificationSettingsPlaceholdersCompany, api.NotificationSettingsPlaceholdersLink}
 )
 
 // checkTemplateText refuses a placeholder outside the allow-list and, in a subject, a line break.

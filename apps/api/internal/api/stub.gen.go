@@ -596,6 +596,10 @@ func (Unserved) CreateHolidayCalendar(context.Context, CreateHolidayCalendarRequ
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) CopyHolidayCalendar(context.Context, CopyHolidayCalendarRequestObject) (CopyHolidayCalendarResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) AddHoliday(context.Context, AddHolidayRequestObject) (AddHolidayResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -609,6 +613,10 @@ func (Unserved) ChangeHoliday(context.Context, ChangeHolidayRequestObject) (Chan
 }
 
 func (Unserved) PublishHolidayCalendar(context.Context, PublishHolidayCalendarRequestObject) (PublishHolidayCalendarResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SettleTentativeHoliday(context.Context, SettleTentativeHolidayRequestObject) (SettleTentativeHolidayResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

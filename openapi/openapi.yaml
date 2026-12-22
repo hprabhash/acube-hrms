@@ -2076,6 +2076,8 @@ paths:
                   - id: 00000000-0000-7000-8000-0000000000c3
                     date: "2026-01-26"
                     name: Example holiday
+                    type: national
+                    tentative: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -3851,6 +3853,8 @@ paths:
                       - id: 00000000-0000-7000-8000-0000000000c3
                         date: "2026-01-26"
                         name: Example holiday
+                        type: national
+                        tentative: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -3911,6 +3915,8 @@ paths:
                   - id: 00000000-0000-7000-8000-0000000000c3
                     date: "2026-01-26"
                     name: Example holiday
+                    type: national
+                    tentative: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -3936,7 +3942,7 @@ paths:
       tags:
         - Organization
       summary: Add a holiday
-      description: Only draft calendars can change.
+      description: "Only draft calendars can change. With alsoCalendarIds the holiday joins those draft calendars of the same year as well, in one step (D-25 (5)): 404 if one is not the company's, 409 calendar_published if one is published, 422 wrong_year if one is of another year, 409 date_taken if the date is taken in any of them."
       security:
         - session: []
           csrfToken: []
@@ -3959,6 +3965,7 @@ paths:
             example:
               date: "2026-01-26"
               name: Example holiday
+              type: national
       responses:
         "201":
           description: The calendar with the new holiday.
@@ -3983,6 +3990,8 @@ paths:
                   - id: 00000000-0000-7000-8000-0000000000c3
                     date: "2026-01-26"
                     name: Example holiday
+                    type: national
+                    tentative: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4016,7 +4025,7 @@ paths:
       tags:
         - Organization
       summary: Correct a holiday
-      description: Changes a holiday's date or name. Only draft calendars can change (409 calendar_published); the date stays in the calendar's year, one holiday per date (409 date_taken).
+      description: Changes a holiday's date, name, type or tentative mark. Only draft calendars can change (409 calendar_published); the date stays in the calendar's year, one holiday per date (409 date_taken). alsoCalendarIds is for adding only (422). In a published calendar a tentative holiday is confirmed or moved with settleTentativeHoliday.
       security:
         - session: []
           csrfToken: []
@@ -4057,6 +4066,8 @@ paths:
                   - id: 00000000-0000-7000-8000-0000000000c3
                     date: "2026-01-26"
                     name: Example holiday
+                    type: national
+                    tentative: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4108,6 +4119,8 @@ paths:
                   - id: 00000000-0000-7000-8000-0000000000c3
                     date: "2026-01-26"
                     name: Example holiday
+                    type: national
+                    tentative: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4165,6 +4178,8 @@ paths:
                   - id: 00000000-0000-7000-8000-0000000000c3
                     date: "2026-01-26"
                     name: Example holiday
+                    type: national
+                    tentative: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4173,6 +4188,143 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /holiday-calendars/{calendarId}/copy:
+    parameters:
+      - name: calendarId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: copyHolidayCalendar
+      tags:
+        - Organization
+      summary: Copy a calendar to the next year
+      description: Starts the next year's calendar for the same branch (or the whole organization) as a draft, with each holiday on the same day and month, its name and type (D-25 (4)). Every festival holiday is marked tentative for HR to check; the others keep their mark. A holiday on 29 February is not copied to a year without one and is listed as skipped. 409 calendar_exists if the next year's calendar has already been started.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: holidays.calendar.manage
+        scopes:
+          - all
+        resourceCheck: The calendar must belong to the caller's organization.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: holiday_calendar.copied
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "201":
+          description: The next year's draft calendar.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HolidayCopy"
+              example:
+                calendar:
+                  id: 00000000-0000-7000-8000-0000000000c5
+                  branch: null
+                  year: 2027
+                  status: draft
+                  publishedAt: null
+                  holidays:
+                    - id: 00000000-0000-7000-8000-0000000000c3
+                      date: "2027-01-26"
+                      name: Example holiday
+                      type: national
+                      tentative: false
+                copied: 1
+                skipped: []
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /holidays/{holidayId}/settle:
+    parameters:
+      - name: holidayId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: settleTentativeHoliday
+      tags:
+        - Organization
+      summary: Confirm or move a tentative holiday
+      description: In a published calendar, confirms a tentative holiday or moves it to its confirmed date (D-25 (3)); it is no longer tentative after either. A move needs both dates after today, in the calendar's year (422 past, 422 wrong_year) and free in the calendar (409 date_taken); it recounts the leave touching either date and tells the calendar's branch (or everyone) (D-20 (4)). 409 not_tentative for a holiday that is not tentative or a calendar still in draft, where the holiday is simply corrected.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: holidays.calendar.manage
+        scopes:
+          - all
+        resourceCheck: The holiday must belong to the caller's organization.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: holiday.confirmed / holiday.moved
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HolidaySettle"
+            example:
+              date: "2026-03-21"
+      responses:
+        "200":
+          description: The calendar holding the holiday.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HolidayCalendar"
+              example:
+                id: 00000000-0000-7000-8000-0000000000c5
+                branch: null
+                year: 2026
+                status: published
+                publishedAt: "2026-12-06T05:00:00Z"
+                holidays:
+                  - id: 00000000-0000-7000-8000-0000000000c3
+                    date: "2026-01-26"
+                    name: Example holiday
+                    type: national
+                    tentative: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -41133,12 +41285,22 @@ components:
             $ref: "#/components/schemas/Assignment"
         page:
           $ref: "#/components/schemas/PageInfo"
+    HolidayType:
+      type: string
+      enum:
+        - national
+        - festival
+        - regional
+        - company
+      description: A label shown in the calendar (D-25 (1)); it changes no rules.
     Holiday:
       type: object
       required:
         - id
         - date
         - name
+        - type
+        - tentative
       properties:
         id:
           type: string
@@ -41148,6 +41310,11 @@ components:
           format: date
         name:
           type: string
+        type:
+          $ref: "#/components/schemas/HolidayType"
+        tentative:
+          type: boolean
+          description: The date is tentative until HR confirms or moves it (D-25 (3)). A tentative holiday is a holiday all the same until it is moved.
     HolidayList:
       type: object
       required:
@@ -42567,6 +42734,46 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+        type:
+          $ref: "#/components/schemas/HolidayType"
+        tentative:
+          type: boolean
+          description: Left out, false.
+        alsoCalendarIds:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+          description: Other draft calendars of the same year the holiday joins as well, one per branch HR ticks (D-25 (5)). Adding only, never on a correction. Left out, the holiday joins this calendar only.
+    HolidayCopy:
+      type: object
+      required:
+        - calendar
+        - copied
+        - skipped
+      properties:
+        calendar:
+          $ref: "#/components/schemas/HolidayCalendar"
+        copied:
+          type: integer
+          minimum: 0
+        skipped:
+          type: array
+          description: Holidays not copied because their day does not exist next year (29 February).
+          items:
+            type: string
+    HolidaySettle:
+      type: object
+      additionalProperties: false
+      properties:
+        date:
+          type:
+            - string
+            - "null"
+          format: date
+          description: Left out, null or the same date, the holiday is confirmed; another date moves it there.
     Permission:
       type: object
       required:

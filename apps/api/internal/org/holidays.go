@@ -47,7 +47,7 @@ func loadCalendars(ctx context.Context, tx db.Tx, id *openapi_types.UUID, year *
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	hs, err := tx.Query(ctx, `SELECT holiday_calendar_id, id, holiday_date, name FROM holidays
+	hs, err := tx.Query(ctx, `SELECT holiday_calendar_id, id, holiday_date, name, holiday_type, tentative FROM holidays
 		WHERE ($1::uuid IS NULL OR holiday_calendar_id = $1) ORDER BY holiday_date, id`, id)
 	if err != nil {
 		return nil, err
@@ -57,7 +57,7 @@ func loadCalendars(ctx context.Context, tx db.Tx, id *openapi_types.UUID, year *
 		var cid openapi_types.UUID
 		var hd api.Holiday
 		var d time.Time
-		if err := hs.Scan(&cid, &hd.Id, &d, &hd.Name); err != nil {
+		if err := hs.Scan(&cid, &hd.Id, &d, &hd.Name, &hd.Type, &hd.Tentative); err != nil {
 			return nil, err
 		}
 		hd.Date = openapi_types.Date{Time: d}
@@ -160,25 +160,45 @@ func (h *Handlers) AddHoliday(ctx context.Context, req api.AddHolidayRequestObje
 		if err := module.Need(ctx, tx, calendarManage); err != nil {
 			return err
 		}
-		year, err := draft(ctx, tx, req.CalendarId)
-		if err != nil {
-			return err
+		// Z-35a (D-25 (5)): the holiday joins this calendar and each other draft calendar of the
+		// same year HR ticked, all or none. Each is locked as a draft first.
+		cals := []openapi_types.UUID{req.CalendarId}
+		if req.Body.AlsoCalendarIds != nil {
+			for _, o := range *req.Body.AlsoCalendarIds {
+				if o != req.CalendarId {
+					cals = append(cals, o)
+				}
+			}
 		}
-		if req.Body.Date.Year() != year {
-			return module.Invalid("/date", "wrong_year", "The date must be in the calendar's year.")
+		for i, cid := range cals {
+			year, err := draft(ctx, tx, cid)
+			if err != nil {
+				return err
+			}
+			if req.Body.Date.Year() != year {
+				if i > 0 {
+					return module.Invalid("/alsoCalendarIds", "wrong_year", "Each calendar must be of the holiday's year.")
+				}
+				return module.Invalid("/date", "wrong_year", "The date must be in the calendar's year.")
+			}
 		}
-		var id openapi_types.UUID
-		err = tx.QueryRow(ctx, `INSERT INTO holidays (tenant_id, holiday_calendar_id, holiday_date, name) VALUES ($1::uuid, $2, $3, btrim($4)) RETURNING id`,
-			b.TenantID, req.CalendarId, req.Body.Date.Time, req.Body.Name).Scan(&id)
-		if db.SQLState(err) == db.StateUnique {
-			return module.Conflict("date_taken", "This date already has a holiday")
+		typ, tentative := holidayMarks(req.Body.Type, req.Body.Tentative)
+		for _, cid := range cals {
+			var id openapi_types.UUID
+			err := tx.QueryRow(ctx, `INSERT INTO holidays (tenant_id, holiday_calendar_id, holiday_date, name, holiday_type, tentative)
+				VALUES ($1::uuid, $2, $3, btrim($4), $5, $6) RETURNING id`,
+				b.TenantID, cid, req.Body.Date.Time, req.Body.Name, typ, tentative).Scan(&id)
+			if db.SQLState(err) == db.StateUnique {
+				return module.Conflict("date_taken", "This date already has a holiday")
+			}
+			if err != nil {
+				return err
+			}
+			if err := audit(ctx, tx, b, "holiday.added", "holiday", id.String()); err != nil {
+				return err
+			}
 		}
-		if err != nil {
-			return err
-		}
-		if err := audit(ctx, tx, b, "holiday.added", "holiday", id.String()); err != nil {
-			return err
-		}
+		var err error
 		c, err = one(ctx, tx, req.CalendarId)
 		return err
 	})
@@ -235,13 +255,22 @@ func (h *Handlers) PublishHolidayCalendar(ctx context.Context, req api.PublishHo
 // caller: the organization-wide calendar and the calendar of the branch of their current
 // position. A user without an employee record, or without a position, sees the
 // organization-wide holidays only. Drafts never show.
+// holidayMarks gives a holiday's type and tentative mark, company and false when left out (Z-35a).
+func holidayMarks(t *api.HolidayType, tentative *bool) (string, bool) {
+	typ := string(api.HolidayTypeCompany)
+	if t != nil {
+		typ = string(*t)
+	}
+	return typ, tentative != nil && *tentative
+}
+
 func (h *Handlers) ListMyHolidays(ctx context.Context, req api.ListMyHolidaysRequestObject) (api.ListMyHolidaysResponseObject, error) {
 	out := []api.Holiday{}
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 		if err := module.Need(ctx, tx, holidaysView); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT h.id, h.holiday_date, h.name
+		rows, err := tx.Query(ctx, `SELECT h.id, h.holiday_date, h.name, h.holiday_type, h.tentative
 			FROM holidays h JOIN holiday_calendars c ON c.id = h.holiday_calendar_id
 			WHERE c.status = 'published' AND c.year = $1
 			  AND (c.branch_id IS NULL OR c.branch_id = (
@@ -255,7 +284,7 @@ func (h *Handlers) ListMyHolidays(ctx context.Context, req api.ListMyHolidaysReq
 		for rows.Next() {
 			var hd api.Holiday
 			var d time.Time
-			if err := rows.Scan(&hd.Id, &d, &hd.Name); err != nil {
+			if err := rows.Scan(&hd.Id, &d, &hd.Name, &hd.Type, &hd.Tentative); err != nil {
 				return err
 			}
 			hd.Date = openapi_types.Date{Time: d}
@@ -289,11 +318,15 @@ func (h *Handlers) ChangeHoliday(ctx context.Context, req api.ChangeHolidayReque
 		if strings.TrimSpace(req.Body.Name) == "" {
 			return module.Invalid("/name", "required", "Enter the holiday's name.")
 		}
+		if req.Body.AlsoCalendarIds != nil {
+			return module.Invalid("/alsoCalendarIds", "adding_only", "Other calendars are chosen when adding a holiday.")
+		}
+		typ, tentative := holidayMarks(req.Body.Type, req.Body.Tentative)
 		if req.Body.Date.Year() != year {
 			return module.Invalid("/date", "wrong_year", "The date must be in the calendar's year.")
 		}
-		tag, err := tx.Exec(ctx, `UPDATE holidays SET holiday_date = $3, name = btrim($4) WHERE id = $1 AND holiday_calendar_id = $2`,
-			req.HolidayId, req.CalendarId, req.Body.Date.Time, req.Body.Name)
+		tag, err := tx.Exec(ctx, `UPDATE holidays SET holiday_date = $3, name = btrim($4), holiday_type = $5, tentative = $6
+			WHERE id = $1 AND holiday_calendar_id = $2`, req.HolidayId, req.CalendarId, req.Body.Date.Time, req.Body.Name, typ, tentative)
 		if db.SQLState(err) == db.StateUnique {
 			return module.Conflict("date_taken", "This date already has a holiday")
 		}

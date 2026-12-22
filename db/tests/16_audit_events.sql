@@ -38,7 +38,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- 00154 (Z-27f, D-14 (3)): exit.former_access_ended and exit.former_access_granted (added in Z-27g2's checkpoint; missed in Z-27f).
   'exit.former_access_ended,exit.former_access_granted,'
   -- 00170 (Z-30c, IMP-298): leave.recounted, written by app.recount_leave.
-  'first_admin.invitation_reissued,leave.recounted,notification.template_tested,policy_setting.locked,policy_setting.unlocked,report.schedule_sent,retention.purged,retention_terms.confirmed,retention_terms.updated,role.created,role.retired,role.updated,role_change.applied,role_change.cancelled,role_change.invalidated,role_change.rejected,role_change.requested,'
+  -- 00189 (Z-35a, D-25 (3)): holiday.confirmed and holiday.moved, written by app.settle_tentative_holiday.
+  'first_admin.invitation_reissued,holiday.confirmed,holiday.moved,leave.recounted,notification.template_tested,policy_setting.locked,policy_setting.unlocked,report.schedule_sent,retention.purged,retention_terms.confirmed,retention_terms.updated,role.created,role.retired,role.updated,role_change.applied,role_change.cancelled,role_change.invalidated,role_change.rejected,role_change.requested,'
   'role_grant.approved,role_grant.cancelled,role_grant.invalidated,role_grant.rejected,role_grant.requested,'
   'second_admin.cancelled,second_admin.completed,second_admin.expired,second_admin.fulfilled,second_admin.requested,second_admin.voided,'
   -- 00122 (Z-20, D-10): statutory_format.confirmed, statutory_rule.confirmed and statutory_rule.versioned.
@@ -71,7 +72,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'file.download_link_issued,file.scan_pending,file.upload_completed,file.upload_rejected,file.upload_started,'
   -- 00067 (IMP-144): grade.created and grade.updated.
   'grade.created,grade.updated,helpdesk.question_asked,helpdesk.reply_added,helpdesk.settings_updated,helpdesk.ticket_assigned,helpdesk.ticket_closed,helpdesk.ticket_raised,helpdesk.ticket_reopened,helpdesk.ticket_resolved,helpdesk.ticket_taken_over,'
-  'holiday.added,holiday.changed,holiday.removed,holiday_calendar.created,holiday_calendar.published,'
+  'holiday.added,holiday.changed,holiday.removed,holiday_calendar.copied,holiday_calendar.created,holiday_calendar.published,'
   -- 00072 (IMP-154): leave.policy_updated, leave.year_closed, wfh.cancelled and wfh.requested.
   -- 00168 (Z-30a2, IMP-296): leave.document_attached.
   'leave.balance_adjusted,leave.cancelled,leave.document_attached,leave.policy_updated,leave.requested,leave.settings_updated,leave.type_created,leave.type_updated,leave.year_closed,' ||

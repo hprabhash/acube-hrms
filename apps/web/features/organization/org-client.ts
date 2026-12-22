@@ -55,6 +55,13 @@ export const removeHoliday = (api: ApiClient, calendarId: string, holidayId: str
   call<Calendar>(() => api.DELETE("/holiday-calendars/{calendarId}/holidays/{holidayId}", { params: { path: { calendarId, holidayId } } }));
 export const publishCalendar = (api: ApiClient, calendarId: string) =>
   call<Calendar>(() => api.POST("/holiday-calendars/{calendarId}/publish", { params: { path: { calendarId } } }));
+// Z-35a (D-25 (4)): the next year's draft, copied from a calendar.
+export type HolidayCopy = Schemas["HolidayCopy"];
+export const copyCalendar = (api: ApiClient, calendarId: string) =>
+  call<HolidayCopy>(() => api.POST("/holiday-calendars/{calendarId}/copy", { params: { path: { calendarId } } }));
+// Z-35a (D-25 (3)): a tentative holiday of a published calendar is confirmed ({}) or moved ({ date }).
+export const settleHoliday = (api: ApiClient, holidayId: string, body: Schemas["HolidaySettle"]) =>
+  call<Calendar>(() => api.POST("/holidays/{holidayId}/settle", { params: { path: { holidayId } }, body }));
 
 export const listMyHolidays = async (api: ApiClient, year: number) =>
   rows<Holiday>(await call(() => api.GET("/me/holidays", { params: { query: { year } } })));

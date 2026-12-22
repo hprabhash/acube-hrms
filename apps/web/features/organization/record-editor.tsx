@@ -10,7 +10,8 @@ import { failMessage, type Result } from "@/lib/api-result";
 export type FieldSpec = {
   name: string;
   label: string;
-  kind?: "text" | "select";
+  /** "checks": tick boxes; the value is the ticked options' values joined by commas. */
+  kind?: "text" | "select" | "checks";
   options?: { value: string; label: string }[];
   required?: boolean;
   maxLength?: number;
@@ -132,7 +133,9 @@ export function RecordEditor<T>({
   return (
     <FormDialog open={open} onOpenChange={onOpenChange} title={title} submitLabel={submitLabel} busy={busy} problem={problem} onSubmit={submit}>
       {shown.map((f) =>
-        f.kind === "select" ? (
+        f.kind === "checks" ? (
+          <Checks key={f.name} field={f} value={values[f.name] ?? ""} error={errors[f.name]} onChange={(v) => setValues({ ...values, [f.name]: v })} />
+        ) : f.kind === "select" ? (
           <SelectField
             key={f.name}
             label={f.label}
@@ -158,6 +161,29 @@ export function RecordEditor<T>({
         ),
       )}
     </FormDialog>
+  );
+}
+
+function Checks({ field, value, error, onChange }: { field: FieldSpec; value: string; error?: string; onChange: (v: string) => void }) {
+  const ticked = new Set(value.split(",").filter(Boolean));
+  const toggle = (v: string) => {
+    const next = new Set(ticked);
+    if (next.has(v)) next.delete(v);
+    else next.add(v);
+    onChange((field.options ?? []).map((o) => o.value).filter((o) => next.has(o)).join(","));
+  };
+  return (
+    <fieldset className="grid gap-1.5">
+      <legend className="mb-1.5 text-[13px] text-ac-fg">{field.label}</legend>
+      {(field.options ?? []).map((o) => (
+        <label key={o.value} className="flex min-h-6 items-center gap-2 text-[13px] text-ac-fg">
+          <input type="checkbox" className="size-4 accent-ac-primary" checked={ticked.has(o.value)} onChange={() => toggle(o.value)} />
+          {o.label}
+        </label>
+      ))}
+      {field.hint && <p className="text-[12px] text-ac-muted">{field.hint}</p>}
+      {error && <p className="text-[12px] text-ac-error">{error}</p>}
+    </fieldset>
   );
 }
 

@@ -312,7 +312,7 @@ DesignationList:
         $ref: "#/Designation"
 Holiday:
   type: object
-  required: [id, date, name]
+  required: [id, date, name, type, tentative]
   properties:
     id:
       type: string
@@ -322,6 +322,17 @@ Holiday:
       format: date
     name:
       type: string
+    type:
+      $ref: "#/HolidayType"
+    tentative:
+      type: boolean
+      description: >-
+        The date is tentative until HR confirms or moves it (D-25 (3)). A tentative holiday is a
+        holiday all the same until it is moved.
+HolidayType:
+  type: string
+  enum: [national, festival, regional, company]
+  description: A label shown in the calendar (D-25 (1)); it changes no rules.
 HolidayCalendar:
   type: object
   required: [id, branch, year, status, publishedAt, holidays]
@@ -382,6 +393,43 @@ HolidayCreate:
       type: string
       minLength: 1
       maxLength: 200
+    type:
+      $ref: "#/HolidayType"
+    tentative:
+      type: boolean
+      description: Left out, false.
+    alsoCalendarIds:
+      type: array
+      maxItems: 100
+      uniqueItems: true
+      items:
+        type: string
+        format: uuid
+      description: >-
+        Other draft calendars of the same year the holiday joins as well, one per branch HR ticks
+        (D-25 (5)). Adding only, never on a correction. Left out, the holiday joins this calendar only.
+HolidayCopy:
+  type: object
+  required: [calendar, copied, skipped]
+  properties:
+    calendar:
+      $ref: "#/HolidayCalendar"
+    copied:
+      type: integer
+      minimum: 0
+    skipped:
+      type: array
+      description: Holidays not copied because their day does not exist next year (29 February).
+      items:
+        type: string
+HolidaySettle:
+  type: object
+  additionalProperties: false
+  properties:
+    date:
+      type: [string, "null"]
+      format: date
+      description: Left out, null or the same date, the holiday is confirmed; another date moves it there.
 HolidayList:
   type: object
   required: [data]

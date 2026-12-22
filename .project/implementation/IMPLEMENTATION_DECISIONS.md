@@ -8048,3 +8048,16 @@ This is owner decisions D-23 (5) and D-08. Migration 00187, db test 206, TestTim
 - **The export rules.** It is kept through app.record_export (kind timesheet_hours) under the D-08 limits: one running export per company, the daily starts, the row cap, the 5-minute link, and deletion after 24 hours.
 - **Audit.** Audited as timesheet.hours_exported with the dates, the project and the row count, never the content.
 - **Where.** On Timesheet weeks (a month) and on a project's Hours booked section (the shown month).
+
+## IMP-318: Z-35a, holiday types, tentative dates, copying last year and branches per holiday; DECIDED
+
+This is owner decision D-25 (1), (3), (4) and (5), and it resolves KL-71 in part; optional holidays follow in Z-35b. Migration 00189, db test 207, TestHolidayTypesTentative.
+
+- **Types.** Each holiday is national, festival, regional or company. The type is a label in the calendar and on My holidays; it changes no rules. Holidays made before this are labelled company until HR changes them. Left out of a request, the type is company.
+- **Tentative dates.**
+  - A holiday may be marked tentative. Until it is moved it is a holiday like any other for every reader (leave counts, payroll, attendance, approvals), so nothing depends on the mark.
+  - In a draft the mark is set like the name. Once the calendar is published, HR confirms the holiday or moves it to its confirmed date, through app.settle_tentative_holiday; row security keeps published calendars read-only otherwise. It is no longer tentative after either.
+  - A move needs the holiday and its new date after the company's today, in the calendar's year, on a free date. It recounts the leave touching either date (app.recount_leave, D-20 (4)), which tells each person whose leave changed, and the calendar's branch (or everyone) gets the notice holiday.moved. Audited as holiday.moved with both dates, or holiday.confirmed.
+- **Copy last year.** HR copies a calendar to the next year as a draft for the same branch (or the whole organisation). Each holiday keeps its day, month, name and type; every festival holiday is marked tentative for HR to check, and the others keep their mark. A 29 February holiday is not copied to a year without one and is reported. Refused when the next year's calendar exists. Audited as holiday_calendar.copied. This reverses the 2026-12-19 triage note that left copying out: D-25 (4) asks for it, and the tentative mark answers the reason (lunar dates move).
+- **Branches per holiday.** Adding a holiday, HR ticks the other draft calendars of the same year (one per branch) it joins as well. All or none: a calendar of another year, one not the company's, a published one or a taken date in any of them refuses the whole add.
+- **Rule change in tests.** Two holiday UI tests compared the exact request body; a body now also carries the type and the tentative mark. Updated with comments.

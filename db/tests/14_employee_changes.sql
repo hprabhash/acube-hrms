@@ -292,7 +292,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- former employee's access, written by the definer functions; missed in Z-27f's own checks, caught in Z-27g).
   'exit.former_access_ended,exit.former_access_granted,'
   -- 00170 (Z-30c, IMP-298): leave.recounted, written by app.recount_leave (found by checkpoint cp10).
-  'first_admin.invitation_reissued,leave.recounted,notification.template_tested,policy_setting.locked,policy_setting.unlocked,report.schedule_sent,retention.purged,'
+  -- 00189 (Z-35a, D-25 (3)): holiday.confirmed and holiday.moved, written by app.settle_tentative_holiday.
+  'first_admin.invitation_reissued,holiday.confirmed,holiday.moved,leave.recounted,notification.template_tested,policy_setting.locked,policy_setting.unlocked,report.schedule_sent,retention.purged,'
   -- 00145 (Z-42, D-19): retention_terms.confirmed and retention_terms.updated (the adviser's lock and the
   -- terms' edits, written by the definer setters; missed in Z-42's own checks, caught by checkpoint cp3).
   'retention_terms.confirmed,retention_terms.updated,'

@@ -119,7 +119,8 @@ describe("HolidayCalendarEditor", () => {
     expect(screen.getByText("Independence Day")).toBeTruthy();
     const put = a.calls.filter((c) => c.method === "PUT").at(-1)!;
     expect(put.url).toBe("/holiday-calendars/c27/holidays/h4");
-    expect(put.body).toEqual({ date: "2027-08-15", name: "Independence Day" });
+    // Z-35a (D-25 (1), (3)): a correction also sends the type and the tentative mark, as they were.
+    expect(put.body).toEqual({ date: "2027-08-15", name: "Independence Day", type: "company", tentative: false });
   });
 
   it("removes a draft holiday after confirming", async () => {
@@ -149,7 +150,13 @@ describe("HolidayCalendarEditor", () => {
     await user.type(within(dialog).getByLabelText("Date"), "2027-01-15");
     await user.click(within(dialog).getByRole("button", { name: "Add holiday" }));
     expect(await screen.findByText("Friday, 15 January 2027")).toBeTruthy();
-    expect(a.calls.filter((c) => c.method === "POST" && c.url.endsWith("/holidays")).at(-1)?.body).toEqual({ date: "2027-01-15", name: "Pongal" });
+    // Z-35a (D-25 (1), (3)): a new holiday also carries its type and tentative mark (company and confirmed unless chosen).
+    expect(a.calls.filter((c) => c.method === "POST" && c.url.endsWith("/holidays")).at(-1)?.body).toEqual({
+      date: "2027-01-15",
+      name: "Pongal",
+      type: "company",
+      tentative: false,
+    });
   });
 
   it("says when a date already has a holiday", async () => {

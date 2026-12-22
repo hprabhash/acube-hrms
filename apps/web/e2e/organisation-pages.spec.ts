@@ -97,7 +97,8 @@ test("a draft holiday's edit and remove dialogs", async ({ page }, info) => {
   await main.getByRole("button", { name: "Edit Republic Day" }).click({ timeout: 15_000 });
   const edit = page.getByRole("dialog", { name: "Edit holiday" });
   await expect(edit.getByLabel("Name")).toHaveValue("Republic Day");
-  await expect(edit.getByLabel("Date")).toHaveValue("2026-01-26");
+  // Exact: Z-35a added a "Date status" field to the dialog.
+  await expect(edit.getByLabel("Date", { exact: true })).toHaveValue("2026-01-26");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-holiday-edit.png` });
   await edit.getByRole("button", { name: "Cancel" }).click();
@@ -105,4 +106,22 @@ test("a draft holiday's edit and remove dialogs", async ({ page }, info) => {
   const remove = page.getByRole("dialog", { name: "Remove Republic Day?" });
   await expect(remove).toContainText("Monday, 26 January 2026");
   await expectClean(page);
+});
+
+// Z-35a (D-25): each holiday shows its type, a tentative date is marked, and the add dialog sets
+// both; the calendar copies to the next year.
+test("holiday types, tentative dates and copying to next year", async ({ page }, info) => {
+  await signInAs(page, "e2e-admin");
+  await page.goto("/organisation/holidays?year=2026");
+  const main = page.getByRole("main");
+  const list = main.getByRole("list", { name: "Holidays in 2026" });
+  await expect(list.getByText("Festival · tentative")).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByText(/1 tentative/)).toBeVisible();
+  await expect(main.getByRole("button", { name: "Copy to 2027" })).toBeVisible();
+  await main.getByRole("button", { name: "Add holiday" }).click();
+  const add = page.getByRole("dialog", { name: "Add holiday" });
+  await expect(add.getByLabel("Type")).toHaveValue("company");
+  await expect(add.getByLabel("Date status")).toHaveValue("confirmed");
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-holiday-types.png` });
 });

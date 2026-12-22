@@ -578,17 +578,20 @@ const branch = (n, code, name, city, state, status = "active") => ({
   status,
   version: `"${n}"`,
 });
+// Z-35a (D-25): each holiday has a type; festival dates may be tentative.
 const holidays = [
-  ["2026-01-01", "New Year's Day"],
-  ["2026-01-15", "Pongal"],
-  ["2026-01-26", "Republic Day"],
+  ["2026-01-01", "New Year's Day", "national", false],
+  ["2026-01-15", "Pongal", "festival", false],
+  ["2026-01-26", "Republic Day", "national", false],
   [
     "2026-04-14",
     "Tamil New Year and Dr Ambedkar Jayanti (observed by every branch)",
+    "regional",
+    false,
   ],
-  ["2026-08-15", "Independence Day"],
-  ["2026-11-08", "Deepavali"],
-].map(([date, name], i) => ({ id: id(300 + i), date, name }));
+  ["2026-08-15", "Independence Day", "national", false],
+  ["2026-11-08", "Deepavali", "festival", true],
+].map(([date, name, type, tentative], i) => ({ id: id(300 + i), date, name, type, tentative }));
 // Clients & projects (S11), with worst-case names.
 const PROJECT = {
   id: id(951),

@@ -105,6 +105,8 @@ _calendarA: &calendarA
     - id: 00000000-0000-7000-8000-0000000000c3
       date: "2026-01-26"
       name: Example holiday
+      type: national
+      tentative: false
 _settingsA: &settingsA
   passwordMinLength: 12
   lockoutThreshold: 5
@@ -543,7 +545,11 @@ holiday-calendar-holidays:
     operationId: addHoliday
     tags: [Organization]
     summary: Add a holiday
-    description: Only draft calendars can change.
+    description: >-
+      Only draft calendars can change. With alsoCalendarIds the holiday joins those draft calendars of
+      the same year as well, in one step (D-25 (5)): 404 if one is not the company's, 409
+      calendar_published if one is published, 422 wrong_year if one is of another year, 409 date_taken
+      if the date is taken in any of them.
     security: *unsafe
     x-acube-authorization:
       permission: holidays.calendar.manage
@@ -563,6 +569,7 @@ holiday-calendar-holidays:
           example:
             date: "2026-01-26"
             name: Example holiday
+            type: national
     responses:
       <<: *guarded
       "201":
@@ -595,7 +602,11 @@ holiday-calendar-holiday:
     operationId: changeHoliday
     tags: [Organization]
     summary: Correct a holiday
-    description: Changes a holiday's date or name. Only draft calendars can change (409 calendar_published); the date stays in the calendar's year, one holiday per date (409 date_taken).
+    description: >-
+      Changes a holiday's date, name, type or tentative mark. Only draft calendars can change (409
+      calendar_published); the date stays in the calendar's year, one holiday per date (409
+      date_taken). alsoCalendarIds is for adding only (422). In a published calendar a tentative
+      holiday is confirmed or moved with settleTentativeHoliday.
     security: *unsafe
     x-acube-authorization:
       permission: holidays.calendar.manage
@@ -688,6 +699,110 @@ holiday-calendar-publish:
               publishedAt: "2026-12-06T05:00:00Z"
       "404": *r404
       "409": *r409
+
+holiday-calendar-copy:
+  parameters:
+    - name: calendarId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: copyHolidayCalendar
+    tags: [Organization]
+    summary: Copy a calendar to the next year
+    description: >-
+      Starts the next year's calendar for the same branch (or the whole organization) as a draft,
+      with each holiday on the same day and month, its name and type (D-25 (4)). Every festival
+      holiday is marked tentative for HR to check; the others keep their mark. A holiday on 29
+      February is not copied to a year without one and is listed as skipped. 409 calendar_exists if
+      the next year's calendar has already been started.
+    security: *unsafe
+    x-acube-authorization:
+      permission: holidays.calendar.manage
+      scopes: [all]
+      resourceCheck: The calendar must belong to the caller's organization.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: holiday_calendar.copied
+    parameters:
+      - *idempotencyKey
+    responses:
+      <<: *guarded
+      "201":
+        description: The next year's draft calendar.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/organization.yaml#/HolidayCopy"
+            example:
+              calendar:
+                <<: *calendarA
+                year: 2027
+                holidays:
+                  - id: 00000000-0000-7000-8000-0000000000c3
+                    date: "2027-01-26"
+                    name: Example holiday
+                    type: national
+                    tentative: false
+              copied: 1
+              skipped: []
+      "404": *r404
+      "409": *r409
+
+holiday-settle:
+  parameters:
+    - name: holidayId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: settleTentativeHoliday
+    tags: [Organization]
+    summary: Confirm or move a tentative holiday
+    description: >-
+      In a published calendar, confirms a tentative holiday or moves it to its confirmed date (D-25
+      (3)); it is no longer tentative after either. A move needs both dates after today, in the
+      calendar's year (422 past, 422 wrong_year) and free in the calendar (409 date_taken); it
+      recounts the leave touching either date and tells the calendar's branch (or everyone)
+      (D-20 (4)). 409 not_tentative for a holiday that is not tentative or a calendar still in draft,
+      where the holiday is simply corrected.
+    security: *unsafe
+    x-acube-authorization:
+      permission: holidays.calendar.manage
+      scopes: [all]
+      resourceCheck: The holiday must belong to the caller's organization.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: holiday.confirmed / holiday.moved
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/organization.yaml#/HolidaySettle"
+          example:
+            date: "2026-03-21"
+    responses:
+      <<: *guarded
+      "200":
+        description: The calendar holding the holiday.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/organization.yaml#/HolidayCalendar"
+            example:
+              <<: *calendarA
+              status: published
+              publishedAt: "2026-12-06T05:00:00Z"
+      "404": *r404
+      "409": *r409
+      "422": *r422
 
 notification-settings:
   get:

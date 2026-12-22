@@ -41,7 +41,8 @@ describe("daysUntil", () => {
 });
 
 describe("upcomingHolidays", () => {
-  const h = (date: string, name: string) => ({ id: date, date, name });
+  // Z-35a: a holiday also has a type and a tentative mark.
+  const h = (date: string, name: string) => ({ id: date, date, name, type: "national" as const, tentative: false });
   it("keeps today and later, in date order, across the two years", () => {
     const got = upcomingHolidays(
       "2026-12-12",

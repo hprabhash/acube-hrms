@@ -523,6 +523,8 @@ me-holidays:
                 - id: 00000000-0000-7000-8000-0000000000c3
                   date: "2026-01-26"
                   name: Example holiday
+                  type: national
+                  tentative: false
       "422": *r422
 
 me-notifications:

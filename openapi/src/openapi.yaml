@@ -177,6 +177,10 @@ paths:
     $ref: paths/organization.yaml#/holiday-calendar-holiday
   /holiday-calendars/{calendarId}/publish:
     $ref: paths/organization.yaml#/holiday-calendar-publish
+  /holiday-calendars/{calendarId}/copy:
+    $ref: paths/organization.yaml#/holiday-calendar-copy
+  /holidays/{holidayId}/settle:
+    $ref: paths/organization.yaml#/holiday-settle
   /permissions:
     $ref: paths/access.yaml#/permissions
   /roles:
