@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00203
+- **Schema version:** migration 00204
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 206 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 708 functions of schema `app`.
@@ -8611,7 +8611,7 @@ Constraints and indexes:
 - Check `saved_reports_check1`: `CHECK (((to_date IS NULL) OR ((to_date >= from_date) AND ((to_date - from_date) < 366))))`
 - Check `saved_reports_name_check`: `CHECK ((((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 100)) AND (name = btrim(name)) AND (name !~ '[[:cntrl:]]'::text)))`
 - Check `saved_reports_period_check`: `CHECK ((period = ANY (ARRAY['this_month'::text, 'last_month'::text, 'this_quarter'::text, 'last_quarter'::text, 'this_financial_year'::text, 'last_financial_year'::text, 'fixed_dates'::text])))`
-- Check `saved_reports_report_key_check`: `CHECK ((report_key = ANY (ARRAY['headcount'::text, 'movement'::text, 'leave'::text, 'attendance'::text, 'timesheets'::text, 'billable_expenses'::text, 'utilisation'::text, 'assets'::text, 'helpdesk'::text])))`
+- Check `saved_reports_report_key_check`: `CHECK ((report_key = ANY (ARRAY['headcount'::text, 'movement'::text, 'leave'::text, 'attendance'::text, 'timesheets'::text, 'billable_expenses'::text, 'utilisation'::text, 'assets'::text, 'helpdesk'::text, 'claims_advances'::text, 'access_review'::text])))`
 - Check `saved_reports_version_check`: `CHECK ((version >= 1))`
 - Index `saved_reports_name`: `btree (tenant_id, owner_user_id, lower(name))`
 

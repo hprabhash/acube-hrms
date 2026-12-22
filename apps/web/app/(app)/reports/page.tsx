@@ -52,13 +52,19 @@ export default async function ReportsPage() {
     ["it", "hr", "payroll", "facilities"].some((q) => can(`helpdesk.${q}.handle`))
   )
     available.push("helpdesk");
+  // Z-40b2 (D-24 (5), (6)): claim and advance amounts for payroll salary readers (the API needs the
+  // code in all branches); the access review for those who view roles and sign-in accounts.
+  if (can("employees.directory.view") && can("payroll.salary.view"))
+    available.push("claims_advances");
+  if (can("access.roles.view") && can("users.view"))
+    available.push("access_review");
   return (
     <>
       <AppHeader title="Reports" />
       <PageMain>
         <PageHeader
           title="Reports"
-          description="Headcount, joiners and leavers, leave, attendance, timesheet hours and utilisation, billable expenses, assets and help desk, with a CSV export. Save a report with its period and filters to open it again, share it or schedule it."
+          description="Headcount, joiners and leavers, leave, attendance, timesheet hours and utilisation, billable expenses, assets, help desk, claims and advances, and an access review, with a CSV export. Save a report with its period and filters to open it again, share it or schedule it."
           actions={
             can("reports.view") ? (
               <Link href="/reports/saved" className={buttonClass}>

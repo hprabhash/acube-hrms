@@ -411,6 +411,89 @@ helpdesk:
               categories:
                 - { category: it, raised: 4, resolved: 3, openAtEnd: 1, medianFirstResponseHours: 2.5, medianResolutionHours: 20 }
 
+claims-advances:
+  get:
+    operationId: getClaimsAdvancesReport
+    tags: [Reports]
+    summary: Claims and advances
+    description: >-
+      Claim amounts by type and status for expense dates in the period (waiting with the approver or
+      payroll, verified, rejected; withdrawn left out), and salary advances and loans requested in the
+      period by kind and status (owner decision D-24 (5)). Money data (D-24 (6)): needs reports.view,
+      employees.directory.view and all-branch payroll.salary.view; counts only people the grants cover.
+    x-acube-authorization:
+      permission: reports.view
+      scopes: [branch, all]
+      resourceCheck: Also employees.directory.view and all-branch payroll.salary.view; people the grants cover.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    parameters: [*from, *to, *branchId, *departmentId]
+    responses:
+      <<: *guarded
+      "200":
+        description: Claims and advances.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/reports.yaml#/ClaimsAdvancesReport"
+            example:
+              from: "2026-11-01"
+              to: "2026-11-30"
+              claims:
+                - claimType: { id: "00000000-0000-7000-8000-00000000d001", code: "HOTEL", name: "Hotel stay" }
+                  waitingClaims: 2
+                  waitingAmount: "750.00"
+                  verifiedClaims: 1
+                  verifiedAmount: "1200.00"
+                  rejectedClaims: 0
+                  rejectedAmount: "0.00"
+                  people: 1
+              advances:
+                - { kind: advance, requested: 1, requestedAmount: "20000.00", pending: 0, approved: 1, approvedAmount: "20000.00", rejected: 0, cancelled: 0 }
+
+access-review:
+  get:
+    operationId: getAccessReviewReport
+    tags: [Reports]
+    summary: Access review
+    description: >-
+      Every sign-in account with the roles it holds, their branches and the sensitive codes they give,
+      as of now (owner decision D-24 (5)). Grants keep no history, so there is no period. Needs
+      reports.view, access.roles.view and users.view.
+    x-acube-authorization:
+      permission: reports.view
+      scopes: [branch, all]
+      resourceCheck: Also access.roles.view and users.view.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The access review.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/reports.yaml#/AccessReviewReport"
+            example:
+              asOf: "2026-12-23"
+              users: 1
+              withRoles: 1
+              disabledWithRoles: 0
+              rows:
+                - user: { id: "00000000-0000-7000-8000-0000000000a1", displayName: "Asha Rao" }
+                  email: "asha@tenant-a.example"
+                  status: active
+                  roles:
+                    - role: { id: "00000000-0000-7000-8000-0000000000c1", key: "hr_admin", name: "HR admin" }
+                      allBranches: true
+                      branches: []
+                  permissions: 24
+                  sensitivePermissions: [employees.personal.view]
+
 exports:
   post:
     operationId: exportReport

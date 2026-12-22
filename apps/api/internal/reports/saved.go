@@ -417,8 +417,7 @@ func (h *Handlers) CreateSavedReport(ctx context.Context, req api.CreateSavedRep
 	in := *req.Body
 	var out api.SavedReport
 	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
-		codes, known := moduleCodes[in.ReportKey]
-		if !known {
+		if _, known := moduleCodes[in.ReportKey]; !known {
 			return module.Invalid("/reportKey", "invalid", "Choose a report.")
 		}
 		// Z-36: the income is read under the billing permission and exported, never saved.
@@ -426,7 +425,7 @@ func (h *Handlers) CreateSavedReport(ctx context.Context, req api.CreateSavedRep
 			return module.Invalid("/reportKey", "not_saveable", "Project income cannot be saved. Export it from Billing, Income.")
 		}
 		// The owner must be able to run it now.
-		if err := need(ctx, tx, codes...); err != nil {
+		if err := needFor(ctx, tx, in.ReportKey); err != nil {
 			return err
 		}
 		name, err := checkName(in.Name)
@@ -605,7 +604,7 @@ func run(ctx context.Context, tx db.Tx, b db.Binding, id openapi_types.UUID) (ap
 	if err != nil {
 		return out, err
 	}
-	if err := need(ctx, tx, moduleCodes[s.ReportKey]...); err != nil {
+	if err := needFor(ctx, tx, s.ReportKey); err != nil {
 		return out, err
 	}
 	today, err := companyToday(ctx, tx)
@@ -661,6 +660,14 @@ func run(ctx context.Context, tx db.Tx, b db.Binding, id openapi_types.UUID) (ap
 	case api.SavedReportKeyHelpdesk:
 		r, err := helpdeskOf(ctx, tx, from, to, sc)
 		out.Helpdesk = &r
+		return out, err
+	case api.SavedReportKeyClaimsAdvances:
+		r, err := claimsAdvancesOf(ctx, tx, from, to, sc)
+		out.ClaimsAdvances = &r
+		return out, err
+	case api.SavedReportKeyAccessReview:
+		r, err := accessReviewOf(ctx, tx)
+		out.AccessReview = &r
 		return out, err
 	}
 	return out, fmt.Errorf("reports: unknown saved report %q", s.ReportKey)
@@ -759,6 +766,33 @@ func Table(r api.SavedReportRun) ([]string, [][]string) {
 		d := r.Helpdesk
 		rows = append(rows, []string{"Total", strconv.Itoa(d.Raised), strconv.Itoa(d.Resolved), strconv.Itoa(d.OpenAtEnd), optNum(d.MedianFirstResponseHours), optNum(d.MedianResolutionHours)})
 		return []string{"Category", "Raised", "Resolved", "Open at the end", "Median hours to first response", "Median hours to resolution"}, rows
+	case r.ClaimsAdvances != nil:
+		for _, x := range r.ClaimsAdvances.Claims {
+			rows = append(rows, []string{"Claim", x.ClaimType.Name, strconv.Itoa(x.WaitingClaims), x.WaitingAmount, strconv.Itoa(x.VerifiedClaims), x.VerifiedAmount,
+				strconv.Itoa(x.RejectedClaims), x.RejectedAmount, ""})
+		}
+		for _, x := range r.ClaimsAdvances.Advances {
+			rows = append(rows, []string{"Advance or loan", string(x.Kind), strconv.Itoa(x.Pending), "", strconv.Itoa(x.Approved), x.ApprovedAmount,
+				strconv.Itoa(x.Rejected), "", strconv.Itoa(x.Cancelled)})
+		}
+		return []string{"Kind", "Type", "Waiting", "Waiting (Rs)", "Verified or approved", "Verified or approved (Rs)", "Rejected", "Rejected (Rs)", "Cancelled"}, rows
+	case r.AccessReview != nil:
+		for _, x := range r.AccessReview.Rows {
+			names := []string{}
+			for _, g := range x.Roles {
+				scope := "all branches"
+				if !g.AllBranches {
+					b := []string{}
+					for _, br := range g.Branches {
+						b = append(b, br.Name)
+					}
+					scope = strings.Join(b, ", ")
+				}
+				names = append(names, g.Role.Name+" ("+scope+")")
+			}
+			rows = append(rows, []string{x.User.DisplayName, x.Email, string(x.Status), strings.Join(names, "; "), strconv.Itoa(x.Permissions), strings.Join(x.SensitivePermissions, " ")})
+		}
+		return []string{"Name", "Email", "Status", "Roles", "Permissions", "Sensitive permissions"}, rows
 	}
 	return []string{}, rows
 }
@@ -782,10 +816,14 @@ func exportName(r api.SavedReportRun) string {
 	if r.Headcount != nil {
 		return "headcount-" + r.To.Format("2006-01-02") + ".csv"
 	}
+	if r.AccessReview != nil {
+		return "access-review-" + r.AccessReview.AsOf.Format("2006-01-02") + ".csv"
+	}
 	names := map[api.SavedReportKey]string{api.SavedReportKeyMovement: "joiners-leavers", api.SavedReportKeyLeave: "leave",
 		api.SavedReportKeyAttendance: "attendance", api.SavedReportKeyTimesheets: "timesheet-hours",
 		api.SavedReportKeyBillableExpenses: "billable-expenses", api.SavedReportKeyProjectIncome: "project-income",
-		api.SavedReportKeyUtilisation: "utilisation", api.SavedReportKeyAssets: "assets", api.SavedReportKeyHelpdesk: "help-desk"}
+		api.SavedReportKeyUtilisation: "utilisation", api.SavedReportKeyAssets: "assets", api.SavedReportKeyHelpdesk: "help-desk",
+		api.SavedReportKeyClaimsAdvances: "claims-advances", api.SavedReportKeyAccessReview: "access-review"}
 	return names[r.SavedReport.ReportKey] + "-" + r.From.Format("2006-01-02") + "-to-" + r.To.Format("2006-01-02") + ".csv"
 }
 
@@ -834,11 +872,10 @@ func (h *Handlers) ExportReport(ctx context.Context, req api.ExportReportRequest
 			return err
 		}
 		body := req.Body
-		codes, known := moduleCodes[body.Report]
-		if !known {
+		if _, known := moduleCodes[body.Report]; !known {
 			return module.Invalid("/report", "invalid", "Choose a report.")
 		}
-		if err := need(ctx, tx, codes...); err != nil {
+		if err := needFor(ctx, tx, body.Report); err != nil {
 			return err
 		}
 		r := api.SavedReportRun{SavedReport: api.SavedReport{ReportKey: body.Report}, From: body.To, To: body.To}
@@ -848,6 +885,11 @@ func (h *Handlers) ExportReport(ctx context.Context, req api.ExportReportRequest
 			var x api.HeadcountReport
 			x, err = headcountOf(ctx, tx, body.To, sc)
 			r.Headcount = &x
+		} else if body.Report == api.SavedReportKeyAccessReview {
+			// Z-40b2: the access review is as of now; it has no period.
+			var x api.AccessReviewReport
+			x, err = accessReviewOf(ctx, tx)
+			r.AccessReview, r.From, r.To = &x, x.AsOf, x.AsOf
 		} else {
 			if body.From == nil {
 				return module.Invalid("/from", "required", "Choose the first day of the period.")
@@ -930,6 +972,14 @@ func runPeriod(ctx context.Context, tx db.Tx, b db.Binding, r *api.SavedReportRu
 		var x api.HelpdeskReport
 		x, err = helpdeskOf(ctx, tx, r.From, r.To, sc)
 		r.Helpdesk = &x
+	case api.SavedReportKeyClaimsAdvances:
+		var x api.ClaimsAdvancesReport
+		x, err = claimsAdvancesOf(ctx, tx, r.From, r.To, sc)
+		r.ClaimsAdvances = &x
+	case api.SavedReportKeyAccessReview:
+		var x api.AccessReviewReport
+		x, err = accessReviewOf(ctx, tx)
+		r.AccessReview = &x
 	default:
 		err = fmt.Errorf("reports: unknown report %q", r.SavedReport.ReportKey)
 	}

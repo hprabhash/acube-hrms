@@ -38,6 +38,8 @@ import {
   utilisation,
   assets,
   helpdesk,
+  claimsAdvances,
+  accessReview,
   exportReport,
   type AttendanceReport,
   type HeadcountReport,
@@ -50,6 +52,8 @@ import {
   type UtilisationReport,
   type AssetReport,
   type HelpdeskReport,
+  type ClaimsAdvancesReport,
+  type AccessReviewReport,
 } from "./reports-client";
 import { money, paise, rupees } from "@/features/payroll/payroll-logic";
 import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
@@ -64,7 +68,9 @@ export type ReportId =
   | "billable_expenses"
   | "utilisation"
   | "assets"
-  | "helpdesk";
+  | "helpdesk"
+  | "claims_advances"
+  | "access_review";
 // Z-36: project income is exported from Clients & projects, Income, and never saved; it has a title
 // for completeness only.
 export const TITLES: Record<ReportId | "project_income", string> = {
@@ -78,6 +84,8 @@ export const TITLES: Record<ReportId | "project_income", string> = {
   utilisation: "Utilisation",
   assets: "Assets",
   helpdesk: "Help desk",
+  claims_advances: "Claims and advances",
+  access_review: "Access review",
 };
 
 function Bar({ value, max }: { value: number; max: number }) {
@@ -170,8 +178,11 @@ export function Reports({
       </EmptyState>
     );
 
+  // Z-40b2: the access review is as of now; it has no period or filters.
   const problem =
-    tab === "headcount"
+    tab === "access_review"
+      ? null
+      : tab === "headcount"
       ? on
         ? null
         : "Choose a day."
@@ -248,7 +259,11 @@ export function Reports({
           "grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4",
         )}
       >
-        {tab === "headcount" ? (
+        {tab === "access_review" ? (
+          <p className="text-[13px] text-ac-muted sm:col-span-2 lg:col-span-4">
+            As of today. The access review has no period or filters: role grants keep no history.
+          </p>
+        ) : tab === "headcount" ? (
           <TextField
             label="On"
             type="date"
@@ -272,6 +287,8 @@ export function Reports({
             />
           </>
         )}
+        {tab !== "access_review" && (
+        <>
         <SelectField
           label="Branch"
           value={scope.branchId ?? ""}
@@ -303,6 +320,8 @@ export function Reports({
             }))
           }
         />
+        </>
+        )}
       </section>
       {problem ? (
         <p
@@ -327,6 +346,10 @@ export function Reports({
         <AssetView api={api} period={period} exportFor={exportFor} />
       ) : tab === "helpdesk" ? (
         <HelpdeskView api={api} period={period} exportFor={exportFor} />
+      ) : tab === "claims_advances" ? (
+        <ClaimsAdvancesView api={api} period={period} exportFor={exportFor} />
+      ) : tab === "access_review" ? (
+        <AccessReviewView api={api} exportFor={exportFor} />
       ) : (
         <BillableExpenseView api={api} period={period} exportFor={exportFor} />
       )}
@@ -1108,6 +1131,186 @@ export function HelpdeskResult({ r, exportButton }: Shown<HelpdeskReport>) {
           ]}
         />
       )}
+    </ReportCard>
+  );
+}
+
+// ---- Z-40b2 (owner decision D-24 (5), (6)): claims and advances, and the access review ----
+
+const sumPaise = (values: string[]) => values.reduce((n, v) => n + paise(v), 0n);
+const LOAN_KIND: Record<ClaimsAdvancesReport["advances"][number]["kind"], string> = {
+  advance: "Salary advance",
+  loan: "Loan",
+};
+
+function ClaimsAdvancesView({ api, period, exportFor }: { api: ApiClient; period: Period; exportFor: ExportFor }) {
+  const [state, reload] = useLoad(
+    () => claimsAdvances(api, period),
+    [api, period.from, period.to, period.branchId, period.departmentId],
+  );
+  if (state.kind === "loading")
+    return <LoadingRows rows={4} label="Loading the report" />;
+  if (state.kind !== "ok")
+    return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const any = state.data.claims.length + state.data.advances.length > 0;
+  return (
+    <ClaimsAdvancesResult
+      r={state.data}
+      exportButton={any && exportFor?.({ report: "claims_advances", ...period })}
+    />
+  );
+}
+
+export function ClaimsAdvancesResult({ r, exportButton }: Shown<ClaimsAdvancesReport>) {
+  const claims = Array.from(r.claims);
+  const advances = Array.from(r.advances);
+  return (
+    <ReportCard
+      title="Claims and advances"
+      note="Claims by the day of the expense: waiting with the approver or payroll, verified by payroll, or rejected; withdrawn claims are left out. Salary advances and loans by the day they were requested. Money data: payroll salary readers in all branches only."
+      exportButton={exportButton}
+    >
+      <Tiles
+        tiles={[
+          ["Claims verified", money(rupees(sumPaise(claims.map((c) => c.verifiedAmount))))],
+          ["Claims waiting", money(rupees(sumPaise(claims.map((c) => c.waitingAmount))))],
+          ["Advances and loans approved", money(rupees(sumPaise(advances.map((a) => a.approvedAmount))))],
+          ["Waiting for a decision", num(advances.reduce((n, a) => n + a.pending, 0))],
+        ]}
+      />
+      {claims.length + advances.length === 0 ? (
+        <div className="border-t border-ac-border">
+          <EmptyState title="No claims or advances">
+            No claim, advance or loan falls in this period.
+          </EmptyState>
+        </div>
+      ) : (
+        <>
+          {claims.length > 0 && (
+            <GroupTable
+              label="Claims by type"
+              rows={claims}
+              measure={(x) => asNumber(x.verifiedAmount)}
+              columns={[
+                {
+                  head: "Type",
+                  cell: (x) => <span className="font-medium text-ac-fg">{x.claimType.name}</span>,
+                },
+                { head: "Waiting", cell: (x) => `${num(x.waitingClaims)} · ${money(x.waitingAmount)}`, numeric: true },
+                { head: "Verified", cell: (x) => `${num(x.verifiedClaims)} · ${money(x.verifiedAmount)}`, numeric: true },
+                { head: "Rejected", cell: (x) => `${num(x.rejectedClaims)} · ${money(x.rejectedAmount)}`, numeric: true },
+                { head: "People", cell: (x) => num(x.people), numeric: true },
+              ]}
+            />
+          )}
+          {advances.length > 0 && (
+            <GroupTable
+              label="Advances and loans"
+              rows={advances}
+              measure={(x) => asNumber(x.requestedAmount)}
+              columns={[
+                {
+                  head: "Kind",
+                  cell: (x) => <span className="font-medium text-ac-fg">{LOAN_KIND[x.kind]}</span>,
+                },
+                { head: "Requested", cell: (x) => `${num(x.requested)} · ${money(x.requestedAmount)}`, numeric: true },
+                { head: "Waiting", cell: (x) => num(x.pending), numeric: true },
+                { head: "Approved", cell: (x) => `${num(x.approved)} · ${money(x.approvedAmount)}`, numeric: true },
+                { head: "Rejected", cell: (x) => num(x.rejected), numeric: true },
+                { head: "Cancelled", cell: (x) => num(x.cancelled), numeric: true },
+              ]}
+            />
+          )}
+        </>
+      )}
+    </ReportCard>
+  );
+}
+
+const ACCOUNT_STATUS: Record<AccessReviewReport["rows"][number]["status"], string> = {
+  active: "Active",
+  invited: "Invited",
+  disabled: "Disabled",
+};
+
+function AccessReviewView({ api, exportFor }: { api: ApiClient; exportFor: ExportFor }) {
+  const [state, reload] = useLoad(() => accessReview(api), [api]);
+  if (state.kind === "loading")
+    return <LoadingRows rows={4} label="Loading the report" />;
+  if (state.kind !== "ok")
+    return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  return (
+    <AccessReviewResult
+      r={state.data}
+      exportButton={
+        state.data.rows.length > 0 &&
+        exportFor?.({ report: "access_review", to: state.data.asOf })
+      }
+    />
+  );
+}
+
+export function AccessReviewResult({ r, exportButton }: Shown<AccessReviewReport>) {
+  const rows = Array.from(r.rows);
+  return (
+    <ReportCard
+      title="Access review"
+      note={`Every sign-in account with the roles it holds, their branches and the sensitive permissions they give, as of ${dayLabel(r.asOf)}. Review disabled accounts that still hold a role first.`}
+      exportButton={exportButton}
+    >
+      <Tiles
+        tiles={[
+          ["Accounts", num(r.users)],
+          ["With a role", num(r.withRoles)],
+          ["Disabled, still holding a role", num(r.disabledWithRoles)],
+        ]}
+      />
+      <GroupTable
+        label="Access by account"
+        rows={rows}
+        measure={(x) => x.permissions}
+        columns={[
+          {
+            head: "Account",
+            cell: (x) => (
+              <span className="grid">
+                <span className="font-medium text-ac-fg">{x.user.displayName}</span>
+                <span className="text-[12px] text-ac-muted">{x.email}</span>
+              </span>
+            ),
+          },
+          { head: "Status", cell: (x) => ACCOUNT_STATUS[x.status] },
+          {
+            head: "Roles",
+            cell: (x) =>
+              x.roles.length === 0 ? (
+                <span className="text-ac-muted">No role</span>
+              ) : (
+                <ul className="grid gap-0.5">
+                  {x.roles.map((g, i) => (
+                    <li key={i}>
+                      {`${g.role.name} (${g.allBranches ? "all branches" : g.branches.map((b) => b.name).join(", ")})`}
+                    </li>
+                  ))}
+                </ul>
+              ),
+          },
+          { head: "Permissions", cell: (x) => num(x.permissions), numeric: true },
+          {
+            head: "Sensitive",
+            cell: (x) =>
+              x.sensitivePermissions.length === 0 ? (
+                "—"
+              ) : (
+                <ul className="grid gap-0.5 font-mono text-[12px]">
+                  {x.sensitivePermissions.map((c) => (
+                    <li key={c}>{c}</li>
+                  ))}
+                </ul>
+              ),
+          },
+        ]}
+      />
     </ReportCard>
   );
 }

@@ -8696,6 +8696,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/reports/access-review": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Access review
+         * @description Every sign-in account with the roles it holds, their branches and the sensitive codes they give, as of now (owner decision D-24 (5)). Grants keep no history, so there is no period. Needs reports.view, access.roles.view and users.view.
+         */
+        readonly get: operations["getAccessReviewReport"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/reports/assets": {
         readonly parameters: {
             readonly query?: never;
@@ -8748,6 +8768,26 @@ export type paths = {
          * @description Expense claims marked billable to a client project, by client and project, for expense dates in the period (Z-26e; owner decision D-18 (6)): verified by payroll, and still waiting with the approver or payroll; rejected and withdrawn claims are left out. No invoicing. Needs reports.view, employees.directory.view, projects.master.view and all-branch projects.billing.view (the code that reads project income, D-26 (8)); counts only people the grants cover.
          */
         readonly get: operations["getBillableExpenseReport"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/reports/claims-advances": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Claims and advances
+         * @description Claim amounts by type and status for expense dates in the period (waiting with the approver or payroll, verified, rejected; withdrawn left out), and salary advances and loans requested in the period by kind and status (owner decision D-24 (5)). Money data (D-24 (6)): needs reports.view, employees.directory.view and all-branch payroll.salary.view; counts only people the grants cover.
+         */
+        readonly get: operations["getClaimsAdvancesReport"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -10321,6 +10361,44 @@ export type components = {
             readonly name: string;
             readonly notes?: string | null;
         };
+        /** @description The access review (owner decision D-24 (5)): every sign-in account of the company with the roles it holds, their branches and the sensitive codes they give, as of now (grants keep no history); the period and filters do not apply. Needs reports.view, access.roles.view and users.view. */
+        readonly AccessReviewReport: {
+            /**
+             * Format: date
+             * @description The company's today.
+             */
+            readonly asOf: string;
+            /** @description Disabled accounts still holding a role, to review first. */
+            readonly disabledWithRoles: number;
+            /** @description Every account, by name. */
+            readonly rows: readonly components["schemas"]["AccessReviewUser"][];
+            readonly users: number;
+            /** @description Accounts holding at least one role. */
+            readonly withRoles: number;
+        };
+        readonly AccessReviewRole: {
+            readonly allBranches: boolean;
+            /** @description The branches of a branch-limited grant, by name; empty for all branches. */
+            readonly branches: readonly components["schemas"]["Ref"][];
+            readonly role: {
+                /** Format: uuid */
+                readonly id: string;
+                readonly key: string;
+                readonly name: string;
+            };
+        };
+        readonly AccessReviewUser: {
+            readonly email: string;
+            /** @description Distinct permission codes the roles give to use. */
+            readonly permissions: number;
+            /** @description The roles held, by name. */
+            readonly roles: readonly components["schemas"]["AccessReviewRole"][];
+            /** @description Of those, the codes marked sensitive in the catalogue, in order. */
+            readonly sensitivePermissions: readonly string[];
+            /** @enum {string} */
+            readonly status: "invited" | "active" | "disabled";
+            readonly user: components["schemas"]["UserRef"];
+        };
         readonly AccountActionApproval: {
             /** @description The targetState shown with the request; a different one answers 412. */
             readonly targetState: string;
@@ -10383,6 +10461,19 @@ export type components = {
         };
         /** @enum {string} */
         readonly ActiveStatus: "active" | "inactive";
+        readonly AdvancesReportRow: {
+            readonly approved: number;
+            readonly approvedAmount: components["schemas"]["Rupees"];
+            readonly cancelled: number;
+            /** @enum {string} */
+            readonly kind: "advance" | "loan";
+            /** @description Of those, still waiting for a decision. */
+            readonly pending: number;
+            readonly rejected: number;
+            /** @description Requests made in the period. */
+            readonly requested: number;
+            readonly requestedAmount: components["schemas"]["Rupees"];
+        };
         /** @description A post as HR manages it. */
         readonly Announcement: {
             /** Format: date-time */
@@ -11828,6 +11919,17 @@ export type components = {
             readonly source: string;
             readonly version: number;
         };
+        /** @description Claims and advances (owner decision D-24 (5), (6)): claim amounts by type and status for expense dates in the period, and salary advances and loans requested in the period by kind and status, for the people the caller's grants cover. Money data: all-branch payroll.salary.view only. */
+        readonly ClaimsAdvancesReport: {
+            /** @description Advances, then loans, when any was requested in the period. */
+            readonly advances: readonly components["schemas"]["AdvancesReportRow"][];
+            /** @description Claim types with a claim in the period, withdrawn claims aside, by name. */
+            readonly claims: readonly components["schemas"]["ClaimsReportRow"][];
+            /** Format: date */
+            readonly from: string;
+            /** Format: date */
+            readonly to: string;
+        };
         readonly ClaimSendBackInput: {
             /** @description What the employee should change before claiming again. */
             readonly note: string;
@@ -11858,6 +11960,19 @@ export type components = {
             readonly benefitTypesEnabled: boolean;
             readonly billThreshold: components["schemas"]["Rupees"];
             readonly managerFirst: boolean;
+        };
+        readonly ClaimsReportRow: {
+            readonly claimType: components["schemas"]["NamedRef"];
+            /** @description People with a claim of the type in the period, withdrawn claims aside. */
+            readonly people: number;
+            readonly rejectedAmount: components["schemas"]["Rupees"];
+            readonly rejectedClaims: number;
+            readonly verifiedAmount: components["schemas"]["Rupees"];
+            /** @description Claims payroll verified. */
+            readonly verifiedClaims: number;
+            readonly waitingAmount: components["schemas"]["Rupees"];
+            /** @description Claims with the approver or payroll. */
+            readonly waitingClaims: number;
         };
         /**
          * @description submitted waits for the approver; approved waits for payroll; verified is paid with the next regular run (IMP-112); sent_back is payroll's return to the employee with a note, to claim again (Z-26b; owner decision D-18 (2)).
@@ -17413,10 +17528,10 @@ export type components = {
             readonly to?: string | null;
         };
         /**
-         * @description The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours, billable expenses (Z-26e), project income (Z-36), timesheet utilisation, assets or help desk (Z-40b1). Project income is exported only (exportReport); it is never a saved report (422 not_saveable), as its run would carry rate data. Each also needs its module's read codes when it is run (RPT-001).
+         * @description The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours, billable expenses (Z-26e), project income (Z-36), timesheet utilisation, assets or help desk (Z-40b1), claims and advances or the access review (Z-40b2; the access review is as of now, whatever the period). Project income is exported only (exportReport); it is never a saved report (422 not_saveable), as its run would carry rate data. Each also needs its module's read codes when it is run (RPT-001).
          * @enum {string}
          */
-        readonly SavedReportKey: "headcount" | "movement" | "leave" | "attendance" | "timesheets" | "billable_expenses" | "project_income" | "utilisation" | "assets" | "helpdesk";
+        readonly SavedReportKey: "headcount" | "movement" | "leave" | "attendance" | "timesheets" | "billable_expenses" | "project_income" | "utilisation" | "assets" | "helpdesk" | "claims_advances" | "access_review";
         /**
          * @description A rolling period resolved on the company's today when the report is run (quarters and financial years from 1 April; "this" periods end today), or fixed dates (from and to, at most 366 days). Headcount counts on the period's last day.
          * @enum {string}
@@ -17424,9 +17539,11 @@ export type components = {
         readonly SavedReportPeriod: "this_month" | "last_month" | "this_quarter" | "last_quarter" | "this_financial_year" | "last_financial_year" | "fixed_dates";
         /** @description The saved report run now under the caller's own permissions; only its report's field is set. */
         readonly SavedReportRun: {
+            readonly accessReview: components["schemas"]["AccessReviewReport"] | null;
             readonly assets: components["schemas"]["AssetReport"] | null;
             readonly attendance: components["schemas"]["AttendanceReport"] | null;
             readonly billableExpenses: components["schemas"]["BillableExpenseReport"] | null;
+            readonly claimsAdvances: components["schemas"]["ClaimsAdvancesReport"] | null;
             /** Format: date */
             readonly from: string;
             readonly headcount: components["schemas"]["HeadcountReport"] | null;
@@ -52297,6 +52414,65 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getAccessReviewReport: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The access review. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "asOf": "2026-12-23",
+                     *       "users": 1,
+                     *       "withRoles": 1,
+                     *       "disabledWithRoles": 0,
+                     *       "rows": [
+                     *         {
+                     *           "user": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a1",
+                     *             "displayName": "Asha Rao"
+                     *           },
+                     *           "email": "asha@tenant-a.example",
+                     *           "status": "active",
+                     *           "roles": [
+                     *             {
+                     *               "role": {
+                     *                 "id": "00000000-0000-7000-8000-0000000000c1",
+                     *                 "key": "hr_admin",
+                     *                 "name": "HR admin"
+                     *               },
+                     *               "allBranches": true,
+                     *               "branches": []
+                     *             }
+                     *           ],
+                     *           "permissions": 24,
+                     *           "sensitivePermissions": [
+                     *             "employees.personal.view"
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AccessReviewReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getAssetReport: {
         readonly parameters: {
             readonly query: {
@@ -52476,6 +52652,75 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["BillableExpenseReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getClaimsAdvancesReport: {
+        readonly parameters: {
+            readonly query: {
+                /** @description Only people in this branch, by their position on the last day of the period. */
+                readonly branchId?: string;
+                /** @description Only people in this department, by their position on the last day of the period. */
+                readonly departmentId?: string;
+                /** @description First day of the period. */
+                readonly from: string;
+                /** @description Last day of the period; the period is at most 366 days long, counting both ends (422 too_long). */
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Claims and advances. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "from": "2026-11-01",
+                     *       "to": "2026-11-30",
+                     *       "claims": [
+                     *         {
+                     *           "claimType": {
+                     *             "id": "00000000-0000-7000-8000-00000000d001",
+                     *             "code": "HOTEL",
+                     *             "name": "Hotel stay"
+                     *           },
+                     *           "waitingClaims": 2,
+                     *           "waitingAmount": "750.00",
+                     *           "verifiedClaims": 1,
+                     *           "verifiedAmount": "1200.00",
+                     *           "rejectedClaims": 0,
+                     *           "rejectedAmount": "0.00",
+                     *           "people": 1
+                     *         }
+                     *       ],
+                     *       "advances": [
+                     *         {
+                     *           "kind": "advance",
+                     *           "requested": 1,
+                     *           "requestedAmount": "20000.00",
+                     *           "pending": 0,
+                     *           "approved": 1,
+                     *           "approvedAmount": "20000.00",
+                     *           "rejected": 0,
+                     *           "cancelled": 0
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ClaimsAdvancesReport"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
@@ -53267,7 +53512,9 @@ export interface operations {
                      *       "billableExpenses": null,
                      *       "utilisation": null,
                      *       "assets": null,
-                     *       "helpdesk": null
+                     *       "helpdesk": null,
+                     *       "claimsAdvances": null,
+                     *       "accessReview": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["SavedReportRun"];

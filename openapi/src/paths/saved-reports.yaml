@@ -276,6 +276,8 @@ saved-report-run:
               utilisation: null
               assets: null
               helpdesk: null
+              claimsAdvances: null
+              accessReview: null
       "404": *r404
 
 saved-report-export:

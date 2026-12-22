@@ -64,4 +64,13 @@ test("reports", async ({ page }, info) => {
     path: `${EVIDENCE}/${info.project.name}-assets.png`,
     fullPage: true,
   });
+  // Z-40b2 (D-24 (5)): the access review, as of today with no period.
+  await main.getByRole("button", { name: "Access review" }).click();
+  await expect(main.getByRole("table", { name: "Access by account" })).toBeVisible();
+  await expect(main.getByLabel("From")).toHaveCount(0);
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-access-review.png`,
+    fullPage: true,
+  });
 });

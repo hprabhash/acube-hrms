@@ -34,6 +34,8 @@ import {
   UtilisationResult,
   AssetResult,
   HelpdeskResult,
+  ClaimsAdvancesResult,
+  AccessReviewResult,
   TITLES,
 } from "./reports";
 import { SaveReportDialog } from "./save-report-dialog";
@@ -379,7 +381,9 @@ function RunView({ api, s, exportButton }: { api: ApiClient; s: SavedReport; exp
     <div className="grid gap-2">
       <p className="text-[12px] text-ac-muted">
         Run now for{" "}
-        {r.headcount
+        {r.accessReview
+          ? shortDate(r.accessReview.asOf)
+          : r.headcount
           ? shortDate(r.to)
           : `${shortDate(r.from)} to ${shortDate(r.to)}`}
         , showing only what your access shows.
@@ -402,6 +406,10 @@ function RunView({ api, s, exportButton }: { api: ApiClient; s: SavedReport; exp
         <AssetResult r={r.assets} exportButton={exportButton} />
       ) : r.helpdesk ? (
         <HelpdeskResult r={r.helpdesk} exportButton={exportButton} />
+      ) : r.claimsAdvances ? (
+        <ClaimsAdvancesResult r={r.claimsAdvances} exportButton={exportButton} />
+      ) : r.accessReview ? (
+        <AccessReviewResult r={r.accessReview} exportButton={exportButton} />
       ) : null}
     </div>
   );

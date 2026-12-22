@@ -12,6 +12,8 @@ export type BillableExpenseReport = Schemas["BillableExpenseReport"];
 export type UtilisationReport = Schemas["UtilisationReport"];
 export type AssetReport = Schemas["AssetReport"];
 export type HelpdeskReport = Schemas["HelpdeskReport"];
+export type ClaimsAdvancesReport = Schemas["ClaimsAdvancesReport"];
+export type AccessReviewReport = Schemas["AccessReviewReport"];
 
 export type Scope = { branchId?: string; departmentId?: string };
 export type Period = Scope & { from: string; to: string };
@@ -81,6 +83,18 @@ export const helpdesk = (api: ApiClient, p: Period) =>
       params: { query: { from: p.from, to: p.to, ...scope(p) } },
     }),
   );
+
+/** Z-40b2 (D-24 (5), (6)): claim and advance amounts; all-branch payroll salary readers only. */
+export const claimsAdvances = (api: ApiClient, p: Period) =>
+  call<ClaimsAdvancesReport>(() =>
+    api.GET("/reports/claims-advances", {
+      params: { query: { from: p.from, to: p.to, ...scope(p) } },
+    }),
+  );
+
+/** Z-40b2 (D-24 (5)): every account's roles, as of now; no period or filters. */
+export const accessReview = (api: ApiClient) =>
+  call<AccessReviewReport>(() => api.GET("/reports/access-review"));
 
 export const MAX_DAYS = 366;
 

@@ -1822,3 +1822,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Data shown.** Utilisation and assets list people by name, as other people-level tables do under reports.view; the help desk report has no names. No salary or rate data is read.
 - **Billable hours.** One LATERAL bool_or over the person's assignments on the work date, so an overlapping pair of assignments cannot double the hours (the dashboard's plain join could; that dashboard is unchanged).
 - **Accepted.** Medians use calendar hours, not the help desk's SLA working hours; tickets raised by a user with no employee record are left out, as reports count employees.
+
+## Z-40b2: claims and advances, and the access review (IMP-333), self-review 2026-12-23
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Test order.** The Go test was written after the handlers. Two mutations were run: dropping the all-branch rule for payroll.salary.view failed it (a branch-only reader got 200); dropping the withdrawn filter did not, as withdrawn claims never reach the amount columns. The test then gained a claim type whose only claim was withdrawn, which must show no row, and the mutation failed it. The web test and db test 222 were run red first.
+- **Money data.** The claims report needs payroll.salary.view in all branches (need with allScope), and row security on claims and loans already limits them to declaration readers (all-branch salary codes), so a branch-only reader would see nothing even past the check.
+- **Access review.** Reads users, user_roles, roles, role_permissions and branches under the tenant policy, and the sensitive flag through app.permission_catalogue (the app role cannot read app.permission_codes). It names accounts and emails, as the access pages do for the same codes. needFor routes the saved-report and export checks to the access codes, not the directory; the export takes only `to`, like headcount.
+- **Accepted.** The page shows the claims tab to any payroll.salary.view holder; a branch-only one gets the API's 403 as an error, as billable expenses does (the page knows codes, not branch scope).

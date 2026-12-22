@@ -62,7 +62,7 @@ func need(ctx context.Context, tx db.Tx, codes ...string) error {
 }
 
 // allScope are the codes a report needs in all branches.
-var allScope = map[string]bool{"projects.billing.view": true}
+var allScope = map[string]bool{"projects.billing.view": true, "payroll.salary.view": true}
 
 // moduleCodes are the read codes each report needs beyond reports.view and the directory.
 var moduleCodes = map[api.SavedReportKey][]string{
@@ -80,6 +80,20 @@ var moduleCodes = map[api.SavedReportKey][]string{
 	api.SavedReportKeyUtilisation: {"timesheets.view", "projects.master.view"},
 	api.SavedReportKeyAssets:      {"assets.view"},
 	api.SavedReportKeyHelpdesk:    nil,
+	// Z-40b2 (D-24 (5), (6)): claim and advance amounts are money data, for all-branch payroll salary
+	// readers (allScope), as payroll reads claims and loans (app.bound_user_reads_declarations). The
+	// access review is checked by needFor: roles and accounts, not the directory.
+	api.SavedReportKeyClaimsAdvances: {"payroll.salary.view"},
+	api.SavedReportKeyAccessReview:   nil,
+}
+
+// needFor checks what a report needs: the access review the access codes, every other report
+// reports.view, the directory and its module codes.
+func needFor(ctx context.Context, tx db.Tx, key api.SavedReportKey) error {
+	if key == api.SavedReportKeyAccessReview {
+		return needAccess(ctx, tx)
+	}
+	return need(ctx, tx, moduleCodes[key]...)
 }
 
 // period checks from and to: to on or after from, at most MaxDays days counting both ends.

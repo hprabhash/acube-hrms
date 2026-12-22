@@ -614,6 +614,167 @@ HelpdeskReport:
       description: Each category the caller handles, in the fixed order.
       items:
         $ref: "#/HelpdeskReportCategory"
+ClaimsReportRow:
+  type: object
+  additionalProperties: false
+  required: [claimType, waitingClaims, waitingAmount, verifiedClaims, verifiedAmount, rejectedClaims, rejectedAmount, people]
+  properties:
+    claimType:
+      $ref: "./timesheets.yaml#/NamedRef"
+    waitingClaims:
+      type: integer
+      minimum: 0
+      description: Claims with the approver or payroll.
+    waitingAmount:
+      $ref: "./payroll.yaml#/Rupees"
+    verifiedClaims:
+      type: integer
+      minimum: 0
+      description: Claims payroll verified.
+    verifiedAmount:
+      $ref: "./payroll.yaml#/Rupees"
+    rejectedClaims:
+      type: integer
+      minimum: 0
+    rejectedAmount:
+      $ref: "./payroll.yaml#/Rupees"
+    people:
+      type: integer
+      minimum: 0
+      description: People with a claim of the type in the period, withdrawn claims aside.
+AdvancesReportRow:
+  type: object
+  additionalProperties: false
+  required: [kind, requested, requestedAmount, pending, approved, approvedAmount, rejected, cancelled]
+  properties:
+    kind:
+      type: string
+      enum: [advance, loan]
+    requested:
+      type: integer
+      minimum: 0
+      description: Requests made in the period.
+    requestedAmount:
+      $ref: "./payroll.yaml#/Rupees"
+    pending:
+      type: integer
+      minimum: 0
+      description: Of those, still waiting for a decision.
+    approved:
+      type: integer
+      minimum: 0
+    approvedAmount:
+      $ref: "./payroll.yaml#/Rupees"
+    rejected:
+      type: integer
+      minimum: 0
+    cancelled:
+      type: integer
+      minimum: 0
+ClaimsAdvancesReport:
+  type: object
+  additionalProperties: false
+  required: [from, to, claims, advances]
+  description: >-
+    Claims and advances (owner decision D-24 (5), (6)): claim amounts by type and status for expense
+    dates in the period, and salary advances and loans requested in the period by kind and status,
+    for the people the caller's grants cover. Money data: all-branch payroll.salary.view only.
+  properties:
+    from:
+      type: string
+      format: date
+    to:
+      type: string
+      format: date
+    claims:
+      type: array
+      description: Claim types with a claim in the period, withdrawn claims aside, by name.
+      items:
+        $ref: "#/ClaimsReportRow"
+    advances:
+      type: array
+      description: Advances, then loans, when any was requested in the period.
+      items:
+        $ref: "#/AdvancesReportRow"
+AccessReviewRole:
+  type: object
+  additionalProperties: false
+  required: [role, allBranches, branches]
+  properties:
+    role:
+      type: object
+      additionalProperties: false
+      required: [id, key, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        key:
+          type: string
+        name:
+          type: string
+    allBranches:
+      type: boolean
+    branches:
+      type: array
+      description: The branches of a branch-limited grant, by name; empty for all branches.
+      items:
+        $ref: "./common.yaml#/schemas/Ref"
+AccessReviewUser:
+  type: object
+  additionalProperties: false
+  required: [user, email, status, roles, permissions, sensitivePermissions]
+  properties:
+    user:
+      $ref: "./common.yaml#/schemas/UserRef"
+    email:
+      type: string
+    status:
+      type: string
+      enum: [invited, active, disabled]
+    roles:
+      type: array
+      description: The roles held, by name.
+      items:
+        $ref: "#/AccessReviewRole"
+    permissions:
+      type: integer
+      minimum: 0
+      description: Distinct permission codes the roles give to use.
+    sensitivePermissions:
+      type: array
+      description: Of those, the codes marked sensitive in the catalogue, in order.
+      items:
+        type: string
+AccessReviewReport:
+  type: object
+  additionalProperties: false
+  required: [asOf, users, withRoles, disabledWithRoles, rows]
+  description: >-
+    The access review (owner decision D-24 (5)): every sign-in account of the company with the roles
+    it holds, their branches and the sensitive codes they give, as of now (grants keep no history);
+    the period and filters do not apply. Needs reports.view, access.roles.view and users.view.
+  properties:
+    asOf:
+      type: string
+      format: date
+      description: The company's today.
+    users:
+      type: integer
+      minimum: 0
+    withRoles:
+      type: integer
+      minimum: 0
+      description: Accounts holding at least one role.
+    disabledWithRoles:
+      type: integer
+      minimum: 0
+      description: Disabled accounts still holding a role, to review first.
+    rows:
+      type: array
+      description: Every account, by name.
+      items:
+        $ref: "#/AccessReviewUser"
 ReportExportRequest:
   type: object
   additionalProperties: false

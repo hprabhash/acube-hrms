@@ -20852,6 +20852,215 @@
     }
    }
   },
+  "/reports/claims-advances": {
+   "get": {
+    "operationId": "getClaimsAdvancesReport",
+    "tags": [
+     "Reports"
+    ],
+    "summary": "Claims and advances",
+    "description": "Claim amounts by type and status for expense dates in the period (waiting with the approver or payroll, verified, rejected; withdrawn left out), and salary advances and loans requested in the period by kind and status (owner decision D-24 (5)). Money data (D-24 (6)): needs reports.view, employees.directory.view and all-branch payroll.salary.view; counts only people the grants cover.",
+    "x-acube-authorization": {
+     "permission": "reports.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Also employees.directory.view and all-branch payroll.salary.view; people the grants cover."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "description": "First day of the period.",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "description": "Last day of the period; the period is at most 366 days long, counting both ends (422 too_long).",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "branchId",
+      "in": "query",
+      "description": "Only people in this branch, by their position on the last day of the period.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "departmentId",
+      "in": "query",
+      "description": "Only people in this department, by their position on the last day of the period.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Claims and advances.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClaimsAdvancesReport"
+        },
+        "example": {
+         "from": "2026-11-01",
+         "to": "2026-11-30",
+         "claims": [
+          {
+           "claimType": {
+            "id": "00000000-0000-7000-8000-00000000d001",
+            "code": "HOTEL",
+            "name": "Hotel stay"
+           },
+           "waitingClaims": 2,
+           "waitingAmount": "750.00",
+           "verifiedClaims": 1,
+           "verifiedAmount": "1200.00",
+           "rejectedClaims": 0,
+           "rejectedAmount": "0.00",
+           "people": 1
+          }
+         ],
+         "advances": [
+          {
+           "kind": "advance",
+           "requested": 1,
+           "requestedAmount": "20000.00",
+           "pending": 0,
+           "approved": 1,
+           "approvedAmount": "20000.00",
+           "rejected": 0,
+           "cancelled": 0
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/reports/access-review": {
+   "get": {
+    "operationId": "getAccessReviewReport",
+    "tags": [
+     "Reports"
+    ],
+    "summary": "Access review",
+    "description": "Every sign-in account with the roles it holds, their branches and the sensitive codes they give, as of now (owner decision D-24 (5)). Grants keep no history, so there is no period. Needs reports.view, access.roles.view and users.view.",
+    "x-acube-authorization": {
+     "permission": "reports.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Also access.roles.view and users.view."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The access review.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccessReviewReport"
+        },
+        "example": {
+         "asOf": "2026-12-23",
+         "users": 1,
+         "withRoles": 1,
+         "disabledWithRoles": 0,
+         "rows": [
+          {
+           "user": {
+            "id": "00000000-0000-7000-8000-0000000000a1",
+            "displayName": "Asha Rao"
+           },
+           "email": "asha@tenant-a.example",
+           "status": "active",
+           "roles": [
+            {
+             "role": {
+              "id": "00000000-0000-7000-8000-0000000000c1",
+              "key": "hr_admin",
+              "name": "HR admin"
+             },
+             "allBranches": true,
+             "branches": []
+            }
+           ],
+           "permissions": 24,
+           "sensitivePermissions": [
+            "employees.personal.view"
+           ]
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/reports/exports": {
    "post": {
     "operationId": "exportReport",
@@ -21554,7 +21763,9 @@
          "billableExpenses": null,
          "utilisation": null,
          "assets": null,
-         "helpdesk": null
+         "helpdesk": null,
+         "claimsAdvances": null,
+         "accessReview": null
         }
        }
       }
@@ -70999,6 +71210,268 @@
      }
     }
    },
+   "ClaimsReportRow": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "claimType",
+     "waitingClaims",
+     "waitingAmount",
+     "verifiedClaims",
+     "verifiedAmount",
+     "rejectedClaims",
+     "rejectedAmount",
+     "people"
+    ],
+    "properties": {
+     "claimType": {
+      "$ref": "#/components/schemas/NamedRef"
+     },
+     "waitingClaims": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Claims with the approver or payroll."
+     },
+     "waitingAmount": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "verifiedClaims": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Claims payroll verified."
+     },
+     "verifiedAmount": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "rejectedClaims": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "rejectedAmount": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "people": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "People with a claim of the type in the period, withdrawn claims aside."
+     }
+    }
+   },
+   "AdvancesReportRow": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "kind",
+     "requested",
+     "requestedAmount",
+     "pending",
+     "approved",
+     "approvedAmount",
+     "rejected",
+     "cancelled"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "advance",
+       "loan"
+      ]
+     },
+     "requested": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Requests made in the period."
+     },
+     "requestedAmount": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "pending": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Of those, still waiting for a decision."
+     },
+     "approved": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "approvedAmount": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "rejected": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "cancelled": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
+   "ClaimsAdvancesReport": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "from",
+     "to",
+     "claims",
+     "advances"
+    ],
+    "description": "Claims and advances (owner decision D-24 (5), (6)): claim amounts by type and status for expense dates in the period, and salary advances and loans requested in the period by kind and status, for the people the caller's grants cover. Money data: all-branch payroll.salary.view only.",
+    "properties": {
+     "from": {
+      "type": "string",
+      "format": "date"
+     },
+     "to": {
+      "type": "string",
+      "format": "date"
+     },
+     "claims": {
+      "type": "array",
+      "description": "Claim types with a claim in the period, withdrawn claims aside, by name.",
+      "items": {
+       "$ref": "#/components/schemas/ClaimsReportRow"
+      }
+     },
+     "advances": {
+      "type": "array",
+      "description": "Advances, then loans, when any was requested in the period.",
+      "items": {
+       "$ref": "#/components/schemas/AdvancesReportRow"
+      }
+     }
+    }
+   },
+   "AccessReviewRole": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "role",
+     "allBranches",
+     "branches"
+    ],
+    "properties": {
+     "role": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "key",
+       "name"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "key": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "allBranches": {
+      "type": "boolean"
+     },
+     "branches": {
+      "type": "array",
+      "description": "The branches of a branch-limited grant, by name; empty for all branches.",
+      "items": {
+       "$ref": "#/components/schemas/Ref"
+      }
+     }
+    }
+   },
+   "AccessReviewUser": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "user",
+     "email",
+     "status",
+     "roles",
+     "permissions",
+     "sensitivePermissions"
+    ],
+    "properties": {
+     "user": {
+      "$ref": "#/components/schemas/UserRef"
+     },
+     "email": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "invited",
+       "active",
+       "disabled"
+      ]
+     },
+     "roles": {
+      "type": "array",
+      "description": "The roles held, by name.",
+      "items": {
+       "$ref": "#/components/schemas/AccessReviewRole"
+      }
+     },
+     "permissions": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Distinct permission codes the roles give to use."
+     },
+     "sensitivePermissions": {
+      "type": "array",
+      "description": "Of those, the codes marked sensitive in the catalogue, in order.",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "AccessReviewReport": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "asOf",
+     "users",
+     "withRoles",
+     "disabledWithRoles",
+     "rows"
+    ],
+    "description": "The access review (owner decision D-24 (5)): every sign-in account of the company with the roles it holds, their branches and the sensitive codes they give, as of now (grants keep no history); the period and filters do not apply. Needs reports.view, access.roles.view and users.view.",
+    "properties": {
+     "asOf": {
+      "type": "string",
+      "format": "date",
+      "description": "The company's today."
+     },
+     "users": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "withRoles": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Accounts holding at least one role."
+     },
+     "disabledWithRoles": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Disabled accounts still holding a role, to review first."
+     },
+     "rows": {
+      "type": "array",
+      "description": "Every account, by name.",
+      "items": {
+       "$ref": "#/components/schemas/AccessReviewUser"
+      }
+     }
+    }
+   },
    "SavedReportKey": {
     "type": "string",
     "enum": [
@@ -71011,9 +71484,11 @@
      "project_income",
      "utilisation",
      "assets",
-     "helpdesk"
+     "helpdesk",
+     "claims_advances",
+     "access_review"
     ],
-    "description": "The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours, billable expenses (Z-26e), project income (Z-36), timesheet utilisation, assets or help desk (Z-40b1). Project income is exported only (exportReport); it is never a saved report (422 not_saveable), as its run would carry rate data. Each also needs its module's read codes when it is run (RPT-001)."
+    "description": "The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours, billable expenses (Z-26e), project income (Z-36), timesheet utilisation, assets or help desk (Z-40b1), claims and advances or the access review (Z-40b2; the access review is as of now, whatever the period). Project income is exported only (exportReport); it is never a saved report (422 not_saveable), as its run would carry rate data. Each also needs its module's read codes when it is run (RPT-001)."
    },
    "ReportExportRequest": {
     "type": "object",
@@ -71403,7 +71878,9 @@
      "billableExpenses",
      "utilisation",
      "assets",
-     "helpdesk"
+     "helpdesk",
+     "claimsAdvances",
+     "accessReview"
     ],
     "description": "The saved report run now under the caller's own permissions; only its report's field is set.",
     "properties": {
@@ -71503,6 +71980,26 @@
       "oneOf": [
        {
         "$ref": "#/components/schemas/HelpdeskReport"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "claimsAdvances": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/ClaimsAdvancesReport"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "accessReview": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/AccessReviewReport"
        },
        {
         "type": "null"

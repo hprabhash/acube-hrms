@@ -427,6 +427,10 @@ paths:
     $ref: paths/reports.yaml#/assets
   /reports/helpdesk:
     $ref: paths/reports.yaml#/helpdesk
+  /reports/claims-advances:
+    $ref: paths/reports.yaml#/claims-advances
+  /reports/access-review:
+    $ref: paths/reports.yaml#/access-review
   /reports/exports:
     $ref: paths/reports.yaml#/exports
   /reports/saved:

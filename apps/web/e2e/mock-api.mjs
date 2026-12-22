@@ -2601,7 +2601,7 @@ Object.assign(LISTS, {
     headcount: { on: "2026-11-30", total: 11, rows: SAVED_HEADCOUNT_ROWS },
     movement: null, leave: null, attendance: null, timesheets: null,
     // Z-40b1: every report's field is present, only the saved report's set.
-    billableExpenses: null, utilisation: null, assets: null, helpdesk: null,
+    billableExpenses: null, utilisation: null, assets: null, helpdesk: null, claimsAdvances: null, accessReview: null,
   },
   [`/api/v1/reports/saved/${id(1801)}/audience`]: {
     data: [{ id: id(1803), displayName: "Divya Natarajan" }, { id: id(1), displayName: "Karthik Raman" }],
@@ -2649,6 +2649,36 @@ Object.assign(LISTS, {
     categories: [
       { category: "it", raised: 30, resolved: 28, openAtEnd: 2, medianFirstResponseHours: 2, medianResolutionHours: 18 },
       { category: "facilities", raised: 12, resolved: 11, openAtEnd: 1, medianFirstResponseHours: null, medianResolutionHours: null },
+    ],
+  },
+  // Z-40b2 (D-24 (5), (6)): claims and advances, and the access review.
+  "/api/v1/reports/claims-advances": {
+    from: "2026-01-01", to: "2026-12-12",
+    claims: [
+      { claimType: { id: id(1901), code: "TRAVEL", name: "Travel and conveyance for client site visits" }, waitingClaims: 3, waitingAmount: "4250.00", verifiedClaims: 12, verifiedAmount: "38600.00", rejectedClaims: 1, rejectedAmount: "900.00", people: 5 },
+      { claimType: { id: id(1902), code: "MEAL", name: "Meals" }, waitingClaims: 0, waitingAmount: "0.00", verifiedClaims: 4, verifiedAmount: "2200.00", rejectedClaims: 0, rejectedAmount: "0.00", people: 2 },
+    ],
+    advances: [
+      { kind: "advance", requested: 3, requestedAmount: "60000.00", pending: 1, approved: 2, approvedAmount: "45000.00", rejected: 0, cancelled: 0 },
+    ],
+  },
+  "/api/v1/reports/access-review": {
+    asOf: "2026-12-12", users: 3, withRoles: 2, disabledWithRoles: 1,
+    rows: [
+      {
+        user: { id: id(1), displayName: "Karthik Raman" }, email: "karthik.raman@acubetech.example", status: "active",
+        roles: [
+          { role: { id: id(1951), key: "hr_admin", name: "HR administrator" }, allBranches: true, branches: [] },
+          { role: { id: id(1952), key: "payroll", name: "Payroll" }, allBranches: false, branches: [{ id: id(101), name: "Chennai head office" }, { id: id(102), name: "Coimbatore" }] },
+        ],
+        permissions: 31, sensitivePermissions: ["employees.personal.view", "payroll.salary.view"],
+      },
+      {
+        user: { id: id(1803), displayName: "Divya Natarajan" }, email: "divya.natarajan@acubetech.example", status: "disabled",
+        roles: [{ role: { id: id(1953), key: "manager", name: "Manager" }, allBranches: true, branches: [] }],
+        permissions: 6, sensitivePermissions: [],
+      },
+      { user: { id: id(1804), displayName: "Arun Kumar" }, email: "arun@acubetech.example", status: "invited", roles: [], permissions: 0, sensitivePermissions: [] },
     ],
   },
   "/api/v1/reports/timesheet-hours": {
