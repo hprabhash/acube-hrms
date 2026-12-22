@@ -18,6 +18,8 @@ export type PolicyDocumentInput = Schemas["PolicyDocumentInput"];
 export type PolicyDocumentUpdate = Schemas["PolicyDocumentUpdate"];
 export type PolicyVersionInput = Schemas["PolicyVersionInput"];
 export type TeamPolicyItem = Schemas["TeamPolicyItem"];
+export type PolicyAudience = Schemas["PolicyAudience"];
+export type PolicyAudienceKind = Schemas["PolicyAudienceKind"];
 
 export const CATEGORIES: { value: PolicyCategory; label: string }[] = [
   { value: "handbook", label: "Handbook" },
@@ -47,6 +49,7 @@ export const updateDocument = (api: ApiClient, documentId: string, version: stri
   call<PolicyDocument>(() => api.PUT("/hr/policies/{documentId}", { params: { ...doc(documentId), header: { "If-Match": version } }, body }));
 export const publishVersion = (api: ApiClient, documentId: string, body: PolicyVersionInput) =>
   call<PolicyDocument>(() => api.POST("/hr/policies/{documentId}/versions", { params: { ...doc(documentId), header: key() }, body }));
+export const audienceOptions = (api: ApiClient) => call<Schemas["PolicyAudienceOptions"]>(() => api.GET("/hr/policy-audiences"));
 export const remindPending = (api: ApiClient, documentId: string) =>
   call<Schemas["PolicyReminderResult"]>(() => api.POST("/hr/policies/{documentId}/remind", { params: doc(documentId) }));
 export const getSettings = (api: ApiClient) => call<PolicySettings>(() => api.GET("/policy-document-settings"));
@@ -113,6 +116,28 @@ export function dueLine(dueOn: string, today: string): string {
   if (dueOn < today) return `Overdue: it was due on ${dayLabel(dueOn)}`;
   if (dueOn === today) return `Acknowledge by today, ${dayLabel(dueOn)}`;
   return `Acknowledge by ${dayLabel(dueOn)}`;
+}
+
+export const AUDIENCE_KINDS: { value: PolicyAudienceKind; label: string; one: string }[] = [
+  { value: "everyone", label: "Everyone", one: "person" },
+  { value: "branches", label: "Branches", one: "branch" },
+  { value: "departments", label: "Departments", one: "department" },
+  { value: "roles", label: "Roles", one: "role" },
+];
+
+/** "Everyone", or "Branches: Pune, Chennai head office" (Z-38b). */
+export function audienceLine(a: PolicyAudience): string {
+  if (a.kind === "everyone") return "Everyone";
+  const kind = AUDIENCE_KINDS.find((k) => k.value === a.kind)!;
+  return `${kind.label}: ${a.targets.map((t) => t.name).join(", ")}`;
+}
+
+/** Why a chosen audience is refused (Z-38b), or undefined. */
+export function audienceError(kind: PolicyAudienceKind, ids: string[]): string | undefined {
+  if (kind === "everyone") return undefined;
+  if (ids.length === 0) return `Choose at least one ${AUDIENCE_KINDS.find((k) => k.value === kind)!.one}.`;
+  if (ids.length > 100) return "Choose up to 100.";
+  return undefined;
 }
 
 export type SettingsDays = { acknowledgementDays: string; reminderFirstDays: string; reminderLastDays: string };

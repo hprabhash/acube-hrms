@@ -11,6 +11,7 @@ package policies
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"sort"
@@ -37,8 +38,11 @@ type Handlers struct{ module.Base }
 
 type problem struct{ module.Problem }
 
-func (x problem) VisitListMyPoliciesResponse(w http.ResponseWriter) error       { return x.Write(w) }
-func (x problem) VisitListTeamPoliciesResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitListMyPoliciesResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitListTeamPoliciesResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListPolicyAudienceOptionsResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
 func (x problem) VisitAcknowledgePolicyResponse(w http.ResponseWriter) error    { return x.Write(w) }
 func (x problem) VisitListPolicyDocumentsResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitCreatePolicyDocumentResponse(w http.ResponseWriter) error { return x.Write(w) }
@@ -145,7 +149,7 @@ func titleTaken(err error) error {
 
 // versionCols are a version's columns then its file's (files.InfoColumns), over policy_document_versions
 // v, files f and the publisher pu (versionJoins).
-const versionCols = `v.id, v.version_number, v.effective_from, v.due_on, v.change_summary, v.published_at, pu.display_name, ` + files.InfoColumns
+const versionCols = `v.id, v.version_number, v.effective_from, v.due_on, v.audience, app.policy_audience_names(v.id), v.change_summary, v.published_at, pu.display_name, ` + files.InfoColumns
 
 const versionJoins = ` JOIN files f ON f.tenant_id = v.tenant_id AND f.id = v.file_id
 	LEFT JOIN users pu ON pu.tenant_id = v.tenant_id AND pu.id = v.published_by `
@@ -157,8 +161,17 @@ func scanVersion(r interface{ Scan(...any) error }, extra ...any) (api.PolicyVer
 	var v api.PolicyVersion
 	var from time.Time
 	var due *time.Time
-	info, err := files.ScanInfo(r, append(extra, &v.Id, &v.VersionNumber, &from, &due, &v.ChangeSummary, &v.PublishedAt, &v.PublishedBy)...)
+	var kind string
+	var targets []byte
+	info, err := files.ScanInfo(r, append(extra, &v.Id, &v.VersionNumber, &from, &due, &kind, &targets, &v.ChangeSummary, &v.PublishedAt, &v.PublishedBy)...)
+	if err != nil {
+		return v, err
+	}
 	v.EffectiveFrom = openapi_types.Date{Time: from}
+	v.Audience = api.PolicyAudience{Kind: api.PolicyAudienceKind(kind), Targets: []api.PolicyNamed{}}
+	if err := json.Unmarshal(targets, &v.Audience.Targets); err != nil {
+		return v, err
+	}
 	if due != nil {
 		v.DueOn = &openapi_types.Date{Time: *due}
 	}
@@ -189,7 +202,8 @@ const feedSelect = `SELECT d.id, d.title, d.category, d.description, d.acknowled
 	FROM policy_documents d
 	JOIN LATERAL (SELECT x.* FROM policy_document_versions x WHERE x.tenant_id = d.tenant_id AND x.document_id = d.id
 	               ORDER BY x.version_number DESC LIMIT 1) v ON true` + versionJoins + `
-	WHERE d.tenant_id = app.current_tenant_id() AND NOT d.archived `
+	WHERE d.tenant_id = app.current_tenant_id() AND NOT d.archived
+	  AND (v.audience = 'everyone' OR app.bound_user_in_policy_audience(v.id)) `
 
 func pending(p api.PolicyFeedItem) bool { return p.AcknowledgementRequired && p.AcknowledgedAt == nil }
 
@@ -212,6 +226,26 @@ func readFeed(ctx context.Context, tx db.Tx, me *openapi_types.UUID, where strin
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	rows.Close()
+	// Z-38b (D-29 (4)): a newest version published ahead is upcoming; the one in force stays current.
+	today, err := companyToday(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		p := &out[i]
+		if !p.Current.EffectiveFrom.Time.After(today) {
+			continue
+		}
+		inForce, err := scanVersion(tx.QueryRow(ctx, `SELECT `+versionCols+` FROM app.policy_version_in_force($1, $2) v`+versionJoins, p.Id, today))
+		if err != nil {
+			return nil, err
+		}
+		if inForce.Id != p.Current.Id {
+			newest := p.Current
+			p.Current, p.Upcoming = inForce, &newest
+		}
 	}
 	// Waiting for the caller first, then by title.
 	sort.SliceStable(out, func(i, j int) bool {
@@ -341,6 +375,14 @@ func (h *Handlers) AcknowledgePolicy(ctx context.Context, req api.AcknowledgePol
 		} else if err != nil {
 			return err
 		}
+		var asked bool
+		if err := tx.QueryRow(ctx, `SELECT app.bound_user_in_policy_audience($1)`, *latest).Scan(&asked); err != nil {
+			return err
+		}
+		if !asked {
+			// Z-38b: a version for other branches, departments or roles is not this person's.
+			return module.NotFound()
+		}
 		if !required {
 			return module.Conflict("acknowledgement_not_required", "This document asks for no acknowledgement")
 		}
@@ -405,6 +447,26 @@ func (h *Handlers) ListTeamPolicies(ctx context.Context, _ api.ListTeamPoliciesR
 }
 
 // ---- HR's ----
+
+// ListPolicyAudienceOptions lists the company's branches, departments and roles to choose a
+// version's audience from (Z-38b).
+func (h *Handlers) ListPolicyAudienceOptions(ctx context.Context, _ api.ListPolicyAudienceOptionsRequestObject) (api.ListPolicyAudienceOptionsResponseObject, error) {
+	var out api.PolicyAudienceOptions
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if err := needManage(ctx, tx); err != nil {
+			return err
+		}
+		var raw []byte
+		if err := tx.QueryRow(ctx, `SELECT app.policy_audience_options()`).Scan(&raw); err != nil {
+			return err
+		}
+		return json.Unmarshal(raw, &out)
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ListPolicyAudienceOptions200JSONResponse{Body: out}, nil
+}
 
 func (h *Handlers) ListPolicyDocuments(ctx context.Context, _ api.ListPolicyDocumentsRequestObject) (api.ListPolicyDocumentsResponseObject, error) {
 	out := api.PolicyDocuments{Data: []api.PolicyDocument{}}
@@ -648,9 +710,25 @@ func (h *Handlers) PublishPolicyVersion(ctx context.Context, req api.PublishPoli
 			}
 			due = &in.DueOn.Time
 		}
+		// Z-38b (D-29 (3)): everyone, or 1 to 100 of the company's branches, departments or roles.
+		kind, ids := "everyone", []openapi_types.UUID{}
+		if in.Audience != nil {
+			kind, ids = string(in.Audience.Kind), in.Audience.Ids
+			switch {
+			case kind != "everyone" && kind != "branches" && kind != "departments" && kind != "roles":
+				return module.Invalid("/audience/kind", "invalid", "Choose everyone, branches, departments or roles.")
+			case kind == "everyone" && len(ids) > 0:
+				return module.Invalid("/audience/ids", "invalid", "Everyone names no branch, department or role.")
+			case kind != "everyone" && (len(ids) == 0 || len(ids) > 100):
+				return module.Invalid("/audience/ids", "invalid", "Choose 1 to 100 of them.")
+			}
+		}
 		var number int
-		if err := tx.QueryRow(ctx, `INSERT INTO policy_document_versions (tenant_id, document_id, file_id, effective_from, change_summary, due_on)
-			VALUES ($1, $2, $3, $4, $5, $6) RETURNING version_number`, b.TenantID, req.DocumentId, in.FileId, in.EffectiveFrom.Time, summary, due).Scan(&number); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO policy_document_versions (tenant_id, document_id, file_id, effective_from, change_summary, due_on, audience, audience_ids)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING version_number`, b.TenantID, req.DocumentId, in.FileId, in.EffectiveFrom.Time, summary, due, kind, ids).Scan(&number); err != nil {
+			if db.SQLState(err) == "23514" && kind != "everyone" {
+				return module.Invalid("/audience/ids", "invalid", "Choose the company's own branches, departments or roles, each once.")
+			}
 			return err
 		}
 		if err := audit(ctx, tx, b, "policy.version_published", req.DocumentId.String(), map[string]string{"versionNumber": strconv.Itoa(number)}); err != nil {
@@ -660,6 +738,15 @@ func (h *Handlers) PublishPolicyVersion(ctx context.Context, req api.PublishPoli
 			users, err := module.Audience(ctx, tx, module.AudienceEmployees, nil)
 			if err != nil {
 				return err
+			}
+			if kind != "everyone" {
+				// Z-38b: only the people the version asks.
+				var asked []string
+				if err := tx.QueryRow(ctx, `SELECT coalesce(array_agg(e.user_id::text), '{}') FROM employees e
+					WHERE e.id IN (SELECT employee_id FROM app.policy_acknowledgement_status($1))`, req.DocumentId).Scan(&asked); err != nil {
+					return err
+				}
+				users = asked
 			}
 			if err := module.Notify(ctx, tx, module.Notice{Type: "policy.published", Users: module.Without(users, b.UserID), Email: true}); err != nil {
 				return err

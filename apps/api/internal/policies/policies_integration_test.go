@@ -47,6 +47,7 @@ type feedItem struct {
 	Title                   string
 	AcknowledgementRequired bool
 	Current                 version
+	Upcoming                *version
 	AcknowledgedAt          *string
 	LastAcknowledgedVersion *int
 }
@@ -179,9 +180,13 @@ func TestPoliciesPublishAcknowledgeAndRemind(t *testing.T) {
 	}
 	again := apitest.JSON[feed](t, e.Do(http.MethodGet, "/api/v1/policies", asha, nil), 200)
 	it2 := find(again, doc.Id)
-	if again.Pending != 1 || it2 == nil || it2.Current.VersionNumber != 2 || it2.AcknowledgedAt != nil || *it2.LastAcknowledgedVersion != 1 {
+	// Z-38b (D-29 (4)) changed this rule: version 2 takes effect on 1 Jan 2027, so version 1 stays in
+	// force (current) until then and version 2 is upcoming; version 2 is the one asked for.
+	if again.Pending != 1 || it2 == nil || it2.Current.VersionNumber != 1 || it2.Upcoming == nil || it2.Upcoming.VersionNumber != 2 ||
+		it2.AcknowledgedAt != nil || *it2.LastAcknowledgedVersion != 1 {
 		t.Fatalf("after version 2: %+v", again)
 	}
+	newest := it2.Upcoming
 	if s := apitest.Status(t, e.Do(http.MethodPost, ack, asha, map[string]any{"versionId": it.Current.Id}), 409, "the old version"); !strings.Contains(s, "version_superseded") {
 		t.Fatal(s)
 	}
@@ -195,7 +200,7 @@ func TestPoliciesPublishAcknowledgeAndRemind(t *testing.T) {
 	if s := apitest.Status(t, e.Do(http.MethodPost, remind, hr, nil), 409, "a second reminder today"); !strings.Contains(s, "reminded_recently") {
 		t.Fatal(s)
 	}
-	apitest.JSON[feedItem](t, e.Do(http.MethodPost, ack, asha, map[string]any{"versionId": it2.Current.Id}), 200)
+	apitest.JSON[feedItem](t, e.Do(http.MethodPost, ack, asha, map[string]any{"versionId": newest.Id}), 200)
 	if n := e.Count(`SELECT count(*) FROM policy_acknowledgements`); n != 2 {
 		t.Fatalf("%d acknowledgements, want one per version", n)
 	}
@@ -243,7 +248,7 @@ func TestPoliciesPublishAcknowledgeAndRemind(t *testing.T) {
 		t.Fatalf("Bala reads Tenant A's policies: %+v", f)
 	}
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/files/"+v2File+"/download-link", bala, nil), 404, "nor downloads them")
-	apitest.Status(t, e.Do(http.MethodPost, ack, bala, map[string]any{"versionId": it2.Current.Id}), 404, "nor acknowledges them")
+	apitest.Status(t, e.Do(http.MethodPost, ack, bala, map[string]any{"versionId": newest.Id}), 404, "nor acknowledges them")
 }
 
 // The default for new documents is HR's setting: versioned and audited (the lock is db test 108's).

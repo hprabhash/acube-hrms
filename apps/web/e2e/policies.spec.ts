@@ -17,6 +17,8 @@ test("the reader: acknowledge the new version", async ({ page }, info) => {
   // Z-38a: the due date, and the reports still waiting.
   await expect(main.getByText(/Acknowledge by 31 Dec 2026|Overdue: it was due on 31 Dec 2026|Acknowledge by today/).first()).toBeVisible();
   await expect(main.getByRole("region", { name: "Your team" })).toContainText("Divya Natarajan");
+  // Z-38b: version 1 stays in force until version 2 takes effect.
+  await expect(main.getByRole("region", { name: "Version 2 takes effect on 1 Jan 2027" }).first()).toBeVisible();
   if (info.project.name.startsWith("desktop")) await expect(page.getByRole("navigation").locator('a[href="/policies"]')).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-reader.png`, fullPage: true });
@@ -31,6 +33,8 @@ test("HR: documents, who has not acknowledged, and publishing", async ({ page },
   const detail = main.getByRole("region", { name: "Employee handbook" });
   await expect(detail.getByText("People who haven't acknowledged (2)")).toBeVisible({ timeout: 15_000 });
   await expect(main.getByRole("region", { name: /Policies settings/ })).toContainText("Provisional");
+  // Z-38b: each version's audience; version 2 is for two branches.
+  await expect(detail.getByText("For branches: Chennai head office, Bengaluru").first()).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-hr.png`, fullPage: true });
   await detail.getByRole("button", { name: "Publish new version" }).click();
@@ -38,6 +42,9 @@ test("HR: documents, who has not acknowledged, and publishing", async ({ page },
   // Z-38a: the due date, and email where the company sends it (Z-45).
   await expect(dialog.getByText("Tell employees")).toBeVisible();
   await expect(dialog.getByLabel(/Acknowledge by/)).toBeVisible();
+  // Z-38b: choosing an audience.
+  await dialog.getByLabel("Who is asked").selectOption("branches");
+  await dialog.getByRole("group", { name: "Branches" }).getByLabel("Bengaluru").check();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-publish.png`, fullPage: true });
 });

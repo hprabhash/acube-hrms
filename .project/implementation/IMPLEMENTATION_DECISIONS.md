@@ -8172,3 +8172,13 @@ Owner decision D-29 (1), (2), (5), (6); part of KL-151, and KL-152 closed. Migra
 - **Lock (D-29 (6)).** An org admin's lock on the policies area also refuses publishing a version (409 setting_locked).
 - **Settings.** The three days are policies settings: versioned, audited and lockable with the area, edited on the HR page. Provisional operational defaults from D-29.
 - **Wording of "on the due date".** The overdue notices go when the company's date reaches the due date, listing those who have not acknowledged by then.
+
+## IMP-327: Z-38b, policy audiences and the version in force; DECIDED
+
+Owner decision D-29 (3), (4); KL-151 closed. Migration 00198, db test 216, TestPolicyAudiences, z38b-audiences.test, the policies browser checks.
+
+- **Audience (D-29 (3)).** HR publishes each version to everyone (the default) or to 1 to 100 chosen branches, departments or roles of the company. The kind and the chosen ones are fixed with the version (versions are append-only). Who belongs is read at the time: a person's current branch and department (their position on the company's today), or a role they hold now. So someone who joins Pune later is asked by a Pune version; someone who leaves Pune no longer is. This is my reading of "fixed at publication": the choice is fixed, not a list of names.
+- **What the audience governs.** Only those people see the document in their feed, are asked, are reminded, are counted in HR's figures and the overdue notices, appear on a manager's team list and may acknowledge (the database refuses anyone else, 23514; the API answers 404). The publish notice goes to them only. HR, with policies.manage across all branches, sees every document.
+- **Who reads what.** The names of a version's branches, departments or roles come from a definer function (employees may not read roles); HR chooses from app.policy_audience_options, all-branch policies.manage only.
+- **Effective date (D-29 (4)).** The version in force on a day is the newest whose effective date has come, else the first. A version published ahead is shown to the reader as "Version N takes effect on <date>" beside the one in force, and is asked for at once (the due date runs from publishing), so people can acknowledge before it takes effect. HR's list keeps showing the newest version with its effective date.
+- **Earlier versions.** Versions published before 00198 are for everyone, as they were.

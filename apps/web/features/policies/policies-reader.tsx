@@ -47,8 +47,8 @@ function PolicyCard({
   item: PolicyFeedItem;
   timeZone: string;
   today: string;
-  opening: boolean;
-  onOpen: () => void;
+  opening: string | null;
+  onOpen: (fileId: string) => void;
   onAcknowledged: (p: PolicyFeedItem) => void;
   api: ApiClient;
 }) {
@@ -56,7 +56,9 @@ function PolicyCard({
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const v = item.current;
+  // Z-38b (D-29 (4)): the version in force, and the one asked for (a coming version, else it).
+  const v = item.upcoming ?? item.current;
+  const inForce = item.current;
   const waiting = item.acknowledgementRequired && !item.acknowledgedAt;
 
   async function acknowledge() {
@@ -74,24 +76,56 @@ function PolicyCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid min-w-0 gap-1">
           <p className="text-[12px] font-medium text-ac-muted">
-            {categoryLabel(item.category)} · Version {v.versionNumber} · effective {dayLabel(v.effectiveFrom)}
+            {categoryLabel(item.category)} · Version {inForce.versionNumber} ·{" "}
+            {inForce.effectiveFrom <= today ? `in force since ${dayLabel(inForce.effectiveFrom)}` : `effective ${dayLabel(inForce.effectiveFrom)}`}
           </p>
           <h2 id={`${id}-t`} className="text-[16px] leading-6 font-semibold break-words text-ac-fg">
             {item.title}
           </h2>
           {item.description && <p className="text-[13px] break-words text-ac-fg-2">{item.description}</p>}
         </div>
-        <button type="button" className={buttonClass} disabled={opening} onClick={onOpen} aria-label={`Open PDF: ${item.title}, version ${v.versionNumber}`}>
+        <button
+          type="button"
+          className={buttonClass}
+          disabled={opening === inForce.file.id}
+          onClick={() => onOpen(inForce.file.id)}
+          aria-label={`Open PDF: ${item.title}, version ${inForce.versionNumber}`}
+        >
           <FileText aria-hidden="true" className="size-4" />
-          <Busy busy={opening} label="Opening…">
+          <Busy busy={opening === inForce.file.id} label="Opening…">
             Open PDF
           </Busy>
         </button>
       </div>
       <p className="text-[12px] text-ac-muted">
-        {v.file.originalName} · {formatSize(v.file.sizeBytes)} · published {formatDate(v.publishedAt, timeZone)}
-        {v.changeSummary ? ` · What changed: ${v.changeSummary}` : ""}
+        {inForce.file.originalName} · {formatSize(inForce.file.sizeBytes)} · published {formatDate(inForce.publishedAt, timeZone)}
+        {inForce.changeSummary ? ` · What changed: ${inForce.changeSummary}` : ""}
       </p>
+      {item.upcoming && (
+        <section aria-labelledby={`${id}-u`} className="grid gap-2 rounded-lg border border-ac-border px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 id={`${id}-u`} className="text-[14px] font-semibold text-ac-fg">
+              Version {item.upcoming.versionNumber} takes effect on {dayLabel(item.upcoming.effectiveFrom)}
+            </h3>
+            <button
+              type="button"
+              className={buttonClass}
+              disabled={opening === item.upcoming.file.id}
+              onClick={() => onOpen(item.upcoming!.file.id)}
+              aria-label={`Open PDF: ${item.title}, version ${item.upcoming.versionNumber}`}
+            >
+              <FileText aria-hidden="true" className="size-4" />
+              <Busy busy={opening === item.upcoming.file.id} label="Opening…">
+                Open PDF
+              </Busy>
+            </button>
+          </div>
+          <p className="text-[12px] text-ac-muted">
+            Version {inForce.versionNumber} stays in force until then.
+            {item.upcoming.changeSummary ? ` What changed: ${item.upcoming.changeSummary}` : ""}
+          </p>
+        </section>
+      )}
       {waiting && (
         <div className="grid gap-3 rounded-lg border border-ac-warning/40 bg-ac-warning-soft px-4 py-3">
           <p className="text-[14px] font-semibold text-ac-fg">Please acknowledge version {v.versionNumber}</p>
@@ -210,8 +244,8 @@ export function PoliciesReader({
             api={api}
             timeZone={timeZone}
             today={today}
-            opening={pdf.opening === p.current.file.id}
-            onOpen={() => void pdf.open(p.current.file.id)}
+            opening={pdf.opening}
+            onOpen={(fileId) => void pdf.open(fileId)}
             onAcknowledged={(next) => setDone((d) => ({ ...d, [next.id]: next }))}
           />
         ))}

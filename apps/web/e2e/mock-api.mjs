@@ -30,6 +30,11 @@ const POLICY_VERSION = (n, acks) => ({
   publishedBy: "Priya Venkatesh",
   // Z-38a (D-29 (1)): version 2 was due on 31 Dec 2026; version 1 on 1 Jul 2026.
   dueOn: n === 2 ? "2026-12-31" : "2026-07-01",
+  // Z-38b (D-29 (3)): version 2 is for two branches; version 1 was for everyone.
+  audience:
+    n === 2
+      ? { kind: "branches", targets: [{ id: "0190a0a0-0000-7000-8000-0000000b0001", name: "Chennai head office" }, { id: "0190a0a0-0000-7000-8000-0000000b0002", name: "Bengaluru" }] }
+      : { kind: "everyone", targets: [] },
   file: { id: `0190a0a0-0000-7000-8000-000000000f0${n}`, purpose: "policy_document", originalName: `Employee-handbook-v${n}.pdf`, contentType: "application/pdf", sizeBytes: 182044, status: "ready", rejectionReason: null, createdAt: "2026-12-15T05:30:00Z" },
   acknowledgements: acks,
 });
@@ -55,7 +60,9 @@ const POLICY_FEED = (id, title, category, n, acknowledgedAt, last) => ({
   category,
   description: category === "handbook" ? "How we work, our policies and your benefits." : null,
   acknowledgementRequired: true,
-  current: POLICY_VERSION(n),
+  // Z-38b (D-29 (4)): version 2 takes effect on 1 Jan 2027, so version 1 stays in force until then.
+  current: POLICY_VERSION(n === 2 ? 1 : n),
+  upcoming: n === 2 ? POLICY_VERSION(2) : null,
   acknowledgedAt,
   lastAcknowledgedVersion: last,
 });
@@ -2206,6 +2213,11 @@ Object.assign(LISTS, {
     lastRemindedAt: null,
   },
   // Z-38a: Divya, who reports to the signed-in manager, is still waiting on the handbook.
+  "/api/v1/hr/policy-audiences": {
+    branches: [{ id: "0190a0a0-0000-7000-8000-0000000b0002", name: "Bengaluru" }, { id: "0190a0a0-0000-7000-8000-0000000b0001", name: "Chennai head office" }],
+    departments: [{ id: "0190a0a0-0000-7000-8000-0000000b0011", name: "Engineering" }, { id: "0190a0a0-0000-7000-8000-0000000b0012", name: "People" }],
+    roles: [{ id: "0190a0a0-0000-7000-8000-0000000b0021", name: "HR administrator" }],
+  },
   "/api/v1/team/policies": {
     data: [
       { employee: { id: "01937000-0000-7000-8000-0000000d0102", employeeCode: "ATS-000102", displayName: "Divya Natarajan" },

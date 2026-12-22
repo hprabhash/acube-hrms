@@ -3650,6 +3650,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/hr/policy-audiences": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The branches, departments and roles a version can be published to
+         * @description The company's branches, departments and roles by name, to choose a version's audience from (Z-38b, D-29 (3)).
+         */
+        readonly get: operations["listPolicyAudienceOptions"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/integrations": {
         readonly parameters: {
             readonly query?: never;
@@ -15748,6 +15768,27 @@ export type components = {
              */
             readonly versionId: string;
         };
+        /** @description A version's audience; targets are the chosen branches, departments or roles by name (empty for everyone). */
+        readonly PolicyAudience: {
+            readonly kind: components["schemas"]["PolicyAudienceKind"];
+            readonly targets: readonly components["schemas"]["PolicyNamed"][];
+        };
+        /** @description Everyone (the default when left out), or 1 to 100 of the company's branches, departments or roles (422 /audience/ids invalid otherwise). */
+        readonly PolicyAudienceInput: {
+            readonly ids: readonly string[];
+            readonly kind: components["schemas"]["PolicyAudienceKind"];
+        };
+        /**
+         * @description Who a version asks (Z-38b, D-29 (3)), fixed at publication.
+         * @enum {string}
+         */
+        readonly PolicyAudienceKind: "everyone" | "branches" | "departments" | "roles";
+        /** @description The company's branches, departments and roles HR chooses an audience from (Z-38b). */
+        readonly PolicyAudienceOptions: {
+            readonly branches: readonly components["schemas"]["PolicyNamed"][];
+            readonly departments: readonly components["schemas"]["PolicyNamed"][];
+            readonly roles: readonly components["schemas"]["PolicyNamed"][];
+        };
         /**
          * @description What the document is; for grouping only.
          * @enum {string}
@@ -15819,11 +15860,12 @@ export type components = {
         readonly PolicyFeedItem: {
             /**
              * Format: date-time
-             * @description When the caller acknowledged the latest version; null when they have not.
+             * @description When the caller acknowledged the newest version (upcoming, else current); null when they have not.
              */
             readonly acknowledgedAt: string | null;
             readonly acknowledgementRequired: boolean;
             readonly category: components["schemas"]["PolicyCategory"];
+            /** @description The version in force today (Z-38b, D-29 (4)): the newest whose effective date has come, else the first. */
             readonly current: components["schemas"]["PolicyVersion"];
             readonly description: string | null;
             /** Format: uuid */
@@ -15831,6 +15873,13 @@ export type components = {
             /** @description The last version the caller acknowledged, if any. */
             readonly lastAcknowledgedVersion: number | null;
             readonly title: string;
+            /** @description A newer version published ahead of its effective date, or null. When there is one, it is the version asked for acknowledgement. */
+            readonly upcoming: components["schemas"]["PolicyVersion"] | null;
+        };
+        readonly PolicyNamed: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
         };
         /** @description One person asked to acknowledge, and whether they acknowledged the latest version. */
         readonly PolicyPerson: {
@@ -15937,6 +15986,7 @@ export type components = {
         readonly PolicyVersion: {
             /** @description How many people acknowledged this version (HR's views only). */
             readonly acknowledgements?: number;
+            readonly audience: components["schemas"]["PolicyAudience"];
             /** @description What changed, in the publisher's words. */
             readonly changeSummary: string | null;
             /**
@@ -15957,6 +16007,7 @@ export type components = {
             readonly versionNumber: number;
         };
         readonly PolicyVersionInput: {
+            readonly audience?: components["schemas"]["PolicyAudienceInput"];
             readonly changeSummary?: string | null;
             /**
              * Format: date
@@ -32561,6 +32612,10 @@ export interface operations {
                      *             "effectiveFrom": "2027-01-01",
                      *             "changeSummary": "Leave section rewritten; new travel rules.",
                      *             "dueOn": "2026-12-31",
+                     *             "audience": {
+                     *               "kind": "everyone",
+                     *               "targets": []
+                     *             },
                      *             "publishedAt": "2026-12-17T09:05:00Z",
                      *             "publishedBy": "Priya HR",
                      *             "file": {
@@ -32690,6 +32745,10 @@ export interface operations {
                      *           "effectiveFrom": "2027-01-01",
                      *           "changeSummary": "Leave section rewritten; new travel rules.",
                      *           "dueOn": "2026-12-31",
+                     *           "audience": {
+                     *             "kind": "everyone",
+                     *             "targets": []
+                     *           },
                      *           "publishedAt": "2026-12-17T09:05:00Z",
                      *           "publishedBy": "Priya HR",
                      *           "file": {
@@ -32718,6 +32777,10 @@ export interface operations {
                      *           "effectiveFrom": "2027-01-01",
                      *           "changeSummary": "Leave section rewritten; new travel rules.",
                      *           "dueOn": "2026-12-31",
+                     *           "audience": {
+                     *             "kind": "everyone",
+                     *             "targets": []
+                     *           },
                      *           "publishedAt": "2026-12-17T09:05:00Z",
                      *           "publishedBy": "Priya HR",
                      *           "file": {
@@ -32804,6 +32867,10 @@ export interface operations {
                      *         "effectiveFrom": "2027-01-01",
                      *         "changeSummary": "Leave section rewritten; new travel rules.",
                      *         "dueOn": "2026-12-31",
+                     *         "audience": {
+                     *           "kind": "everyone",
+                     *           "targets": []
+                     *         },
                      *         "publishedAt": "2026-12-17T09:05:00Z",
                      *         "publishedBy": "Priya HR",
                      *         "file": {
@@ -32893,7 +32960,13 @@ export interface operations {
                  *       "fileId": "00000000-0000-7000-8000-00000000d7a3",
                  *       "effectiveFrom": "2027-01-01",
                  *       "changeSummary": "Leave section rewritten; new travel rules.",
-                 *       "notify": true
+                 *       "notify": true,
+                 *       "audience": {
+                 *         "kind": "branches",
+                 *         "ids": [
+                 *           "00000000-0000-7000-8000-0000000000a2"
+                 *         ]
+                 *       }
                  *     }
                  */
                 readonly "application/json": components["schemas"]["PolicyVersionInput"];
@@ -32923,6 +32996,10 @@ export interface operations {
                      *         "effectiveFrom": "2027-01-01",
                      *         "changeSummary": "Leave section rewritten; new travel rules.",
                      *         "dueOn": "2026-12-31",
+                     *         "audience": {
+                     *           "kind": "everyone",
+                     *           "targets": []
+                     *         },
                      *         "publishedAt": "2026-12-17T09:05:00Z",
                      *         "publishedBy": "Priya HR",
                      *         "file": {
@@ -32953,6 +33030,53 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listPolicyAudienceOptions: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The options. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "branches": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000a2",
+                     *           "name": "Chennai head office"
+                     *         }
+                     *       ],
+                     *       "departments": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000a3",
+                     *           "name": "Engineering"
+                     *         }
+                     *       ],
+                     *       "roles": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000a4",
+                     *           "name": "HR"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicyAudienceOptions"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -50209,6 +50333,10 @@ export interface operations {
                      *             "effectiveFrom": "2027-01-01",
                      *             "changeSummary": "Leave section rewritten; new travel rules.",
                      *             "dueOn": "2026-12-31",
+                     *             "audience": {
+                     *               "kind": "everyone",
+                     *               "targets": []
+                     *             },
                      *             "publishedAt": "2026-12-17T09:05:00Z",
                      *             "publishedBy": "Priya HR",
                      *             "file": {
@@ -50221,6 +50349,7 @@ export interface operations {
                      *               "createdAt": "2026-12-17T09:00:00Z"
                      *             }
                      *           },
+                     *           "upcoming": null,
                      *           "acknowledgedAt": null,
                      *           "lastAcknowledgedVersion": 1
                      *         }
@@ -50275,6 +50404,10 @@ export interface operations {
                      *         "effectiveFrom": "2027-01-01",
                      *         "changeSummary": "Leave section rewritten; new travel rules.",
                      *         "dueOn": "2026-12-31",
+                     *         "audience": {
+                     *           "kind": "everyone",
+                     *           "targets": []
+                     *         },
                      *         "publishedAt": "2026-12-17T09:05:00Z",
                      *         "publishedBy": "Priya HR",
                      *         "file": {
@@ -50287,6 +50420,7 @@ export interface operations {
                      *           "createdAt": "2026-12-17T09:00:00Z"
                      *         }
                      *       },
+                     *       "upcoming": null,
                      *       "acknowledgedAt": "2026-12-17T10:00:00Z",
                      *       "lastAcknowledgedVersion": 2
                      *     }

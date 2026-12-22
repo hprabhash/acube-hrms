@@ -30162,6 +30162,10 @@
             "effectiveFrom": "2027-01-01",
             "changeSummary": "Leave section rewritten; new travel rules.",
             "dueOn": "2026-12-31",
+            "audience": {
+             "kind": "everyone",
+             "targets": []
+            },
             "publishedAt": "2026-12-17T09:05:00Z",
             "publishedBy": "Priya HR",
             "file": {
@@ -30174,6 +30178,7 @@
              "createdAt": "2026-12-17T09:00:00Z"
             }
            },
+           "upcoming": null,
            "acknowledgedAt": null,
            "lastAcknowledgedVersion": 1
           }
@@ -30330,6 +30335,10 @@
           "effectiveFrom": "2027-01-01",
           "changeSummary": "Leave section rewritten; new travel rules.",
           "dueOn": "2026-12-31",
+          "audience": {
+           "kind": "everyone",
+           "targets": []
+          },
           "publishedAt": "2026-12-17T09:05:00Z",
           "publishedBy": "Priya HR",
           "file": {
@@ -30342,6 +30351,7 @@
            "createdAt": "2026-12-17T09:00:00Z"
           }
          },
+         "upcoming": null,
          "acknowledgedAt": "2026-12-17T10:00:00Z",
          "lastAcknowledgedVersion": 2
         }
@@ -30415,6 +30425,10 @@
             "effectiveFrom": "2027-01-01",
             "changeSummary": "Leave section rewritten; new travel rules.",
             "dueOn": "2026-12-31",
+            "audience": {
+             "kind": "everyone",
+             "targets": []
+            },
             "publishedAt": "2026-12-17T09:05:00Z",
             "publishedBy": "Priya HR",
             "file": {
@@ -30558,6 +30572,75 @@
     }
    }
   },
+  "/hr/policy-audiences": {
+   "get": {
+    "operationId": "listPolicyAudienceOptions",
+    "tags": [
+     "Policies"
+    ],
+    "summary": "The branches, departments and roles a version can be published to",
+    "description": "The company's branches, departments and roles by name, to choose a version's audience from (Z-38b, D-29 (3)).",
+    "x-acube-authorization": {
+     "permission": "policies.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The options.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PolicyAudienceOptions"
+        },
+        "example": {
+         "branches": [
+          {
+           "id": "00000000-0000-7000-8000-0000000000a2",
+           "name": "Chennai head office"
+          }
+         ],
+         "departments": [
+          {
+           "id": "00000000-0000-7000-8000-0000000000a3",
+           "name": "Engineering"
+          }
+         ],
+         "roles": [
+          {
+           "id": "00000000-0000-7000-8000-0000000000a4",
+           "name": "HR"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/hr/policies/{documentId}": {
    "parameters": [
     {
@@ -30617,6 +30700,10 @@
            "effectiveFrom": "2027-01-01",
            "changeSummary": "Leave section rewritten; new travel rules.",
            "dueOn": "2026-12-31",
+           "audience": {
+            "kind": "everyone",
+            "targets": []
+           },
            "publishedAt": "2026-12-17T09:05:00Z",
            "publishedBy": "Priya HR",
            "file": {
@@ -30645,6 +30732,10 @@
            "effectiveFrom": "2027-01-01",
            "changeSummary": "Leave section rewritten; new travel rules.",
            "dueOn": "2026-12-31",
+           "audience": {
+            "kind": "everyone",
+            "targets": []
+           },
            "publishedAt": "2026-12-17T09:05:00Z",
            "publishedBy": "Priya HR",
            "file": {
@@ -30765,6 +30856,10 @@
           "effectiveFrom": "2027-01-01",
           "changeSummary": "Leave section rewritten; new travel rules.",
           "dueOn": "2026-12-31",
+          "audience": {
+           "kind": "everyone",
+           "targets": []
+          },
           "publishedAt": "2026-12-17T09:05:00Z",
           "publishedBy": "Priya HR",
           "file": {
@@ -30870,7 +30965,13 @@
         "fileId": "00000000-0000-7000-8000-00000000d7a3",
         "effectiveFrom": "2027-01-01",
         "changeSummary": "Leave section rewritten; new travel rules.",
-        "notify": true
+        "notify": true,
+        "audience": {
+         "kind": "branches",
+         "ids": [
+          "00000000-0000-7000-8000-0000000000a2"
+         ]
+        }
        }
       }
      }
@@ -30907,6 +31008,10 @@
           "effectiveFrom": "2027-01-01",
           "changeSummary": "Leave section rewritten; new travel rules.",
           "dueOn": "2026-12-31",
+          "audience": {
+           "kind": "everyone",
+           "targets": []
+          },
           "publishedAt": "2026-12-17T09:05:00Z",
           "publishedBy": "Priya HR",
           "file": {
@@ -75879,6 +75984,51 @@
     ],
     "description": "What the document is; for grouping only."
    },
+   "PolicyAudienceKind": {
+    "type": "string",
+    "enum": [
+     "everyone",
+     "branches",
+     "departments",
+     "roles"
+    ],
+    "description": "Who a version asks (Z-38b, D-29 (3)), fixed at publication."
+   },
+   "PolicyNamed": {
+    "type": "object",
+    "required": [
+     "id",
+     "name"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "name": {
+      "type": "string"
+     }
+    }
+   },
+   "PolicyAudience": {
+    "type": "object",
+    "description": "A version's audience; targets are the chosen branches, departments or roles by name (empty for everyone).",
+    "required": [
+     "kind",
+     "targets"
+    ],
+    "properties": {
+     "kind": {
+      "$ref": "#/components/schemas/PolicyAudienceKind"
+     },
+     "targets": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PolicyNamed"
+      }
+     }
+    }
+   },
    "PolicyVersion": {
     "type": "object",
     "description": "A published version of a policy document and its PDF.",
@@ -75887,6 +76037,7 @@
      "versionNumber",
      "effectiveFrom",
      "dueOn",
+     "audience",
      "changeSummary",
      "publishedAt",
      "publishedBy",
@@ -75913,6 +76064,9 @@
       ],
       "format": "date",
       "description": "When the acknowledgement of this version is due (Z-38a, D-29 (1)); null when the document asks for none."
+     },
+     "audience": {
+      "$ref": "#/components/schemas/PolicyAudience"
      },
      "changeSummary": {
       "type": [
@@ -75952,6 +76106,7 @@
      "description",
      "acknowledgementRequired",
      "current",
+     "upcoming",
      "acknowledgedAt",
      "lastAcknowledgedVersion"
     ],
@@ -75976,7 +76131,19 @@
       "type": "boolean"
      },
      "current": {
-      "$ref": "#/components/schemas/PolicyVersion"
+      "$ref": "#/components/schemas/PolicyVersion",
+      "description": "The version in force today (Z-38b, D-29 (4)): the newest whose effective date has come, else the first."
+     },
+     "upcoming": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/PolicyVersion"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "A newer version published ahead of its effective date, or null. When there is one, it is the version asked for acknowledgement."
      },
      "acknowledgedAt": {
       "type": [
@@ -75984,7 +76151,7 @@
        "null"
       ],
       "format": "date-time",
-      "description": "When the caller acknowledged the latest version; null when they have not."
+      "description": "When the caller acknowledged the newest version (upcoming, else current); null when they have not."
      },
      "lastAcknowledgedVersion": {
       "type": [
@@ -76217,6 +76384,35 @@
      }
     }
    },
+   "PolicyAudienceOptions": {
+    "type": "object",
+    "description": "The company's branches, departments and roles HR chooses an audience from (Z-38b).",
+    "required": [
+     "branches",
+     "departments",
+     "roles"
+    ],
+    "properties": {
+     "branches": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PolicyNamed"
+      }
+     },
+     "departments": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PolicyNamed"
+      }
+     },
+     "roles": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PolicyNamed"
+      }
+     }
+    }
+   },
    "PolicyPerson": {
     "type": "object",
     "description": "One person asked to acknowledge, and whether they acknowledged the latest version.",
@@ -76329,6 +76525,29 @@
      }
     }
    },
+   "PolicyAudienceInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "Everyone (the default when left out), or 1 to 100 of the company's branches, departments or roles (422 /audience/ids invalid otherwise).",
+    "required": [
+     "kind",
+     "ids"
+    ],
+    "properties": {
+     "kind": {
+      "$ref": "#/components/schemas/PolicyAudienceKind"
+     },
+     "ids": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    }
+   },
    "PolicyVersionInput": {
     "type": "object",
     "additionalProperties": false,
@@ -76352,6 +76571,9 @@
        "null"
       ],
       "maxLength": 500
+     },
+     "audience": {
+      "$ref": "#/components/schemas/PolicyAudienceInput"
      },
      "dueOn": {
       "type": [

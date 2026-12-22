@@ -14,7 +14,8 @@ import { acknowledgedLine, dueError, dueLine, settingsDaysErrors } from "./polic
 const today = "2026-12-17";
 const file = { id: "f2", purpose: "policy_document", originalName: "Code.pdf", contentType: "application/pdf", sizeBytes: 1000, status: "ready", rejectionReason: null, createdAt: "2026-12-17T09:00:00Z" };
 const version = (over: Record<string, unknown> = {}) => ({
-  id: "v2", versionNumber: 2, effectiveFrom: "2026-12-17", dueOn: "2026-12-31", changeSummary: null,
+  // Z-38b added each version's audience (required in the contract): everyone here.
+  id: "v2", versionNumber: 2, effectiveFrom: "2026-12-17", dueOn: "2026-12-31", audience: { kind: "everyone", targets: [] }, changeSummary: null,
   publishedAt: "2026-12-17T09:05:00Z", publishedBy: "Priya HR", file, ...over,
 });
 const item = (over: Record<string, unknown> = {}) => ({

@@ -36,7 +36,11 @@ import {
   CONFLICTS,
   POLICY_ACCEPT,
   POLICY_UPLOAD_HINT,
+  AUDIENCE_KINDS,
   acknowledgedLine,
+  audienceError,
+  audienceLine,
+  audienceOptions,
   categoryLabel,
   createDocument,
   dueError,
@@ -52,6 +56,7 @@ import {
   settingsDaysErrors,
   titleError,
   updateDocument,
+  type PolicyAudienceKind,
   type PolicyCategory,
   type PolicyDocument,
   type SettingsDays,
@@ -106,6 +111,52 @@ function Check({ label, checked, onChange, disabled, hint }: { label: string; ch
         {hint && <span className="text-[12px] text-ac-muted">{hint}</span>}
       </span>
     </label>
+  );
+}
+
+/** Z-38b: the chosen branches, departments or roles, as a group of checkboxes. */
+function AudiencePicker({
+  api,
+  kind,
+  ids,
+  error,
+  disabled,
+  onChange,
+}: {
+  api: ApiClient;
+  kind: Exclude<PolicyAudienceKind, "everyone">;
+  ids: string[];
+  error?: string;
+  disabled?: boolean;
+  onChange: (ids: string[]) => void;
+}) {
+  const [state] = useLoad(() => audienceOptions(api), [api]);
+  const id = useId();
+  const label = AUDIENCE_KINDS.find((k) => k.value === kind)!.label;
+  if (state.kind === "loading") return <p className="text-[13px] text-ac-fg-2">Loading the {label.toLowerCase()}…</p>;
+  if (state.kind !== "ok") return <p className="text-[13px] text-ac-error">{failMessage(state as Fail)}</p>;
+  const options = state.data[kind];
+  return (
+    <fieldset aria-describedby={error ? `${id}-e` : undefined} className="grid gap-1.5">
+      <legend className="mb-1 text-[13px] text-ac-fg">{label}</legend>
+      {options.length === 0 && <p className="text-[13px] text-ac-fg-2">There are none yet.</p>}
+      <div className="grid max-h-48 gap-1.5 overflow-y-auto">
+        {options.map((o) => (
+          <Check
+            key={o.id}
+            label={o.name}
+            checked={ids.includes(o.id)}
+            disabled={disabled}
+            onChange={(on) => onChange(on ? [...ids, o.id] : ids.filter((x) => x !== o.id))}
+          />
+        ))}
+      </div>
+      {error && (
+        <p id={`${id}-e`} className="text-[12px] text-ac-error">
+          {error}
+        </p>
+      )}
+    </fieldset>
   );
 }
 
@@ -209,7 +260,9 @@ function PublishDialog({
   const [summary, setSummary] = useState("");
   const [notify, setNotify] = useState(true);
   const [due, setDue] = useState("");
-  const [errors, setErrors] = useState<{ file?: string; from?: string; summary?: string; due?: string }>({});
+  const [kind, setKind] = useState<PolicyAudienceKind>("everyone");
+  const [ids, setIds] = useState<string[]>([]);
+  const [errors, setErrors] = useState<{ file?: string; from?: string; summary?: string; due?: string; audience?: string }>({});
   const [stage, setStage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const id = useId();
@@ -222,10 +275,11 @@ function PublishDialog({
       from: effectiveError(from, today),
       summary: longTextError(summary, "summary of changes"),
       due: doc.acknowledgementRequired ? dueError(due, today) : undefined,
+      audience: audienceError(kind, ids),
     };
     setErrors(e);
     setProblem(null);
-    if (e.file || e.from || e.summary || e.due || !file) return;
+    if (e.file || e.from || e.summary || e.due || e.audience || !file) return;
     setStage("Uploading…");
     const up = await uploadFile(api, file, { purpose: "policy_document", onStage: (s) => setStage(s === "uploading" ? "Uploading…" : "Checking for malware…") });
     if (up.kind === "signed_out") return goToSignIn();
@@ -240,12 +294,16 @@ function PublishDialog({
       changeSummary: summary.trim() || null,
       notify,
       ...(doc.acknowledgementRequired && due ? { dueOn: due } : {}),
+      ...(kind === "everyone" ? {} : { audience: { kind, ids } }),
     });
     setStage(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") return onPublished(r.data);
     if (r.kind === "invalid" && r.fields.effectiveFrom) return setErrors({ from: "Choose an effective date within a year of today." });
     if (r.kind === "invalid" && r.fields.dueOn) return setErrors({ due: "Choose a due date from today to a year ahead." });
+    if (r.kind === "invalid" && Object.keys(r.fields).some((k) => k.startsWith("audience"))) {
+      return setErrors({ audience: "Choose the company's own, each once. One may have been removed: choose again." });
+    }
     setProblem(refusal(r));
   }
 
@@ -254,7 +312,7 @@ function PublishDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`Publish version ${next}`}
-      description={`${doc.title}. Everyone is asked to acknowledge the new version${doc.acknowledgementRequired ? "" : " (this document asks for no acknowledgement)"}.`}
+      description={`${doc.title}. The people you choose see the new version${doc.acknowledgementRequired ? " and are asked to acknowledge it" : " (this document asks for no acknowledgement)"}.`}
       submitLabel="Publish"
       busy={busy}
       problem={problem}
@@ -286,7 +344,28 @@ function PublishDialog({
           </p>
         )}
       </div>
-      <TextField label="Effective from" type="date" value={from} disabled={busy} error={errors.from} onChange={(e) => setFrom(e.target.value)} />
+      <TextField
+        label="Effective from"
+        type="date"
+        value={from}
+        disabled={busy}
+        error={errors.from}
+        hint="A later date keeps the current version in force until then; the new one is asked for at once."
+        onChange={(e) => setFrom(e.target.value)}
+      />
+      <SelectField
+        label="Who is asked"
+        value={kind}
+        disabled={busy}
+        options={AUDIENCE_KINDS.map((k) => ({ value: k.value, label: k.value === "everyone" ? "Everyone" : `Chosen ${k.label.toLowerCase()}` }))}
+        hint="Fixed for this version. People who join a chosen branch, department or role later are asked too."
+        onChange={(e) => {
+          setKind(e.target.value as PolicyAudienceKind);
+          setIds([]);
+          setErrors({ ...errors, audience: undefined });
+        }}
+      />
+      {kind !== "everyone" && <AudiencePicker api={api} kind={kind} ids={ids} error={errors.audience} disabled={busy} onChange={setIds} />}
       {doc.acknowledgementRequired && (
         <TextField
           label="Acknowledge by (optional)"
@@ -478,6 +557,7 @@ function DocumentDetail({
                   Version {v.versionNumber} · effective {dayLabel(v.effectiveFrom)}
                   {v.dueOn ? ` · due ${dayLabel(v.dueOn)}` : ""}
                 </span>
+                <span className="text-[12px] text-ac-fg-2">For {audienceLine(v.audience).replace(/^./, (c) => c.toLowerCase())}</span>
                 <span className="text-[12px] text-ac-muted">
                   {v.file.originalName} · published {formatDate(v.publishedAt, timeZone)}
                   {v.publishedBy ? ` by ${v.publishedBy}` : ""} · {v.acknowledgements ?? 0} acknowledged
@@ -499,7 +579,7 @@ function DocumentDetail({
           onOpenChange={(o) => !o && setDialog(null)}
           onPublished={(next) => {
             setDialog(null);
-            setMessage(`Version ${next.current?.versionNumber} is published. Everyone is asked to acknowledge it.`);
+            setMessage(`Version ${next.current?.versionNumber} is published.${next.acknowledgementRequired ? " The people it is for are asked to acknowledge it." : ""}`);
             onChanged();
           }}
         />

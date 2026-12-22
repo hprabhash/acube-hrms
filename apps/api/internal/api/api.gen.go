@@ -3606,6 +3606,30 @@ func (e PmFlagKind) Valid() bool {
 	}
 }
 
+// Defines values for PolicyAudienceKind.
+const (
+	Branches    PolicyAudienceKind = "branches"
+	Departments PolicyAudienceKind = "departments"
+	Everyone    PolicyAudienceKind = "everyone"
+	Roles       PolicyAudienceKind = "roles"
+)
+
+// Valid indicates whether the value is a known member of the PolicyAudienceKind enum.
+func (e PolicyAudienceKind) Valid() bool {
+	switch e {
+	case Branches:
+		return true
+	case Departments:
+		return true
+	case Everyone:
+		return true
+	case Roles:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PolicyCategory.
 const (
 	PolicyCategoryGuideline PolicyCategory = "guideline"
@@ -13339,6 +13363,31 @@ type PolicyAcknowledgementInput struct {
 	VersionId openapi_types.UUID `json:"versionId"`
 }
 
+// PolicyAudience A version's audience; targets are the chosen branches, departments or roles by name (empty for everyone).
+type PolicyAudience struct {
+	// Kind Who a version asks (Z-38b, D-29 (3)), fixed at publication.
+	Kind    PolicyAudienceKind `json:"kind"`
+	Targets []PolicyNamed      `json:"targets"`
+}
+
+// PolicyAudienceInput Everyone (the default when left out), or 1 to 100 of the company's branches, departments or roles (422 /audience/ids invalid otherwise).
+type PolicyAudienceInput struct {
+	Ids []openapi_types.UUID `json:"ids"`
+
+	// Kind Who a version asks (Z-38b, D-29 (3)), fixed at publication.
+	Kind PolicyAudienceKind `json:"kind"`
+}
+
+// PolicyAudienceKind Who a version asks (Z-38b, D-29 (3)), fixed at publication.
+type PolicyAudienceKind string
+
+// PolicyAudienceOptions The company's branches, departments and roles HR chooses an audience from (Z-38b).
+type PolicyAudienceOptions struct {
+	Branches    []PolicyNamed `json:"branches"`
+	Departments []PolicyNamed `json:"departments"`
+	Roles       []PolicyNamed `json:"roles"`
+}
+
 // PolicyCategory What the document is; for grouping only.
 type PolicyCategory string
 
@@ -13427,14 +13476,14 @@ type PolicyFeed struct {
 
 // PolicyFeedItem A policy document as an employee reads it, with its latest version and the caller's acknowledgement.
 type PolicyFeedItem struct {
-	// AcknowledgedAt When the caller acknowledged the latest version; null when they have not.
+	// AcknowledgedAt When the caller acknowledged the newest version (upcoming, else current); null when they have not.
 	AcknowledgedAt          *time.Time `json:"acknowledgedAt"`
 	AcknowledgementRequired bool       `json:"acknowledgementRequired"`
 
 	// Category What the document is; for grouping only.
 	Category PolicyCategory `json:"category"`
 
-	// Current A published version of a policy document and its PDF.
+	// Current The version in force today (Z-38b, D-29 (4)): the newest whose effective date has come, else the first.
 	Current     PolicyVersion      `json:"current"`
 	Description *string            `json:"description"`
 	Id          openapi_types.UUID `json:"id"`
@@ -13442,6 +13491,15 @@ type PolicyFeedItem struct {
 	// LastAcknowledgedVersion The last version the caller acknowledged, if any.
 	LastAcknowledgedVersion *int   `json:"lastAcknowledgedVersion"`
 	Title                   string `json:"title"`
+
+	// Upcoming A newer version published ahead of its effective date, or null. When there is one, it is the version asked for acknowledgement.
+	Upcoming *PolicyVersion `json:"upcoming"`
+}
+
+// PolicyNamed defines model for PolicyNamed.
+type PolicyNamed struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
 }
 
 // PolicyPerson One person asked to acknowledge, and whether they acknowledged the latest version.
@@ -13569,6 +13627,9 @@ type PolicyVersion struct {
 	// Acknowledgements How many people acknowledged this version (HR's views only).
 	Acknowledgements *int `json:"acknowledgements,omitempty"`
 
+	// Audience A version's audience; targets are the chosen branches, departments or roles by name (empty for everyone).
+	Audience PolicyAudience `json:"audience"`
+
 	// ChangeSummary What changed, in the publisher's words.
 	ChangeSummary *string `json:"changeSummary"`
 
@@ -13588,7 +13649,9 @@ type PolicyVersion struct {
 
 // PolicyVersionInput defines model for PolicyVersionInput.
 type PolicyVersionInput struct {
-	ChangeSummary *string `json:"changeSummary"`
+	// Audience Everyone (the default when left out), or 1 to 100 of the company's branches, departments or roles (422 /audience/ids invalid otherwise).
+	Audience      *PolicyAudienceInput `json:"audience,omitempty"`
+	ChangeSummary *string              `json:"changeSummary"`
 
 	// DueOn When the acknowledgement is due, from today to a year ahead (422 /dueOn out_of_range). Left out or null, the policies settings' days after today. Only for a document asking for acknowledgement (422 /dueOn not_required).
 	DueOn         *openapi_types.Date `json:"dueOn"`
@@ -20698,6 +20761,9 @@ type ServerInterface interface {
 	// PublishPolicyVersion Publish a new version
 	// (POST /hr/policies/{documentId}/versions)
 	PublishPolicyVersion(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID, params PublishPolicyVersionParams)
+	// ListPolicyAudienceOptions The branches, departments and roles a version can be published to
+	// (GET /hr/policy-audiences)
+	ListPolicyAudienceOptions(w http.ResponseWriter, r *http.Request)
 	// ListIntegrations Integrations
 	// (GET /integrations)
 	ListIntegrations(w http.ResponseWriter, r *http.Request)
@@ -23025,6 +23091,12 @@ func (_ Unimplemented) RemindPolicyAcknowledgements(w http.ResponseWriter, r *ht
 // PublishPolicyVersion Publish a new version
 // (POST /hr/policies/{documentId}/versions)
 func (_ Unimplemented) PublishPolicyVersion(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID, params PublishPolicyVersionParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPolicyAudienceOptions The branches, departments and roles a version can be published to
+// (GET /hr/policy-audiences)
+func (_ Unimplemented) ListPolicyAudienceOptions(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32449,6 +32521,20 @@ func (siw *ServerInterfaceWrapper) PublishPolicyVersion(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PublishPolicyVersion(w, r, documentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPolicyAudienceOptions operation middleware
+func (siw *ServerInterfaceWrapper) ListPolicyAudienceOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPolicyAudienceOptions(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -44143,6 +44229,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/hr/policies", wrapper.CreatePolicyDocument)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/hr/policy-audiences", wrapper.ListPolicyAudienceOptions)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/hr/policies/{documentId}", wrapper.GetPolicyDocument)
@@ -91289,6 +91378,172 @@ type PublishPolicyVersiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response PublishPolicyVersiondefaultApplicationProblemPlusJSONResponse) VisitPublishPolicyVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPolicyAudienceOptionsRequestObject struct {
+}
+
+type ListPolicyAudienceOptionsResponseObject interface {
+	VisitListPolicyAudienceOptionsResponse(w http.ResponseWriter) error
+}
+
+type ListPolicyAudienceOptions200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListPolicyAudienceOptions200JSONResponse struct {
+	Body    PolicyAudienceOptions
+	Headers ListPolicyAudienceOptions200ResponseHeaders
+}
+
+func (response ListPolicyAudienceOptions200JSONResponse) VisitListPolicyAudienceOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPolicyAudienceOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListPolicyAudienceOptions401ApplicationProblemPlusJSONResponse) VisitListPolicyAudienceOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPolicyAudienceOptions403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListPolicyAudienceOptions403ApplicationProblemPlusJSONResponse) VisitListPolicyAudienceOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPolicyAudienceOptions429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListPolicyAudienceOptions429ApplicationProblemPlusJSONResponse) VisitListPolicyAudienceOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPolicyAudienceOptionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListPolicyAudienceOptionsdefaultApplicationProblemPlusJSONResponse) VisitListPolicyAudienceOptionsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -163334,6 +163589,9 @@ type StrictServerInterface interface {
 	// PublishPolicyVersion Publish a new version
 	// (POST /hr/policies/{documentId}/versions)
 	PublishPolicyVersion(ctx context.Context, request PublishPolicyVersionRequestObject) (PublishPolicyVersionResponseObject, error)
+	// ListPolicyAudienceOptions The branches, departments and roles a version can be published to
+	// (GET /hr/policy-audiences)
+	ListPolicyAudienceOptions(ctx context.Context, request ListPolicyAudienceOptionsRequestObject) (ListPolicyAudienceOptionsResponseObject, error)
 	// ListIntegrations Integrations
 	// (GET /integrations)
 	ListIntegrations(ctx context.Context, request ListIntegrationsRequestObject) (ListIntegrationsResponseObject, error)
@@ -170616,6 +170874,30 @@ func (sh *strictHandler) PublishPolicyVersion(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PublishPolicyVersionResponseObject); ok {
 		if err := validResponse.VisitPublishPolicyVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPolicyAudienceOptions operation middleware
+func (sh *strictHandler) ListPolicyAudienceOptions(w http.ResponseWriter, r *http.Request) {
+	var request ListPolicyAudienceOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPolicyAudienceOptions(ctx, request.(ListPolicyAudienceOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPolicyAudienceOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPolicyAudienceOptionsResponseObject); ok {
+		if err := validResponse.VisitListPolicyAudienceOptionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

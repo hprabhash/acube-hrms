@@ -75,7 +75,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-35 | Holidays: types, optional, tentative, copy, branches (D-25) | KL-71 | done (IMP-318, IMP-319; migrations 00189, 00190; KL-71 resolved) |
 | Z-36 | Projects: assignment checks, income (D-26) | KL-89, PRJ-008 | done (IMP-320; migration 00191; KL-89 resolved) |
 | Z-37 | Assets: the ten features (D-27); partial accessory returns | KL-95, KL-145 | in progress: Z-37a done (branch scope, transfer, due-back notices, team and profile views; IMP-321); Z-37b done (software licences, seats, expiry warning; IMP-322); Z-37c done (maintenance log, refresh dates, due report; IMP-323); Z-37d done (CSV import with a dry run, labels with QR codes; IMP-324); Z-37e done (partial accessory returns; IMP-325). Done: KL-95 and KL-145 closed |
-| Z-38 | Policies: due dates, audiences, effective date, email, lock (D-29) | KL-151, KL-152 | in progress: Z-38a done (due dates, automatic reminders, overdue notices, team list, the lock stops publishing; IMP-326; KL-152 closed, email since Z-45); Z-38b audiences and effective dates to do |
+| Z-38 | Policies: due dates, audiences, effective date, email, lock (D-29) | KL-151, KL-152 | done: Z-38a (IMP-326) due dates, reminders, overdue notices, team list, lock on publishing; Z-38b (IMP-327) audiences and the version in force; KL-151 and KL-152 closed |
 | Z-39 | Appraisals: eligibility, joiners, manager change, nudges, closing (D-31) | KL-165, 166, 168, 169 | todo |
 | Z-40 | Reports: definitions, new reports, scopes, exports, drill-down, schedules, 300 ms (D-24, D-30) | KL-96, 159 to 161, 180 | todo |
 | Z-41 | Employee IDs (D-32); master data CTC bands; profile change rules | BR-HR-001, KL-117, KL-118 | todo |

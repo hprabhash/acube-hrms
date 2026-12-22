@@ -579,6 +579,8 @@ paths:
     $ref: paths/policies.yaml#/feed-acknowledge
   /hr/policies:
     $ref: paths/policies.yaml#/hr-policies
+  /hr/policy-audiences:
+    $ref: paths/policies.yaml#/hr-policy-audiences
   /hr/policies/{documentId}:
     $ref: paths/policies.yaml#/hr-policy
   /hr/policies/{documentId}/versions:

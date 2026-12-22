@@ -856,6 +856,10 @@ func (Unserved) PublishPolicyVersion(context.Context, PublishPolicyVersionReques
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListPolicyAudienceOptions(context.Context, ListPolicyAudienceOptionsRequestObject) (ListPolicyAudienceOptionsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListIntegrations(context.Context, ListIntegrationsRequestObject) (ListIntegrationsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

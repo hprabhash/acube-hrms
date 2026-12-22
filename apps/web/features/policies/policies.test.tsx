@@ -24,6 +24,8 @@ const version = (n: number, over: Record<string, unknown> = {}) => ({
   id: `v${n}`,
   versionNumber: n,
   effectiveFrom: "2027-01-01",
+  // Z-38b added each version's audience (required in the contract); these versions are for everyone.
+  audience: { kind: "everyone", targets: [] },
   changeSummary: n > 1 ? "Leave section rewritten." : null,
   publishedAt: "2026-12-17T09:05:00Z",
   publishedBy: "Priya HR",

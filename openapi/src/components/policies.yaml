@@ -8,7 +8,7 @@ PolicyCategory:
 PolicyVersion:
   type: object
   description: A published version of a policy document and its PDF.
-  required: [id, versionNumber, effectiveFrom, dueOn, changeSummary, publishedAt, publishedBy, file]
+  required: [id, versionNumber, effectiveFrom, dueOn, audience, changeSummary, publishedAt, publishedBy, file]
   properties:
     id:
       type: string
@@ -26,6 +26,8 @@ PolicyVersion:
       description: >-
         When the acknowledgement of this version is due (Z-38a, D-29 (1)); null when the document asks
         for none.
+    audience:
+      $ref: "#/PolicyAudience"
     changeSummary:
       type: [string, "null"]
       description: What changed, in the publisher's words.
@@ -44,7 +46,7 @@ PolicyVersion:
 PolicyFeedItem:
   type: object
   description: A policy document as an employee reads it, with its latest version and the caller's acknowledgement.
-  required: [id, title, category, description, acknowledgementRequired, current, acknowledgedAt, lastAcknowledgedVersion]
+  required: [id, title, category, description, acknowledgementRequired, current, upcoming, acknowledgedAt, lastAcknowledgedVersion]
   properties:
     id:
       type: string
@@ -59,10 +61,20 @@ PolicyFeedItem:
       type: boolean
     current:
       $ref: "#/PolicyVersion"
+      description: >-
+        The version in force today (Z-38b, D-29 (4)): the newest whose effective date has come, else
+        the first.
+    upcoming:
+      oneOf:
+        - $ref: "#/PolicyVersion"
+        - type: "null"
+      description: >-
+        A newer version published ahead of its effective date, or null. When there is one, it is the
+        version asked for acknowledgement.
     acknowledgedAt:
       type: [string, "null"]
       format: date-time
-      description: When the caller acknowledged the latest version; null when they have not.
+      description: When the caller acknowledged the newest version (upcoming, else current); null when they have not.
     lastAcknowledgedVersion:
       type: [integer, "null"]
       description: The last version the caller acknowledged, if any.
@@ -234,6 +246,8 @@ PolicyVersionInput:
     changeSummary:
       type: [string, "null"]
       maxLength: 500
+    audience:
+      $ref: "#/PolicyAudienceInput"
     dueOn:
       type: [string, "null"]
       format: date
@@ -329,3 +343,61 @@ TeamPolicyList:
       type: array
       items:
         $ref: "#/TeamPolicyItem"
+PolicyAudienceKind:
+  type: string
+  enum: [everyone, branches, departments, roles]
+  description: Who a version asks (Z-38b, D-29 (3)), fixed at publication.
+PolicyNamed:
+  type: object
+  required: [id, name]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+PolicyAudience:
+  type: object
+  description: A version's audience; targets are the chosen branches, departments or roles by name (empty for everyone).
+  required: [kind, targets]
+  properties:
+    kind:
+      $ref: "#/PolicyAudienceKind"
+    targets:
+      type: array
+      items:
+        $ref: "#/PolicyNamed"
+PolicyAudienceInput:
+  type: object
+  additionalProperties: false
+  description: >-
+    Everyone (the default when left out), or 1 to 100 of the company's branches, departments or
+    roles (422 /audience/ids invalid otherwise).
+  required: [kind, ids]
+  properties:
+    kind:
+      $ref: "#/PolicyAudienceKind"
+    ids:
+      type: array
+      maxItems: 100
+      uniqueItems: true
+      items:
+        type: string
+        format: uuid
+PolicyAudienceOptions:
+  type: object
+  description: The company's branches, departments and roles HR chooses an audience from (Z-38b).
+  required: [branches, departments, roles]
+  properties:
+    branches:
+      type: array
+      items:
+        $ref: "#/PolicyNamed"
+    departments:
+      type: array
+      items:
+        $ref: "#/PolicyNamed"
+    roles:
+      type: array
+      items:
+        $ref: "#/PolicyNamed"

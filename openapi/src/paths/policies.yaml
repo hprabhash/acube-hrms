@@ -91,6 +91,7 @@ _version: &version
   effectiveFrom: "2027-01-01"
   changeSummary: "Leave section rewritten; new travel rules."
   dueOn: "2026-12-31"
+  audience: { kind: everyone, targets: [] }
   publishedAt: "2026-12-17T09:05:00Z"
   publishedBy: Priya HR
   file: *file
@@ -101,6 +102,7 @@ _feedItem: &feedItem
   description: How we work, our policies and your benefits.
   acknowledgementRequired: true
   current: *version
+  upcoming: null
   acknowledgedAt: null
   lastAcknowledgedVersion: 1
 _document: &document
@@ -125,6 +127,30 @@ _settings: &settings
   reminderLastDays: 1
   source: "Owner decision 2026-12-16 (item 27): HR publishes the handbook and policy PDFs, and employees acknowledge each new version; provisional default (IMP-176)"
   version: '"1765965600000000"'
+
+hr-policy-audiences:
+  get:
+    operationId: listPolicyAudienceOptions
+    tags: [Policies]
+    summary: The branches, departments and roles a version can be published to
+    description: The company's branches, departments and roles by name, to choose a version's audience from (Z-38b, D-29 (3)).
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The options.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/policies.yaml#/PolicyAudienceOptions"
+            example:
+              branches: [{ id: 00000000-0000-7000-8000-0000000000a2, name: Chennai head office }]
+              departments: [{ id: 00000000-0000-7000-8000-0000000000a3, name: Engineering }]
+              roles: [{ id: 00000000-0000-7000-8000-0000000000a4, name: HR }]
 
 team-policies:
   get:
@@ -365,7 +391,7 @@ hr-policy-versions:
         application/json:
           schema:
             $ref: "../components/policies.yaml#/PolicyVersionInput"
-          example: { fileId: 00000000-0000-7000-8000-00000000d7a3, effectiveFrom: "2027-01-01", changeSummary: "Leave section rewritten; new travel rules.", notify: true }
+          example: { fileId: 00000000-0000-7000-8000-00000000d7a3, effectiveFrom: "2027-01-01", changeSummary: "Leave section rewritten; new travel rules.", notify: true, audience: { kind: branches, ids: [00000000-0000-7000-8000-0000000000a2] } }
     responses:
       <<: *guarded
       "201":

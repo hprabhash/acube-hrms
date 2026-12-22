@@ -1769,3 +1769,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Reach.** app.team_policy_status is a definer filtered by app.bound_user_manages_employee and the caller's company; it returns names, codes and titles only. app.policy_reminder_run is granted to acube_worker alone (db test 215 refuses acube_app).
 - **Red first.** db test 215 before 00197 (no columns); the Go test before PolicyReminders existed (compile), and a probe flipping the overdue comparison made it fail; the web test before the rules existed.
 - **Accepted.** Overdue counts use the company's date at read time. A version published ahead of its effective date is asked for at once; Z-38b settles the effective date.
+
+## Z-38b: policy audiences and effective dates (IMP-327), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **One audience function.** app.policy_audience is the single place that says who a version asks; HR's status, the reminders, the team list, the acknowledgement guard and the caller check (bound_user_in_policy_audience) all read it, so they cannot disagree. Its Down restores the 00197 body, copied by script; the migration round-trips.
+- **Isolation.** The audience guard checks that every chosen id is the company's own branch, department or role, each once (db test 216 tries another company's branch and a branch passed as a department). The feed filters by the caller's audience in SQL; acknowledging a version not meant for you is refused in the database as well as the API.
+- **Effective date.** app.policy_version_in_force is an invoker, so row security still applies; the API uses it only when the newest version is dated ahead.
+- **Changed test.** TestPoliciesPublishAcknowledgeAndRemind expected version 2, effective 1 Jan 2027, as current; it now reads version 1 in force and version 2 upcoming, with a comment. The web fixtures gained the required audience, with comments.
+- **Accepted.** Membership is read at the time, not frozen as names (IMP-327). A choice whose branch, department or role is later removed still names it; the people in it are whoever holds it then.
