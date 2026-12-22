@@ -1071,6 +1071,17 @@ describe("EmployeeProfile", () => {
     expect(await screen.findByText(/^Family of /)).toBeTruthy();
   });
 
+  it("adds an Assets tab for asset holders (Z-37a, D-27 (5))", async () => {
+    const { api } = profileServer();
+    const { rerender } = render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} />);
+    await screen.findByRole("tab", { name: "Employment" });
+    expect(screen.queryByRole("tab", { name: "Assets" })).toBeNull();
+    rerender(<EmployeeProfile api={api} employeeId="e-d" canManage={false} assets={(p) => <p>Devices of {p.name}</p>} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", { name: "Assets" }));
+    expect(await screen.findByText(/^Devices of /)).toBeTruthy();
+  });
+
   it("shows the recorded gender among the personal details", async () => {
     const { api } = profileServer();
     render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} />);

@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { PageHeader, PageMain } from "@/components/app/kit";
 import { MyTeamScreen } from "@/features/team/screens";
-import { pageSession } from "@/lib/page-access";
+import { businessDate, pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "My team" };
 
@@ -15,8 +15,8 @@ export default async function MyTeamPage() {
     <>
       <AppHeader title="My team" />
       <PageMain>
-        <PageHeader title="My team" description="The people who report to you now. Open someone to see their leave balances and attendance." />
-        <MyTeamScreen csrfToken={session.csrfToken} />
+        <PageHeader title="My team" description="The people who report to you now, and the company devices they hold. Open someone to see their leave balances and attendance." />
+        <MyTeamScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />
       </PageMain>
     </>
   );

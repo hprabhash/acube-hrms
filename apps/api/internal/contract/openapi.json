@@ -21563,11 +21563,16 @@
              "employeeCode": "ATS-000001",
              "displayName": "Asha A"
             },
+            "branch": {
+             "id": "00000000-0000-7000-8000-0000000000a2",
+             "name": "Head office"
+            },
             "updatedAt": "2026-12-01T05:30:00Z"
            },
            "assignedOn": "2026-12-01",
            "conditionOut": "new",
-           "acknowledgedAt": null
+           "acknowledgedAt": null,
+           "dueOn": null
           }
          ]
         }
@@ -21579,6 +21584,94 @@
      },
      "409": {
       "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/employees/{employeeId}/assets": {
+   "parameters": [
+    {
+     "name": "employeeId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "listEmployeeAssets",
+    "tags": [
+     "Assets"
+    ],
+    "summary": "An employee's devices",
+    "description": "The devices an employee holds now, for the Assets tab of their profile (Z-37a, D-27 (5)).",
+    "x-acube-authorization": {
+     "permission": "assets.view",
+     "scopes": [
+      "all",
+      "branch",
+      "team",
+      "own"
+     ],
+     "resourceCheck": "An employee's devices for their profile: asset holders covering the asset's branch, the employee's current manager, or the employee. Devices out of the caller's reach are left out; an employee the caller cannot see at all is 404."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "Devices.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HeldAssetList"
+        },
+        "example": {
+         "data": [
+          {
+           "custodyId": "00000000-0000-7000-8000-0000000000fb",
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "employeeCode": "ATS-000001",
+            "displayName": "Asha A"
+           },
+           "asset": {
+            "id": "00000000-0000-7000-8000-0000000000fa",
+            "tag": "LAP-0042",
+            "name": "Lenovo ThinkPad T14 Gen 4",
+            "category": "laptop"
+           },
+           "assignedOn": "2026-12-01",
+           "conditionOut": "new",
+           "acknowledgedAt": "2026-12-01T06:10:00Z",
+           "dueOn": null
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
      },
      "429": {
       "$ref": "#/components/responses/TooManyRequests"
@@ -27237,6 +27330,74 @@
            "workPhone": "+91 98450 00001",
            "joiningDate": "2026-03-01",
            "status": "active"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/team/assets": {
+   "get": {
+    "operationId": "listTeamAssets",
+    "tags": [
+     "Assets"
+    ],
+    "summary": "My team's devices",
+    "description": "The devices the caller's direct reports hold now (Z-37a, D-27 (5)), by person and tag.",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "team"
+     ],
+     "resourceCheck": "The caller's current direct reports (owner decision D-01); no grant is needed and none widens it."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "Devices.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HeldAssetList"
+        },
+        "example": {
+         "data": [
+          {
+           "custodyId": "00000000-0000-7000-8000-0000000000fb",
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "employeeCode": "ATS-000001",
+            "displayName": "Asha A"
+           },
+           "asset": {
+            "id": "00000000-0000-7000-8000-0000000000fa",
+            "tag": "LAP-0042",
+            "name": "Lenovo ThinkPad T14 Gen 4",
+            "category": "laptop"
+           },
+           "assignedOn": "2026-12-01",
+           "conditionOut": "new",
+           "acknowledgedAt": "2026-12-01T06:10:00Z",
+           "dueOn": null
           }
          ]
         }
@@ -47272,11 +47433,16 @@
            "employeeCode": "ATS-000001",
            "displayName": "Asha A"
           },
+          "branch": {
+           "id": "00000000-0000-7000-8000-0000000000a2",
+           "name": "Head office"
+          },
           "updatedAt": "2026-12-01T05:30:00Z"
          },
          "assignedOn": "2026-12-01",
          "conditionOut": "new",
-         "acknowledgedAt": "2026-12-01T06:10:00Z"
+         "acknowledgedAt": "2026-12-01T06:10:00Z",
+         "dueOn": null
         }
        }
       }
@@ -47593,9 +47759,10 @@
     "x-acube-authorization": {
      "permission": "assets.view",
      "scopes": [
-      "all"
+      "all",
+      "branch"
      ],
-     "resourceCheck": "All-branch grants only (matrix \"a\"); assets.manage also reads."
+     "resourceCheck": "Assets kept by a branch the grant covers; an asset without a branch needs an all-branch grant (Z-37a, D-27 (1)). Requests follow the requester's branch. assets.manage also reads. Out of reach is 404."
     },
     "x-acube-rate-limit": "standard-read",
     "x-acube-sensitivity": "internal",
@@ -47613,6 +47780,15 @@
       "in": "query",
       "schema": {
        "$ref": "#/components/schemas/AssetCategory"
+      }
+     },
+     {
+      "name": "branchId",
+      "in": "query",
+      "description": "Only assets kept by this branch (Z-37a).",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
       }
      },
      {
@@ -47662,6 +47838,10 @@
             "employeeCode": "ATS-000001",
             "displayName": "Asha A"
            },
+           "branch": {
+            "id": "00000000-0000-7000-8000-0000000000a2",
+            "name": "Head office"
+           },
            "updatedAt": "2026-12-01T05:30:00Z"
           }
          ],
@@ -47706,9 +47886,10 @@
     "x-acube-authorization": {
      "permission": "assets.manage",
      "scopes": [
-      "all"
+      "all",
+      "branch"
      ],
-     "resourceCheck": "All-branch grants only (matrix \"a\")."
+     "resourceCheck": "As for reading: the asset's branch (or an all-branch grant for one without a branch), and for a request the requester's branch. Out of reach is 404."
     },
     "x-acube-rate-limit": "standard-write",
     "x-acube-sensitivity": "internal",
@@ -47770,6 +47951,10 @@
          "status": "in_stock",
          "notes": null,
          "holder": null,
+         "branch": {
+          "id": "00000000-0000-7000-8000-0000000000a2",
+          "name": "Head office"
+         },
          "updatedAt": "2026-12-01T05:30:00Z",
          "custody": []
         }
@@ -47819,9 +48004,10 @@
     "x-acube-authorization": {
      "permission": "assets.view",
      "scopes": [
-      "all"
+      "all",
+      "branch"
      ],
-     "resourceCheck": "All-branch grants only (matrix \"a\"); assets.manage also reads."
+     "resourceCheck": "Assets kept by a branch the grant covers; an asset without a branch needs an all-branch grant (Z-37a, D-27 (1)). Requests follow the requester's branch. assets.manage also reads. Out of reach is 404."
     },
     "x-acube-rate-limit": "standard-read",
     "x-acube-sensitivity": "internal",
@@ -47856,6 +48042,10 @@
           "employeeCode": "ATS-000001",
           "displayName": "Asha A"
          },
+         "branch": {
+          "id": "00000000-0000-7000-8000-0000000000a2",
+          "name": "Head office"
+         },
          "updatedAt": "2026-12-01T05:30:00Z",
          "custody": [
           {
@@ -47870,7 +48060,8 @@
            "acknowledgedAt": "2026-12-01T06:10:00Z",
            "returnedOn": null,
            "conditionIn": null,
-           "returnNote": null
+           "returnNote": null,
+           "dueOn": null
           }
          ]
         }
@@ -47910,9 +48101,10 @@
     "x-acube-authorization": {
      "permission": "assets.manage",
      "scopes": [
-      "all"
+      "all",
+      "branch"
      ],
-     "resourceCheck": "All-branch grants only (matrix \"a\")."
+     "resourceCheck": "As for reading: the asset's branch (or an all-branch grant for one without a branch), and for a request the requester's branch. Out of reach is 404."
     },
     "x-acube-rate-limit": "standard-write",
     "x-acube-sensitivity": "internal",
@@ -47967,6 +48159,10 @@
           "employeeCode": "ATS-000001",
           "displayName": "Asha A"
          },
+         "branch": {
+          "id": "00000000-0000-7000-8000-0000000000a2",
+          "name": "Head office"
+         },
          "updatedAt": "2026-12-01T05:30:00Z",
          "custody": [
           {
@@ -47981,7 +48177,8 @@
            "acknowledgedAt": "2026-12-01T06:10:00Z",
            "returnedOn": null,
            "conditionIn": null,
-           "returnNote": null
+           "returnNote": null,
+           "dueOn": null
           }
          ]
         }
@@ -48040,9 +48237,10 @@
     "x-acube-authorization": {
      "permission": "assets.manage",
      "scopes": [
-      "all"
+      "all",
+      "branch"
      ],
-     "resourceCheck": "All-branch grants only (matrix \"a\")."
+     "resourceCheck": "As for reading: the asset's branch (or an all-branch grant for one without a branch), and for a request the requester's branch. Out of reach is 404."
     },
     "x-acube-rate-limit": "standard-write",
     "x-acube-sensitivity": "internal",
@@ -48092,6 +48290,10 @@
           "employeeCode": "ATS-000001",
           "displayName": "Asha A"
          },
+         "branch": {
+          "id": "00000000-0000-7000-8000-0000000000a2",
+          "name": "Head office"
+         },
          "updatedAt": "2026-12-01T05:30:00Z",
          "custody": [
           {
@@ -48106,7 +48308,8 @@
            "acknowledgedAt": "2026-12-01T06:10:00Z",
            "returnedOn": null,
            "conditionIn": null,
-           "returnNote": null
+           "returnNote": null,
+           "dueOn": null
           }
          ]
         }
@@ -48165,9 +48368,10 @@
     "x-acube-authorization": {
      "permission": "assets.manage",
      "scopes": [
-      "all"
+      "all",
+      "branch"
      ],
-     "resourceCheck": "All-branch grants only (matrix \"a\")."
+     "resourceCheck": "As for reading: the asset's branch (or an all-branch grant for one without a branch), and for a request the requester's branch. Out of reach is 404."
     },
     "x-acube-rate-limit": "standard-write",
     "x-acube-sensitivity": "internal",
@@ -48218,6 +48422,10 @@
           "employeeCode": "ATS-000001",
           "displayName": "Asha A"
          },
+         "branch": {
+          "id": "00000000-0000-7000-8000-0000000000a2",
+          "name": "Head office"
+         },
          "updatedAt": "2026-12-01T05:30:00Z",
          "custody": [
           {
@@ -48232,7 +48440,141 @@
            "acknowledgedAt": "2026-12-01T06:10:00Z",
            "returnedOn": null,
            "conditionIn": null,
-           "returnNote": null
+           "returnNote": null,
+           "dueOn": null
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/assets/{assetId}/transfer": {
+   "parameters": [
+    {
+     "name": "assetId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "transferAsset",
+    "tags": [
+     "Assets"
+    ],
+    "summary": "Transfer a device to someone else",
+    "description": "One step (Z-37a, D-27 (2)): closes the open handover (409 not_assigned) on the date with the condition, and hands the device to the new holder, who acknowledges it as usual. The new holder is told (asset.assigned) and so is the previous one (asset.transferred).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "assets.manage",
+     "scopes": [
+      "all",
+      "branch"
+     ],
+     "resourceCheck": "As for reading: the asset's branch (or an all-branch grant for one without a branch), and for a request the requester's branch. Out of reach is 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "asset.transferred",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AssetTransfer"
+       },
+       "example": {
+        "employeeId": "00000000-0000-7000-8000-0000000000a6",
+        "transferredOn": "2026-12-15",
+        "condition": "good",
+        "note": null,
+        "dueOn": null
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Transferred.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssetDetail"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-0000000000fa",
+         "tag": "LAP-0042",
+         "category": "laptop",
+         "name": "Lenovo ThinkPad T14 Gen 4",
+         "serialNumber": "PF3XK2LM",
+         "purchaseDate": "2025-04-01",
+         "purchaseValue": "98000.00",
+         "vendor": "Redington",
+         "warrantyEnd": "2028-03-31",
+         "status": "assigned",
+         "notes": null,
+         "holder": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "employeeCode": "ATS-000001",
+          "displayName": "Asha A"
+         },
+         "branch": {
+          "id": "00000000-0000-7000-8000-0000000000a2",
+          "name": "Head office"
+         },
+         "updatedAt": "2026-12-01T05:30:00Z",
+         "custody": [
+          {
+           "id": "00000000-0000-7000-8000-0000000000fb",
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "employeeCode": "ATS-000001",
+            "displayName": "Asha A"
+           },
+           "assignedOn": "2026-12-01",
+           "conditionOut": "new",
+           "acknowledgedAt": "2026-12-01T06:10:00Z",
+           "returnedOn": null,
+           "conditionIn": null,
+           "returnNote": null,
+           "dueOn": null
           }
          ]
         }
@@ -49182,9 +49524,10 @@
     "x-acube-authorization": {
      "permission": "assets.view",
      "scopes": [
-      "all"
+      "all",
+      "branch"
      ],
-     "resourceCheck": "All-branch grants only (matrix \"a\"); assets.manage also reads."
+     "resourceCheck": "Assets kept by a branch the grant covers; an asset without a branch needs an all-branch grant (Z-37a, D-27 (1)). Requests follow the requester's branch. assets.manage also reads. Out of reach is 404."
     },
     "x-acube-rate-limit": "standard-read",
     "x-acube-sensitivity": "internal",
@@ -49295,9 +49638,10 @@
     "x-acube-authorization": {
      "permission": "assets.manage",
      "scopes": [
-      "all"
+      "all",
+      "branch"
      ],
-     "resourceCheck": "All-branch grants only (matrix \"a\")."
+     "resourceCheck": "As for reading: the asset's branch (or an all-branch grant for one without a branch), and for a request the requester's branch. Out of reach is 404."
     },
     "x-acube-rate-limit": "standard-write",
     "x-acube-sensitivity": "internal",
@@ -68546,12 +68890,24 @@
      "status",
      "notes",
      "holder",
+     "branch",
      "updatedAt"
     ],
     "properties": {
      "id": {
       "type": "string",
       "format": "uuid"
+     },
+     "branch": {
+      "description": "The branch that keeps it (Z-37a, D-27 (1)); null when only all-branch IT keeps it.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "tag": {
       "$ref": "#/components/schemas/AssetTag"
@@ -68638,7 +68994,8 @@
      "asset",
      "assignedOn",
      "conditionOut",
-     "acknowledgedAt"
+     "acknowledgedAt",
+     "dueOn"
     ],
     "properties": {
      "custodyId": {
@@ -68647,6 +69004,13 @@
      },
      "asset": {
       "$ref": "#/components/schemas/Asset"
+     },
+     "dueOn": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
      },
      "assignedOn": {
       "type": "string",
@@ -68674,6 +69038,90 @@
       "type": "array",
       "items": {
        "$ref": "#/components/schemas/MyAsset"
+      }
+     }
+    }
+   },
+   "AssetRef": {
+    "type": "object",
+    "required": [
+     "id",
+     "tag",
+     "name",
+     "category"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "tag": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "category": {
+      "$ref": "#/components/schemas/AssetCategory"
+     }
+    }
+   },
+   "HeldAsset": {
+    "type": "object",
+    "description": "A device someone holds now, for their manager's view or their profile (Z-37a, D-27 (5)).",
+    "required": [
+     "custodyId",
+     "employee",
+     "asset",
+     "assignedOn",
+     "conditionOut",
+     "acknowledgedAt",
+     "dueOn"
+    ],
+    "properties": {
+     "custodyId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "employee": {
+      "$ref": "#/components/schemas/PersonRef"
+     },
+     "asset": {
+      "$ref": "#/components/schemas/AssetRef"
+     },
+     "assignedOn": {
+      "type": "string",
+      "format": "date"
+     },
+     "conditionOut": {
+      "$ref": "#/components/schemas/HandoverCondition"
+     },
+     "acknowledgedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "dueOn": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     }
+    }
+   },
+   "HeldAssetList": {
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/HeldAsset"
       }
      }
     }
@@ -82385,30 +82833,6 @@
      "return"
     ]
    },
-   "AssetRef": {
-    "type": "object",
-    "required": [
-     "id",
-     "tag",
-     "name",
-     "category"
-    ],
-    "properties": {
-     "id": {
-      "type": "string",
-      "format": "uuid"
-     },
-     "tag": {
-      "type": "string"
-     },
-     "name": {
-      "type": "string"
-     },
-     "category": {
-      "$ref": "#/components/schemas/AssetCategory"
-     }
-    }
-   },
    "Urgency": {
     "type": "string",
     "enum": [
@@ -82569,6 +82993,14 @@
       "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{1,19}$",
       "description": "Stored in capitals, like LAP-0042. Unique in the company (409 tag_taken)."
      },
+     "branchId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "The branch that keeps it (Z-37a). A grant for some branches only gives one of its branches (403 otherwise); null or left out keeps it with all-branch IT. An unknown branch is 422."
+     },
      "category": {
       "$ref": "#/components/schemas/AssetCategory"
      },
@@ -82649,7 +83081,8 @@
      "acknowledgedAt",
      "returnedOn",
      "conditionIn",
-     "returnNote"
+     "returnNote",
+     "dueOn"
     ],
     "properties": {
      "id": {
@@ -82662,6 +83095,14 @@
      "assignedOn": {
       "type": "string",
       "format": "date"
+     },
+     "dueOn": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date",
+      "description": "When the device is due back (Z-37a, D-27 (4)); the holder is told on the day."
      },
      "conditionOut": {
       "$ref": "#/components/schemas/HandoverCondition"
@@ -82739,6 +83180,14 @@
      },
      "condition": {
       "$ref": "#/components/schemas/HandoverCondition"
+     },
+     "dueOn": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date",
+      "description": "When it is due back, on or after the handover (422 /dueOn before_handover)."
      }
     }
    },
@@ -82772,6 +83221,45 @@
        "in_repair",
        "retired"
       ]
+     }
+    }
+   },
+   "AssetTransfer": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "employeeId",
+     "transferredOn",
+     "condition"
+    ],
+    "properties": {
+     "employeeId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The new holder; not the present one (422 /employeeId same_holder) nor the caller (422 self)."
+     },
+     "transferredOn": {
+      "type": "string",
+      "format": "date",
+      "description": "Not in the future, not before the open handover nor the new holder's joining date (422)."
+     },
+     "condition": {
+      "$ref": "#/components/schemas/HandoverCondition",
+      "description": "The condition it passes in, recorded as the return and the new handover."
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 1000
+     },
+     "dueOn": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
      }
     }
    },

@@ -82,7 +82,11 @@ func TestInventory(t *testing.T) {
 	bad["warrantyEnd"] = "2024-01-01"
 	problem(t, e.Do(http.MethodPost, "/api/v1/assets", it, bad), 422, "before_purchase")
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/assets", hr, laptop("LAP-0044")), 403, "a viewer adds nothing")
-	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/assets", branchIT, nil), 403, "a branch-only grant reads nothing")
+	// Z-37a (D-27 (1)) changed this: a branch-only grant now reads its branch's assets, and these
+	// have no branch, so it reads none of them (it was 403 while assets were all-branch only).
+	if got := apitest.JSON[page[asset]](t, e.Do(http.MethodGet, "/api/v1/assets", branchIT, nil), 200); len(got.Data) != 0 {
+		t.Fatalf("a branch-only grant reads no asset without a branch: %+v", got.Data)
+	}
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/assets", other, nil), 403, "nobody else reads the inventory")
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/assets", a, nil), 403, "nor does an employee")
 	mon := map[string]any{"tag": "MON-0001", "category": "monitor", "name": "Dell 24"}

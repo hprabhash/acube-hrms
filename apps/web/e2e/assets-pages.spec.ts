@@ -64,6 +64,9 @@ test("asset inventory and a device", async ({ page }, info) => {
   await table.getByRole("link", { name: "Lenovo ThinkPad T14 Gen 4" }).click();
   const handovers = main.getByRole("table", { name: "Handovers" });
   await expect(handovers).toContainText("Scratched lid", { timeout: 15_000 });
+  // Z-37a (D-27 (1), (4)): the branch and the day it is due back.
+  await expect(main).toContainText("Chennai head office");
+  await expect(handovers).toContainText(/Due back 31 Dec 2026|Overdue since 31 Dec 2026/);
   await expectClean(page);
   await page.screenshot({
     path: `${EVIDENCE}/${info.project.name}-device.png`,
@@ -76,6 +79,14 @@ test("asset inventory and a device", async ({ page }, info) => {
   await expectClean(page);
   await page.screenshot({
     path: `${EVIDENCE}/${info.project.name}-return.png`,
+  });
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  // Z-37a (D-27 (2)): a one-step transfer.
+  await main.getByRole("button", { name: "Transfer" }).click();
+  await expect(page.getByRole("dialog", { name: "Transfer LAP-0101" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-transfer.png`,
   });
 });
 

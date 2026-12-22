@@ -123,6 +123,8 @@ func seedDemoAssets(e *Env) {
 	e.Exec(`UPDATE assets a SET status = CASE WHEN a.tag = 'LAP-0105' THEN 'in_repair' WHEN a.tag = 'LAP-0090' THEN 'retired'
 	         WHEN EXISTS (SELECT 1 FROM asset_custody c WHERE c.asset_id = a.id AND c.returned_on IS NULL) THEN 'assigned' ELSE 'in_stock' END
 	         WHERE a.tenant_id = $1`, TenantA)
+	// Z-37a: the Chennai head office keeps every device but the spare keyboard, kept for all branches.
+	e.Exec(`UPDATE assets SET branch_id = '00000000-0000-7000-8000-0000000000a2' WHERE tenant_id = $1 AND tag <> 'ACC-0401'`, TenantA)
 	// Requests: (id, employee, kind, asset, details, urgency); stages applied below.
 	e.Exec(`INSERT INTO asset_requests (id, tenant_id, employee_id, kind, asset_id, details, urgency, created_at) VALUES
 	    ('00000000-0000-7000-8000-0000000f0601', $1, '00000000-0000-7000-8000-0000000d0103', 'repair', '00000000-0000-7000-8000-0000000f0502', 'The battery drains in about two hours, even on light work', 'high', now() - interval '1 day'),

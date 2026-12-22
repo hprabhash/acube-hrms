@@ -1716,3 +1716,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Money.** Amounts are summed in SQL as numeric and rounded to 2 places only at the output. The browser sums in hundredths, so float drift cannot reach a total.
 - **Probes.** TestAssignmentRules failed when the update rule or the leaver rule was skipped. Db test 209 was red before 00191. The UI tests were red first, including the missing-rate warning.
 - **Rule changes with updated tests.** The directoryCan expectations.
+
+## Z-37a: assets by branch, transfers, due-back notices (IMP-321), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Reach.** Row security narrows by branch; the API adds inReach to the inventory and a device's page, because row security also shows holders and their managers the devices they hold (a branch IT administrator holding another branch's laptop must not see it in the inventory they manage). The red probe (dropping inReach) failed TestAssetBranches as expected. Writes check the asset's branch (403) before locking, and the new branch (422 unknown, 403 out of reach).
+- **Custody guard ordering.** A handover of a device out of reach is refused by the custody guard (23514: under the caller's row security the device is not in stock) before the policy (42501); either way it is refused, and the API answers 404 first. Db test 210 records this.
+- **Transfer atomicity.** One transaction: lock the device, close the open handover, set in stock, open the new one through the same handOver path as a hand-over (the custody guard still demands a device in stock), notify both, audit.
+- **Worker.** asset_returns_due_run is a definer granted to acube_worker only (db test 210), skips locked rows, and stamps due_notified_on so a rerun sends nothing.
+- **Accepted.** A withdrawn due date (set back to none) is not offered in the UI; IT records a return or transfer instead. Accessories stay company-wide by design.

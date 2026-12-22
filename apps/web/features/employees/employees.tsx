@@ -617,7 +617,7 @@ function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; 
 
 // ---- 01-02 A person's profile ----
 
-type Tab = "overview" | "employment" | "bank" | "family" | "leave" | "attendance" | "documents" | "separation";
+type Tab = "overview" | "employment" | "bank" | "family" | "leave" | "attendance" | "documents" | "assets" | "separation";
 
 /** The employee's sign-in account as HR sees it (KL-84). An invitation is offered only before acceptance. */
 const SIGN_IN_TEXT: Record<Employee["signInStatus"], string> = {
@@ -637,6 +637,7 @@ export function EmployeeProfile({
   leave,
   attendance,
   documents,
+  assets,
   separation,
   aadhaar,
   family,
@@ -653,6 +654,8 @@ export function EmployeeProfile({
   attendance?: (person: { id: string; name: string }) => ReactNode;
   /** The Documents tab's content (IMP-120), for those who may see the person's documents. */
   documents?: (person: { id: string; name: string }) => ReactNode;
+  /** The Assets tab's content (Z-37a, D-27 (5)): the devices the person holds, for asset holders. */
+  assets?: (person: { id: string; name: string }) => ReactNode;
   /** The Separation tab's content (IMP-126), for exit managers. */
   separation?: (person: { id: string; name: string }) => ReactNode;
   /** The Aadhaar last 4 digits on the Overview (IMP-171), for employee records holders. */
@@ -675,6 +678,7 @@ export function EmployeeProfile({
     ...(leave ? [{ id: "leave" as const, label: "Leave" }] : []),
     ...(attendance ? [{ id: "attendance" as const, label: "Attendance" }] : []),
     ...(documents ? [{ id: "documents" as const, label: "Documents" }] : []),
+    ...(assets ? [{ id: "assets" as const, label: "Assets" }] : []),
     ...(separation ? [{ id: "separation" as const, label: "Separation" }] : []),
   ];
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -826,6 +830,8 @@ export function EmployeeProfile({
           attendance({ id: x.id, name: x.displayName })
         ) : tab === "documents" && documents ? (
           documents({ id: x.id, name: x.displayName })
+        ) : tab === "assets" && assets ? (
+          assets({ id: x.id, name: x.displayName })
         ) : tab === "separation" && separation ? (
           separation({ id: x.id, name: x.displayName })
         ) : tab === "bank" ? (

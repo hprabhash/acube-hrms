@@ -7,6 +7,7 @@ import { EmployeeAttendance } from "@/features/attendance/employee-attendance";
 import { EmployeeLeave } from "@/features/leave/employee-leave";
 import { DocumentsPanel } from "@/features/files/documents";
 import { EmployeeSeparation } from "@/features/exits/employee-separation";
+import { HeldAssets } from "@/features/assets/held-assets";
 import { EmployeeDirectory, EmployeeProfile } from "./employees";
 import { AadhaarCard } from "./aadhaar";
 import { FamilyPanel } from "./family";
@@ -29,6 +30,7 @@ export function ProfileScreen({
   canViewDocuments = false,
   canManageDocuments = false,
   canManageExits = false,
+  canViewAssets = false,
   year,
   today,
   timeZone,
@@ -49,6 +51,8 @@ export function ProfileScreen({
   canManageDocuments?: boolean;
   /** exits.manage: the Separation tab with HR's "Initiate separation" (IMP-126). */
   canManageExits?: boolean;
+  /** assets.view or assets.manage: the Assets tab, the devices the person holds now (Z-37a, D-27 (5)). */
+  canViewAssets?: boolean;
   year: number;
   today: string;
   timeZone: string;
@@ -69,6 +73,7 @@ export function ProfileScreen({
           ? (p) => <DocumentsPanel api={api} scope={{ kind: "employee", employeeId: p.id }} canUpload={canManageDocuments} timeZone={timeZone} />
           : undefined
       }
+      assets={canViewAssets ? (p) => <HeldAssets api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} today={today} /> : undefined}
       separation={canManageExits ? (p) => <EmployeeSeparation api={api} employeeId={p.id} name={p.name} manages /> : undefined}
       aadhaar={(p) => <AadhaarCard key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} timeZone={timeZone} />}
       family={(p) => <FamilyPanel key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} timeZone={timeZone} canManage={rights.canManage} />}

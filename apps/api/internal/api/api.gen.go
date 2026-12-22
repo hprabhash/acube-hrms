@@ -6626,6 +6626,8 @@ type ApprovalStepStatus string
 
 // Asset defines model for Asset.
 type Asset struct {
+	// Branch The branch that keeps it (Z-37a, D-27 (1)); null when only all-branch IT keeps it.
+	Branch   *Ref          `json:"branch"`
 	Category AssetCategory `json:"category"`
 
 	// Holder Who holds it now; null when nobody does.
@@ -6653,7 +6655,10 @@ type Asset struct {
 type AssetAssign struct {
 	AssignedOn openapi_types.Date `json:"assignedOn"`
 	Condition  HandoverCondition  `json:"condition"`
-	EmployeeId openapi_types.UUID `json:"employeeId"`
+
+	// DueOn When it is due back, on or after the handover (422 /dueOn before_handover).
+	DueOn      *openapi_types.Date `json:"dueOn"`
+	EmployeeId openapi_types.UUID  `json:"employeeId"`
 }
 
 // AssetCategory defines model for AssetCategory.
@@ -6666,6 +6671,9 @@ type AssetCustody struct {
 	ConditionIn    *ReturnCondition   `json:"conditionIn"`
 	ConditionOut   HandoverCondition  `json:"conditionOut"`
 
+	// DueOn When the device is due back (Z-37a, D-27 (4)); the holder is told on the day.
+	DueOn *openapi_types.Date `json:"dueOn"`
+
 	// Employee A reference to an employee, with display fields only.
 	Employee   PersonRef           `json:"employee"`
 	Id         openapi_types.UUID  `json:"id"`
@@ -6675,6 +6683,8 @@ type AssetCustody struct {
 
 // AssetDetail defines model for AssetDetail.
 type AssetDetail struct {
+	// Branch The branch that keeps it (Z-37a, D-27 (1)); null when only all-branch IT keeps it.
+	Branch   *Ref          `json:"branch"`
 	Category AssetCategory `json:"category"`
 
 	// Custody Handovers, newest first.
@@ -6781,8 +6791,24 @@ type AssetStatus string
 // AssetTag The label on the device, like LAP-0042. Unique in the company.
 type AssetTag = string
 
+// AssetTransfer defines model for AssetTransfer.
+type AssetTransfer struct {
+	// Condition The condition it passes in, recorded as the return and the new handover.
+	Condition HandoverCondition   `json:"condition"`
+	DueOn     *openapi_types.Date `json:"dueOn"`
+
+	// EmployeeId The new holder; not the present one (422 /employeeId same_holder) nor the caller (422 self).
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+	Note       *string            `json:"note"`
+
+	// TransferredOn Not in the future, not before the open handover nor the new holder's joining date (422).
+	TransferredOn openapi_types.Date `json:"transferredOn"`
+}
+
 // AssetWrite defines model for AssetWrite.
 type AssetWrite struct {
+	// BranchId The branch that keeps it (Z-37a). A grant for some branches only gives one of its branches (403 otherwise); null or left out keeps it with all-branch IT. An unknown branch is 422.
+	BranchId      *openapi_types.UUID `json:"branchId"`
 	Category      AssetCategory       `json:"category"`
 	Name          string              `json:"name"`
 	Notes         *string             `json:"notes"`
@@ -9573,6 +9599,24 @@ type HeadcountRow struct {
 	Total int `json:"total"`
 }
 
+// HeldAsset A device someone holds now, for their manager's view or their profile (Z-37a, D-27 (5)).
+type HeldAsset struct {
+	AcknowledgedAt *time.Time          `json:"acknowledgedAt"`
+	Asset          AssetRef            `json:"asset"`
+	AssignedOn     openapi_types.Date  `json:"assignedOn"`
+	ConditionOut   HandoverCondition   `json:"conditionOut"`
+	CustodyId      openapi_types.UUID  `json:"custodyId"`
+	DueOn          *openapi_types.Date `json:"dueOn"`
+
+	// Employee A reference to an employee, with display fields only.
+	Employee PersonRef `json:"employee"`
+}
+
+// HeldAssetList defines model for HeldAssetList.
+type HeldAssetList struct {
+	Data []HeldAsset `json:"data"`
+}
+
 // HelpdeskHandler defines model for HelpdeskHandler.
 type HelpdeskHandler struct {
 	// AllBranches False when the handler's grant is limited to some branches.
@@ -10975,11 +11019,12 @@ type MyAccessoryList struct {
 
 // MyAsset defines model for MyAsset.
 type MyAsset struct {
-	AcknowledgedAt *time.Time         `json:"acknowledgedAt"`
-	Asset          Asset              `json:"asset"`
-	AssignedOn     openapi_types.Date `json:"assignedOn"`
-	ConditionOut   HandoverCondition  `json:"conditionOut"`
-	CustodyId      openapi_types.UUID `json:"custodyId"`
+	AcknowledgedAt *time.Time          `json:"acknowledgedAt"`
+	Asset          Asset               `json:"asset"`
+	AssignedOn     openapi_types.Date  `json:"assignedOn"`
+	ConditionOut   HandoverCondition   `json:"conditionOut"`
+	CustodyId      openapi_types.UUID  `json:"custodyId"`
+	DueOn          *openapi_types.Date `json:"dueOn"`
 }
 
 // MyAssetList defines model for MyAssetList.
@@ -17228,7 +17273,10 @@ type ListAssetRequestsParams struct {
 type ListAssetsParams struct {
 	Status   *AssetStatus   `form:"status,omitempty" json:"status,omitempty"`
 	Category *AssetCategory `form:"category,omitempty" json:"category,omitempty"`
-	Q        *string        `form:"q,omitempty" json:"q,omitempty"`
+
+	// BranchId Only assets kept by this branch (Z-37a).
+	BranchId *openapi_types.UUID `form:"branchId,omitempty" json:"branchId,omitempty"`
+	Q        *string             `form:"q,omitempty" json:"q,omitempty"`
 
 	// Cursor Opaque cursor from `page.nextCursor`.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -18639,6 +18687,9 @@ type AssignAssetJSONRequestBody = AssetAssign
 // ReturnAssetJSONRequestBody defines body for ReturnAsset for application/json ContentType.
 type ReturnAssetJSONRequestBody = AssetReturn
 
+// TransferAssetJSONRequestBody defines body for TransferAsset for application/json ContentType.
+type TransferAssetJSONRequestBody = AssetTransfer
+
 // UpdateAttendanceSettingsJSONRequestBody defines body for UpdateAttendanceSettings for application/json ContentType.
 type UpdateAttendanceSettingsJSONRequestBody = AttendanceSettingsPut
 
@@ -19787,6 +19838,9 @@ type ServerInterface interface {
 	// ReturnAsset Record a return
 	// (POST /assets/{assetId}/return)
 	ReturnAsset(w http.ResponseWriter, r *http.Request, assetId openapi_types.UUID)
+	// TransferAsset Transfer a device to someone else
+	// (POST /assets/{assetId}/transfer)
+	TransferAsset(w http.ResponseWriter, r *http.Request, assetId openapi_types.UUID)
 	// ListAssignments Assignments across projects
 	// (GET /assignments)
 	ListAssignments(w http.ResponseWriter, r *http.Request, params ListAssignmentsParams)
@@ -19982,6 +20036,9 @@ type ServerInterface interface {
 	// SetEmployeeAadhaar Record the last 4 digits with the employee's consent
 	// (PUT /employees/{employeeId}/aadhaar)
 	SetEmployeeAadhaar(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
+	// ListEmployeeAssets An employee's devices
+	// (GET /employees/{employeeId}/assets)
+	ListEmployeeAssets(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
 	// ListEmployeeAttendanceDays An employee's attendance for a month
 	// (GET /employees/{employeeId}/attendance/days)
 	ListEmployeeAttendanceDays(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params ListEmployeeAttendanceDaysParams)
@@ -21254,6 +21311,9 @@ type ServerInterface interface {
 	// RateAppraisal Rate an appraisal
 	// (PUT /team/appraisals/{appraisalId}/rating)
 	RateAppraisal(w http.ResponseWriter, r *http.Request, appraisalId openapi_types.UUID)
+	// ListTeamAssets My team's devices
+	// (GET /team/assets)
+	ListTeamAssets(w http.ResponseWriter, r *http.Request)
 	// ListMyTeam My team
 	// (GET /team/members)
 	ListMyTeam(w http.ResponseWriter, r *http.Request)
@@ -21532,6 +21592,12 @@ func (_ Unimplemented) AssignAsset(w http.ResponseWriter, r *http.Request, asset
 // ReturnAsset Record a return
 // (POST /assets/{assetId}/return)
 func (_ Unimplemented) ReturnAsset(w http.ResponseWriter, r *http.Request, assetId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TransferAsset Transfer a device to someone else
+// (POST /assets/{assetId}/transfer)
+func (_ Unimplemented) TransferAsset(w http.ResponseWriter, r *http.Request, assetId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21922,6 +21988,12 @@ func (_ Unimplemented) GetEmployeeAadhaar(w http.ResponseWriter, r *http.Request
 // SetEmployeeAadhaar Record the last 4 digits with the employee's consent
 // (PUT /employees/{employeeId}/aadhaar)
 func (_ Unimplemented) SetEmployeeAadhaar(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListEmployeeAssets An employee's devices
+// (GET /employees/{employeeId}/assets)
+func (_ Unimplemented) ListEmployeeAssets(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24469,6 +24541,12 @@ func (_ Unimplemented) RateAppraisal(w http.ResponseWriter, r *http.Request, app
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListTeamAssets My team's devices
+// (GET /team/assets)
+func (_ Unimplemented) ListTeamAssets(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListMyTeam My team
 // (GET /team/members)
 func (_ Unimplemented) ListMyTeam(w http.ResponseWriter, r *http.Request) {
@@ -25485,6 +25563,19 @@ func (siw *ServerInterfaceWrapper) ListAssets(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	// ------------- Optional query parameter "branchId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "branchId", r.URL.Query(), &params.BranchId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "branchId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "branchId", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "q" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -25671,6 +25762,32 @@ func (siw *ServerInterfaceWrapper) ReturnAsset(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReturnAsset(w, r, assetId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TransferAsset operation middleware
+func (siw *ServerInterfaceWrapper) TransferAsset(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "assetId" -------------
+	var assetId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "assetId", chi.URLParam(r, "assetId"), &assetId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assetId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TransferAsset(w, r, assetId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -28029,6 +28146,32 @@ func (siw *ServerInterfaceWrapper) SetEmployeeAadhaar(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetEmployeeAadhaar(w, r, employeeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListEmployeeAssets operation middleware
+func (siw *ServerInterfaceWrapper) ListEmployeeAssets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListEmployeeAssets(w, r, employeeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41362,6 +41505,20 @@ func (siw *ServerInterfaceWrapper) RateAppraisal(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListTeamAssets operation middleware
+func (siw *ServerInterfaceWrapper) ListTeamAssets(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTeamAssets(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMyTeam operation middleware
 func (siw *ServerInterfaceWrapper) ListMyTeam(w http.ResponseWriter, r *http.Request) {
 
@@ -42994,6 +43151,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/me/assets", wrapper.ListMyAssets)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/employees/{employeeId}/assets", wrapper.ListEmployeeAssets)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/settings", wrapper.GetPayrollSettings)
 	})
 	r.Group(func(r chi.Router) {
@@ -43148,6 +43308,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/team/members", wrapper.ListMyTeam)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/team/assets", wrapper.ListTeamAssets)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/team/members/{employeeId}", wrapper.GetMyTeamMember)
@@ -43667,6 +43830,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/assets/{assetId}/return", wrapper.ReturnAsset)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/assets/{assetId}/transfer", wrapper.TransferAsset)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/accessories", wrapper.ListMyAccessories)
@@ -50972,6 +51138,249 @@ type ReturnAssetdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ReturnAssetdefaultApplicationProblemPlusJSONResponse) VisitReturnAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TransferAssetRequestObject struct {
+	AssetId openapi_types.UUID `json:"assetId"`
+	Body    *TransferAssetJSONRequestBody
+}
+
+type TransferAssetResponseObject interface {
+	VisitTransferAssetResponse(w http.ResponseWriter) error
+}
+
+type TransferAsset200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type TransferAsset200JSONResponse struct {
+	Body    AssetDetail
+	Headers TransferAsset200ResponseHeaders
+}
+
+func (response TransferAsset200JSONResponse) VisitTransferAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TransferAsset401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response TransferAsset401ApplicationProblemPlusJSONResponse) VisitTransferAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TransferAsset403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response TransferAsset403ApplicationProblemPlusJSONResponse) VisitTransferAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TransferAsset404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response TransferAsset404ApplicationProblemPlusJSONResponse) VisitTransferAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TransferAsset409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response TransferAsset409ApplicationProblemPlusJSONResponse) VisitTransferAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TransferAsset422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response TransferAsset422ApplicationProblemPlusJSONResponse) VisitTransferAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TransferAsset429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response TransferAsset429ApplicationProblemPlusJSONResponse) VisitTransferAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TransferAssetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response TransferAssetdefaultApplicationProblemPlusJSONResponse) VisitTransferAssetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -64276,6 +64685,198 @@ type SetEmployeeAadhaardefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SetEmployeeAadhaardefaultApplicationProblemPlusJSONResponse) VisitSetEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEmployeeAssetsRequestObject struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+}
+
+type ListEmployeeAssetsResponseObject interface {
+	VisitListEmployeeAssetsResponse(w http.ResponseWriter) error
+}
+
+type ListEmployeeAssets200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListEmployeeAssets200JSONResponse struct {
+	Body    HeldAssetList
+	Headers ListEmployeeAssets200ResponseHeaders
+}
+
+func (response ListEmployeeAssets200JSONResponse) VisitListEmployeeAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEmployeeAssets401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListEmployeeAssets401ApplicationProblemPlusJSONResponse) VisitListEmployeeAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEmployeeAssets403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListEmployeeAssets403ApplicationProblemPlusJSONResponse) VisitListEmployeeAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEmployeeAssets404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListEmployeeAssets404ApplicationProblemPlusJSONResponse) VisitListEmployeeAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEmployeeAssets429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListEmployeeAssets429ApplicationProblemPlusJSONResponse) VisitListEmployeeAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEmployeeAssetsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListEmployeeAssetsdefaultApplicationProblemPlusJSONResponse) VisitListEmployeeAssetsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -153079,6 +153680,147 @@ func (response RateAppraisaldefaultApplicationProblemPlusJSONResponse) VisitRate
 	return err
 }
 
+type ListTeamAssetsRequestObject struct {
+}
+
+type ListTeamAssetsResponseObject interface {
+	VisitListTeamAssetsResponse(w http.ResponseWriter) error
+}
+
+type ListTeamAssets200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListTeamAssets200JSONResponse struct {
+	Body    HeldAssetList
+	Headers ListTeamAssets200ResponseHeaders
+}
+
+func (response ListTeamAssets200JSONResponse) VisitListTeamAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTeamAssets401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListTeamAssets401ApplicationProblemPlusJSONResponse) VisitListTeamAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTeamAssets429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListTeamAssets429ApplicationProblemPlusJSONResponse) VisitListTeamAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTeamAssetsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListTeamAssetsdefaultApplicationProblemPlusJSONResponse) VisitListTeamAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMyTeamRequestObject struct {
 }
 
@@ -159095,6 +159837,9 @@ type StrictServerInterface interface {
 	// ReturnAsset Record a return
 	// (POST /assets/{assetId}/return)
 	ReturnAsset(ctx context.Context, request ReturnAssetRequestObject) (ReturnAssetResponseObject, error)
+	// TransferAsset Transfer a device to someone else
+	// (POST /assets/{assetId}/transfer)
+	TransferAsset(ctx context.Context, request TransferAssetRequestObject) (TransferAssetResponseObject, error)
 	// ListAssignments Assignments across projects
 	// (GET /assignments)
 	ListAssignments(ctx context.Context, request ListAssignmentsRequestObject) (ListAssignmentsResponseObject, error)
@@ -159290,6 +160035,9 @@ type StrictServerInterface interface {
 	// SetEmployeeAadhaar Record the last 4 digits with the employee's consent
 	// (PUT /employees/{employeeId}/aadhaar)
 	SetEmployeeAadhaar(ctx context.Context, request SetEmployeeAadhaarRequestObject) (SetEmployeeAadhaarResponseObject, error)
+	// ListEmployeeAssets An employee's devices
+	// (GET /employees/{employeeId}/assets)
+	ListEmployeeAssets(ctx context.Context, request ListEmployeeAssetsRequestObject) (ListEmployeeAssetsResponseObject, error)
 	// ListEmployeeAttendanceDays An employee's attendance for a month
 	// (GET /employees/{employeeId}/attendance/days)
 	ListEmployeeAttendanceDays(ctx context.Context, request ListEmployeeAttendanceDaysRequestObject) (ListEmployeeAttendanceDaysResponseObject, error)
@@ -160562,6 +161310,9 @@ type StrictServerInterface interface {
 	// RateAppraisal Rate an appraisal
 	// (PUT /team/appraisals/{appraisalId}/rating)
 	RateAppraisal(ctx context.Context, request RateAppraisalRequestObject) (RateAppraisalResponseObject, error)
+	// ListTeamAssets My team's devices
+	// (GET /team/assets)
+	ListTeamAssets(ctx context.Context, request ListTeamAssetsRequestObject) (ListTeamAssetsResponseObject, error)
 	// ListMyTeam My team
 	// (GET /team/members)
 	ListMyTeam(ctx context.Context, request ListMyTeamRequestObject) (ListMyTeamResponseObject, error)
@@ -161623,6 +162374,39 @@ func (sh *strictHandler) ReturnAsset(w http.ResponseWriter, r *http.Request, ass
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReturnAssetResponseObject); ok {
 		if err := validResponse.VisitReturnAssetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TransferAsset operation middleware
+func (sh *strictHandler) TransferAsset(w http.ResponseWriter, r *http.Request, assetId openapi_types.UUID) {
+	var request TransferAssetRequestObject
+
+	request.AssetId = assetId
+
+	var body TransferAssetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TransferAsset(ctx, request.(TransferAssetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TransferAsset")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TransferAssetResponseObject); ok {
+		if err := validResponse.VisitTransferAssetResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -163493,6 +164277,32 @@ func (sh *strictHandler) SetEmployeeAadhaar(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetEmployeeAadhaarResponseObject); ok {
 		if err := validResponse.VisitSetEmployeeAadhaarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListEmployeeAssets operation middleware
+func (sh *strictHandler) ListEmployeeAssets(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	var request ListEmployeeAssetsRequestObject
+
+	request.EmployeeId = employeeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListEmployeeAssets(ctx, request.(ListEmployeeAssetsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListEmployeeAssets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListEmployeeAssetsResponseObject); ok {
+		if err := validResponse.VisitListEmployeeAssetsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -175583,6 +176393,30 @@ func (sh *strictHandler) RateAppraisal(w http.ResponseWriter, r *http.Request, a
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RateAppraisalResponseObject); ok {
 		if err := validResponse.VisitRateAppraisalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTeamAssets operation middleware
+func (sh *strictHandler) ListTeamAssets(w http.ResponseWriter, r *http.Request) {
+	var request ListTeamAssetsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTeamAssets(ctx, request.(ListTeamAssetsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTeamAssets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTeamAssetsResponseObject); ok {
+		if err := validResponse.VisitListTeamAssetsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

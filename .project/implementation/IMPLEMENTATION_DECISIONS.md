@@ -8105,3 +8105,21 @@ This is owner decision D-26, and it resolves KL-89 and PRJ-008. Migration 00191,
   - No invoices (D-26 (9)).
 - **Not a saved report.** Project income is never saved (422 not_saveable; the database refuses the kind too). Its run would carry rate data under reports.view, which the contract's billing rule forbids: rate data is read under the billing permission only. "income" left the contract's reserved segments and modules.
 - **Rule change in tests.** directoryCan now also answers viewIncome, so its exact-object expectations gained viewIncome: false (comments added).
+
+## IMP-321: Z-37a, assets by branch, transfers, due-back notices and held-device views; DECIDED
+
+This is owner decision D-27 (1), (2), (4) and (5); it resolves those parts of KL-95. Migration 00192, db test 210, TestAssetBranches, TestTransferAndDueDate, TestTeamAndProfileAssets, z37a-assets.test.
+
+- **Branches (D-27 (1)).** An asset may belong to a branch (assets.branch_id). assets.view and assets.manage now work in the branches a grant covers (they were all-branch only):
+  - an asset without a branch stays with all-branch IT;
+  - custody follows its asset's branch (app.asset_branch, a definer, so custody policies never read assets under row security);
+  - requests to IT follow the requester's branch;
+  - out of reach is 404; a branch a grant cannot manage is 403 (adding, moving, handing over);
+  - the inventory filters by branch.
+  Accessories stay company-wide: one counted stock per company (KL-145 is Z-37e).
+- **Transfer (D-27 (2)).** transferAsset closes the open handover on the day in the condition given (a "new" handover comes back "good", the return's nearest value) with an optional note, and opens one for the new holder, who acknowledges it as usual. The previous holder is told (asset.transferred) and the new one (asset.assigned); audited as asset.transferred.
+- **Acknowledgement (D-27 (3))** was already built (S13): in-app, dated by the server.
+- **Notifications (D-27 (4)).** Issue (asset.assigned) and return (asset.returned) already notified. A handover may carry a date the device is due back; the worker (app.asset_returns_due_run, hourly, idempotent) tells the holder once on that day (asset.return_due). Overdue devices show in red to the holder, the manager and IT.
+- **Views (D-27 (5)).** A manager reads the devices their current direct reports hold (D-01): listTeamAssets, a Team devices table on My team shown only when the team holds one. The employee profile gains an Assets tab (listEmployeeAssets) for assets.view or assets.manage holders; the employee and their manager may also read it through the API.
+- **Rule change in tests.** TestInventory expected a branch-only grant to be refused the inventory (403); it now reads its branch's assets (comment added).
+- **Demo data.** The demo devices belong to the Chennai head office, the spare keyboard to no branch.

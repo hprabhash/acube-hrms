@@ -297,6 +297,16 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
                       Since {longDay(m.assignedOn)} · handed over{" "}
                       {CONDITION_WORDS[m.conditionOut].toLowerCase()}
                     </span>
+                    {m.dueOn && (
+                      <span
+                        className={cn(
+                          "text-[12px] font-medium",
+                          m.dueOn < today ? "text-ac-error" : "text-ac-fg-2",
+                        )}
+                      >
+                        Due back to IT on {longDay(m.dueOn)}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <WarrantyBar asset={m.asset} today={today} />

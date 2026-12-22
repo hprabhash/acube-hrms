@@ -136,6 +136,10 @@ func (Unserved) ReturnAsset(context.Context, ReturnAssetRequestObject) (ReturnAs
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) TransferAsset(context.Context, TransferAssetRequestObject) (TransferAssetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAssignments(context.Context, ListAssignmentsRequestObject) (ListAssignmentsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -393,6 +397,10 @@ func (Unserved) GetEmployeeAadhaar(context.Context, GetEmployeeAadhaarRequestObj
 }
 
 func (Unserved) SetEmployeeAadhaar(context.Context, SetEmployeeAadhaarRequestObject) (SetEmployeeAadhaarResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListEmployeeAssets(context.Context, ListEmployeeAssetsRequestObject) (ListEmployeeAssetsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -2089,6 +2097,10 @@ func (Unserved) ListTeamAppraisals(context.Context, ListTeamAppraisalsRequestObj
 }
 
 func (Unserved) RateAppraisal(context.Context, RateAppraisalRequestObject) (RateAppraisalResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListTeamAssets(context.Context, ListTeamAssetsRequestObject) (ListTeamAssetsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

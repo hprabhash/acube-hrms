@@ -1119,6 +1119,8 @@ const asset = (n, tag, category, name, status, holder, over = {}) => ({
   status,
   notes: null,
   holder,
+  // Z-37a: the branch that keeps it (id 101 is the Chennai head office in /api/v1/branches).
+  branch: { id: id(101), name: "Chennai head office" },
   updatedAt: "2026-12-01T08:00:00Z",
   ...over,
 });
@@ -1170,6 +1172,7 @@ const ASSETS = [
   ),
   asset(1606, "LAP-0105", "laptop", "Lenovo ThinkPad E14", "in_repair", null, {
     warrantyEnd: "2026-07-11",
+    branch: null,
   }),
   asset(1607, "LAP-0090", "laptop", "Dell Vostro 3500", "retired", null, {
     warrantyEnd: "2023-09-30",
@@ -1186,9 +1189,11 @@ const AS_CUSTODY = [
     returnedOn: null,
     conditionIn: null,
     returnNote: null,
+    dueOn: "2026-12-31",
   },
   {
     id: id(1612),
+    dueOn: null,
     employee: AS_ARJUN,
     assignedOn: "2025-07-01",
     conditionOut: "good",
@@ -3069,6 +3074,7 @@ Object.assign(LISTS, {
         assignedOn: "2026-01-05",
         conditionOut: "new",
         acknowledgedAt: null,
+        dueOn: "2026-12-31",
       },
       {
         custodyId: id(1613),
@@ -3076,6 +3082,7 @@ Object.assign(LISTS, {
         assignedOn: "2025-04-15",
         conditionOut: "new",
         acknowledgedAt: "2025-04-15T05:00:00Z",
+        dueOn: null,
       },
     ],
   },
@@ -3373,6 +3380,29 @@ Object.assign(LISTS, {
   ),
   // The manager's team view (D-01, Z-11): Meena's direct reports, in the limited view.
   "/api/v1/team/members": { data: TEAM_MEMBERS },
+  // Z-37a (D-27 (5)): the devices the manager's direct reports hold, one overdue.
+  "/api/v1/team/assets": {
+    data: [
+      {
+        custodyId: id(1621),
+        employee: { id: TEAM_MEMBERS[0].id, employeeCode: TEAM_MEMBERS[0].employeeCode, displayName: TEAM_MEMBERS[0].displayName },
+        asset: { id: id(1602), tag: "LAP-0102", name: "Dell Latitude 5440", category: "laptop" },
+        assignedOn: "2026-12-01",
+        conditionOut: "good",
+        acknowledgedAt: null,
+        dueOn: "2026-12-10",
+      },
+      {
+        custodyId: id(1622),
+        employee: { id: TEAM_MEMBERS[1].id, employeeCode: TEAM_MEMBERS[1].employeeCode, displayName: TEAM_MEMBERS[1].displayName },
+        asset: { id: id(1603), tag: "MON-0201", name: "Dell P2422H 24-inch", category: "monitor" },
+        assignedOn: "2025-04-15",
+        conditionOut: "new",
+        acknowledgedAt: "2025-04-15T05:00:00Z",
+        dueOn: null,
+      },
+    ],
+  },
   ...Object.fromEntries(TEAM_MEMBERS.map((m) => [`/api/v1/team/members/${m.id}`, m])),
   [`/api/v1/employees/${id(802)}/leave/balances`]: {
     year: 2026,

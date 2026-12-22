@@ -437,6 +437,8 @@ paths:
     $ref: paths/saved-reports.yaml#/saved-report-schedule
   /me/assets:
     $ref: paths/assets.yaml#/me-assets
+  /employees/{employeeId}/assets:
+    $ref: paths/assets.yaml#/employee-assets
   /payroll/settings:
     $ref: paths/payroll.yaml#/settings
   /payroll/components:
@@ -521,6 +523,8 @@ paths:
     $ref: paths/reimbursements.yaml#/me-reimbursement-bill-remove
   /team/members:
     $ref: paths/people.yaml#/team-members
+  /team/assets:
+    $ref: paths/assets.yaml#/team-assets
   /team/members/{employeeId}:
     $ref: paths/people.yaml#/team-member
   /team/reimbursements:
@@ -801,6 +805,8 @@ paths:
     $ref: paths/assets.yaml#/asset-assign
   /assets/{assetId}/return:
     $ref: paths/assets.yaml#/asset-return
+  /assets/{assetId}/transfer:
+    $ref: paths/assets.yaml#/asset-transfer
   /me/accessories:
     $ref: paths/accessories.yaml#/me-accessories
   /accessories:

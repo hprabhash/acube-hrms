@@ -18,6 +18,7 @@ export type AssetRequestStatus = Schemas["AssetRequestStatus"];
 export type Urgency = Schemas["Urgency"];
 export type HandoverCondition = Schemas["HandoverCondition"];
 export type ReturnCondition = Schemas["ReturnCondition"];
+export type HeldAsset = Schemas["HeldAsset"];
 
 const page = <T>(
   r: Result<{
@@ -69,6 +70,7 @@ export const cancelRequest = (api: ApiClient, requestId: string) =>
 export type AssetQuery = {
   status?: AssetStatus;
   category?: AssetCategory;
+  branchId?: string;
   q?: string;
   cursor?: string;
 };
@@ -114,6 +116,26 @@ export const returnAsset = (
     api.POST("/assets/{assetId}/return", {
       params: { path: { assetId } },
       body,
+    }),
+  );
+export const transferAsset = (
+  api: ApiClient,
+  assetId: string,
+  body: Schemas["AssetTransfer"],
+) =>
+  call<AssetDetail>(() =>
+    api.POST("/assets/{assetId}/transfer", {
+      params: { path: { assetId } },
+      body,
+    }),
+  );
+// Held devices (Z-37a, D-27 (5)): a manager's team, and one employee's for their profile.
+export const teamAssets = (api: ApiClient) =>
+  call<{ data: readonly HeldAsset[] }>(() => api.GET("/team/assets"));
+export const employeeAssets = (api: ApiClient, employeeId: string) =>
+  call<{ data: readonly HeldAsset[] }>(() =>
+    api.GET("/employees/{employeeId}/assets", {
+      params: { path: { employeeId } },
     }),
   );
 export const listRequests = async (

@@ -34,11 +34,16 @@ AssetRef:
       $ref: "#/AssetCategory"
 Asset:
   type: object
-  required: [id, tag, category, name, serialNumber, purchaseDate, purchaseValue, vendor, warrantyEnd, status, notes, holder, updatedAt]
+  required: [id, tag, category, name, serialNumber, purchaseDate, purchaseValue, vendor, warrantyEnd, status, notes, holder, branch, updatedAt]
   properties:
     id:
       type: string
       format: uuid
+    branch:
+      description: The branch that keeps it (Z-37a, D-27 (1)); null when only all-branch IT keeps it.
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Ref"
+        - type: "null"
     tag:
       $ref: "#/AssetTag"
     category:
@@ -80,6 +85,12 @@ AssetWrite:
       type: string
       pattern: "^[A-Za-z0-9][A-Za-z0-9-]{1,19}$"
       description: Stored in capitals, like LAP-0042. Unique in the company (409 tag_taken).
+    branchId:
+      type: [string, "null"]
+      format: uuid
+      description: >-
+        The branch that keeps it (Z-37a). A grant for some branches only gives one of its branches
+        (403 otherwise); null or left out keeps it with all-branch IT. An unknown branch is 422.
     category:
       $ref: "#/AssetCategory"
     name:
@@ -110,7 +121,7 @@ AssetWrite:
       description: Only when nobody holds the device (409 asset_assigned otherwise). Left out, it is unchanged; a new device starts in stock.
 AssetCustody:
   type: object
-  required: [id, employee, assignedOn, conditionOut, acknowledgedAt, returnedOn, conditionIn, returnNote]
+  required: [id, employee, assignedOn, conditionOut, acknowledgedAt, returnedOn, conditionIn, returnNote, dueOn]
   properties:
     id:
       type: string
@@ -120,6 +131,10 @@ AssetCustody:
     assignedOn:
       type: string
       format: date
+    dueOn:
+      type: [string, "null"]
+      format: date
+      description: When the device is due back (Z-37a, D-27 (4)); the holder is told on the day.
     conditionOut:
       $ref: "#/HandoverCondition"
     acknowledgedAt:
@@ -168,6 +183,32 @@ AssetAssign:
       format: date
     condition:
       $ref: "#/HandoverCondition"
+    dueOn:
+      type: [string, "null"]
+      format: date
+      description: When it is due back, on or after the handover (422 /dueOn before_handover).
+AssetTransfer:
+  type: object
+  additionalProperties: false
+  required: [employeeId, transferredOn, condition]
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+      description: The new holder; not the present one (422 /employeeId same_holder) nor the caller (422 self).
+    transferredOn:
+      type: string
+      format: date
+      description: Not in the future, not before the open handover nor the new holder's joining date (422).
+    condition:
+      $ref: "#/HandoverCondition"
+      description: The condition it passes in, recorded as the return and the new handover.
+    note:
+      type: [string, "null"]
+      maxLength: 1000
+    dueOn:
+      type: [string, "null"]
+      format: date
 AssetReturn:
   type: object
   additionalProperties: false
@@ -186,13 +227,16 @@ AssetReturn:
       enum: [in_stock, in_repair, retired]
 MyAsset:
   type: object
-  required: [custodyId, asset, assignedOn, conditionOut, acknowledgedAt]
+  required: [custodyId, asset, assignedOn, conditionOut, acknowledgedAt, dueOn]
   properties:
     custodyId:
       type: string
       format: uuid
     asset:
       $ref: "#/Asset"
+    dueOn:
+      type: [string, "null"]
+      format: date
     assignedOn:
       type: string
       format: date
@@ -201,6 +245,37 @@ MyAsset:
     acknowledgedAt:
       type: [string, "null"]
       format: date-time
+HeldAsset:
+  type: object
+  description: A device someone holds now, for their manager's view or their profile (Z-37a, D-27 (5)).
+  required: [custodyId, employee, asset, assignedOn, conditionOut, acknowledgedAt, dueOn]
+  properties:
+    custodyId:
+      type: string
+      format: uuid
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    asset:
+      $ref: "#/AssetRef"
+    assignedOn:
+      type: string
+      format: date
+    conditionOut:
+      $ref: "#/HandoverCondition"
+    acknowledgedAt:
+      type: [string, "null"]
+      format: date-time
+    dueOn:
+      type: [string, "null"]
+      format: date
+HeldAssetList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/HeldAsset"
 MyAssetList:
   type: object
   required: [data]

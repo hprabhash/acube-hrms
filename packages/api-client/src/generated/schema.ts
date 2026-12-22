@@ -541,6 +541,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/assets/{assetId}/transfer": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly assetId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Transfer a device to someone else
+         * @description One step (Z-37a, D-27 (2)): closes the open handover (409 not_assigned) on the date with the condition, and hands the device to the new holder, who acknowledges it as usual. The new holder is told (asset.assigned) and so is the previous one (asset.transferred).
+         */
+        readonly post: operations["transferAsset"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/assignments": {
         readonly parameters: {
             readonly query?: never;
@@ -1664,6 +1686,28 @@ export type paths = {
          * @description Removes the last 4 digits and their consent, for example when the employee withdraws consent. 404 when none is on file.
          */
         readonly delete: operations["removeEmployeeAadhaar"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/assets": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An employee's devices
+         * @description The devices an employee holds now, for the Assets tab of their profile (Z-37a, D-27 (5)).
+         */
+        readonly get: operations["listEmployeeAssets"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -9133,6 +9177,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/team/assets": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My team's devices
+         * @description The devices the caller's direct reports hold now (Z-37a, D-27 (5)), by person and tag.
+         */
+        readonly get: operations["listTeamAssets"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/team/members": {
         readonly parameters: {
             readonly query?: never;
@@ -10367,6 +10431,8 @@ export type components = {
             readonly stepNumber: number;
         };
         readonly Asset: {
+            /** @description The branch that keeps it (Z-37a, D-27 (1)); null when only all-branch IT keeps it. */
+            readonly branch: components["schemas"]["Ref"] | null;
             readonly category: components["schemas"]["AssetCategory"];
             /** @description Who holds it now; null when nobody does. */
             readonly holder: components["schemas"]["PersonRef"] | null;
@@ -10391,6 +10457,11 @@ export type components = {
             /** Format: date */
             readonly assignedOn: string;
             readonly condition: components["schemas"]["HandoverCondition"];
+            /**
+             * Format: date
+             * @description When it is due back, on or after the handover (422 /dueOn before_handover).
+             */
+            readonly dueOn?: string | null;
             /** Format: uuid */
             readonly employeeId: string;
         };
@@ -10403,6 +10474,11 @@ export type components = {
             readonly assignedOn: string;
             readonly conditionIn: components["schemas"]["ReturnCondition"] | null;
             readonly conditionOut: components["schemas"]["HandoverCondition"];
+            /**
+             * Format: date
+             * @description When the device is due back (Z-37a, D-27 (4)); the holder is told on the day.
+             */
+            readonly dueOn: string | null;
             readonly employee: components["schemas"]["PersonRef"];
             /** Format: uuid */
             readonly id: string;
@@ -10482,7 +10558,29 @@ export type components = {
         readonly AssetStatus: "in_stock" | "assigned" | "in_repair" | "retired";
         /** @description The label on the device, like LAP-0042. Unique in the company. */
         readonly AssetTag: string;
+        readonly AssetTransfer: {
+            /** @description The condition it passes in, recorded as the return and the new handover. */
+            readonly condition: components["schemas"]["HandoverCondition"];
+            /** Format: date */
+            readonly dueOn?: string | null;
+            /**
+             * Format: uuid
+             * @description The new holder; not the present one (422 /employeeId same_holder) nor the caller (422 self).
+             */
+            readonly employeeId: string;
+            readonly note?: string | null;
+            /**
+             * Format: date
+             * @description Not in the future, not before the open handover nor the new holder's joining date (422).
+             */
+            readonly transferredOn: string;
+        };
         readonly AssetWrite: {
+            /**
+             * Format: uuid
+             * @description The branch that keeps it (Z-37a). A grant for some branches only gives one of its branches (403 otherwise); null or left out keeps it with all-branch IT. An unknown branch is 422.
+             */
+            readonly branchId?: string | null;
             readonly category: components["schemas"]["AssetCategory"];
             readonly name: string;
             readonly notes?: string | null;
@@ -12713,6 +12811,23 @@ export type components = {
             /** @description People employed on the day (joined by then, not yet left). Status on a past day is not recorded, so there is no breakdown by status. */
             readonly total: number;
         };
+        /** @description A device someone holds now, for their manager's view or their profile (Z-37a, D-27 (5)). */
+        readonly HeldAsset: {
+            /** Format: date-time */
+            readonly acknowledgedAt: string | null;
+            readonly asset: components["schemas"]["AssetRef"];
+            /** Format: date */
+            readonly assignedOn: string;
+            readonly conditionOut: components["schemas"]["HandoverCondition"];
+            /** Format: uuid */
+            readonly custodyId: string;
+            /** Format: date */
+            readonly dueOn: string | null;
+            readonly employee: components["schemas"]["PersonRef"];
+        };
+        readonly HeldAssetList: {
+            readonly data: readonly components["schemas"]["HeldAsset"][];
+        };
         readonly HelpdeskHandler: {
             /** @description False when the handler's grant is limited to some branches. */
             readonly allBranches: boolean;
@@ -13753,6 +13868,8 @@ export type components = {
             readonly conditionOut: components["schemas"]["HandoverCondition"];
             /** Format: uuid */
             readonly custodyId: string;
+            /** Format: date */
+            readonly dueOn: string | null;
         };
         readonly MyAssetList: {
             readonly data: readonly components["schemas"]["MyAsset"][];
@@ -20044,6 +20161,8 @@ export interface operations {
     readonly listAssets: {
         readonly parameters: {
             readonly query?: {
+                /** @description Only assets kept by this branch (Z-37a). */
+                readonly branchId?: string;
                 readonly category?: components["schemas"]["AssetCategory"];
                 /** @description Opaque cursor from `page.nextCursor`. */
                 readonly cursor?: components["parameters"]["Cursor"];
@@ -20084,6 +20203,10 @@ export interface operations {
                      *             "id": "00000000-0000-7000-8000-0000000000a5",
                      *             "employeeCode": "ATS-000001",
                      *             "displayName": "Asha A"
+                     *           },
+                     *           "branch": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a2",
+                     *             "name": "Head office"
                      *           },
                      *           "updatedAt": "2026-12-01T05:30:00Z"
                      *         }
@@ -20155,6 +20278,10 @@ export interface operations {
                      *       "status": "in_stock",
                      *       "notes": null,
                      *       "holder": null,
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office"
+                     *       },
                      *       "updatedAt": "2026-12-01T05:30:00Z",
                      *       "custody": []
                      *     }
@@ -20206,6 +20333,10 @@ export interface operations {
                      *         "employeeCode": "ATS-000001",
                      *         "displayName": "Asha A"
                      *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office"
+                     *       },
                      *       "updatedAt": "2026-12-01T05:30:00Z",
                      *       "custody": [
                      *         {
@@ -20220,7 +20351,8 @@ export interface operations {
                      *           "acknowledgedAt": "2026-12-01T06:10:00Z",
                      *           "returnedOn": null,
                      *           "conditionIn": null,
-                     *           "returnNote": null
+                     *           "returnNote": null,
+                     *           "dueOn": null
                      *         }
                      *       ]
                      *     }
@@ -20287,6 +20419,10 @@ export interface operations {
                      *         "employeeCode": "ATS-000001",
                      *         "displayName": "Asha A"
                      *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office"
+                     *       },
                      *       "updatedAt": "2026-12-01T05:30:00Z",
                      *       "custody": [
                      *         {
@@ -20301,7 +20437,8 @@ export interface operations {
                      *           "acknowledgedAt": "2026-12-01T06:10:00Z",
                      *           "returnedOn": null,
                      *           "conditionIn": null,
-                     *           "returnNote": null
+                     *           "returnNote": null,
+                     *           "dueOn": null
                      *         }
                      *       ]
                      *     }
@@ -20365,6 +20502,10 @@ export interface operations {
                      *         "employeeCode": "ATS-000001",
                      *         "displayName": "Asha A"
                      *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office"
+                     *       },
                      *       "updatedAt": "2026-12-01T05:30:00Z",
                      *       "custody": [
                      *         {
@@ -20379,7 +20520,8 @@ export interface operations {
                      *           "acknowledgedAt": "2026-12-01T06:10:00Z",
                      *           "returnedOn": null,
                      *           "conditionIn": null,
-                     *           "returnNote": null
+                     *           "returnNote": null,
+                     *           "dueOn": null
                      *         }
                      *       ]
                      *     }
@@ -20444,6 +20586,10 @@ export interface operations {
                      *         "employeeCode": "ATS-000001",
                      *         "displayName": "Asha A"
                      *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office"
+                     *       },
                      *       "updatedAt": "2026-12-01T05:30:00Z",
                      *       "custody": [
                      *         {
@@ -20458,7 +20604,93 @@ export interface operations {
                      *           "acknowledgedAt": "2026-12-01T06:10:00Z",
                      *           "returnedOn": null,
                      *           "conditionIn": null,
-                     *           "returnNote": null
+                     *           "returnNote": null,
+                     *           "dueOn": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly transferAsset: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly assetId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeId": "00000000-0000-7000-8000-0000000000a6",
+                 *       "transferredOn": "2026-12-15",
+                 *       "condition": "good",
+                 *       "note": null,
+                 *       "dueOn": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AssetTransfer"];
+            };
+        };
+        readonly responses: {
+            /** @description Transferred. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000fa",
+                     *       "tag": "LAP-0042",
+                     *       "category": "laptop",
+                     *       "name": "Lenovo ThinkPad T14 Gen 4",
+                     *       "serialNumber": "PF3XK2LM",
+                     *       "purchaseDate": "2025-04-01",
+                     *       "purchaseValue": "98000.00",
+                     *       "vendor": "Redington",
+                     *       "warrantyEnd": "2028-03-31",
+                     *       "status": "assigned",
+                     *       "notes": null,
+                     *       "holder": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office"
+                     *       },
+                     *       "updatedAt": "2026-12-01T05:30:00Z",
+                     *       "custody": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000fb",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "assignedOn": "2026-12-01",
+                     *           "conditionOut": "new",
+                     *           "acknowledgedAt": "2026-12-01T06:10:00Z",
+                     *           "returnedOn": null,
+                     *           "conditionIn": null,
+                     *           "returnNote": null,
+                     *           "dueOn": null
                      *         }
                      *       ]
                      *     }
@@ -23873,6 +24105,58 @@ export interface operations {
         readonly requestBody?: never;
         readonly responses: {
             readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listEmployeeAssets: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Devices. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "custodyId": "00000000-0000-7000-8000-0000000000fb",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "asset": {
+                     *             "id": "00000000-0000-7000-8000-0000000000fa",
+                     *             "tag": "LAP-0042",
+                     *             "name": "Lenovo ThinkPad T14 Gen 4",
+                     *             "category": "laptop"
+                     *           },
+                     *           "assignedOn": "2026-12-01",
+                     *           "conditionOut": "new",
+                     *           "acknowledgedAt": "2026-12-01T06:10:00Z",
+                     *           "dueOn": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["HeldAssetList"];
+                };
+            };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
@@ -33940,11 +34224,16 @@ export interface operations {
                      *           "employeeCode": "ATS-000001",
                      *           "displayName": "Asha A"
                      *         },
+                     *         "branch": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a2",
+                     *           "name": "Head office"
+                     *         },
                      *         "updatedAt": "2026-12-01T05:30:00Z"
                      *       },
                      *       "assignedOn": "2026-12-01",
                      *       "conditionOut": "new",
-                     *       "acknowledgedAt": "2026-12-01T06:10:00Z"
+                     *       "acknowledgedAt": "2026-12-01T06:10:00Z",
+                     *       "dueOn": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["MyAsset"];
@@ -34174,11 +34463,16 @@ export interface operations {
                      *               "employeeCode": "ATS-000001",
                      *               "displayName": "Asha A"
                      *             },
+                     *             "branch": {
+                     *               "id": "00000000-0000-7000-8000-0000000000a2",
+                     *               "name": "Head office"
+                     *             },
                      *             "updatedAt": "2026-12-01T05:30:00Z"
                      *           },
                      *           "assignedOn": "2026-12-01",
                      *           "conditionOut": "new",
-                     *           "acknowledgedAt": null
+                     *           "acknowledgedAt": null,
+                     *           "dueOn": null
                      *         }
                      *       ]
                      *     }
@@ -52864,6 +53158,54 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listTeamAssets: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Devices. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "custodyId": "00000000-0000-7000-8000-0000000000fb",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "asset": {
+                     *             "id": "00000000-0000-7000-8000-0000000000fa",
+                     *             "tag": "LAP-0042",
+                     *             "name": "Lenovo ThinkPad T14 Gen 4",
+                     *             "category": "laptop"
+                     *           },
+                     *           "assignedOn": "2026-12-01",
+                     *           "conditionOut": "new",
+                     *           "acknowledgedAt": "2026-12-01T06:10:00Z",
+                     *           "dueOn": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["HeldAssetList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

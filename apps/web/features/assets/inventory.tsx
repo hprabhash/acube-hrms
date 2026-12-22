@@ -30,6 +30,8 @@ import {
   thClass,
 } from "@/features/employees/employees";
 import { PersonPicker } from "@/features/employees/person-picker";
+import { listBranches, type Branch } from "@/features/organization/org-client";
+import { dueWords } from "./held-assets";
 import { CategoryIcon, WarrantyBar } from "./my-assets";
 import {
   ASSET_STATUS_WORDS,
@@ -44,6 +46,7 @@ import {
   replaceAsset,
   returnAsset,
   rupees,
+  transferAsset,
   type Asset,
   type AssetCategory,
   type AssetDetail,
@@ -58,6 +61,15 @@ export function AssetStatusPill({ status }: { status: AssetStatus }) {
     <StatusPill status={assetTone(status)} label={ASSET_STATUS_WORDS[status]} />
   );
 }
+
+// The company's branches for the Branch filter and field (Z-37a, D-27 (1)). Without
+// organization.structure.view the list is empty and the field offers no branch.
+function useBranches(api: ApiClient): Branch[] {
+  const [state] = useLoad(() => listBranches(api), [api]);
+  return state.kind === "ok" ? state.data : [];
+}
+
+const NO_BRANCH = "All branches";
 
 const STATUS_FILTERS: { id: AssetStatus | ""; label: string }[] = [
   { id: "", label: "All" },
@@ -78,6 +90,8 @@ export function AssetInventory({
 }) {
   const [status, setStatus] = useState<AssetStatus | "">("");
   const [category, setCategory] = useState<AssetCategory | "">("");
+  const [branchId, setBranchId] = useState("");
+  const branches = useBranches(api);
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
   useEffect(() => {
@@ -87,6 +101,7 @@ export function AssetInventory({
   const query = {
     ...(status ? { status } : {}),
     ...(category ? { category } : {}),
+    ...(branchId ? { branchId } : {}),
     ...(q ? { q } : {}),
   };
   const qkey = JSON.stringify(query);
@@ -175,6 +190,19 @@ export function AssetInventory({
               }
             />
           </div>
+          {branches.length > 0 && (
+            <div className="w-[190px]">
+              <SelectField
+                label="Branch"
+                value={branchId}
+                options={[
+                  { value: "", label: "All branches" },
+                  ...branches.map((b) => ({ value: b.id, label: b.name })),
+                ]}
+                onChange={(e) => setBranchId(e.target.value)}
+              />
+            </div>
+          )}
         </div>
         <div
           role="group"
@@ -206,7 +234,7 @@ export function AssetInventory({
       ) : rows.length === 0 ? (
         <div className="border-t border-ac-border">
           <EmptyState title="No devices">
-            {q || status || category
+            {q || status || category || branchId
               ? "Nothing matches. Clear a filter or search for something else."
               : "Add the first device to start the inventory."}
           </EmptyState>
@@ -227,6 +255,9 @@ export function AssetInventory({
                 </th>
                 <th scope="col" className={thClass}>
                   Held by
+                </th>
+                <th scope="col" className={thClass}>
+                  Branch
                 </th>
                 <th scope="col" className={thClass}>
                   Warranty
@@ -272,6 +303,13 @@ export function AssetInventory({
                       a.holder.displayName
                     ) : (
                       <span className="text-ac-muted">—</span>
+                    )}
+                  </td>
+                  <td className={tdClass}>
+                    {a.branch ? (
+                      a.branch.name
+                    ) : (
+                      <span className="text-ac-muted">{NO_BRANCH}</span>
                     )}
                   </td>
                   <td className={tdClass}>
@@ -324,7 +362,9 @@ function AssetDialog({
   onClose: () => void;
   onDone: (a: AssetDetail) => void;
 }) {
+  const branches = useBranches(api);
   const [f, setF] = useState({
+    branchId: asset?.branch?.id ?? "",
     tag: asset?.tag ?? "",
     category: asset?.category ?? "laptop",
     name: asset?.name ?? "",
@@ -367,6 +407,7 @@ function AssetDialog({
       vendor: f.vendor.trim() || null,
       warrantyEnd: f.warrantyEnd || null,
       notes: f.notes.trim() || null,
+      branchId: f.branchId || null,
       ...(f.status
         ? { status: f.status as "in_stock" | "in_repair" | "retired" }
         : {}),
@@ -380,13 +421,20 @@ function AssetDialog({
     if (r.kind === "ok") return onDone(r.data);
     if (r.kind === "conflict" && r.code === "tag_taken")
       return setErrors({ tag: "Another device already has this tag." });
+    if (r.kind === "forbidden")
+      return setErrors({
+        branchId:
+          "You manage assets in other branches only. Choose one of yours.",
+      });
     if (r.kind === "invalid") {
       const next: Record<string, string> = {};
       for (const k of Object.keys(r.fields))
         next[k] =
           k === "warrantyEnd"
             ? "The warranty ends on or after the purchase date."
-            : "Check this value.";
+            : k === "branchId"
+              ? "Choose one of the company's branches."
+              : "Check this value.";
       setErrors(next);
       return;
     }
@@ -441,6 +489,22 @@ function AssetDialog({
         hint="Make and model"
         onChange={set("name")}
       />
+      {(branches.length > 0 || f.branchId) && (
+        <SelectField
+          label="Branch"
+          value={f.branchId}
+          error={errors.branchId}
+          hint="IT in that branch keeps it; without one, only IT for all branches does"
+          options={[
+            { value: "", label: "No branch" },
+            ...branches.map((b) => ({ value: b.id, label: b.name })),
+            ...(f.branchId && !branches.some((b) => b.id === f.branchId) && asset?.branch
+              ? [{ value: asset.branch.id, label: asset.branch.name }]
+              : []),
+          ]}
+          onChange={set("branchId")}
+        />
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField
           label="Serial number (optional)"
@@ -507,9 +571,9 @@ export function AssetPage({
   today: string;
 }) {
   const [state, reload] = useLoad(() => getAsset(api, assetId), [api, assetId]);
-  const [dialog, setDialog] = useState<"edit" | "assign" | "return" | null>(
-    null,
-  );
+  const [dialog, setDialog] = useState<
+    "edit" | "assign" | "return" | "transfer" | null
+  >(null);
   const [message, setMessage] = useState<string | null>(null);
   if (state.kind === "loading")
     return <LoadingRows rows={4} label="Loading the device" />;
@@ -592,6 +656,15 @@ export function AssetPage({
               {a.status === "assigned" && (
                 <button
                   type="button"
+                  className={buttonClass}
+                  onClick={() => setDialog("transfer")}
+                >
+                  Transfer
+                </button>
+              )}
+              {a.status === "assigned" && (
+                <button
+                  type="button"
                   className={primaryClass}
                   onClick={() => setDialog("return")}
                 >
@@ -609,6 +682,7 @@ export function AssetPage({
                 ? `${a.holder.displayName} · ${a.holder.employeeCode}`
                 : "Nobody",
             ],
+            ["Branch", a.branch ? a.branch.name : NO_BRANCH],
             ["Serial number", a.serialNumber ?? "—"],
             ["Vendor", a.vendor ?? "—"],
             ["Purchased", a.purchaseDate ? longDay(a.purchaseDate) : "—"],
@@ -694,6 +768,18 @@ export function AssetPage({
                       <span className="block text-[12px] text-ac-muted">
                         {CONDITION_WORDS[c.conditionOut]}
                       </span>
+                      {!c.returnedOn && dueWords(c.dueOn, today) && (
+                        <span
+                          className={cn(
+                            "block text-[12px]",
+                            dueWords(c.dueOn, today)?.overdue
+                              ? "font-medium text-ac-error"
+                              : "text-ac-muted",
+                          )}
+                        >
+                          {dueWords(c.dueOn, today)?.text}
+                        </span>
+                      )}
                     </td>
                     <td className={tdClass}>
                       {c.acknowledgedAt ? (
@@ -750,6 +836,19 @@ export function AssetPage({
           }
         />
       )}
+      {dialog === "transfer" && (
+        <TransferDialog
+          api={api}
+          asset={a}
+          today={today}
+          onClose={() => setDialog(null)}
+          onDone={(d, from) =>
+            done(
+              `Transferred ${a.tag} to ${d.holder?.displayName ?? "them"}. ${from} was told, and ${d.holder?.displayName ?? "the new holder"} acknowledges it in My assets.`,
+            )
+          }
+        />
+      )}
       {dialog === "return" && (
         <ReturnDialog
           api={api}
@@ -779,9 +878,11 @@ function AssignDialog({
   const [employeeId, setEmployeeId] = useState("");
   const [assignedOn, setAssignedOn] = useState(today);
   const [condition, setCondition] = useState<HandoverCondition>("good");
+  const [dueOn, setDueOn] = useState("");
   const [errors, setErrors] = useState<{
     employeeId?: string;
     assignedOn?: string;
+    dueOn?: string;
   }>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -791,6 +892,7 @@ function AssignDialog({
     if (!employeeId) e.employeeId = "Choose who gets it.";
     if (!assignedOn || assignedOn > today)
       e.assignedOn = "The handover date is today or earlier.";
+    if (dueOn && assignedOn && dueOn < assignedOn) e.dueOn = DUE_AFTER;
     setErrors(e);
     setProblem(null);
     if (Object.keys(e).length) return;
@@ -799,6 +901,7 @@ function AssignDialog({
       employeeId,
       assignedOn,
       condition,
+      ...(dueOn ? { dueOn } : {}),
     });
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
@@ -811,6 +914,7 @@ function AssignDialog({
               ? "Ask another IT administrator to hand a device to you."
               : "Choose a current employee.",
         });
+      if (r.fields.dueOn) return setErrors({ dueOn: DUE_AFTER });
       if (r.fields.assignedOn)
         return setErrors({
           assignedOn:
@@ -868,6 +972,162 @@ function AssignDialog({
           onChange={(e) => setCondition(e.target.value as HandoverCondition)}
         />
       </div>
+      <TextField
+        label="Due back (optional)"
+        type="date"
+        value={dueOn}
+        min={assignedOn || undefined}
+        error={errors.dueOn}
+        hint="For a loan: the holder is told on the day"
+        onChange={(e) => setDueOn(e.target.value)}
+      />
+    </FormDialog>
+  );
+}
+
+const DUE_AFTER = "The device is due back on or after the handover date.";
+
+// A one-step transfer (Z-37a, D-27 (2)): the present handover closes on the day in the condition
+// given, and the device goes straight to the new holder, who acknowledges it as usual.
+function TransferDialog({
+  api,
+  asset,
+  today,
+  onClose,
+  onDone,
+}: {
+  api: ApiClient;
+  asset: AssetDetail;
+  today: string;
+  onClose: () => void;
+  onDone: (d: AssetDetail, from: string) => void;
+}) {
+  const open = asset.custody.find((c) => !c.returnedOn);
+  const [employeeId, setEmployeeId] = useState("");
+  const [transferredOn, setTransferredOn] = useState(today);
+  const [condition, setCondition] = useState<HandoverCondition>("good");
+  const [note, setNote] = useState("");
+  const [dueOn, setDueOn] = useState("");
+  const [errors, setErrors] = useState<{
+    employeeId?: string;
+    transferredOn?: string;
+    dueOn?: string;
+  }>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const RANGE = "The transfer date is from the present handover to today.";
+
+  async function submit() {
+    const e: typeof errors = {};
+    if (!employeeId) e.employeeId = "Choose who gets it.";
+    else if (open && employeeId === open.employee.id)
+      e.employeeId = "They already hold this device.";
+    if (
+      !transferredOn ||
+      transferredOn > today ||
+      (open && transferredOn < open.assignedOn)
+    )
+      e.transferredOn = RANGE;
+    if (dueOn && transferredOn && dueOn < transferredOn) e.dueOn = DUE_AFTER;
+    setErrors(e);
+    setProblem(null);
+    if (Object.keys(e).length) return;
+    setBusy(true);
+    const r = await transferAsset(api, asset.id, {
+      employeeId,
+      transferredOn,
+      condition,
+      note: note.trim() || null,
+      ...(dueOn ? { dueOn } : {}),
+    });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onDone(r.data, open?.employee.displayName ?? "The previous holder");
+    if (r.kind === "invalid") {
+      const f = r.fields;
+      if (f.employeeId)
+        return setErrors({
+          employeeId:
+            f.employeeId === "same_holder"
+              ? "They already hold this device."
+              : f.employeeId === "self"
+                ? "Ask another IT administrator to hand a device to you."
+                : "Choose a current employee.",
+        });
+      if (f.dueOn) return setErrors({ dueOn: DUE_AFTER });
+      if (f.transferredOn)
+        return setErrors({
+          transferredOn:
+            f.transferredOn === "before_joining"
+              ? "The transfer date is on or after their joining date."
+              : RANGE,
+        });
+    }
+    setProblem(
+      r.kind === "conflict" ? "Nobody holds this device now." : failMessage(r),
+    );
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Transfer ${asset.tag}`}
+      description={
+        open
+          ? `Held by ${open.employee.displayName} since ${longDay(open.assignedOn)}. Both are told; the new holder acknowledges it in My assets.`
+          : undefined
+      }
+      submitLabel="Transfer"
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      <PersonPicker
+        api={api}
+        label="New holder"
+        findLabel="Find a person"
+        value={employeeId}
+        required
+        error={errors.employeeId}
+        status="active"
+        emptyLabel="Choose"
+        onChange={setEmployeeId}
+      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextField
+          label="Transfer date"
+          type="date"
+          value={transferredOn}
+          max={today}
+          required
+          error={errors.transferredOn}
+          onChange={(e) => setTransferredOn(e.target.value)}
+        />
+        <SelectField
+          label="Condition"
+          value={condition}
+          options={(["new", "good", "fair", "damaged"] as const).map((c) => ({
+            value: c,
+            label: CONDITION_WORDS[c],
+          }))}
+          onChange={(e) => setCondition(e.target.value as HandoverCondition)}
+        />
+      </div>
+      <TextField
+        label="Note (optional)"
+        value={note}
+        maxLength={1000}
+        onChange={(e) => setNote(e.target.value)}
+      />
+      <TextField
+        label="Due back (optional)"
+        type="date"
+        value={dueOn}
+        min={transferredOn || undefined}
+        error={errors.dueOn}
+        onChange={(e) => setDueOn(e.target.value)}
+      />
     </FormDialog>
   );
 }

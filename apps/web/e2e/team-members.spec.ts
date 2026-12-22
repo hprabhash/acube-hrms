@@ -14,6 +14,10 @@ test("my team, list and a report", async ({ page }, info) => {
   await expect(table).toBeVisible({ timeout: 15_000 });
   await expect(table.getByRole("row")).toHaveCount(3);
   await expect(main).toContainText("2 people report to you");
+  // Z-37a (D-27 (5)): the devices the team holds, one overdue.
+  const devices = main.getByRole("table", { name: "Devices your team holds" });
+  await expect(devices).toContainText("LAP-0102");
+  await expect(devices).toContainText("Overdue since 10 Dec 2026");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-list.png`, fullPage: true });
 

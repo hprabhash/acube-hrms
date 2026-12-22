@@ -280,6 +280,46 @@ func SettlementDue(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int,
 	return n, nil
 }
 
+// AssetDueInterval is how often the asset due-back job runs (Z-37a). An operational DEFAULT: the
+// holder hears within the hour after the day the device is due back begins.
+const AssetDueInterval = time.Hour
+
+// assetDueArgs tells a holder once when a device is due back to IT (Z-37a; owner decision D-27 (4)),
+// through app.asset_returns_due_run, granted to acube_worker alone.
+type assetDueArgs struct{}
+
+func (assetDueArgs) Kind() string { return "assets.due" }
+
+func (assetDueArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: Maintenance, MaxAttempts: MaxAttempts}
+}
+
+type assetDueWorker struct {
+	river.WorkerDefaults[assetDueArgs]
+	pool *pgxpool.Pool
+	log  *slog.Logger
+}
+
+func (w *assetDueWorker) Work(ctx context.Context, _ *river.Job[assetDueArgs]) error {
+	n, err := AssetsDue(ctx, w.pool, time.Now())
+	if err != nil {
+		return err
+	}
+	w.log.Info("asset due-back notices sent", "notices", n)
+	return nil
+}
+
+// AssetsDue runs app.asset_returns_due_run for the Indian date of now and returns how many holders
+// were told. Running it again sends none for the same handovers.
+func AssetsDue(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, error) {
+	var n int
+	today := now.In(indiaTime).Format(time.DateOnly)
+	if err := pool.QueryRow(ctx, `SELECT app.asset_returns_due_run($1::date)`, today).Scan(&n); err != nil {
+		return 0, fmt.Errorf("jobs: asset due-back notices failed: %w", err)
+	}
+	return n, nil
+}
+
 // ReportScheduleInterval is how often the scheduled report job runs (IMP-180). An operational
 // DEFAULT, short enough that a schedule goes within a quarter hour of its set time; how often and
 // when are each schedule's own.
@@ -348,6 +388,7 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 	river.AddWorker(workers, &flagReviewsWorker{pool: pool, log: log})
 	river.AddWorker(workers, &announcementsDueWorker{pool: pool, log: log})
 	river.AddWorker(workers, &settlementDueWorker{pool: pool, log: log})
+	river.AddWorker(workers, &assetDueWorker{pool: pool, log: log})
 	river.AddWorker(workers, &reportSchedulesWorker{pool: pool, log: log})
 	river.AddWorker(workers, &retentionWorker{pool: pool, log: log})
 	if opts.Storage != nil {
@@ -371,6 +412,8 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 			func() (river.JobArgs, *river.InsertOpts) { return announcementsDueArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(SettlementDueInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return settlementDueArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+		river.NewPeriodicJob(river.PeriodicInterval(AssetDueInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return assetDueArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(ReportScheduleInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return reportSchedulesArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(RetentionInterval),
