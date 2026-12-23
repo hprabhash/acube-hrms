@@ -29,6 +29,9 @@ const one = (onboardingId: string) => ({ params: { path: { onboardingId } } });
 export const getOverview = (api: ApiClient) => call<Overview>(() => api.GET("/hr/onboarding"));
 export const getOnboarding = (api: ApiClient, onboardingId: string) => call<Onboarding>(() => api.GET("/hr/onboarding/{onboardingId}", one(onboardingId)));
 export const getSettings = (api: ApiClient) => call<OnboardingSettings>(() => api.GET("/hr/onboarding/settings"));
+/** Z-52d (KL-121): replaces the template, agenda, thresholds and joining status (If-Match). */
+export const saveSettings = (api: ApiClient, body: Schemas["OnboardingSettingsInput"], version: string) =>
+  call<OnboardingSettings>(() => api.PUT("/hr/onboarding/settings", { params: { header: { "If-Match": version } }, body }));
 export const addJoiner = (api: ApiClient, body: JoinerInput) => call<Onboarding>(() => api.POST("/hr/onboarding", { params: { header: key() }, body }));
 export const updateJoiner = (api: ApiClient, onboardingId: string, version: string, body: JoinerUpdate) =>
   call<Onboarding>(() => api.PUT("/hr/onboarding/{onboardingId}", { params: { path: { onboardingId }, header: { "If-Match": version } }, body }));

@@ -107,7 +107,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-91b | Visa end date column renamed valid_to; stale checks in db tests 14 and 95 (migration 00228; IMP-369) | cp22 | done |
 | Z-91c | My projects shows own logged hours: this month per project, all time by client (PRJ-004; IMP-370) | sweep | done |
 | Z-52c | Projects › Settings: dashboard and planner settings editable, lock shown before a save (KL-121; migration 00229; IMP-371) | sweep | done |
-| Z-52d | Onboarding settings editable in the UI: template, agenda, thresholds, joined status (KL-121) | sweep | open |
+| Z-52d | Onboarding settings editable in the UI: template, agenda, thresholds, joined status (KL-121; migration 00230; IMP-373) | sweep | done |
 | Z-52e | Lock notice before a save on the organization, notifications, help desk and exits settings screens (KL-121; IMP-372) | sweep | done |
 | Z-90 | Final verification, reports and handover | all | todo |
 

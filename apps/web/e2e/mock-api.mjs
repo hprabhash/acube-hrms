@@ -3832,7 +3832,11 @@ const ONB_LISTS = {
     ],
   },
   "/api/v1/hr/onboarding/settings": {
-    template: [],
+    // Z-52d: two items for Onboarding › Settings, one with a worst-case title.
+    template: [
+      { key: "pan_card", group: "documents", title: "Upload PAN card", detail: "A clear photo of the card.", owner: "joiner", needsVerification: true },
+      { key: "laptop", group: "day_one", title: "Laptop, access card, VPN token and the engineering onboarding handbook ready on the desk", detail: "", owner: "it", needsVerification: false },
+    ],
     agenda: ONB_AGENDA,
     thresholds: { atRiskDays: 7, atRiskPercent: 80, behindDays: 14, behindPercent: 50, attentionDays: 7, itDueDays: 5, calendarWeeks: 6 },
     joinedStatus: "probation",

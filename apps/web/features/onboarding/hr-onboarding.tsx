@@ -11,10 +11,11 @@
 // page without HR's actions or the joiner's view, with only their own items and figures (IMP-128,
 // KL-110). The design's 360ms tab loading (L2092) is not copied: nothing loads.
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
-import { FileText, Laptop, Plus, TriangleAlert, UserRound } from "lucide-react";
+import Link from "next/link";
+import { FileText, Laptop, Plus, Settings, TriangleAlert, UserRound } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFocusAfter } from "@/components/app/focus-after";
-import { EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass } from "@/components/app/kit";
+import { buttonClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -35,7 +36,19 @@ const COLUMN_DOT: Record<keyof typeof COLUMNS, string> = { offer_accepted: "bg-a
 type Opened = { list: readonly Card[]; index: number; edit?: boolean } | null;
 type View = "pipeline" | "preview";
 
-export function HrOnboarding({ api, manages, organization }: { api: ApiClient; /** onboarding.manage: add, remind, move, withdraw. */ manages: boolean; organization: string }) {
+export function HrOnboarding({
+  api,
+  manages,
+  organization,
+  canSettings = false,
+}: {
+  api: ApiClient;
+  /** onboarding.manage: add, remind, move, withdraw. */
+  manages: boolean;
+  organization: string;
+  /** Z-52d: all-branch onboarding.manage, which reads and changes the settings. */
+  canSettings?: boolean;
+}) {
   const [state, reload] = useLoad(() => getOverview(api), [api]);
   // The calendar window and the day-one plan; all-branch managers only, so it may be refused.
   const [settings] = useLoad(() => getSettings(api), [api]);
@@ -109,11 +122,21 @@ export function HrOnboarding({ api, manages, organization }: { api: ApiClient; /
         title="Onboarding"
         description={SUBTITLE}
         actions={
-          manages && (
-            <button type="button" className={cn(primaryClass, "h-8 px-3.5")} onClick={() => setAdding(true)}>
-              <Plus aria-hidden="true" className="size-[15px]" />
-              Add new joiner
-            </button>
+          (manages || canSettings) && (
+            <>
+              {canSettings && (
+                <Link href="/hr/onboarding/settings" className={cn(buttonClass, "h-8 px-3.5")}>
+                  <Settings aria-hidden="true" className="size-[15px]" />
+                  Settings
+                </Link>
+              )}
+              {manages && (
+                <button type="button" className={cn(primaryClass, "h-8 px-3.5")} onClick={() => setAdding(true)}>
+                  <Plus aria-hidden="true" className="size-[15px]" />
+                  Add new joiner
+                </button>
+              )}
+            </>
           )
         }
       />

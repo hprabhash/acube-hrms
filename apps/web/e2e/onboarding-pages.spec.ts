@@ -79,3 +79,19 @@ test("no Onboarding in the menu for someone not joining", async ({ page }, info)
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("navigation").locator('a[href="/onboarding"]')).toHaveCount(0);
 });
+
+// Z-52d (KL-121): Onboarding › Settings from the pipeline's header, for an all-branch manager.
+test("onboarding settings", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-onb");
+  await page.goto("/hr/onboarding");
+  const main = page.getByRole("main");
+  await main.getByRole("link", { name: "Settings" }).click();
+  await expect(main.getByRole("heading", { level: 1, name: "Onboarding settings" })).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("region", { name: "Status and readiness" }).getByLabel("Behind within (days to joining)")).toHaveValue("14");
+  await expect(main.getByRole("region", { name: "Checklist template" }).getByLabel("Title").nth(1)).toHaveValue(/engineering onboarding handbook/);
+  await expect(main.getByRole("region", { name: "Day-one agenda" }).getByRole("button", { name: "Add an entry" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Save onboarding settings" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-settings.png`, fullPage: true });
+});

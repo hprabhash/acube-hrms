@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
 import { HrOnboardingScreen } from "@/features/onboarding/screens";
+import { holdsForAllBranches } from "@/lib/grant-scope";
 import { pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Onboarding" };
@@ -16,7 +17,12 @@ export default async function HrOnboardingPage() {
       <AppHeader title="Onboarding" />
       <PageMain>
         {can("onboarding.manage", "onboarding.it", "onboarding.view") ? (
-          <HrOnboardingScreen csrfToken={session.csrfToken} manages={can("onboarding.manage")} organization={session.organization.name} />
+          <HrOnboardingScreen
+            csrfToken={session.csrfToken}
+            manages={can("onboarding.manage")}
+            organization={session.organization.name}
+            canSettings={holdsForAllBranches(session.permissions, "onboarding.manage")}
+          />
         ) : (
           <>
             <PageHeader title="Onboarding" />

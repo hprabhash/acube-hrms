@@ -8826,3 +8826,15 @@ The same run found two more stale pinned lists, both updated with a comment:
   - Help desk settings and Exit settings: the read-only view instead of the form, without the "only managers can change them" line.
 - **Fallback:** if the list cannot be read (refused, failed, or not a list), the screen stays as it was, and a lock still arrives as the worded 409 `setting_locked`. The API remains the authority.
 - **Tests (red first):** five new "locked" tests, one per screen, failed against the committed screens, then passed. They use the shared `lock-fixture.ts`; the existing tests answer `/policy-settings` with 404 and are unchanged. The exits, help desk, notifications and organisation specs pass on desktop-light and mobile-light (66).
+
+## IMP-373: Z-52d, Onboarding › Settings makes the onboarding policy editable in the UI (KL-121; migration 00230)
+
+- **Gap:** `updateOnboardingSettings` existed with no screen. The pipeline only read the settings, for the calendar weeks and the agenda preview.
+- **What:** `/hr/onboarding/settings` has three cards and one save (If-Match). Joiners already added keep their copy, as the API says.
+  - "Status and readiness": the status on joining (probation or active) and the seven thresholds (at risk, behind, attention, IT due, calendar weeks), with the API's ranges, including behind days ≥ at-risk days.
+  - "Checklist template": add, edit and remove items (title, detail, group, who ticks it, HR verifies it). 1 to 100 items.
+  - "Day-one agenda": add, edit and remove up to 12 entries (24-hour time, what, where or detail).
+- **Provisional default (routine engineering):** a new item's key is made from its title (lower case, words joined with "_", "item_" before a leading digit, at most 40 characters, "_2" and so on for a clash). Existing keys never change, so joiners' copies keep matching.
+- **Access:** reading and changing the settings both need onboarding.manage for all branches (the API's `settings` rule). The page is for those holders only, and the pipeline's header links to it for them. An org admin's lock shows as the note and the cards turn read-only.
+- **Migration 00230:** the onboarding area's screen path moves from `/hr/onboarding` to `/hr/onboarding/settings`, so Admin › Policy settings links to the editor. Db test 244 covers it.
+- **Tests:** db test 244 (red, then green); `z52d-onboarding-settings.test.tsx` (6: key making, rules, one save with all three cards, removal and refusal before sending, the lock, read-only); the onboarding-pages spec on desktop-light and mobile-light.

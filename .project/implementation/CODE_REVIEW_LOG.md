@@ -2259,3 +2259,11 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
 - **Safety:** the lock read only removes the ability to save; it never grants one. The hook ignores a malformed or failed reply (for example, the organisation test's catch-all fake), so no screen breaks when the policy list is unreadable.
 - **Hooks order:** each `useAreaLock` call sits before any early return.
 - **Checks run:** vitest exits, helpdesk, organization, notifications and policy-settings (312 passed after the fix); tsc 0; lint 0; Playwright exits-pages, helpdesk-pages, notifications-pages and organisation-pages 66 passed (desktop-light, mobile-light).
+
+### Z-52d self-review (Codex unavailable until 11 Jan 2027)
+
+- **Authorization:** the page renders the editor only with all-branch onboarding.manage, which is the API's rule for both GET and PUT. The API is still the authority.
+- **Data safety:** existing item keys are kept as they are; only new items get a key, made distinct against every key already in the draft. The server refuses duplicates anyway (422 /template, worded).
+- **Concurrency:** one If-Match save. A stale or conflicting reply reloads the settings, and the form remounts on the new version (keyed by version).
+- **Accessibility:** each item and agenda entry is a fieldset with a legend; each remove button names its item. The axe check passes in the component test.
+- **Checks run:** db test 244 red, then green; down-guard check passes; goose up to 230; Go template rebuilt at 230; vitest features/onboarding 49 passed; tsc 0; lint 0; Playwright onboarding-pages and policy-settings-page 11 passed (desktop-light, mobile-light).
