@@ -180,6 +180,57 @@ Cross-cutting checks apply to every screen. Do them on at least a phone width (o
 - [ ] **AT-195** Menus: each person sees only what their permissions allow (compare Arjun, Suresh, Lakshmi and Asha).
 - [ ] **AT-196** Dates show as "Monday, 26 January 2026" style, money as ₹ with Indian grouping (₹1,23,456.00), and times in India time.
 
+## 21. Built since 19 December (the zero-open-items work)
+
+These cases cover the owner decisions D-01 to D-39 and the units built on them (`.project/implementation/ZERO_OPEN_BACKLOG.md`). The values they use are still provisional defaults.
+
+**Sign-in, accounts and safeguards**
+
+- [ ] **AT-201** Ask for a password reset for Asha four times within an hour. *Expect:* the screen answers the same way every time, so it never says whether the account exists, but the demo terminal shows only the first three links (D-39).
+- [ ] **AT-202** As Asha, open Admin › Integrations › Google sign-in and add a company domain. *Expect:* `gmail.com` is refused, and the domain list starts empty (D-36b).
+- [ ] **AT-203** As Kavitha, use Users & roles › a user › Recover: change the sign-in email, or reset the authenticator. *Expect:* each needs a reason and is audited (D-03).
+- [ ] **AT-204** Disable a person's sign-in. *Expect:* a reason from a fixed list is required and appears in the audit log (D-06).
+- [ ] **AT-205** Create a custom role with a sensitive permission and grant it. *Expect:* the grant waits for a second administrator's approval (D-02b).
+- [ ] **AT-206** Accept an invitation (AT-004) as an ordinary employee. *Expect:* "Get ready for day one" opens with five steps; About you, Bank and IDs and Documents can each be filled in or left for later. A privileged invitee sets up two-step first (Z-51f).
+
+**Exports, alerts and the audit log**
+
+- [ ] **AT-207** On Reports, export a report as CSV, Excel and PDF. *Expect:* each is made by the server under your access, and appears in the audit log (D-08, D-24).
+- [ ] **AT-208** On the audit log, start an export of a date range. *Expect:* a background job makes the file, and its start and download are audited (D-08). The demo runs no worker, so it stays queued there; the Go tests cover the job.
+- [ ] **AT-209** As a platform administrator, open the platform console. *Expect:* security alerts are counted and listed; a deleted file the cleanup could not remove would show as an operations alert (Z-91a).
+
+**Policy settings dated ahead**
+
+- [ ] **AT-210** On Reimbursements › Settings (or Leave policy, Timesheets, Payroll, Statutory outputs, Attendance shifts), choose "Apply from" a later date and save. *Expect:* the screen says it is scheduled; Policy settings › Dated ahead lists it and can cancel it; on the day, the worker applies it as the next version, or blocks it with a reason (Z-52).
+
+**Companies, trials and seats (platform)**
+
+- [ ] **AT-211** As a platform administrator, set a company's trial end and seat limit with a reason. *Expect:* the company's admins see the trial banner; at the seat limit, adding an employee is refused on every path; past the trial and grace, the company is read-only (D-33).
+
+**Payroll and statutory (provisional)**
+
+- [ ] **AT-212** Open Payroll settings › Statutory rules. *Expect:* every rate, ceiling and threshold is editable, versioned and shows its source; an adviser can confirm and lock a value (D-10).
+- [ ] **AT-213** Import year-to-date pay and tax figures from CSV, with a dry run. *Expect:* errors are listed by row before anything is saved; the figures count in later runs and the Form 130 draft (D-37).
+- [ ] **AT-214** Raise and approve a loan, then run payroll. *Expect:* the reducing-balance instalment is recovered, and a leaver's balance goes to the settlement (D-17).
+- [ ] **AT-215** Approve a settlement. *Expect:* each line is explained, the legal due date is shown, the letters print on the letterhead, and the former employee can open their own documents read-only for 12 months (D-14).
+
+**People, attendance, leave and claims**
+
+- [ ] **AT-216** As Priya, open the team pages (people, attendance, leave). *Expect:* only her direct reports, with their attendance counts and open flags (D-01).
+- [ ] **AT-217** Turn a branch's geofence on, then check in from the dashboard. *Expect:* the Today card names the branch and says "In geofence" or "Outside the office" (D-22, Z-51g).
+- [ ] **AT-218** Submit a claim above a per-km limit. *Expect:* it is flagged; the excess needs the manager's and payroll's approval with a reason; payroll can send a claim back with a note (D-18).
+- [ ] **AT-219** Import opening leave balances from CSV. *Expect:* a dry run first; balances then show on My leave (D-37, D-20).
+
+**People overview (HR dashboard)**
+
+- [ ] **AT-220** As Asha, open People overview. *Expect:* headcount and 12-month attrition compared with last month; branch statistics with each branch's attrition; recent employee activity from the audit log, which only audit.view holders see (Z-51h to Z-51j).
+
+**Help desk, assets, policies and appraisals**
+
+- [ ] **AT-221** Attach a file to a help desk ticket, add an internal note as a handler, then resolve it and rate it as the requester. *Expect:* the requester never sees the note and can rate only once (Z-44).
+- [ ] **AT-222** Publish a policy to one branch's audience with a due date. *Expect:* only that audience is asked to acknowledge; reminders and overdue notices go out; a locked policy cannot be republished (D-29).
+- [ ] **AT-223** Start an appraisal cycle. *Expect:* people with under 90 days' service are left out, and joiners and leavers follow the seven rules (D-31).
+
 ## Known limitations to keep in mind
 
 Some things are deliberately not built or need an owner decision. They are listed in `.project/implementation/KNOWN_LIMITATIONS.md`. The ones you are most likely to notice:
