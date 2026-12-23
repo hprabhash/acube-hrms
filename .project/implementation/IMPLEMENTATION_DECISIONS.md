@@ -8573,3 +8573,32 @@ Ratings are not yet summarised in the queue's KPIs. That is listed in the handov
 **Audit.** helpdesk.note_added and helpdesk.ticket_rated.
 
 **Not possible with authorized access.** KL-109's on-call paging and inbound email replies need an outside paging service and an inbound mail route, which this work has no access to. Attachments are Z-44b.
+
+## IMP-358: Z-44b, help desk ticket attachments (KL-109; a provisional default)
+
+Migration 00223, db test 238, helpdesk z44b integration test, z44b-attachments.test.
+
+**What it does.** `POST /tickets/{id}/attachments` attaches a file of the new upload purpose `ticket_attachment`:
+- the file is PDF, PNG or JPG, up to 10 MB, as for employee documents;
+- it must be ready, and uploaded by the caller;
+- the caller is the requester or a handler of the ticket's queue whose grant covers the requester's branch;
+- the ticket is active;
+- a ticket takes up to five files.
+
+The ticket detail lists `attachments`, oldest first, each with who added it. It offers the action `attach` while another file fits.
+
+**Enforcement.** The database holds the same rules: a guard trigger, and restrictive policies. `app.bound_user_reads_file` lets only the requester and the ticket's handlers open the files; other queues, colleagues and other companies get 404. Attachments are append-only. The retention purge of tickets removes them with their files and queues the stored objects for deletion, as for leave documents (00168).
+
+**Who may upload.** Anyone signed in may start a `ticket_attachment` upload, since anyone may raise a ticket, including users with no employee record. The ticket is checked when the file is attached.
+
+**The provisional default.** The PRD names attachments without limits. I chose:
+- the employee document's types and size;
+- five files a ticket;
+- active tickets only;
+- no notification.
+
+The sheet's Details tab shows an "Attachments" section, with an "Attach file" button while allowed.
+
+**Audit.** helpdesk.attachment_added.
+
+**Contract.** FilePurpose's new value is listed in approved-breaking-changes.txt, as for leave_document.

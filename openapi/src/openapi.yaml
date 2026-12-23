@@ -793,6 +793,8 @@ paths:
     $ref: paths/helpdesk.yaml#/ticket-notes
   /tickets/{ticketId}/rating:
     $ref: paths/helpdesk.yaml#/ticket-rating
+  /tickets/{ticketId}/attachments:
+    $ref: paths/helpdesk.yaml#/ticket-attachments
   /helpdesk/queue:
     $ref: paths/helpdesk.yaml#/queue
   /helpdesk/settings:

@@ -53,7 +53,7 @@ func TestZ44aNotesAndRating(t *testing.T) {
 	}
 
 	// Notes: a handler's, never the requester's, and only for those who handle the ticket.
-	if d := do(it, http.MethodGet, "", nil, 200, "handler"); strings.Join(d.Actions, ",") != "assign,ask,reply,note,resolve" {
+	if d := do(it, http.MethodGet, "", nil, 200, "handler"); strings.Join(d.Actions, ",") != "assign,ask,reply,note,resolve,attach" { // Z-44b adds attach
 		t.Fatalf("a handler may add a note: %v", d.Actions)
 	}
 	if d := do(a, http.MethodGet, "", nil, 200, "requester"); slices.Contains(d.Actions, "note") || slices.Contains(d.Actions, "rate") {

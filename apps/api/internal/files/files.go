@@ -89,8 +89,11 @@ func (h *Handlers) log() *slog.Logger {
 // leave_document: an employee record of the caller's own (only the employee attaches to their leave, Z-30a2).
 // policy_document: policies.manage for all branches (HR publishes the company's policies, IMP-176).
 // letterhead_image: organization.settings.manage for all branches (the org admin's logo and signature, Z-27e).
+// ticket_attachment: anyone signed in, as anyone may raise a ticket; attaching checks the ticket (Z-44b).
 func mayUpload(ctx context.Context, tx db.Tx, b db.Binding, purpose string) error {
 	switch purpose {
+	case "ticket_attachment":
+		return nil
 	case "policy_document":
 		var ok bool
 		if err := tx.QueryRow(ctx, `SELECT app.bound_user_all_scope('policies.manage')`).Scan(&ok); err != nil || ok {

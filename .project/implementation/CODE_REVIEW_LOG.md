@@ -2073,3 +2073,22 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
   - vitest for help desk and YTD (50), tsc and lint;
   - the payroll-setup and help desk specs on desktop-light and mobile-light (8 and 8).
   - The full payroll package result is recorded with the commit.
+
+## Z-44b: help desk ticket attachments (self-review; Codex unavailable until 11 Jan 2027)
+
+- **Pattern.** This follows leave documents (00168, Z-30a2): a files table with a definer guard, append-only triggers, a purge trigger that removes the file and queues its object, and a new branch in `app.bound_user_reads_file`. The new function body is 00168's, with the branch added, built by script from that migration. Db tests 187 (leave documents) and 238 both check that the function still knows `leave_document`, and 187 passes.
+- **Access.** Reads are proven in the Go test: the requester and the handler open both files; another queue, a colleague and another company get 404.
+- **Uploads.** `mayUpload` lets anyone signed in upload `ticket_attachment`, a deliberate widening: users without an employee record raise tickets. Abuse is bounded by the upload rate limit and the five-file cap. An attached file must be the caller's own, ready and unattached.
+- **Mutations, all caught:** offering `attach` on a full ticket; letting a sixth file through. The second was also refused by the database guard, and came back as 422.
+- **Existing tests updated, each with a comment:**
+  - the action lists now end with `attach`;
+  - files_integration_test used `ticket_attachment` as its example of an unknown purpose, and now uses `payslip`;
+  - the policy test's count went from 6 to 7.
+- **Contract.** The new example file ID is registered in docs/api/EXAMPLES.md. The FilePurpose value is approved in approved-breaking-changes.txt.
+- **Checks run.** All pass:
+  - Go helpdesk and files (full), archtest and contract;
+  - db tests 10, 16, 78, 113, 187, 237 and 238 (238 red before 00223);
+  - the data dictionary regenerated, with the table grouped and classified, and its own test;
+  - the contract (one intended warning, the bank pattern) and the static checks, and sqlc;
+  - vitest for help desk, files and leave documents (83); tsc and lint;
+  - the help desk spec on desktop-light and mobile-light (8).

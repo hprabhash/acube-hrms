@@ -52,3 +52,9 @@ GET /employees/{employeeId}/documents added the new `leave_document` enum value 
 POST /employees/{employeeId}/documents added the new `leave_document` enum value to the `file/purpose` response property for the response status `201`
 POST /files/uploads added the new `leave_document` enum value to the `file/purpose` response property for the response status `201`
 POST /files/{fileId}/complete added the new `leave_document` enum value to the `purpose` response property for the response status `200`
+
+# Z-44b (IMP-358; KL-109): FilePurpose gains `ticket_attachment` (a help desk ticket's attachment, through the shared upload flow). Approved as an owner-level default under the owner's directive of 2026-12-13, as for leave_document and the purposes before it; no external clients exist.
+GET /employees/{employeeId}/documents added the new `ticket_attachment` enum value to the `data/items/file/purpose` response property for the response status `200`
+POST /employees/{employeeId}/documents added the new `ticket_attachment` enum value to the `file/purpose` response property for the response status `201`
+POST /files/uploads added the new `ticket_attachment` enum value to the `file/purpose` response property for the response status `201`
+POST /files/{fileId}/complete added the new `ticket_attachment` enum value to the `purpose` response property for the response status `200`

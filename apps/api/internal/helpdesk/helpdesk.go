@@ -45,6 +45,7 @@ func (x problem) VisitCloseTicketResponse(w http.ResponseWriter) error          
 func (x problem) VisitReopenTicketResponse(w http.ResponseWriter) error           { return x.Write(w) }
 func (x problem) VisitAddTicketNoteResponse(w http.ResponseWriter) error          { return x.Write(w) }
 func (x problem) VisitRateTicketResponse(w http.ResponseWriter) error             { return x.Write(w) }
+func (x problem) VisitAttachTicketFileResponse(w http.ResponseWriter) error       { return x.Write(w) }
 func (x problem) VisitGetTicketQueueResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitGetHelpdeskSettingsResponse(w http.ResponseWriter) error    { return x.Write(w) }
 func (x problem) VisitUpdateHelpdeskSettingsResponse(w http.ResponseWriter) error { return x.Write(w) }
@@ -378,7 +379,13 @@ func loadDetail(ctx context.Context, tx db.Tx, p policy, me openapi_types.UUID, 
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
+	// Z-44b (IMP-358): the attachments, with who added each.
+	attached, addedBy, err := attachments(ctx, tx, id)
+	if err != nil {
+		return out, err
+	}
 	ids := ticketPeople([]tk{t})
+	ids = append(ids, addedBy...)
 	for _, m := range msgs {
 		ids = append(ids, m.author)
 	}
@@ -416,7 +423,14 @@ func loadDetail(ctx context.Context, tx db.Tx, p policy, me openapi_types.UUID, 
 		from, to := api.TicketStatus("resolved"), api.TicketStatus("closed")
 		out.Activity = append(out.Activity, api.TicketActivity{Kind: "auto_closed", FromStatus: &from, ToStatus: &to, At: *at})
 	}
+	out.Attachments = &[]api.TicketAttachment{}
+	for i, f := range attached {
+		*out.Attachments = append(*out.Attachments, api.TicketAttachment{File: f, AddedBy: ps.of(addedBy[i])})
+	}
 	out.Actions = p.actions(t, me)
+	if active(t.state) && len(attached) < maxAttachments {
+		out.Actions = append(out.Actions, "attach") // Z-44b
+	}
 	// Z-44a (IMP-357): the rating, and "rate" first while the requester may still rate.
 	r, canRate, err := rating(ctx, tx, t, me)
 	if err != nil {

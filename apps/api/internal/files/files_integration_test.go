@@ -131,7 +131,7 @@ func TestUploadsAreValidatedAgainstThePurpose(t *testing.T) {
 		"/sizeBytes":      {"sizeBytes": 10*1024*1024 + 1},
 		"/originalName":   {"originalName": "degree.png"},
 		"/checksumSha256": {"checksumSha256": nil},
-		"/purpose":        {"purpose": "ticket_attachment"}, // not a purpose yet (tax_proof is, IMP-137; claim_bill, IMP-166)
+		"/purpose":        {"purpose": "payslip"}, // not an upload purpose (ticket_attachment became one in Z-44b)
 	} {
 		if got := start(over); !strings.Contains(got, `"`+pointer+`"`) {
 			t.Errorf("%s: %s", pointer, got)

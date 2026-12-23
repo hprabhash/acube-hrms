@@ -2404,6 +2404,10 @@ func (Unserved) AssignTicket(context.Context, AssignTicketRequestObject) (Assign
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) AttachTicketFile(context.Context, AttachTicketFileRequestObject) (AttachTicketFileResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) CloseTicket(context.Context, CloseTicketRequestObject) (CloseTicketResponseObject, error) {
 	return nil, ErrNotImplemented
 }

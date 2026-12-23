@@ -763,7 +763,8 @@ SELECT pg_temp.assert_eq(
   -- 00216 (Z-51b): +2, app_set_branch_head and branch_card_summary (acube_app), definers; 727 to 729.
   -- 00217 (Z-43a): +2, app_import_employee and employee_codes_taken (acube_app), definers; 729 to 731.
   -- 00222 (Z-44a): +1, rate_ticket (acube_app), definer; 731 to 732.
-  '732 083cc67b118e35862969c84fcd1b49d3', 'app function catalogue fingerprint');
+  -- 00223 (Z-44b): +2, helpdesk_ticket_file_guard and helpdesk_ticket_file_purged (trigger definers, no grant); 732 to 734.
+  '734 7bd130c6e2023445a343baf6c69baa40', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

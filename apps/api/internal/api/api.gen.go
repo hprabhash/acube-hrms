@@ -2177,6 +2177,7 @@ const (
 	FilePurposeLetterheadImage  FilePurpose = "letterhead_image"
 	FilePurposePolicyDocument   FilePurpose = "policy_document"
 	FilePurposeTaxProof         FilePurpose = "tax_proof"
+	FilePurposeTicketAttachment FilePurpose = "ticket_attachment"
 )
 
 // Valid indicates whether the value is a known member of the FilePurpose enum.
@@ -2193,6 +2194,8 @@ func (e FilePurpose) Valid() bool {
 	case FilePurposePolicyDocument:
 		return true
 	case FilePurposeTaxProof:
+		return true
+	case FilePurposeTicketAttachment:
 		return true
 	default:
 		return false
@@ -5494,6 +5497,7 @@ func (e TenantStatus) Valid() bool {
 const (
 	TicketActionAsk     TicketAction = "ask"
 	TicketActionAssign  TicketAction = "assign"
+	TicketActionAttach  TicketAction = "attach"
 	TicketActionClose   TicketAction = "close"
 	TicketActionNote    TicketAction = "note"
 	TicketActionRate    TicketAction = "rate"
@@ -5508,6 +5512,8 @@ func (e TicketAction) Valid() bool {
 	case TicketActionAsk:
 		return true
 	case TicketActionAssign:
+		return true
+	case TicketActionAttach:
 		return true
 	case TicketActionClose:
 		return true
@@ -10178,7 +10184,7 @@ type FileInfo struct {
 	Id           openapi_types.UUID `json:"id"`
 	OriginalName string             `json:"originalName"`
 
-	// Purpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each). A later unit adds `ticket_attachment`.
+	// Purpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each).
 	Purpose FilePurpose `json:"purpose"`
 
 	// RejectionReason Why a `rejected` file was refused when its upload was completed.
@@ -10193,7 +10199,7 @@ type FileInfoRejectionReason string
 // FileInfoStatus defines model for FileInfo.Status.
 type FileInfoStatus string
 
-// FilePurpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each). A later unit adds `ticket_attachment`.
+// FilePurpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each).
 type FilePurpose string
 
 // Form130DraftRequest defines model for Form130DraftRequest.
@@ -17790,7 +17796,7 @@ type Ticket struct {
 	Version Version `json:"version"`
 }
 
-// TicketAction What the caller may do now. Z-44a (IMP-357) adds note (a handler's internal note) and rate (the requester's rating, once resolved or closed and not yet rated).
+// TicketAction What the caller may do now. Z-44a (IMP-357) adds note (a handler's internal note) and rate (the requester's rating, once resolved or closed and not yet rated); Z-44b (IMP-358) adds attach (a file, while the ticket is active and has fewer than five).
 type TicketAction string
 
 // TicketActivity defines model for TicketActivity.
@@ -17808,16 +17814,31 @@ type TicketActivity struct {
 // TicketActivityKind auto_closed is the end of the reopen window of a resolved ticket.
 type TicketActivityKind string
 
+// TicketAttachInput defines model for TicketAttachInput.
+type TicketAttachInput struct {
+	// FileId A ready ticket_attachment file the caller uploaded (Z-44b).
+	FileId openapi_types.UUID `json:"fileId"`
+}
+
+// TicketAttachment defines model for TicketAttachment.
+type TicketAttachment struct {
+	AddedBy TicketPerson `json:"addedBy"`
+	File    FileInfo     `json:"file"`
+}
+
 // TicketCategory The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers.
 type TicketCategory string
 
 // TicketDetail defines model for TicketDetail.
 type TicketDetail struct {
-	Actions    []TicketAction         `json:"actions"`
-	Activity   []TicketActivity       `json:"activity"`
-	Messages   []TicketMessage        `json:"messages"`
-	Ticket     Ticket                 `json:"ticket"`
-	ViewerRole TicketDetailViewerRole `json:"viewerRole"`
+	Actions  []TicketAction   `json:"actions"`
+	Activity []TicketActivity `json:"activity"`
+
+	// Attachments Z-44b (IMP-358) the ticket's attachments, oldest first; each opens through the file's download link.
+	Attachments *[]TicketAttachment    `json:"attachments,omitempty"`
+	Messages    []TicketMessage        `json:"messages"`
+	Ticket      Ticket                 `json:"ticket"`
+	ViewerRole  TicketDetailViewerRole `json:"viewerRole"`
 }
 
 // TicketDetailViewerRole defines model for TicketDetail.ViewerRole.
@@ -18327,7 +18348,7 @@ type UploadCreate struct {
 	ContentType    string `json:"contentType"`
 	OriginalName   string `json:"originalName"`
 
-	// Purpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each). A later unit adds `ticket_attachment`.
+	// Purpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each).
 	Purpose   FilePurpose `json:"purpose"`
 	SizeBytes int         `json:"sizeBytes"`
 }
@@ -21176,6 +21197,9 @@ type RateAppraisalJSONRequestBody = AppraisalRatingInput
 // AskTicketQuestionJSONRequestBody defines body for AskTicketQuestion for application/json ContentType.
 type AskTicketQuestionJSONRequestBody = TicketQuestionInput
 
+// AttachTicketFileJSONRequestBody defines body for AttachTicketFile for application/json ContentType.
+type AttachTicketFileJSONRequestBody = TicketAttachInput
+
 // AddTicketMessageJSONRequestBody defines body for AddTicketMessage for application/json ContentType.
 type AddTicketMessageJSONRequestBody = TicketMessageInput
 
@@ -23437,6 +23461,9 @@ type ServerInterface interface {
 	// AssignTicket Take a ticket
 	// (POST /tickets/{ticketId}/assign)
 	AssignTicket(w http.ResponseWriter, r *http.Request, ticketId openapi_types.UUID)
+	// AttachTicketFile Attach a file
+	// (POST /tickets/{ticketId}/attachments)
+	AttachTicketFile(w http.ResponseWriter, r *http.Request, ticketId openapi_types.UUID)
 	// CloseTicket Close my ticket
 	// (POST /tickets/{ticketId}/close)
 	CloseTicket(w http.ResponseWriter, r *http.Request, ticketId openapi_types.UUID)
@@ -27108,6 +27135,12 @@ func (_ Unimplemented) AskTicketQuestion(w http.ResponseWriter, r *http.Request,
 // AssignTicket Take a ticket
 // (POST /tickets/{ticketId}/assign)
 func (_ Unimplemented) AssignTicket(w http.ResponseWriter, r *http.Request, ticketId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AttachTicketFile Attach a file
+// (POST /tickets/{ticketId}/attachments)
+func (_ Unimplemented) AttachTicketFile(w http.ResponseWriter, r *http.Request, ticketId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -46954,6 +46987,32 @@ func (siw *ServerInterfaceWrapper) AssignTicket(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// AttachTicketFile operation middleware
+func (siw *ServerInterfaceWrapper) AttachTicketFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ticketId" -------------
+	var ticketId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ticketId", chi.URLParam(r, "ticketId"), &ticketId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ticketId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AttachTicketFile(w, r, ticketId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CloseTicket operation middleware
 func (siw *ServerInterfaceWrapper) CloseTicket(w http.ResponseWriter, r *http.Request) {
 
@@ -49181,6 +49240,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/tickets/{ticketId}/rating", wrapper.RateTicket)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/tickets/{ticketId}/attachments", wrapper.AttachTicketFile)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/helpdesk/queue", wrapper.GetTicketQueue)
@@ -175358,6 +175420,259 @@ func (response AssignTicketdefaultApplicationProblemPlusJSONResponse) VisitAssig
 	return err
 }
 
+type AttachTicketFileRequestObject struct {
+	TicketId openapi_types.UUID `json:"ticketId"`
+	Body     *AttachTicketFileJSONRequestBody
+}
+
+type AttachTicketFileResponseObject interface {
+	VisitAttachTicketFileResponse(w http.ResponseWriter) error
+}
+
+type AttachTicketFile200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type AttachTicketFile200JSONResponse struct {
+	Body    TicketDetail
+	Headers AttachTicketFile200ResponseHeaders
+}
+
+func (response AttachTicketFile200JSONResponse) VisitAttachTicketFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachTicketFile401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AttachTicketFile401ApplicationProblemPlusJSONResponse) VisitAttachTicketFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachTicketFile403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AttachTicketFile403ApplicationProblemPlusJSONResponse) VisitAttachTicketFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachTicketFile404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AttachTicketFile404ApplicationProblemPlusJSONResponse) VisitAttachTicketFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachTicketFile409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response AttachTicketFile409ApplicationProblemPlusJSONResponse) VisitAttachTicketFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachTicketFile422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response AttachTicketFile422ApplicationProblemPlusJSONResponse) VisitAttachTicketFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachTicketFile429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response AttachTicketFile429ApplicationProblemPlusJSONResponse) VisitAttachTicketFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachTicketFiledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response AttachTicketFiledefaultApplicationProblemPlusJSONResponse) VisitAttachTicketFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CloseTicketRequestObject struct {
 	TicketId openapi_types.UUID `json:"ticketId"`
 }
@@ -182642,6 +182957,9 @@ type StrictServerInterface interface {
 	// AssignTicket Take a ticket
 	// (POST /tickets/{ticketId}/assign)
 	AssignTicket(ctx context.Context, request AssignTicketRequestObject) (AssignTicketResponseObject, error)
+	// AttachTicketFile Attach a file
+	// (POST /tickets/{ticketId}/attachments)
+	AttachTicketFile(ctx context.Context, request AttachTicketFileRequestObject) (AttachTicketFileResponseObject, error)
 	// CloseTicket Close my ticket
 	// (POST /tickets/{ticketId}/close)
 	CloseTicket(ctx context.Context, request CloseTicketRequestObject) (CloseTicketResponseObject, error)
@@ -199920,6 +200238,39 @@ func (sh *strictHandler) AssignTicket(w http.ResponseWriter, r *http.Request, ti
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AssignTicketResponseObject); ok {
 		if err := validResponse.VisitAssignTicketResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AttachTicketFile operation middleware
+func (sh *strictHandler) AttachTicketFile(w http.ResponseWriter, r *http.Request, ticketId openapi_types.UUID) {
+	var request AttachTicketFileRequestObject
+
+	request.TicketId = ticketId
+
+	var body AttachTicketFileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AttachTicketFile(ctx, request.(AttachTicketFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AttachTicketFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AttachTicketFileResponseObject); ok {
+		if err := validResponse.VisitAttachTicketFileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

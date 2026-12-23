@@ -35,6 +35,7 @@ import {
   type TicketDetail,
   type TicketMessage,
 } from "./helpdesk-client";
+import { TicketAttachments } from "./ticket-attachments";
 import {
   activityWords,
   CATEGORY_WORDS,
@@ -143,6 +144,7 @@ export function TicketSheet({
   onMove,
   onClose,
   onChanged,
+  putFetch,
 }: {
   api: ApiClient;
   id: string;
@@ -152,6 +154,8 @@ export function TicketSheet({
   onClose: () => void;
   /** The ticket changed: reload the list. */
   onChanged: () => void;
+  /** For tests: the PUT of an attachment to its signed URL. */
+  putFetch?: typeof fetch;
 }) {
   const [state, reload] = useLoad(() => getTicket(api, id), [api, id]);
   // A change's answer shows at once; the reload follows.
@@ -306,6 +310,7 @@ export function TicketSheet({
             {t.rating && <Kv k={viewer === "requester" ? "Your rating" : "Rating"} v={`${t.rating.score} of 5${t.rating.comment ? ` · ${t.rating.comment}` : ""}`} />}
           </dl>
         </section>
+        <TicketAttachments api={api} detail={d} putFetch={putFetch} onAttached={(next) => done("attach", next, { title: "File attached" })} />
       </>
     );
   } else if (tab === "conversation") {

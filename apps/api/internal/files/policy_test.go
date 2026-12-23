@@ -24,7 +24,7 @@ func TestTheEmployeeDocumentPolicyIsA20(t *testing.T) {
 	}
 	// employee_document, tax_proof, claim_bill, policy_document (IMP-176), letterhead_image (Z-27e,
 	// which raised the count from 4) and leave_document (Z-30a2, from 5).
-	if len(Policies) != 6 {
+	if len(Policies) != 7 { // Z-44b adds ticket_attachment
 		t.Fatalf("%d purposes; later purposes come with their units", len(Policies))
 	}
 }
@@ -156,6 +156,19 @@ func TestTheLeaveDocumentPolicy(t *testing.T) {
 	}
 	e := Policies["employee_document"]
 	if p.MaxBytes != e.MaxBytes || len(p.Types) != len(e.Types) || p.PerRecord != 3 || p.Hint != e.Hint {
+		t.Fatalf("policy: %+v", p)
+	}
+}
+
+// Z-44b (KL-109): a help desk ticket's attachment takes the employee document's types and size, up
+// to five a ticket.
+func TestTheTicketAttachmentPolicy(t *testing.T) {
+	p, ok := Policies["ticket_attachment"]
+	if !ok {
+		t.Fatal("no ticket_attachment purpose")
+	}
+	e := Policies["employee_document"]
+	if p.MaxBytes != e.MaxBytes || len(p.Types) != len(e.Types) || p.PerRecord != 5 || p.Hint != e.Hint {
 		t.Fatalf("policy: %+v", p)
 	}
 }

@@ -620,3 +620,46 @@ ticket-rating:
       "404": *r404
       "409": *r409
       "422": *r422
+
+ticket-attachments:
+  parameters:
+    - *ticketId
+  post:
+    operationId: attachTicketFile
+    tags: [Help desk]
+    summary: Attach a file
+    description: >-
+      Z-44b (KL-109; IMP-358): the requester or a handler of the ticket's queue attaches a ready
+      ticket_attachment file they uploaded (422 /fileId otherwise), up to five a ticket (409
+      attachment_limit), while the ticket is active (409 not_active). The requester and the ticket's
+      handlers read it; nobody is notified.
+    security: *unsafe
+    x-acube-authorization: *party
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: helpdesk.attachment_added
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/helpdesk.yaml#/TicketAttachInput"
+          example: { fileId: 00000000-0000-7000-8000-00000000c401 }
+    responses:
+      <<: *guarded
+      "200":
+        description: The ticket with the file attached.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/helpdesk.yaml#/TicketDetail"
+            example:
+              <<: *detail
+              attachments:
+                - file: { id: 00000000-0000-7000-8000-00000000c401, purpose: ticket_attachment, originalName: vpn-error.png, contentType: image/png, sizeBytes: 48213, status: ready, createdAt: "2026-12-15T04:10:00Z" }
+                  addedBy: *person
+              actions: [attach, reply, close]
+      "404": *r404
+      "409": *r409
+      "422": *r422

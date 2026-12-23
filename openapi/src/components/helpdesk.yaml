@@ -29,9 +29,12 @@ TicketSlaState:
     on the requester is not paused.
 TicketAction:
   type: string
-  enum: [assign, ask, reply, resolve, close, reopen, note, rate]
-  x-enum-varnames: [TicketActionAssign, TicketActionAsk, TicketActionReply, TicketActionResolve, TicketActionClose, TicketActionReopen, TicketActionNote, TicketActionRate]
-  description: What the caller may do now. Z-44a (IMP-357) adds note (a handler's internal note) and rate (the requester's rating, once resolved or closed and not yet rated).
+  enum: [assign, ask, reply, resolve, close, reopen, note, rate, attach]
+  x-enum-varnames: [TicketActionAssign, TicketActionAsk, TicketActionReply, TicketActionResolve, TicketActionClose, TicketActionReopen, TicketActionNote, TicketActionRate, TicketActionAttach]
+  description: >-
+    What the caller may do now. Z-44a (IMP-357) adds note (a handler's internal note) and rate (the requester's
+    rating, once resolved or closed and not yet rated); Z-44b (IMP-358) adds attach (a file, while the ticket is
+    active and has fewer than five).
 TicketPerson:
   type: object
   required: [userId, name, employeeCode]
@@ -160,6 +163,11 @@ TicketDetail:
     actions:
       type: array
       items: { $ref: "#/TicketAction" }
+    attachments:
+      type: array
+      maxItems: 5
+      description: Z-44b (IMP-358) the ticket's attachments, oldest first; each opens through the file's download link.
+      items: { $ref: "#/TicketAttachment" }
     viewerRole:
       type: string
       enum: [requester, handler]
@@ -258,3 +266,18 @@ HelpdeskSettings:
     isDefault: { type: boolean, description: True while the company has saved none (the provisional defaults). }
     source: { type: string }
     version: { $ref: "./common.yaml#/schemas/Version" }
+TicketAttachment:
+  type: object
+  required: [file, addedBy]
+  properties:
+    file: { $ref: "./files.yaml#/FileInfo" }
+    addedBy: { $ref: "#/TicketPerson" }
+TicketAttachInput:
+  type: object
+  additionalProperties: false
+  required: [fileId]
+  properties:
+    fileId:
+      type: string
+      format: uuid
+      description: A ready ticket_attachment file the caller uploaded (Z-44b).

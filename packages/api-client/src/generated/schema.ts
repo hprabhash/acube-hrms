@@ -10539,6 +10539,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/tickets/{ticketId}/attachments": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Attach a file
+         * @description Z-44b (KL-109; IMP-358): the requester or a handler of the ticket's queue attaches a ready ticket_attachment file they uploaded (422 /fileId otherwise), up to five a ticket (409 attachment_limit), while the ticket is active (409 not_active). The requester and the ticket's handlers read it; nobody is notified.
+         */
+        readonly post: operations["attachTicketFile"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/tickets/{ticketId}/close": {
         readonly parameters: {
             readonly query?: never;
@@ -14307,10 +14329,10 @@ export type components = {
             readonly status: "pending" | "ready" | "rejected" | "deleted";
         };
         /**
-         * @description What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each). A later unit adds `ticket_attachment`.
+         * @description What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each).
          * @enum {string}
          */
-        readonly FilePurpose: "employee_document" | "tax_proof" | "claim_bill" | "policy_document" | "letterhead_image" | "leave_document";
+        readonly FilePurpose: "employee_document" | "tax_proof" | "claim_bill" | "policy_document" | "letterhead_image" | "leave_document" | "ticket_attachment";
         readonly Form130DraftRequest: {
             /** Format: uuid */
             readonly employeeId: string;
@@ -19999,10 +20021,10 @@ export type components = {
             readonly version: components["schemas"]["Version"];
         };
         /**
-         * @description What the caller may do now. Z-44a (IMP-357) adds note (a handler's internal note) and rate (the requester's rating, once resolved or closed and not yet rated).
+         * @description What the caller may do now. Z-44a (IMP-357) adds note (a handler's internal note) and rate (the requester's rating, once resolved or closed and not yet rated); Z-44b (IMP-358) adds attach (a file, while the ticket is active and has fewer than five).
          * @enum {string}
          */
-        readonly TicketAction: "assign" | "ask" | "reply" | "resolve" | "close" | "reopen" | "note" | "rate";
+        readonly TicketAction: "assign" | "ask" | "reply" | "resolve" | "close" | "reopen" | "note" | "rate" | "attach";
         readonly TicketActivity: {
             readonly actor: components["schemas"]["TicketPerson"] | null;
             readonly assignee: components["schemas"]["TicketPerson"] | null;
@@ -20016,6 +20038,17 @@ export type components = {
             readonly kind: "raised" | "assigned" | "taken_over" | "status" | "auto_closed";
             readonly toStatus: components["schemas"]["TicketStatus"] | null;
         };
+        readonly TicketAttachInput: {
+            /**
+             * Format: uuid
+             * @description A ready ticket_attachment file the caller uploaded (Z-44b).
+             */
+            readonly fileId: string;
+        };
+        readonly TicketAttachment: {
+            readonly addedBy: components["schemas"]["TicketPerson"];
+            readonly file: components["schemas"]["FileInfo"];
+        };
         /**
          * @description The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers.
          * @enum {string}
@@ -20024,6 +20057,8 @@ export type components = {
         readonly TicketDetail: {
             readonly actions: readonly components["schemas"]["TicketAction"][];
             readonly activity: readonly components["schemas"]["TicketActivity"][];
+            /** @description Z-44b (IMP-358) the ticket's attachments, oldest first; each opens through the file's download link. */
+            readonly attachments?: readonly components["schemas"]["TicketAttachment"][];
             readonly messages: readonly components["schemas"]["TicketMessage"][];
             readonly ticket: components["schemas"]["Ticket"];
             /** @enum {string} */
@@ -60579,6 +60614,167 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly attachTicketFile: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "fileId": "00000000-0000-7000-8000-00000000c401"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TicketAttachInput"];
+            };
+        };
+        readonly responses: {
+            /** @description The ticket with the file attached. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ticket": {
+                     *         "id": "00000000-0000-7000-8000-00000000c101",
+                     *         "number": "HD-2026-0001",
+                     *         "category": "it",
+                     *         "priority": "high",
+                     *         "subject": "VPN disconnects every 20 minutes",
+                     *         "details": "Since Monday the VPN drops every 20 minutes when I work from home.",
+                     *         "status": "in_progress",
+                     *         "requester": {
+                     *           "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *           "name": "Asha A",
+                     *           "employeeCode": "ATS-000001"
+                     *         },
+                     *         "branch": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a2",
+                     *           "name": "Head office"
+                     *         },
+                     *         "assignee": {
+                     *           "userId": "00000000-0000-7000-8000-00000000c301",
+                     *           "name": "Suresh Babu",
+                     *           "employeeCode": null
+                     *         },
+                     *         "createdAt": "2026-12-15T04:00:00Z",
+                     *         "updatedAt": "2026-12-15T05:00:00Z",
+                     *         "firstResponseAt": null,
+                     *         "resolvedAt": null,
+                     *         "closedAt": null,
+                     *         "reopenUntil": null,
+                     *         "reopenedCount": 0,
+                     *         "sla": {
+                     *           "targetHours": 8,
+                     *           "dueAt": "2026-12-15T12:00:00Z",
+                     *           "percent": 25,
+                     *           "state": "on_track"
+                     *         },
+                     *         "version": "\"2\""
+                     *       },
+                     *       "messages": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000c201",
+                     *           "kind": "question",
+                     *           "body": "Which VPN client version do you have?",
+                     *           "author": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromRequester": false,
+                     *           "createdAt": "2026-12-15T05:00:00Z"
+                     *         }
+                     *       ],
+                     *       "activity": [
+                     *         {
+                     *           "kind": "raised",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "name": "Asha A",
+                     *             "employeeCode": "ATS-000001"
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": "open",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:00:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "assigned",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": null,
+                     *           "assignee": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "status",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": "open",
+                     *           "toStatus": "in_progress",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         }
+                     *       ],
+                     *       "actions": [
+                     *         "attach",
+                     *         "reply",
+                     *         "close"
+                     *       ],
+                     *       "viewerRole": "requester",
+                     *       "attachments": [
+                     *         {
+                     *           "file": {
+                     *             "id": "00000000-0000-7000-8000-00000000c401",
+                     *             "purpose": "ticket_attachment",
+                     *             "originalName": "vpn-error.png",
+                     *             "contentType": "image/png",
+                     *             "sizeBytes": 48213,
+                     *             "status": "ready",
+                     *             "createdAt": "2026-12-15T04:10:00Z"
+                     *           },
+                     *           "addedBy": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "name": "Asha A",
+                     *             "employeeCode": "ATS-000001"
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TicketDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

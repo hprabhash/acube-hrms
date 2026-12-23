@@ -79,6 +79,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-00000000c101` | Asha A's help desk ticket HD-2026-0001 (IMP-117) | IT, high, "VPN disconnects every 20 minutes", in progress |
 | `00000000-0000-7000-8000-00000000c201` | A handler's question on that ticket | "Which VPN client version do you have?" |
 | `00000000-0000-7000-8000-00000000c301` | Tenant A's IT handler Suresh Babu (IMP-117) | a user with helpdesk.it.handle, no employee ID shown |
+| `00000000-0000-7000-8000-00000000c401` | A screenshot attached to that ticket (Z-44b) | ticket_attachment file vpn-error.png |
 | `00000000-0000-7000-8000-00000000f102` | Tenant A's leaver Kavya Iyer, ATS-000120 (IMP-124) | Engineer at Head office A, reports to Asha A, on notice |
 | `00000000-0000-7000-8000-00000000f301` | Kavya Iyer's resignation (IMP-124) | career growth, accepted by Asha A, confirmed with LWD 2027-01-29 |
 | `00000000-0000-7000-8000-00000000f302` | The approval request of that resignation | type exit.resignation, approved |

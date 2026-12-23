@@ -137,7 +137,7 @@ func TestHelpdesk(t *testing.T) {
 	vpn := raise(a, "t1", "it", "high", "VPN disconnects every 20 minutes")
 	if vpn.Ticket.Number != "HD-"+year+"-0001" || vpn.Ticket.Status != "open" || vpn.Ticket.Assignee != nil || vpn.Ticket.Requester.Name != "Asha A" ||
 		vpn.Ticket.Branch == nil || vpn.Ticket.Branch.ID != hq || vpn.Ticket.Sla.TargetHours != 8 || vpn.Ticket.Sla.State != "on_track" ||
-		vpn.ViewerRole != "requester" || strings.Join(vpn.Actions, ",") != "reply,close" || len(vpn.Activity) != 1 || vpn.Activity[0].Kind != "raised" || vpn.Messages == nil {
+		vpn.ViewerRole != "requester" || strings.Join(vpn.Actions, ",") != "reply,close,attach" /* Z-44b adds attach */ || len(vpn.Activity) != 1 || vpn.Activity[0].Kind != "raised" || vpn.Messages == nil {
 		t.Fatalf("raised: %+v", vpn)
 	}
 	address := raise(a, "t2", "hr", "low", "Update permanent address")
@@ -158,7 +158,7 @@ func TestHelpdesk(t *testing.T) {
 	}
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/tickets/"+address.Ticket.ID, it, nil), 404, "IT does not read an HR ticket")
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/tickets/"+payslip.Ticket.ID, hr, nil), 404, "HR does not read a payroll ticket")
-	if d := apitest.JSON[detail](t, e.Do(http.MethodGet, "/api/v1/tickets/"+vpn.Ticket.ID, it, nil), 200); d.ViewerRole != "handler" || strings.Join(d.Actions, ",") != "assign,ask,reply,note,resolve" { // Z-44a adds note
+	if d := apitest.JSON[detail](t, e.Do(http.MethodGet, "/api/v1/tickets/"+vpn.Ticket.ID, it, nil), 200); d.ViewerRole != "handler" || strings.Join(d.Actions, ",") != "assign,ask,reply,note,resolve,attach" { // Z-44a adds note, Z-44b attach
 		t.Fatalf("IT's view: %+v", d)
 	}
 
