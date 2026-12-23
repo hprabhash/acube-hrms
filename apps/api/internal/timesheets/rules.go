@@ -170,6 +170,7 @@ func (h *Handlers) ReopenTimesheetWeek(ctx context.Context, req api.ReopenTimesh
 			Params: map[string]string{"date": module.DateTitle(ws)}, Email: true}); err != nil {
 			return err
 		}
+		// Reopened by HR rather than a decider: app.reopen_timesheet_week tells the deciders (D-44).
 		return db.RecordAuditDetails(ctx, tx, b, "timesheet.week_reopened", "timesheet_week", req.WeekId.String(), httpx.RequestIDFrom(ctx),
 			map[string]string{"week": ws.Format(time.DateOnly)})
 	})

@@ -186,10 +186,12 @@ func readWeek(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Timeshe
 	if w.Entries, err = readEntries(ctx, tx, id, w.Rules.DonePercentEnabled); err != nil {
 		return w, err
 	}
-	// The week's approver or whoever decided it, never the employee (app.reopen_timesheet_week).
+	// The week's approver or whoever decided it, or (D-44) an all-branch holder of
+	// timesheets.settings.manage; never the employee (app.reopen_timesheet_week).
 	if status == "approved" && w.Rules.ReopenEnabled && w.ApprovalRequestId != nil {
-		if err := tx.QueryRow(ctx, `SELECT NOT app.bound_user_is_employee($2) AND EXISTS (SELECT 1 FROM approval_steps s WHERE s.approval_request_id = $1
-			AND (s.approver_user_id = app.current_user_id() OR s.decided_by_user_id = app.current_user_id()))`, *w.ApprovalRequestId, emp).Scan(&w.CanReopen); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT NOT app.bound_user_is_employee($2) AND (app.bound_user_all_scope('timesheets.settings.manage')
+			OR EXISTS (SELECT 1 FROM approval_steps s WHERE s.approval_request_id = $1
+			AND (s.approver_user_id = app.current_user_id() OR s.decided_by_user_id = app.current_user_id())))`, *w.ApprovalRequestId, emp).Scan(&w.CanReopen); err != nil {
 			return w, err
 		}
 	}
