@@ -14,6 +14,7 @@ package mailer
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -281,13 +282,28 @@ func message(c *Claim, plain []byte) email.Message {
 	} else {
 		data["token"] = string(plain)
 	}
+	// Z-92a2 (D-40, ADR-014): a scheduled report's file travels in its notification row's encrypted
+	// payload (app.queue_report_file) and goes as the report_file email. An undecodable file leaves
+	// the template's attachment check to refuse it.
+	template := email.TemplateID(c.Kind)
+	var files []email.Attachment
+	if f, ok := data["file_base64"]; ok && c.Kind == "notification" {
+		template = "report_file"
+		if b, err := base64.StdEncoding.DecodeString(f); err == nil {
+			files = []email.Attachment{{Name: data["file_name"], ContentType: data["file_type"], Data: b}}
+		}
+		delete(data, "file_name")
+		delete(data, "file_type")
+		delete(data, "file_base64")
+	}
 	msg := email.Message{
 		IdempotencyKey: "outbox:" + c.ID,
 		To:             email.Address{Email: to},
-		Template:       email.TemplateID(c.Kind),
+		Template:       template,
 		Locale:         Locale,
 		Data:           data,
 		Correlation:    map[string]string{"outbox_id": c.ID},
+		Attachments:    files,
 	}
 	if s := c.Sender; s != nil {
 		msg.From = email.Address{Name: s.FromName, Email: s.FromAddress}

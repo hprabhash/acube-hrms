@@ -1,9 +1,15 @@
 package smtp_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
+	"mime"
+	"mime/multipart"
+	"net/mail"
 	"strings"
 	"testing"
 	"time"
@@ -308,5 +314,54 @@ func TestConfig(t *testing.T) {
 		} else if strings.Contains(err.Error(), pass) {
 			t.Fatalf("%s: the error holds the password", name)
 		}
+	}
+}
+
+// Z-92a2 (owner decision D-40, ADR-014): a scheduled report's file goes as a MIME attachment of
+// the report_file email, with the text part first; the file's bytes arrive unchanged.
+func TestAReportFileIsAttached(t *testing.T) {
+	s := sink(t, smtptest.Options{Mode: smtptest.StartTLS, Username: user, Password: pass})
+	snd := sender(t, config(s, smtp.StartTLS))
+	m := notification("outbox:0193a1b2-0000-7000-8000-00000000d002")
+	m.Template = "report_file"
+	m.Data = map[string]string{"subject": "Your scheduled report: Headcount", "intro": "Hi Asha, your scheduled report is ready.",
+		"title": "Headcount, on 24 Dec 2026", "link": "/reports/saved/0193a1b2-0000-7000-8000-00000000e001"}
+	file := []byte("Branch,People\r\nHead office,12\r\n")
+	m.Attachments = []email.Attachment{{Name: "Headcount 2026-12-24.csv", ContentType: "text/csv", Data: file}}
+	if _, err := snd.Send(context.Background(), m); err != nil {
+		t.Fatal(err)
+	}
+	raw := s.Messages()[0].Data
+	for _, want := range []string{
+		"Content-Type: multipart/mixed; boundary=",
+		"Content-Type: text/plain; charset=utf-8",
+		"Content-Disposition: attachment; filename=\"Headcount 2026-12-24.csv\"",
+		"Content-Type: text/csv",
+		"Content-Transfer-Encoding: base64",
+		"The report is attached: Headcount 2026-12-24.csv.",
+	} {
+		if !strings.Contains(raw, want) {
+			t.Fatalf("message lacks %q:\n%s", want, raw)
+		}
+	}
+	msg, err := mail.ReadMessage(strings.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, params, err := mime.ParseMediaType(msg.Header.Get("Content-Type"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := multipart.NewReader(msg.Body, params["boundary"])
+	if p, err := r.NextPart(); err != nil || !strings.HasPrefix(p.Header.Get("Content-Type"), "text/plain") {
+		t.Fatalf("first part %v %v", p, err)
+	}
+	p, err := r.NextPart()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := io.ReadAll(base64.NewDecoder(base64.StdEncoding, p))
+	if err != nil || !bytes.Equal(got, file) {
+		t.Fatalf("attachment %q %v", got, err)
 	}
 }

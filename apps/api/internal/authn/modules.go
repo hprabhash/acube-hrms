@@ -49,6 +49,12 @@ func Refuse(p httpx.Problem) error { return refusal{p: p} }
 // outside the bound company (Z-09c, D-08).
 func RefuseBinding(p httpx.Problem) error { return refusal{p: p, binding: true} }
 
+// IsRefusal reports whether err is any refusal Refuse or RefuseBinding made.
+func IsRefusal(err error) bool {
+	var x refusal
+	return errors.As(err, &x)
+}
+
 // IsBindingRefusal reports whether err is a refusal RefuseBinding made.
 func IsBindingRefusal(err error) bool {
 	var x refusal

@@ -109,7 +109,7 @@ func Render(m email.Message, origin string) (Rendered, error) {
 				"This address no longer signs in, and every session was signed out.\n\n" +
 				"If you did not expect this, contact your administrator at once." + footer,
 		}, nil
-	case "notification", "template_test", "email_test":
+	case "notification", "template_test", "email_test", "report_file":
 		subject := strings.TrimSpace(spaceRE.ReplaceAllString(m.Data["subject"], " "))
 		intro := strings.TrimSpace(m.Data["intro"])
 		title := strings.TrimSpace(spaceRE.ReplaceAllString(m.Data["title"], " "))
@@ -129,7 +129,14 @@ func Render(m email.Message, origin string) (Rendered, error) {
 			body += title + "\n\n"
 		}
 		body += "Sign in to see it: " + origin + link
-		if m.Template == "notification" {
+		if m.Template == "report_file" {
+			// Z-92a2 (D-40, ADR-014): the file holds what the recipient could export themselves.
+			if len(m.Attachments) != 1 {
+				return Rendered{}, bad{"attachment"}
+			}
+			body += "\n\nThe report is attached: " + m.Attachments[0].Name + ". It holds what you could export yourself when it was sent; keep it within the company."
+		}
+		if m.Template == "notification" || m.Template == "report_file" {
 			body += "\n\nYou can choose which emails you get under My profile in the portal."
 		}
 		return Rendered{Subject: subject, Body: body + footer}, nil

@@ -571,8 +571,9 @@ func (reportSchedulesArgs) InsertOpts() river.InsertOpts {
 
 type reportSchedulesWorker struct {
 	river.WorkerDefaults[reportSchedulesArgs]
-	pool *pgxpool.Pool
-	log  *slog.Logger
+	pool    *pgxpool.Pool
+	log     *slog.Logger
+	deliver *ReportDelivery
 }
 
 func (w *reportSchedulesWorker) Work(ctx context.Context, _ *river.Job[reportSchedulesArgs]) error {
@@ -581,6 +582,14 @@ func (w *reportSchedulesWorker) Work(ctx context.Context, _ *river.Job[reportSch
 		return err
 	}
 	w.log.Info("report schedules", "sent", sent, "notified", notified, "waiting_for_email", waiting)
+	// Z-92a2 (D-40, ADR-014): the files of the recipients who need no two-step verification.
+	files, links, err := ReportDeliveries(ctx, w.pool, w.deliver, w.log)
+	if err != nil {
+		return err
+	}
+	if files+links > 0 {
+		w.log.Info("report files", "files", files, "links_instead", links)
+	}
 	return nil
 }
 
@@ -600,6 +609,9 @@ type WorkerOptions struct {
 	// Storage, when set, runs the storage sweeper (IMP-185): the stored objects of deleted files
 	// are removed. Without it they wait in file_object_purges.
 	Storage storage.Storage
+	// Deliver, when set, builds scheduled report files under each recipient's access (Z-92a2,
+	// ADR-014). Without it every delivery goes as the link.
+	Deliver *ReportDelivery
 }
 
 // NewWorkerClient builds the River client for the worker command, over an acube_worker pool,
@@ -628,7 +640,7 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 	river.AddWorker(workers, &travelExpiryWorker{pool: pool, log: log})
 	river.AddWorker(workers, &policyReminderWorker{pool: pool, log: log})
 	river.AddWorker(workers, &appraisalDailyWorker{pool: pool, log: log})
-	river.AddWorker(workers, &reportSchedulesWorker{pool: pool, log: log})
+	river.AddWorker(workers, &reportSchedulesWorker{pool: pool, log: log, deliver: opts.Deliver})
 	river.AddWorker(workers, &retentionWorker{pool: pool, log: log})
 	if opts.Storage != nil {
 		river.AddWorker(workers, &sweepWorker{pool: pool, store: opts.Storage, log: log})

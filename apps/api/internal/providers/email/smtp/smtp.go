@@ -23,10 +23,13 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"mime"
+	"mime/multipart"
 	"mime/quotedprintable"
 	"net"
 	"net/mail"
@@ -257,8 +260,6 @@ func (s *Sender) compose(m email.Message, r Rendered, id string) ([]byte, error)
 		{"Date", s.cfg.Now().UTC().Format(time.RFC1123Z)},
 		{"Message-ID", id},
 		{"MIME-Version", "1.0"},
-		{"Content-Type", "text/plain; charset=utf-8"},
-		{"Content-Transfer-Encoding", "quoted-printable"},
 		// RFC 3834: an automatic message; auto-responders should not answer it.
 		{"Auto-Submitted", "auto-generated"},
 	}
@@ -271,12 +272,51 @@ func (s *Sender) compose(m email.Message, r Rendered, id string) ([]byte, error)
 			return nil, err
 		}
 	}
-	b.WriteString("\r\n")
-	qp := quotedprintable.NewWriter(&b)
-	if _, err := qp.Write([]byte(strings.ReplaceAll(r.Body, "\r\n", "\n"))); err != nil {
+	text := func(w io.Writer) error {
+		qp := quotedprintable.NewWriter(w)
+		if _, err := qp.Write([]byte(strings.ReplaceAll(r.Body, "\r\n", "\n"))); err != nil {
+			return err
+		}
+		return qp.Close()
+	}
+	if len(m.Attachments) == 0 {
+		b.WriteString("Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n")
+		if err := text(&b); err != nil {
+			return nil, err
+		}
+		return b.Bytes(), nil
+	}
+	// Z-92a2 (D-40, ADR-014): a scheduled report's file, after the text part (Validate allowed it).
+	mw := multipart.NewWriter(&b)
+	b.WriteString("Content-Type: multipart/mixed; boundary=" + mw.Boundary() + "\r\n\r\n")
+	tp, err := mw.CreatePart(textproto.MIMEHeader{"Content-Type": {"text/plain; charset=utf-8"}, "Content-Transfer-Encoding": {"quoted-printable"}})
+	if err != nil {
 		return nil, err
 	}
-	if err := qp.Close(); err != nil {
+	if err := text(tp); err != nil {
+		return nil, err
+	}
+	for _, a := range m.Attachments {
+		ap, err := mw.CreatePart(textproto.MIMEHeader{
+			"Content-Type":              {a.ContentType},
+			"Content-Disposition":       {mime.FormatMediaType("attachment", map[string]string{"filename": a.Name})},
+			"Content-Transfer-Encoding": {"base64"},
+		})
+		if err != nil {
+			return nil, err
+		}
+		enc := base64.StdEncoding.EncodeToString(a.Data)
+		for len(enc) > 76 {
+			if _, err := io.WriteString(ap, enc[:76]+"\r\n"); err != nil {
+				return nil, err
+			}
+			enc = enc[76:]
+		}
+		if _, err := io.WriteString(ap, enc+"\r\n"); err != nil {
+			return nil, err
+		}
+	}
+	if err := mw.Close(); err != nil {
 		return nil, err
 	}
 	return b.Bytes(), nil

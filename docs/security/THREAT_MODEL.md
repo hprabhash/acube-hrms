@@ -84,6 +84,7 @@
 - **R-DB10-1 to R-DB10-5** (TENANT_CONTEXT_DESIGN.md section 2). The first is full compromise of the API process.
 - **R-DEL-1, two accounts held by one person.** See TENANT_CONTEXT_DESIGN.md 11.7, the authoritative statement.
 - **R-DEL-2 to R-DEL-4** (recovery clearance): social engineering of the email step, users who stay restricted, and delays to clearance. See SECURITY_FINDINGS.md, residual risks.
+- **R-RPT-1, a compromised worker with its optional `acube_app` connection** (Z-92a2, ADR-014). It could mint a delivery session for a recipient who needs no two-step verification and read what that recipient may read. It can do this for no one who needs two-step verification and for no other company. Leaving `ACUBE_DB_APP_URL` unset on the worker removes the risk; every scheduled report then goes as a link.
 - **A malicious organization admin acting within their own rights.** Delegation limits escalation, but it does not stop an admin from assigning roles they are entitled to assign. The audit log is the control.
 
 ## 7. Threats: identity flows (boundary 1), against ASVS 5.0 V6 to V10
@@ -132,6 +133,7 @@ Likelihood (L) and impact (I) are assessments for the owner's review.
 | T-O8  | Information disclosure, Tampering      | A background job runs for the wrong company                                               | Low    | High     | Job tokens tied to one job and purpose; separate worker role (design section 13)                             | Prompt 09                                                          |
 | T-O9  | Repudiation                            | Audit records edited or deleted                                                           | Low    | High     | No runtime role can update or delete `audit_events`; protected writers; reserved database-only names         | Fixed (database, tests 05, 12, 16). Residual: owner and DBA access |
 | T-O10 | Information disclosure                 | Data kept longer than lawful, or deleted while still needed                               | —      | —        | Retention decision BR-DATA-001                                                                               | Blocked (D12)                                                      |
+| T-O11 | Information disclosure, Elevation      | A scheduled report's file mailed to someone who may not see it, or the worker acting as a user (Z-92a2, owner decision D-40, ADR-014) | Low    | High     | Only acube_worker mints a one-use, 10-minute delivery session; `bind_session` refuses it; `app.bind_report_delivery` re-checks status, access, two-step need and report visibility; the file is built by the export code under row security, needs `reports.export` and an aggregate report; at most 5 MiB, encrypted to the mailer key; audited `report.schedule_file_sent` | Implemented (00237; db test 251; TestScheduledReportFiles) |
 
 ## 10. Verification summary (2026-12-09)
 

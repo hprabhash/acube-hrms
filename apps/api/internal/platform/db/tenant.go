@@ -71,10 +71,26 @@ func NewTenant(pool *pgxpool.Pool) *Tenant { return &Tenant{pool: pool} }
 const bindSQL = `SELECT tenant_id::text, user_id::text, session_id::text, mfa_verified_at,
 	keep_signed_in, idle_expires_at, absolute_expires_at, app.bound_session_former(), app.current_tenant_read_only() FROM app.bind_session($1)`
 
+// deliveryBindSQL binds a scheduled report's delivery session (Z-92a2; owner decision D-40;
+// ADR-014): one use, by the worker, never a sign-in session.
+const deliveryBindSQL = `SELECT tenant_id::text, user_id::text, session_id::text, mfa_verified_at,
+	keep_signed_in, idle_expires_at, absolute_expires_at, false, app.current_tenant_read_only() FROM app.bind_report_delivery($1)`
+
 // Do binds a transaction to the session named by token and runs fn in it. A
 // malformed token is refused without a database call. fn's error is returned
 // as is, after a rollback; a panic rolls back and propagates.
 func (t *Tenant) Do(ctx context.Context, token string, mode Mode, fn func(context.Context, Tx, Binding) error) (err error) {
+	return t.do(ctx, bindSQL, token, mode, fn)
+}
+
+// DoDelivery binds a transaction to a scheduled report's delivery session and runs fn in it, then
+// commits (Z-92a2, ADR-014). The database refuses the token unless it is an unused delivery session
+// of a recipient who still needs no two-step verification; a sign-in token is refused too.
+func (t *Tenant) DoDelivery(ctx context.Context, token string, fn func(context.Context, Tx, Binding) error) error {
+	return t.do(ctx, deliveryBindSQL, token, Write, fn)
+}
+
+func (t *Tenant) do(ctx context.Context, bind, token string, mode Mode, fn func(context.Context, Tx, Binding) error) (err error) {
 	if !tokenRE.MatchString(token) {
 		return ErrNoSession
 	}
@@ -91,7 +107,7 @@ func (t *Tenant) Do(ctx context.Context, token string, mode Mode, fn func(contex
 	}()
 
 	var b Binding
-	if err := tx.QueryRow(ctx, bindSQL, token).Scan(&b.TenantID, &b.UserID, &b.SessionID,
+	if err := tx.QueryRow(ctx, bind, token).Scan(&b.TenantID, &b.UserID, &b.SessionID,
 		&b.MFAVerifiedAt, &b.KeepSignedIn, &b.IdleExpiresAt, &b.AbsoluteExpiresAt, &b.Former, &b.ReadOnly); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			// A refused binding may have ended the user's access (AUTH-013, migration 00055:

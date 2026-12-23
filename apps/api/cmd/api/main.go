@@ -42,6 +42,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/scan/scanfake"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage/storagelocal"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage/storages3"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/reports"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/serve"
 )
 
@@ -101,6 +102,23 @@ func runWorker(ctx context.Context, getenv config.Lookup, stderr io.Writer) erro
 	opts, err := workerOptions(cfg)
 	if err != nil {
 		return err
+	}
+	// Z-92a2 (D-40, ADR-014): scheduled report files, built under each recipient's own access.
+	if cfg.DBAppURL.Reveal() != "" {
+		ac, err := pgxpool.ParseConfig(cfg.DBAppURL.Reveal())
+		if err != nil {
+			return errors.New("ACUBE_DB_APP_URL: invalid connection settings")
+		}
+		db.Configure(ac)
+		ac.MaxConns = 2
+		app, err := pgxpool.NewWithConfig(ctx, ac)
+		if err != nil {
+			return errors.New("ACUBE_DB_APP_URL: cannot create the pool")
+		}
+		defer app.Close()
+		opts.Deliver = &jobs.ReportDelivery{App: db.NewTenant(app), File: reports.ScheduledFile}
+	} else {
+		log.Info("no ACUBE_DB_APP_URL: scheduled reports go as links only")
 	}
 	// Exports (Z-09a, D-08) write their files to storage: without storage their jobs wait and the
 	// maintenance purge closes them as failed after two job-token lifetimes.

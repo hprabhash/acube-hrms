@@ -33,6 +33,11 @@ describe("schedule attachments", () => {
     const { container } = render(<ScheduleDialog api={api} s={report} onClose={() => {}} onSaved={() => {}} />);
     const file = (await screen.findByRole("combobox", { name: "Attach a file" })) as HTMLSelectElement;
     expect(Array.from(file.options).map((o) => o.text)).toEqual(["No file, a link only", "CSV", "Excel workbook", "PDF"]);
+    // Z-92a2 (owner decision D-40): the hint says who gets the file and who only the link.
+    const hintId = (file.getAttribute("aria-describedby") ?? "").split(" ")[0] ?? "";
+    expect(document.getElementById(hintId)?.textContent).toBe(
+      "Made for each recipient under their own access when it is sent. Recipients who must use two-step verification, or who may not export reports, get the link only.",
+    );
     await userEvent.selectOptions(file, "xlsx");
     await userEvent.click(screen.getByRole("button", { name: "Schedule" }));
     expect((calls.find((c) => c.method === "PUT")!.body as { attachFormat: unknown }).attachFormat).toBe("xlsx");

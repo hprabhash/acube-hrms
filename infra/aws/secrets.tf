@@ -7,7 +7,9 @@ locals {
     "ACUBE_MAILER_PRIVATE_KEY", "ACUBE_SMTP_PASSWORD",
     "ACUBE_SMTP_USERNAME", "ACUBE_OIDC_GOOGLE_CLIENT_SECRET",
   ]
-  worker_secrets = ["ACUBE_DB_WORKER_URL", "ACUBE_FIELD_KEK_HEX"]
+  # ACUBE_DB_APP_URL: the worker builds scheduled report files under each recipient's one-use
+  # delivery session (Z-92a2, owner decision D-40, ADR-014).
+  worker_secrets = ["ACUBE_DB_WORKER_URL", "ACUBE_FIELD_KEK_HEX", "ACUBE_DB_APP_URL"]
   all_secrets    = distinct(concat(local.api_secrets, local.worker_secrets))
 }
 

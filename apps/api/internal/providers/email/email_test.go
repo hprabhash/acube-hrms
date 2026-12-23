@@ -58,6 +58,26 @@ func TestInvalidMessages(t *testing.T) {
 		"bad locale":               func(m *email.Message) { m.Locale = "english" },
 		"personal data correlated": func(m *email.Message) { m.Correlation = map[string]string{"email": "asha@example.com"} },
 		"phone number correlated":  func(m *email.Message) { m.Correlation = map[string]string{"phone": "9000000000"} },
+		// Z-92a2 (D-40, ADR-014): only a scheduled report's email carries a file (owner item 27: never a payslip).
+		"attachment on another template": func(m *email.Message) { m.Attachments = []email.Attachment{csvFile("a.csv")} },
+		"two attachments": func(m *email.Message) {
+			m.Template, m.Attachments = "report_file", []email.Attachment{csvFile("a.csv"), csvFile("b.csv")}
+		},
+		"attachment name with a path": func(m *email.Message) {
+			m.Template, m.Attachments = "report_file", []email.Attachment{csvFile("../a.csv")}
+		},
+		"attachment name header injection": func(m *email.Message) {
+			m.Template, m.Attachments = "report_file", []email.Attachment{csvFile("a\r\nBcc: x.csv")}
+		},
+		"attachment type unlike its name": func(m *email.Message) {
+			m.Template, m.Attachments = "report_file", []email.Attachment{{Name: "a.pdf", ContentType: "text/csv", Data: []byte("x")}}
+		},
+		"empty attachment": func(m *email.Message) {
+			m.Template, m.Attachments = "report_file", []email.Attachment{{Name: "a.csv", ContentType: "text/csv"}}
+		},
+		"attachment over 5 MiB": func(m *email.Message) {
+			m.Template, m.Attachments = "report_file", []email.Attachment{{Name: "a.csv", ContentType: "text/csv", Data: make([]byte, 5<<20+1)}}
+		},
 	}
 	for name, mutate := range cases {
 		m := valid()
@@ -86,5 +106,24 @@ func TestMessageStringHidesData(t *testing.T) {
 	s := valid().String()
 	if strings.Contains(s, "https://hr.example/invite#t") || strings.Contains(s, "asha@example.com") {
 		t.Fatalf("String() exposes template data or the address: %s", s)
+	}
+}
+
+func csvFile(name string) email.Attachment {
+	return email.Attachment{Name: name, ContentType: "text/csv", Data: []byte("a,b\r\n")}
+}
+
+// A scheduled report's email may carry one CSV, Excel or PDF file (Z-92a2, D-40).
+func TestReportFileAttachment(t *testing.T) {
+	for _, a := range []email.Attachment{
+		{Name: "Headcount 2026-12-24.csv", ContentType: "text/csv", Data: []byte("x")},
+		{Name: "Leave (Dec).xlsx", ContentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", Data: []byte("x")},
+		{Name: "Attendance.pdf", ContentType: "application/pdf", Data: []byte("x")},
+	} {
+		m := valid()
+		m.Template, m.Attachments = "report_file", []email.Attachment{a}
+		if err := m.Validate(); err != nil {
+			t.Errorf("%s: %v", a.Name, err)
+		}
 	}
 }

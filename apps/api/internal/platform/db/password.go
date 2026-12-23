@@ -67,7 +67,7 @@ type SessionRow struct {
 // ListSessions returns the bound user's live sessions, most recently used first.
 func ListSessions(ctx context.Context, tx Tx, b Binding) ([]SessionRow, error) {
 	rows, err := tx.Query(ctx, `SELECT id::text, created_at, last_seen_at, keep_signed_in, user_agent FROM sessions
-		WHERE tenant_id = $1::uuid AND user_id = $2::uuid AND revoked_at IS NULL
+		WHERE tenant_id = $1::uuid AND user_id = $2::uuid AND revoked_at IS NULL AND purpose = 'web'
 		  AND idle_expires_at > now() AND absolute_expires_at > now()
 		ORDER BY last_seen_at DESC, id DESC`, b.TenantID, b.UserID)
 	if err != nil {

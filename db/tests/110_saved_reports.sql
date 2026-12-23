@@ -87,8 +87,9 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action) FROM ap
   -- report.exported: a live report's export (00115, Z-09b3a).
   'report.exported,report.saved_created,report.saved_deleted,report.saved_exported,report.saved_updated,report.schedule_removed,report.schedule_set',
   'each change and export is audited by the application');
-SELECT pg_temp.assert_eq((SELECT string_agg(action, ',') FROM app.database_audit_actions WHERE action LIKE 'report.%'),
-  'report.schedule_sent', 'and each send by the database');
+-- report.schedule_file_sent: a scheduled report's file sent to its recipient (00237, Z-92a2, D-40).
+SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action) FROM app.database_audit_actions WHERE action LIKE 'report.%'),
+  'report.schedule_file_sent,report.schedule_sent', 'and each send by the database');
 SELECT pg_temp.assert_eq((SELECT concat_ws(' ', category, link_path, email::text, mandatory::text) FROM app.notification_types WHERE notification_type = 'report.scheduled'),
   'system /reports/saved true false', 'an email with a link to the saved reports, never mandatory');
 SELECT pg_temp.assert_eq((SELECT title FROM app.notification_types WHERE notification_type = 'report.scheduled'), 'A scheduled report is ready to open ({date})',

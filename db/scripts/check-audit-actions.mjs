@@ -35,6 +35,7 @@ const DATABASE_ONLY = new Set([
   "user.action_refused", // r5 D.3 #22: a Part F refusal
   "employee.aadhaar_purged", // written only by app.purge_aadhaar_after_exit (00081, IMP-170): no API writer
   "report.schedule_sent", // written only by app.report_schedules_run, the worker's job (00086, IMP-180): no API writer
+  "report.schedule_file_sent", // written only by app.queue_report_file with the file it queues (00237, Z-92a2, D-40): no API writer
   "attendance_flag.reopened", // written only by app.reopen_flag_on_correction when a correction is approved (00104, IMP-227)
   "attendance_flag.reraised", // written only by app.attendance_flag_kind_guard when a dismissed flag is raised again as the other kind (00177, IMP-307)
   "attendance.device_punches_received", // written only by app.device_push when a biometric device's push has records (00184, Z-33b, IMP-314)

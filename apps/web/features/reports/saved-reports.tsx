@@ -541,7 +541,7 @@ export function ScheduleDialog({
         <SelectField
           label="Attach a file"
           value={attach}
-          hint="Made for each recipient under their own access when it is sent."
+          hint="Made for each recipient under their own access when it is sent. Recipients who must use two-step verification, or who may not export reports, get the link only."
           options={[
             { value: "", label: "No file, a link only" },
             { value: "csv", label: "CSV" },

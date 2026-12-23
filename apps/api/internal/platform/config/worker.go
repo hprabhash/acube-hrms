@@ -13,6 +13,10 @@ import (
 type WorkerConfig struct {
 	Env         Environment
 	DBWorkerURL Secret
+	// DBAppURL is optional (Z-92a2, D-40, ADR-014): an acube_app connection used only to bind a
+	// scheduled report's one-use delivery session, so its file is built under the recipient's own
+	// access. Without it each such recipient gets the linked email instead.
+	DBAppURL Secret
 	// StorageProvider is "" (no object sweeper), "local" or "s3", as the API's.
 	StorageProvider        string
 	StorageLocalRoot       string
@@ -39,6 +43,7 @@ func LoadWorker(get Lookup) (WorkerConfig, error) {
 		bad("ACUBE_DB_WORKER_URL", "required")
 	}
 	c.DBWorkerURL = checkDBURL(v, "ACUBE_DB_WORKER_URL", "acube_worker", c.Env == Production, bad)
+	c.DBAppURL = checkDBURL(str("ACUBE_DB_APP_URL"), "ACUBE_DB_APP_URL", "acube_app", c.Env == Production, bad)
 	switch p := str("ACUBE_STORAGE_PROVIDER"); {
 	case p == "":
 	case !storageProviders[p]:

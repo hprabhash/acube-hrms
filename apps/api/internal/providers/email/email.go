@@ -60,6 +60,35 @@ type Message struct {
 	From Address
 	// ReplyTo is the company's reply-to address, or empty.
 	ReplyTo string
+	// Attachments is a scheduled report's file (Z-92a2; owner decision D-40; ADR-014): at most
+	// one, only on the report_file template, never on any other email (owner item 27: a payslip
+	// email only says it is ready). Never logged.
+	Attachments []Attachment
+}
+
+// Attachment is one file sent with a message.
+type Attachment struct {
+	Name, ContentType string
+	Data              []byte
+}
+
+// MaxAttachmentBytes caps a scheduled report's file (ADR-014); a larger one goes as the link only.
+const MaxAttachmentBytes = 5 << 20
+
+// attachmentTypes are the files a report may attach (D-30 (2)), by extension.
+var attachmentTypes = map[string]string{
+	".csv":  "text/csv",
+	".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	".pdf":  "application/pdf",
+}
+
+var attachmentName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._(),&-]{0,150}\.(csv|xlsx|pdf)$`)
+
+func (a Attachment) valid() bool {
+	if !attachmentName.MatchString(a.Name) || strings.Contains(a.Name, "..") || len(a.Data) == 0 || len(a.Data) > MaxAttachmentBytes {
+		return false
+	}
+	return attachmentTypes[a.Name[strings.LastIndex(a.Name, "."):]] == a.ContentType
 }
 
 // Result is the provider's acceptance.
@@ -102,6 +131,12 @@ func (m Message) Validate() error {
 		return fail("template")
 	case !locale.MatchString(m.Locale):
 		return fail("locale")
+	case len(m.Attachments) > 0 && m.Template != "report_file":
+		return fail("only a scheduled report's email carries a file")
+	case len(m.Attachments) > 1:
+		return fail("one attachment at most")
+	case len(m.Attachments) == 1 && !m.Attachments[0].valid():
+		return fail("attachment")
 	}
 	for k, v := range m.Correlation {
 		if !corrKey.MatchString(k) || personalKeys[k] || strings.Contains(v, "@") {
