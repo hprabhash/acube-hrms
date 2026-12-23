@@ -1,7 +1,7 @@
 // Leave (07-01, 06-03; LVE) and approvals (05-01; APR): date formatting, balances, applying
 // with a live day count and the API's refusals, cancelling, approving and rejecting with a
 // reason, the policy's types and weekly offs, and an employee's adjustments.
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call } from "@/lib/fake-api";
@@ -336,6 +336,30 @@ describe("LeavePolicy", () => {
     const put = calls.find((c) => c.method === "PUT")!;
     expect(put.body).toEqual({ weeklyOffDays: [7] });
     expect(put.headers.get("If-Match")).toBe('"5"');
+  });
+
+  // Z-52b (KL-121): weekly offs dated ahead; the recount runs on the day (the database's trigger).
+  it("dates a weekly-offs change ahead", async () => {
+    const { api, calls } = routedApi((c) =>
+      c.url === "/leave-types"
+        ? [200, { data: [type(CL, "12")] }]
+        : c.url === "/leave/settings"
+          ? [200, { weeklyOffDays: [6, 7], version: '"5"' }]
+          : c.url === "/policy-settings"
+            ? [200, { data: [{ area: "leave", title: "Leave settings and types", lock: null, schedulable: true, closedThrough: null }] }]
+            : [200, page([])],
+    );
+    const user = userEvent.setup();
+    render(<LeavePolicy api={api} canManage today="2026-12-23" />);
+    await user.click(await screen.findByLabelText("Saturday"));
+    const offs = screen.getByRole("region", { name: "Weekly offs" });
+    await user.click(await within(offs).findByRole("radio", { name: "From a later day" }));
+    fireEvent.change(within(offs).getByLabelText("From"), { target: { value: "2027-01-04" } });
+    await user.click(within(offs).getByRole("button", { name: "Save weekly offs" }));
+    expect(await screen.findByText(/Weekly offs saved\. It applies from 4 Jan 2027; today's values stay until then\./)).toBeTruthy();
+    const put = calls.find((c) => c.method === "PUT")!;
+    expect(put.headers.get("Effective-From")).toBe("2027-01-04");
+    expect(put.body).toEqual({ weeklyOffDays: [7] });
   });
 
   it("is read-only without leave.manage", async () => {

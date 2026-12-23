@@ -22,6 +22,7 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { dayLabel, lockLine } from "@/features/policy-settings/policy-settings-logic";
+import { useDated } from "@/features/policy-settings/apply-from";
 import {
   WEEKDAYS,
   getTimesheetSettings,
@@ -52,12 +53,17 @@ function fromSettings(s: TimesheetSettings): SettingsDraft {
 export function TimesheetSettingsForm({
   api,
   canManage,
+  today,
 }: {
   api: ApiClient;
   canManage: boolean;
+  /** The company's today (YYYY-MM-DD), for a change dated ahead; India's by default. */
+  today?: string;
 }) {
   const [state, reload] = useLoad(() => getTimesheetSettings(api), [api]);
   const [area] = useLoad(() => listPolicySettings(api), [api]);
+  const areaSetting = area.kind === "ok" ? area.data.data.find((a) => a.area === "timesheets") : undefined;
+  const dated = useDated(areaSetting, today, canManage && !areaSetting?.lock);
   const [draft, setDraft] = useState<SettingsDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -83,6 +89,8 @@ export function TimesheetSettingsForm({
     setMessage(null);
     setProblem(null);
     const e = settingsErrors(d);
+    const fromError = dated.error();
+    if (fromError) e.applyFrom = fromError;
     setErrors(e);
     if (Object.keys(e).length > 0) return;
     setBusy(true);
@@ -102,15 +110,20 @@ export function TimesheetSettingsForm({
         donePercentEnabled: d.donePercentEnabled,
       },
       etag,
+      dated.from,
     );
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
+    const datedWords = dated.refusal(r);
+    if (datedWords) return setProblem(datedWords);
     if (r.kind === "ok") {
       setDraft(null);
       setErrors({});
       setMessage(
-        `Timesheet settings saved. They apply to weeks from ${dayLabel(r.data.changesApplyFrom)}; weeks already started keep their rules.`,
+        dated.savedWords("Timesheet settings") ??
+          `Timesheet settings saved. They apply to weeks from ${dayLabel(r.data.changesApplyFrom)}; weeks already started keep their rules.`,
       );
+      dated.reset();
       return reload();
     }
     if (r.kind === "invalid") {
@@ -337,6 +350,7 @@ export function TimesheetSettingsForm({
             </span>
           </label>
         </fieldset>
+        {editable && dated.control({ disabled: busy, error: errors.applyFrom })}
         {editable && (
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy}>

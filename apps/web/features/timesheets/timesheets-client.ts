@@ -141,14 +141,16 @@ export const reopenWeek = (api: ApiClient, weekId: string, reason: string) =>
   );
 export const getTimesheetSettings = (api: ApiClient) =>
   call<TimesheetSettings>(() => api.GET("/timesheet-settings"));
+/** from: Z-52b (KL-121), a later day the change applies from; "" applies it now. */
 export const saveTimesheetSettings = (
   api: ApiClient,
   body: TimesheetSettingsPut,
   etag: string,
+  from = "",
 ) =>
   call<TimesheetSettings>(() =>
     api.PUT("/timesheet-settings", {
-      params: { header: { "If-Match": etag } },
+      params: { header: { "If-Match": etag, ...(from ? { "Effective-From": from } : {}) } },
       body,
     }),
   );

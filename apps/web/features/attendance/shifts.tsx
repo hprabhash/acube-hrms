@@ -14,7 +14,8 @@ import { cn } from "@/lib/utils";
 import { listBranches } from "@/features/organization/org-client";
 import { RecordEditor, type FieldSpec, type Values } from "@/features/organization/record-editor";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
-import { closedLine, lockLine } from "@/features/policy-settings/policy-settings-logic";
+import { closedLine, dayLabel, lockLine } from "@/features/policy-settings/policy-settings-logic";
+import { todayIn } from "@/features/notifications/notifications-logic";
 import {
   assignShift,
   confirmSafeguards,
@@ -84,7 +85,20 @@ function Heading({ id, title, action }: { id: string; title: string; action?: Re
 // Whole hours, else hours and minutes (Z-32g1).
 const hoursOf = (m: number) => (m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} m`);
 
-export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api: ApiClient; canManage: boolean; canSeeBranches?: boolean }) {
+export function ShiftsAndRules({
+  api,
+  canManage,
+  canSeeBranches = true,
+  today: todayProp,
+}: {
+  api: ApiClient;
+  canManage: boolean;
+  canSeeBranches?: boolean;
+  /** The company's today (YYYY-MM-DD); India's by default, as the server's. */
+  today?: string;
+}) {
+  const today = todayProp ?? todayIn("Asia/Kolkata");
+  const [dated, setDated] = useState("");
   const [shifts, reloadShifts] = useLoad(() => listShifts(api), [api]);
   const [settings, reloadSettings] = useLoad(() => getAttendanceSettings(api), [api]);
   const [editing, setEditing] = useState<{ mode: "add" } | { mode: "edit"; shift: Shift } | null>(null);
@@ -98,6 +112,13 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
   // An org admin's lock (IMP-152) keeps the rules read-only; the API refuses a change anyway.
   const area = policy.kind === "ok" ? policy.data.data.find((a) => a.area === "attendance") : undefined;
   const editRules = canManage && !area?.lock;
+  // Z-52b (KL-121): a rule change may be dated ahead; the screen says when it applies.
+  const datedRules = editRules && area?.schedulable ? { today, closedThrough: area.closedThrough } : undefined;
+  const rulesFrom = (from: string) => (body: Schemas["AttendanceSettingsPut"]) => updateRules(api, st.version, body, from);
+  const rulesSaved = (_: Schemas["AttendanceSettings"], from: string) => {
+    setDated(from);
+    reloadSettings();
+  };
   const closed = area ? closedLine(area.closedThrough) : null;
   const edit = editing?.mode === "edit" ? editing.shift : null;
   const fields: FieldSpec[] = [
@@ -336,6 +357,11 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
             Flags are never automatic: nothing is deducted until HR confirms a flag as loss of pay. Source: {st.source}.
           </p>
           {closed && <p className="text-[12px] text-ac-muted">{closed}</p>}
+          {dated && (
+            <p role="status" className="text-[12px] text-ac-fg-2">
+              {`Saved. The change applies from ${dayLabel(dated)}; today's rules stay until then. Admin › Policy settings lists it.`}
+            </p>
+          )}
         </section>
       </div>
       <StateLimits rules={st.rules} />
@@ -381,9 +407,10 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
         conflictField="graceMinutes"
         check={(v) => ({ graceMinutes: /^\d+$/.test(v.graceMinutes ?? "") && Number(v.graceMinutes) <= 120 ? undefined : "Give 0 to 120 minutes." })}
         invalidMessages={{ graceMinutes: { out_of_range: "Give 0 to 120 minutes." } }}
-        save={(v) => updateRules(api, st.version, { graceMinutes: Number(v.graceMinutes) })}
+        save={(v, from) => rulesFrom(from)({ graceMinutes: Number(v.graceMinutes) })}
         conflictMessages={RULE_CONFLICTS}
-        onSaved={reloadSettings}
+        dated={datedRules}
+        onSaved={rulesSaved}
       />
       <RecordEditor<Schemas["AttendanceSettings"]>
         open={rule === "half"}
@@ -403,9 +430,10 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
         conflictField="halfDayHours"
         check={(v) => ({ halfDayHours: thresholdMinutes(v.halfDayHours ?? "") === null ? "Give 0 to 12 hours, in quarter hours, such as 4.5." : undefined })}
         invalidMessages={{ halfDayMinutes: { out_of_range: "Give 0 to 12 hours, in quarter hours, such as 4.5." } }}
-        save={(v) => updateRules(api, st.version, { graceMinutes: st.graceMinutes, halfDayMinutes: thresholdMinutes(v.halfDayHours ?? "") ?? 0 })}
+        save={(v, from) => rulesFrom(from)({ graceMinutes: st.graceMinutes, halfDayMinutes: thresholdMinutes(v.halfDayHours ?? "") ?? 0 })}
         conflictMessages={RULE_CONFLICTS}
-        onSaved={reloadSettings}
+        dated={datedRules}
+        onSaved={rulesSaved}
       />
       <RecordEditor<Schemas["AttendanceSettings"]>
         open={rule === "absent"}
@@ -426,9 +454,10 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
         initial={{ absent: st.absentFlagEnabled ? "on" : "off" }}
         editing
         conflictField="absent"
-        save={(v) => updateRules(api, st.version, { graceMinutes: st.graceMinutes, absentFlagEnabled: v.absent === "on" })}
+        save={(v, from) => rulesFrom(from)({ graceMinutes: st.graceMinutes, absentFlagEnabled: v.absent === "on" })}
         conflictMessages={RULE_CONFLICTS}
-        onSaved={reloadSettings}
+        dated={datedRules}
+        onSaved={rulesSaved}
       />
       <RecordEditor<Schemas["AttendanceSettings"]>
         open={rule === "early"}
@@ -449,9 +478,10 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
         conflictField="earlyLeaveMinutes"
         check={(v) => ({ earlyLeaveMinutes: /^\d+$/.test(v.earlyLeaveMinutes ?? "") && Number(v.earlyLeaveMinutes) <= 240 ? undefined : "Give 0 to 240 minutes." })}
         invalidMessages={{ earlyLeaveMinutes: { out_of_range: "Give 0 to 240 minutes." } }}
-        save={(v) => updateRules(api, st.version, { graceMinutes: st.graceMinutes, earlyLeaveMinutes: Number(v.earlyLeaveMinutes) })}
+        save={(v, from) => rulesFrom(from)({ graceMinutes: st.graceMinutes, earlyLeaveMinutes: Number(v.earlyLeaveMinutes) })}
         conflictMessages={RULE_CONFLICTS}
-        onSaved={reloadSettings}
+        dated={datedRules}
+        onSaved={rulesSaved}
       />
       <RecordEditor<Schemas["AttendanceSettings"]>
         open={rule === "missed"}
@@ -477,9 +507,10 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
               : "Give 1 to 30 working days.",
         })}
         invalidMessages={{ missedCheckOutFlagDays: { out_of_range: "Give 1 to 30 working days." } }}
-        save={(v) => updateRules(api, st.version, { graceMinutes: st.graceMinutes, missedCheckOutFlagDays: Number(v.missedCheckOutFlagDays) })}
+        save={(v, from) => rulesFrom(from)({ graceMinutes: st.graceMinutes, missedCheckOutFlagDays: Number(v.missedCheckOutFlagDays) })}
         conflictMessages={RULE_CONFLICTS}
-        onSaved={reloadSettings}
+        dated={datedRules}
+        onSaved={rulesSaved}
       />
       <RecordEditor<Schemas["AttendanceSettings"]>
         open={rule === "otpay"}
@@ -519,8 +550,8 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
           overtimeDayDivisor: { out_of_range: "Give 20 to 31 days." },
           overtimeDailyMinutes: { out_of_range: "Give 6 to 12 hours, in half hours." },
         }}
-        save={(v) =>
-          updateRules(api, st.version, {
+        save={(v, from) =>
+          rulesFrom(from)({
             graceMinutes: st.graceMinutes,
             overtimeRatePercent: Number(v.rate),
             overtimeDayDivisor: Number(v.divisor),
@@ -528,7 +559,8 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
           })
         }
         conflictMessages={RULE_CONFLICTS}
-        onSaved={reloadSettings}
+        dated={datedRules}
+        onSaved={rulesSaved}
       />
       <RecordEditor<Schemas["AttendanceSettings"]>
         open={rule === "overtime"}
@@ -551,9 +583,10 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
           hours: /^\d+$/.test(v.hours ?? "") && Number(v.hours) >= 10 && Number(v.hours) <= 72 ? undefined : "Give 10 to 72 hours.",
         })}
         invalidMessages={{ overtimeWeeklyMinutes: { out_of_range: "Give 10 to 72 hours." } }}
-        save={(v) => updateRules(api, st.version, { graceMinutes: st.graceMinutes, overtimeWeeklyMinutes: Number(v.hours) * 60 })}
+        save={(v, from) => rulesFrom(from)({ graceMinutes: st.graceMinutes, overtimeWeeklyMinutes: Number(v.hours) * 60 })}
         conflictMessages={RULE_CONFLICTS}
-        onSaved={reloadSettings}
+        dated={datedRules}
+        onSaved={rulesSaved}
       />
       <RecordEditor<Schemas["AttendanceSettings"]>
         open={rule === "review"}
@@ -577,9 +610,10 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
             /^\d+$/.test(v.flagReviewDay ?? "") && Number(v.flagReviewDay) <= 28 ? undefined : "Give a day from 1 to 28, or 0 to turn the reminder off.",
         })}
         invalidMessages={{ flagReviewDay: { out_of_range: "Give a day from 1 to 28, or 0 to turn the reminder off." } }}
-        save={(v) => updateRules(api, st.version, { graceMinutes: st.graceMinutes, flagReviewDay: Number(v.flagReviewDay) })}
+        save={(v, from) => rulesFrom(from)({ graceMinutes: st.graceMinutes, flagReviewDay: Number(v.flagReviewDay) })}
         conflictMessages={RULE_CONFLICTS}
-        onSaved={reloadSettings}
+        dated={datedRules}
+        onSaved={rulesSaved}
       />
     </div>
   );

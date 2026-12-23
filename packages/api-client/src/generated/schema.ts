@@ -9151,6 +9151,51 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/policy-settings/{area}/scheduled-changes": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly area: components["schemas"]["PolicySettingArea"];
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An area's changes dated ahead
+         * @description Z-52a (KL-121): the area's scheduled changes, the next first, then the decided ones newest first (at most 500). Visible as in listPolicySettings; a hidden area is 404.
+         */
+        readonly get: operations["listPolicySettingScheduledChanges"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/policy-settings/{area}/scheduled-changes/{changeId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly area: components["schemas"]["PolicySettingArea"];
+                readonly changeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        readonly post?: never;
+        /**
+         * Cancel a change dated ahead
+         * @description Z-52a (KL-121) the area's owner cancels a pending change; it is kept as cancelled. 409 not_pending. Audited.
+         */
+        readonly delete: operations["cancelPolicySettingScheduledChange"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/policy-settings/{area}/unlock": {
         readonly parameters: {
             readonly query?: never;
@@ -17540,6 +17585,8 @@ export type components = {
              */
             readonly effectiveFrom?: string | null;
             readonly lock?: components["schemas"]["PolicySettingLock"];
+            /** @description Z-52a (KL-121) whether a change can be dated ahead (Effective-From on the owning screen's save). */
+            readonly schedulable?: boolean;
             /** @description The web path of the owning settings screen, when there is one. */
             readonly screenPath?: string | null;
             /** @description Where the current values come from, such as an owner decision, or "Company setting" once changed. */
@@ -18832,6 +18879,38 @@ export type components = {
             readonly sharedRoleIds: readonly string[];
             /** Format: date */
             readonly to?: string | null;
+        };
+        /** @description Z-52a (KL-121) a change of an area's settings dated ahead, with the settings it changes and their new values. */
+        readonly ScheduledPolicyChange: {
+            /**
+             * Format: date
+             * @description The day it applies from.
+             */
+            readonly applyOn: string;
+            readonly area: components["schemas"]["PolicySettingArea"];
+            /** @description Pending, and the caller owns the area across all branches. */
+            readonly canCancel: boolean;
+            /** @description Each setting it changes (by its stored name, as in a version's values) and the new value. */
+            readonly changes: {
+                readonly [key: string]: unknown;
+            };
+            /** Format: date-time */
+            readonly createdAt: string;
+            /** @description Who scheduled it. */
+            readonly createdBy: string;
+            /** Format: date-time */
+            readonly decidedAt: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly outcome: string | null;
+            /**
+             * @description blocked when the area was locked on the day, or the values no longer fitted; the outcome says which.
+             * @enum {string}
+             */
+            readonly state: "pending" | "applied" | "cancelled" | "blocked";
+        };
+        readonly ScheduledPolicyChangeList: {
+            readonly data: readonly components["schemas"]["ScheduledPolicyChange"][];
         };
         /** @enum {string} */
         readonly Scope: "own" | "team" | "project" | "branch" | "all";
@@ -21022,6 +21101,8 @@ export type components = {
     parameters: {
         /** @description Opaque cursor from `page.nextCursor`. */
         readonly Cursor: string;
+        /** @description Z-52a (KL-121): a day ahead (YYYY-MM-DD) from which the change applies, instead of now. The save runs with every one of its rules and is then undone; the settings that differ are kept as a scheduled change (listPolicySettingScheduledChanges), applied on that day unless the area is locked by then. A day after today and after the area's closed period, at most a year ahead (422); one pending change a day (409 scheduled_change_exists); only the settings themselves, not their lists (422). The answer shows the values as they will be; read the settings again for the current ones and their version. */
+        readonly EffectiveFrom: string;
         /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
         readonly IdempotencyKey: string;
         /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
@@ -23465,6 +23546,8 @@ export interface operations {
         readonly parameters: {
             readonly query?: never;
             readonly header: {
+                /** @description Z-52a (KL-121): a day ahead (YYYY-MM-DD) from which the change applies, instead of now. The save runs with every one of its rules and is then undone; the settings that differ are kept as a scheduled change (listPolicySettingScheduledChanges), applied on that day unless the area is locked by then. A day after today and after the area's closed period, at most a year ahead (422); one pending change a day (409 scheduled_change_exists); only the settings themselves, not their lists (422). The answer shows the values as they will be; read the settings again for the current ones and their version. */
+                readonly "Effective-From"?: components["parameters"]["EffectiveFrom"];
                 /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
                 readonly "If-Match": components["parameters"]["IfMatch"];
             };
@@ -25703,6 +25786,8 @@ export interface operations {
         readonly parameters: {
             readonly query?: never;
             readonly header: {
+                /** @description Z-52a (KL-121): a day ahead (YYYY-MM-DD) from which the change applies, instead of now. The save runs with every one of its rules and is then undone; the settings that differ are kept as a scheduled change (listPolicySettingScheduledChanges), applied on that day unless the area is locked by then. A day after today and after the area's closed period, at most a year ahead (422); one pending change a day (409 scheduled_change_exists); only the settings themselves, not their lists (422). The answer shows the values as they will be; read the settings again for the current ones and their version. */
+                readonly "Effective-From"?: components["parameters"]["EffectiveFrom"];
                 /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
                 readonly "If-Match": components["parameters"]["IfMatch"];
             };
@@ -37109,6 +37194,8 @@ export interface operations {
         readonly parameters: {
             readonly query?: never;
             readonly header: {
+                /** @description Z-52a (KL-121): a day ahead (YYYY-MM-DD) from which the change applies, instead of now. The save runs with every one of its rules and is then undone; the settings that differ are kept as a scheduled change (listPolicySettingScheduledChanges), applied on that day unless the area is locked by then. A day after today and after the area's closed period, at most a year ahead (422); one pending change a day (409 scheduled_change_exists); only the settings themselves, not their lists (422). The answer shows the values as they will be; read the settings again for the current ones and their version. */
+                readonly "Effective-From"?: components["parameters"]["EffectiveFrom"];
                 /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
                 readonly "If-Match": components["parameters"]["IfMatch"];
             };
@@ -37377,6 +37464,8 @@ export interface operations {
         readonly parameters: {
             readonly query?: never;
             readonly header: {
+                /** @description Z-52a (KL-121): a day ahead (YYYY-MM-DD) from which the change applies, instead of now. The save runs with every one of its rules and is then undone; the settings that differ are kept as a scheduled change (listPolicySettingScheduledChanges), applied on that day unless the area is locked by then. A day after today and after the area's closed period, at most a year ahead (422); one pending change a day (409 scheduled_change_exists); only the settings themselves, not their lists (422). The answer shows the values as they will be; read the settings again for the current ones and their version. */
+                readonly "Effective-From"?: components["parameters"]["EffectiveFrom"];
                 /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
                 readonly "If-Match": components["parameters"]["IfMatch"];
             };
@@ -52322,7 +52411,10 @@ export interface operations {
     readonly replacePayrollSettings: {
         readonly parameters: {
             readonly query?: never;
-            readonly header?: never;
+            readonly header?: {
+                /** @description Z-52a (KL-121): a day ahead (YYYY-MM-DD) from which the change applies, instead of now. The save runs with every one of its rules and is then undone; the settings that differ are kept as a scheduled change (listPolicySettingScheduledChanges), applied on that day unless the area is locked by then. A day after today and after the area's closed period, at most a year ahead (422); one pending change a day (409 scheduled_change_exists); only the settings themselves, not their lists (422). The answer shows the values as they will be; read the settings again for the current ones and their version. */
+                readonly "Effective-From"?: components["parameters"]["EffectiveFrom"];
+            };
             readonly path?: never;
             readonly cookie?: never;
         };
@@ -53216,6 +53308,8 @@ export interface operations {
         readonly parameters: {
             readonly query?: never;
             readonly header: {
+                /** @description Z-52a (KL-121): a day ahead (YYYY-MM-DD) from which the change applies, instead of now. The save runs with every one of its rules and is then undone; the settings that differ are kept as a scheduled change (listPolicySettingScheduledChanges), applied on that day unless the area is locked by then. A day after today and after the area's closed period, at most a year ahead (422); one pending change a day (409 scheduled_change_exists); only the settings themselves, not their lists (422). The answer shows the values as they will be; read the settings again for the current ones and their version. */
+                readonly "Effective-From"?: components["parameters"]["EffectiveFrom"];
                 /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
                 readonly "If-Match": components["parameters"]["IfMatch"];
             };
@@ -55631,6 +55725,82 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listPolicySettingScheduledChanges: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly area: components["schemas"]["PolicySettingArea"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The changes. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000052a1",
+                     *           "area": "claims",
+                     *           "applyOn": "2027-01-01",
+                     *           "changes": {
+                     *             "bill_threshold": 5000
+                     *           },
+                     *           "state": "pending",
+                     *           "outcome": null,
+                     *           "createdBy": "Priya Payroll",
+                     *           "createdAt": "2026-12-23T09:30:00Z",
+                     *           "decidedAt": null,
+                     *           "canCancel": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ScheduledPolicyChangeList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelPolicySettingScheduledChange: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly area: components["schemas"]["PolicySettingArea"];
+                readonly changeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Cancelled. */
+            readonly 204: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -61866,6 +62036,8 @@ export interface operations {
         readonly parameters: {
             readonly query?: never;
             readonly header: {
+                /** @description Z-52a (KL-121): a day ahead (YYYY-MM-DD) from which the change applies, instead of now. The save runs with every one of its rules and is then undone; the settings that differ are kept as a scheduled change (listPolicySettingScheduledChanges), applied on that day unless the area is locked by then. A day after today and after the area's closed period, at most a year ahead (422); one pending change a day (409 scheduled_change_exists); only the settings themselves, not their lists (422). The answer shows the values as they will be; read the settings again for the current ones and their version. */
+                readonly "Effective-From"?: components["parameters"]["EffectiveFrom"];
                 /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
                 readonly "If-Match": components["parameters"]["IfMatch"];
             };

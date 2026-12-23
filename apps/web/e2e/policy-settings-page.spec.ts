@@ -29,6 +29,17 @@ test("the policy settings areas and an area's history", async ({ page }, info) =
   await expect(dialog).toContainText("Grace minutes");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-history.png`, fullPage: true });
+  await page.keyboard.press("Escape");
+
+  // Z-52a (KL-121): the changes dated ahead, one blocked by the lock; none for an area that takes none.
+  await expect(main.getByRole("article", { name: "Project dashboard and planner" }).getByRole("button", { name: "Dated ahead" })).toHaveCount(0);
+  await attendance.getByRole("button", { name: "Dated ahead" }).click();
+  const ahead = page.getByRole("dialog", { name: "Attendance rules and shifts: dated ahead" });
+  await expect(ahead.getByRole("listitem")).toHaveCount(2, { timeout: 15_000 });
+  await expect(ahead).toContainText("Not applied");
+  await expect(ahead.getByRole("button", { name: "Cancel change from 1 Jan 2027" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-dated-ahead.png`, fullPage: true });
 });
 
 test("policy settings refuse people with no settings area", async ({ page }) => {

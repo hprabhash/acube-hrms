@@ -2128,3 +2128,53 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
   - the contract (one intended warning, the bank pattern), the static checks and sqlc;
   - vitest for plan, session, employees, onboarding, lib and shell (254), tsc and lint.
   - The full Go suite is checkpoint cp21, recorded below.
+
+## Z-52a: policy settings changes dated ahead (self-review; Codex unavailable until 11 Jan 2027)
+
+- **One rule path.** A dated save runs the owning handler unchanged inside a savepoint, so every rule of the save holds: its permissions, values, If-Match, the database's CHECKs and triggers. Nothing is copied into a second validator. The handler's own audit event is rolled back with it; only `policy_setting.change_scheduled` stays.
+- **Order of refusals.** The first version read the settings before running the save, so a salary reader got 404 (from the capture function's ACB04) instead of the save's 403. The integration test caught it. The save now runs first, and the "before" is read after the rollback.
+- **A gap found in review.** A company with no settings row yet would have passed the "fits" check (an UPDATE of nothing) and been marked applied on the day with nothing written. Now:
+  - scheduling refuses with 22023 `policy_schedule_first_save`;
+  - the row writer fails when it writes no row, so the worker blocks the change instead.
+  Db test 241 covers both, with the row deleted in a rolled-back transaction.
+- **Tenancy and rights.** The table is SELECT-only for the app, and RLS limits it to the bound company. Rows are written only by the three definer functions, which check the area's owner across all branches. Applying is the worker's alone. Cancel looks the change up within the bound company and checks it belongs to the area in the path (404 otherwise).
+- **Dynamic SQL.** `app.policy_setting_write_row` quotes every identifier with `%I` and takes the values through `jsonb_populate_record`. It refuses system columns and any name that is not a live column of the store table.
+- **Enum names.** The new `state` enum adds a second `blocked` value, so the generator now prefixes the integration reason constants (`api.IntegrationReasonBlocked` and the rest). `internal/activity/integrations.go` was updated mechanically.
+- **Words.** The "Cancel change" button's accessible name is now "Cancel change from 1 Jan 2027": axe (label-content-name-mismatch) refused the first name, which did not contain the visible text.
+- **TDD.**
+  - Ran red first: db test 241 (before 00226), the policy settings page and apply-from tests, and the claim settings test.
+  - The Go integration test was written after the wrapper, but it found the refusal-order defect.
+- **Checks run.** All pass:
+  - Go reimbursements z52a with TestClaimSettings, and vet for every package;
+  - db tests 10, 16 and 241 (241 red before 00226);
+  - the data dictionary and its test, the audit-actions, permission, query, down-guard and sqlc checks;
+  - the contract (one intended warning, the bank pattern);
+  - vitest for policy-settings and claim-settings, tsc and lint;
+  - the policy settings Playwright spec on desktop-light and mobile-light (4).
+
+## Z-52b: "Apply from" on the owning settings screens (self-review; Codex unavailable until 11 Jan 2027)
+
+- **One pattern.** `useDated` (apply-from.tsx) gives each form:
+  - the day to send, and its check;
+  - the refusal words and the saved words;
+  - a reset, and the control.
+  Each client function takes the day as an optional last argument, so every existing caller is unchanged.
+- **Hooks.** Each form calls `useDated` before its early returns. The area it needs comes from the policy settings load, which the forms already had or now have, so the order of hooks never changes.
+- **Weekly offs.** The worker's write fires the same recount trigger (00170) as a save made now, so people are recounted and told on the day.
+- **TDD.**
+  - Ran red first: the tests for RecordEditor, attendance rules, weekly offs, timesheets, statutory outputs and payroll settings.
+  - The leave policy test was written with its implementation in one step and was not run red on its own.
+- **Not in the browser suite.** The six screens are checked by component tests with axe. The e2e mock lists no claims or timesheet area, so no browser spec shows the control on them; the Policy settings spec shows the dated list.
+- **Checks run.** All pass:
+  - vitest for organization, attendance, leave, timesheets and payroll (424 in payroll alone), plus the policy settings tests;
+  - tsc and lint.
+
+## Checkpoint cp21: the full Go suite (after Z-50b, during Z-52a and Z-52b)
+
+- **Every Go package passed** (integration tag, -p 1, -count=1), in batches:
+  - authn (970 s), employees, org, onboarding, module, every platform package, identity, platformadmin;
+  - payroll and its packages (566 s, before the Z-52a wrapper);
+  - access through reimbursements, which ran with the Z-52a code. One batch was stopped by the session's low-memory guard during reports, and the rest ran again in smaller batches;
+  - reports, settlement, settlementdoc, timesheets, isolation, serve, testdb, apitest and cmd/api, which ran after migration 00226 was revised.
+- **Not packages.** The batch's `./internal/devicesim/...` path was wrong (it is `internal/devices/devicesim`, which has no tests), and `./internal/perf/...` matched no package under the integration tag. Neither is a test failure.
+- **Not rerun after the wrapper.** The payroll packages ran before `module.Base.Write` gained the Effective-From path. That path changes nothing when the header is absent, and payroll's settings save is covered by the web tests and by the same wrapper's reimbursements integration test.

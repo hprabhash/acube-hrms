@@ -8,15 +8,21 @@ import { describe, expect, it } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 import { PolicySettingsPage } from "./policy-settings-page";
-import { areas, history, type AreasOptions } from "./test-fixtures";
+import { areas, history, scheduled, type AreasOptions } from "./test-fixtures";
 
 function api(o: AreasOptions = {}, extra?: (c: Call) => Reply | undefined) {
   let locked = o.locked ?? false;
+  let cancelledOnce = false;
   return routedApi((c) => {
     const r = extra?.(c);
     if (r) return r;
     if (c.url === "/policy-settings") return [200, areas({ ...o, locked })];
     if (c.url === "/policy-settings/attendance/versions") return [200, history()];
+    if (c.url === "/policy-settings/attendance/scheduled-changes") return [200, scheduled(cancelledOnce)];
+    if (c.url === "/policy-settings/attendance/scheduled-changes/0190a0a0-0000-7000-8000-000000002401" && c.method === "DELETE") {
+      cancelledOnce = true;
+      return [204];
+    }
     if (c.url === "/policy-settings/attendance/lock" && c.method === "POST") {
       locked = true;
       return [200, areas({ ...o, locked }).data.find((a) => a.area === "attendance")];
@@ -122,5 +128,29 @@ describe("PolicySettingsPage", () => {
     const { api: failing } = api({}, (c) => (c.url === "/policy-settings" ? [500] : undefined));
     render(<PolicySettingsPage api={failing} timeZone="Asia/Kolkata" />);
     expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  // Z-52a (KL-121): changes dated ahead, for the areas that take them.
+  it("lists an area's changes dated ahead, and its owner cancels a pending one", async () => {
+    const user = userEvent.setup();
+    const { api: client, calls } = api();
+    render(<PolicySettingsPage api={client} timeZone="Asia/Kolkata" />);
+    await screen.findByRole("article", { name: "Attendance rules and shifts" });
+    expect(within(card("Project dashboard and planner")).queryByRole("button", { name: "Dated ahead" })).toBeNull();
+    await user.click(within(card("Attendance rules and shifts")).getByRole("button", { name: "Dated ahead" }));
+    const dialog = await screen.findByRole("dialog", { name: "Attendance rules and shifts: dated ahead" });
+    const items = await within(dialog).findAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]!.textContent).toContain("From 1 Jan 2027");
+    expect(items[0]!.textContent).toContain("Pending");
+    expect(items[0]!.textContent).toContain("Grace minutes");
+    expect(items[0]!.textContent).toContain("20");
+    expect(items[0]!.textContent).toContain("Scheduled by Sana Shifts");
+    expect(items[1]!.textContent).toContain("Not applied");
+    expect(items[1]!.textContent).toContain("The settings were locked on the day.");
+    expect(within(items[1]!).queryByRole("button", { name: /Cancel/ })).toBeNull();
+    await user.click(within(items[0]!).getByRole("button", { name: "Cancel change from 1 Jan 2027" }));
+    expect(calls.some((c) => c.method === "DELETE" && c.url.endsWith("/scheduled-changes/0190a0a0-0000-7000-8000-000000002401"))).toBe(true);
+    expect((await within(dialog).findAllByRole("listitem"))[0]!.textContent).toContain("Cancelled");
   });
 });

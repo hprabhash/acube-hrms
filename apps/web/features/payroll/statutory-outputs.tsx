@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { lockLine } from "@/features/policy-settings/policy-settings-logic";
+import { useDated } from "@/features/policy-settings/apply-from";
 import { listRuns, yearToDatePeople, type PayrollRun } from "./payroll-client";
 import { listBranches } from "@/features/organization/org-client";
 import { money, monthName, runName, STATUS_WORDS, taxYearOf } from "./payroll-logic";
@@ -589,9 +590,13 @@ export function checkValues(v: Values): Partial<Record<keyof Values, string>> {
   return out;
 }
 
-export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient; canManage: boolean }) {
+export function StatutoryOutputSettingsForm({ api, canManage, today }: { api: ApiClient; canManage: boolean; today?: string }) {
   const [state, reload] = useLoad(() => getStatutoryOutputSettings(api), [api]);
   const [area] = useLoad(() => listPolicySettings(api), [api]);
+  // Z-52b (KL-121): a change may be dated ahead.
+  const areaSetting = area.kind === "ok" ? area.data.data.find((a) => a.area === "statutory_outputs") : undefined;
+  const dated = useDated(areaSetting, today, canManage && !areaSetting?.lock);
+  const [fromError, setFromError] = useState<string | undefined>(undefined);
   const [draft, setDraft] = useState<Partial<Values> | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({});
   const [busy, setBusy] = useState(false);
@@ -612,7 +617,9 @@ export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient
     setProblem(null);
     const bad = checkValues(v);
     setErrors(bad);
-    if (Object.keys(bad).length > 0) return;
+    const fe = dated.error();
+    setFromError(fe);
+    if (Object.keys(bad).length > 0 || fe) return;
     setBusy(true);
     const r = await saveStatutoryOutputSettings(
       api,
@@ -630,12 +637,19 @@ export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient
         ...(draft?.arrears !== undefined && v.arrears ? { ecrArrears: v.arrears } : {}),
       },
       etag,
+      dated.from,
     );
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
+    const datedWords = dated.refusal(r);
+    if (datedWords) return setProblem(datedWords);
     if (r.kind === "ok") {
       setDraft(null);
-      setMessage("Statutory output settings saved. They apply to runs approved from now on; files of runs already approved keep their settings.");
+      setMessage(
+        dated.savedWords("Statutory output settings") ??
+          "Statutory output settings saved. They apply to runs approved from now on; files of runs already approved keep their settings.",
+      );
+      dated.reset();
       return reload();
     }
     if (r.kind === "invalid" && r.fields.pfWageCeilingFrom === "closed_period") {
@@ -837,6 +851,7 @@ export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient
             ))}
           </ul>
         </div>
+        {editable && dated.control({ disabled: busy, error: fromError })}
         {editable && (
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy}>

@@ -9,14 +9,16 @@ export type ClaimSettingsPut = Schemas["ClaimSettingsPut"];
 
 export const getClaimSettings = (api: ApiClient) =>
   call<ClaimSettings>(() => api.GET("/claim-settings"));
+/** from: Z-52a (KL-121), a later day the change applies from; "" applies it now. */
 export const saveClaimSettings = (
   api: ApiClient,
   body: ClaimSettingsPut,
   etag: string,
+  from = "",
 ) =>
   call<ClaimSettings>(() =>
     api.PUT("/claim-settings", {
-      params: { header: { "If-Match": etag } },
+      params: { header: { "If-Match": etag, ...(from ? { "Effective-From": from } : {}) } },
       body,
     }),
   );

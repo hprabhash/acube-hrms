@@ -8644,3 +8644,44 @@ Migration 00225, db test 240, employees z50b integration test, authn read-only t
 - The allow list above. D-33 names sign-in, viewing and downloads; I added marking things read and the actions that reduce access, which take nothing away.
 - Only admins see the banner. Other people learn of read-only from the refusal's message.
 - A 409, not a 403: a 403 counts towards the security alerts' denials.
+
+## IMP-361: Z-52a, policy settings changes dated ahead (KL-121; provisional defaults)
+
+Migration 00226, db test 241, reimbursements z52a integration test, apply-from and policy settings page tests, the claim settings form tests, e2e policy-settings-page.
+
+**What it does.**
+- **Dating a change ahead.** The owning screen's save carries an optional `Effective-From` header (a day, YYYY-MM-DD). `module.Base.Write` runs the save as usual inside a savepoint, with every rule of the save and every database check. It reads the area's settings afterwards, rolls the save back, reads them again as they stand, and hands both to `app.schedule_policy_setting_change`. That function keeps only the settings that differ. Today's values and version do not change.
+- **Which saves.** The seven areas whose settings are one row: attendance, claims, leave, leave policy, payroll, statutory outputs and timesheets (`app.policy_setting_areas.schedulable`). The header on any other operation answers 422 `not_schedulable`. A save that also changes the area's lists (types, shifts, components) is refused with 422 `lists_now`: the lists change from today.
+- **The rules (database).**
+  - the day must be after today, after the area's closed period, and at most 366 days ahead (422);
+  - the values must still be those the save read (412, as for If-Match);
+  - something must change (422);
+  - one pending change per area and day (409 `scheduled_change_exists`);
+  - a locked area refuses scheduling (409 `setting_locked`).
+- **On the day.** The worker's hourly job `policy_settings.scheduled` (`app.apply_policy_setting_changes`, granted to acube_worker alone) writes each due change. It becomes the area's next version, effective from its day (or from the day after a closed period, if one closed in between), with source "Scheduled change" and the person who scheduled it as the changer. If the area is locked on the day, or the values no longer fit the settings, the change is marked "not applied" with the reason, and nothing is written.
+- **Seeing and cancelling.** Admin › Policy settings shows a "Dated ahead" button on each schedulable area. It lists the changes, next first, with each setting's new value, who scheduled it and the outcome. The area's owner (all branches) cancels a pending one; it is kept as cancelled. `GET /policy-settings/{area}/scheduled-changes` (seen as the area is) and `DELETE …/{changeId}`.
+- **The screens.** A shared "Apply the change: Now / From a later day" control (`features/policy-settings/apply-from.tsx`) checks the day as the server does and sends the header. Z-52a wires it into Payroll › Settings › Reimbursements. Z-52b wires the other six screens.
+- **Audit.** `policy_setting.change_scheduled`, `change_cancelled`, `change_applied` and `change_blocked` (the last two by the system).
+
+**Provisional choices (mine, to confirm at acceptance).**
+- At most a year ahead (366 days).
+- Only the settings row is dated; lists change from today. Dating lists would need versioned lists in every area.
+- A change blocked by a lock is not retried after the unlock: the owner makes it again. Silently applying a change after an unlock could surprise the admin who locked the area.
+- Hourly, so a change applies within the first hour of its day (India time).
+- The save's own refusals come first, so a reader still gets 403 and a bad value still gets its field's 422.
+
+## IMP-362: Z-52b, "Apply from" on every owning settings screen (KL-121)
+
+**What it does.** The other six areas' screens offer the "Apply the change: Now / From a later day" control under their fields when the area takes a later day (IMP-361) and is not locked. A dated save shows "… saved. It applies from <day>; today's values stay until then. Admin › Policy settings lists the change." Each screen's own refusals for a dated save (a taken day, lists changed, nothing changed, no settings row yet) are worded by the shared `datedRefusal`. The six screens:
+- **Attendance › Shifts and rules.** Every rule dialog. The shared `RecordEditor` takes `dated` and hands the chosen day to its save and its `onSaved`.
+- **Leave › Policy, weekly offs.** The recount of pending leave runs on the day, because it is the database's trigger on the weekly offs.
+- **Leave › Policy settings.**
+- **Timesheets › Settings.**
+- **Payroll › Settings.**
+- **Payroll › Statutory outputs.**
+
+A shared `useDated` hook keeps the six forms alike.
+
+**Provisional choices (mine).**
+- The control sits under the fields, not at the top, so it reads as part of saving.
+- Today is India's date, as the server's company day. The server checks the day again.

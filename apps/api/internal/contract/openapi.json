@@ -6311,6 +6311,159 @@
     }
    }
   },
+  "/policy-settings/{area}/scheduled-changes": {
+   "parameters": [
+    {
+     "name": "area",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "$ref": "#/components/schemas/PolicySettingArea"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "listPolicySettingScheduledChanges",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "An area's changes dated ahead",
+    "description": "Z-52a (KL-121): the area's scheduled changes, the next first, then the decided ones newest first (at most 500). Visible as in listPolicySettings; a hidden area is 404.",
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch organization.settings.manage, or the area's owning permission across all branches; otherwise 404. The caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The changes.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScheduledPolicyChangeList"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-0000000052a1",
+           "area": "claims",
+           "applyOn": "2027-01-01",
+           "changes": {
+            "bill_threshold": 5000
+           },
+           "state": "pending",
+           "outcome": null,
+           "createdBy": "Priya Payroll",
+           "createdAt": "2026-12-23T09:30:00Z",
+           "decidedAt": null,
+           "canCancel": true
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/policy-settings/{area}/scheduled-changes/{changeId}": {
+   "parameters": [
+    {
+     "name": "area",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "$ref": "#/components/schemas/PolicySettingArea"
+     }
+    },
+    {
+     "name": "changeId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "delete": {
+    "operationId": "cancelPolicySettingScheduledChange",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Cancel a change dated ahead",
+    "description": "Z-52a (KL-121) the area's owner cancels a pending change; it is kept as cancelled. 409 not_pending. Audited.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The area's owning permission across all branches; otherwise 404. The caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "policy_setting.change_cancelled",
+    "responses": {
+     "204": {
+      "description": "Cancelled.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/policy-settings/{area}/unlock": {
    "parameters": [
     {
@@ -17819,6 +17972,9 @@
     "parameters": [
      {
       "$ref": "#/components/parameters/IfMatch"
+     },
+     {
+      "$ref": "#/components/parameters/EffectiveFrom"
      }
     ],
     "requestBody": {
@@ -17996,6 +18152,9 @@
     "parameters": [
      {
       "$ref": "#/components/parameters/IfMatch"
+     },
+     {
+      "$ref": "#/components/parameters/EffectiveFrom"
      }
     ],
     "requestBody": {
@@ -23777,6 +23936,9 @@
     "parameters": [
      {
       "$ref": "#/components/parameters/IfMatch"
+     },
+     {
+      "$ref": "#/components/parameters/EffectiveFrom"
      }
     ],
     "requestBody": {
@@ -27125,6 +27287,11 @@
     "x-acube-rate-limit": "standard-write",
     "x-acube-sensitivity": "internal",
     "x-acube-audit": "payroll_settings.updated / payroll.gratuity_coverage_changed",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/EffectiveFrom"
+     }
+    ],
     "requestBody": {
      "required": true,
      "content": {
@@ -34372,6 +34539,9 @@
     "parameters": [
      {
       "$ref": "#/components/parameters/IfMatch"
+     },
+     {
+      "$ref": "#/components/parameters/EffectiveFrom"
      }
     ],
     "requestBody": {
@@ -52720,6 +52890,9 @@
     "parameters": [
      {
       "$ref": "#/components/parameters/IfMatch"
+     },
+     {
+      "$ref": "#/components/parameters/EffectiveFrom"
      }
     ],
     "requestBody": {
@@ -63439,6 +63612,9 @@
     "parameters": [
      {
       "$ref": "#/components/parameters/IfMatch"
+     },
+     {
+      "$ref": "#/components/parameters/EffectiveFrom"
      }
     ],
     "requestBody": {
@@ -69942,6 +70118,10 @@
       "type": "boolean",
       "description": "Whether the caller may lock and unlock (an org admin)."
      },
+     "schedulable": {
+      "type": "boolean",
+      "description": "Z-52a (KL-121) whether a change can be dated ahead (Effective-From on the owning screen's save)."
+     },
      "screenPath": {
       "type": [
        "string",
@@ -70033,6 +70213,93 @@
       "type": "string",
       "minLength": 3,
       "maxLength": 500
+     }
+    }
+   },
+   "ScheduledPolicyChange": {
+    "type": "object",
+    "description": "Z-52a (KL-121) a change of an area's settings dated ahead, with the settings it changes and their new values.",
+    "required": [
+     "id",
+     "area",
+     "applyOn",
+     "changes",
+     "state",
+     "outcome",
+     "createdBy",
+     "createdAt",
+     "decidedAt",
+     "canCancel"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "area": {
+      "$ref": "#/components/schemas/PolicySettingArea"
+     },
+     "applyOn": {
+      "type": "string",
+      "format": "date",
+      "description": "The day it applies from."
+     },
+     "changes": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Each setting it changes (by its stored name, as in a version's values) and the new value."
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "applied",
+       "cancelled",
+       "blocked"
+      ],
+      "description": "blocked when the area was locked on the day, or the values no longer fitted; the outcome says which."
+     },
+     "outcome": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 300
+     },
+     "createdBy": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Who scheduled it."
+     },
+     "createdAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "decidedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "canCancel": {
+      "type": "boolean",
+      "description": "Pending, and the caller owns the area across all branches."
+     }
+    }
+   },
+   "ScheduledPolicyChangeList": {
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+       "$ref": "#/components/schemas/ScheduledPolicyChange"
+      }
      }
     }
    },
@@ -100313,6 +100580,16 @@
      "minimum": 1,
      "maximum": 100,
      "default": 25
+    }
+   },
+   "EffectiveFrom": {
+    "name": "Effective-From",
+    "in": "header",
+    "required": false,
+    "description": "Z-52a (KL-121): a day ahead (YYYY-MM-DD) from which the change applies, instead of now. The save runs with every one of its rules and is then undone; the settings that differ are kept as a scheduled change (listPolicySettingScheduledChanges), applied on that day unless the area is locked by then. A day after today and after the area's closed period, at most a year ahead (422); one pending change a day (409 scheduled_change_exists); only the settings themselves, not their lists (422). The answer shows the values as they will be; read the settings again for the current ones and their version.",
+    "schema": {
+     "type": "string",
+     "format": "date"
     }
    }
   }

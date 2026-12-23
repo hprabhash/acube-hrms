@@ -23,6 +23,8 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { dayLabel, lockLine } from "@/features/policy-settings/policy-settings-logic";
+import { ApplyFrom, applyFromError, datedRefusal } from "@/features/policy-settings/apply-from";
+import { todayIn } from "@/features/notifications/notifications-logic";
 import {
   claimSettingsErrors,
   draftOf,
@@ -65,10 +67,15 @@ function Toggle({
 export function ClaimSettingsForm({
   api,
   canManage,
+  today: todayProp,
 }: {
   api: ApiClient;
   canManage: boolean;
+  /** The company's today (YYYY-MM-DD); India's by default, as the server's. */
+  today?: string;
 }) {
+  const today = todayProp ?? todayIn("Asia/Kolkata");
+  const [from, setFrom] = useState("");
   const [state, reload] = useLoad(() => getClaimSettings(api), [api]);
   const [area] = useLoad(() => listPolicySettings(api), [api]);
   const [draft, setDraft] = useState<ClaimSettingsDraft | null>(null);
@@ -87,6 +94,7 @@ export function ClaimSettingsForm({
       ? area.data.data.find((a) => a.area === "claims")
       : undefined;
   const locked = !!setting?.lock;
+  const schedulable = !!setting?.schedulable;
   const editable = canManage && !locked;
   const off = !editable || busy;
   const d = draft ?? draftOf(s);
@@ -96,20 +104,27 @@ export function ClaimSettingsForm({
     setMessage(null);
     setProblem(null);
     const e = claimSettingsErrors(d);
+    const fromError = schedulable ? applyFromError(from, today, setting?.closedThrough) : undefined;
+    if (fromError) e.applyFrom = fromError;
     setErrors(e);
     if (Object.keys(e).length > 0) return;
     setBusy(true);
-    const r = await saveClaimSettings(api, putOf(d), etag);
+    const r = await saveClaimSettings(api, putOf(d), etag, schedulable ? from : "");
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
       setDraft(null);
       setErrors({});
       setMessage(
-        `Reimbursement settings saved. They apply to claims submitted from ${dayLabel(r.data.changesApplyFrom)}; claims already submitted keep their terms.`,
+        from && schedulable
+          ? `Reimbursement settings saved. They apply from ${dayLabel(from)}; today's values stay until then. Admin › Policy settings lists the change.`
+          : `Reimbursement settings saved. They apply to claims submitted from ${dayLabel(r.data.changesApplyFrom)}; claims already submitted keep their terms.`,
       );
+      setFrom("");
       return reload();
     }
+    const datedWords = from && schedulable ? datedRefusal(r) : null;
+    if (datedWords) return setProblem(datedWords);
     if (r.kind === "invalid") {
       const fe: Record<string, string> = {};
       for (const f of Object.keys(r.fields)) fe[f] = "Check this value.";
@@ -239,6 +254,9 @@ export function ClaimSettingsForm({
             onChange={(v) => set({ benefitTypesEnabled: v })}
           />
         </fieldset>
+        {editable && schedulable && (
+          <ApplyFrom value={from} onChange={setFrom} today={today} closedThrough={setting?.closedThrough} error={errors.applyFrom} disabled={busy} />
+        )}
         {editable && (
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy}>

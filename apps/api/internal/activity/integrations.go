@@ -25,13 +25,13 @@ const firstRelease = "Owner decision 2026-12-16 (item 20)"
 
 // unavailable lists what this release does not offer, with the reason and its source.
 var unavailable = []api.Integration{
-	{Key: api.IntegrationKeyMicrosoftSignIn, Name: "Microsoft 365 sign-in", Category: api.IntegrationCategorySignIn, Reason: api.Deferred, Source: "AUTH-015"},
-	{Key: api.IntegrationKeyMicrosoftTeams, Name: "Microsoft Teams", Category: api.IntegrationCategoryNotifications, Reason: api.NotInFirstRelease, Source: firstRelease},
-	{Key: api.IntegrationKeySlack, Name: "Slack", Category: api.IntegrationCategoryNotifications, Reason: api.NotInFirstRelease, Source: firstRelease},
-	{Key: api.IntegrationKeyEsslBiometric, Name: "eSSL biometric devices", Category: api.IntegrationCategoryAttendance, Reason: api.NotInFirstRelease, Source: firstRelease},
-	{Key: api.IntegrationKeyHdfcSalaryFile, Name: "HDFC salary file", Category: api.IntegrationCategoryPayroll, Reason: api.NotInFirstRelease, Source: firstRelease},
-	{Key: api.IntegrationKeyTraces, Name: "TRACES", Category: api.IntegrationCategoryCompliance, Reason: api.Blocked, Source: "BR-INT-001"},
-	{Key: api.IntegrationKeyJiraCloud, Name: "Jira Cloud", Category: api.IntegrationCategoryWork, Reason: api.NotPlanned, Source: "TIME-002"},
+	{Key: api.IntegrationKeyMicrosoftSignIn, Name: "Microsoft 365 sign-in", Category: api.IntegrationCategorySignIn, Reason: api.IntegrationReasonDeferred, Source: "AUTH-015"},
+	{Key: api.IntegrationKeyMicrosoftTeams, Name: "Microsoft Teams", Category: api.IntegrationCategoryNotifications, Reason: api.IntegrationReasonNotInFirstRelease, Source: firstRelease},
+	{Key: api.IntegrationKeySlack, Name: "Slack", Category: api.IntegrationCategoryNotifications, Reason: api.IntegrationReasonNotInFirstRelease, Source: firstRelease},
+	{Key: api.IntegrationKeyEsslBiometric, Name: "eSSL biometric devices", Category: api.IntegrationCategoryAttendance, Reason: api.IntegrationReasonNotInFirstRelease, Source: firstRelease},
+	{Key: api.IntegrationKeyHdfcSalaryFile, Name: "HDFC salary file", Category: api.IntegrationCategoryPayroll, Reason: api.IntegrationReasonNotInFirstRelease, Source: firstRelease},
+	{Key: api.IntegrationKeyTraces, Name: "TRACES", Category: api.IntegrationCategoryCompliance, Reason: api.IntegrationReasonBlocked, Source: "BR-INT-001"},
+	{Key: api.IntegrationKeyJiraCloud, Name: "Jira Cloud", Category: api.IntegrationCategoryWork, Reason: api.IntegrationReasonNotPlanned, Source: "TIME-002"},
 }
 
 func (h *Handlers) ListIntegrations(ctx context.Context, _ api.ListIntegrationsRequestObject) (api.ListIntegrationsResponseObject, error) {
@@ -77,13 +77,13 @@ func (h *Handlers) googleCard(ctx context.Context, tx db.Tx) (api.Integration, e
 	}
 	switch {
 	case !g.Configured:
-		c.Status, c.Reason = api.NotConfigured, api.OperatorSetup
+		c.Status, c.Reason = api.NotConfigured, api.IntegrationReasonOperatorSetup
 	case !g.Allowed:
-		c.Status, c.Reason = api.NotConfigured, api.CompanyOff
+		c.Status, c.Reason = api.NotConfigured, api.IntegrationReasonCompanyOff
 	case len(g.Domains) == 0: // D-36b: no company domain listed, so nobody signs in with Google
-		c.Status, c.Reason = api.NotConfigured, api.NoDomains
+		c.Status, c.Reason = api.NotConfigured, api.IntegrationReasonNoDomains
 	default:
-		c.Status, c.Reason = api.Available, api.InUse
+		c.Status, c.Reason = api.Available, api.IntegrationReasonInUse
 	}
 	c.Google = &g
 	return c, nil
@@ -104,22 +104,22 @@ func emailCard(ctx context.Context, tx db.Tx, dep email.Deployment) (api.Integra
 		return c, err
 	}
 	m.SendingEnabled = &sending
-	c.Status, c.Reason = api.NotConfigured, api.OperatorSetup
+	c.Status, c.Reason = api.NotConfigured, api.IntegrationReasonOperatorSetup
 	switch {
 	case dep.Configured() && key:
 		m.Delivery = api.EmailIntegrationDeliverySmtp
 		c.Source = "IMP-172"
 		switch {
 		case !verified:
-			c.Reason = api.AwaitingTest
+			c.Reason = api.IntegrationReasonAwaitingTest
 		case !sending:
-			c.Reason = api.CompanyOff
+			c.Reason = api.IntegrationReasonCompanyOff
 		default:
-			c.Status, c.Reason = api.Available, api.SmtpConfigured
+			c.Status, c.Reason = api.Available, api.IntegrationReasonSmtpConfigured
 		}
 	case key:
 		m.Delivery = api.EmailIntegrationDeliveryConsole
-		c.Status, c.Reason = api.Available, api.ConsoleDemo
+		c.Status, c.Reason = api.Available, api.IntegrationReasonConsoleDemo
 	}
 	rows, err := tx.Query(ctx, `SELECT status, coalesce(reason, ''), deliveries FROM app.notification_delivery_summary($1)`, deliveryDays)
 	if err != nil {
@@ -175,7 +175,7 @@ func emailCard(ctx context.Context, tx db.Tx, dep email.Deployment) (api.Integra
 // who may open them (all-branch payroll.runs.view, manage or approve, as the runs pages need).
 func bankAdviceCard(ctx context.Context, tx db.Tx) (api.Integration, error) {
 	c := api.Integration{Key: api.IntegrationKeyBankAdvice, Name: "Bank advice file", Category: api.IntegrationCategoryPayroll,
-		Status: api.Available, Reason: api.GenericExport, Source: "PAY-011"}
+		Status: api.Available, Reason: api.IntegrationReasonGenericExport, Source: "PAY-011"}
 	b := api.BankAdviceIntegration{Format: api.Generic}
 	if err := tx.QueryRow(ctx, `SELECT app.bound_user_all_scope('payroll.runs.view') OR app.bound_user_all_scope('payroll.runs.manage')
 		OR app.bound_user_all_scope('payroll.runs.approve')`).Scan(&b.CanOpenRuns); err != nil {

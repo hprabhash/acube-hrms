@@ -207,6 +207,7 @@ leave-settings:
     x-acube-audit: leave.settings_updated
     parameters:
       - *ifMatch
+      - $ref: "../components/common.yaml#/parameters/EffectiveFrom"
     requestBody:
       required: true
       content:
@@ -754,6 +755,7 @@ leave-policy:
     x-acube-audit: leave.policy_updated
     parameters:
       - *ifMatch
+      - $ref: "../components/common.yaml#/parameters/EffectiveFrom"
     requestBody:
       required: true
       content:

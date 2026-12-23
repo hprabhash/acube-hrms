@@ -122,7 +122,9 @@ export type PayrollEmployee = Schemas["PayrollEmployee"];
 export type EmployeeSalary = Schemas["EmployeeSalary"];
 
 export const getSettings = (api: ApiClient) => call<PayrollSettingsData>(() => api.GET("/payroll/settings"));
-export const saveSettings = (api: ApiClient, body: SettingsWrite) => call<PayrollSettingsData>(() => api.PUT("/payroll/settings", { body }));
+/** from: Z-52b (KL-121), a later day the change applies from; "" applies it now. */
+export const saveSettings = (api: ApiClient, body: SettingsWrite, from = "") =>
+  call<PayrollSettingsData>(() => api.PUT("/payroll/settings", { ...(from ? { params: { header: { "Effective-From": from } } } : {}), body }));
 export const addComponent = (api: ApiClient, body: Schemas["SalaryComponentCreate"]) =>
   call<SalaryComponent>(() => api.POST("/payroll/components", { params: { header: key() }, body }));
 export const updateComponent = (api: ApiClient, componentId: string, body: Schemas["SalaryComponentUpdate"]) =>

@@ -741,6 +741,7 @@ timesheet-settings:
     x-acube-audit: timesheet.settings_updated
     parameters:
       - *ifMatch
+      - $ref: "../components/common.yaml#/parameters/EffectiveFrom"
     requestBody:
       required: true
       content:

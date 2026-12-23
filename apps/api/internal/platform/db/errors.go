@@ -32,6 +32,16 @@ func SQLState(err error) string {
 	return ""
 }
 
+// Constraint is the constraint a PostgreSQL error names, or "" (a function's RAISE ... CONSTRAINT
+// names the rule it refused, as app.schedule_policy_setting_change does).
+func Constraint(err error) string {
+	var pe *pgconn.PgError
+	if errors.As(err, &pe) {
+		return pe.ConstraintName
+	}
+	return ""
+}
+
 // IsRowSecurity reports a write refused by a row-level security policy: the row is not the bound
 // company's. The API checks permissions before writing, so this never happens in normal use; it
 // is reported as a tenant-binding refusal (Z-09c, D-08).

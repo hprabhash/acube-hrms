@@ -16,5 +16,14 @@ export const listPolicySettingVersions = (api: ApiClient, area: PolicySettingAre
 export const lockPolicySetting = (api: ApiClient, area: PolicySettingArea, reason: string) =>
   call<PolicySetting>(() => api.POST("/policy-settings/{area}/lock", { params: { path: { area } }, body: { reason } }));
 
+// Z-52a (KL-121): an area's changes dated ahead, and the owner's cancel.
+export type ScheduledPolicyChange = Schemas["ScheduledPolicyChange"];
+
+export const listScheduledChanges = (api: ApiClient, area: PolicySettingArea) =>
+  call<Schemas["ScheduledPolicyChangeList"]>(() => api.GET("/policy-settings/{area}/scheduled-changes", { params: { path: { area } } }));
+
+export const cancelScheduledChange = (api: ApiClient, area: PolicySettingArea, changeId: string) =>
+  call<undefined>(() => api.DELETE("/policy-settings/{area}/scheduled-changes/{changeId}", { params: { path: { area, changeId } } }));
+
 export const unlockPolicySetting = (api: ApiClient, area: PolicySettingArea, reason: string) =>
   call<PolicySetting>(() => api.POST("/policy-settings/{area}/unlock", { params: { path: { area } }, body: { reason } }));

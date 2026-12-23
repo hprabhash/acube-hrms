@@ -625,6 +625,7 @@ claim-settings:
     x-acube-audit: claim.settings_updated
     parameters:
       - *ifMatch
+      - $ref: "../components/common.yaml#/parameters/EffectiveFrom"
     requestBody:
       required: true
       content:

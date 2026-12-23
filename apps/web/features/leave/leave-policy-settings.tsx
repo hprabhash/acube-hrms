@@ -14,6 +14,7 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
+import { useDated } from "@/features/policy-settings/apply-from";
 import { closedLine, lockLine } from "@/features/policy-settings/policy-settings-logic";
 import { closeYear, getPolicy, listClosings, savePolicy, type LeavePolicy, type LeavePolicyValues, type LeaveYearClosing } from "./leave-client";
 import { HOUR_KEYS, POLICY_FIELDS, carryForwardLine, closingProblem, closingTotals, lawLabel, policyProblem } from "./leave-policy-logic";
@@ -36,10 +37,21 @@ function Notice({ message, problem }: { message: string | null; problem: string 
   );
 }
 
-export function LeavePolicySettings({ api, canManage, thisYear }: { api: ApiClient; canManage: boolean; thisYear: number }) {
+export function LeavePolicySettings({
+  api,
+  canManage,
+  thisYear,
+  today,
+}: {
+  api: ApiClient;
+  canManage: boolean;
+  thisYear: number;
+  /** The company's today (YYYY-MM-DD), for a change dated ahead; India's by default. */
+  today?: string;
+}) {
   return (
     <div className="grid gap-6">
-      <PolicyForm api={api} canManage={canManage} />
+      <PolicyForm api={api} canManage={canManage} today={today} />
       <YearClose api={api} canManage={canManage} thisYear={thisYear} />
     </div>
   );
@@ -74,9 +86,11 @@ function fromDraft(d: Draft): LeavePolicyValues {
   return out as LeavePolicyValues;
 }
 
-function PolicyForm({ api, canManage }: { api: ApiClient; canManage: boolean }) {
+function PolicyForm({ api, canManage, today }: { api: ApiClient; canManage: boolean; today?: string }) {
   const [state, reload] = useLoad(() => getPolicy(api), [api]);
   const [area] = useLoad(() => listPolicySettings(api), [api]);
+  const areaSetting = area.kind === "ok" ? area.data.data.find((a) => a.area === "leave_policy") : undefined;
+  const dated = useDated(areaSetting, today, canManage && !areaSetting?.lock);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -97,16 +111,23 @@ function PolicyForm({ api, canManage }: { api: ApiClient; canManage: boolean }) 
     setMessage(null);
     setProblem(null);
     setErrors({});
+    const fromError = dated.error();
+    if (fromError) return setErrors({ applyFrom: fromError });
     setBusy(true);
-    const r = await savePolicy(api, fromDraft(d), state.kind === "ok" ? (state.etag ?? state.data.version) : "");
+    const r = await savePolicy(api, fromDraft(d), state.kind === "ok" ? (state.etag ?? state.data.version) : "", dated.from);
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
+    const datedWords = dated.refusal(r);
+    if (datedWords) return setProblem(datedWords);
     if (r.kind === "ok") {
       setDraft(null);
+      const later = dated.savedWords("Leave policy");
+      dated.reset();
       setMessage(
-        r.data.belowMinimum.length > 0
+        later ??
+        (r.data.belowMinimum.length > 0
           ? `Leave policy saved. ${r.data.belowMinimum.length} ${r.data.belowMinimum.length === 1 ? "value is" : "values are"} below the leave law's minimum: check with the CA or legal adviser.`
-          : "Leave policy saved. It applies from today, or after the last closed period.",
+          : "Leave policy saved. It applies from today, or after the last closed period."),
       );
       return reload();
     }
@@ -278,6 +299,9 @@ function PolicyForm({ api, canManage }: { api: ApiClient; canManage: boolean }) 
           <div className="grid gap-4 sm:grid-cols-3">{POLICY_FIELDS.filter((f) => f.group === "optional").map(field)}</div>
         </fieldset>
       </div>
+      {canManage && dated.control({ disabled: busy, error: errors.applyFrom }) && (
+        <div className="border-t border-ac-border px-5 py-3">{dated.control({ disabled: busy, error: errors.applyFrom })}</div>
+      )}
       {canManage && (
         <div className="flex flex-wrap justify-end gap-2 border-t border-ac-border px-5 py-3">
           <button type="button" className={buttonClass} disabled={!draft || busy} onClick={() => setDraft(null)}>

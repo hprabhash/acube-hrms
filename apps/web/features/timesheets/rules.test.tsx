@@ -2,7 +2,7 @@
 // BR-TIM-001; TIME-006, TIME-007): the deadline and the late and overdue flags, the daily note,
 // Done % shown only when the company turns it on, the approver's reopening with a reason, and
 // Timesheets › Settings, against the fake API.
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call } from "@/lib/fake-api";
@@ -279,6 +279,26 @@ describe("TimesheetSettingsForm", () => {
     ...over,
   });
   const area = (lock: unknown = null) => ({ data: [{ area: "timesheets", label: "Timesheets", lock }] });
+
+  // Z-52b (KL-121): a change dated ahead, as the Effective-From header.
+  it("dates a timesheet settings change ahead", async () => {
+    const { api, calls } = routedApi((c) => {
+      if (c.url === "/timesheet-settings" && c.method === "PUT") return [200, settings({ noteAboveHours: 10 })];
+      if (c.url === "/timesheet-settings") return [200, settings()];
+      if (c.url === "/policy-settings") return [200, { data: [{ area: "timesheets", label: "Timesheets", lock: null, schedulable: true, closedThrough: null }] }];
+      return [500];
+    });
+    const user = userEvent.setup();
+    render(<TimesheetSettingsForm api={api} canManage today="2026-12-23" />);
+    const note = await screen.findByLabelText("Ask for a note on a day over (hours)");
+    await user.clear(note);
+    await user.type(note, "10");
+    await user.click(await screen.findByRole("radio", { name: "From a later day" }));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2027-01-04" } });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Timesheet settings saved. It applies from 4 Jan 2027");
+    expect(calls.find((c) => c.method === "PUT")?.headers.get("Effective-From")).toBe("2027-01-04");
+  });
 
   it("shows the values with their source, and saves a change for the weeks after this one", async () => {
     let saved = false;

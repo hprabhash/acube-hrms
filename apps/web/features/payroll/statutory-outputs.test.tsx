@@ -2,7 +2,7 @@
 // PAY-009; Statutory.dc.html): the ECR, ESI and PT registers of approved runs and a Form 130 Part B/C
 // draft, every one marked "Verify before filing", with the format's source and what is not verified;
 // and the statutory output settings (NCP rounding) with their source and the org admin's lock.
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
@@ -431,6 +431,25 @@ const settings = (over: Record<string, unknown> = {}) => ({
 const area = (lock: unknown = null) => ({ data: [{ area: "statutory_outputs", label: "Statutory outputs", lock }] });
 
 describe("StatutoryOutputSettingsForm", () => {
+  // Z-52b (KL-121): a change dated ahead, as the Effective-From header.
+  it("dates a statutory output settings change ahead", async () => {
+    const { api, calls } = routedApi((c) => {
+      if (c.url === "/payroll/statutory-output-settings" && c.method === "PUT") return [200, settings({ ecrNcpRounding: "down" })];
+      if (c.url === "/payroll/statutory-output-settings") return [200, settings()];
+      if (c.url === "/policy-settings")
+        return [200, { data: [{ area: "statutory_outputs", label: "Statutory outputs", lock: null, schedulable: true, closedThrough: "2026-11-30" }] }];
+      return [500];
+    });
+    const user = userEvent.setup();
+    render(<StatutoryOutputSettingsForm api={api} canManage today="2026-12-23" />);
+    await user.click(await screen.findByLabelText(/Round half days down/));
+    await user.click(await screen.findByRole("radio", { name: "From a later day" }));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2027-01-01" } });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Statutory output settings saved. It applies from 1 Jan 2027");
+    expect(calls.find((c) => c.method === "PUT")?.headers.get("Effective-From")).toBe("2027-01-01");
+  });
+
   it("shows the rounding and formats with their sources, and saves rounding down", async () => {
     let put: Call | undefined;
     const { api } = routedApi((c) => {

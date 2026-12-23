@@ -399,6 +399,7 @@ attendance-settings:
     x-acube-audit: attendance.settings_updated
     parameters:
       - *ifMatch
+      - $ref: "../components/common.yaml#/parameters/EffectiveFrom"
     requestBody:
       required: true
       content:

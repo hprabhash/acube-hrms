@@ -45,6 +45,8 @@ import {
 } from "./leave-client";
 import { LeaveDocumentLinks } from "./leave-documents";
 import { typeRule } from "./leave-policy-logic";
+import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
+import { useDated } from "@/features/policy-settings/apply-from";
 
 const KIND_LABEL: Record<LeaveKind, string> = {
   regular: "Regular, with a yearly allowance",
@@ -60,11 +62,20 @@ const KIND_LABEL: Record<LeaveKind, string> = {
 };
 import { RequestStatus } from "./my-leave";
 
-export function LeavePolicy({ api, canManage }: { api: ApiClient; canManage: boolean }) {
+export function LeavePolicy({
+  api,
+  canManage,
+  today,
+}: {
+  api: ApiClient;
+  canManage: boolean;
+  /** The company's today (YYYY-MM-DD), for a change dated ahead; India's by default. */
+  today?: string;
+}) {
   return (
     <div className="grid gap-6">
       <LeaveTypes api={api} canManage={canManage} />
-      <WeeklyOffs api={api} canManage={canManage} />
+      <WeeklyOffs api={api} canManage={canManage} today={today} />
       <AllRequests api={api} />
       <AllWorkFromHome api={api} />
     </div>
@@ -417,8 +428,13 @@ function TypeDialog({ api, type, onClose, onSaved }: { api: ApiClient; type: Lea
     </FormDialog>
   );
 }
-function WeeklyOffs({ api, canManage }: { api: ApiClient; canManage: boolean }) {
+function WeeklyOffs({ api, canManage, today }: { api: ApiClient; canManage: boolean; today?: string }) {
   const [state, reload] = useLoad(() => getSettings(api), [api]);
+  // Z-52b (KL-121): weekly offs may be dated ahead; the recount then runs on the day.
+  const [areas] = useLoad(() => listPolicySettings(api), [api]);
+  const area = areas.kind === "ok" ? areas.data.data.find((a) => a.area === "leave") : undefined;
+  const dated = useDated(area, today, canManage && !area?.lock);
+  const [fromError, setFromError] = useState<string | undefined>(undefined);
   const [chosen, setChosen] = useState<number[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -433,13 +449,24 @@ function WeeklyOffs({ api, canManage }: { api: ApiClient; canManage: boolean }) 
     setProblem(null);
     if (state.kind !== "ok" || !chosen) return;
     if (chosen.length > 6) return setProblem("At least one day a week must be a working day.");
+    const fe = dated.error();
+    setFromError(fe);
+    if (fe) return;
     setBusy(true);
-    const r = await saveSettings(api, [...chosen].sort(), state.etag ?? state.data.version);
+    const r = await saveSettings(api, [...chosen].sort(), state.etag ?? state.data.version, dated.from);
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
+    const datedWords = dated.refusal(r);
+    if (datedWords) return setProblem(datedWords);
     if (r.kind === "ok") {
       setChosen(null);
-      setMessage("Weekly offs saved. Pending leave and approved leave not yet started were counted again, and the people affected are told.");
+      const later = dated.savedWords("Weekly offs");
+      dated.reset();
+      setMessage(
+        later
+          ? `${later} Leave is counted again on that day.`
+          : "Weekly offs saved. Pending leave and approved leave not yet started were counted again, and the people affected are told.",
+      );
       return reload();
     }
     setProblem(failMessage(r));
@@ -480,6 +507,9 @@ function WeeklyOffs({ api, canManage }: { api: ApiClient; canManage: boolean }) 
           );
         })}
       </fieldset>
+      {canManage && area?.schedulable && !area.lock && (
+        <div className="border-t border-ac-border px-5 py-3">{dated.control({ disabled: busy, error: fromError })}</div>
+      )}
       {canManage && (
         <div className="flex justify-end border-t border-ac-border px-5 py-3">
           <button type="button" className={primaryClass} disabled={!changed || busy} onClick={() => void save()}>

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { FormDialog, SelectField, TextField } from "@/components/app/kit";
 import { fieldMessage } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
+import { ApplyFrom, applyFromError, datedRefusal } from "@/features/policy-settings/apply-from";
 
 export type FieldSpec = {
   name: string;
@@ -48,6 +49,7 @@ export function RecordEditor<T>({
   codeTaken,
   check,
   invalidMessages = {},
+  dated,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -58,8 +60,10 @@ export function RecordEditor<T>({
   editing: boolean;
   /** The field a 409 belongs to (the unique one). */
   conflictField: string;
-  save: (values: Values) => Promise<Result<T>>;
-  onSaved: (saved: T) => void;
+  /** from: Z-52a/b (KL-121), the later day chosen ("" for now), when `dated` is given. */
+  save: (values: Values, from: string) => Promise<Result<T>>;
+  /** from: the later day chosen for a dated change ("" for now). */
+  onSaved: (saved: T, from: string) => void;
   /** Messages for conflicts that belong to the whole record, by code. */
   conflictMessages?: Record<string, string>;
   /** The message for a duplicate code, when the record is not a branch. */
@@ -68,8 +72,12 @@ export function RecordEditor<T>({
   check?: (values: Values) => Record<string, string | undefined>;
   /** Messages for the API's field codes, by field then code (IMP-145: a taken grade code). */
   invalidMessages?: Record<string, Record<string, string>>;
+  /** Z-52a/b (KL-121): offer a later day for a policy settings change: the company's today and the
+   * area's closed period. */
+  dated?: { today: string; closedThrough: string | null | undefined };
 }) {
   const [values, setValues] = useState<Values>(initial);
+  const [from, setFrom] = useState("");
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -77,6 +85,7 @@ export function RecordEditor<T>({
   useEffect(() => {
     if (open) {
       setValues(initial);
+      setFrom("");
       setErrors({});
       setProblem(null);
     }
@@ -92,14 +101,21 @@ export function RecordEditor<T>({
       if (f.required && !values[f.name]?.trim()) missing[f.name] = `Enter ${f.label.toLowerCase()}.`;
     }
     Object.assign(missing, Object.fromEntries(Object.entries(check?.(values) ?? {}).filter(([k, m]) => m && !missing[k])));
+    const fromError = dated ? applyFromError(from, dated.today, dated.closedThrough) : undefined;
+    if (fromError) missing.applyFrom = fromError;
     setErrors(missing);
     setProblem(null);
     if (Object.values(missing).some(Boolean)) return;
     setBusy(true);
-    const r = await save(values);
+    const r = await save(values, dated ? from : "");
     setBusy(false);
+    const datedWords = dated && from ? datedRefusal(r) : null;
+    if (datedWords) {
+      setProblem(datedWords);
+      return;
+    }
     if (r.kind === "ok") {
-      onSaved(r.data);
+      onSaved(r.data, dated ? from : "");
       onOpenChange(false);
       return;
     }
@@ -159,6 +175,9 @@ export function RecordEditor<T>({
             onChange={(e) => setValues({ ...values, [f.name]: f.upper ? e.target.value.toUpperCase() : e.target.value })}
           />
         ),
+      )}
+      {dated && (
+        <ApplyFrom value={from} onChange={setFrom} today={dated.today} closedThrough={dated.closedThrough} error={errors.applyFrom} disabled={busy} />
       )}
     </FormDialog>
   );

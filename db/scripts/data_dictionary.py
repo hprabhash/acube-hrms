@@ -12,7 +12,7 @@ import sys
 
 GROUPS = [
     ("Platform", "tenants platform_users platform_sessions platform_recovery_codes platform_audit_events "
-     "organization_settings organization_legal_details employee_id_sequences company_suspension_requests policy_setting_versions policy_setting_locks"),
+     "organization_settings organization_legal_details employee_id_sequences company_suspension_requests policy_setting_versions policy_setting_locks policy_setting_schedules"),
     ("Organization", "branches departments designations holiday_calendars holidays optional_holidays master_values master_value_labels grades"),
     ("Identity and access", "users password_credentials external_identities sessions mfa_totp_factors mfa_recovery_codes "
      "trusted_devices two_step_challenges authentication_events invitations password_reset_tokens email_verification_tokens "
@@ -97,6 +97,7 @@ DATA_CLASS.update({
     # IMP-152: copies of the settings stores, with who changed or locked them and why.
     "policy_setting_versions": "Internal (the changer's user ID is Personal)",
     "policy_setting_locks": "Internal (who locked or unlocked, and the reason, are Personal)",
+    "policy_setting_schedules": "Internal (who scheduled or cancelled a change is Personal)",
     # IMP-154: a closed leave year (who closed it, under which law); its lines are per employee.
     "leave_year_closings": "Internal (who closed the year is Personal)",
     "clients": "Personal (the primary contact's name, role, email and phone; the rest is Internal)",

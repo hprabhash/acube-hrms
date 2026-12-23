@@ -14,15 +14,19 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
+import { formatDateTime } from "@/features/security/format";
 import {
+  cancelScheduledChange,
   listPolicySettingVersions,
   listPolicySettings,
+  listScheduledChanges,
   lockPolicySetting,
   unlockPolicySetting,
   type PolicySetting,
   type PolicySettingVersion,
+  type ScheduledPolicyChange,
 } from "./policy-settings-client";
-import { appliesFrom, changedLine, closedLine, lockLine, reasonError, versionRows } from "./policy-settings-logic";
+import { appliesFrom, changedLine, closedLine, dayLabel, fieldLabel, lockLine, reasonError, valueWords, versionRows } from "./policy-settings-logic";
 
 const PILL = "inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full px-2 text-[11px] font-semibold whitespace-nowrap";
 
@@ -31,6 +35,7 @@ export function PolicySettingsPage({ api, timeZone }: { api: ApiClient; timeZone
   const [list, setList] = useState<PolicySetting[] | null>(null);
   const [locking, setLocking] = useState<{ area: PolicySetting; lock: boolean } | null>(null);
   const [history, setHistory] = useState<PolicySetting | null>(null);
+  const [ahead, setAhead] = useState<PolicySetting | null>(null);
   const [flash, setFlash] = useState<Flash>(null);
 
   useEffect(() => {
@@ -69,6 +74,7 @@ export function PolicySettingsPage({ api, timeZone }: { api: ApiClient; timeZone
               setLocking({ area: p, lock });
             }}
             onHistory={() => setHistory(p)}
+            onAhead={() => setAhead(p)}
           />
         ))}
       </div>
@@ -82,6 +88,7 @@ export function PolicySettingsPage({ api, timeZone }: { api: ApiClient; timeZone
         />
       )}
       {history && <HistoryDialog api={api} area={history} timeZone={timeZone} onClose={() => setHistory(null)} />}
+      {ahead && <AheadDialog api={api} area={ahead} timeZone={timeZone} onClose={() => setAhead(null)} />}
     </div>
   );
 }
@@ -91,11 +98,13 @@ function AreaCard({
   timeZone,
   onLock,
   onHistory,
+  onAhead,
 }: {
   area: PolicySetting;
   timeZone: string;
   onLock: (lock: boolean) => void;
   onHistory: () => void;
+  onAhead: () => void;
 }) {
   const id = useId();
   const closed = closedLine(p.closedThrough, p.area);
@@ -127,6 +136,11 @@ function AreaCard({
         <button type="button" className={buttonClass} onClick={onHistory}>
           History
         </button>
+        {p.schedulable && (
+          <button type="button" className={buttonClass} onClick={onAhead}>
+            Dated ahead
+          </button>
+        )}
         {p.canLock && (
           <button type="button" className={buttonClass} onClick={() => onLock(!p.lock)}>
             {p.lock ? "Unlock" : "Lock"}
@@ -210,6 +224,81 @@ function HistoryDialog({ api, area, timeZone, onClose }: { api: ApiClient; area:
             <ol className="m-0 grid list-none gap-3 p-0">
               {state.data.data.map((v) => (
                 <VersionItem key={v.version} version={v} timeZone={timeZone} />
+              ))}
+            </ol>
+          ))}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Z-52a (KL-121): the area's changes dated ahead, the next first, and their owner's cancel.
+const STATE_WORDS: Record<ScheduledPolicyChange["state"], string> = { pending: "Pending", applied: "Applied", cancelled: "Cancelled", blocked: "Not applied" };
+
+function AheadDialog({ api, area, timeZone, onClose }: { api: ApiClient; area: PolicySetting; timeZone: string; onClose: () => void }) {
+  const [state, reload] = useLoad(() => listScheduledChanges(api, area.area), [api, area.area]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function cancel(c: ScheduledPolicyChange) {
+    setBusy(c.id);
+    setProblem(null);
+    const r = await cancelScheduledChange(api, area.area, c.id);
+    setBusy(null);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok" && !(r.kind === "conflict" && r.code === "not_pending")) setProblem(failMessage(r));
+    reload();
+  }
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogTitle>{`${area.title}: dated ahead`}</DialogTitle>
+        <DialogDescription>
+          Changes saved to apply from a later day. Each becomes a new version on its day, unless the area is locked by then.
+        </DialogDescription>
+        {problem && (
+          <p role="alert" className="m-0 text-[13px] text-ac-error">
+            {problem}
+          </p>
+        )}
+        {state.kind === "loading" && <LoadingRows rows={2} label="Loading the changes dated ahead" />}
+        {state.kind !== "loading" && state.kind !== "ok" && <ErrorState message={failMessage(state)} onRetry={reload} />}
+        {state.kind === "ok" &&
+          (state.data.data.length === 0 ? (
+            <p className="m-0 text-[13px] text-ac-fg-2">Nothing is dated ahead. Choose a later day when saving on the settings screen.</p>
+          ) : (
+            <ol className="m-0 grid list-none gap-3 p-0">
+              {state.data.data.map((c) => (
+                <li key={c.id} className="grid gap-1.5 rounded-lg border border-ac-border p-3">
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <strong className="text-[13px] text-ac-fg">From {dayLabel(c.applyOn)}</strong>
+                    <span className={cn(PILL, c.state === "blocked" ? "bg-ac-warning-soft text-ac-warning" : "bg-ac-hover text-ac-fg-2")}>{STATE_WORDS[c.state]}</span>
+                  </div>
+                  <p className="m-0 text-[12px] text-ac-muted">
+                    Scheduled by {c.createdBy}, {formatDateTime(c.createdAt, timeZone)}
+                  </p>
+                  {c.outcome && <p className="m-0 text-[12px] text-ac-fg-2">{c.outcome}</p>}
+                  <dl className="m-0 grid grid-cols-[minmax(0,auto)_1fr] gap-x-3 gap-y-0.5 text-[12px]">
+                    {Object.entries(c.changes).map(([k, v]) => (
+                      <div key={k} className="contents">
+                        <dt className="text-ac-fg-2">{fieldLabel(k)}</dt>
+                        <dd className="m-0 break-words text-ac-fg">{valueWords(v)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {c.canCancel && (
+                    <div>
+                      <button
+                        type="button"
+                        className={buttonClass}
+                        disabled={busy === c.id}
+                        aria-label={`Cancel change from ${dayLabel(c.applyOn)}`}
+                        onClick={() => void cancel(c)}
+                      >
+                        Cancel change
+                      </button>
+                    </div>
+                  )}
+                </li>
               ))}
             </ol>
           ))}

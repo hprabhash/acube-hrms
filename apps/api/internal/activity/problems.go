@@ -34,3 +34,9 @@ func (x problem) VisitLockPolicySettingResponse(w http.ResponseWriter) error   {
 func (x problem) VisitUnlockPolicySettingResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitStartAuditExportResponse(w http.ResponseWriter) error    { return x.Write(w) }
 func (x problem) VisitGetOperationResponse(w http.ResponseWriter) error        { return x.Write(w) }
+func (x problem) VisitListPolicySettingScheduledChangesResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitCancelPolicySettingScheduledChangeResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}

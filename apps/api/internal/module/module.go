@@ -29,7 +29,17 @@ func (m Base) Read(ctx context.Context, fn func(context.Context, db.Tx, db.Bindi
 
 // Write runs fn bound to the caller's session in a read-write transaction, after the CSRF
 // check (standard-write limit). Database refusals are translated (Translate).
+//
+// Z-52a (KL-121): a save that carries Effective-From is dated ahead instead (Scheduled): fn runs
+// with every rule and is undone, and the settings that differ are kept for that day.
 func (m Base) Write(ctx context.Context, fn func(context.Context, db.Tx, db.Binding) error) error {
+	area, on, dated, err := scheduleOf(ctx)
+	if err != nil {
+		return err
+	}
+	if dated {
+		fn = scheduled(area, on, fn)
+	}
 	return Translate(m.Auth.Session(ctx, db.Write, ratelimit.StandardWrite, fn))
 }
 

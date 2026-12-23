@@ -1,7 +1,7 @@
 // Payroll setup (PAY-003, PAY-004, PAY-007; PayrollSettings.dc.html, Salary.dc.html; IMP-082),
 // written before the screens: settings with provisional defaults, salary components,
 // structures with a CTC preview, and each employee's salary with revisions.
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call } from "@/lib/fake-api";
@@ -69,6 +69,24 @@ function settingsApi(over: (c: Call) => [number, unknown?] | undefined = () => u
 }
 
 describe("PayrollSettings", () => {
+  // Z-52b (KL-121): a change dated ahead, as the Effective-From header.
+  it("dates a payroll settings change ahead", async () => {
+    const { api, calls } = settingsApi((c) =>
+      c.method === "PUT"
+        ? [200, { ...defaults, defaultRegime: "old" }]
+        : c.url === "/policy-settings"
+          ? [200, { data: [{ area: "payroll", title: "Payroll settings and salary components", lock: null, schedulable: true, closedThrough: "2026-11-30" }] }]
+          : undefined,
+    );
+    render(<PayrollSettings api={api} canManage today="2026-12-23" />);
+    await userEvent.click(await screen.findByRole("radio", { name: "Old regime" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "From a later day" }));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2027-04-01" } });
+    await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Payroll settings saved. It applies from 1 Apr 2027");
+    expect(calls.find((c) => c.method === "PUT")?.headers.get("Effective-From")).toBe("2027-04-01");
+  });
+
   it("says the defaults are provisional until saved, and saves every setting", async () => {
     const { api, calls } = settingsApi((c) => (c.method === "PUT" ? [200, { ...defaults, payDay: 28, updatedAt: "2026-12-12T08:00:00Z" }] : undefined));
     const { container } = render(<PayrollSettings api={api} canManage />);

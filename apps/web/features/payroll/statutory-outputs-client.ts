@@ -48,9 +48,10 @@ export const exportForm130Draft = (api: ApiClient, taxYear: number, employeeId: 
   call<StatutoryFile>(() => api.POST("/payroll/form130-draft/{taxYear}", { params: { path: { taxYear } }, body: { employeeId } }));
 export const getStatutoryOutputSettings = (api: ApiClient) =>
   call<StatutoryOutputSettings>(() => api.GET("/payroll/statutory-output-settings"));
-export const saveStatutoryOutputSettings = (api: ApiClient, body: Schemas["StatutoryOutputSettingsPut"], etag: string) =>
+/** from: Z-52b (KL-121), a later day the change applies from; "" applies it now. */
+export const saveStatutoryOutputSettings = (api: ApiClient, body: Schemas["StatutoryOutputSettingsPut"], etag: string, from = "") =>
   call<StatutoryOutputSettings>(() =>
-    api.PUT("/payroll/statutory-output-settings", { params: { header: { "If-Match": etag } }, body }),
+    api.PUT("/payroll/statutory-output-settings", { params: { header: { "If-Match": etag, ...(from ? { "Effective-From": from } : {}) } }, body }),
   );
 
 export const OUTPUT_WORDS: Record<StatutoryFile["kind"], string> = {

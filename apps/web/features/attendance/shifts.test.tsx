@@ -1,6 +1,6 @@
 // Shifts & rules and an employee's shift (IMP-147, ATT-004; BR-ATT-001 provisional defaults).
 // Fictional data.
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
@@ -196,6 +196,29 @@ describe("ShiftsAndRules", () => {
     const put = calls.find((c) => c.method === "PUT" && c.url === "/attendance-settings");
     expect(put?.body).toEqual({ graceMinutes: 10 });
     expect(put?.headers.get("If-Match")).toBe('"3"');
+  });
+
+  // Z-52b (KL-121): a rule change dated ahead, as the Effective-From header; the screen says when.
+  it("dates a rule change ahead when the area takes it", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server({
+      onWrite: (c) =>
+        c.method === "GET" && c.url === "/policy-settings"
+          ? [200, { data: [{ area: "attendance", title: "Attendance rules and shifts", lock: null, schedulable: true, closedThrough: "2026-11-30" }] }]
+          : undefined,
+    });
+    render(<ShiftsAndRules api={api} canManage today="2026-12-23" />);
+    await user.click(await screen.findByRole("button", { name: "Change grace" }));
+    const dialog = await screen.findByRole("dialog", { name: "Change the grace minutes" });
+    await user.clear(within(dialog).getByLabelText("Grace minutes"));
+    await user.type(within(dialog).getByLabelText("Grace minutes"), "10");
+    await user.click(within(dialog).getByRole("radio", { name: "From a later day" }));
+    fireEvent.change(within(dialog).getByLabelText("From"), { target: { value: "2027-02-01" } });
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("status")).textContent).toContain("The change applies from 1 Feb 2027");
+    const put = calls.find((c) => c.method === "PUT" && c.url === "/attendance-settings");
+    expect(put?.headers.get("Effective-From")).toBe("2027-02-01");
+    expect(put?.body).toEqual({ graceMinutes: 10 });
   });
 
   it("changes the half-day threshold in hours, and turns it off with 0 (IMP-157)", async () => {

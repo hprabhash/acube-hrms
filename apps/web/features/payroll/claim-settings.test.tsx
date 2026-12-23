@@ -1,7 +1,7 @@
 // Payroll › Settings › Reimbursements (IMP-167; IMP-166 API; owner decision 2026-12-16 item 13,
 // BR-CLM-001): the values with their source and the day they apply from, a change saved with
 // If-Match, the checks before sending, and the org admin's lock, against the fake API.
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi } from "@/lib/fake-api";
@@ -150,5 +150,36 @@ describe("ClaimSettingsForm", () => {
     const { api } = routedApi(() => [403]);
     render(<ClaimSettingsForm api={api} canManage />);
     expect(await screen.findByRole("alert")).toBeTruthy();
+  });
+
+  // Z-52a (KL-121): the change dated ahead, as the Effective-From header; today's values stay.
+  it("dates a change ahead when the area takes it", async () => {
+    const { api, calls } = routedApi((c) => {
+      if (c.url === "/claim-settings" && c.method === "PUT") return [200, settings({ billThreshold: "800.00" })];
+      if (c.url === "/claim-settings") return [200, settings()];
+      if (c.url === "/policy-settings") return [200, { data: [{ area: "claims", label: "Reimbursements", lock: null, schedulable: true, closedThrough: null }] }];
+      return [500];
+    });
+    const user = userEvent.setup();
+    render(<ClaimSettingsForm api={api} canManage today="2026-12-23" />);
+    const threshold = await screen.findByLabelText("Upload a bill above (₹)");
+    await user.clear(threshold);
+    await user.type(threshold, "800");
+    await user.click(await screen.findByRole("radio", { name: "From a later day" }));
+    const from = screen.getByLabelText("From");
+    fireEvent.change(from, { target: { value: "2027-01-01" } }); // jsdom's date input takes a value, not keystrokes
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("status")).textContent).toContain("They apply from 1 Jan 2027; today's values stay until then.");
+    const put = calls.find((c) => c.method === "PUT");
+    expect(put?.headers.get("Effective-From")).toBe("2027-01-01");
+    expect(put?.body).toEqual({ billThreshold: "800.00", managerFirst: true, benefitTypesEnabled: false });
+    expect((screen.getByRole("radio", { name: "Now" }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("applies now, and offers no later day where the area does not take one", async () => {
+    const { api } = routedApi((c) => (c.url === "/claim-settings" ? [200, settings()] : c.url === "/policy-settings" ? [200, area()] : [500]));
+    render(<ClaimSettingsForm api={api} canManage today="2026-12-23" />);
+    await screen.findByLabelText("Upload a bill above (₹)");
+    expect(screen.queryByRole("radio", { name: "From a later day" })).toBeNull();
   });
 });

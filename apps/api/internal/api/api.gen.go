@@ -2531,46 +2531,46 @@ func (e IntegrationKey) Valid() bool {
 
 // Defines values for IntegrationReason.
 const (
-	AwaitingTest      IntegrationReason = "awaiting_test"
-	Blocked           IntegrationReason = "blocked"
-	CompanyOff        IntegrationReason = "company_off"
-	ConsoleDemo       IntegrationReason = "console_demo"
-	Deferred          IntegrationReason = "deferred"
-	GenericExport     IntegrationReason = "generic_export"
-	InUse             IntegrationReason = "in_use"
-	NoDomains         IntegrationReason = "no_domains"
-	NotInFirstRelease IntegrationReason = "not_in_first_release"
-	NotPlanned        IntegrationReason = "not_planned"
-	OperatorSetup     IntegrationReason = "operator_setup"
-	SmtpConfigured    IntegrationReason = "smtp_configured"
+	IntegrationReasonAwaitingTest      IntegrationReason = "awaiting_test"
+	IntegrationReasonBlocked           IntegrationReason = "blocked"
+	IntegrationReasonCompanyOff        IntegrationReason = "company_off"
+	IntegrationReasonConsoleDemo       IntegrationReason = "console_demo"
+	IntegrationReasonDeferred          IntegrationReason = "deferred"
+	IntegrationReasonGenericExport     IntegrationReason = "generic_export"
+	IntegrationReasonInUse             IntegrationReason = "in_use"
+	IntegrationReasonNoDomains         IntegrationReason = "no_domains"
+	IntegrationReasonNotInFirstRelease IntegrationReason = "not_in_first_release"
+	IntegrationReasonNotPlanned        IntegrationReason = "not_planned"
+	IntegrationReasonOperatorSetup     IntegrationReason = "operator_setup"
+	IntegrationReasonSmtpConfigured    IntegrationReason = "smtp_configured"
 )
 
 // Valid indicates whether the value is a known member of the IntegrationReason enum.
 func (e IntegrationReason) Valid() bool {
 	switch e {
-	case AwaitingTest:
+	case IntegrationReasonAwaitingTest:
 		return true
-	case Blocked:
+	case IntegrationReasonBlocked:
 		return true
-	case CompanyOff:
+	case IntegrationReasonCompanyOff:
 		return true
-	case ConsoleDemo:
+	case IntegrationReasonConsoleDemo:
 		return true
-	case Deferred:
+	case IntegrationReasonDeferred:
 		return true
-	case GenericExport:
+	case IntegrationReasonGenericExport:
 		return true
-	case InUse:
+	case IntegrationReasonInUse:
 		return true
-	case NoDomains:
+	case IntegrationReasonNoDomains:
 		return true
-	case NotInFirstRelease:
+	case IntegrationReasonNotInFirstRelease:
 		return true
-	case NotPlanned:
+	case IntegrationReasonNotPlanned:
 		return true
-	case OperatorSetup:
+	case IntegrationReasonOperatorSetup:
 		return true
-	case SmtpConfigured:
+	case IntegrationReasonSmtpConfigured:
 		return true
 	default:
 		return false
@@ -4764,6 +4764,30 @@ func (e SavedReportPeriod) Valid() bool {
 	case ThisMonth:
 		return true
 	case ThisQuarter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScheduledPolicyChangeState.
+const (
+	ScheduledPolicyChangeStateApplied   ScheduledPolicyChangeState = "applied"
+	ScheduledPolicyChangeStateBlocked   ScheduledPolicyChangeState = "blocked"
+	ScheduledPolicyChangeStateCancelled ScheduledPolicyChangeState = "cancelled"
+	ScheduledPolicyChangeStatePending   ScheduledPolicyChangeState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the ScheduledPolicyChangeState enum.
+func (e ScheduledPolicyChangeState) Valid() bool {
+	switch e {
+	case ScheduledPolicyChangeStateApplied:
+		return true
+	case ScheduledPolicyChangeStateBlocked:
+		return true
+	case ScheduledPolicyChangeStateCancelled:
+		return true
+	case ScheduledPolicyChangeStatePending:
 		return true
 	default:
 		return false
@@ -14457,6 +14481,9 @@ type PolicySetting struct {
 	// Lock Present while an org admin has locked the area.
 	Lock *PolicySettingLock `json:"lock,omitempty"`
 
+	// Schedulable Z-52a (KL-121) whether a change can be dated ahead (Effective-From on the owning screen's save).
+	Schedulable *bool `json:"schedulable,omitempty"`
+
 	// ScreenPath The web path of the owning settings screen, when there is one.
 	ScreenPath *string `json:"screenPath"`
 
@@ -15996,6 +16023,39 @@ type SavedReports struct {
 
 	// Roles The company's roles, to share with.
 	Roles []Ref `json:"roles"`
+}
+
+// ScheduledPolicyChange Z-52a (KL-121) a change of an area's settings dated ahead, with the settings it changes and their new values.
+type ScheduledPolicyChange struct {
+	// ApplyOn The day it applies from.
+	ApplyOn openapi_types.Date `json:"applyOn"`
+
+	// Area A policy settings area; each is one existing settings store and the tables its lock covers.
+	Area PolicySettingArea `json:"area"`
+
+	// CanCancel Pending, and the caller owns the area across all branches.
+	CanCancel bool `json:"canCancel"`
+
+	// Changes Each setting it changes (by its stored name, as in a version's values) and the new value.
+	Changes   map[string]any `json:"changes"`
+	CreatedAt time.Time      `json:"createdAt"`
+
+	// CreatedBy Who scheduled it.
+	CreatedBy string             `json:"createdBy"`
+	DecidedAt *time.Time         `json:"decidedAt"`
+	Id        openapi_types.UUID `json:"id"`
+	Outcome   *string            `json:"outcome"`
+
+	// State blocked when the area was locked on the day, or the values no longer fitted; the outcome says which.
+	State ScheduledPolicyChangeState `json:"state"`
+}
+
+// ScheduledPolicyChangeState blocked when the area was locked on the day, or the values no longer fitted; the outcome says which.
+type ScheduledPolicyChangeState string
+
+// ScheduledPolicyChangeList defines model for ScheduledPolicyChangeList.
+type ScheduledPolicyChangeList struct {
+	Data []ScheduledPolicyChange `json:"data"`
 }
 
 // Scope defines model for Scope.
@@ -18746,6 +18806,9 @@ type YearToDateReport struct {
 // Cursor defines model for Cursor.
 type Cursor = string
 
+// EffectiveFrom defines model for EffectiveFrom.
+type EffectiveFrom = openapi_types.Date
+
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
 
@@ -18899,6 +18962,9 @@ type ListAssignmentsParams struct {
 type UpdateAttendanceSettingsParams struct {
 	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
 	IfMatch IfMatch `json:"If-Match"`
+
+	// EffectiveFrom Z-52a (KL-121): a day ahead (YYYY-MM-DD) from which the change applies, instead of now. The save runs with every one of its rules and is then undone; the settings that differ are kept as a scheduled change (listPolicySettingScheduledChanges), applied on that day unless the area is locked by then. A day after today and after the area's closed period, at most a year ahead (422); one pending change a day (409 scheduled_change_exists); only the settings themselves, not their lists (422). The answer shows the values as they will be; read the settings again for the current ones and their version.
+	EffectiveFrom *EffectiveFrom `json:"Effective-From,omitempty"`
 }
 
 // ListAttendanceCorrectionsParams defines parameters for ListAttendanceCorrections.
@@ -19041,6 +19107,9 @@ type ListChangeRequestsParams struct {
 type UpdateClaimSettingsParams struct {
 	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
 	IfMatch IfMatch `json:"If-Match"`
+
+	// EffectiveFrom Z-52a (KL-121): a day ahead (YYYY-MM-DD) from which the change applies, instead of now. The save runs with every one of its rules and is then undone; the settings that differ are kept as a scheduled change (listPolicySettingScheduledChanges), applied on that day unless the area is locked by then. A day after today and after the area's closed period, at most a year ahead (422); one pending change a day (409 scheduled_change_exists); only the settings themselves, not their lists (422). The answer shows the values as they will be; read the settings again for the current ones and their version.
+	EffectiveFrom *EffectiveFrom `json:"Effective-From,omitempty"`
 }
 
 // ListClientsParams defines parameters for ListClients.
@@ -19466,6 +19535,9 @@ type UpdateLeaveTypeParams struct {
 type UpdateLeavePolicyParams struct {
 	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
 	IfMatch IfMatch `json:"If-Match"`
+
+	// EffectiveFrom Z-52a (KL-121): a day ahead (YYYY-MM-DD) from which the change applies, instead of now. The save runs with every one of its rules and is then undone; the settings that differ are kept as a scheduled change (listPolicySettingScheduledChanges), applied on that day unless the area is locked by then. A day after today and after the area's closed period, at most a year ahead (422); one pending change a day (409 scheduled_change_exists); only the settings themselves, not their lists (422). The answer shows the values as they will be; read the settings again for the current ones and their version.
+	EffectiveFrom *EffectiveFrom `json:"Effective-From,omitempty"`
 }
 
 // ListLeaveRequestsParams defines parameters for ListLeaveRequests.
@@ -19491,6 +19563,9 @@ type ListLeaveRequestsParams struct {
 type UpdateLeaveSettingsParams struct {
 	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
 	IfMatch IfMatch `json:"If-Match"`
+
+	// EffectiveFrom Z-52a (KL-121): a day ahead (YYYY-MM-DD) from which the change applies, instead of now. The save runs with every one of its rules and is then undone; the settings that differ are kept as a scheduled change (listPolicySettingScheduledChanges), applied on that day unless the area is locked by then. A day after today and after the area's closed period, at most a year ahead (422); one pending change a day (409 scheduled_change_exists); only the settings themselves, not their lists (422). The answer shows the values as they will be; read the settings again for the current ones and their version.
+	EffectiveFrom *EffectiveFrom `json:"Effective-From,omitempty"`
 }
 
 // ListWorkFromHomeParams defines parameters for ListWorkFromHome.
@@ -19982,6 +20057,12 @@ type CreateSalaryStructureFromTemplateParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// ReplacePayrollSettingsParams defines parameters for ReplacePayrollSettings.
+type ReplacePayrollSettingsParams struct {
+	// EffectiveFrom Z-52a (KL-121): a day ahead (YYYY-MM-DD) from which the change applies, instead of now. The save runs with every one of its rules and is then undone; the settings that differ are kept as a scheduled change (listPolicySettingScheduledChanges), applied on that day unless the area is locked by then. A day after today and after the area's closed period, at most a year ahead (422); one pending change a day (409 scheduled_change_exists); only the settings themselves, not their lists (422). The answer shows the values as they will be; read the settings again for the current ones and their version.
+	EffectiveFrom *EffectiveFrom `json:"Effective-From,omitempty"`
+}
+
 // CreateSettlementParams defines parameters for CreateSettlement.
 type CreateSettlementParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
@@ -19998,6 +20079,9 @@ type ConfirmStatutoryFormatParams struct {
 type UpdateStatutoryOutputSettingsParams struct {
 	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
 	IfMatch IfMatch `json:"If-Match"`
+
+	// EffectiveFrom Z-52a (KL-121): a day ahead (YYYY-MM-DD) from which the change applies, instead of now. The save runs with every one of its rules and is then undone; the settings that differ are kept as a scheduled change (listPolicySettingScheduledChanges), applied on that day unless the area is locked by then. A day after today and after the area's closed period, at most a year ahead (422); one pending change a day (409 scheduled_change_exists); only the settings themselves, not their lists (422). The answer shows the values as they will be; read the settings again for the current ones and their version.
+	EffectiveFrom *EffectiveFrom `json:"Effective-From,omitempty"`
 }
 
 // ConfirmStatutoryRuleParams defines parameters for ConfirmStatutoryRule.
@@ -20478,6 +20562,9 @@ type GetTeamTimesheetReportParams struct {
 type UpdateTimesheetSettingsParams struct {
 	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
 	IfMatch IfMatch `json:"If-Match"`
+
+	// EffectiveFrom Z-52a (KL-121): a day ahead (YYYY-MM-DD) from which the change applies, instead of now. The save runs with every one of its rules and is then undone; the settings that differ are kept as a scheduled change (listPolicySettingScheduledChanges), applied on that day unless the area is locked by then. A day after today and after the area's closed period, at most a year ahead (422); one pending change a day (409 scheduled_change_exists); only the settings themselves, not their lists (422). The answer shows the values as they will be; read the settings again for the current ones and their version.
+	EffectiveFrom *EffectiveFrom `json:"Effective-From,omitempty"`
 }
 
 // ListTimesheetWeeksParams defines parameters for ListTimesheetWeeks.
@@ -23156,7 +23243,7 @@ type ServerInterface interface {
 	GetPayrollSettings(w http.ResponseWriter, r *http.Request)
 	// ReplacePayrollSettings Change payroll settings
 	// (PUT /payroll/settings)
-	ReplacePayrollSettings(w http.ResponseWriter, r *http.Request)
+	ReplacePayrollSettings(w http.ResponseWriter, r *http.Request, params ReplacePayrollSettingsParams)
 	// ListSettlements Settlements
 	// (GET /payroll/settlements)
 	ListSettlements(w http.ResponseWriter, r *http.Request)
@@ -23304,6 +23391,12 @@ type ServerInterface interface {
 	// LockPolicySetting Lock a policy setting area
 	// (POST /policy-settings/{area}/lock)
 	LockPolicySetting(w http.ResponseWriter, r *http.Request, area PolicySettingArea)
+	// ListPolicySettingScheduledChanges An area's changes dated ahead
+	// (GET /policy-settings/{area}/scheduled-changes)
+	ListPolicySettingScheduledChanges(w http.ResponseWriter, r *http.Request, area PolicySettingArea)
+	// CancelPolicySettingScheduledChange Cancel a change dated ahead
+	// (DELETE /policy-settings/{area}/scheduled-changes/{changeId})
+	CancelPolicySettingScheduledChange(w http.ResponseWriter, r *http.Request, area PolicySettingArea, changeId openapi_types.UUID)
 	// UnlockPolicySetting Unlock a policy setting area
 	// (POST /policy-settings/{area}/unlock)
 	UnlockPolicySetting(w http.ResponseWriter, r *http.Request, area PolicySettingArea)
@@ -26464,7 +26557,7 @@ func (_ Unimplemented) GetPayrollSettings(w http.ResponseWriter, r *http.Request
 
 // ReplacePayrollSettings Change payroll settings
 // (PUT /payroll/settings)
-func (_ Unimplemented) ReplacePayrollSettings(w http.ResponseWriter, r *http.Request) {
+func (_ Unimplemented) ReplacePayrollSettings(w http.ResponseWriter, r *http.Request, params ReplacePayrollSettingsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -26759,6 +26852,18 @@ func (_ Unimplemented) ListPolicySettings(w http.ResponseWriter, r *http.Request
 // LockPolicySetting Lock a policy setting area
 // (POST /policy-settings/{area}/lock)
 func (_ Unimplemented) LockPolicySetting(w http.ResponseWriter, r *http.Request, area PolicySettingArea) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPolicySettingScheduledChanges An area's changes dated ahead
+// (GET /policy-settings/{area}/scheduled-changes)
+func (_ Unimplemented) ListPolicySettingScheduledChanges(w http.ResponseWriter, r *http.Request, area PolicySettingArea) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelPolicySettingScheduledChange Cancel a change dated ahead
+// (DELETE /policy-settings/{area}/scheduled-changes/{changeId})
+func (_ Unimplemented) CancelPolicySettingScheduledChange(w http.ResponseWriter, r *http.Request, area PolicySettingArea, changeId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28732,6 +28837,25 @@ func (siw *ServerInterfaceWrapper) UpdateAttendanceSettings(w http.ResponseWrite
 		return
 	}
 
+	// ------------- Optional header parameter "Effective-From" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Effective-From")]; found {
+		var EffectiveFrom EffectiveFrom
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Effective-From", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Effective-From", valueList[0], &EffectiveFrom, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "date"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Effective-From", Err: err})
+			return
+		}
+
+		params.EffectiveFrom = &EffectiveFrom
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAttendanceSettings(w, r, params)
 	}))
@@ -30192,6 +30316,25 @@ func (siw *ServerInterfaceWrapper) UpdateClaimSettings(w http.ResponseWriter, r 
 		err := fmt.Errorf("Header parameter If-Match is required, but not found")
 		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
 		return
+	}
+
+	// ------------- Optional header parameter "Effective-From" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Effective-From")]; found {
+		var EffectiveFrom EffectiveFrom
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Effective-From", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Effective-From", valueList[0], &EffectiveFrom, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "date"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Effective-From", Err: err})
+			return
+		}
+
+		params.EffectiveFrom = &EffectiveFrom
+
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -35979,6 +36122,25 @@ func (siw *ServerInterfaceWrapper) UpdateLeavePolicy(w http.ResponseWriter, r *h
 		return
 	}
 
+	// ------------- Optional header parameter "Effective-From" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Effective-From")]; found {
+		var EffectiveFrom EffectiveFrom
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Effective-From", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Effective-From", valueList[0], &EffectiveFrom, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "date"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Effective-From", Err: err})
+			return
+		}
+
+		params.EffectiveFrom = &EffectiveFrom
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateLeavePolicy(w, r, params)
 	}))
@@ -36173,6 +36335,25 @@ func (siw *ServerInterfaceWrapper) UpdateLeaveSettings(w http.ResponseWriter, r 
 		err := fmt.Errorf("Header parameter If-Match is required, but not found")
 		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
 		return
+	}
+
+	// ------------- Optional header parameter "Effective-From" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Effective-From")]; found {
+		var EffectiveFrom EffectiveFrom
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Effective-From", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Effective-From", valueList[0], &EffectiveFrom, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "date"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Effective-From", Err: err})
+			return
+		}
+
+		params.EffectiveFrom = &EffectiveFrom
+
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -42646,8 +42827,35 @@ func (siw *ServerInterfaceWrapper) GetPayrollSettings(w http.ResponseWriter, r *
 // ReplacePayrollSettings operation middleware
 func (siw *ServerInterfaceWrapper) ReplacePayrollSettings(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReplacePayrollSettingsParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Effective-From" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Effective-From")]; found {
+		var EffectiveFrom EffectiveFrom
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Effective-From", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Effective-From", valueList[0], &EffectiveFrom, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "date"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Effective-From", Err: err})
+			return
+		}
+
+		params.EffectiveFrom = &EffectiveFrom
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ReplacePayrollSettings(w, r)
+		siw.Handler.ReplacePayrollSettings(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -42912,6 +43120,25 @@ func (siw *ServerInterfaceWrapper) UpdateStatutoryOutputSettings(w http.Response
 		err := fmt.Errorf("Header parameter If-Match is required, but not found")
 		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
 		return
+	}
+
+	// ------------- Optional header parameter "Effective-From" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Effective-From")]; found {
+		var EffectiveFrom EffectiveFrom
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Effective-From", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Effective-From", valueList[0], &EffectiveFrom, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "date"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Effective-From", Err: err})
+			return
+		}
+
+		params.EffectiveFrom = &EffectiveFrom
+
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -44028,6 +44255,67 @@ func (siw *ServerInterfaceWrapper) LockPolicySetting(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.LockPolicySetting(w, r, area)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPolicySettingScheduledChanges operation middleware
+func (siw *ServerInterfaceWrapper) ListPolicySettingScheduledChanges(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "area" -------------
+	var area PolicySettingArea
+
+	err = runtime.BindStyledParameterWithOptions("simple", "area", chi.URLParam(r, "area"), &area, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "area", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPolicySettingScheduledChanges(w, r, area)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelPolicySettingScheduledChange operation middleware
+func (siw *ServerInterfaceWrapper) CancelPolicySettingScheduledChange(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "area" -------------
+	var area PolicySettingArea
+
+	err = runtime.BindStyledParameterWithOptions("simple", "area", chi.URLParam(r, "area"), &area, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "area", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "changeId" -------------
+	var changeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "changeId", chi.URLParam(r, "changeId"), &changeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelPolicySettingScheduledChange(w, r, area, changeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -47381,6 +47669,25 @@ func (siw *ServerInterfaceWrapper) UpdateTimesheetSettings(w http.ResponseWriter
 		return
 	}
 
+	// ------------- Optional header parameter "Effective-From" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Effective-From")]; found {
+		var EffectiveFrom EffectiveFrom
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Effective-From", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Effective-From", valueList[0], &EffectiveFrom, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "date"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Effective-From", Err: err})
+			return
+		}
+
+		params.EffectiveFrom = &EffectiveFrom
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateTimesheetSettings(w, r, params)
 	}))
@@ -48258,6 +48565,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/policy-settings/{area}/lock", wrapper.LockPolicySetting)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/policy-settings/{area}/scheduled-changes", wrapper.ListPolicySettingScheduledChanges)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/policy-settings/{area}/scheduled-changes/{changeId}", wrapper.CancelPolicySettingScheduledChange)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/policy-settings/{area}/unlock", wrapper.UnlockPolicySetting)
@@ -149371,7 +149684,8 @@ func (response GetPayrollSettingsdefaultApplicationProblemPlusJSONResponse) Visi
 }
 
 type ReplacePayrollSettingsRequestObject struct {
-	Body *ReplacePayrollSettingsJSONRequestBody
+	Params ReplacePayrollSettingsParams
+	Body   *ReplacePayrollSettingsJSONRequestBody
 }
 
 type ReplacePayrollSettingsResponseObject interface {
@@ -159497,6 +159811,408 @@ type LockPolicySettingdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response LockPolicySettingdefaultApplicationProblemPlusJSONResponse) VisitLockPolicySettingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPolicySettingScheduledChangesRequestObject struct {
+	Area PolicySettingArea `json:"area"`
+}
+
+type ListPolicySettingScheduledChangesResponseObject interface {
+	VisitListPolicySettingScheduledChangesResponse(w http.ResponseWriter) error
+}
+
+type ListPolicySettingScheduledChanges200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListPolicySettingScheduledChanges200JSONResponse struct {
+	Body    ScheduledPolicyChangeList
+	Headers ListPolicySettingScheduledChanges200ResponseHeaders
+}
+
+func (response ListPolicySettingScheduledChanges200JSONResponse) VisitListPolicySettingScheduledChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPolicySettingScheduledChanges401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListPolicySettingScheduledChanges401ApplicationProblemPlusJSONResponse) VisitListPolicySettingScheduledChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPolicySettingScheduledChanges403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListPolicySettingScheduledChanges403ApplicationProblemPlusJSONResponse) VisitListPolicySettingScheduledChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPolicySettingScheduledChanges404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListPolicySettingScheduledChanges404ApplicationProblemPlusJSONResponse) VisitListPolicySettingScheduledChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPolicySettingScheduledChanges429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListPolicySettingScheduledChanges429ApplicationProblemPlusJSONResponse) VisitListPolicySettingScheduledChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPolicySettingScheduledChangesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListPolicySettingScheduledChangesdefaultApplicationProblemPlusJSONResponse) VisitListPolicySettingScheduledChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelPolicySettingScheduledChangeRequestObject struct {
+	Area     PolicySettingArea  `json:"area"`
+	ChangeId openapi_types.UUID `json:"changeId"`
+}
+
+type CancelPolicySettingScheduledChangeResponseObject interface {
+	VisitCancelPolicySettingScheduledChangeResponse(w http.ResponseWriter) error
+}
+
+type CancelPolicySettingScheduledChange204ResponseHeaders struct {
+	XRequestId *string
+}
+
+type CancelPolicySettingScheduledChange204Response struct {
+	Headers CancelPolicySettingScheduledChange204ResponseHeaders
+}
+
+func (response CancelPolicySettingScheduledChange204Response) VisitCancelPolicySettingScheduledChangeResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type CancelPolicySettingScheduledChange401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelPolicySettingScheduledChange401ApplicationProblemPlusJSONResponse) VisitCancelPolicySettingScheduledChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelPolicySettingScheduledChange403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CancelPolicySettingScheduledChange403ApplicationProblemPlusJSONResponse) VisitCancelPolicySettingScheduledChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelPolicySettingScheduledChange404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CancelPolicySettingScheduledChange404ApplicationProblemPlusJSONResponse) VisitCancelPolicySettingScheduledChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelPolicySettingScheduledChange409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CancelPolicySettingScheduledChange409ApplicationProblemPlusJSONResponse) VisitCancelPolicySettingScheduledChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelPolicySettingScheduledChange429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CancelPolicySettingScheduledChange429ApplicationProblemPlusJSONResponse) VisitCancelPolicySettingScheduledChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelPolicySettingScheduledChangedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CancelPolicySettingScheduledChangedefaultApplicationProblemPlusJSONResponse) VisitCancelPolicySettingScheduledChangeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -183478,6 +184194,12 @@ type StrictServerInterface interface {
 	// LockPolicySetting Lock a policy setting area
 	// (POST /policy-settings/{area}/lock)
 	LockPolicySetting(ctx context.Context, request LockPolicySettingRequestObject) (LockPolicySettingResponseObject, error)
+	// ListPolicySettingScheduledChanges An area's changes dated ahead
+	// (GET /policy-settings/{area}/scheduled-changes)
+	ListPolicySettingScheduledChanges(ctx context.Context, request ListPolicySettingScheduledChangesRequestObject) (ListPolicySettingScheduledChangesResponseObject, error)
+	// CancelPolicySettingScheduledChange Cancel a change dated ahead
+	// (DELETE /policy-settings/{area}/scheduled-changes/{changeId})
+	CancelPolicySettingScheduledChange(ctx context.Context, request CancelPolicySettingScheduledChangeRequestObject) (CancelPolicySettingScheduledChangeResponseObject, error)
 	// UnlockPolicySetting Unlock a policy setting area
 	// (POST /policy-settings/{area}/unlock)
 	UnlockPolicySetting(ctx context.Context, request UnlockPolicySettingRequestObject) (UnlockPolicySettingResponseObject, error)
@@ -197425,8 +198147,10 @@ func (sh *strictHandler) GetPayrollSettings(w http.ResponseWriter, r *http.Reque
 }
 
 // ReplacePayrollSettings operation middleware
-func (sh *strictHandler) ReplacePayrollSettings(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) ReplacePayrollSettings(w http.ResponseWriter, r *http.Request, params ReplacePayrollSettingsParams) {
 	var request ReplacePayrollSettingsRequestObject
+
+	request.Params = params
 
 	var body ReplacePayrollSettingsJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
@@ -198847,6 +199571,59 @@ func (sh *strictHandler) LockPolicySetting(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(LockPolicySettingResponseObject); ok {
 		if err := validResponse.VisitLockPolicySettingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPolicySettingScheduledChanges operation middleware
+func (sh *strictHandler) ListPolicySettingScheduledChanges(w http.ResponseWriter, r *http.Request, area PolicySettingArea) {
+	var request ListPolicySettingScheduledChangesRequestObject
+
+	request.Area = area
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPolicySettingScheduledChanges(ctx, request.(ListPolicySettingScheduledChangesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPolicySettingScheduledChanges")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPolicySettingScheduledChangesResponseObject); ok {
+		if err := validResponse.VisitListPolicySettingScheduledChangesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelPolicySettingScheduledChange operation middleware
+func (sh *strictHandler) CancelPolicySettingScheduledChange(w http.ResponseWriter, r *http.Request, area PolicySettingArea, changeId openapi_types.UUID) {
+	var request CancelPolicySettingScheduledChangeRequestObject
+
+	request.Area = area
+	request.ChangeId = changeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelPolicySettingScheduledChange(ctx, request.(CancelPolicySettingScheduledChangeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelPolicySettingScheduledChange")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelPolicySettingScheduledChangeResponseObject); ok {
+		if err := validResponse.VisitCancelPolicySettingScheduledChangeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

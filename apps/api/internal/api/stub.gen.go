@@ -2100,6 +2100,14 @@ func (Unserved) LockPolicySetting(context.Context, LockPolicySettingRequestObjec
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListPolicySettingScheduledChanges(context.Context, ListPolicySettingScheduledChangesRequestObject) (ListPolicySettingScheduledChangesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelPolicySettingScheduledChange(context.Context, CancelPolicySettingScheduledChangeRequestObject) (CancelPolicySettingScheduledChangeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) UnlockPolicySetting(context.Context, UnlockPolicySettingRequestObject) (UnlockPolicySettingResponseObject, error) {
 	return nil, ErrNotImplemented
 }

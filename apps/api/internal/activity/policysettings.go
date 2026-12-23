@@ -24,7 +24,7 @@ import (
 // readPolicySettings lists the areas the caller may see (all of them for an org admin, otherwise
 // those whose owning permission the caller holds across all branches), or the one named.
 func readPolicySettings(ctx context.Context, tx db.Tx, only string) ([]api.PolicySetting, error) {
-	rows, err := tx.Query(ctx, `SELECT a.key, a.title, a.statutory, a.screen_path, a.default_source,
+	rows, err := tx.Query(ctx, `SELECT a.key, a.title, a.statutory, a.schedulable, a.screen_path, a.default_source,
 			app.bound_user_all_scope('organization.settings.manage'), app.bound_user_all_scope(a.owner_permission),
 			coalesce(v.version, 0), v.effective_from, v.source, vu.display_name, v.changed_at,
 			l.reason, lu.display_name, l.locked_at, app.policy_closed_through(a.key)
@@ -48,7 +48,7 @@ func readPolicySettings(ctx context.Context, tx db.Tx, only string) ([]api.Polic
 		var from, closed *time.Time
 		var source, lockReason, lockedBy *string
 		var lockedAt *time.Time
-		if err := rows.Scan(&key, &p.Title, &p.Statutory, &p.ScreenPath, &defaultSource, &admin, &owner,
+		if err := rows.Scan(&key, &p.Title, &p.Statutory, &p.Schedulable, &p.ScreenPath, &defaultSource, &admin, &owner,
 			&p.Version, &from, &source, &p.ChangedBy, &p.ChangedAt, &lockReason, &lockedBy, &lockedAt, &closed); err != nil {
 			return nil, err
 		}

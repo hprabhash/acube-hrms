@@ -395,6 +395,45 @@ func CertificationsExpiring(ctx context.Context, pool *pgxpool.Pool, now time.Ti
 	return n, nil
 }
 
+// scheduledPolicyArgs applies the policy settings changes dated ahead whose day has come (Z-52a,
+// KL-121; IMP-361), through app.apply_policy_setting_changes, granted to acube_worker alone: each
+// becomes the area's next version from its day (or the day after a closed period), or is blocked
+// with a reason when the area is locked or the values no longer fit. Hourly, so a change applies
+// within the hour of its day starting; a run applies only pending changes, so it never repeats one.
+type scheduledPolicyArgs struct{}
+
+func (scheduledPolicyArgs) Kind() string { return "policy_settings.scheduled" }
+
+func (scheduledPolicyArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: Maintenance, MaxAttempts: MaxAttempts}
+}
+
+type scheduledPolicyWorker struct {
+	river.WorkerDefaults[scheduledPolicyArgs]
+	pool *pgxpool.Pool
+	log  *slog.Logger
+}
+
+func (w *scheduledPolicyWorker) Work(ctx context.Context, _ *river.Job[scheduledPolicyArgs]) error {
+	n, err := ScheduledPolicyChanges(ctx, w.pool, time.Now())
+	if err != nil {
+		return err
+	}
+	w.log.Info("scheduled policy settings changes decided", "changes", n)
+	return nil
+}
+
+// ScheduledPolicyChanges runs app.apply_policy_setting_changes for the Indian date of now and
+// returns how many changes were applied or blocked.
+func ScheduledPolicyChanges(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, error) {
+	var n int
+	today := now.In(indiaTime).Format(time.DateOnly)
+	if err := pool.QueryRow(ctx, `SELECT app.apply_policy_setting_changes($1::date)`, today).Scan(&n); err != nil {
+		return 0, fmt.Errorf("jobs: scheduled policy settings changes failed: %w", err)
+	}
+	return n, nil
+}
+
 // travelExpiryArgs reminds an employee once when their passport or a visa expires within the
 // employee records settings' travel reminder days (Z-41d, IMP-343; 60 by default, from the
 // design), through app.travel_expiry_run, granted to acube_worker alone. Hourly.
@@ -585,6 +624,7 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 	river.AddWorker(workers, &assetDueWorker{pool: pool, log: log})
 	river.AddWorker(workers, &licenceExpiryWorker{pool: pool, log: log})
 	river.AddWorker(workers, &certificationExpiryWorker{pool: pool, log: log})
+	river.AddWorker(workers, &scheduledPolicyWorker{pool: pool, log: log})
 	river.AddWorker(workers, &travelExpiryWorker{pool: pool, log: log})
 	river.AddWorker(workers, &policyReminderWorker{pool: pool, log: log})
 	river.AddWorker(workers, &appraisalDailyWorker{pool: pool, log: log})
@@ -617,6 +657,8 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 			func() (river.JobArgs, *river.InsertOpts) { return licenceExpiryArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(AssetDueInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return certificationExpiryArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+		river.NewPeriodicJob(river.PeriodicInterval(AssetDueInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return scheduledPolicyArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(AssetDueInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return travelExpiryArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(AssetDueInterval),

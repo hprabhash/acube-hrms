@@ -2,7 +2,7 @@
 // F3): HR changes the policy and sees values below the law's minimum, a lock stops changes, the
 // year's close previews then confirms, leave types take accrual and carry-forward, and an
 // employee requests work from home, sees this month's days against the cap and carried days.
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call } from "@/lib/fake-api";
@@ -67,6 +67,25 @@ function policyApi(over: (c: Call) => [number, unknown?] | null = () => null, lo
 }
 
 describe("LeavePolicySettings", () => {
+  // Z-52b (KL-121): a policy change dated ahead, as the Effective-From header.
+  it("dates a leave policy change ahead", async () => {
+    const dated = { data: AREA().data.map((a) => ({ ...a, schedulable: true })) };
+    const { api, calls } = policyApi((c) =>
+      c.url === "/policy-settings" ? [200, dated] : c.url === "/leave/policy" && c.method === "PUT" ? [200, { ...POLICY, paternityDays: 7 }] : null,
+    );
+    const user = userEvent.setup();
+    render(<LeavePolicySettings api={api} canManage thisYear={2026} today="2026-12-23" />);
+    const section = await screen.findByRole("region", { name: /Leave policy/ });
+    const days = within(section).getByLabelText("Paternity leave (working days)");
+    await user.clear(days);
+    await user.type(days, "7");
+    await user.click(await within(section).findByRole("radio", { name: "From a later day" }));
+    fireEvent.change(within(section).getByLabelText("From"), { target: { value: "2027-01-01" } });
+    await user.click(within(section).getByRole("button", { name: "Save leave policy" }));
+    expect((await screen.findByRole("status")).textContent).toContain("It applies from 1 Jan 2027; today's values stay until then.");
+    expect(calls.find((c) => c.method === "PUT")?.headers.get("Effective-From")).toBe("2027-01-01");
+  });
+
   it("shows the policy with its source and the carry-forward rule, and saves a change with the minimum warnings", async () => {
     const saved = {
       ...POLICY,

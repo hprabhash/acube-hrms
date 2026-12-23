@@ -177,6 +177,10 @@ paths:
     $ref: paths/organization.yaml#/policy-setting-versions
   /policy-settings/{area}/lock:
     $ref: paths/organization.yaml#/policy-setting-lock
+  /policy-settings/{area}/scheduled-changes:
+    $ref: paths/organization.yaml#/policy-setting-scheduled-changes
+  /policy-settings/{area}/scheduled-changes/{changeId}:
+    $ref: paths/organization.yaml#/policy-setting-scheduled-change
   /policy-settings/{area}/unlock:
     $ref: paths/organization.yaml#/policy-setting-unlock
   /branches:

@@ -59,6 +59,9 @@ PolicySetting:
     canLock:
       type: boolean
       description: Whether the caller may lock and unlock (an org admin).
+    schedulable:
+      type: boolean
+      description: Z-52a (KL-121) whether a change can be dated ahead (Effective-From on the owning screen's save).
     screenPath:
       type: [string, "null"]
       maxLength: 120
@@ -117,3 +120,33 @@ PolicySettingReason:
       type: string
       minLength: 3
       maxLength: 500
+ScheduledPolicyChangeList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      maxItems: 500
+      items:
+        $ref: "#/ScheduledPolicyChange"
+ScheduledPolicyChange:
+  type: object
+  description: Z-52a (KL-121) a change of an area's settings dated ahead, with the settings it changes and their new values.
+  required: [id, area, applyOn, changes, state, outcome, createdBy, createdAt, decidedAt, canCancel]
+  properties:
+    id: { type: string, format: uuid }
+    area: { $ref: "#/PolicySettingArea" }
+    applyOn: { type: string, format: date, description: The day it applies from. }
+    changes:
+      type: object
+      additionalProperties: true
+      description: Each setting it changes (by its stored name, as in a version's values) and the new value.
+    state:
+      type: string
+      enum: [pending, applied, cancelled, blocked]
+      description: blocked when the area was locked on the day, or the values no longer fitted; the outcome says which.
+    outcome: { type: [string, "null"], maxLength: 300 }
+    createdBy: { type: string, maxLength: 200, description: Who scheduled it. }
+    createdAt: { type: string, format: date-time }
+    decidedAt: { type: [string, "null"], format: date-time }
+    canCancel: { type: boolean, description: "Pending, and the caller owns the area across all branches." }

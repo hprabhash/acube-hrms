@@ -20,6 +20,7 @@ export function areas(o: AreasOptions = {}): Schemas["PolicySettingList"] {
         ...(o.locked ? { lock: { reason: "Fixed for the audit", lockedBy: "Pia Admin", lockedAt: "2026-12-16T05:00:00Z" } } : {}),
         canEdit: !o.locked,
         canLock,
+        schedulable: true,
         screenPath: "/hr/attendance?tab=shifts",
       },
       {
@@ -34,6 +35,7 @@ export function areas(o: AreasOptions = {}): Schemas["PolicySettingList"] {
         closedThrough: "2026-11-30",
         canEdit: true,
         canLock,
+        schedulable: true,
         screenPath: "/payroll/settings",
       },
       {
@@ -48,7 +50,40 @@ export function areas(o: AreasOptions = {}): Schemas["PolicySettingList"] {
         closedThrough: null,
         canEdit: true,
         canLock,
+        schedulable: false,
         screenPath: null,
+      },
+    ],
+  };
+}
+
+// Z-52a (KL-121): the attendance area's changes dated ahead.
+export function scheduled(cancelled = false): Schemas["ScheduledPolicyChangeList"] {
+  return {
+    data: [
+      {
+        id: "0190a0a0-0000-7000-8000-000000002401",
+        area: "attendance",
+        applyOn: "2027-01-01",
+        changes: { grace_minutes: 20, overtime_enabled: true },
+        state: cancelled ? "cancelled" : "pending",
+        outcome: null,
+        createdBy: "Sana Shifts",
+        createdAt: "2026-12-23T04:00:00Z",
+        decidedAt: cancelled ? "2026-12-23T05:00:00Z" : null,
+        canCancel: !cancelled,
+      },
+      {
+        id: "0190a0a0-0000-7000-8000-000000002402",
+        area: "attendance",
+        applyOn: "2026-12-20",
+        changes: { grace_minutes: 25 },
+        state: "blocked",
+        outcome: "The settings were locked on the day. Unlock them and make the change again.",
+        createdBy: "Sana Shifts",
+        createdAt: "2026-12-10T04:00:00Z",
+        decidedAt: "2026-12-20T00:30:00Z",
+        canCancel: false,
       },
     ],
   };

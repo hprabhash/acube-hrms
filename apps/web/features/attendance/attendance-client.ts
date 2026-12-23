@@ -147,8 +147,10 @@ export const setBranchShift = (api: ApiClient, branchId: string, shiftId: string
 export const getAttendanceSettings = (api: ApiClient) => call<AttendanceSettings>(() => api.GET("/attendance-settings"));
 /** Changes the attendance rules: the grace minutes always, the half-day threshold and the "Absent?"
  * flag when given (IMP-157). */
-export const updateRules = (api: ApiClient, version: string, body: Schemas["AttendanceSettingsPut"]) =>
-  call<AttendanceSettings>(() => api.PUT("/attendance-settings", { params: { header: { "If-Match": version } }, body }));
+export const updateRules = (api: ApiClient, version: string, body: Schemas["AttendanceSettingsPut"], from = "") =>
+  call<AttendanceSettings>(() =>
+    api.PUT("/attendance-settings", { params: { header: { "If-Match": version, ...(from ? { "Effective-From": from } : {}) } }, body }),
+  );
 export const confirmSafeguards = (api: ApiClient, items: Schemas["SafeguardItem"][]) =>
   call<AttendanceSettings>(() => api.PUT("/attendance-settings/night-safeguards", { body: { items } }));
 export const listShiftAssignments = (api: ApiClient, employeeId: string) =>

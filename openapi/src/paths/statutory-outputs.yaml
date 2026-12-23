@@ -540,6 +540,7 @@ settings:
     x-acube-audit: payroll.statutory_output_settings_updated
     parameters:
       - $ref: "../components/common.yaml#/parameters/IfMatch"
+      - $ref: "../components/common.yaml#/parameters/EffectiveFrom"
     requestBody:
       required: true
       content:

@@ -105,6 +105,11 @@ const DATABASE_ONLY = new Set([
   // when an employee's last working day is set.
   "project.billing_rates_closed",
   "project.assignment_ended_on_exit",
+  // Z-52a (00226, KL-121): a change dated ahead is scheduled within the owning screen's save, and
+  // the worker applies or blocks it on the day.
+  "policy_setting.change_scheduled",
+  "policy_setting.change_applied",
+  "policy_setting.change_blocked",
 ]);
 
 const contractNames = new Set();

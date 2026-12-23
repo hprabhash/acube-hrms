@@ -144,6 +144,21 @@ parameters:
       type: string
       minLength: 1
       maxLength: 100
+  EffectiveFrom:
+    name: Effective-From
+    in: header
+    required: false
+    description: >-
+      Z-52a (KL-121): a day ahead (YYYY-MM-DD) from which the change applies, instead of now. The save
+      runs with every one of its rules and is then undone; the settings that differ are kept as a
+      scheduled change (listPolicySettingScheduledChanges), applied on that day unless the area is
+      locked by then. A day after today and after the area's closed period, at most a year ahead (422);
+      one pending change a day (409 scheduled_change_exists); only the settings themselves, not their
+      lists (422). The answer shows the values as they will be; read the settings again for the
+      current ones and their version.
+    schema:
+      type: string
+      format: date
   IfMatch:
     name: If-Match
     in: header

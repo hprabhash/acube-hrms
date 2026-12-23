@@ -31,8 +31,11 @@ const page = <T,>(r: Result<{ readonly data: readonly T[]; readonly page: { read
 
 // ---- Settings and types ----
 export const getSettings = (api: ApiClient) => call<LeaveSettings>(() => api.GET("/leave/settings"));
-export const saveSettings = (api: ApiClient, weeklyOffDays: number[], etag: string) =>
-  call<LeaveSettings>(() => api.PUT("/leave/settings", { params: { header: { "If-Match": etag } }, body: { weeklyOffDays } }));
+/** from: Z-52b (KL-121), a later day the change applies from; "" applies it now. */
+export const saveSettings = (api: ApiClient, weeklyOffDays: number[], etag: string, from = "") =>
+  call<LeaveSettings>(() =>
+    api.PUT("/leave/settings", { params: { header: { "If-Match": etag, ...(from ? { "Effective-From": from } : {}) } }, body: { weeklyOffDays } }),
+  );
 export const listTypes = async (api: ApiClient) => list<LeaveType>(await call(() => api.GET("/leave-types")));
 export const createType = (api: ApiClient, body: Schemas["LeaveTypeCreate"]) =>
   call<LeaveType>(() => api.POST("/leave-types", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body }));
@@ -41,8 +44,9 @@ export const updateType = (api: ApiClient, id: string, body: Schemas["LeaveTypeP
 
 // ---- Leave policy, the year's close (IMP-154) ----
 export const getPolicy = (api: ApiClient) => call<LeavePolicy>(() => api.GET("/leave/policy"));
-export const savePolicy = (api: ApiClient, body: LeavePolicyValues, etag: string) =>
-  call<LeavePolicy>(() => api.PUT("/leave/policy", { params: { header: { "If-Match": etag } }, body }));
+/** from: Z-52b (KL-121), a later day the change applies from; "" applies it now. */
+export const savePolicy = (api: ApiClient, body: LeavePolicyValues, etag: string, from = "") =>
+  call<LeavePolicy>(() => api.PUT("/leave/policy", { params: { header: { "If-Match": etag, ...(from ? { "Effective-From": from } : {}) } }, body }));
 export const listClosings = (api: ApiClient) => call<LeaveYearClosingList>(() => api.GET("/leave/year-closings"));
 export const closeYear = (api: ApiClient, year: number, confirm: boolean) =>
   call<LeaveYearClosing>(() => api.POST("/leave/year-closings", { body: { year, confirm } }));

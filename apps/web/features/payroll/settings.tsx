@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { lockLine } from "@/features/policy-settings/policy-settings-logic";
+import { useDated } from "@/features/policy-settings/apply-from";
 import { cutoffWords, cycleErrors, payDateWords, templateLine, type CycleField } from "./pay-cycle-logic";
 import {
   addComponent,
@@ -125,10 +126,10 @@ function Check({ label, checked, onChange, hint }: { label: string; checked: boo
   );
 }
 
-export function PayrollSettings({ api, canManage }: { api: ApiClient; canManage: boolean }) {
+export function PayrollSettings({ api, canManage, today }: { api: ApiClient; canManage: boolean; today?: string }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
-      {canManage && <SettingsForm api={api} />}
+      {canManage && <SettingsForm api={api} today={today} />}
       <Components api={api} canManage={canManage} />
       {canManage && <GradeBands api={api} />}
     </div>
@@ -152,9 +153,13 @@ function Provisional({ children }: { children: ReactNode }) {
   return <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">{children}</span>;
 }
 
-function SettingsForm({ api }: { api: ApiClient }) {
+function SettingsForm({ api, today }: { api: ApiClient; today?: string }) {
   const [state, reload] = useLoad(() => getSettings(api), [api]);
   const [area] = useLoad(() => listPolicySettings(api), [api]);
+  // Z-52b (KL-121): a change may be dated ahead.
+  const areaSetting = area.kind === "ok" ? area.data.data.find((a) => a.area === "payroll") : undefined;
+  const dated = useDated(areaSetting, today, !areaSetting?.lock);
+  const [fromError, setFromError] = useState<string | undefined>(undefined);
   const [form, setForm] = useState<Form | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -189,12 +194,21 @@ function SettingsForm({ api }: { api: ApiClient }) {
     if (!f.gratuityCovered && (reason.length < 3 || reason.length > 500)) g.reason = "Give the reason in 3 to 500 characters.";
     if (!/^\d{1,2}(\.\d{1,2})?$/.test(f.gratuityInterestPercent) || Number(f.gratuityInterestPercent) > 30) g.interest = "Enter a rate from 0 to 30, with up to two decimals.";
     setGErrors(g);
-    if (Object.keys(e).length || Object.keys(g).length) return setProblem("Check the values marked below.");
+    const fe = dated.error();
+    setFromError(fe);
+    if (Object.keys(e).length || Object.keys(g).length || fe) return setProblem("Check the values marked below.");
     setBusy(true);
-    const r = await saveSettings(api, { ...f, gratuityCoverageReason: f.gratuityCovered ? null : (f.gratuityCoverageReason ?? "").trim() });
+    const r = await saveSettings(api, { ...f, gratuityCoverageReason: f.gratuityCovered ? null : (f.gratuityCoverageReason ?? "").trim() }, dated.from);
     setBusy(false);
-    if (r.kind === "ok") return setSaved("Settings saved. They apply from the next computed run; a month already approved keeps the values it used.");
     if (r.kind === "signed_out") return goToSignIn();
+    const datedWords = dated.refusal(r);
+    if (datedWords) return setProblem(datedWords);
+    if (r.kind === "ok") {
+      const later = dated.savedWords("Payroll settings");
+      dated.reset();
+      if (later) reload();
+      return setSaved(later ?? "Settings saved. They apply from the next computed run; a month already approved keeps the values it used.");
+    }
     if (r.kind === "invalid") {
       const fe: Partial<Record<CycleField, string>> = {};
       for (const [k, code] of Object.entries(r.fields)) {
@@ -408,6 +422,7 @@ function SettingsForm({ api }: { api: ApiClient }) {
           {saved}
         </p>
       )}
+      {!locked && dated.control({ disabled: busy, error: fromError })}
       {!locked && (
         <div className="flex justify-end">
           <button type="submit" className={primaryClass} disabled={busy}>
