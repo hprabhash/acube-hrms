@@ -1,12 +1,12 @@
 "use client";
 // The account menu on the avatar at the end of the top bar (design export
 // 2026-12-12, Main.dc.html; IMP-075): the user, My profile, Notifications, the
-// theme and Sign out. Sign out ends the session at the API (AUTH-011), then goes
+// theme, Help & support (the help desk; Z-51a) and Sign out. Sign out ends the session at the API (AUTH-011), then goes
 // to sign-in; if the API did not end it, the menu says so instead of pretending.
 import Link from "next/link";
 import { useState } from "react";
 import { useTheme } from "next-themes";
-import { Bell, CircleUser, Keyboard, LogOut, Monitor, Moon, ShieldCheck, Sun } from "lucide-react";
+import { Bell, CircleUser, Info, Keyboard, LogOut, Monitor, Moon, ShieldCheck, Sun } from "lucide-react";
 import { createApiClient } from "@acube/api-client";
 import { signOut } from "@/features/auth/auth-client";
 import {
@@ -135,6 +135,13 @@ export function AccountMenu({
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
+        {/* Z-51a (KL-36; Main.dc.html): help and support is the help desk. */}
+        <DropdownMenuItem asChild>
+          <Link href="/helpdesk">
+            <Info {...icon} />
+            Help &amp; support
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem
           disabled={leaving}
           onSelect={(e) => {

@@ -231,6 +231,16 @@ describe("keyboard shortcuts", () => {
 });
 
 describe("account menu", () => {
+  // Z-51a (KL-36; Main.dc.html): "Help & support" sits above Sign out and opens the help desk.
+  it("offers Help & support, opening the help desk", async () => {
+    const u = userEvent.setup();
+    renderHeader();
+    await u.click(screen.getByRole("button", { name: "Account menu: Divya Natarajan" }));
+    const items = screen.getAllByRole("menuitem").map((m) => m.textContent);
+    expect(items.indexOf("Help & support")).toBe(items.length - 2);
+    expect(screen.getByRole("menuitem", { name: "Help & support" }).getAttribute("href")).toBe("/helpdesk");
+  });
+
   it("lives on the avatar and signs out", async () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign });

@@ -8374,3 +8374,8 @@ db/tests/231, TestPassportAndVisas, z41d-travel.test, e2e/travel.spec.ts.
 - **Who sees it.** Holders of the records permissions see personal details requests only, and holders of the bank permissions see bank and PAN requests only, both by row policy. The bank screens' lists leave personal details out. Escalation and the HR step route employee.detail_change to records managers, and delegation does not apply, as for bank changes.
 - **Audit and notices.** The audit actions are employee.detail_change_requested, approved, rejected and cancelled, and they never carry the value. The notices are the existing profile.change_requested, approved and rejected, whose titles carry no value.
 - **Erasure.** A personal-data erasure deletes these requests with the profile extras and withdraws a pending one's approval. No other path deletes them, and bank and PAN requests are never deleted.
+## IMP-346: Z-51a, Help & support in the account menu (KL-36)
+
+app-header.test.
+
+The design (Main.dc.html) puts "Help & support" in the avatar's account menu, above Sign out, rather than a separate header button. It opens the help desk (/helpdesk), where every signed-in person raises tickets and follows them. The design's link target is "#", so the help desk is the destination chosen here. With it, the header gaps of KL-36 are closed.
