@@ -20,7 +20,7 @@ export default async function PeopleOverviewPage() {
       <PageMain>
         <PageHeader
           title="People overview"
-          description={`Headcount, joiners and leavers, attendance and leave as of ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${today}T00:00:00Z`))}. Open positions, work from home and recent employee activity are not built yet.`}
+          description={`Headcount, joiners and leavers, attendance and leave as of ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${today}T00:00:00Z`))}. Open positions and recent employee activity are not built yet.`}
         />
         {allowed ? (
           <PeopleOverviewScreen

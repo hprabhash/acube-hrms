@@ -2202,3 +2202,9 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
 - **No new data.** The branch comes from /me/profile, already loaded for the hero, and the side from the punch's `location`. No coordinates are shown, and none are stored (Z-33a).
 - **Layout.** The dl moved from 3 columns to 2 so the long branch name has room; `break-words` replaces `truncate`, so nothing is hidden. Checked in the dashboard spec on desktop-light and mobile-light.
 - **TDD.** z51g-location.test.tsx ran red (3 failed) before the change; the dashboard tests (40) pass, and so do tsc and lint.
+
+## Z-51h: attrition by branch (self-review; Codex unavailable until 11 Jan 2027)
+
+- **No new figure.** The same movement report and rolling definition as the KPI, narrowed by branchId. The server applies the viewer's grants, so no branch beyond them is requested or shown.
+- **Requests.** One per branch row. The loader is keyed on the branch ids and the period, so it does not refetch on other renders. A failed branch shows a dash, not the whole card's error.
+- **TDD.** z51h-branch-attrition.test.tsx ran red (no column) before the change. The report tests (68), tsc, lint, and the people overview spec on desktop-light and mobile-light (27 passed, 3 skipped) all pass.

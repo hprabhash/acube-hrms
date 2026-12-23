@@ -8732,3 +8732,20 @@ No position means no Location fact. The facts now sit two to a row (one on a pho
 Still open on KL-97:
 - payroll items on the employee dashboard;
 - the leave-balance wording.
+
+## IMP-366: Z-51h, attrition by branch in the people overview (KL-98; HRDashboard.dc.html "Branch statistics")
+
+The Branch statistics table gains the design's "Attrition (12 months)" column:
+- **each branch's row:** the movement report narrowed to that branch over the 12 months to today, the same definition as the "Attrition, 12 months" KPI (leavers ÷ average headcount, D-24 (2));
+- **the All branches row:** the KPI's own figure.
+
+A branch with no average headcount in the period, or whose report cannot be read, shows a dash. This costs one request per branch shown, under the viewer's own report access (reports.view with employees.directory.view; a branch-limited viewer sees only their branches).
+
+Also, the page's intro no longer says work from home is not built (IMP-350 built it).
+
+Still open on KL-98:
+- late arrivals and outside-office marks (a bulk computation);
+- on duty;
+- open positions (no recruitment module);
+- recent employee activity;
+- comparisons with last month.

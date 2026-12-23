@@ -611,8 +611,8 @@ function OverviewCards({
             Branch statistics
           </h2>
           <p className="mt-0.5 text-[12px] text-ac-muted">
-            People today{can.attendance ? " and today's check-ins" : ""}, by
-            branch
+            People today{can.attendance ? ", today's check-ins" : ""} and
+            attrition over 12 months, by branch
           </p>
         </div>
         <Body state={head} retry={retryHead} what="headcount">
@@ -623,6 +623,8 @@ function OverviewCards({
             );
             const present = rows.reduce((s, r) => s + r.present, 0);
             return (
+              <BranchAttrition api={api} year={year} ids={rows.map((r) => r.id).filter((id) => id !== "-")}>
+                {(rate) => (
               <ScrollRegion label="Branch statistics, scrolls sideways">
                 <table
                   aria-label="Branch statistics"
@@ -641,6 +643,9 @@ function OverviewCards({
                           Checked in today
                         </th>
                       )}
+                      <th scope="col" className="px-5 py-2.5 text-right">
+                        Attrition (12 months)
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -671,6 +676,9 @@ function OverviewCards({
                             )}
                           </td>
                         )}
+                        <td className="px-5 py-2.5 text-right text-ac-fg tabular-nums">
+                          {rate(r.id)}
+                        </td>
                       </tr>
                     ))}
                     <tr className="font-semibold">
@@ -688,10 +696,15 @@ function OverviewCards({
                           {attUnknown ? "—" : present}
                         </td>
                       )}
+                      <td className="px-5 py-2.5 text-right text-ac-fg tabular-nums">
+                        {moves.kind === "ok" ? percentText(moves.data.year.attritionPercent) : "—"}
+                      </td>
                     </tr>
                   </tbody>
                 </table>
               </ScrollRegion>
+                )}
+              </BranchAttrition>
             );
           }}
         </Body>
@@ -735,4 +748,35 @@ function Kpi<T>({
       <p className="text-[12px] text-ac-muted">{detail}</p>
     </div>
   );
+}
+
+/** A rate from the reports ("10.80") as "10.80%", or a dash when there is none. */
+const percentText = (p: string | null | undefined) => (p ? `${p}%` : "—");
+
+/**
+ * Z-51h (KL-98; IMP-366): each branch's attrition over the 12 months to today, from the movement
+ * report narrowed to the branch (the KPI's figure, D-24 (2)). One request per branch shown; a
+ * branch whose figure cannot be read shows a dash, as does one with no average headcount.
+ */
+function BranchAttrition({
+  api,
+  year,
+  ids,
+  children,
+}: {
+  api: ApiClient;
+  year: { from: string; to: string };
+  ids: string[];
+  children: (rate: (branchId: string) => string) => ReactNode;
+}) {
+  const key = ids.join(",");
+  const [rates] = useLoad(async () => {
+    const all = await Promise.all(
+      key.split(",").filter(Boolean).map(async (id) => [id, await movement(api, { ...year, branchId: id })] as const),
+    );
+    const out = new Map<string, string | null>();
+    for (const [id, r] of all) if (r.kind === "ok") out.set(id, r.data.attritionPercent ?? null);
+    return { kind: "ok" as const, data: out };
+  }, [api, year.from, year.to, key]);
+  return <>{children((id) => (rates.kind === "ok" ? percentText(rates.data.get(id)) : "—"))}</>;
 }

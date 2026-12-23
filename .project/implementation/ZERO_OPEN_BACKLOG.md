@@ -101,6 +101,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-56 | Test and tooling gaps: TypeScript lint, race tests, real sessions in browser tests, a privileged admin in journeys, security scanners | KL-26, 29, 30, 32, 33, 37, 43, 45, 61, 73, 79, 102 | in progress (IMP-284: KL-30 and KL-43 resolved, KL-32 partly; KL-45 measured; KL-73 resolved; KL-26, 29, 33 and 102 wait for the owner's approval of Docker, a C compiler, a push and typescript-eslint) |
 | Z-91a | Platform alert for a stored object the sweeper gives up on (migration 00227; IMP-364) | KL-172 | done |
 | Z-51g | The Today card's location (IMP-365) | KL-97 | done |
+| Z-51h | Attrition by branch in the people overview (IMP-366) | KL-98 | done |
 | Z-90 | Final verification, reports and handover | all | todo |
 
 **External steps:** none of these can be completed here. They are recorded as waiting on the named party, not claimed as done.
