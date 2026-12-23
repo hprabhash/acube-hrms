@@ -2252,3 +2252,10 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
 - **Validation:** whole numbers and half-hour steps as the contract's descriptions say. The API stays the authority (422 per field, worded "Check this value.").
 - **Migration 00229:** data only (one area's screen path), with the local-only Down guard and the fix-forward header. No functions, grants or columns change, so tests 10, 14, 39 and 95 and the data dictionary are untouched.
 - **Checks run:** db test 243 red, then green; down-guard check passes; goose up to 229; Go template rebuilt at 229; vitest features/projects and policy-settings 102 passed; tsc 0; lint 0; Playwright projects-pages and policy-settings-page 20 passed (desktop-light, mobile-light).
+
+### Z-52e self-review (Codex unavailable until 11 Jan 2027)
+
+- **Process note:** these screens were wired before their tests were written. The tests were then written and run against the committed (HEAD) screens: all five failed. The change was then restored and they passed. That is recorded here rather than claimed as test-first.
+- **Safety:** the lock read only removes the ability to save; it never grants one. The hook ignores a malformed or failed reply (for example, the organisation test's catch-all fake), so no screen breaks when the policy list is unreadable.
+- **Hooks order:** each `useAreaLock` call sits before any early return.
+- **Checks run:** vitest exits, helpdesk, organization, notifications and policy-settings (312 passed after the fix); tsc 0; lint 0; Playwright exits-pages, helpdesk-pages, notifications-pages and organisation-pages 66 passed (desktop-light, mobile-light).

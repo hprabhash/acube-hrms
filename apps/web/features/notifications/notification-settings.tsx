@@ -17,12 +17,15 @@ import { cn } from "@/lib/utils";
 import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
 import { getSettings, updateSettings, type EmailPreference, type NotificationSettings } from "./notifications-client";
 import { CATEGORIES, notificationRefusal } from "./notifications-logic";
+import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
 
 type OnMap = Record<string, boolean>;
 const asMap = (s: NotificationSettings): OnMap => Object.fromEntries(s.categories.map((c) => [c.category, c.enabled]));
 
 export function NotificationSettingsForm({ api }: { api: ApiClient }) {
   const [state, reload] = useLoad(() => getSettings(api), [api]);
+  // Z-52e (KL-121): an org admin's lock shows before a save and makes the switches read-only.
+  const lock = useAreaLock(api, "notifications");
   const [saved, setSaved] = useState<NotificationSettings | null>(null);
   const [on, setOn] = useState<OnMap>({});
   // Z-40e1 (D-30 (2)): the company's switch for scheduled report attachments.
@@ -80,9 +83,10 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
       className="grid content-start gap-5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (dirty && !busy) void save();
+        if (dirty && !busy && !lock) void save();
       }}
     >
+      <AreaLockNote lock={lock} />
       {flash && <FlashMessage flash={flash} />}
       {problem && (
         <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
@@ -105,7 +109,7 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
               <label htmlFor={`${descId}-${c.id}`} className="min-w-0 flex-1 cursor-pointer text-[13px] font-medium text-ac-fg">
                 Email for {c.label}
               </label>
-              <Switch id={`${descId}-${c.id}`} checked={on[c.id] ?? true} disabled={busy} onCheckedChange={(v) => setOn((x) => ({ ...x, [c.id]: v }))} />
+              <Switch id={`${descId}-${c.id}`} checked={on[c.id] ?? true} disabled={busy || !!lock} onCheckedChange={(v) => setOn((x) => ({ ...x, [c.id]: v }))} />
             </li>
           ))}
         </ul>
@@ -121,7 +125,7 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
               Only for reports of counts, hours and rates, never of people or pay. Each file is made under the recipient&apos;s own access. Off, every scheduled report is a link.
             </span>
           </div>
-          <Switch id={`${descId}-attach`} checked={attach} disabled={busy} onCheckedChange={setAttach} />
+          <Switch id={`${descId}-attach`} checked={attach} disabled={busy || !!lock} onCheckedChange={setAttach} />
         </div>
       </fieldset>
       <fieldset className={cn(cardClass, "min-w-0")}>
@@ -157,7 +161,7 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
         <button type="button" className={buttonClass} disabled={!dirty || busy} onClick={() => (setOn(asMap(saved)), setAttach(saved.reportAttachments), setProblem(null))}>
           Discard
         </button>
-        <button type="submit" className={primaryClass} disabled={!dirty || busy}>
+        <button type="submit" className={primaryClass} disabled={!dirty || busy || !!lock}>
           <Busy busy={busy} label="Saving…">
             Save changes
           </Busy>

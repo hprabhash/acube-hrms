@@ -5,6 +5,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
+import { LOCK_NOTE, lockedArea } from "@/features/policy-settings/lock-fixture";
 import { axeViolations } from "@/test/axe";
 import { HelpdeskSettingsView } from "./helpdesk-settings";
 
@@ -85,5 +86,17 @@ describe("HelpdeskSettingsView", () => {
     fail = false;
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText(/Provisional default/)).toBeTruthy();
+  });
+});
+
+// Z-52e (KL-121): an org admin's lock shows before a save, and the settings are read-only.
+describe("HelpdeskSettingsView locked", () => {
+  it("shows the lock and no form", async () => {
+    const { api } = fake((c) => (c.url === "/policy-settings" ? [200, lockedArea("helpdesk")] : undefined));
+    render(<HelpdeskSettingsView api={api} manages />);
+    expect(await screen.findByText(LOCK_NOTE)).toBeTruthy();
+    expect(screen.getByText("Reopen window")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save settings" })).toBeNull();
+    expect(screen.queryByText("Only settings managers can change them.")).toBeNull();
   });
 });

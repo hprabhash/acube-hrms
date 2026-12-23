@@ -8816,3 +8816,13 @@ The same run found two more stale pinned lists, both updated with a comment:
 - **Lock before a save:** the area's lock from `/policy-settings` shows as a note ("Locked by …: reason. An org admin unlocks it in Admin › Policy settings."), and the form is read-only while it holds. A 409 `setting_locked` that arrives anyway is still worded.
 - **Navigation:** a "Settings" tab in Project sections for those who may change them. Migration 00229 gives the projects area its screen path, so Admin › Policy settings links there. Db test 243 also checks that every area now names a screen.
 - **Tests:** db test 243 (red, then green); `z52c-project-settings.test.tsx` (5: ranges, both saves on the shared version, refusal before sending, the lock note and read-only, no manage grant); projects-pages and policy-settings-page specs on desktop-light and mobile-light.
+
+## IMP-372: Z-52e, the lock is shown before a save on the last four settings screens (KL-121)
+
+- **What:** a shared `useAreaLock(api, area)` and `AreaLockNote` in `features/policy-settings/area-lock.tsx` read the area's lock from `/policy-settings`. Each screen below shows "Locked by …: reason. An org admin unlocks it in Admin › Policy settings." and becomes read-only while the lock holds:
+  - Security and sign-in (organization): view-only form, no save, and the note replaces "View only".
+  - Notifications: the switches and Save are disabled.
+  - Email templates (also the notifications area): the switches, Save, Reset, the placeholder chips and both fields are read-only. Sending a test email still works, since it changes nothing.
+  - Help desk settings and Exit settings: the read-only view instead of the form, without the "only managers can change them" line.
+- **Fallback:** if the list cannot be read (refused, failed, or not a list), the screen stays as it was, and a lock still arrives as the worded 409 `setting_locked`. The API remains the authority.
+- **Tests (red first):** five new "locked" tests, one per screen, failed against the committed screens, then passed. They use the shared `lock-fixture.ts`; the existing tests answer `/policy-settings` with 404 and are unchanged. The exits, help desk, notifications and organisation specs pass on desktop-light and mobile-light (66).

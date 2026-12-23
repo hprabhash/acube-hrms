@@ -8,6 +8,7 @@ import { routedApi, type Call } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 import { NotificationSettingsForm } from "./notification-settings";
 import { settings } from "./test-fixtures";
+import { LOCK_NOTE, lockedArea } from "@/features/policy-settings/lock-fixture";
 
 function api(over: Record<string, unknown> = {}, put?: (c: Call) => [number, unknown?]) {
   return routedApi((c) => {
@@ -63,5 +64,18 @@ describe("NotificationSettingsForm", () => {
     unmount();
     render(<NotificationSettingsForm api={routedApi(() => [403, { code: "forbidden" }]).api} />);
     expect((await screen.findByRole("alert")).textContent).toContain("organisation settings permission for all branches");
+  });
+});
+
+// Z-52e (KL-121): an org admin's lock shows before a save, and the switches are read-only.
+describe("NotificationSettingsForm locked", () => {
+  it("shows the lock and disables the switches and save", async () => {
+    const { api: client } = routedApi((c) => (c.url === "/policy-settings" ? [200, lockedArea("notifications")] : [200, settings()]));
+    render(<NotificationSettingsForm api={client} />);
+    expect(await screen.findByText(LOCK_NOTE)).toBeTruthy();
+    const switches = screen.getAllByRole("switch");
+    expect(switches.length).toBeGreaterThan(0);
+    for (const s of switches) expect(s).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Save changes" })).toHaveProperty("disabled", true);
   });
 });

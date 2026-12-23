@@ -5,6 +5,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
+import { LOCK_NOTE, lockedArea } from "@/features/policy-settings/lock-fixture";
 import { axeViolations } from "@/test/axe";
 import { ExitSettingsView } from "./exit-settings";
 import { SETTINGS } from "./exits-test-data";
@@ -158,6 +159,17 @@ describe("ExitSettingsView", () => {
     render(<ExitSettingsView api={fake().api} manages={false} />);
     expect(await screen.findByText("30 days")).toBeTruthy();
     expect(screen.getByText("Resignation")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save settings" })).toBeNull();
+  });
+});
+
+// Z-52e (KL-121): an org admin's lock shows before a save, and the settings are read-only.
+describe("ExitSettingsView locked", () => {
+  it("shows the lock and no form", async () => {
+    const { api } = fake((c) => (c.url === "/policy-settings" ? [200, lockedArea("exits")] : undefined));
+    render(<ExitSettingsView api={api} manages />);
+    expect(await screen.findByText(LOCK_NOTE)).toBeTruthy();
+    expect(screen.getByText("On probation")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save settings" })).toBeNull();
   });
 });

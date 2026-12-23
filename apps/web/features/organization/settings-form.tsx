@@ -12,6 +12,7 @@ import { fieldMessage, goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { getSettings, updateSettings, type Settings, type SettingsPatch } from "./org-client";
+import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
 
 type Key = keyof SettingsPatch;
 type Spec = { key: Key; label: string; unit: string; min: number; max?: number; hint?: string };
@@ -83,8 +84,11 @@ function check(f: Spec, v: string): string | undefined {
 
 type Notice = { tone: "ok" | "error"; title: string; body?: string } | null;
 
-export function SecuritySettingsForm({ api, canManage, timeZone }: { api: ApiClient; canManage: boolean; timeZone: string }) {
+export function SecuritySettingsForm({ api, canManage: holds, timeZone }: { api: ApiClient; canManage: boolean; timeZone: string }) {
   const [state, reload] = useLoad(() => getSettings(api), [api]);
+  // Z-52e (KL-121): an org admin's lock shows before a save and makes the form view-only.
+  const lock = useAreaLock(api, "organization");
+  const canManage = holds && !lock;
   const [saved, setSaved] = useState<{ settings: Settings; etag: string } | null>(null);
   const [text, setText] = useState<Text | null>(null);
   const [errors, setErrors] = useState<Partial<Record<Key, string>>>({});
@@ -188,6 +192,8 @@ export function SecuritySettingsForm({ api, canManage, timeZone }: { api: ApiCli
             </Busy>
           </button>
         </div>
+      ) : lock ? (
+        <AreaLockNote lock={lock} />
       ) : (
         <p className="flex items-start gap-3 rounded-lg bg-ac-primary-soft px-4 py-3 text-[13px] text-ac-fg">
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-primary-soft-fg" />

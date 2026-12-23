@@ -36,6 +36,7 @@ import {
   TYPES,
   type SettingsDraft,
 } from "./exits-logic";
+import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
 
 const LETTER_HINT =
   "Placeholders: {name}, {code}, {designation}, {company}, {joined} and {lwd}. Separate paragraphs with a blank line. The letterhead, date, title and signature are added around the wording.";
@@ -63,6 +64,8 @@ export function ExitSettingsView({
   manages: boolean;
 }) {
   const [state, reload] = useLoad(() => getExitSettings(api), [api]);
+  // Z-52e (KL-121): an org admin's lock shows before a save and makes the settings read-only.
+  const lock = useAreaLock(api, "exits");
   const [saved, setSaved] = useState<{
     of: unknown;
     data: ExitSettings;
@@ -102,14 +105,15 @@ export function ExitSettingsView({
             </span>
           )}
         </p>
-        {manages ? (
+        <AreaLockNote lock={lock} />
+        {manages && !lock ? (
           <SettingsForm
             api={api}
             settings={s}
             onSaved={(d) => setSaved({ of: state, data: d })}
           />
         ) : (
-          <ReadOnly settings={s} />
+          <ReadOnly settings={s} locked={!!lock} />
         )}
       </>
     );
@@ -123,7 +127,7 @@ export function ExitSettingsView({
   );
 }
 
-function ReadOnly({ settings: s }: { settings: ExitSettings }) {
+function ReadOnly({ settings: s, locked }: { settings: ExitSettings; locked: boolean }) {
   const id = useId();
   const rows: [string, string][] = [
     ["On probation", `${s.noticeDaysProbation} days`],
@@ -159,9 +163,11 @@ function ReadOnly({ settings: s }: { settings: ExitSettings }) {
           <p className="whitespace-pre-wrap text-ac-fg-2">{s[l.saved] ?? s[l.builtIn]}</p>
         </div>
       ))}
-      <p className="text-[12px] text-ac-muted">
-        Only exit managers with access to every branch can change them.
-      </p>
+      {!locked && (
+        <p className="text-[12px] text-ac-muted">
+          Only exit managers with access to every branch can change them.
+        </p>
+      )}
     </section>
   );
 }

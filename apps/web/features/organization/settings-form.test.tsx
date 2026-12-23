@@ -4,6 +4,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
+import { LOCK_NOTE, lockedArea } from "@/features/policy-settings/lock-fixture";
 import { axeViolations } from "@/test/axe";
 import { SecuritySettingsForm } from "./settings-form";
 
@@ -142,5 +143,16 @@ describe("SecuritySettingsForm", () => {
     const { api: client } = routedApi(() => [200, settings]);
     render(<SecuritySettingsForm api={client} canManage timeZone="Asia/Kolkata" />);
     expect((await screen.findByRole("alert")).textContent).toMatch("Something went wrong");
+  });
+});
+
+// Z-52e (KL-121): an org admin's lock shows before a save, and the form is view-only.
+describe("SecuritySettingsForm locked", () => {
+  it("shows the lock and offers no save", async () => {
+    const { api: client } = routedApi((c) => (c.url === "/policy-settings" ? [200, lockedArea("organization")] : [200, settings, { etag: '"7"' }]));
+    render(<SecuritySettingsForm api={client} canManage timeZone="Asia/Kolkata" />);
+    expect(await screen.findByText(LOCK_NOTE)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+    expect(screen.queryByText("View only")).toBeNull();
   });
 });

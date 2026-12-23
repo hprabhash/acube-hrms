@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { FlashMessage, Problem, type Flash } from "@/features/announcements/announcement-parts";
 import { getHelpdeskSettings, saveHelpdeskSettings, type HelpdeskSettings } from "./helpdesk-client";
 import { targetWords } from "./helpdesk-logic";
+import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
 
 type Key = "urgent" | "high" | "normal" | "low" | "reopenDays" | "dueSoonPercent";
 type Values = Record<Key, string>;
@@ -55,6 +56,8 @@ function refusal(f: Fail): string {
 
 export function HelpdeskSettingsView({ api, manages }: { api: ApiClient; manages: boolean }) {
   const [state, reload] = useLoad(() => getHelpdeskSettings(api), [api]);
+  // Z-52e (KL-121): an org admin's lock shows before a save and makes the settings read-only.
+  const lock = useAreaLock(api, "helpdesk");
   const [saved, setSaved] = useState<{ of: unknown; data: HelpdeskSettings } | null>(null);
   const s = saved && saved.of === state ? saved.data : state.kind === "ok" ? state.data : null;
 
@@ -70,10 +73,11 @@ export function HelpdeskSettingsView({ api, manages }: { api: ApiClient; manages
           <span>{s.source}</span>
           {s.isDefault && <span>{". These are provisional defaults until the owner approves them."}</span>}
         </p>
-        {manages ? (
+        <AreaLockNote lock={lock} />
+        {manages && !lock ? (
           <SettingsForm api={api} settings={s} onSaved={(d) => setSaved({ of: state, data: d })} />
         ) : (
-          <ReadOnly settings={s} />
+          <ReadOnly settings={s} locked={!!lock} />
         )}
       </>
     );
@@ -87,7 +91,7 @@ export function HelpdeskSettingsView({ api, manages }: { api: ApiClient; manages
   );
 }
 
-function ReadOnly({ settings: s }: { settings: HelpdeskSettings }) {
+function ReadOnly({ settings: s, locked }: { settings: HelpdeskSettings; locked: boolean }) {
   const id = useId();
   const rows: [string, string][] = [
     ["Urgent", targetWords(s.targets.urgent)],
@@ -110,7 +114,7 @@ function ReadOnly({ settings: s }: { settings: HelpdeskSettings }) {
           </div>
         ))}
       </dl>
-      <p className="text-[12px] text-ac-muted">Only settings managers can change them.</p>
+      {!locked && <p className="text-[12px] text-ac-muted">Only settings managers can change them.</p>}
     </section>
   );
 }

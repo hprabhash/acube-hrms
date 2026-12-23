@@ -22,6 +22,7 @@ import { FlashMessage, type Flash } from "@/features/announcements/announcement-
 import { sendTemplateTest } from "@/features/integrations/integrations-client";
 import { getSettings, updateSettings, type NotificationSettings, type NotificationTemplate } from "./notifications-client";
 import { checkTemplate, notificationRefusal, PLACEHOLDERS, previewSegments, type TemplateText } from "./notifications-logic";
+import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
 
 type Field = keyof TemplateText;
 type View = "preview" | "edit";
@@ -31,6 +32,9 @@ const sampleFor = (organization: string) => ({ first_name: "Divya", company: org
 
 export function EmailTemplates({ api, organization }: { api: ApiClient; organization: string }) {
   const [state, reload] = useLoad(() => getSettings(api), [api]);
+  // Z-52e (KL-121): an org admin's lock on notifications shows first and makes the editor read-only
+  // (a test email still sends: it changes nothing).
+  const lock = useAreaLock(api, "notifications");
   const [data, setData] = useState<NotificationSettings | null>(null);
   const [current, setCurrent] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -51,6 +55,11 @@ export function EmailTemplates({ api, organization }: { api: ApiClient; organiza
 
   return (
     <div className="flex flex-wrap items-start gap-5">
+      {lock && (
+        <div className="basis-full">
+          <AreaLockNote lock={lock} />
+        </div>
+      )}
       <Library templates={data.templates} current={t?.notificationType ?? null} query={query} onQuery={setQuery} onPick={setCurrent} />
       {t ? (
         <Editor
@@ -58,6 +67,7 @@ export function EmailTemplates({ api, organization }: { api: ApiClient; organiza
           api={api}
           template={t}
           organization={organization}
+          locked={!!lock}
           draft={drafts[t.notificationType] ?? { subject: t.subject, intro: t.intro }}
           onDraft={(d) => setDrafts((x) => ({ ...x, [t.notificationType]: d }))}
           onSaved={(next, keepDraft) => {
@@ -176,10 +186,12 @@ function Editor({
   draft,
   onDraft,
   onSaved,
+  locked,
 }: {
   api: ApiClient;
   template: NotificationTemplate;
   organization: string;
+  locked: boolean;
   draft: TemplateText;
   onDraft: (d: TemplateText) => void;
   onSaved: (next: NotificationSettings, keepDraft: boolean) => void;
@@ -297,7 +309,7 @@ function Editor({
         <label htmlFor={`${id}-on`} className="flex items-center gap-2 text-[13px] text-ac-fg">
           <span className="sr-only">Send this email</span>
           <span aria-hidden="true">{t.enabled ? "On" : "Off"}</span>
-          <Switch id={`${id}-on`} checked={t.enabled} disabled={t.mandatory || busy !== null} onCheckedChange={(v) => void toggle(v)} />
+          <Switch id={`${id}-on`} checked={t.enabled} disabled={t.mandatory || busy !== null || locked} onCheckedChange={(v) => void toggle(v)} />
         </label>
         <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => void sendTest()}>
           <Busy busy={busy === "test"} label="Sending…">
@@ -306,7 +318,7 @@ function Editor({
           </Busy>
         </button>
         {view === "edit" && (
-          <button type="button" className={primaryClass} disabled={busy !== null || !dirty} onClick={() => void save()}>
+          <button type="button" className={primaryClass} disabled={busy !== null || !dirty || locked} onClick={() => void save()}>
             <Busy busy={busy === "save"} label="Saving…">
               Save
             </Busy>
@@ -331,7 +343,7 @@ function Editor({
             <p className="min-w-0 flex-1">
               <b className="font-semibold">This email is turned off.</b> The portal won&apos;t send it until you turn it back on.
             </p>
-            <button type="button" className={cn(buttonClass, "h-7")} disabled={busy !== null} onClick={() => void toggle(true)}>
+            <button type="button" className={cn(buttonClass, "h-7")} disabled={busy !== null || locked} onClick={() => void toggle(true)}>
               Turn on
             </button>
           </div>
@@ -386,6 +398,7 @@ function Editor({
                 value={draft.subject}
                 aria-invalid={errors.subject ? true : undefined}
                 aria-describedby={errors.subject ? `${id}-subject-e` : undefined}
+                readOnly={locked}
                 onFocus={() => (lastField.current = "subject")}
                 onChange={(e) => (onDraft({ ...draft, subject: e.target.value }), setErrors((x) => ({ ...x, subject: undefined })))}
                 className={inputClass}
@@ -407,6 +420,7 @@ function Editor({
                 value={draft.intro}
                 aria-invalid={errors.intro ? true : undefined}
                 aria-describedby={[`${id}-intro-h`, errors.intro ? `${id}-intro-e` : ""].filter(Boolean).join(" ")}
+                readOnly={locked}
                 onFocus={() => (lastField.current = "intro")}
                 onChange={(e) => (onDraft({ ...draft, intro: e.target.value }), setErrors((x) => ({ ...x, intro: undefined })))}
                 className={cn(inputClass, "h-auto min-h-[120px] py-2 leading-5")}
@@ -429,6 +443,7 @@ function Editor({
                     type="button"
                     aria-label={`Insert ${p}`}
                     title={`Sample: ${sample[p.slice(1, -1) as keyof typeof sample]}`}
+                    disabled={locked}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => insert(p)}
                     className="h-7 rounded-md border border-ac-border bg-ac-surface-2 px-2 font-mono text-[12px] text-ac-fg outline-none hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
@@ -439,7 +454,7 @@ function Editor({
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className={buttonClass} disabled={isDefault || busy !== null} onClick={() => (onDraft({ subject: t.defaultSubject, intro: t.defaultIntro }), setErrors({}))}>
+              <button type="button" className={buttonClass} disabled={isDefault || busy !== null || locked} onClick={() => (onDraft({ subject: t.defaultSubject, intro: t.defaultIntro }), setErrors({}))}>
                 Reset to default
               </button>
               <button type="button" className={buttonClass} disabled={!dirty || busy !== null} onClick={() => (onDraft({ subject: t.subject, intro: t.intro }), setErrors({}))}>

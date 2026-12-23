@@ -8,6 +8,7 @@ import { routedApi, type Call, type Reply } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 import { EmailTemplates } from "./email-templates";
 import { settings } from "./test-fixtures";
+import { LOCK_NOTE, lockedArea } from "@/features/policy-settings/lock-fixture";
 
 function api(put?: (c: Call) => [number, unknown?], test: (c: Call) => Reply | Promise<Reply> = () => [200, { delivery: "console" }]) {
   return routedApi((c) => {
@@ -146,5 +147,17 @@ describe("EmailTemplates", () => {
       expect((await within(editor).findByRole("alert")).textContent).toMatch(words);
       unmount();
     }
+  });
+});
+
+// Z-52e (KL-121): an org admin's lock on notifications shows first, and the editor is read-only.
+describe("EmailTemplates locked", () => {
+  it("shows the lock and keeps the template read-only", async () => {
+    const { api: client } = routedApi((c) => (c.url === "/policy-settings" ? [200, lockedArea("notifications")] : [200, settings()]));
+    render(<EmailTemplates api={client} organization="ATS Technologies" />);
+    expect(await screen.findByText(LOCK_NOTE)).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Edit" }));
+    expect(screen.getByRole("textbox", { name: "Subject" })).toHaveProperty("readOnly", true);
+    expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
   });
 });
