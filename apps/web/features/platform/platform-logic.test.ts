@@ -159,6 +159,10 @@ describe("auditActionLabel", () => {
     expect(auditActionLabel("platform.security_alert", { kind: "tenant_binding_refused", urgent: true })).toBe(
       "Urgent security alert: a request was refused for reaching outside its company",
     );
+    // Z-91a (KL-172): a deleted file's stored copy the sweeper gave up on after ten tries.
+    expect(auditActionLabel("platform.security_alert", { kind: "stored_file_stuck", count: 10 })).toBe(
+      "Operations alert: a deleted file's stored copy could not be removed after 10 tries; it needs the operator",
+    );
     expect(auditActionLabel("platform.security_alert", { kind: "something_new" })).toBe("Security alert");
   });
   it("names the system as the actor of an event without a platform admin", () => {

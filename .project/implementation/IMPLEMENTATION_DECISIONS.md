@@ -8685,3 +8685,36 @@ A shared `useDated` hook keeps the six forms alike.
 **Provisional choices (mine).**
 - The control sits under the fields, not at the top, so it reads as part of saving.
 - Today is India's date, as the server's company day. The server checks the day again.
+
+## IMP-363: Z-51f, "Get ready for day one" after the invitation (KL-100; the 2026-12-12 Activate wizard)
+
+**What it does.** Accepting an invitation now leads to `/welcome`, not straight home. Someone whose roles need two-step verification is sent to set it up first, as before (Z-13). The page follows the design's five steps:
+- **1 and 2, confirm it's you and create a password,** are the invitation itself, so they show as done.
+- **3, About you:** the contact details card from My profile. The person changes these themselves, and each change is audited.
+- **4, Bank and IDs:**
+  - the salary account and the PAN go to HR as change requests (Z-41e), which HR checks before payroll uses them;
+  - Aadhaar's last four digits are given with consent (IMP-170).
+- **5, Documents:** the person's own uploads (my documents).
+
+Every step can be left for later ("Do this later"), and nothing is required to sign in. "Finish and go to my dashboard" ends it.
+
+**Why after sign-in, not before as drawn.** The design collects details and documents before the account exists. Here the invitation creates the account first, so every step runs under the person's own session and the rules already built and tested:
+- no new unauthenticated writes;
+- no full Aadhaar number (only the last four, D-11);
+- no direct bank writes (maker-checker through HR).
+
+**Provisional choices (mine).**
+- The steps sit in the signed-in shell, not the signed-out frame: the cards are the signed-in ones.
+- A privileged joiner reaches the steps at /welcome after setting up two-step; the set-up page still goes home.
+- The design's six document slots (photo, PAN, Aadhaar, degree, relieving letter, payslips) are the company's own document types in the uploads panel, not a fixed list.
+
+## IMP-364: Z-91a, an alert when the storage sweeper gives up on an object (KL-172; migration 00227)
+
+The sweeper stops retrying a deleted file's stored copy after ten failed removals (`app.file_object_purges_due`). The failure that reaches ten now writes one platform alert:
+- platform_audit_events, action `platform.security_alert`, kind `stored_file_stuck`, with the company and the attempt count;
+- never the object key, which names a file;
+- later failures add no second alert.
+
+The platform console counts it with the other alerts and reads it as "Operations alert: a deleted file's stored copy could not be removed after 10 tries; it needs the operator". The company's retention screen still shows how many objects need the operator. Which object it is, the operator finds in `file_object_purges` (attempts >= 10). That table is owner-only on purpose: no screen lists object keys.
+
+**Provisional choice (mine).** The alert uses the existing platform alert action rather than a new "operations" action, so the console's count and list need no change. The kind tells the two apart.

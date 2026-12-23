@@ -2178,3 +2178,21 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
   - reports, settlement, settlementdoc, timesheets, isolation, serve, testdb, apitest and cmd/api, which ran after migration 00226 was revised.
 - **Not packages.** The batch's `./internal/devicesim/...` path was wrong (it is `internal/devices/devicesim`, which has no tests), and `./internal/perf/...` matched no package under the integration tag. Neither is a test failure.
 - **Not rerun after the wrapper.** The payroll packages ran before `module.Base.Write` gained the Effective-From path. That path changes nothing when the header is absent, and payroll's settings save is covered by the web tests and by the same wrapper's reimbursements integration test.
+
+## Z-51f: "Get ready for day one" (self-review; Codex unavailable until 11 Jan 2027)
+
+- **No new write paths.** The steps reuse ContactCard, BankChangeDrawer, PanChangeDialog, AadhaarCard (me) and DocumentsPanel (me). The server's rules for each are unchanged, and nothing runs before sign-in (X-25 holds).
+- **Accessibility.** The steps are an ordered list labelled "Steps", with `aria-current="step"` and "Done" in text for the first two. The step heading says "Step n of 5", so it never repeats the uploads panel's own "Documents" heading (found by the test). Axe is clean in the test.
+- **TDD.** welcome.test.tsx ran red (no module) before welcome.tsx existed.
+
+## Z-91a: the stuck-object alert (self-review; Codex unavailable until 11 Jan 2027)
+
+- **Once only.** The alert fires on `attempts = 10` exactly; `file_object_purges_due` never offers a row at 10 or more, so a normal sweep cannot reach 11. A manual retry past 10 adds no second alert (test 242).
+- **No file names in the log.** The details carry only the kind and the count; the company is the row's target.
+- **Grants unchanged.** `CREATE OR REPLACE` keeps the worker-only EXECUTE; tests 10, 39 and 113 pass. Test 39's pinned worker list lacked 00226's `apply_policy_setting_changes` (a miss in Z-52a's own checks), so it was added with a comment.
+- **TDD.** Test 242 ran red (no alert, "expected 1, got 0") before 00227; the label test ran red before the wording.
+
+## Checkpoint cp21 (web), after Z-52: results
+
+- **vitest:** full suite, 233 files, 2014 tests passed (exit 0).
+- **Playwright:** full suite on desktop-light and mobile-light, `--workers=1`: 441 passed, 13 skipped (the real-API journeys, which need a live API), 0 failed (exit 0, 30.1 min).

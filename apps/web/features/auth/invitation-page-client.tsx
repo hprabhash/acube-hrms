@@ -9,9 +9,9 @@ import { AcceptInvitationForm } from "./invitation-form";
 import { Notice } from "./form-parts";
 import { FAILED, limitedProblem, tokenFromHash } from "./password-reset-forms";
 
-// Z-13 (KL-68; 16-03-c1): a privileged invitee sets up two-step next; the set-up page sends
-// everyone else home.
-const goHome = () => window.location.assign("/setup/two-step");
+// Z-51f (KL-100): a new joiner goes on to "Get ready for day one"; that page sends a privileged
+// invitee to set up two-step first (Z-13, KL-68; 16-03-c1).
+const goHome = () => window.location.assign("/welcome");
 
 export function InvitationClient() {
   const api = useMemo(() => createApiClient(), []);

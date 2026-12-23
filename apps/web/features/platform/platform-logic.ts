@@ -141,6 +141,8 @@ function securityAlertLabel(details: Record<string, unknown>): string {
         : "Security alert: many sign-ins for accounts that do not exist from one address";
     case "tenant_binding_refused":
       return "Urgent security alert: a request was refused for reaching outside its company";
+    case "stored_file_stuck": // Z-91a (KL-172; migration 00227)
+      return `Operations alert: a deleted file's stored copy could not be removed after ${count ?? 10} tries; it needs the operator`;
     default:
       return "Security alert";
   }

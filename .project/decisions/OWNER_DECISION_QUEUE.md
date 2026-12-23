@@ -66,3 +66,11 @@ Tags: **L** legal compliance, **S** security, **F** financial correctness, **A**
 | D-39 | Password reset requests: stop someone blocking another person's reset | S | KL-55 (accepted residual) | Answered | Per account and address, 3 an hour; 10 an hour per account; alert (2026-12-20) |
 
 **Accepted residuals KL-35, KL-40, KL-47, KL-50 and KL-54** need no owner decision. They are engineering fixes within the approved rules: atomic reserve-and-refund counters, protecting job tokens in the worker, equal sign-in timing.
+| D-40 | Scheduled report attachments for recipients who need two-step verification | S | KL-159, D-30 (2) and (4), rule 11.5 | **Open (raised 2026-12-23 during Z-40e2)** | See below |
+
+**D-40, the question.** D-30 allows a scheduled aggregate report to carry its file, built under each recipient's own access when it is sent. Building it needs the recipient's rights at a moment when they are not signed in. Under rule 11.5, a user whose roles need two-step verification (HR, payroll and admins, the usual recipients) holds **no** permission without a sign-in session verified by two-step. A file built for them by the worker would therefore be empty.
+- **Option A (recommended).** A single-use delivery binding, made only by the worker, for one saved report and one recipient. It lasts at most two minutes and grants `reports.view` alone. It counts as verified only if the recipient has two-step verification turned on. Every use is audited. A recipient without two-step turned on, or without access, gets the link only. This keeps D-30's re-check at send time, with the recipient's mailbox as the delivery channel, as for any emailed file.
+- **Option B.** Privileged recipients get the link only, never the file; attachments reach only recipients who need no two-step verification.
+- **Option C.** Drop scheduled attachments for this release (link only for everyone). On-demand exports stay (D-30 (5)).
+
+Until answered, schedules send the link only (built in Z-40e1), and KL-159 stays open.
