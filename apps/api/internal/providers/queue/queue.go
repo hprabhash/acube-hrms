@@ -55,6 +55,8 @@ type Delivery struct {
 	Platform bool
 	Args     []byte
 	Attempt  int
+	// RequestID is the ID of the request that queued the job, or "" (NFR-009).
+	RequestID string
 }
 
 // JobQueue accepts jobs (ADR-009). Tx is the adapter's transaction type: pgx.Tx

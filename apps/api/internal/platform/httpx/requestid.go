@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -45,6 +46,28 @@ func RequestID(next http.Handler) http.Handler {
 		w.Header().Set("X-Request-Id", id)
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestIDKey, id)))
 	})
+}
+
+// WithRequestID returns ctx carrying id as its request ID: the worker restores the ID of the
+// request that queued a job (NFR-009). An ID not of the RequestID shape is not carried.
+func WithRequestID(ctx context.Context, id string) context.Context {
+	if !IsRequestID(id) {
+		return ctx
+	}
+	return context.WithValue(ctx, requestIDKey, id)
+}
+
+// IsRequestID reports whether id has the shape RequestID gives: 26 Crockford base-32 digits.
+func IsRequestID(id string) bool {
+	if len(id) != 26 {
+		return false
+	}
+	for i := 0; i < len(id); i++ {
+		if !strings.ContainsRune(crockford, rune(id[i])) {
+			return false
+		}
+	}
+	return true
 }
 
 // RequestIDFrom returns the request's ID, or "" outside RequestID.

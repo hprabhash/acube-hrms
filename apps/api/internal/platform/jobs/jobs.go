@@ -31,6 +31,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/queue"
 )
 
@@ -63,6 +64,27 @@ func validate(j queue.Job) error {
 type metadata struct {
 	TenantID string `json:"acube_tenant_id,omitempty"`
 	Platform bool   `json:"acube_platform,omitempty"`
+	// RequestID is the ID of the request that queued the job (NFR-009), so the worker's logs
+	// and audits can be traced to it. Only the RequestID shape is kept.
+	RequestID string `json:"acube_request_id,omitempty"`
+}
+
+// metadataFor is a job's metadata: its scope and the queuing request's ID.
+func metadataFor(ctx context.Context, j queue.Job) ([]byte, error) {
+	m := metadata{TenantID: j.TenantID, Platform: j.Platform}
+	if id := httpx.RequestIDFrom(ctx); httpx.IsRequestID(id) {
+		m.RequestID = id
+	}
+	return json.Marshal(m)
+}
+
+// requestIDOf reads a job row's request ID, or "" when it has none or a malformed one.
+func requestIDOf(row *rivertype.JobRow) string {
+	var m metadata
+	if json.Unmarshal(row.Metadata, &m) != nil || !httpx.IsRequestID(m.RequestID) {
+		return ""
+	}
+	return m.RequestID
 }
 
 // Queue enqueues jobs as acube_app.
@@ -98,7 +120,7 @@ func (q *Queue) EnqueueTx(ctx context.Context, tx pgx.Tx, j queue.Job) (queue.En
 	if err := validate(j); err != nil {
 		return queue.EnqueueResult{}, err
 	}
-	meta, err := json.Marshal(metadata{TenantID: j.TenantID, Platform: j.Platform})
+	meta, err := metadataFor(ctx, j)
 	if err != nil {
 		return queue.EnqueueResult{}, err
 	}
@@ -164,11 +186,16 @@ func (w *handlerWorker) Work(ctx context.Context, job *river.Job[rawArgs]) error
 	if err != nil {
 		return river.JobCancel(err)
 	}
-	err = w.h.Handle(ctx, d)
+	err = w.handle(ctx, d)
 	if err != nil && queue.IsPermanent(err) {
 		return river.JobCancel(err)
 	}
 	return err
+}
+
+// handle runs the handler with the queuing request's ID in its context (NFR-009).
+func (w *handlerWorker) handle(ctx context.Context, d queue.Delivery) error {
+	return w.h.Handle(httpx.WithRequestID(ctx, d.RequestID), d)
 }
 
 // Timeout lets a handler declare its own limit (D-5: per kind in the job catalogue).
@@ -194,7 +221,7 @@ func deliveryFrom(row *rivertype.JobRow) (queue.Delivery, error) {
 		return queue.Delivery{}, errors.New("jobs: unreadable job arguments")
 	}
 	return queue.Delivery{ID: strconv.FormatInt(row.ID, 10), Kind: row.Kind, TenantID: m.TenantID, Platform: m.Platform,
-		Args: args.Bytes(), Attempt: row.Attempt}, nil
+		Args: args.Bytes(), Attempt: row.Attempt, RequestID: requestIDOf(row)}, nil
 }
 
 // BaseConfig is the River configuration shared by the worker and its tests.
@@ -216,12 +243,12 @@ func BaseConfig(log *slog.Logger) *river.Config {
 type errorHandler struct{ log *slog.Logger }
 
 func (e errorHandler) HandleError(_ context.Context, job *rivertype.JobRow, err error) *river.ErrorHandlerResult {
-	e.log.Warn("job failed", "job_id", job.ID, "kind", job.Kind, "attempt", job.Attempt, "permanent", queue.IsPermanent(err))
+	e.log.Warn("job failed", "job_id", job.ID, "kind", job.Kind, "attempt", job.Attempt, "permanent", queue.IsPermanent(err), "request_id", requestIDOf(job))
 	return nil
 }
 
 func (e errorHandler) HandlePanic(_ context.Context, job *rivertype.JobRow, _ any, _ string) *river.ErrorHandlerResult {
-	e.log.Error("job panicked", "job_id", job.ID, "kind", job.Kind, "attempt", job.Attempt)
+	e.log.Error("job panicked", "job_id", job.ID, "kind", job.Kind, "attempt", job.Attempt, "request_id", requestIDOf(job))
 	return nil
 }
 
