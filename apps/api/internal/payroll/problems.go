@@ -4,6 +4,7 @@ import "net/http"
 
 func (x problem) VisitGetPayrollSettingsResponse(w http.ResponseWriter) error     { return x.Write(w) }
 func (x problem) VisitReplacePayrollSettingsResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitImportSalariesResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitListSalaryComponentsResponse(w http.ResponseWriter) error   { return x.Write(w) }
 func (x problem) VisitCreateSalaryComponentResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitReplaceSalaryComponentResponse(w http.ResponseWriter) error { return x.Write(w) }

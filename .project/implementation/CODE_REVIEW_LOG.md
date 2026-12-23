@@ -2028,3 +2028,23 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
   - the contract check (one intended pattern warning), the static checks, and db tests 16 and 10;
   - vitest employees and assets (170), tsc and lint;
   - the employees spec on desktop-light and mobile-light (16).
+
+## Z-43c and Z-43d: salary and opening leave imports (IMP-354, IMP-355), self-review 2026-12-23
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review.
+
+- **Salary import (Z-43c).** Each row's CTC is split by the preview's own `split`. Its 422 becomes the row's problem through `authn.Refusal`, so the messages are the same as on the screen. Revisions are written by `insertSalary`, the single path's own function, under its lock. Mutations, all caught: saving despite problems; recording one's own salary; ignoring a revision already on record.
+- **Opening leave import (Z-43d).** A defect was found while testing: the app inserts adjustments column by column (00024), so 00220 needed `GRANT INSERT (opening)`. The migration was still uncommitted, so it was rolled back, fixed and applied again. Mutations, all caught:
+  - dropping the branch-coverage check (row security refused the insert as well);
+  - allowing one's own leave;
+  - ignoring an opening balance on record (the unique index refused it as well);
+  - saving despite problems.
+- **Tenancy.** People, structures and leave types are read under row security. Branch coverage uses `app.bound_user_covers_employee`. Salaries need payroll.salary.manage across all branches, as the single path does.
+- **Duplication.** Each import's package keeps an eight-line helper turning problems into the contract's form. Moving it into `module` would add a module-to-api import that the architecture tests may refuse, so it is left as it is.
+- **Checks run.** All pass:
+  - Go payroll (full, 18 minutes, with `-timeout 25m`), leave (full), contract and archtest;
+  - db tests 10, 16 and 235 (235 failed before 00220, as written first);
+  - the data dictionary regenerated and its own test;
+  - the contract and static checks, and sqlc;
+  - vitest (the new tests), tsc and lint;
+  - the payroll-setup and leave specs on desktop-light and mobile-light (6 and 14).

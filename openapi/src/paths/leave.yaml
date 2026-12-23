@@ -1171,3 +1171,41 @@ leave-work-from-home-list:
                   request: *wfhA
               page: { limit: 25, nextCursor: null }
       "422": *r422
+
+leave-opening-imports:
+  post:
+    operationId: importOpeningLeaveBalances
+    tags: [Leave]
+    summary: Import opening leave balances from a CSV file
+    description: >-
+      Checks every row with the rules of adjusting a balance (Z-43d; D-37): the employee by code,
+      within the caller's leave grant and not the caller; a year from 2000 to 2100; whole or half
+      days, above zero and up to 365; a leave type by code that takes adjustments (compensatory off
+      and optional holidays do not). An opening balance is a credit marked opening, at most one per
+      person, leave type and year, whether in the file or already on record, so a file imported
+      twice is refused the second time. With save false nothing is written. With save true every
+      balance is credited in one step when no row has a problem, and none otherwise; each is
+      audited as leave.balance_adjusted, and the import once as leave.opening_balances_imported.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: leave.opening_balances_imported
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/leave.yaml#/LeaveOpeningImport"
+          example: { csv: "employee_code,leave_type,year,days,reason\nATS-000001,CL,2026,4.5,Carried over\n", save: false }
+    responses:
+      <<: *guarded
+      "200":
+        description: Checked, and saved when asked and no row has a problem.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/people.yaml#/EmployeeImportResult"
+            example: { rows: 2, problems: [{ line: 3, column: leave_type, message: "No leave type has this code." }], created: 0 }
+      "422": *r422

@@ -901,3 +901,19 @@ LeaveDocumentAttach:
       type: string
       format: uuid
       description: A ready leave_document file the caller uploaded (Z-30a2).
+LeaveOpeningImport:
+  type: object
+  additionalProperties: false
+  required: [csv, save]
+  properties:
+    csv:
+      type: string
+      minLength: 1
+      maxLength: 900000
+      description: >-
+        UTF-8 CSV (Z-43d; D-37) with a header row naming the columns employee_code, leave_type (its
+        code, in any case), year, days (whole or half, above zero) and reason (optional; "Opening
+        balance" when blank), in any order. Up to 1,000 rows.
+    save:
+      type: boolean
+      description: False checks only (the dry run); true credits every balance, but only when no row has a problem.

@@ -10865,6 +10865,15 @@ type LeaveKind string
 // LeaveLaw F1 (owner decision 2026-12-16): the rule set for carry-forward and the year's close. Karnataka Shops Act (default): days above the cap lapse; OSH Code: they are encashed. Flagged for the CA or legal adviser.
 type LeaveLaw string
 
+// LeaveOpeningImport defines model for LeaveOpeningImport.
+type LeaveOpeningImport struct {
+	// Csv UTF-8 CSV (Z-43d; D-37) with a header row naming the columns employee_code, leave_type (its code, in any case), year, days (whole or half, above zero) and reason (optional; "Opening balance" when blank), in any order. Up to 1,000 rows.
+	Csv string `json:"csv"`
+
+	// Save False checks only (the dry run); true credits every balance, but only when no row has a problem.
+	Save bool `json:"save"`
+}
+
 // LeavePolicy The policy's values (as LeavePolicyValues) with their source, the values below the leave law's minimum and the version.
 type LeavePolicy struct {
 	// AdvanceAccrual Z-30d (D-20 (5)): leave dated ahead may use what will have accrued by its start date, within the leave year; on by default. Off, it may use only what has accrued by today.
@@ -15633,6 +15642,15 @@ type SalaryHoldRelease struct {
 // SalaryHoldWrite defines model for SalaryHoldWrite.
 type SalaryHoldWrite struct {
 	Reason string `json:"reason"`
+}
+
+// SalaryImport defines model for SalaryImport.
+type SalaryImport struct {
+	// Csv UTF-8 CSV (Z-43c; D-37) with a header row naming the columns employee_code, effective_from (YYYY-MM-DD), annual_ctc (rupees, up to two decimal places), structure (an active salary structure's name, in any case) and reason, in any order; all are required. Up to 1,000 rows.
+	Csv string `json:"csv"`
+
+	// Save False checks only (the dry run); true records every revision, but only when no row has a problem.
+	Save bool `json:"save"`
 }
 
 // SalaryLine defines model for SalaryLine.
@@ -20718,6 +20736,9 @@ type UpdatePolicyDocumentJSONRequestBody = PolicyDocumentUpdate
 // PublishPolicyVersionJSONRequestBody defines body for PublishPolicyVersion for application/json ContentType.
 type PublishPolicyVersionJSONRequestBody = PolicyVersionInput
 
+// ImportOpeningLeaveBalancesJSONRequestBody defines body for ImportOpeningLeaveBalances for application/json ContentType.
+type ImportOpeningLeaveBalancesJSONRequestBody = LeaveOpeningImport
+
 // CreateLeaveTypeJSONRequestBody defines body for CreateLeaveType for application/json ContentType.
 type CreateLeaveTypeJSONRequestBody = LeaveTypeCreate
 
@@ -21104,6 +21125,9 @@ type UpdateRoleJSONRequestBody = RoleUpdate
 
 // ChangeRolePermissionsJSONRequestBody defines body for ChangeRolePermissions for application/json ContentType.
 type ChangeRolePermissionsJSONRequestBody = RolePermissionChange
+
+// ImportSalariesJSONRequestBody defines body for ImportSalaries for application/json ContentType.
+type ImportSalariesJSONRequestBody = SalaryImport
 
 // CreateShiftJSONRequestBody defines body for CreateShift for application/json ContentType.
 type CreateShiftJSONRequestBody = ShiftCreate
@@ -22292,6 +22316,9 @@ type ServerInterface interface {
 	// ListIntegrations Integrations
 	// (GET /integrations)
 	ListIntegrations(w http.ResponseWriter, r *http.Request)
+	// ImportOpeningLeaveBalances Import opening leave balances from a CSV file
+	// (POST /leave-opening-imports)
+	ImportOpeningLeaveBalances(w http.ResponseWriter, r *http.Request)
 	// ListLeaveTypes Leave types
 	// (GET /leave-types)
 	ListLeaveTypes(w http.ResponseWriter, r *http.Request)
@@ -23315,6 +23342,9 @@ type ServerInterface interface {
 	// RetireRole Retire a custom role
 	// (POST /roles/{roleId}/retire)
 	RetireRole(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID)
+	// ImportSalaries Import salary revisions from a CSV file
+	// (POST /salary-imports)
+	ImportSalaries(w http.ResponseWriter, r *http.Request)
 	// ListShifts Shifts
 	// (GET /shifts)
 	ListShifts(w http.ResponseWriter, r *http.Request)
@@ -24871,6 +24901,12 @@ func (_ Unimplemented) ListPolicyAudienceOptions(w http.ResponseWriter, r *http.
 // ListIntegrations Integrations
 // (GET /integrations)
 func (_ Unimplemented) ListIntegrations(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ImportOpeningLeaveBalances Import opening leave balances from a CSV file
+// (POST /leave-opening-imports)
+func (_ Unimplemented) ImportOpeningLeaveBalances(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -26917,6 +26953,12 @@ func (_ Unimplemented) ChangeRolePermissions(w http.ResponseWriter, r *http.Requ
 // RetireRole Retire a custom role
 // (POST /roles/{roleId}/retire)
 func (_ Unimplemented) RetireRole(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ImportSalaries Import salary revisions from a CSV file
+// (POST /salary-imports)
+func (_ Unimplemented) ImportSalaries(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -35555,6 +35597,20 @@ func (siw *ServerInterfaceWrapper) ListIntegrations(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListIntegrations(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportOpeningLeaveBalances operation middleware
+func (siw *ServerInterfaceWrapper) ImportOpeningLeaveBalances(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportOpeningLeaveBalances(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -46366,6 +46422,20 @@ func (siw *ServerInterfaceWrapper) RetireRole(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// ImportSalaries operation middleware
+func (siw *ServerInterfaceWrapper) ImportSalaries(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportSalaries(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListShifts operation middleware
 func (siw *ServerInterfaceWrapper) ListShifts(w http.ResponseWriter, r *http.Request) {
 
@@ -48238,6 +48308,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/me/leave/balances", wrapper.ListMyLeaveBalances)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/leave-opening-imports", wrapper.ImportOpeningLeaveBalances)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/leave/day-count", wrapper.CountMyLeaveDays)
 	})
 	r.Group(func(r chi.Router) {
@@ -48497,6 +48570,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/salary-preview", wrapper.PreviewSalary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/salary-imports", wrapper.ImportSalaries)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/ctc-review", wrapper.GetCtcReview)
@@ -102353,6 +102429,198 @@ type ListIntegrationsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListIntegrationsdefaultApplicationProblemPlusJSONResponse) VisitListIntegrationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportOpeningLeaveBalancesRequestObject struct {
+	Body *ImportOpeningLeaveBalancesJSONRequestBody
+}
+
+type ImportOpeningLeaveBalancesResponseObject interface {
+	VisitImportOpeningLeaveBalancesResponse(w http.ResponseWriter) error
+}
+
+type ImportOpeningLeaveBalances200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ImportOpeningLeaveBalances200JSONResponse struct {
+	Body    EmployeeImportResult
+	Headers ImportOpeningLeaveBalances200ResponseHeaders
+}
+
+func (response ImportOpeningLeaveBalances200JSONResponse) VisitImportOpeningLeaveBalancesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportOpeningLeaveBalances401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ImportOpeningLeaveBalances401ApplicationProblemPlusJSONResponse) VisitImportOpeningLeaveBalancesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportOpeningLeaveBalances403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ImportOpeningLeaveBalances403ApplicationProblemPlusJSONResponse) VisitImportOpeningLeaveBalancesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportOpeningLeaveBalances422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ImportOpeningLeaveBalances422ApplicationProblemPlusJSONResponse) VisitImportOpeningLeaveBalancesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportOpeningLeaveBalances429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ImportOpeningLeaveBalances429ApplicationProblemPlusJSONResponse) VisitImportOpeningLeaveBalancesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportOpeningLeaveBalancesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ImportOpeningLeaveBalancesdefaultApplicationProblemPlusJSONResponse) VisitImportOpeningLeaveBalancesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -171721,6 +171989,198 @@ func (response RetireRoledefaultApplicationProblemPlusJSONResponse) VisitRetireR
 	return err
 }
 
+type ImportSalariesRequestObject struct {
+	Body *ImportSalariesJSONRequestBody
+}
+
+type ImportSalariesResponseObject interface {
+	VisitImportSalariesResponse(w http.ResponseWriter) error
+}
+
+type ImportSalaries200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ImportSalaries200JSONResponse struct {
+	Body    EmployeeImportResult
+	Headers ImportSalaries200ResponseHeaders
+}
+
+func (response ImportSalaries200JSONResponse) VisitImportSalariesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportSalaries401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ImportSalaries401ApplicationProblemPlusJSONResponse) VisitImportSalariesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportSalaries403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ImportSalaries403ApplicationProblemPlusJSONResponse) VisitImportSalariesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportSalaries422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ImportSalaries422ApplicationProblemPlusJSONResponse) VisitImportSalariesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportSalaries429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ImportSalaries429ApplicationProblemPlusJSONResponse) VisitImportSalariesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportSalariesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ImportSalariesdefaultApplicationProblemPlusJSONResponse) VisitImportSalariesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListShiftsRequestObject struct {
 }
 
@@ -180286,6 +180746,9 @@ type StrictServerInterface interface {
 	// ListIntegrations Integrations
 	// (GET /integrations)
 	ListIntegrations(ctx context.Context, request ListIntegrationsRequestObject) (ListIntegrationsResponseObject, error)
+	// ImportOpeningLeaveBalances Import opening leave balances from a CSV file
+	// (POST /leave-opening-imports)
+	ImportOpeningLeaveBalances(ctx context.Context, request ImportOpeningLeaveBalancesRequestObject) (ImportOpeningLeaveBalancesResponseObject, error)
 	// ListLeaveTypes Leave types
 	// (GET /leave-types)
 	ListLeaveTypes(ctx context.Context, request ListLeaveTypesRequestObject) (ListLeaveTypesResponseObject, error)
@@ -181309,6 +181772,9 @@ type StrictServerInterface interface {
 	// RetireRole Retire a custom role
 	// (POST /roles/{roleId}/retire)
 	RetireRole(ctx context.Context, request RetireRoleRequestObject) (RetireRoleResponseObject, error)
+	// ImportSalaries Import salary revisions from a CSV file
+	// (POST /salary-imports)
+	ImportSalaries(ctx context.Context, request ImportSalariesRequestObject) (ImportSalariesResponseObject, error)
 	// ListShifts Shifts
 	// (GET /shifts)
 	ListShifts(ctx context.Context, request ListShiftsRequestObject) (ListShiftsResponseObject, error)
@@ -188496,6 +188962,37 @@ func (sh *strictHandler) ListIntegrations(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListIntegrationsResponseObject); ok {
 		if err := validResponse.VisitListIntegrationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ImportOpeningLeaveBalances operation middleware
+func (sh *strictHandler) ImportOpeningLeaveBalances(w http.ResponseWriter, r *http.Request) {
+	var request ImportOpeningLeaveBalancesRequestObject
+
+	var body ImportOpeningLeaveBalancesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ImportOpeningLeaveBalances(ctx, request.(ImportOpeningLeaveBalancesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportOpeningLeaveBalances")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ImportOpeningLeaveBalancesResponseObject); ok {
+		if err := validResponse.VisitImportOpeningLeaveBalancesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -198131,6 +198628,37 @@ func (sh *strictHandler) RetireRole(w http.ResponseWriter, r *http.Request, role
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RetireRoleResponseObject); ok {
 		if err := validResponse.VisitRetireRoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ImportSalaries operation middleware
+func (sh *strictHandler) ImportSalaries(w http.ResponseWriter, r *http.Request) {
+	var request ImportSalariesRequestObject
+
+	var body ImportSalariesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ImportSalaries(ctx, request.(ImportSalariesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportSalaries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ImportSalariesResponseObject); ok {
+		if err := validResponse.VisitImportSalariesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

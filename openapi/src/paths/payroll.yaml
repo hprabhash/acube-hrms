@@ -2298,3 +2298,40 @@ grade-band:
       "204": *r204
       "404": *r404
       "409": *r409
+
+salary-imports:
+  post:
+    operationId: importSalaries
+    tags: [Payroll]
+    summary: Import salary revisions from a CSV file
+    description: >-
+      Checks every row with the rules of recording one salary revision (Z-43c; D-37): the employee
+      by code, in the company and not the caller; the date on or after joining, with no revision
+      already on it and not twice in the file for a person; the CTC split by the named active
+      structure (the same 422s as the preview); a reason. With save false nothing is written. With
+      save true every revision is recorded in one step when no row has a problem, and none
+      otherwise; each is audited as employee_salary.created, and the import once as
+      employee_salary.imported. Problems never repeat an amount.
+    security: *unsafe
+    x-acube-authorization: *salaryManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee_salary.imported
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/SalaryImport"
+          example: { csv: "employee_code,effective_from,annual_ctc,structure,reason\nATS-000001,2026-04-01,1200000.00,Standard,Annual revision\n", save: false }
+    responses:
+      <<: *guarded
+      "200":
+        description: Checked, and saved when asked and no row has a problem.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/people.yaml#/EmployeeImportResult"
+            example: { rows: 2, problems: [{ line: 3, column: structure, message: "No active salary structure has this name." }], created: 0 }
+      "422": *r422

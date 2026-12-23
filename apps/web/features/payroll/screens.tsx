@@ -16,6 +16,7 @@ import { PayrollRunPage } from "./run";
 import { PayrollRuns } from "./runs";
 import { PayrollSettlements, SettlementPage } from "./settlements";
 import { SalaryStructures } from "./salary";
+import { SalaryImport } from "./salary-import";
 import { PayrollSettings } from "./settings";
 
 function useApi(csrfToken?: string) {
@@ -102,6 +103,10 @@ export function MyPayslipScreen({ csrfToken, lineId, organization }: { csrfToken
 }
 export function PayrollSettingsScreen({ csrfToken, canManage }: { csrfToken: string; canManage: boolean }) {
   return <PayrollSettings api={useApi(csrfToken)} canManage={canManage} />;
+}
+
+export function SalaryImportScreen({ csrfToken }: { csrfToken: string }) {
+  return <SalaryImport api={useApi(csrfToken)} />;
 }
 
 export function SalaryStructuresScreen({ csrfToken, canManage }: { csrfToken: string; canManage: boolean }) {

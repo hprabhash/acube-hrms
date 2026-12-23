@@ -4153,6 +4153,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/leave-opening-imports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Import opening leave balances from a CSV file
+         * @description Checks every row with the rules of adjusting a balance (Z-43d; D-37): the employee by code, within the caller's leave grant and not the caller; a year from 2000 to 2100; whole or half days, above zero and up to 365; a leave type by code that takes adjustments (compensatory off and optional holidays do not). An opening balance is a credit marked opening, at most one per person, leave type and year, whether in the file or already on record, so a file imported twice is refused the second time. With save false nothing is written. With save true every balance is credited in one step when no row has a problem, and none otherwise; each is audited as leave.balance_adjusted, and the import once as leave.opening_balances_imported.
+         */
+        readonly post: operations["importOpeningLeaveBalances"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/leave-types": {
         readonly parameters: {
             readonly query?: never;
@@ -10183,6 +10203,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/salary-imports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Import salary revisions from a CSV file
+         * @description Checks every row with the rules of recording one salary revision (Z-43c; D-37): the employee by code, in the company and not the caller; the date on or after joining, with no revision already on it and not twice in the file for a person; the CTC split by the named active structure (the same 422s as the preview); a reason. With save false nothing is written. With save true every revision is recorded in one step when no row has a problem, and none otherwise; each is audited as employee_salary.created, and the import once as employee_salary.imported. Problems never repeat an amount.
+         */
+        readonly post: operations["importSalaries"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/shifts": {
         readonly parameters: {
             readonly query?: never;
@@ -14746,6 +14786,12 @@ export type components = {
          * @enum {string}
          */
         readonly LeaveLaw: "karnataka_shops_act" | "osh_code";
+        readonly LeaveOpeningImport: {
+            /** @description UTF-8 CSV (Z-43d; D-37) with a header row naming the columns employee_code, leave_type (its code, in any case), year, days (whole or half, above zero) and reason (optional; "Opening balance" when blank), in any order. Up to 1,000 rows. */
+            readonly csv: string;
+            /** @description False checks only (the dry run); true credits every balance, but only when no row has a problem. */
+            readonly save: boolean;
+        };
         /** @description The policy's values (as LeavePolicyValues) with their source, the values below the leave law's minimum and the version. */
         readonly LeavePolicy: {
             /** @description Z-30d (D-20 (5)): leave dated ahead may use what will have accrued by its start date, within the leave year; on by default. Off, it may use only what has accrued by today. */
@@ -18405,6 +18451,12 @@ export type components = {
         };
         readonly SalaryHoldWrite: {
             readonly reason: string;
+        };
+        readonly SalaryImport: {
+            /** @description UTF-8 CSV (Z-43c; D-37) with a header row naming the columns employee_code, effective_from (YYYY-MM-DD), annual_ctc (rupees, up to two decimal places), structure (an active salary structure's name, in any case) and reason, in any order; all are required. Up to 1,000 rows. */
+            readonly csv: string;
+            /** @description False checks only (the dry run); true records every revision, but only when no row has a problem. */
+            readonly save: boolean;
         };
         readonly SalaryLine: {
             readonly code: string;
@@ -36555,6 +36607,55 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly importOpeningLeaveBalances: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "csv": "employee_code,leave_type,year,days,reason\nATS-000001,CL,2026,4.5,Carried over\n",
+                 *       "save": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LeaveOpeningImport"];
+            };
+        };
+        readonly responses: {
+            /** @description Checked, and saved when asked and no row has a problem. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "rows": 2,
+                     *       "problems": [
+                     *         {
+                     *           "line": 3,
+                     *           "column": "leave_type",
+                     *           "message": "No leave type has this code."
+                     *         }
+                     *       ],
+                     *       "created": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeImportResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -59115,6 +59216,55 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly importSalaries: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "csv": "employee_code,effective_from,annual_ctc,structure,reason\nATS-000001,2026-04-01,1200000.00,Standard,Annual revision\n",
+                 *       "save": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SalaryImport"];
+            };
+        };
+        readonly responses: {
+            /** @description Checked, and saved when asked and no row has a problem. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "rows": 2,
+                     *       "problems": [
+                     *         {
+                     *           "line": 3,
+                     *           "column": "structure",
+                     *           "message": "No active salary structure has this name."
+                     *         }
+                     *       ],
+                     *       "created": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeImportResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

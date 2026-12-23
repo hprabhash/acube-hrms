@@ -7,6 +7,7 @@ import { EmployeeLeave } from "./employee-leave";
 import { LeavePolicy } from "./leave-policy";
 import { LeavePolicySettings } from "./leave-policy-settings";
 import { MyLeave } from "./my-leave";
+import { OpeningLeaveImport } from "./opening-import";
 import { TeamLeave } from "./team-leave";
 
 function useApi(csrfToken?: string) {
@@ -19,6 +20,10 @@ export function MyLeaveScreen({ csrfToken, today, startApplying }: { csrfToken: 
 
 export function ApprovalsScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {
   return <ApprovalsInbox api={useApi(csrfToken)} timeZone={timeZone} />;
+}
+
+export function OpeningLeaveImportScreen({ csrfToken }: { csrfToken: string }) {
+  return <OpeningLeaveImport api={useApi(csrfToken)} />;
 }
 
 export function LeavePolicyScreen({ csrfToken, canManage }: { csrfToken: string; canManage: boolean }) {

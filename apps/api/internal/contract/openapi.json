@@ -19403,6 +19403,90 @@
     }
    }
   },
+  "/leave-opening-imports": {
+   "post": {
+    "operationId": "importOpeningLeaveBalances",
+    "tags": [
+     "Leave"
+    ],
+    "summary": "Import opening leave balances from a CSV file",
+    "description": "Checks every row with the rules of adjusting a balance (Z-43d; D-37): the employee by code, within the caller's leave grant and not the caller; a year from 2000 to 2100; whole or half days, above zero and up to 365; a leave type by code that takes adjustments (compensatory off and optional holidays do not). An opening balance is a credit marked opening, at most one per person, leave type and year, whether in the file or already on record, so a file imported twice is refused the second time. With save false nothing is written. With save true every balance is credited in one step when no row has a problem, and none otherwise; each is audited as leave.balance_adjusted, and the import once as leave.opening_balances_imported.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "leave.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Employees whose current branch is within the caller's grant; others return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "leave.opening_balances_imported",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LeaveOpeningImport"
+       },
+       "example": {
+        "csv": "employee_code,leave_type,year,days,reason\nATS-000001,CL,2026,4.5,Carried over\n",
+        "save": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Checked, and saved when asked and no row has a problem.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeImportResult"
+        },
+        "example": {
+         "rows": 2,
+         "problems": [
+          {
+           "line": 3,
+           "column": "leave_type",
+           "message": "No leave type has this code."
+          }
+         ],
+         "created": 0
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/me/leave/day-count": {
    "get": {
     "operationId": "countMyLeaveDays",
@@ -28211,6 +28295,89 @@
      },
      "404": {
       "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/salary-imports": {
+   "post": {
+    "operationId": "importSalaries",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Import salary revisions from a CSV file",
+    "description": "Checks every row with the rules of recording one salary revision (Z-43c; D-37): the employee by code, in the company and not the caller; the date on or after joining, with no revision already on it and not twice in the file for a person; the CTC split by the named active structure (the same 422s as the preview); a reason. With save false nothing is written. With save true every revision is recorded in one step when no row has a problem, and none otherwise; each is audited as employee_salary.created, and the import once as employee_salary.imported. Problems never repeat an amount.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.salary.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (matrix \"Salary structures\", HR V E a and payroll V C E A a). Never the caller's own salary."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "employee_salary.imported",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SalaryImport"
+       },
+       "example": {
+        "csv": "employee_code,effective_from,annual_ctc,structure,reason\nATS-000001,2026-04-01,1200000.00,Standard,Annual revision\n",
+        "save": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Checked, and saved when asked and no row has a problem.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeImportResult"
+        },
+        "example": {
+         "rows": 2,
+         "problems": [
+          {
+           "line": 3,
+           "column": "structure",
+           "message": "No active salary structure has this name."
+          }
+         ],
+         "created": 0
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
      },
      "422": {
       "$ref": "#/components/responses/UnprocessableContent"
@@ -73958,6 +74125,26 @@
      }
     }
    },
+   "LeaveOpeningImport": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "csv",
+     "save"
+    ],
+    "properties": {
+     "csv": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 900000,
+      "description": "UTF-8 CSV (Z-43d; D-37) with a header row naming the columns employee_code, leave_type (its code, in any case), year, days (whole or half, above zero) and reason (optional; \"Opening balance\" when blank), in any order. Up to 1,000 rows."
+     },
+     "save": {
+      "type": "boolean",
+      "description": "False checks only (the dry run); true credits every balance, but only when no row has a problem."
+     }
+    }
+   },
    "StartHalf": {
     "type": "string",
     "enum": [
@@ -79127,6 +79314,26 @@
       "items": {
        "$ref": "#/components/schemas/SalaryLine"
       }
+     }
+    }
+   },
+   "SalaryImport": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "csv",
+     "save"
+    ],
+    "properties": {
+     "csv": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 900000,
+      "description": "UTF-8 CSV (Z-43c; D-37) with a header row naming the columns employee_code, effective_from (YYYY-MM-DD), annual_ctc (rupees, up to two decimal places), structure (an active salary structure's name, in any case) and reason, in any order; all are required. Up to 1,000 rows."
+     },
+     "save": {
+      "type": "boolean",
+      "description": "False checks only (the dry run); true records every revision, but only when no row has a problem."
      }
     }
    },

@@ -8491,3 +8491,36 @@ Migration 00218 (the audit action only), employees z43b integration test, module
 **Shared reader.** Reading the CSV's form is now shared: `module.ReadCSV` checks the header, the quoting, the size and the width of each row. The employee import still has its own copy of this step; moving it over is a refactor for later, and does not change behaviour.
 
 **Still to come in Z-43.** Salary structures, opening leave balances, and year-to-date pay and tax figures.
+
+## IMP-354: Z-43c, the salary import (D-37)
+
+Migration 00219 (the audit action only), payroll z43c integration test, z43c-salary-import.test, payroll-setup-pages spec.
+
+`POST /salary-imports` takes a CSV of salary revisions, with the columns employee_code, effective_from, annual_ctc, structure and reason, all required. It follows the other imports: a dry run, then a save that is whole or nothing. The page is /payroll/salary/import, linked from Salary structures, for holders of payroll.salary.manage across all branches.
+
+**Row checks.** Each row gets the rules of recording one revision (PAY-004):
+- the employee is in the company and is not the caller;
+- the date is on or after joining, has no revision already on record, and appears only once in the file for that person;
+- the structure is active and named in the row, in any case. Names are unique per company;
+- the CTC is split by that structure, with the preview's own rules and messages;
+- the reason is 3 to 500 characters.
+
+**Saving.** Each revision is stored through the single path's `insertSalary`, under its lock. Each is audited as employee_salary.created, and the file once as employee_salary.imported. Problem messages never repeat an amount.
+
+**Use.** This is how opening salaries come across from another system. Year-to-date pay and tax figures, and opening leave balances, are the remaining Z-43 imports.
+
+## IMP-355: Z-43d, opening leave balances (D-37; a provisional default)
+
+Migration 00220, db test 235, leave z43d integration test, z43d-opening-import.test, leave-pages spec.
+
+`POST /leave-opening-imports` takes a CSV of opening balances, with the columns employee_code, leave_type (its code), year, days and reason (optional, defaulting to "Opening balance"). As with the other imports, there is a dry run and a save that is whole or nothing. The page is /hr/leave/import, linked from Leave policy, for leave managers.
+
+**Row checks.** Each row gets the rules of a single adjustment (AdjustLeaveBalance):
+- the person is within the caller's leave grant and is not the caller;
+- the year is from 2000 to 2100;
+- the days are whole or half, up to 365;
+- compensatory off is refused (D-20 (1)), and so are optional holidays (D-25 (2)).
+
+**The provisional default.** D-37 says "opening leave balances" without defining them. I chose that an opening balance is a positive credit adjustment, marked `opening`, with at most one for each person, leave type and year. The database enforces this with a check and a unique partial index (00220). The reason: importing the same file twice must not double a balance, so a second import is refused row by row. Ordinary adjustments are unchanged. The balance is the leave year's adjusted figure and counts as any credit does. If the owner wants opening balances to replace accrued days rather than add to them, that is a change for this decision. It is listed in the handover.
+
+**Audit.** Each credit is audited as leave.balance_adjusted, and the file once as leave.opening_balances_imported.

@@ -58,3 +58,15 @@ test("salary structures and employees' salaries", async ({ page }, info) => {
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-ctc-review.png`, fullPage: true });
 });
+// Z-43c (IMP-354; D-37): the salary import, linked from Salary structures, fits at each size.
+test("the salary import page", async ({ page }, info) => {
+  await signInAs(page, "e2e-payroll");
+  await page.goto("/payroll/salary");
+  await page.getByRole("main").getByRole("link", { name: "Import salaries" }).click();
+  await expect(page).toHaveURL(/\/payroll\/salary\/import$/);
+  const section = page.getByRole("region", { name: "Import salaries" });
+  await expect(section.getByRole("link", { name: /Download the template/ })).toHaveAttribute("download", "salary-import-template.csv");
+  await expect(section.getByLabel("CSV file")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-salary-import.png`, fullPage: true });
+});

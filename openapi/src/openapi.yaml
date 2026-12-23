@@ -385,6 +385,8 @@ paths:
     $ref: paths/leave.yaml#/leave-type
   /me/leave/balances:
     $ref: paths/leave.yaml#/me-leave-balances
+  /leave-opening-imports:
+    $ref: paths/leave.yaml#/leave-opening-imports
   /me/leave/day-count:
     $ref: paths/leave.yaml#/me-leave-day-count
   /me/leave/requests:
@@ -531,6 +533,8 @@ paths:
     $ref: paths/payroll.yaml#/structure
   /payroll/salary-preview:
     $ref: paths/payroll.yaml#/preview
+  /salary-imports:
+    $ref: paths/payroll.yaml#/salary-imports
   /payroll/ctc-review:
     $ref: paths/payroll.yaml#/ctc-review
   /me/payslips:

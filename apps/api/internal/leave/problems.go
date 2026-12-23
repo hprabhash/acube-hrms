@@ -3,8 +3,11 @@ package leave
 import "net/http"
 
 // Each operation writes a refusal as a problem.
-func (x problem) VisitGetLeaveSettingsResponse(w http.ResponseWriter) error     { return x.Write(w) }
-func (x problem) VisitUpdateLeaveSettingsResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitGetLeaveSettingsResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitUpdateLeaveSettingsResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitImportOpeningLeaveBalancesResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
 func (x problem) VisitListLeaveTypesResponse(w http.ResponseWriter) error       { return x.Write(w) }
 func (x problem) VisitCreateLeaveTypeResponse(w http.ResponseWriter) error      { return x.Write(w) }
 func (x problem) VisitUpdateLeaveTypeResponse(w http.ResponseWriter) error      { return x.Write(w) }

@@ -28,6 +28,14 @@ export default async function LeavePolicyPage({ searchParams }: { searchParams: 
         />
         {allowed ? (
           <>
+            {/* Z-43d (IMP-355): opening balances from a CSV file, for those who adjust balances. */}
+            {can("leave.manage") && (
+              <p className="text-[13px]">
+                <a href="/hr/leave/import" className="text-ac-link hover:underline">
+                  Import opening balances
+                </a>
+              </p>
+            )}
             <TabLinks label="Leave policy sections" tabs={TABS} current={tab} />
             {tab === "policy" ? (
               <LeavePolicySettingsScreen

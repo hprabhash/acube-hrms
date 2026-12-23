@@ -110,3 +110,16 @@ test("leave pages refuse people without access", async ({ page }) => {
   await page.goto("/team/approvals");
   await expect(page.getByRole("main")).toContainText("You don't have access to approvals");
 });
+
+// Z-43d (IMP-355; D-37): the opening balance import, linked from Leave policy, fits at each size.
+test("the opening leave balance import page", async ({ page }, info) => {
+  await signInAs(page, "e2e-admin");
+  await page.goto("/hr/leave");
+  await page.getByRole("main").getByRole("link", { name: "Import opening balances" }).click();
+  await expect(page).toHaveURL(/\/hr\/leave\/import$/);
+  const section = page.getByRole("region", { name: "Import opening balances" });
+  await expect(section.getByRole("link", { name: /Download the template/ })).toHaveAttribute("download", "leave-opening-balances-template.csv");
+  await expect(section.getByLabel("CSV file")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-leave-opening-import.png`, fullPage: true });
+});

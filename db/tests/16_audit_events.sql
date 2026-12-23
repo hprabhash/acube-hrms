@@ -67,7 +67,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'designation.created,designation.updated,email.sending_updated,employee.aadhaar_removed,employee.aadhaar_set,employee.bank_account_added,employee.bank_account_closed,employee.bank_account_primary_set,employee.bank_account_verified,employee.bank_accounts_imported,employee.bank_accounts_viewed,employee.bank_change_approved,employee.bank_change_cancelled,employee.bank_change_rejected,employee.bank_change_requested,employee.certification_added,employee.certification_removed,employee.certification_updated,employee.certification_verified,employee.change_request_revealed,employee.detail_change_approved,employee.detail_change_cancelled,employee.detail_change_rejected,employee.detail_change_requested,employee.document_attached,employee.document_rejected,employee.document_verified,employee.eps_membership_set,'
   -- 00089 (IMP-185): employee.erasure_approved, _cancelled, _rejected, _requested and retention.settings_updated.
   'employee.erasure_approved,employee.erasure_cancelled,employee.erasure_rejected,employee.erasure_requested,employee.family_added,employee.family_removed,employee.family_updated,employee.imported,employee.nomination_saved,employee.nomination_verified,employee.pan_change_approved,employee.pan_change_cancelled,employee.pan_change_rejected,employee.pan_change_requested,employee.pan_revealed,employee.pan_set,employee.passport_removed,employee.passport_revealed,employee.passport_set,employee.passport_verified,employee.pf_options_set,employee.pt_exemption_set,employee.skill_added,employee.skill_endorsed,employee.skill_removed,employee.skill_updated,employee.statutory_numbers_set,employee.visa_added,employee.visa_removed,employee.visa_updated,'
-  'employee_records.settings_updated,employee_salary.created,employee_salary.ctc_review_viewed,employee_salary.ctc_revised,employee_salary.viewed,'
+  'employee_records.settings_updated,employee_salary.created,employee_salary.ctc_review_viewed,employee_salary.ctc_revised,employee_salary.imported,employee_salary.viewed,'
   -- 00055 (IMP-124) and 00058 (IMP-125): the exit names.
   'exit.accepted,exit.cancelled,exit.clearance_updated,exit.closed,exit.confirmed,exit.interview_saved,exit.interview_viewed,exit.letter_downloaded,exit.resigned,exit.settings_updated,exit.settled,exit.settling,exit.started,exit.withdrawn,'
   'file.download_link_issued,file.scan_pending,file.upload_completed,file.upload_rejected,file.upload_started,'
@@ -76,7 +76,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'holiday.added,holiday.changed,holiday.removed,holiday_calendar.copied,holiday_calendar.created,holiday_calendar.published,'
   -- 00072 (IMP-154): leave.policy_updated, leave.year_closed, wfh.cancelled and wfh.requested.
   -- 00168 (Z-30a2, IMP-296): leave.document_attached.
-  'leave.balance_adjusted,leave.cancelled,leave.document_attached,leave.policy_updated,leave.requested,leave.settings_updated,leave.type_created,leave.type_updated,leave.year_closed,' ||
+  'leave.balance_adjusted,leave.cancelled,leave.document_attached,leave.opening_balances_imported,leave.policy_updated,leave.requested,leave.settings_updated,leave.type_created,leave.type_updated,leave.year_closed,' ||
   -- 00193 (Z-37b, IMP-322): the licence names.
   'licence.created,licence.seat_assigned,licence.seat_released,licence.updated,' ||
   -- 00077 (IMP-164): loan.settings_updated.

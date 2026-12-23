@@ -17,6 +17,14 @@ export default async function SalaryStructuresPage() {
           title="Salary structures"
           description="Templates that split a CTC into components, and each employee's salary from a date. Nobody records their own salary."
         />
+        {/* Z-43c (IMP-354): salaries from a CSV file, for those who record them. */}
+        {can("payroll.salary.manage") && (
+          <p className="text-[13px]">
+            <a href="/payroll/salary/import" className="text-ac-link hover:underline">
+              Import salaries
+            </a>
+          </p>
+        )}
         {can("payroll.salary.view", "payroll.salary.manage") ? (
           <SalaryStructuresScreen csrfToken={session.csrfToken} canManage={can("payroll.salary.manage")} />
         ) : (

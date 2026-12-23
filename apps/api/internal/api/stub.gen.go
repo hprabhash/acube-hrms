@@ -968,6 +968,10 @@ func (Unserved) ListIntegrations(context.Context, ListIntegrationsRequestObject)
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ImportOpeningLeaveBalances(context.Context, ImportOpeningLeaveBalancesRequestObject) (ImportOpeningLeaveBalancesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListLeaveTypes(context.Context, ListLeaveTypesRequestObject) (ListLeaveTypesResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -2329,6 +2333,10 @@ func (Unserved) ChangeRolePermissions(context.Context, ChangeRolePermissionsRequ
 }
 
 func (Unserved) RetireRole(context.Context, RetireRoleRequestObject) (RetireRoleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ImportSalaries(context.Context, ImportSalariesRequestObject) (ImportSalariesResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

@@ -2520,3 +2520,19 @@ EmployeeGradeBand:
       oneOf:
         - $ref: "#/Rupees"
         - type: "null"
+SalaryImport:
+  type: object
+  additionalProperties: false
+  required: [csv, save]
+  properties:
+    csv:
+      type: string
+      minLength: 1
+      maxLength: 900000
+      description: >-
+        UTF-8 CSV (Z-43c; D-37) with a header row naming the columns employee_code, effective_from
+        (YYYY-MM-DD), annual_ctc (rupees, up to two decimal places), structure (an active salary
+        structure's name, in any case) and reason, in any order; all are required. Up to 1,000 rows.
+    save:
+      type: boolean
+      description: False checks only (the dry run); true records every revision, but only when no row has a problem.
