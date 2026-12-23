@@ -31,6 +31,8 @@ test("saved reports", async ({ page }, info) => {
   await main.getByRole("button", { name: "Schedule", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Divya Natarajan")).toBeVisible();
+  // Z-92a (D-42): the last day of the month is a choice.
+  await expect(dialog.getByRole("combobox", { name: "Send on" }).locator("option", { hasText: "The last day" })).toHaveCount(1);
   // Z-40e1 (D-30 (2)): an aggregate report's schedule may attach a file.
   await expect(dialog.getByRole("combobox", { name: "Attach a file" })).toHaveValue("pdf");
   await expectClean(page);

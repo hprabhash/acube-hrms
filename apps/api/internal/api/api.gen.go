@@ -15141,7 +15141,7 @@ type ReportSchedule struct {
 	// Cadence Weekly on a weekday; monthly on a day 1 to 28; quarterly on that day of January, April, July and October.
 	Cadence ReportCadence `json:"cadence"`
 
-	// DayOfMonth The day of a monthly or quarterly schedule; null for a weekly one.
+	// DayOfMonth The day of a monthly or quarterly schedule (1 to 31); null for a weekly one. A monthly day past the month's end runs on its last day, so 31 is the last day of the month; a quarterly schedule on 31 runs on the last day of each quarter (D-42).
 	DayOfMonth *int       `json:"dayOfMonth"`
 	LastSentAt *time.Time `json:"lastSentAt"`
 

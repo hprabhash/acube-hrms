@@ -18166,7 +18166,7 @@ export type components = {
             /** @description Z-40e (owner decision D-30 (2)): the file attached to each recipient's email, made under their own access; null for a link only. Attached only while the company allows attachments. */
             readonly attachFormat: components["schemas"]["ReportFileFormat"] | null;
             readonly cadence: components["schemas"]["ReportCadence"];
-            /** @description The day of a monthly or quarterly schedule; null for a weekly one. */
+            /** @description The day of a monthly or quarterly schedule (1 to 31); null for a weekly one. A monthly day past the month's end runs on its last day, so 31 is the last day of the month; a quarterly schedule on 31 runs on the last day of each quarter (D-42). */
             readonly dayOfMonth: number | null;
             /** Format: date-time */
             readonly lastSentAt: string | null;

@@ -4,6 +4,7 @@ package reports_test
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -319,7 +320,8 @@ func TestSavedReportSchedule(t *testing.T) {
 		code, what string
 	}{
 		{map[string]any{"cadence": "weekly", "sendTime": "09:00", "recipientIds": []string{ids["HR person"]}}, "/weekday", "weekly needs a weekday"},
-		{map[string]any{"cadence": "monthly", "dayOfMonth": 29, "sendTime": "09:00", "recipientIds": []string{ids["HR person"]}}, "dayOfMonth", "days 1 to 28"},
+		// D-42 (2026-12-23): days 29 to 31 are accepted now, so 32 is the refused day (was 29).
+		{map[string]any{"cadence": "monthly", "dayOfMonth": 32, "sendTime": "09:00", "recipientIds": []string{ids["HR person"]}}, "dayOfMonth", "days 1 to 31"},
 		{map[string]any{"cadence": "monthly", "dayOfMonth": 1, "sendTime": "09:00", "recipientIds": []string{outsider}}, "/recipientIds", "someone who cannot open it"},
 	} {
 		if body := apitest.Status(t, e.Do(http.MethodPut, path+"/schedule", hr, c.body), 422, c.what); !strings.Contains(body, c.code) {
@@ -388,5 +390,20 @@ func TestSavedReportSchedule(t *testing.T) {
 	}
 	if n := e.Count(`SELECT count(*) FROM audit_events WHERE action IN ('report.schedule_set', 'report.schedule_sent', 'report.schedule_removed') AND entity_id = $1`, r.ID); n != 3 {
 		t.Fatalf("audited %d schedule events, want 3", n)
+	}
+	// Z-92a (D-42): the last day of the month, and of the quarter.
+	last := func(cadence string) string {
+		x := apitest.JSON[savedReport](t, e.Do(http.MethodPut, path+"/schedule", hr, map[string]any{"cadence": cadence, "dayOfMonth": 31, "sendTime": "09:00",
+			"recipientIds": []string{ids["HR person"]}}), 200)
+		if x.Schedule == nil || *x.Schedule.DayOfMonth != 31 {
+			t.Fatalf("%s on day 31: %+v", cadence, x.Schedule)
+		}
+		return x.Schedule.NextRunOn
+	}
+	for cadence, ends := range map[string][]string{"monthly": {"01-31", "02-28", "02-29", "03-31", "04-30", "05-31", "06-30", "07-31", "08-31", "09-30", "10-31", "11-30", "12-31"}, "quarterly": {"03-31", "06-30", "09-30", "12-31"}} {
+		next := last(cadence)
+		if !slices.ContainsFunc(ends, func(s string) bool { return strings.HasSuffix(next, s) }) {
+			t.Fatalf("%s on day 31 runs %s, not a last day", cadence, next)
+		}
 	}
 }

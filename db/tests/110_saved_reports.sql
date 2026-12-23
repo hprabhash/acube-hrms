@@ -157,8 +157,10 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:peer, format($q$INSERT INTO report_sche
   'error 42501', 'a viewer schedules nothing');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:own, format($q$INSERT INTO report_schedules (tenant_id, saved_report_id, cadence, weekday, day_of_month) VALUES (%L, %L, 'weekly', 1, 3) RETURNING 1$q$, :A, :rep)),
   'error 23514', 'a weekly schedule has a weekday only');
-SELECT pg_temp.assert_eq(pg_temp.as_app(:own, format($q$INSERT INTO report_schedules (tenant_id, saved_report_id, cadence, day_of_month) VALUES (%L, %L, 'monthly', 29) RETURNING 1$q$, :A, :rep)),
-  'error 23514', 'days 1 to 28 only');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:own, format($q$INSERT INTO report_schedules (tenant_id, saved_report_id, cadence, day_of_month) VALUES (%L, %L, 'monthly', 32) RETURNING 1$q$, :A, :rep)),
+  -- D-42 (00231, 2026-12-23): days 29 to 31 are accepted (a day past the month's end is its last day),
+  -- so the refused day is now 32 (was 29 under the 1 to 28 rule).
+  'error 23514', 'days 1 to 31 only');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:own, format($q$INSERT INTO report_schedules (tenant_id, saved_report_id, cadence, day_of_month, send_time) VALUES (%L, %L, 'monthly', 1, '08:30')
     RETURNING (next_run_on = app.report_schedule_next('monthly', NULL, 1, (now() AT TIME ZONE 'Asia/Kolkata')::date) AND created_by IS NOT NULL)::text$q$, :A, :rep)),
   'true', 'monthly on the 1st at 08:30; its next day is the database''s');

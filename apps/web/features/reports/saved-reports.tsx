@@ -45,6 +45,7 @@ import {
   exportSaved,
   getSaved,
   listSaved,
+  dayOptions,
   ordinal,
   periodLabel,
   removeSchedule,
@@ -515,13 +516,14 @@ export function ScheduleDialog({
             value={day}
             hint={
               cadence === "quarterly"
-                ? "That day of January, April, July and October."
-                : "Days 1 to 28, so every month has one."
+                ? day === "31"
+                  ? "The last day of March, June, September and December."
+                  : "That day of January, April, July and October."
+                : day === "31"
+                  ? "The last day of every month: the 28th, 29th, 30th or 31st."
+                  : "Days 1 to 28, so every month has one, or the last day."
             }
-            options={Array.from({ length: 28 }, (_, i) => ({
-              value: String(i + 1),
-              label: `The ${ordinal(i + 1)}`,
-            }))}
+            options={dayOptions()}
             onChange={(e) => setDay(e.target.value)}
           />
         )}

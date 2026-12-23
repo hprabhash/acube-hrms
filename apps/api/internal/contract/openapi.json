@@ -78871,8 +78871,8 @@
        "null"
       ],
       "minimum": 1,
-      "maximum": 28,
-      "description": "The day of a monthly or quarterly schedule; null for a weekly one."
+      "maximum": 31,
+      "description": "The day of a monthly or quarterly schedule (1 to 31); null for a weekly one. A monthly day past the month's end runs on its last day, so 31 is the last day of the month; a quarterly schedule on 31 runs on the last day of each quarter (D-42)."
      },
      "sendTime": {
       "type": "string",
@@ -79365,7 +79365,7 @@
        "null"
       ],
       "minimum": 1,
-      "maximum": 28
+      "maximum": 31
      },
      "sendTime": {
       "type": "string",

@@ -1064,8 +1064,9 @@ func (h *Handlers) SetReportSchedule(ctx context.Context, req api.SetReportSched
 			}
 			day = nil
 		case api.ReportCadenceMonthly, api.ReportCadenceQuarterly:
-			if day == nil || *day < 1 || *day > 28 {
-				return module.Invalid("/dayOfMonth", "required", "Choose a day from 1 to 28.")
+			// D-42 (Z-92a): 29 to 31 run on a shorter month's last day; 31 is "the last day".
+			if day == nil || *day < 1 || *day > 31 {
+				return module.Invalid("/dayOfMonth", "required", "Choose a day from 1 to 31, or the last day.")
 			}
 			weekday = nil
 		default:

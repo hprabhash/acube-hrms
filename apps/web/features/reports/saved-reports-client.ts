@@ -137,8 +137,18 @@ export function scheduleLabel(
 ): string {
   if (s.cadence === "weekly")
     return `Every ${WEEKDAYS[(s.weekday ?? 1) - 1]} at ${s.sendTime}`;
+  // D-42 (Z-92a): day 31 is the last day of the month, or of the quarter.
+  if ((s.dayOfMonth ?? 1) >= 31)
+    return s.cadence === "monthly"
+      ? `Monthly on the last day at ${s.sendTime}`
+      : `Quarterly on the last day of Mar, Jun, Sep and Dec at ${s.sendTime}`;
   const day = ordinal(s.dayOfMonth ?? 1);
   return s.cadence === "monthly"
     ? `Monthly on the ${day} at ${s.sendTime}`
     : `Quarterly on the ${day} of Jan, Apr, Jul and Oct at ${s.sendTime}`;
+}
+
+/** The schedule's day choices (D-42): the 1st to the 28th, and the last day (31). */
+export function dayOptions(): { value: string; label: string }[] {
+  return [...Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), label: `The ${ordinal(i + 1)}` })), { value: "31", label: "The last day" }];
 }
