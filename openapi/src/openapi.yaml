@@ -157,6 +157,8 @@ paths:
     $ref: paths/me.yaml#/me-notification-preferences
   /organization/settings:
     $ref: paths/organization.yaml#/settings
+  /organization/plan:
+    $ref: paths/organization.yaml#/plan
   /organization/legal-details:
     $ref: paths/legal-details.yaml#/legal-details
   /organization/legal-details/letterhead:

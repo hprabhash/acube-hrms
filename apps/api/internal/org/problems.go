@@ -5,6 +5,7 @@ package org
 import "net/http"
 
 func (x problem) VisitGetOrganizationSettingsResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitGetOrganizationPlanResponse(w http.ResponseWriter) error     { return x.Write(w) }
 func (x problem) VisitUpdateOrganizationSettingsResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }

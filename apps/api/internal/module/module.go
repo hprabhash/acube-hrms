@@ -83,7 +83,8 @@ func Invalid(pointer, code, message string) error {
 // outside the company looks absent; permission is checked first with Need), ACB06 is 412,
 // 22023 is 422, a duplicate is 409, a row-level security refusal is 403, and a write to a policy
 // settings area an org admin has locked (ACB11, IMP-152) is 409 setting_locked, and a change to an attendance
-// flag in an approved payroll month (ACB12, IMP-156) is 409 period_closed.
+// flag in an approved payroll month (ACB12, IMP-156) is 409 period_closed, and an employee past
+// the company's seat limit (ACB14, Z-50b) is 409 seat_limit.
 func Translate(err error) error {
 	if db.IsRowSecurity(err) {
 		return authn.RefuseBinding(httpx.Forbidden()) // reported as a tenant-binding refusal (Z-09c)
@@ -107,12 +108,24 @@ func Translate(err error) error {
 		return Conflict("setting_locked", "This setting is locked by an org admin. Ask an org admin to unlock it.")
 	case db.StatePeriodClosed:
 		return Conflict("period_closed", "The payroll for this month is approved: its attendance flags can no longer change")
+	case db.StateSeatLimit:
+		return seatLimit()
 	}
 	return err
 }
 
+// seatLimit is the 409 for an employee past the company's seat limit (Z-50b; D-33 (4)).
+func seatLimit() error {
+	return Conflict("seat_limit", "The company has used all its seats. Ask a platform administrator to raise the limit.")
+}
+
 // Respond splits an operation's error: a refusal becomes the problem to write.
 func Respond(ctx context.Context, err error) (Problem, bool, error) {
+	// The seat guard (ACB14) can fire from any path that adds an employee or makes one a seat
+	// (the form, an import, a joiner, a joiner joining), so it is worded here for every handler.
+	if db.SQLState(err) == db.StateSeatLimit {
+		err = seatLimit()
+	}
 	if r, p, ok := authn.Refusal(ctx, err); ok {
 		return Problem{R: r, P: p}, true, nil
 	}

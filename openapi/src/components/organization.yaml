@@ -510,3 +510,18 @@ OptionalHolidayAllowance:
     chosen:
       type: integer
       minimum: 0
+OrganizationPlan:
+  type: object
+  description: >-
+    Z-50b (D-33; IMP-360): the company's trial and seats, as a platform administrator set them,
+    for the admins' banners. While the state is read_only, changes answer 409 company_read_only
+    (sign-in upkeep, marking things read, downloads and the security actions that reduce access
+    still work); at the seat limit adding an employee (the form, an import, a joiner, a joiner
+    joining) answers 409 seat_limit.
+  required: [state, trialEndsOn, graceEndsOn, seatLimit, seatsUsed]
+  properties:
+    state: { $ref: "./platform.yaml#/TenantPlanState" }
+    trialEndsOn: { type: [string, "null"], format: date }
+    graceEndsOn: { type: [string, "null"], format: date }
+    seatLimit: { type: [integer, "null"], minimum: 1 }
+    seatsUsed: { type: integer, minimum: 0 }

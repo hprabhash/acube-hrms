@@ -53,6 +53,10 @@ type Binding struct {
 	// Former is a former employee's read-only access (Z-27f, D-14 (3)): their last working day
 	// has ended and HR gave them access for a limited time (app.bound_session_former).
 	Former bool
+	// ReadOnly is a company past its trial and 14 days of grace (Z-50b, D-33 (3);
+	// app.current_tenant_read_only): changes are refused until a platform administrator extends
+	// or clears the trial.
+	ReadOnly bool
 }
 
 // Session tokens are 64 lowercase hex characters (app.token_hash).
@@ -65,7 +69,7 @@ type Tenant struct{ pool *pgxpool.Pool }
 func NewTenant(pool *pgxpool.Pool) *Tenant { return &Tenant{pool: pool} }
 
 const bindSQL = `SELECT tenant_id::text, user_id::text, session_id::text, mfa_verified_at,
-	keep_signed_in, idle_expires_at, absolute_expires_at, app.bound_session_former() FROM app.bind_session($1)`
+	keep_signed_in, idle_expires_at, absolute_expires_at, app.bound_session_former(), app.current_tenant_read_only() FROM app.bind_session($1)`
 
 // Do binds a transaction to the session named by token and runs fn in it. A
 // malformed token is refused without a database call. fn's error is returned
@@ -88,7 +92,7 @@ func (t *Tenant) Do(ctx context.Context, token string, mode Mode, fn func(contex
 
 	var b Binding
 	if err := tx.QueryRow(ctx, bindSQL, token).Scan(&b.TenantID, &b.UserID, &b.SessionID,
-		&b.MFAVerifiedAt, &b.KeepSignedIn, &b.IdleExpiresAt, &b.AbsoluteExpiresAt, &b.Former); err != nil {
+		&b.MFAVerifiedAt, &b.KeepSignedIn, &b.IdleExpiresAt, &b.AbsoluteExpiresAt, &b.Former, &b.ReadOnly); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			// A refused binding may have ended the user's access (AUTH-013, migration 00055:
 			// their sessions revoked and the end audited); keep what the database decided.

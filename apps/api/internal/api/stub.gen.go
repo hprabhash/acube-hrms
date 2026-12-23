@@ -1612,6 +1612,10 @@ func (Unserved) UpdateLetterhead(context.Context, UpdateLetterheadRequestObject)
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetOrganizationPlan(context.Context, GetOrganizationPlanRequestObject) (GetOrganizationPlanResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetOrganizationSettings(context.Context, GetOrganizationSettingsRequestObject) (GetOrganizationSettingsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

@@ -20,6 +20,7 @@ const (
 	StateRLS           = "42501" // row-level security or privilege refusal
 	StateSettingLocked = "ACB11" // a policy settings area an org admin has locked (IMP-152)
 	StatePeriodClosed  = "ACB12" // an attendance flag in an approved payroll month (IMP-156)
+	StateSeatLimit     = "ACB14" // the company has used all its seats (Z-50, D-33 (4))
 )
 
 // SQLState is the PostgreSQL error code in err, or "".

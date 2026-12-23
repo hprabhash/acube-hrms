@@ -114,6 +114,10 @@ func (h *Handlers) boundOnce(ctx context.Context, mode db.Mode, csrf bool, limit
 		if b.Former && !FormerAllowed(httpx.OperationFrom(ctx)) {
 			return refusal{p: httpx.Forbidden()}
 		}
+		// Z-50b: a read-only company's session changes nothing outside ReadOnlyAllowed.
+		if b.ReadOnly && unsafeMethod(r.Method) && !ReadOnlyAllowed(httpx.OperationFrom(ctx)) {
+			return refusal{p: httpx.Conflict("company_read_only", "Your company's trial has ended, so changes are paused. Viewing and downloads still work. Ask your administrator.")}
+		}
 		// A failures-only rule is only read here; the handler counts its failures (Fail).
 		check := h.Limiter.Check
 		if limit.Counting == ratelimit.FailuresOnly {

@@ -73,6 +73,9 @@ export function failMessage(f: Fail): string {
     case "conflict":
       // A write to an area an org admin has locked (IMP-152), on whichever screen owns it.
       if (f.code === "setting_locked") return "An org admin has locked this setting. Ask an org admin to unlock it on Policy settings.";
+      // Z-50b (D-33): past the trial and grace, and at the seat limit.
+      if (f.code === "company_read_only") return "Your company's trial has ended, so changes are paused. Viewing and downloads still work. Ask your administrator.";
+      if (f.code === "seat_limit") return "Your company has used all its seats, so no one new can be added. Ask your administrator.";
       return "This conflicts with an existing record.";
     case "invalid":
       return "Check the highlighted fields.";

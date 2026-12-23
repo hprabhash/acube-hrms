@@ -8620,3 +8620,27 @@ Migration 00224, db test 239, platformadmin z50a integration test, platform-scre
 - Lowering the limit below the seats in use is allowed: nobody is removed, and no one new can be added until the count is below it.
 
 **Left for Z-50b.** The admins' banners (trial, grace, and seats at 90% or more), read-only enforcement in the API, and the 409 `seat_limit` answer on create, import and joiner activation.
+
+## IMP-360: Z-50b, enforcing the trial and seat limits (D-33; provisional defaults)
+
+Migration 00225, db test 240, employees z50b integration test, authn read-only tests, plan-logic and plan-banner tests.
+
+**What it does.**
+- **Read-only (D-33 (3)).** The binding query also asks `app.current_tenant_read_only()`. For a company past its trial and 14 days of grace, every change answers 409 `company_read_only`, at the one place sessions are bound, as former employees' access is limited (Z-27f). Reading is never refused. Allowed changes:
+  - the upkeep of one's own sign-in: sign-out, password, two-step, sessions and trusted devices;
+  - marking notifications and announcements read;
+  - downloads: every `export*` operation and the audit export;
+  - the security actions that reduce access: disabling a user, revoking their sessions or devices, signing everyone out.
+- **Seats (D-33 (4)).** At the limit, the database refuses a new employee (00224) and, now, an employee becoming a seat from onboarding or exited (a joiner joining, a rehire). The API words this as 409 `seat_limit` on every path, centrally in `module.Respond` and `module.Translate`: the form, an import (saved whole, so nothing is written), adding a joiner, and the onboarding step that marks a joiner joined.
+- **Banners (D-33 (3), (4)).** `GET /organization/plan` (`organization.settings.view`) gives the state, the dates and the seats. The shell shows, to those who hold that permission:
+  - a reminder in the trial's last seven days;
+  - a warning through the grace, giving the day changes stop;
+  - the read-only notice;
+  - a warning at 90% of the seats or more.
+- Every form already words a conflict through `failMessage`, which now has sentences for both codes.
+
+**Provisional choices (mine, to confirm at acceptance).**
+- A reminder in the last seven days of the trial. D-33 asks only for the grace banner.
+- The allow list above. D-33 names sign-in, viewing and downloads; I added marking things read and the actions that reduce access, which take nothing away.
+- Only admins see the banner. Other people learn of read-only from the refusal's message.
+- A 409, not a 403: a 403 counts towards the security alerts' denials.

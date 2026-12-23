@@ -6863,6 +6863,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/organization/plan": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The company's trial and seats
+         * @description Z-50b (D-33; PLAT-003) the trial's state and dates and the seats used of the limit, set by a platform administrator; counts only.
+         */
+        readonly get: operations["getOrganizationPlan"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/organization/settings": {
         readonly parameters: {
             readonly query?: never;
@@ -16416,6 +16436,16 @@ export type components = {
             /** Format: uuid */
             readonly leaveTypeId: string | null;
             readonly limit: number;
+        };
+        /** @description Z-50b (D-33; IMP-360): the company's trial and seats, as a platform administrator set them, for the admins' banners. While the state is read_only, changes answer 409 company_read_only (sign-in upkeep, marking things read, downloads and the security actions that reduce access still work); at the seat limit adding an employee (the form, an import, a joiner, a joiner joining) answers 409 seat_limit. */
+        readonly OrganizationPlan: {
+            /** Format: date */
+            readonly graceEndsOn: string | null;
+            readonly seatLimit: number | null;
+            readonly seatsUsed: number;
+            readonly state: components["schemas"]["TenantPlanState"];
+            /** Format: date */
+            readonly trialEndsOn: string | null;
         };
         /** @description Per-organization security settings (BR-SEC-001, approved defaults shown in the example). Minimum and maximum values an organization may choose are pending Prompt 06; the contract enforces only the database limits. */
         readonly OrganizationSettings: {
@@ -46912,6 +46942,40 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getOrganizationPlan: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The plan. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "state": "grace",
+                     *       "trialEndsOn": "2027-01-05",
+                     *       "graceEndsOn": "2027-01-19",
+                     *       "seatLimit": 50,
+                     *       "seatsUsed": 46
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OrganizationPlan"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

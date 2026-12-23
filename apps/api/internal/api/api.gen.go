@@ -12914,6 +12914,17 @@ type OptionalHolidayAllowance struct {
 // OrgCode defines model for OrgCode.
 type OrgCode = string
 
+// OrganizationPlan Z-50b (D-33; IMP-360): the company's trial and seats, as a platform administrator set them, for the admins' banners. While the state is read_only, changes answer 409 company_read_only (sign-in upkeep, marking things read, downloads and the security actions that reduce access still work); at the seat limit adding an employee (the form, an import, a joiner, a joiner joining) answers 409 seat_limit.
+type OrganizationPlan struct {
+	GraceEndsOn *openapi_types.Date `json:"graceEndsOn"`
+	SeatLimit   *int                `json:"seatLimit"`
+	SeatsUsed   int                 `json:"seatsUsed"`
+
+	// State Z-50a (D-33): none without a trial; trial up to and on its last day; grace for the 14 days after, with a banner for admins; read_only from then until a platform administrator extends or clears the trial (sign-in, viewing and downloads still work; nothing new is created). Data is never deleted.
+	State       TenantPlanState     `json:"state"`
+	TrialEndsOn *openapi_types.Date `json:"trialEndsOn"`
+}
+
 // OrganizationSettings Per-organization security settings (BR-SEC-001, approved defaults shown in the example). Minimum and maximum values an organization may choose are pending Prompt 06; the contract enforces only the database limits.
 type OrganizationSettings struct {
 	AbsoluteSessionHours int `json:"absoluteSessionHours"`
@@ -22927,6 +22938,9 @@ type ServerInterface interface {
 	// UpdateLetterhead Change the letterhead images
 	// (PUT /organization/legal-details/letterhead)
 	UpdateLetterhead(w http.ResponseWriter, r *http.Request, params UpdateLetterheadParams)
+	// GetOrganizationPlan The company's trial and seats
+	// (GET /organization/plan)
+	GetOrganizationPlan(w http.ResponseWriter, r *http.Request)
 	// GetOrganizationSettings Organization security settings
 	// (GET /organization/settings)
 	GetOrganizationSettings(w http.ResponseWriter, r *http.Request)
@@ -26013,6 +26027,12 @@ func (_ Unimplemented) UpdateLegalDetails(w http.ResponseWriter, r *http.Request
 // UpdateLetterhead Change the letterhead images
 // (PUT /organization/legal-details/letterhead)
 func (_ Unimplemented) UpdateLetterhead(w http.ResponseWriter, r *http.Request, params UpdateLetterheadParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetOrganizationPlan The company's trial and seats
+// (GET /organization/plan)
+func (_ Unimplemented) GetOrganizationPlan(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -40592,6 +40612,20 @@ func (siw *ServerInterfaceWrapper) UpdateLetterhead(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetOrganizationPlan operation middleware
+func (siw *ServerInterfaceWrapper) GetOrganizationPlan(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOrganizationPlan(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOrganizationSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetOrganizationSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -48185,6 +48219,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/organization/settings", wrapper.UpdateOrganizationSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/organization/plan", wrapper.GetOrganizationPlan)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/organization/legal-details", wrapper.GetLegalDetails)
@@ -133894,6 +133931,172 @@ func (response UpdateLetterheaddefaultApplicationProblemPlusJSONResponse) VisitU
 	return err
 }
 
+type GetOrganizationPlanRequestObject struct {
+}
+
+type GetOrganizationPlanResponseObject interface {
+	VisitGetOrganizationPlanResponse(w http.ResponseWriter) error
+}
+
+type GetOrganizationPlan200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetOrganizationPlan200JSONResponse struct {
+	Body    OrganizationPlan
+	Headers GetOrganizationPlan200ResponseHeaders
+}
+
+func (response GetOrganizationPlan200JSONResponse) VisitGetOrganizationPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrganizationPlan401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetOrganizationPlan401ApplicationProblemPlusJSONResponse) VisitGetOrganizationPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrganizationPlan403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetOrganizationPlan403ApplicationProblemPlusJSONResponse) VisitGetOrganizationPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrganizationPlan429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetOrganizationPlan429ApplicationProblemPlusJSONResponse) VisitGetOrganizationPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrganizationPlandefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetOrganizationPlandefaultApplicationProblemPlusJSONResponse) VisitGetOrganizationPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetOrganizationSettingsRequestObject struct {
 }
 
@@ -182909,6 +183112,9 @@ type StrictServerInterface interface {
 	// UpdateLetterhead Change the letterhead images
 	// (PUT /organization/legal-details/letterhead)
 	UpdateLetterhead(ctx context.Context, request UpdateLetterheadRequestObject) (UpdateLetterheadResponseObject, error)
+	// GetOrganizationPlan The company's trial and seats
+	// (GET /organization/plan)
+	GetOrganizationPlan(ctx context.Context, request GetOrganizationPlanRequestObject) (GetOrganizationPlanResponseObject, error)
 	// GetOrganizationSettings Organization security settings
 	// (GET /organization/settings)
 	GetOrganizationSettings(ctx context.Context, request GetOrganizationSettingsRequestObject) (GetOrganizationSettingsResponseObject, error)
@@ -195143,6 +195349,30 @@ func (sh *strictHandler) UpdateLetterhead(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateLetterheadResponseObject); ok {
 		if err := validResponse.VisitUpdateLetterheadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetOrganizationPlan operation middleware
+func (sh *strictHandler) GetOrganizationPlan(w http.ResponseWriter, r *http.Request) {
+	var request GetOrganizationPlanRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetOrganizationPlan(ctx, request.(GetOrganizationPlanRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOrganizationPlan")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOrganizationPlanResponseObject); ok {
+		if err := validResponse.VisitGetOrganizationPlanResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

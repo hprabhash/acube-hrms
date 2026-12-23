@@ -7,6 +7,9 @@ import type { ReactNode } from "react";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { buildMenu } from "@/features/shell/navigation";
 import { TwoStepPrompt } from "@/features/security/two-step-prompt";
+import { PlanBanner } from "@/features/plan/plan-banner";
+import { planNotices } from "@/features/plan/plan-logic";
+import { currentPlan } from "@/features/session/session";
 import { ConnectionGate } from "@/features/system/connection-gate";
 import type { Session } from "@/features/session/read-session";
 import { LiveSidebar } from "./live-sidebar";
@@ -26,6 +29,10 @@ export async function AppShell({
   // Z-27f: a former employee's read-only access has a menu of their records alone.
   const former = session.formerAccessUntil != null;
   const menu = buildMenu(session.permissions, undefined, { managesTeam: session.managesTeam, former });
+  // Z-50b (D-33): the trial and seat notices, for those who see the organization's settings.
+  const plan = session.permissions.some((p) => p.code === "organization.settings.view") ? await currentPlan() : null;
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: session.organization.timezone });
+  const notices = plan ? planNotices(plan, today) : [];
   return (
     <SidebarProvider defaultOpen={open} className="min-h-svh p-2 max-md:p-0">
       <ShellProvider
@@ -41,6 +48,7 @@ export async function AppShell({
         <LiveSidebar menu={menu} joinerMenu={session.employee && !former ? buildMenu(session.permissions, undefined, { joining: true, managesTeam: session.managesTeam }) : undefined} organization={session.organization.name} />
         <SidebarInset className="acube-panel">
           <TwoStepPrompt required={session.twoStepRequired} enabled={session.twoStepEnabled} />
+          <PlanBanner notices={notices} />
           <ConnectionGate>{children}</ConnectionGate>
         </SidebarInset>
       </ShellProvider>

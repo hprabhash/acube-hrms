@@ -5073,6 +5073,62 @@
     }
    }
   },
+  "/organization/plan": {
+   "get": {
+    "operationId": "getOrganizationPlan",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "The company's trial and seats",
+    "description": "Z-50b (D-33; PLAT-003) the trial's state and dates and the seats used of the limit, set by a platform administrator; counts only.",
+    "x-acube-authorization": {
+     "permission": "organization.settings.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The plan.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OrganizationPlan"
+        },
+        "example": {
+         "state": "grace",
+         "trialEndsOn": "2027-01-05",
+         "graceEndsOn": "2027-01-19",
+         "seatLimit": 50,
+         "seatsUsed": 46
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/organization/legal-details": {
    "get": {
     "operationId": "getLegalDetails",
@@ -68804,6 +68860,63 @@
      }
     }
    },
+   "TenantPlanState": {
+    "type": "string",
+    "enum": [
+     "none",
+     "trial",
+     "grace",
+     "read_only"
+    ],
+    "x-enum-varnames": [
+     "TenantPlanNone",
+     "TenantPlanTrial",
+     "TenantPlanGrace",
+     "TenantPlanReadOnly"
+    ],
+    "description": "Z-50a (D-33): none without a trial; trial up to and on its last day; grace for the 14 days after, with a banner for admins; read_only from then until a platform administrator extends or clears the trial (sign-in, viewing and downloads still work; nothing new is created). Data is never deleted."
+   },
+   "OrganizationPlan": {
+    "type": "object",
+    "description": "Z-50b (D-33; IMP-360): the company's trial and seats, as a platform administrator set them, for the admins' banners. While the state is read_only, changes answer 409 company_read_only (sign-in upkeep, marking things read, downloads and the security actions that reduce access still work); at the seat limit adding an employee (the form, an import, a joiner, a joiner joining) answers 409 seat_limit.",
+    "required": [
+     "state",
+     "trialEndsOn",
+     "graceEndsOn",
+     "seatLimit",
+     "seatsUsed"
+    ],
+    "properties": {
+     "state": {
+      "$ref": "#/components/schemas/TenantPlanState"
+     },
+     "trialEndsOn": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "graceEndsOn": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "seatLimit": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 1
+     },
+     "seatsUsed": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
    "BranchRegistration": {
     "type": "object",
     "additionalProperties": false,
@@ -99542,22 +99655,6 @@
       "description": "Recorded in the platform audit log."
      }
     }
-   },
-   "TenantPlanState": {
-    "type": "string",
-    "enum": [
-     "none",
-     "trial",
-     "grace",
-     "read_only"
-    ],
-    "x-enum-varnames": [
-     "TenantPlanNone",
-     "TenantPlanTrial",
-     "TenantPlanGrace",
-     "TenantPlanReadOnly"
-    ],
-    "description": "Z-50a (D-33): none without a trial; trial up to and on its last day; grace for the 14 days after, with a banner for admins; read_only from then until a platform administrator extends or clears the trial (sign-in, viewing and downloads still work; nothing new is created). Data is never deleted."
    },
    "TenantLimits": {
     "type": "object",

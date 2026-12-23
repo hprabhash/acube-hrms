@@ -70,5 +70,8 @@ describe("call and the connection store", () => {
     expect(failMessage({ kind: "unavailable" })).toBe("ACUBE is unavailable right now. Try again in a few minutes.");
     // A write to an area an org admin has locked (IMP-152) says so on every owning screen.
     expect(failMessage({ kind: "conflict", code: "setting_locked" })).toBe("An org admin has locked this setting. Ask an org admin to unlock it on Policy settings.");
+    // Z-50b (D-33): a company past its trial and grace, and one at its seat limit, say so on every screen.
+    expect(failMessage({ kind: "conflict", code: "company_read_only" })).toBe("Your company's trial has ended, so changes are paused. Viewing and downloads still work. Ask your administrator.");
+    expect(failMessage({ kind: "conflict", code: "seat_limit" })).toBe("Your company has used all its seats, so no one new can be added. Ask your administrator.");
   });
 });

@@ -84,6 +84,11 @@ func (h *Handlers) Idempotency(c *contract.Contract) func(http.Handler) http.Han
 					former = true
 					return nil
 				}
+				// Z-50b: nor does a read-only company's for a change it may not make.
+				if b.ReadOnly && !ReadOnlyAllowed(op) {
+					former = true
+					return nil
+				}
 				var err error
 				if outcome, status, sealed, err = db.IdempotencyBegin(ctx, tx, op, key, k.hash); err != nil {
 					return err

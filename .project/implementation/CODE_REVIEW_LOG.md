@@ -2114,3 +2114,17 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
   - the contract (one intended warning, the bank pattern), the static checks and sqlc;
   - vitest for the platform screens (54), tsc and lint;
   - the platform spec on desktop-light and mobile-light (10).
+
+## Z-50b: enforcing the trial and seat limits (self-review; Codex unavailable until 11 Jan 2027)
+
+- **A defect found by the test.** `app.current_tenant_read_only()` was first written STABLE. It is read in the binding's own statement, after `app.bind_session`, and a STABLE function uses the statement's starting snapshot, so it never saw the binding: read-only never applied. The integration test caught it (201 where 409 was due). It is VOLATILE now, as `app.bound_session_former` is, and db test 240 checks the volatility so it cannot slip back. 00225 was uncommitted: I ran goose down, edited, and up.
+- **One place for each rule.** Read-only is checked in `boundOnce`, as former access is, and the idempotency middleware neither reserves nor replays a key for a refused change. The seat refusal is worded in `module.Respond`, so no handler can answer 500 for it.
+- **Lists that can drift.** A unit test checks every name in the read-only list against the contract (each must be a change), and checks that every `export*` operation is a POST.
+- **The banner is best effort.** The plan is read on the web server only for those with `organization.settings.view`; any answer but 200 shows no banner, never an error page. The e2e mock answers 404, so pages there show none.
+- **TDD.** Db test 240 ran red before 00225. The Go test ran red (500 at the seat limit) before the mapping. The web logic tests ran red before plan-logic existed.
+- **Checks run.** All pass unless stated:
+  - Go z50b and the authn unit tests;
+  - db tests 10, 239 and 240 (240 red before 00225);
+  - the contract (one intended warning, the bank pattern), the static checks and sqlc;
+  - vitest for plan, session, employees, onboarding, lib and shell (254), tsc and lint.
+  - The full Go suite is checkpoint cp21, recorded below.

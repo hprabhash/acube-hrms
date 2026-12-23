@@ -1253,3 +1253,27 @@ policy-setting-unlock:
       "404": *r404
       "409": *r409
       "422": *r422
+
+plan:
+  get:
+    operationId: getOrganizationPlan
+    tags: [Organization]
+    summary: The company's trial and seats
+    description: Z-50b (D-33; PLAT-003) the trial's state and dates and the seats used of the limit, set by a platform administrator; counts only.
+    x-acube-authorization:
+      permission: organization.settings.view
+      scopes: [all]
+      resourceCheck: The caller's organization only.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The plan.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/organization.yaml#/OrganizationPlan"
+            example: { state: grace, trialEndsOn: "2027-01-05", graceEndsOn: "2027-01-19", seatLimit: 50, seatsUsed: 46 }
