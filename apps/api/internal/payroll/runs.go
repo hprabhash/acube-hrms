@@ -1375,6 +1375,10 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	// Z-43e (IMP-356): and what the earlier system paid this tax year, before ACUBE.
+	if err := addOpeningYTD(ctx, tx, period, people, order); err != nil {
+		return err
+	}
 
 	// Z-21b (S.O. 2351(E)): ESI coverage is decided at the contribution period's start (or the joining
 	// day, if later) and lasts to its end.

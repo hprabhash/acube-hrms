@@ -25,7 +25,7 @@ GROUPS = [
     ("Assets", "assets asset_requests asset_custody asset_settings accessory_categories accessory_items accessory_assignments software_licences licence_seats asset_maintenance accessory_part_returns"),
     ("Payroll", "payroll_settings salary_components salary_structures salary_structure_lines grade_ctc_bands employee_salaries "
      "employee_salary_lines payroll_runs payroll_run_lines payroll_run_line_items payroll_run_line_salaries payroll_run_lop "
-     "payroll_run_variable payroll_run_arrears payroll_run_leave_adjustments payroll_run_leave_encashments payroll_run_holds payroll_hold_releases payroll_run_unlocks payroll_bank_advices "
+     "payroll_run_variable payroll_run_arrears payroll_run_leave_adjustments payroll_run_leave_encashments payroll_run_holds payroll_hold_releases payroll_run_unlocks payroll_bank_advices payroll_ytd_openings "
      "payroll_bank_advice_payments statutory_output_settings statutory_filing_records statutory_rule_versions statutory_rule_confirmations "
      "statutory_format_confirmations"),
     ("Tax declarations", "tax_declaration_windows tax_declarations tax_declaration_submissions tax_declaration_changes tax_proofs tax_proof_files tax_proof_events tax_proof_reminders"),
@@ -34,7 +34,7 @@ GROUPS = [
     ("Approvals and projects", "approval_requests approval_steps approval_settings approval_delegations approval_step_events clients projects project_assignments project_assignment_rates project_settings"),
     ("Announcements and policies", "announcements announcement_reads announcement_notices policy_settings policy_documents policy_document_versions policy_acknowledgements policy_reminders policy_reminder_runs"),
     ("Onboarding", "onboardings onboarding_offers onboarding_checklist_templates onboarding_items onboarding_settings"),
-    ("Help desk", "helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_sequences helpdesk_settings"),
+    ("Help desk", "helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_sequences helpdesk_settings helpdesk_ticket_ratings"),
     ("Exits", "exit_cases exit_clearance_items exit_interviews exit_settings settlements settlement_lines settlement_due_notices former_employee_access"),
     ("Reports", "saved_reports saved_report_shares report_schedules report_schedule_recipients"),
     ("Appraisals", "appraisal_settings appraisal_cycles appraisals appraisal_ratings appraisal_reminder_runs appraisal_nudges appraisal_self_review_drafts"),
@@ -49,7 +49,7 @@ _SENSITIVE = (
     "password_credentials mfa_totp_factors mfa_recovery_codes platform_users platform_recovery_codes "
     "employee_bank_accounts employee_change_requests employee_tax_ids employee_passports employee_aadhaar employee_pt_exemptions employee_statutory_numbers employee_salaries employee_salary_lines payroll_run_lines "
     "payroll_run_line_items payroll_run_line_salaries payroll_run_lop payroll_run_variable payroll_run_arrears payroll_run_leave_adjustments payroll_run_leave_encashments "
-    "payroll_run_holds payroll_hold_releases payroll_bank_advices payroll_bank_advice_payments tax_declarations tax_declaration_submissions tax_proofs tax_proof_events employee_loans loan_perquisite_terms payroll_run_loan_recoveries reimbursement_claims payroll_run_claim_payments onboarding_offers exit_interviews settlements settlement_lines idempotency_keys"
+    "payroll_ytd_openings payroll_run_holds payroll_hold_releases payroll_bank_advices payroll_bank_advice_payments tax_declarations tax_declaration_submissions tax_proofs tax_proof_events employee_loans loan_perquisite_terms payroll_run_loan_recoveries reimbursement_claims payroll_run_claim_payments onboarding_offers exit_interviews settlements settlement_lines idempotency_keys"
 )
 _PERSONAL = (
     "employees employee_positions users sessions external_identities invitations audit_events export_jobs notifications "
@@ -58,7 +58,7 @@ _PERSONAL = (
     "recovery_restrictions clearance_attempts user_status_changes second_admin_requests role_change_requests role_grant_requests "
     "attendance_punches attendance_corrections attendance_flags attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_queries timesheet_reminders leave_requests leave_adjustments comp_off_requests "
     "leave_refusals leave_year_closing_lines work_from_home_requests asset_requests asset_custody accessory_assignments accessory_part_returns licence_seats approval_requests approval_steps approval_delegations approval_step_events project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
-    "announcement_reads onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events exit_cases exit_clearance_items former_employee_access "
+    "announcement_reads onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_ratings exit_cases exit_clearance_items former_employee_access "
     "organization_legal_details policy_acknowledgements policy_reminders policy_reminder_runs appraisal_reminder_runs appraisal_nudges tax_proof_reminders employee_family_members employee_nominations employee_skills employee_certifications employee_visas employee_nomination_filings"
 )
 _INTERNAL = (

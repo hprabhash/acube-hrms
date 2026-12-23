@@ -29,9 +29,9 @@ TicketSlaState:
     on the requester is not paused.
 TicketAction:
   type: string
-  enum: [assign, ask, reply, resolve, close, reopen]
-  x-enum-varnames: [TicketActionAssign, TicketActionAsk, TicketActionReply, TicketActionResolve, TicketActionClose, TicketActionReopen]
-  description: What the caller may do now.
+  enum: [assign, ask, reply, resolve, close, reopen, note, rate]
+  x-enum-varnames: [TicketActionAssign, TicketActionAsk, TicketActionReply, TicketActionResolve, TicketActionClose, TicketActionReopen, TicketActionNote, TicketActionRate]
+  description: What the caller may do now. Z-44a (IMP-357) adds note (a handler's internal note) and rate (the requester's rating, once resolved or closed and not yet rated).
 TicketPerson:
   type: object
   required: [userId, name, employeeCode]
@@ -87,6 +87,25 @@ Ticket:
     reopenedCount: { type: integer }
     sla: { $ref: "#/TicketSla" }
     version: { $ref: "./common.yaml#/schemas/Version" }
+    rating:
+      oneOf:
+        - $ref: "#/TicketRating"
+        - type: "null"
+      description: Z-44a (IMP-357) the requester's rating, shown to the requester and the handlers; absent or null when not rated.
+TicketRating:
+  type: object
+  required: [score, comment, ratedAt]
+  properties:
+    score: { type: integer, minimum: 1, maximum: 5 }
+    comment: { type: [string, "null"] }
+    ratedAt: { type: string, format: date-time }
+TicketRatingInput:
+  type: object
+  additionalProperties: false
+  required: [score]
+  properties:
+    score: { type: integer, minimum: 1, maximum: 5 }
+    comment: { type: string, maxLength: 1000, description: Optional; plain text. }
 TicketMessage:
   type: object
   required: [id, kind, body, author, fromRequester, createdAt]
@@ -94,9 +113,9 @@ TicketMessage:
     id: { type: string, format: uuid }
     kind:
       type: string
-      enum: [reply, question, resolution]
-      x-enum-varnames: [TicketMessageReply, TicketMessageQuestion, TicketMessageResolution]
-      description: A reply, a handler's question to the requester, or a handler's resolution note.
+      enum: [reply, question, resolution, note]
+      x-enum-varnames: [TicketMessageReply, TicketMessageQuestion, TicketMessageResolution, TicketMessageNote]
+      description: A reply, a handler's question to the requester, a handler's resolution note, or (Z-44a) a handler's internal note, never shown to the requester.
     body: { type: string }
     author: { $ref: "#/TicketPerson" }
     fromRequester: { type: boolean }

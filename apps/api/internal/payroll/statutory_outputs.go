@@ -828,6 +828,37 @@ func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.Export
 		if len(in.Months) == 0 {
 			return module.Conflict("no_pay", "This person has no approved pay in this tax year, so there is nothing to draft.")
 		}
+		// Z-43e (IMP-356): pay before ACUBE this tax year counts as its last month's, ahead of ACUBE's
+		// months (all later); its TDS was deposited by the earlier system. A draft still needs ACUBE's pay.
+		var opening struct {
+			hra, basic statutory.Paise
+			found      bool
+		}
+		{
+			var through time.Time
+			var months int64
+			var v [7]string
+			err := tx.QueryRow(ctx, `SELECT paid_through, months_paid, gross::text, taxable::text, tds::text, employee_pf::text, professional_tax::text,
+				hra::text, basic::text FROM payroll_ytd_openings WHERE employee_id = $1 AND tax_year = $2`, emp, req.TaxYear).
+				Scan(&through, &months, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6])
+			switch {
+			case errors.Is(err, pgx.ErrNoRows):
+			case err != nil:
+				return err
+			default:
+				m := filings.MonthPay{Period: through.Format("2006-01")}
+				var errs [7]error
+				for i, t := range []*statutory.Paise{&m.Gross, &m.Taxable, &m.TDS, &m.PF, &m.PT, &opening.hra, &opening.basic} {
+					*t, errs[i] = paise(v[i])
+				}
+				if err := errors.Join(errs[:]...); err != nil {
+					return err
+				}
+				in.Months = append([]filings.MonthPay{m}, in.Months...)
+				regularMonths += statutory.Paise(months)
+				opening.found = true
+			}
+		}
 		// The latest approved line: the PAN it was computed with and the legal details its run's approval recorded.
 		var lastRun openapi_types.UUID
 		var noPAN bool
@@ -881,6 +912,9 @@ func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.Export
 				bs, err2 := paise(basic)
 				if err := errors.Join(err1, err2); err != nil {
 					return err
+				}
+				if opening.found {
+					h, bs = h+opening.hra, bs+opening.basic
 				}
 				in.HRAExempt = statutory.HRAExemption(h, d.RentMonthly*regularMonths, bs, d.Metro)
 			}

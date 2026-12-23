@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00220
+- **Schema version:** migration 00222
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 212 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 731 functions of schema `app`.
+- **Contents:** 214 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 732 functions of schema `app`.
 
 ## Conventions
 
@@ -5894,6 +5894,57 @@ Triggers:
 - `payroll_bank_advices_no_truncate`: `BEFORE TRUNCATE ON public.payroll_bank_advices FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 - `payroll_bank_advices_order`: `BEFORE INSERT ON public.payroll_bank_advices FOR EACH ROW EXECUTE FUNCTION app.payroll_bank_advice_order()`
 
+### `payroll_ytd_openings`
+
+Z-43e (D-37, IMP-356): pay and tax of the tax year paid outside ACUBE through paid_through, added to the year to date of later runs. Amounts in rupees; half_year_gross is the gross in the professional-tax half-year that holds paid_through.
+
+- **Row-level security:** yes
+- **Data class:** Sensitive
+- **Grants:** `acube_app` INSERT (basic, created_by, employee_id, employee_pf, gross, half_year_gross, hra, months_paid, paid_through, professional_tax, tax_year, taxable, tds, tenant_id); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column             | Type                       | Null | Default |
+| ------------------ | -------------------------- | ---- | ------- |
+| `tenant_id`        | `uuid`                     | no   |         |
+| `employee_id`      | `uuid`                     | no   |         |
+| `tax_year`         | `integer`                  | no   |         |
+| `paid_through`     | `date`                     | no   |         |
+| `months_paid`      | `smallint`                 | no   |         |
+| `gross`            | `numeric(14,2)`            | no   |         |
+| `taxable`          | `numeric(14,2)`            | no   |         |
+| `tds`              | `numeric(14,2)`            | no   |         |
+| `employee_pf`      | `numeric(14,2)`            | no   |         |
+| `professional_tax` | `numeric(14,2)`            | no   |         |
+| `hra`              | `numeric(14,2)`            | no   |         |
+| `basic`            | `numeric(14,2)`            | no   |         |
+| `half_year_gross`  | `numeric(14,2)`            | no   |         |
+| `created_by`       | `uuid`                     | no   |         |
+| `created_at`       | `timestamp with time zone` | no   | `now()` |
+
+Constraints and indexes:
+
+- Primary key `payroll_ytd_openings_pkey`: `PRIMARY KEY (tenant_id, employee_id, tax_year)`
+- Foreign key `payroll_ytd_openings_tenant_id_created_by_fkey`: `FOREIGN KEY (tenant_id, created_by) REFERENCES users(tenant_id, id)`
+- Foreign key `payroll_ytd_openings_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `payroll_ytd_openings_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `payroll_ytd_openings_basic_check`: `CHECK ((basic >= (0)::numeric))`
+- Check `payroll_ytd_openings_check`: `CHECK (((EXTRACT(day FROM paid_through) = (1)::numeric) AND (paid_through >= make_date(tax_year, 4, 1)) AND (paid_through < make_date((tax_year + 1), 4, 1))))`
+- Check `payroll_ytd_openings_check1`: `CHECK ((months_paid <= ((((((EXTRACT(year FROM paid_through))::integer - tax_year) * 12) + (EXTRACT(month FROM paid_through))::integer) - 4) + 1)))`
+- Check `payroll_ytd_openings_employee_pf_check`: `CHECK ((employee_pf >= (0)::numeric))`
+- Check `payroll_ytd_openings_gross_check`: `CHECK ((gross >= (0)::numeric))`
+- Check `payroll_ytd_openings_half_year_gross_check`: `CHECK ((half_year_gross >= (0)::numeric))`
+- Check `payroll_ytd_openings_hra_check`: `CHECK ((hra >= (0)::numeric))`
+- Check `payroll_ytd_openings_months_paid_check`: `CHECK (((months_paid >= 0) AND (months_paid <= 12)))`
+- Check `payroll_ytd_openings_professional_tax_check`: `CHECK ((professional_tax >= (0)::numeric))`
+- Check `payroll_ytd_openings_tax_year_check`: `CHECK (((tax_year >= 2000) AND (tax_year <= 2100)))`
+- Check `payroll_ytd_openings_taxable_check`: `CHECK ((taxable >= (0)::numeric))`
+- Check `payroll_ytd_openings_tds_check`: `CHECK ((tds >= (0)::numeric))`
+
+Row-level security policies:
+
+- `payroll_ytd_openings_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_all_scope('payroll.runs.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)) AND (created_by = app.current_user_id()))`
+- `payroll_ytd_openings_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
 ### `payroll_bank_advice_payments`
 
 One salary payment in a bank advice: the account and the amount, never the account number (IMP-088).
@@ -8319,12 +8370,14 @@ Constraints and indexes:
 - Foreign key `helpdesk_messages_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Foreign key `helpdesk_messages_tenant_id_ticket_id_fkey`: `FOREIGN KEY (tenant_id, ticket_id) REFERENCES helpdesk_tickets(tenant_id, id)`
 - Check `helpdesk_messages_body_check`: `CHECK (((length(btrim(body)) >= 1) AND (length(btrim(body)) <= 5000)))`
-- Check `helpdesk_messages_kind_check`: `CHECK ((kind = ANY (ARRAY['reply'::text, 'question'::text, 'resolution'::text])))`
+- Check `helpdesk_messages_kind_check`: `CHECK ((kind = ANY (ARRAY['reply'::text, 'question'::text, 'resolution'::text, 'note'::text])))`
 - Index `helpdesk_messages_by_ticket`: `btree (tenant_id, ticket_id, created_at)`
 
 Row-level security policies:
 
 - `helpdesk_messages_insert` (restrictive, INSERT, to acube_app); with check `((author_user_id = app.current_user_id()) AND (EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_messages.tenant_id) AND (t.id = helpdesk_messages.ticket_id)))))`
+- `helpdesk_messages_note_insert` (restrictive, INSERT, to acube_app); with check `((kind <> 'note'::text) OR (EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_messages.tenant_id) AND (t.id = helpdesk_messages.ticket_id) AND (t.requester_user_id IS DISTINCT FROM app.current_user_id()) AND app.bound_user_handles_ticket(t.category, t.branch_id)))))`
+- `helpdesk_messages_note_select` (restrictive, SELECT, to acube_app); using `((kind <> 'note'::text) OR (EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_messages.tenant_id) AND (t.id = helpdesk_messages.ticket_id) AND (t.requester_user_id IS DISTINCT FROM app.current_user_id()) AND app.bound_user_handles_ticket(t.category, t.branch_id)))))`
 - `helpdesk_messages_select` (restrictive, SELECT, to acube_app); using `(EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_messages.tenant_id) AND (t.id = helpdesk_messages.ticket_id))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
@@ -8451,6 +8504,43 @@ Triggers:
 - `helpdesk_settings_no_delete`: `BEFORE DELETE ON public.helpdesk_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `helpdesk_settings_no_truncate`: `BEFORE TRUNCATE ON public.helpdesk_settings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.helpdesk_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('helpdesk')`
+
+### `helpdesk_ticket_ratings`
+
+Z-44a (IMP-357): the requester's rating of the help, 1 to 5, once the ticket is resolved or closed; written once by app.rate_ticket.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column      | Type                       | Null | Default |
+| ----------- | -------------------------- | ---- | ------- |
+| `tenant_id` | `uuid`                     | no   |         |
+| `ticket_id` | `uuid`                     | no   |         |
+| `score`     | `smallint`                 | no   |         |
+| `comment`   | `text`                     | yes  |         |
+| `rated_by`  | `uuid`                     | no   |         |
+| `rated_at`  | `timestamp with time zone` | no   | `now()` |
+
+Constraints and indexes:
+
+- Primary key `helpdesk_ticket_ratings_pkey`: `PRIMARY KEY (tenant_id, ticket_id)`
+- Foreign key `helpdesk_ticket_ratings_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `helpdesk_ticket_ratings_tenant_id_rated_by_fkey`: `FOREIGN KEY (tenant_id, rated_by) REFERENCES users(tenant_id, id)`
+- Foreign key `helpdesk_ticket_ratings_tenant_id_ticket_id_fkey`: `FOREIGN KEY (tenant_id, ticket_id) REFERENCES helpdesk_tickets(tenant_id, id) ON DELETE CASCADE`
+- Check `helpdesk_ticket_ratings_comment_check`: `CHECK (((comment IS NULL) OR ((length(btrim(comment)) >= 1) AND (length(btrim(comment)) <= 1000))))`
+- Check `helpdesk_ticket_ratings_score_check`: `CHECK (((score >= 1) AND (score <= 5)))`
+
+Row-level security policies:
+
+- `helpdesk_ticket_ratings_select` (restrictive, SELECT, to acube_app); using `(EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_ticket_ratings.tenant_id) AND (t.id = helpdesk_ticket_ratings.ticket_id) AND ((t.requester_user_id = app.current_user_id()) OR app.bound_user_handles_ticket(t.category, t.branch_id)))))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `helpdesk_ticket_ratings_no_delete`: `BEFORE DELETE ON public.helpdesk_ticket_ratings FOR EACH ROW EXECUTE FUNCTION app.reject_delete_unless_purging()`
+- `helpdesk_ticket_ratings_no_truncate`: `BEFORE TRUNCATE ON public.helpdesk_ticket_ratings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `helpdesk_ticket_ratings_no_update`: `BEFORE UPDATE ON public.helpdesk_ticket_ratings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 
 ## Exits
 
@@ -10611,6 +10701,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `rate_limit_hit(p_key bytea, p_window_seconds integer, OUT hit_count integer, OUT reset_at timestamp with time zone)`                                                                                                                                                                                         | `record`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | definer  | acube_auth, acube_owner     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `rate_limit_purge(p_limit integer)`                                                                                                                                                                                                                                                                           | `integer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner, acube_worker   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `rate_limit_refund(p_key bytea, p_reset_at timestamp with time zone)`                                                                                                                                                                                                                                         | `boolean`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_auth, acube_owner     | KL-35, KL-50, KL-54: gives back one reserved attempt of a failure-only limit, only in the window it was counted in.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `rate_ticket(p_ticket uuid, p_score integer, p_comment text)`                                                                                                                                                                                                                                                 | `text`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `recheck_invitee_grants(p_tenant uuid, p_user uuid, p_invitation uuid)`                                                                                                                                                                                                                                       | `void`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `record_export(p_kind text, p_file uuid, p_name text, p_content_type text, p_size bigint, p_checksum bytea, p_rows integer, p_params jsonb)`                                                                                                                                                                  | `TABLE(outcome text, export_id uuid)`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `record_leave_refusal()`                                                                                                                                                                                                                                                                                      | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |

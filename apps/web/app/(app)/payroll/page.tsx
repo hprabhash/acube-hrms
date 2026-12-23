@@ -22,6 +22,14 @@ export default async function PayrollRunsPage() {
         {can("payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve") ? (
           <>
             <RunsTabs current="runs" />
+            {/* Z-43e (IMP-356): the tax year's pay before ACUBE, for those who run payroll. */}
+            {can("payroll.runs.manage") && (
+              <p className="text-[13px]">
+                <a href="/payroll/ytd-import" className="text-ac-link hover:underline">
+                  Import year-to-date figures
+                </a>
+              </p>
+            )}
             <PayrollRunsScreen
               csrfToken={session.csrfToken}
               canManage={can("payroll.runs.manage")}

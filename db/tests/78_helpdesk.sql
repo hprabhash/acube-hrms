@@ -30,7 +30,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(role_key || ':' || permission_code |
   'hr:helpdesk.hr.handle:use,it_admin:helpdesk.facilities.handle:use,it_admin:helpdesk.it.handle:use,org_admin:helpdesk.facilities.handle:may_assign,org_admin:helpdesk.hr.handle:may_assign,org_admin:helpdesk.it.handle:may_assign,org_admin:helpdesk.payroll.handle:may_assign,payroll:helpdesk.payroll.handle:use',
   'IT admins handle IT and Facilities, HR handles HR, payroll handles Payroll; org_admin may assign each');
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action) FROM app.application_audit_actions WHERE action LIKE 'helpdesk.%'),
-  'helpdesk.question_asked,helpdesk.reply_added,helpdesk.settings_updated,helpdesk.ticket_assigned,helpdesk.ticket_closed,helpdesk.ticket_raised,helpdesk.ticket_reopened,helpdesk.ticket_resolved,helpdesk.ticket_taken_over',
+  -- 00222 (Z-44a): helpdesk.note_added and helpdesk.ticket_rated.
+  'helpdesk.note_added,helpdesk.question_asked,helpdesk.reply_added,helpdesk.settings_updated,helpdesk.ticket_assigned,helpdesk.ticket_closed,helpdesk.ticket_raised,helpdesk.ticket_rated,helpdesk.ticket_reopened,helpdesk.ticket_resolved,helpdesk.ticket_taken_over',
   'every write is audited');
 -- The provisional defaults (BR-HELP-001), while the company has saved none.
 SELECT pg_temp.assert_eq((SELECT concat_ws(' ', urgent_hours, high_hours, normal_hours, low_hours, reopen_days, due_soon_percent, version) FROM app.helpdesk_policy(:A)),

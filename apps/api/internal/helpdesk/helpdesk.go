@@ -43,6 +43,8 @@ func (x problem) VisitAskTicketQuestionResponse(w http.ResponseWriter) error    
 func (x problem) VisitResolveTicketResponse(w http.ResponseWriter) error          { return x.Write(w) }
 func (x problem) VisitCloseTicketResponse(w http.ResponseWriter) error            { return x.Write(w) }
 func (x problem) VisitReopenTicketResponse(w http.ResponseWriter) error           { return x.Write(w) }
+func (x problem) VisitAddTicketNoteResponse(w http.ResponseWriter) error          { return x.Write(w) }
+func (x problem) VisitRateTicketResponse(w http.ResponseWriter) error             { return x.Write(w) }
 func (x problem) VisitGetTicketQueueResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitGetHelpdeskSettingsResponse(w http.ResponseWriter) error    { return x.Write(w) }
 func (x problem) VisitUpdateHelpdeskSettingsResponse(w http.ResponseWriter) error { return x.Write(w) }
@@ -314,7 +316,7 @@ func (p policy) actions(t tk, me openapi_types.UUID) []api.TicketAction {
 		if t.state != "waiting" {
 			out = append(out, "ask")
 		}
-		out = append(out, "reply", "resolve")
+		out = append(out, "reply", "note", "resolve") // Z-44a: an internal note
 	case t.state == "resolved" && requester:
 		out = append(out, "close", "reopen")
 	case p.reopenUntil(t) != nil:
@@ -415,6 +417,15 @@ func loadDetail(ctx context.Context, tx db.Tx, p policy, me openapi_types.UUID, 
 		out.Activity = append(out.Activity, api.TicketActivity{Kind: "auto_closed", FromStatus: &from, ToStatus: &to, At: *at})
 	}
 	out.Actions = p.actions(t, me)
+	// Z-44a (IMP-357): the rating, and "rate" first while the requester may still rate.
+	r, canRate, err := rating(ctx, tx, t, me)
+	if err != nil {
+		return out, err
+	}
+	out.Ticket.Rating = r
+	if canRate {
+		out.Actions = append([]api.TicketAction{"rate"}, out.Actions...)
+	}
 	out.ViewerRole = "handler"
 	if t.requester == me {
 		out.ViewerRole = "requester"

@@ -5495,6 +5495,8 @@ const (
 	TicketActionAsk     TicketAction = "ask"
 	TicketActionAssign  TicketAction = "assign"
 	TicketActionClose   TicketAction = "close"
+	TicketActionNote    TicketAction = "note"
+	TicketActionRate    TicketAction = "rate"
 	TicketActionReopen  TicketAction = "reopen"
 	TicketActionReply   TicketAction = "reply"
 	TicketActionResolve TicketAction = "resolve"
@@ -5508,6 +5510,10 @@ func (e TicketAction) Valid() bool {
 	case TicketActionAssign:
 		return true
 	case TicketActionClose:
+		return true
+	case TicketActionNote:
+		return true
+	case TicketActionRate:
 		return true
 	case TicketActionReopen:
 		return true
@@ -5591,6 +5597,7 @@ func (e TicketDetailViewerRole) Valid() bool {
 
 // Defines values for TicketMessageKind.
 const (
+	TicketMessageNote       TicketMessageKind = "note"
 	TicketMessageQuestion   TicketMessageKind = "question"
 	TicketMessageReply      TicketMessageKind = "reply"
 	TicketMessageResolution TicketMessageKind = "resolution"
@@ -5599,6 +5606,8 @@ const (
 // Valid indicates whether the value is a known member of the TicketMessageKind enum.
 func (e TicketMessageKind) Valid() bool {
 	switch e {
+	case TicketMessageNote:
+		return true
 	case TicketMessageQuestion:
 		return true
 	case TicketMessageReply:
@@ -17762,6 +17771,9 @@ type Ticket struct {
 	// Priority Sets the SLA target (the company's settings).
 	Priority TicketPriority `json:"priority"`
 
+	// Rating Z-44a (IMP-357) the requester's rating, shown to the requester and the handlers; absent or null when not rated.
+	Rating *TicketRating `json:"rating"`
+
 	// ReopenUntil Until when it can be reopened; null when it cannot.
 	ReopenUntil   *time.Time   `json:"reopenUntil"`
 	ReopenedCount int          `json:"reopenedCount"`
@@ -17778,7 +17790,7 @@ type Ticket struct {
 	Version Version `json:"version"`
 }
 
-// TicketAction What the caller may do now.
+// TicketAction What the caller may do now. Z-44a (IMP-357) adds note (a handler's internal note) and rate (the requester's rating, once resolved or closed and not yet rated).
 type TicketAction string
 
 // TicketActivity defines model for TicketActivity.
@@ -17832,11 +17844,11 @@ type TicketMessage struct {
 	FromRequester bool               `json:"fromRequester"`
 	Id            openapi_types.UUID `json:"id"`
 
-	// Kind A reply, a handler's question to the requester, or a handler's resolution note.
+	// Kind A reply, a handler's question to the requester, a handler's resolution note, or (Z-44a) a handler's internal note, never shown to the requester.
 	Kind TicketMessageKind `json:"kind"`
 }
 
-// TicketMessageKind A reply, a handler's question to the requester, or a handler's resolution note.
+// TicketMessageKind A reply, a handler's question to the requester, a handler's resolution note, or (Z-44a) a handler's internal note, never shown to the requester.
 type TicketMessageKind string
 
 // TicketMessageInput defines model for TicketMessageInput.
@@ -17884,6 +17896,20 @@ type TicketQueue struct {
 
 	// Queues The queues the caller handles.
 	Queues []TicketCategory `json:"queues"`
+}
+
+// TicketRating defines model for TicketRating.
+type TicketRating struct {
+	Comment *string   `json:"comment"`
+	RatedAt time.Time `json:"ratedAt"`
+	Score   int       `json:"score"`
+}
+
+// TicketRatingInput defines model for TicketRatingInput.
+type TicketRatingInput struct {
+	// Comment Optional; plain text.
+	Comment *string `json:"comment,omitempty"`
+	Score   int     `json:"score"`
 }
 
 // TicketResolveInput defines model for TicketResolveInput.
@@ -18591,6 +18617,15 @@ type WorkFromHomeRequest struct {
 	SecondStep bool               `json:"secondStep"`
 	StartDate  openapi_types.Date `json:"startDate"`
 	Status     LeaveRequestStatus `json:"status"`
+}
+
+// YearToDateImport defines model for YearToDateImport.
+type YearToDateImport struct {
+	// Csv UTF-8 CSV (Z-43e; D-37) with a header row naming the columns employee_code, tax_year (the year it starts in: 2026 is 2026-27), paid_through (YYYY-MM, the last month paid outside ACUBE), months_paid (months with a regular salary), gross, taxable, tds, and optionally employee_pf, professional_tax, hra, basic and half_year_gross (the gross in the professional-tax half-year holding paid_through), in any order. Amounts in rupees, up to two decimal places. Up to 1,000 rows.
+	Csv string `json:"csv"`
+
+	// Save False checks only (the dry run); true records every row, but only when no row has a problem.
+	Save bool `json:"save"`
 }
 
 // YearToDateMonth defines model for YearToDateMonth.
@@ -21144,6 +21179,12 @@ type AskTicketQuestionJSONRequestBody = TicketQuestionInput
 // AddTicketMessageJSONRequestBody defines body for AddTicketMessage for application/json ContentType.
 type AddTicketMessageJSONRequestBody = TicketMessageInput
 
+// AddTicketNoteJSONRequestBody defines body for AddTicketNote for application/json ContentType.
+type AddTicketNoteJSONRequestBody = TicketMessageInput
+
+// RateTicketJSONRequestBody defines body for RateTicket for application/json ContentType.
+type RateTicketJSONRequestBody = TicketRatingInput
+
 // ResolveTicketJSONRequestBody defines body for ResolveTicket for application/json ContentType.
 type ResolveTicketJSONRequestBody = TicketResolveInput
 
@@ -21170,6 +21211,9 @@ type RecoverUserAccountJSONRequestBody = AccountRecovery
 
 // GrantUserRoleJSONRequestBody defines body for GrantUserRole for application/json ContentType.
 type GrantUserRoleJSONRequestBody = UserRoleCreate
+
+// ImportYearToDateJSONRequestBody defines body for ImportYearToDate for application/json ContentType.
+type ImportYearToDateJSONRequestBody = YearToDateImport
 
 // AsSignedIn returns the union data inside the SignInResult as a SignedIn
 func (t SignInResult) AsSignedIn() (SignedIn, error) {
@@ -23399,6 +23443,12 @@ type ServerInterface interface {
 	// AddTicketMessage Reply on a ticket
 	// (POST /tickets/{ticketId}/messages)
 	AddTicketMessage(w http.ResponseWriter, r *http.Request, ticketId openapi_types.UUID)
+	// AddTicketNote Add an internal note
+	// (POST /tickets/{ticketId}/notes)
+	AddTicketNote(w http.ResponseWriter, r *http.Request, ticketId openapi_types.UUID)
+	// RateTicket Rate the help
+	// (POST /tickets/{ticketId}/rating)
+	RateTicket(w http.ResponseWriter, r *http.Request, ticketId openapi_types.UUID)
 	// ReopenTicket Reopen a ticket
 	// (POST /tickets/{ticketId}/reopen)
 	ReopenTicket(w http.ResponseWriter, r *http.Request, ticketId openapi_types.UUID)
@@ -23459,6 +23509,9 @@ type ServerInterface interface {
 	// RevokeUserDevices Forget a user's trusted browsers
 	// (DELETE /users/{userId}/trusted-devices)
 	RevokeUserDevices(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// ImportYearToDate Import year-to-date pay and tax figures from a CSV file
+	// (POST /ytd-imports)
+	ImportYearToDate(w http.ResponseWriter, r *http.Request)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -27070,6 +27123,18 @@ func (_ Unimplemented) AddTicketMessage(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// AddTicketNote Add an internal note
+// (POST /tickets/{ticketId}/notes)
+func (_ Unimplemented) AddTicketNote(w http.ResponseWriter, r *http.Request, ticketId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RateTicket Rate the help
+// (POST /tickets/{ticketId}/rating)
+func (_ Unimplemented) RateTicket(w http.ResponseWriter, r *http.Request, ticketId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ReopenTicket Reopen a ticket
 // (POST /tickets/{ticketId}/reopen)
 func (_ Unimplemented) ReopenTicket(w http.ResponseWriter, r *http.Request, ticketId openapi_types.UUID) {
@@ -27187,6 +27252,12 @@ func (_ Unimplemented) ListUserStatusChanges(w http.ResponseWriter, r *http.Requ
 // RevokeUserDevices Forget a user's trusted browsers
 // (DELETE /users/{userId}/trusted-devices)
 func (_ Unimplemented) RevokeUserDevices(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ImportYearToDate Import year-to-date pay and tax figures from a CSV file
+// (POST /ytd-imports)
+func (_ Unimplemented) ImportYearToDate(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -46935,6 +47006,58 @@ func (siw *ServerInterfaceWrapper) AddTicketMessage(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// AddTicketNote operation middleware
+func (siw *ServerInterfaceWrapper) AddTicketNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ticketId" -------------
+	var ticketId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ticketId", chi.URLParam(r, "ticketId"), &ticketId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ticketId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddTicketNote(w, r, ticketId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RateTicket operation middleware
+func (siw *ServerInterfaceWrapper) RateTicket(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ticketId" -------------
+	var ticketId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ticketId", chi.URLParam(r, "ticketId"), &ticketId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ticketId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RateTicket(w, r, ticketId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReopenTicket operation middleware
 func (siw *ServerInterfaceWrapper) ReopenTicket(w http.ResponseWriter, r *http.Request) {
 
@@ -47566,6 +47689,20 @@ func (siw *ServerInterfaceWrapper) RevokeUserDevices(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RevokeUserDevices(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportYearToDate operation middleware
+func (siw *ServerInterfaceWrapper) ImportYearToDate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportYearToDate(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -48575,6 +48712,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/salary-imports", wrapper.ImportSalaries)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ytd-imports", wrapper.ImportYearToDate)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/ctc-review", wrapper.GetCtcReview)
 	})
 	r.Group(func(r chi.Router) {
@@ -49035,6 +49175,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/tickets/{ticketId}/reopen", wrapper.ReopenTicket)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/tickets/{ticketId}/notes", wrapper.AddTicketNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/tickets/{ticketId}/rating", wrapper.RateTicket)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/helpdesk/queue", wrapper.GetTicketQueue)
@@ -175667,6 +175813,487 @@ func (response AddTicketMessagedefaultApplicationProblemPlusJSONResponse) VisitA
 	return err
 }
 
+type AddTicketNoteRequestObject struct {
+	TicketId openapi_types.UUID `json:"ticketId"`
+	Body     *AddTicketNoteJSONRequestBody
+}
+
+type AddTicketNoteResponseObject interface {
+	VisitAddTicketNoteResponse(w http.ResponseWriter) error
+}
+
+type AddTicketNote200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type AddTicketNote200JSONResponse struct {
+	Body    TicketDetail
+	Headers AddTicketNote200ResponseHeaders
+}
+
+func (response AddTicketNote200JSONResponse) VisitAddTicketNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddTicketNote401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AddTicketNote401ApplicationProblemPlusJSONResponse) VisitAddTicketNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddTicketNote403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AddTicketNote403ApplicationProblemPlusJSONResponse) VisitAddTicketNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddTicketNote404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AddTicketNote404ApplicationProblemPlusJSONResponse) VisitAddTicketNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddTicketNote409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response AddTicketNote409ApplicationProblemPlusJSONResponse) VisitAddTicketNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddTicketNote422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response AddTicketNote422ApplicationProblemPlusJSONResponse) VisitAddTicketNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddTicketNote429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response AddTicketNote429ApplicationProblemPlusJSONResponse) VisitAddTicketNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddTicketNotedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response AddTicketNotedefaultApplicationProblemPlusJSONResponse) VisitAddTicketNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RateTicketRequestObject struct {
+	TicketId openapi_types.UUID `json:"ticketId"`
+	Body     *RateTicketJSONRequestBody
+}
+
+type RateTicketResponseObject interface {
+	VisitRateTicketResponse(w http.ResponseWriter) error
+}
+
+type RateTicket200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type RateTicket200JSONResponse struct {
+	Body    TicketDetail
+	Headers RateTicket200ResponseHeaders
+}
+
+func (response RateTicket200JSONResponse) VisitRateTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RateTicket401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RateTicket401ApplicationProblemPlusJSONResponse) VisitRateTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RateTicket404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RateTicket404ApplicationProblemPlusJSONResponse) VisitRateTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RateTicket409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RateTicket409ApplicationProblemPlusJSONResponse) VisitRateTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RateTicket422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RateTicket422ApplicationProblemPlusJSONResponse) VisitRateTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RateTicket429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RateTicket429ApplicationProblemPlusJSONResponse) VisitRateTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RateTicketdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RateTicketdefaultApplicationProblemPlusJSONResponse) VisitRateTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReopenTicketRequestObject struct {
 	TicketId openapi_types.UUID `json:"ticketId"`
 }
@@ -180024,6 +180651,198 @@ func (response RevokeUserDevicesdefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type ImportYearToDateRequestObject struct {
+	Body *ImportYearToDateJSONRequestBody
+}
+
+type ImportYearToDateResponseObject interface {
+	VisitImportYearToDateResponse(w http.ResponseWriter) error
+}
+
+type ImportYearToDate200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ImportYearToDate200JSONResponse struct {
+	Body    EmployeeImportResult
+	Headers ImportYearToDate200ResponseHeaders
+}
+
+func (response ImportYearToDate200JSONResponse) VisitImportYearToDateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportYearToDate401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ImportYearToDate401ApplicationProblemPlusJSONResponse) VisitImportYearToDateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportYearToDate403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ImportYearToDate403ApplicationProblemPlusJSONResponse) VisitImportYearToDateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportYearToDate422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ImportYearToDate422ApplicationProblemPlusJSONResponse) VisitImportYearToDateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportYearToDate429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ImportYearToDate429ApplicationProblemPlusJSONResponse) VisitImportYearToDateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportYearToDatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ImportYearToDatedefaultApplicationProblemPlusJSONResponse) VisitImportYearToDateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetAadhaarSettings Aadhaar notice
@@ -181829,6 +182648,12 @@ type StrictServerInterface interface {
 	// AddTicketMessage Reply on a ticket
 	// (POST /tickets/{ticketId}/messages)
 	AddTicketMessage(ctx context.Context, request AddTicketMessageRequestObject) (AddTicketMessageResponseObject, error)
+	// AddTicketNote Add an internal note
+	// (POST /tickets/{ticketId}/notes)
+	AddTicketNote(ctx context.Context, request AddTicketNoteRequestObject) (AddTicketNoteResponseObject, error)
+	// RateTicket Rate the help
+	// (POST /tickets/{ticketId}/rating)
+	RateTicket(ctx context.Context, request RateTicketRequestObject) (RateTicketResponseObject, error)
 	// ReopenTicket Reopen a ticket
 	// (POST /tickets/{ticketId}/reopen)
 	ReopenTicket(ctx context.Context, request ReopenTicketRequestObject) (ReopenTicketResponseObject, error)
@@ -181889,6 +182714,9 @@ type StrictServerInterface interface {
 	// RevokeUserDevices Forget a user's trusted browsers
 	// (DELETE /users/{userId}/trusted-devices)
 	RevokeUserDevices(ctx context.Context, request RevokeUserDevicesRequestObject) (RevokeUserDevicesResponseObject, error)
+	// ImportYearToDate Import year-to-date pay and tax figures from a CSV file
+	// (POST /ytd-imports)
+	ImportYearToDate(ctx context.Context, request ImportYearToDateRequestObject) (ImportYearToDateResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -199158,6 +199986,72 @@ func (sh *strictHandler) AddTicketMessage(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// AddTicketNote operation middleware
+func (sh *strictHandler) AddTicketNote(w http.ResponseWriter, r *http.Request, ticketId openapi_types.UUID) {
+	var request AddTicketNoteRequestObject
+
+	request.TicketId = ticketId
+
+	var body AddTicketNoteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddTicketNote(ctx, request.(AddTicketNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddTicketNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddTicketNoteResponseObject); ok {
+		if err := validResponse.VisitAddTicketNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RateTicket operation middleware
+func (sh *strictHandler) RateTicket(w http.ResponseWriter, r *http.Request, ticketId openapi_types.UUID) {
+	var request RateTicketRequestObject
+
+	request.TicketId = ticketId
+
+	var body RateTicketJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RateTicket(ctx, request.(RateTicketRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RateTicket")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RateTicketResponseObject); ok {
+		if err := validResponse.VisitRateTicketResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ReopenTicket operation middleware
 func (sh *strictHandler) ReopenTicket(w http.ResponseWriter, r *http.Request, ticketId openapi_types.UUID) {
 	var request ReopenTicketRequestObject
@@ -199735,6 +200629,37 @@ func (sh *strictHandler) RevokeUserDevices(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokeUserDevicesResponseObject); ok {
 		if err := validResponse.VisitRevokeUserDevicesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ImportYearToDate operation middleware
+func (sh *strictHandler) ImportYearToDate(w http.ResponseWriter, r *http.Request) {
+	var request ImportYearToDateRequestObject
+
+	var body ImportYearToDateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ImportYearToDate(ctx, request.(ImportYearToDateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportYearToDate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ImportYearToDateResponseObject); ok {
+		if err := validResponse.VisitImportYearToDateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

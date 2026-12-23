@@ -2335,3 +2335,43 @@ salary-imports:
               $ref: "../components/people.yaml#/EmployeeImportResult"
             example: { rows: 2, problems: [{ line: 3, column: structure, message: "No active salary structure has this name." }], created: 0 }
       "422": *r422
+
+ytd-imports:
+  post:
+    operationId: importYearToDate
+    tags: [Payroll]
+    summary: Import year-to-date pay and tax figures from a CSV file
+    description: >-
+      Z-43e (D-37): pay and tax of the tax year paid outside ACUBE, from April through a month, for a
+      company starting mid-year. Checks every row: the employee by code, in the company and not the
+      caller, joined by the month; the month within the tax year; the regular months paid within
+      the months covered; amounts in rupees, the HRA and basic and the half-year's gross within the
+      gross; one row per person and tax year, in the file and on record; and no approved ACUBE run
+      for the person in a month the figures cover. With save false nothing is written. With save true
+      every row is recorded in one step when no row has a problem, and none otherwise, audited once
+      as payroll.ytd_imported. Runs of later months add the figures to what approved runs paid (TDS
+      at the margin, the HRA exemption's months, PF for 80C, professional tax), and the tax
+      certificate draft counts them as the month's pay. Provisional; no compliance is claimed.
+    security: *unsafe
+    x-acube-authorization: *runsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll.ytd_imported
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/YearToDateImport"
+          example: { csv: "employee_code,tax_year,paid_through,months_paid,gross,taxable,tds\nATS-000001,2026,2026-08,5,500000.00,450000.00,20000.00\n", save: false }
+    responses:
+      <<: *guarded
+      "200":
+        description: Checked, and saved when asked and no row has a problem.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/people.yaml#/EmployeeImportResult"
+            example: { rows: 2, problems: [{ line: 3, column: paid_through, message: "The month is within the tax year, April to March." }], created: 0 }
+      "422": *r422

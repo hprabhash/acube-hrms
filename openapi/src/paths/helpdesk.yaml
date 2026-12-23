@@ -546,3 +546,77 @@ settings:
       "412": *r412
       "422": *r422
       "428": *r428
+
+ticket-notes:
+  parameters:
+    - *ticketId
+  post:
+    operationId: addTicketNote
+    tags: [Help desk]
+    summary: Add an internal note
+    description: >-
+      Z-44a (KL-109; IMP-357): a note of 1 to 5000 characters (422 /body) for the ticket's handlers
+      only; the requester never sees it and nobody is notified. On an active ticket (409 not_active),
+      like every message; the status, assignee and first response stay as they are.
+    security: *unsafe
+    x-acube-authorization: *handler
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: helpdesk.note_added
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/helpdesk.yaml#/TicketMessageInput"
+          example: { body: Replacement laptop ordered; arrives Friday. }
+    responses:
+      <<: *guarded
+      "200":
+        description: The ticket after the note.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/helpdesk.yaml#/TicketDetail"
+            example: { <<: *detail, actions: [ask, reply, note, resolve], viewerRole: handler }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+ticket-rating:
+  parameters:
+    - *ticketId
+  post:
+    operationId: rateTicket
+    tags: [Help desk]
+    summary: Rate the help
+    description: >-
+      Z-44a (KL-109; IMP-357): the requester rates a resolved or closed ticket once, from 1 to 5 with
+      an optional comment of up to 1000 characters (422). An active ticket is 409 not_rateable, a
+      second rating 409 already_rated. The handlers see the rating on the ticket.
+    security: *unsafe
+    x-acube-authorization: *requester
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: helpdesk.ticket_rated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/helpdesk.yaml#/TicketRatingInput"
+          example: { score: 4, comment: "Quick, thank you." }
+    responses:
+      <<: *self
+      "200":
+        description: Rated.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/helpdesk.yaml#/TicketDetail"
+            example: { <<: *detail, ticket: { <<: *ticket, status: resolved, rating: { score: 4, comment: "Quick, thank you.", ratedAt: "2026-12-16T04:00:00Z" } }, actions: [reopen] }
+      "404": *r404
+      "409": *r409
+      "422": *r422

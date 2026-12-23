@@ -158,7 +158,7 @@ func TestHelpdesk(t *testing.T) {
 	}
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/tickets/"+address.Ticket.ID, it, nil), 404, "IT does not read an HR ticket")
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/tickets/"+payslip.Ticket.ID, hr, nil), 404, "HR does not read a payroll ticket")
-	if d := apitest.JSON[detail](t, e.Do(http.MethodGet, "/api/v1/tickets/"+vpn.Ticket.ID, it, nil), 200); d.ViewerRole != "handler" || strings.Join(d.Actions, ",") != "assign,ask,reply,resolve" {
+	if d := apitest.JSON[detail](t, e.Do(http.MethodGet, "/api/v1/tickets/"+vpn.Ticket.ID, it, nil), 200); d.ViewerRole != "handler" || strings.Join(d.Actions, ",") != "assign,ask,reply,note,resolve" { // Z-44a adds note
 		t.Fatalf("IT's view: %+v", d)
 	}
 
@@ -216,7 +216,8 @@ func TestHelpdesk(t *testing.T) {
 	}
 	// Past the window a resolved ticket reads as closed and does not reopen (the owner moves the clock).
 	e.Exec(`UPDATE helpdesk_tickets SET resolved_at = now() - interval '8 days' WHERE id = $1`, vpn.Ticket.ID)
-	if d = apitest.JSON[detail](t, e.Do(http.MethodGet, "/api/v1/tickets/"+vpn.Ticket.ID, a, nil), 200); d.Ticket.Status != "closed" || len(d.Actions) != 0 ||
+	// Z-44a: what is left is the requester's rating ("rate"), which a closed ticket still takes.
+	if d = apitest.JSON[detail](t, e.Do(http.MethodGet, "/api/v1/tickets/"+vpn.Ticket.ID, a, nil), 200); d.Ticket.Status != "closed" || strings.Join(d.Actions, ",") != "rate" ||
 		d.Activity[len(d.Activity)-1].Kind != "auto_closed" || d.Ticket.ReopenUntil != nil {
 		t.Fatalf("auto-closed: %+v", d)
 	}

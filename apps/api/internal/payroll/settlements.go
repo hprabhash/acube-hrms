@@ -225,6 +225,10 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	if err := settlementYTD(ctx, tx, run, w.period, e); err != nil {
 		return nil, err
 	}
+	// Z-43e (IMP-356): and what the earlier system paid this tax year, before ACUBE.
+	if err := addOpeningYTD(ctx, tx, w.period, map[string]*payrun.Employee{e.ID: e}, []string{e.ID}); err != nil {
+		return nil, err
+	}
 	// IMP-187: the statutory rules with the company's PF wage ceiling.
 	rules, err := payrollRules(ctx, tx)
 	if err == nil {

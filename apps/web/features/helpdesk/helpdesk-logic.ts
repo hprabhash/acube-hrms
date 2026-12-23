@@ -211,12 +211,14 @@ export const toInput = (d: Draft): TicketInput => ({ category: d.category!, prio
 
 // ---- Messages: a reply, a question to the requester, a resolution note ----
 
-export type MessageKind = "reply" | "ask" | "resolve";
+// Z-44a (IMP-357): a handler's internal note, which the requester never sees.
+export type MessageKind = "reply" | "ask" | "resolve" | "note";
 
 export function messageError(kind: MessageKind, text: string): string | undefined {
   const v = text.trim();
   if (!v && kind === "reply") return "Message is required.";
   if (!v && kind === "ask") return "Question is required.";
+  if (!v && kind === "note") return "Note is required.";
   if ([...v].length > 5000) return "Keep it to 5000 characters.";
   return undefined;
 }

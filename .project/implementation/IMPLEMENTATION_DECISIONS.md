@@ -8524,3 +8524,52 @@ Migration 00220, db test 235, leave z43d integration test, z43d-opening-import.t
 **The provisional default.** D-37 says "opening leave balances" without defining them. I chose that an opening balance is a positive credit adjustment, marked `opening`, with at most one for each person, leave type and year. The database enforces this with a check and a unique partial index (00220). The reason: importing the same file twice must not double a balance, so a second import is refused row by row. Ordinary adjustments are unchanged. The balance is the leave year's adjusted figure and counts as any credit does. If the owner wants opening balances to replace accrued days rather than add to them, that is a change for this decision. It is listed in the handover.
 
 **Audit.** Each credit is audited as leave.balance_adjusted, and the file once as leave.opening_balances_imported.
+
+## IMP-356: Z-43e, year-to-date pay and tax figures (D-37; a provisional default)
+
+Migration 00221, db test 236, payroll z43e integration test, z43e-ytd-import.test, payroll-setup spec.
+
+`POST /ytd-imports` takes a CSV of pay and tax already paid this tax year outside ACUBE. The columns are employee_code, tax_year, paid_through (a month), months_paid, gross, taxable and tds, all required, then employee_pf, professional_tax, hra, basic and half_year_gross, which are optional. As with the other imports, there is a dry run and a save that is whole or nothing. The page is /payroll/ytd-import, linked from Payroll for runs.manage.
+
+**Row checks.**
+- the person is in the company and is not the caller;
+- the month is within the tax year and on or after joining;
+- the months are no more than the months covered;
+- amounts are rupees with up to two decimals, and none is negative;
+- the taxable pay is no more than the gross, and the HRA and basic together are no more than the gross;
+- each person has one row per file and one opening per tax year;
+- ACUBE has no approved run for that person in a month the figures cover.
+
+**Access.** Saving needs payroll.runs.manage across all branches, and the database enforces it (00221's restrictive policies). Finance, which reads runs, cannot import.
+
+**Use.** Monthly runs, off-cycle runs and settlements of later months in the same tax year add the opening to what approved runs paid (`addOpeningYTD`):
+- the projected taxable pay and the TDS already deducted;
+- the PF, professional tax, HRA and basic;
+- the half-year's gross, only when the opening's month is in the period's professional-tax half-year.
+
+The Form 130 draft counts the opening as this employer's pay before ACUBE: its gross goes in the year's total paid, and its TDS in the tax deducted by this employer.
+
+**The provisional default.** D-37 names "year-to-date figures" without defining them. I chose that they are one opening per person and tax year, added to (never replacing) what ACUBE runs paid. An opening is refused for months ACUBE already has an approved run in. The reverse is not refused: a run for a month the opening covers. That is listed in the handover. The draft already says that no TDS deposit is recorded and that the CA completes the challans from the portal. That covers the months before ACUBE as well.
+
+**Audit.** payroll.ytd_imported, once for each file, with the row count.
+
+## IMP-357: Z-44a, help desk internal notes and satisfaction rating (KL-109; a provisional default)
+
+Migration 00222, db test 237, helpdesk z44a integration test, z44a-notes-rating.test.
+
+**Internal notes.** `POST /tickets/{id}/notes` adds a message of kind `note`, from 1 to 5000 characters. Only a handler of the ticket's queue whose grant covers the requester's branch may add one, never on their own ticket. The database enforces this with restrictive select and insert policies, so the requester never reads a note whatever the API asks. A note goes on an active ticket, like every message. It changes no status, assignee or first response, and notifies nobody. The sheet offers "Add internal note" to handlers and marks the message "Internal note" in the conversation.
+
+**Satisfaction rating.** `POST /tickets/{id}/rating` takes a score from 1 to 5 and an optional comment of up to 1000 characters. Only the requester may rate, once the ticket is resolved or closed, and only once. A database definer, `app.rate_ticket`, writes `helpdesk_ticket_ratings` and checks the requester, the status and the single rating. The requester and the ticket's handlers read the rating. The ticket detail offers the action `rate` while it is allowed, and the ticket carries `rating`.
+
+**The provisional default.** The PRD names a satisfaction rating without giving its scale or when it is asked. I chose:
+- a 1 to 5 scale;
+- once per ticket;
+- resolved or closed only;
+- a rating that cannot be changed;
+- no prompt or reminder.
+
+Ratings are not yet summarised in the queue's KPIs. That is listed in the handover.
+
+**Audit.** helpdesk.note_added and helpdesk.ticket_rated.
+
+**Not possible with authorized access.** KL-109's on-call paging and inbound email replies need an outside paging service and an inbound mail route, which this work has no access to. Attachments are Z-44b.

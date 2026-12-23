@@ -34,11 +34,18 @@ export const replyToTicket = (api: ApiClient, ticketId: string, body: string) =>
   call<TicketDetail>(() => api.POST("/tickets/{ticketId}/messages", { params: { path: { ticketId } }, body: { body } }));
 export const reopenTicket = (api: ApiClient, ticketId: string) => call<TicketDetail>(() => api.POST("/tickets/{ticketId}/reopen", one(ticketId)));
 
+// Z-44a (IMP-357): the requester rates a resolved or closed ticket once.
+export const rateTicket = (api: ApiClient, ticketId: string, score: number, comment: string) =>
+  call<TicketDetail>(() => api.POST("/tickets/{ticketId}/rating", { params: { path: { ticketId } }, body: comment ? { score, comment } : { score } }));
+
 // ---- Handlers ----
 export const getQueue = (api: ApiClient) => call<TicketQueue>(() => api.GET("/helpdesk/queue"));
 export const assignTicket = (api: ApiClient, ticketId: string) => call<TicketDetail>(() => api.POST("/tickets/{ticketId}/assign", one(ticketId)));
 export const askRequester = (api: ApiClient, ticketId: string, message: string) =>
   call<TicketDetail>(() => api.POST("/tickets/{ticketId}/ask", { params: { path: { ticketId } }, body: { message } }));
+// Z-44a (IMP-357): an internal note, for the help desk only.
+export const addTicketNote = (api: ApiClient, ticketId: string, body: string) =>
+  call<TicketDetail>(() => api.POST("/tickets/{ticketId}/notes", { params: { path: { ticketId } }, body: { body } }));
 export const resolveTicket = (api: ApiClient, ticketId: string, note: string) =>
   call<TicketDetail>(() => api.POST("/tickets/{ticketId}/resolve", { params: { path: { ticketId } }, body: note ? { note } : {} }));
 

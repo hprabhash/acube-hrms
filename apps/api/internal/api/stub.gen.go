@@ -2412,6 +2412,14 @@ func (Unserved) AddTicketMessage(context.Context, AddTicketMessageRequestObject)
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) AddTicketNote(context.Context, AddTicketNoteRequestObject) (AddTicketNoteResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RateTicket(context.Context, RateTicketRequestObject) (RateTicketResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ReopenTicket(context.Context, ReopenTicketRequestObject) (ReopenTicketResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -2489,5 +2497,9 @@ func (Unserved) ListUserStatusChanges(context.Context, ListUserStatusChangesRequ
 }
 
 func (Unserved) RevokeUserDevices(context.Context, RevokeUserDevicesRequestObject) (RevokeUserDevicesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ImportYearToDate(context.Context, ImportYearToDateRequestObject) (ImportYearToDateResponseObject, error) {
 	return nil, ErrNotImplemented
 }

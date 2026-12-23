@@ -17,6 +17,7 @@ import { PayrollRuns } from "./runs";
 import { PayrollSettlements, SettlementPage } from "./settlements";
 import { SalaryStructures } from "./salary";
 import { SalaryImport } from "./salary-import";
+import { YearToDateImport } from "./ytd-import";
 import { PayrollSettings } from "./settings";
 
 function useApi(csrfToken?: string) {
@@ -103,6 +104,10 @@ export function MyPayslipScreen({ csrfToken, lineId, organization }: { csrfToken
 }
 export function PayrollSettingsScreen({ csrfToken, canManage }: { csrfToken: string; canManage: boolean }) {
   return <PayrollSettings api={useApi(csrfToken)} canManage={canManage} />;
+}
+
+export function YearToDateImportScreen({ csrfToken }: { csrfToken: string }) {
+  return <YearToDateImport api={useApi(csrfToken)} />;
 }
 
 export function SalaryImportScreen({ csrfToken }: { csrfToken: string }) {

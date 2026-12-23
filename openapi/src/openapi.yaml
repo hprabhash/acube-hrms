@@ -535,6 +535,8 @@ paths:
     $ref: paths/payroll.yaml#/preview
   /salary-imports:
     $ref: paths/payroll.yaml#/salary-imports
+  /ytd-imports:
+    $ref: paths/payroll.yaml#/ytd-imports
   /payroll/ctc-review:
     $ref: paths/payroll.yaml#/ctc-review
   /me/payslips:
@@ -787,6 +789,10 @@ paths:
     $ref: paths/helpdesk.yaml#/ticket-close
   /tickets/{ticketId}/reopen:
     $ref: paths/helpdesk.yaml#/ticket-reopen
+  /tickets/{ticketId}/notes:
+    $ref: paths/helpdesk.yaml#/ticket-notes
+  /tickets/{ticketId}/rating:
+    $ref: paths/helpdesk.yaml#/ticket-rating
   /helpdesk/queue:
     $ref: paths/helpdesk.yaml#/queue
   /helpdesk/settings:

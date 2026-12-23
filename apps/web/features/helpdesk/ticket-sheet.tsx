@@ -10,7 +10,7 @@
 // The confirmations say who gets a notification (IMP-135: a handler's reply or question goes to the
 // requester; the requester's reply to the assignee, else the team).
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronUp, LifeBuoy, Mail, MessageSquare, Pause, RotateCcw, User, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, LifeBuoy, Mail, MessageSquare, Pause, RotateCcw, Star, StickyNote, User, X } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFirstErrorFocus } from "@/components/app/first-error-focus";
 import { useFocusAfter } from "@/components/app/focus-after";
@@ -21,7 +21,20 @@ import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { FlashMessage, Problem, type Flash } from "@/features/announcements/announcement-parts";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
-import { askRequester, assignTicket, closeTicket, getTicket, reopenTicket, replyToTicket, resolveTicket, type TicketAction, type TicketDetail, type TicketMessage } from "./helpdesk-client";
+import {
+  addTicketNote,
+  askRequester,
+  assignTicket,
+  closeTicket,
+  getTicket,
+  rateTicket,
+  reopenTicket,
+  replyToTicket,
+  resolveTicket,
+  type TicketAction,
+  type TicketDetail,
+  type TicketMessage,
+} from "./helpdesk-client";
 import {
   activityWords,
   CATEGORY_WORDS,
@@ -83,7 +96,13 @@ function Kv({ k, v }: { k: string; v: ReactNode }) {
   );
 }
 
-const KIND_WORD: Record<TicketMessage["kind"], string> = { reply: "Reply", question: "Question", resolution: "Resolution note" };
+// Z-44a (IMP-357): an internal note shows to handlers only; the API never sends it to the requester.
+const KIND_WORD: Record<TicketMessage["kind"], string> = { reply: "Reply", question: "Question", resolution: "Resolution note", note: "Internal note" };
+const KIND_TONE: Record<Exclude<TicketMessage["kind"], "reply">, string> = {
+  question: "bg-ac-warning-soft text-ac-warning",
+  resolution: "bg-ac-success-soft text-ac-success",
+  note: "bg-ac-primary-soft text-ac-primary-soft-fg",
+};
 
 function Thread({ messages, timeZone }: { messages: readonly TicketMessage[]; timeZone: string }) {
   if (!messages.length) return <p className="text-[13px] text-ac-muted">No messages yet. Replies, questions and resolution notes show here.</p>;
@@ -95,7 +114,7 @@ function Thread({ messages, timeZone }: { messages: readonly TicketMessage[]; ti
             <header className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
               <b className="text-[13px] font-semibold text-ac-fg">{m.author.name}</b>
               {m.kind !== "reply" && (
-                <span className={cn("inline-flex h-5 items-center rounded px-1.5 text-[11px] font-semibold", m.kind === "question" ? "bg-ac-warning-soft text-ac-warning" : "bg-ac-success-soft text-ac-success")}>{KIND_WORD[m.kind]}</span>
+                <span className={cn("inline-flex h-5 items-center rounded px-1.5 text-[11px] font-semibold", KIND_TONE[m.kind])}>{KIND_WORD[m.kind]}</span>
               )}
               <span className="ml-auto text-ac-muted tabular-nums">{whenWords(m.createdAt, timeZone)}</span>
             </header>
@@ -110,10 +129,11 @@ function Thread({ messages, timeZone }: { messages: readonly TicketMessage[]; ti
 // ---- The sheet ----
 
 type Tab = "details" | "conversation" | "activity";
-type Modal = MessageKind | null;
+type Modal = MessageKind | "rate" | null;
 
 /** The buttons in the design's order for each side (L2324-2327). */
-const ORDER: Record<Viewer, TicketAction[]> = { requester: ["reply", "close", "reopen"], handler: ["assign", "ask", "reply", "resolve", "reopen"] };
+// Z-44a (IMP-357): "note" for handlers and "rate" for the requester, when the API offers them.
+const ORDER: Record<Viewer, TicketAction[]> = { requester: ["reply", "rate", "close", "reopen"], handler: ["assign", "ask", "reply", "note", "resolve", "reopen"] };
 
 export function TicketSheet({
   api,
@@ -217,6 +237,20 @@ export function TicketSheet({
             Add a reply
           </button>
         );
+      case "note":
+        return (
+          <button {...common} key={a} className={cn(buttonClass, "h-8")} onClick={() => setModal("note")}>
+            <StickyNote aria-hidden="true" className="size-4" />
+            Add internal note
+          </button>
+        );
+      case "rate":
+        return (
+          <button {...common} key={a} className={cn(buttonClass, "h-8")} onClick={() => setModal("rate")}>
+            <Star aria-hidden="true" className="size-4" />
+            Rate the help
+          </button>
+        );
       case "resolve":
         return (
           <button {...common} key={a} className={cn(primaryClass, "h-8")} onClick={() => setModal("resolve")}>
@@ -269,6 +303,7 @@ export function TicketSheet({
             <Kv k="Raised" v={whenWords(t.createdAt, timeZone)} />
             {isActive(t.status) && <Kv k="Due" v={whenWords(t.sla.dueAt, timeZone)} />}
             {t.reopenUntil && <Kv k="Reopen until" v={whenWords(t.reopenUntil, timeZone)} />}
+            {t.rating && <Kv k={viewer === "requester" ? "Your rating" : "Rating"} v={`${t.rating.score} of 5${t.rating.comment ? ` · ${t.rating.comment}` : ""}`} />}
           </dl>
         </section>
       </>
@@ -392,11 +427,29 @@ export function TicketSheet({
           </div>
         </DialogContent>
       </Dialog>
-      {d && t && modal && (
+      {d && t && modal === "rate" && (
+        <RateDialog
+          send={(score, comment) => rateTicket(api, t.id, score, comment)}
+          onClose={() => setModal(null)}
+          onDone={(next) => {
+            setModal(null);
+            done("rate", next, { title: "Thanks for rating", detail: "The help desk sees your rating on the ticket." });
+          }}
+        />
+      )}
+      {d && t && modal && modal !== "rate" && (
         <MessageDialog
           kind={modal}
           detail={d}
-          send={(text) => (modal === "reply" ? replyToTicket(api, t.id, text) : modal === "ask" ? askRequester(api, t.id, text) : resolveTicket(api, t.id, text))}
+          send={(text) =>
+            modal === "reply"
+              ? replyToTicket(api, t.id, text)
+              : modal === "ask"
+                ? askRequester(api, t.id, text)
+                : modal === "note"
+                  ? addTicketNote(api, t.id, text)
+                  : resolveTicket(api, t.id, text)
+          }
           onClose={() => setModal(null)}
           onDone={(next) => {
             const kind = modal;
@@ -404,7 +457,9 @@ export function TicketSheet({
             done(
               kind,
               next,
-              kind === "reply"
+              kind === "note"
+                ? { title: "Note added", detail: "Only the help desk sees it. The requester doesn't see it." }
+                : kind === "reply"
                 ? { title: "Reply sent", detail: toldOf(viewer, t.requester.name) }
                 : kind === "ask"
                   ? { title: `Asked ${firstName(t.requester.name)} for details`, detail: toldOf("handler", t.requester.name) }
@@ -431,6 +486,12 @@ const WORDS: Record<MessageKind, { title: (d: TicketDetail) => string; descripti
     description: () => "Your question is added to the conversation, and the ticket waits on them until they reply.",
     label: "Question",
     submit: "Ask",
+  },
+  note: {
+    title: () => "Add an internal note",
+    description: (d) => `Only the help desk sees it; ${d.ticket.requester.name} doesn't, and nobody is notified.`,
+    label: "Note",
+    submit: "Add note",
   },
   resolve: {
     title: (d) => `Resolve ${d.ticket.number}`,
@@ -495,6 +556,97 @@ function MessageDialog({ kind, detail, send, onClose, onDone }: { kind: MessageK
             {error}
           </p>
         )}
+      </div>
+    </FormDialog>
+  );
+}
+
+// ---- The requester's rating (Z-44a; IMP-357) ----
+
+const SCORES: [number, string][] = [
+  [1, "very poor"],
+  [2, "poor"],
+  [3, "fair"],
+  [4, "good"],
+  [5, "very good"],
+];
+
+function RateDialog({ send, onClose, onDone }: { send: (score: number, comment: string) => Promise<Result<TicketDetail>>; onClose: () => void; onDone: (d: TicketDetail) => void }) {
+  const [score, setScore] = useState<number | null>(null);
+  const [comment, setComment] = useState("");
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const focusFirstError = useFirstErrorFocus(wrap);
+  const id = useId();
+  const error = tried && score === null ? "Choose a rating from 1 to 5." : undefined;
+
+  async function submit() {
+    setTried(true);
+    setProblem(null);
+    if (score === null) return focusFirstError();
+    setBusy(true);
+    const r = await send(score, comment.trim());
+    setBusy(false);
+    if (r.kind === "ok") return onDone(r.data);
+    if (r.kind === "signed_out") return goToSignIn();
+    setProblem(r.kind === "invalid" ? "Keep the comment to 1000 characters." : ticketRefusal(r));
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title="How was the help?"
+      description="Rate how the ticket was handled. You can rate it once, and the help desk sees your rating."
+      submitLabel="Send rating"
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      <div ref={wrap} className="grid gap-4">
+        <fieldset aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-e` : undefined} className="grid gap-2">
+          <legend className="mb-1 text-[13px] font-semibold text-ac-fg">
+            Rating
+            <span aria-hidden="true" className="text-ac-error">
+              {" *"}
+            </span>
+          </legend>
+          <div className="flex flex-wrap gap-2">
+            {SCORES.map(([n, word]) => (
+              <label
+                key={n}
+                className={cn(
+                  "flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[13px] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ac-ring/50",
+                  score === n ? "border-ac-primary bg-ac-primary-soft text-ac-primary-soft-fg" : "border-ac-border text-ac-fg-2",
+                )}
+              >
+                <input type="radio" name={`${id}-score`} value={n} checked={score === n} onChange={() => setScore(n)} aria-label={`${n} of 5, ${word}`} className="sr-only" />
+                <Star aria-hidden="true" className={cn("size-4", score !== null && n <= score && "fill-current")} />
+                <span aria-hidden="true">{n}</span>
+              </label>
+            ))}
+          </div>
+          {error && (
+            <p id={`${id}-e`} role="alert" className="text-[12px] text-ac-error">
+              {error}
+            </p>
+          )}
+        </fieldset>
+        <div className="grid gap-1.5">
+          <label htmlFor={`${id}-c`} className="text-[13px] font-semibold text-ac-fg">
+            Comment (optional)
+          </label>
+          <textarea
+            id={`${id}-c`}
+            rows={3}
+            maxLength={1000}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            className={cn(inputClass, "h-auto min-h-[72px] resize-y bg-ac-surface-2 py-2 leading-normal")}
+          />
+        </div>
       </div>
     </FormDialog>
   );

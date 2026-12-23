@@ -96,6 +96,10 @@ func computeOffCycle(ctx context.Context, tx db.Tx, b db.Binding, run openapi_ty
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	// Z-43e (IMP-356): and what the earlier system paid this tax year, before ACUBE.
+	if err := addOpeningYTD(ctx, tx, period, people, order); err != nil {
+		return err
+	}
 	var monthPaid bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payroll_runs WHERE period = $1 AND kind = 'regular'
 		AND status IN ('approved', 'disbursed'))`, period).Scan(&monthPaid); err != nil {

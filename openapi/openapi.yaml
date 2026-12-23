@@ -19577,6 +19577,62 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /ytd-imports:
+    post:
+      operationId: importYearToDate
+      tags:
+        - Payroll
+      summary: Import year-to-date pay and tax figures from a CSV file
+      description: "Z-43e (D-37): pay and tax of the tax year paid outside ACUBE, from April through a month, for a company starting mid-year. Checks every row: the employee by code, in the company and not the caller, joined by the month; the month within the tax year; the regular months paid within the months covered; amounts in rupees, the HRA and basic and the half-year's gross within the gross; one row per person and tax year, in the file and on record; and no approved ACUBE run for the person in a month the figures cover. With save false nothing is written. With save true every row is recorded in one step when no row has a problem, and none otherwise, audited once as payroll.ytd_imported. Runs of later months add the figures to what approved runs paid (TDS at the margin, the HRA exemption's months, PF for 80C, professional tax), and the tax certificate draft counts them as the month's pay. Provisional; no compliance is claimed."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.runs.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll runs", payroll C E a). Never the caller's own inputs.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: payroll.ytd_imported
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/YearToDateImport"
+            example:
+              csv: |
+                employee_code,tax_year,paid_through,months_paid,gross,taxable,tds
+                ATS-000001,2026,2026-08,5,500000.00,450000.00,20000.00
+              save: false
+      responses:
+        "200":
+          description: Checked, and saved when asked and no row has a problem.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeImportResult"
+              example:
+                rows: 2
+                problems:
+                  - line: 3
+                    column: paid_through
+                    message: The month is within the tax year, April to March.
+                created: 0
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /payroll/ctc-review:
     get:
       operationId: getCtcReview
@@ -32629,6 +32685,285 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /tickets/{ticketId}/notes:
+    parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: addTicketNote
+      tags:
+        - Help desk
+      summary: Add an internal note
+      description: "Z-44a (KL-109; IMP-357): a note of 1 to 5000 characters (422 /body) for the ticket's handlers only; the requester never sees it and nobody is notified. On an active ticket (409 not_active), like every message; the status, assignee and first response stay as they are."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: helpdesk.it.handle
+        scopes:
+          - branch
+          - all
+        resourceCheck: Any of helpdesk.it.handle, helpdesk.hr.handle, helpdesk.payroll.handle or helpdesk.facilities.handle, for that queue's tickets from the branches the grant covers; never the caller's own ticket (404 when not visible, 403 for the requester).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: helpdesk.note_added
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketMessageInput"
+            example:
+              body: Replacement laptop ordered; arrives Friday.
+      responses:
+        "200":
+          description: The ticket after the note.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+              example:
+                ticket:
+                  id: 00000000-0000-7000-8000-00000000c101
+                  number: HD-2026-0001
+                  category: it
+                  priority: high
+                  subject: VPN disconnects every 20 minutes
+                  details: Since Monday the VPN drops every 20 minutes when I work from home.
+                  status: in_progress
+                  requester:
+                    userId: 00000000-0000-7000-8000-0000000000a1
+                    name: Asha A
+                    employeeCode: ATS-000001
+                  branch:
+                    id: 00000000-0000-7000-8000-0000000000a2
+                    name: Head office
+                  assignee:
+                    userId: 00000000-0000-7000-8000-00000000c301
+                    name: Suresh Babu
+                    employeeCode: null
+                  createdAt: "2026-12-15T04:00:00Z"
+                  updatedAt: "2026-12-15T05:00:00Z"
+                  firstResponseAt: null
+                  resolvedAt: null
+                  closedAt: null
+                  reopenUntil: null
+                  reopenedCount: 0
+                  sla:
+                    targetHours: 8
+                    dueAt: "2026-12-15T12:00:00Z"
+                    percent: 25
+                    state: on_track
+                  version: '"2"'
+                messages:
+                  - id: 00000000-0000-7000-8000-00000000c201
+                    kind: question
+                    body: Which VPN client version do you have?
+                    author:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromRequester: false
+                    createdAt: "2026-12-15T05:00:00Z"
+                activity:
+                  - kind: raised
+                    actor:
+                      userId: 00000000-0000-7000-8000-0000000000a1
+                      name: Asha A
+                      employeeCode: ATS-000001
+                    fromStatus: null
+                    toStatus: open
+                    assignee: null
+                    at: "2026-12-15T04:00:00Z"
+                  - kind: assigned
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: null
+                    toStatus: null
+                    assignee:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    at: "2026-12-15T04:30:00Z"
+                  - kind: status
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: open
+                    toStatus: in_progress
+                    assignee: null
+                    at: "2026-12-15T04:30:00Z"
+                actions:
+                  - ask
+                  - reply
+                  - note
+                  - resolve
+                viewerRole: handler
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /tickets/{ticketId}/rating:
+    parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: rateTicket
+      tags:
+        - Help desk
+      summary: Rate the help
+      description: "Z-44a (KL-109; IMP-357): the requester rates a resolved or closed ticket once, from 1 to 5 with an optional comment of up to 1000 characters (422). An active ticket is 409 not_rateable, a second rating 409 already_rated. The handlers see the rating on the ticket."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: The caller's own tickets only (they raised them).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: helpdesk.ticket_rated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketRatingInput"
+            example:
+              score: 4
+              comment: Quick, thank you.
+      responses:
+        "200":
+          description: Rated.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+              example:
+                ticket:
+                  id: 00000000-0000-7000-8000-00000000c101
+                  number: HD-2026-0001
+                  category: it
+                  priority: high
+                  subject: VPN disconnects every 20 minutes
+                  details: Since Monday the VPN drops every 20 minutes when I work from home.
+                  status: resolved
+                  requester:
+                    userId: 00000000-0000-7000-8000-0000000000a1
+                    name: Asha A
+                    employeeCode: ATS-000001
+                  branch:
+                    id: 00000000-0000-7000-8000-0000000000a2
+                    name: Head office
+                  assignee:
+                    userId: 00000000-0000-7000-8000-00000000c301
+                    name: Suresh Babu
+                    employeeCode: null
+                  createdAt: "2026-12-15T04:00:00Z"
+                  updatedAt: "2026-12-15T05:00:00Z"
+                  firstResponseAt: null
+                  resolvedAt: null
+                  closedAt: null
+                  reopenUntil: null
+                  reopenedCount: 0
+                  sla:
+                    targetHours: 8
+                    dueAt: "2026-12-15T12:00:00Z"
+                    percent: 25
+                    state: on_track
+                  version: '"2"'
+                  rating:
+                    score: 4
+                    comment: Quick, thank you.
+                    ratedAt: "2026-12-16T04:00:00Z"
+                messages:
+                  - id: 00000000-0000-7000-8000-00000000c201
+                    kind: question
+                    body: Which VPN client version do you have?
+                    author:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromRequester: false
+                    createdAt: "2026-12-15T05:00:00Z"
+                activity:
+                  - kind: raised
+                    actor:
+                      userId: 00000000-0000-7000-8000-0000000000a1
+                      name: Asha A
+                      employeeCode: ATS-000001
+                    fromStatus: null
+                    toStatus: open
+                    assignee: null
+                    at: "2026-12-15T04:00:00Z"
+                  - kind: assigned
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: null
+                    toStatus: null
+                    assignee:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    at: "2026-12-15T04:30:00Z"
+                  - kind: status
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: open
+                    toStatus: in_progress
+                    assignee: null
+                    at: "2026-12-15T04:30:00Z"
+                actions:
+                  - reopen
+                viewerRole: requester
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -55930,6 +56265,21 @@ components:
         save:
           type: boolean
           description: False checks only (the dry run); true records every revision, but only when no row has a problem.
+    YearToDateImport:
+      type: object
+      additionalProperties: false
+      required:
+        - csv
+        - save
+      properties:
+        csv:
+          type: string
+          minLength: 1
+          maxLength: 900000
+          description: "UTF-8 CSV (Z-43e; D-37) with a header row naming the columns employee_code, tax_year (the year it starts in: 2026 is 2026-27), paid_through (YYYY-MM, the last month paid outside ACUBE), months_paid (months with a regular salary), gross, taxable, tds, and optionally employee_pf, professional_tax, hra, basic and half_year_gross (the gross in the professional-tax half-year holding paid_through), in any order. Amounts in rupees, up to two decimal places. Up to 1,000 rows."
+        save:
+          type: boolean
+          description: False checks only (the dry run); true records every row, but only when no row has a problem.
     CtcReviewRow:
       type: object
       additionalProperties: false
@@ -62752,6 +63102,24 @@ components:
           description: Time used as a percentage of the target, rounded.
         state:
           $ref: "#/components/schemas/TicketSlaState"
+    TicketRating:
+      type: object
+      required:
+        - score
+        - comment
+        - ratedAt
+      properties:
+        score:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type:
+            - string
+            - "null"
+        ratedAt:
+          type: string
+          format: date-time
     Ticket:
       type: object
       required:
@@ -62837,6 +63205,11 @@ components:
           $ref: "#/components/schemas/TicketSla"
         version:
           $ref: "#/components/schemas/Version"
+        rating:
+          oneOf:
+            - $ref: "#/components/schemas/TicketRating"
+            - type: "null"
+          description: Z-44a (IMP-357) the requester's rating, shown to the requester and the handlers; absent or null when not rated.
     MyTickets:
       type: object
       required:
@@ -62911,11 +63284,13 @@ components:
             - reply
             - question
             - resolution
+            - note
           x-enum-varnames:
             - TicketMessageReply
             - TicketMessageQuestion
             - TicketMessageResolution
-          description: A reply, a handler's question to the requester, or a handler's resolution note.
+            - TicketMessageNote
+          description: A reply, a handler's question to the requester, a handler's resolution note, or (Z-44a) a handler's internal note, never shown to the requester.
         body:
           type: string
         author:
@@ -62978,6 +63353,8 @@ components:
         - resolve
         - close
         - reopen
+        - note
+        - rate
       x-enum-varnames:
         - TicketActionAssign
         - TicketActionAsk
@@ -62985,7 +63362,9 @@ components:
         - TicketActionResolve
         - TicketActionClose
         - TicketActionReopen
-      description: What the caller may do now.
+        - TicketActionNote
+        - TicketActionRate
+      description: What the caller may do now. Z-44a (IMP-357) adds note (a handler's internal note) and rate (the requester's rating, once resolved or closed and not yet rated).
     TicketDetail:
       type: object
       required:
@@ -63047,6 +63426,20 @@ components:
           type: string
           maxLength: 5000
           description: An optional resolution note the requester reads.
+    TicketRatingInput:
+      type: object
+      additionalProperties: false
+      required:
+        - score
+      properties:
+        score:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          maxLength: 1000
+          description: Optional; plain text.
     TicketQueue:
       type: object
       required:

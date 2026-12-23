@@ -10583,6 +10583,50 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/tickets/{ticketId}/notes": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add an internal note
+         * @description Z-44a (KL-109; IMP-357): a note of 1 to 5000 characters (422 /body) for the ticket's handlers only; the requester never sees it and nobody is notified. On an active ticket (409 not_active), like every message; the status, assignee and first response stay as they are.
+         */
+        readonly post: operations["addTicketNote"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/tickets/{ticketId}/rating": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Rate the help
+         * @description Z-44a (KL-109; IMP-357): the requester rates a resolved or closed ticket once, from 1 to 5 with an optional comment of up to 1000 characters (422). An active ticket is 409 not_rateable, a second rating 409 already_rated. The handlers see the rating on the ticket.
+         */
+        readonly post: operations["rateTicket"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/tickets/{ticketId}/reopen": {
         readonly parameters: {
             readonly query?: never;
@@ -10975,6 +11019,26 @@ export type paths = {
          * @description Ends every trusted browser of the user at once, so their next sign-in asks for two-step verification again (KL-19). Refusals are `403` with `delegation_self`, `not_dominant` or `restricted_actor` (an administrator whose recovery of this account is still open, v16 11.17), recorded in the audit log.
          */
         readonly delete: operations["revokeUserDevices"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/ytd-imports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Import year-to-date pay and tax figures from a CSV file
+         * @description Z-43e (D-37): pay and tax of the tax year paid outside ACUBE, from April through a month, for a company starting mid-year. Checks every row: the employee by code, in the company and not the caller, joined by the month; the month within the tax year; the regular months paid within the months covered; amounts in rupees, the HRA and basic and the half-year's gross within the gross; one row per person and tax year, in the file and on record; and no approved ACUBE run for the person in a month the figures cover. With save false nothing is written. With save true every row is recorded in one step when no row has a problem, and none otherwise, audited once as payroll.ytd_imported. Runs of later months add the figures to what approved runs paid (TDS at the margin, the HRA exemption's months, PF for 80C, professional tax), and the tax certificate draft counts them as the month's pay. Provisional; no compliance is claimed.
+         */
+        readonly post: operations["importYearToDate"];
+        readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -19916,6 +19980,8 @@ export type components = {
             /** @description HD-{year}-{nnnn}, numbered per company and year. */
             readonly number: string;
             readonly priority: components["schemas"]["TicketPriority"];
+            /** @description Z-44a (IMP-357) the requester's rating, shown to the requester and the handlers; absent or null when not rated. */
+            readonly rating?: components["schemas"]["TicketRating"] | null;
             readonly reopenedCount: number;
             /**
              * Format: date-time
@@ -19933,10 +19999,10 @@ export type components = {
             readonly version: components["schemas"]["Version"];
         };
         /**
-         * @description What the caller may do now.
+         * @description What the caller may do now. Z-44a (IMP-357) adds note (a handler's internal note) and rate (the requester's rating, once resolved or closed and not yet rated).
          * @enum {string}
          */
-        readonly TicketAction: "assign" | "ask" | "reply" | "resolve" | "close" | "reopen";
+        readonly TicketAction: "assign" | "ask" | "reply" | "resolve" | "close" | "reopen" | "note" | "rate";
         readonly TicketActivity: {
             readonly actor: components["schemas"]["TicketPerson"] | null;
             readonly assignee: components["schemas"]["TicketPerson"] | null;
@@ -19979,10 +20045,10 @@ export type components = {
             /** Format: uuid */
             readonly id: string;
             /**
-             * @description A reply, a handler's question to the requester, or a handler's resolution note.
+             * @description A reply, a handler's question to the requester, a handler's resolution note, or (Z-44a) a handler's internal note, never shown to the requester.
              * @enum {string}
              */
-            readonly kind: "reply" | "question" | "resolution";
+            readonly kind: "reply" | "question" | "resolution" | "note";
         };
         readonly TicketMessageInput: {
             /** @description Plain text. */
@@ -20020,6 +20086,17 @@ export type components = {
             };
             /** @description The queues the caller handles. */
             readonly queues: readonly components["schemas"]["TicketCategory"][];
+        };
+        readonly TicketRating: {
+            readonly comment: string | null;
+            /** Format: date-time */
+            readonly ratedAt: string;
+            readonly score: number;
+        };
+        readonly TicketRatingInput: {
+            /** @description Optional; plain text. */
+            readonly comment?: string;
+            readonly score: number;
         };
         readonly TicketResolveInput: {
             /** @description An optional resolution note the requester reads. */
@@ -20604,6 +20681,12 @@ export type components = {
             /** Format: date */
             readonly startDate: string;
             readonly status: components["schemas"]["LeaveRequestStatus"];
+        };
+        readonly YearToDateImport: {
+            /** @description UTF-8 CSV (Z-43e; D-37) with a header row naming the columns employee_code, tax_year (the year it starts in: 2026 is 2026-27), paid_through (YYYY-MM, the last month paid outside ACUBE), months_paid (months with a regular salary), gross, taxable, tds, and optionally employee_pf, professional_tax, hra, basic and half_year_gross (the gross in the professional-tax half-year holding paid_through), in any order. Amounts in rupees, up to two decimal places. Up to 1,000 rows. */
+            readonly csv: string;
+            /** @description False checks only (the dry run); true records every row, but only when no row has a problem. */
+            readonly save: boolean;
         };
         readonly YearToDateMonth: {
             readonly deductions: components["schemas"]["Rupees"];
@@ -60772,6 +60855,296 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly addTicketNote: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "body": "Replacement laptop ordered; arrives Friday."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TicketMessageInput"];
+            };
+        };
+        readonly responses: {
+            /** @description The ticket after the note. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ticket": {
+                     *         "id": "00000000-0000-7000-8000-00000000c101",
+                     *         "number": "HD-2026-0001",
+                     *         "category": "it",
+                     *         "priority": "high",
+                     *         "subject": "VPN disconnects every 20 minutes",
+                     *         "details": "Since Monday the VPN drops every 20 minutes when I work from home.",
+                     *         "status": "in_progress",
+                     *         "requester": {
+                     *           "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *           "name": "Asha A",
+                     *           "employeeCode": "ATS-000001"
+                     *         },
+                     *         "branch": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a2",
+                     *           "name": "Head office"
+                     *         },
+                     *         "assignee": {
+                     *           "userId": "00000000-0000-7000-8000-00000000c301",
+                     *           "name": "Suresh Babu",
+                     *           "employeeCode": null
+                     *         },
+                     *         "createdAt": "2026-12-15T04:00:00Z",
+                     *         "updatedAt": "2026-12-15T05:00:00Z",
+                     *         "firstResponseAt": null,
+                     *         "resolvedAt": null,
+                     *         "closedAt": null,
+                     *         "reopenUntil": null,
+                     *         "reopenedCount": 0,
+                     *         "sla": {
+                     *           "targetHours": 8,
+                     *           "dueAt": "2026-12-15T12:00:00Z",
+                     *           "percent": 25,
+                     *           "state": "on_track"
+                     *         },
+                     *         "version": "\"2\""
+                     *       },
+                     *       "messages": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000c201",
+                     *           "kind": "question",
+                     *           "body": "Which VPN client version do you have?",
+                     *           "author": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromRequester": false,
+                     *           "createdAt": "2026-12-15T05:00:00Z"
+                     *         }
+                     *       ],
+                     *       "activity": [
+                     *         {
+                     *           "kind": "raised",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "name": "Asha A",
+                     *             "employeeCode": "ATS-000001"
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": "open",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:00:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "assigned",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": null,
+                     *           "assignee": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "status",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": "open",
+                     *           "toStatus": "in_progress",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         }
+                     *       ],
+                     *       "actions": [
+                     *         "ask",
+                     *         "reply",
+                     *         "note",
+                     *         "resolve"
+                     *       ],
+                     *       "viewerRole": "handler"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TicketDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly rateTicket: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "score": 4,
+                 *       "comment": "Quick, thank you."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TicketRatingInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Rated. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ticket": {
+                     *         "id": "00000000-0000-7000-8000-00000000c101",
+                     *         "number": "HD-2026-0001",
+                     *         "category": "it",
+                     *         "priority": "high",
+                     *         "subject": "VPN disconnects every 20 minutes",
+                     *         "details": "Since Monday the VPN drops every 20 minutes when I work from home.",
+                     *         "status": "resolved",
+                     *         "requester": {
+                     *           "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *           "name": "Asha A",
+                     *           "employeeCode": "ATS-000001"
+                     *         },
+                     *         "branch": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a2",
+                     *           "name": "Head office"
+                     *         },
+                     *         "assignee": {
+                     *           "userId": "00000000-0000-7000-8000-00000000c301",
+                     *           "name": "Suresh Babu",
+                     *           "employeeCode": null
+                     *         },
+                     *         "createdAt": "2026-12-15T04:00:00Z",
+                     *         "updatedAt": "2026-12-15T05:00:00Z",
+                     *         "firstResponseAt": null,
+                     *         "resolvedAt": null,
+                     *         "closedAt": null,
+                     *         "reopenUntil": null,
+                     *         "reopenedCount": 0,
+                     *         "sla": {
+                     *           "targetHours": 8,
+                     *           "dueAt": "2026-12-15T12:00:00Z",
+                     *           "percent": 25,
+                     *           "state": "on_track"
+                     *         },
+                     *         "version": "\"2\"",
+                     *         "rating": {
+                     *           "score": 4,
+                     *           "comment": "Quick, thank you.",
+                     *           "ratedAt": "2026-12-16T04:00:00Z"
+                     *         }
+                     *       },
+                     *       "messages": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000c201",
+                     *           "kind": "question",
+                     *           "body": "Which VPN client version do you have?",
+                     *           "author": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromRequester": false,
+                     *           "createdAt": "2026-12-15T05:00:00Z"
+                     *         }
+                     *       ],
+                     *       "activity": [
+                     *         {
+                     *           "kind": "raised",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "name": "Asha A",
+                     *             "employeeCode": "ATS-000001"
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": "open",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:00:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "assigned",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": null,
+                     *           "assignee": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "status",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": "open",
+                     *           "toStatus": "in_progress",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         }
+                     *       ],
+                     *       "actions": [
+                     *         "reopen"
+                     *       ],
+                     *       "viewerRole": "requester"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TicketDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly reopenTicket: {
         readonly parameters: {
             readonly query?: never;
@@ -62008,6 +62381,55 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly importYearToDate: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "csv": "employee_code,tax_year,paid_through,months_paid,gross,taxable,tds\nATS-000001,2026,2026-08,5,500000.00,450000.00,20000.00\n",
+                 *       "save": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["YearToDateImport"];
+            };
+        };
+        readonly responses: {
+            /** @description Checked, and saved when asked and no row has a problem. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "rows": 2,
+                     *       "problems": [
+                     *         {
+                     *           "line": 3,
+                     *           "column": "paid_through",
+                     *           "message": "The month is within the tax year, April to March."
+                     *         }
+                     *       ],
+                     *       "created": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeImportResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

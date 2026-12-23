@@ -2048,3 +2048,28 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
   - the contract and static checks, and sqlc;
   - vitest (the new tests), tsc and lint;
   - the payroll-setup and leave specs on desktop-light and mobile-light (6 and 14).
+
+## Z-43e and Z-44a: year-to-date import, help desk notes and rating (self-review; Codex unavailable until 11 Jan 2027)
+
+- **Year-to-date import (Z-43e).** Each run kind adds the opening at the point where it already reads its YTD from approved runs: monthly runs after the KL-104 HRA/basic query, off-cycle runs before `monthPaid`, and settlements after `settlementYTD`. The Form 130 draft prepends the opening as a pay line.
+  - The first test data stayed under the rebate, so TDS could not move. The projected taxable pay still rose by exactly the imported amount, so the YTD was flowing through. I raised the figures above the rebate before the first green; no assertion was relaxed.
+  - Self-review found that the Form 130 draft path had no test. One was added: the year's total paid and the TDS include the opening, and do not once it is removed.
+  - Mutations, all caught: allowing one's own row; ignoring an approved run in a covered month; saving despite problems; dropping the opening from the draft.
+  - Handover: a run is not refused for a month an opening covers.
+- **Notes and rating (Z-44a).** Ratings live in their own table, written only by a definer. This keeps 00053's ticket status trigger, which refuses changes to a closed ticket, untouched. Notes are hidden from the requester by row security, not by the API, and db test 237 proves it as the requester.
+  - Mutations, all caught: offering `rate` on an active ticket; dropping the `note` action.
+  - Existing tests were updated, each with a comment: the handler's actions now include `note`, and a closed ticket's requester now has `rate`.
+  - One defect was in my own test: 237 quoted its dollar-quoted `\set` values twice. Its first red run was a syntax error, so I fixed the test and ran red again; the red came from the kind check.
+- **Defect found in review: retention.** `app.delete_helpdesk_tickets` (00089) purges tickets with their messages and events. The ratings table's foreign key had no cascade, so a rated ticket would have stopped the purge. I fixed 00222 while it was still uncommitted (down, edit, up):
+  - the foreign key now cascades;
+  - ratings refuse updates, and refuse deletes outside the purge.
+  - Test 237 now purges a rated, noted ticket. It ran red against the old migration and green against the new one, and db test 113 passes.
+- **Contract.** The rating example's comment contains a comma and had to be quoted in YAML flow style.
+- **Checks run.** All pass:
+  - Go helpdesk (both tests) and payroll z43e;
+  - db tests 10, 16, 78, 236 and 237 (236 and 237 red before their migrations);
+  - the data dictionary regenerated, with both tables grouped and classified;
+  - the contract (one intended warning, from the bank number pattern) and the static checks, and sqlc;
+  - vitest for help desk and YTD (50), tsc and lint;
+  - the payroll-setup and help desk specs on desktop-light and mobile-light (8 and 8).
+  - The full payroll package result is recorded with the commit.

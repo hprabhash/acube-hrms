@@ -70,3 +70,16 @@ test("the salary import page", async ({ page }, info) => {
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-salary-import.png`, fullPage: true });
 });
+
+// Z-43e (IMP-356; D-37): the year-to-date import, linked from Payroll runs, fits at each size.
+test("the year-to-date import page", async ({ page }, info) => {
+  await signInAs(page, "e2e-payroll");
+  await page.goto("/payroll");
+  await page.getByRole("main").getByRole("link", { name: "Import year-to-date figures" }).click();
+  await expect(page).toHaveURL(/\/payroll\/ytd-import$/);
+  const section = page.getByRole("region", { name: "Import year-to-date figures" });
+  await expect(section.getByRole("link", { name: /Download the template/ })).toHaveAttribute("download", "year-to-date-template.csv");
+  await expect(section.getByLabel("CSV file")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-ytd-import.png`, fullPage: true });
+});
