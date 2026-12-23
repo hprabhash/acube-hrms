@@ -117,6 +117,16 @@ paths:
     $ref: paths/aadhaar.yaml#/me-aadhaar
   /me/family:
     $ref: paths/family.yaml#/me-family
+  /me/skills:
+    $ref: paths/skills.yaml#/me-skills
+  /me/skills/skills:
+    $ref: paths/skills.yaml#/me-skill-list
+  /me/skills/skills/{skillId}:
+    $ref: paths/skills.yaml#/me-skill
+  /me/skills/certifications:
+    $ref: paths/skills.yaml#/me-certification-list
+  /me/skills/certifications/{certificationId}:
+    $ref: paths/skills.yaml#/me-certification
   /me/family/members:
     $ref: paths/family.yaml#/me-family-members
   /me/family/members/{memberId}:
@@ -263,6 +273,20 @@ paths:
     $ref: paths/aadhaar.yaml#/employee-aadhaar
   /employees/{employeeId}/family:
     $ref: paths/family.yaml#/employee-family
+  /employees/{employeeId}/skills:
+    $ref: paths/skills.yaml#/employee-skills
+  /employees/{employeeId}/skills/skills:
+    $ref: paths/skills.yaml#/employee-skill-list
+  /employees/{employeeId}/skills/skills/{skillId}:
+    $ref: paths/skills.yaml#/employee-skill
+  /employees/{employeeId}/skills/skills/{skillId}/endorsement:
+    $ref: paths/skills.yaml#/employee-skill-endorsement
+  /employees/{employeeId}/skills/certifications:
+    $ref: paths/skills.yaml#/employee-certification-list
+  /employees/{employeeId}/skills/certifications/{certificationId}:
+    $ref: paths/skills.yaml#/employee-certification
+  /employees/{employeeId}/skills/certifications/{certificationId}/verify:
+    $ref: paths/skills.yaml#/employee-certification-verify
   /employees/{employeeId}/family/members:
     $ref: paths/family.yaml#/employee-family-members
   /employees/{employeeId}/family/members/{memberId}:

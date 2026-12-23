@@ -1,0 +1,142 @@
+# Skills and certifications (Z-41c1; KL-117 in part; IMP-341; Profile.dc.html "Skills &
+# certifications"). The employee and HR managing their records keep them; records viewers and the
+# reporting manager read them; the reporting manager endorses a skill; HR verifies a certification.
+# Provisional defaults. Category and status are pattern strings, not enums, so their common words
+# (data, other, expired) never rename another enum's generated names.
+SkillCategory:
+  type: string
+  pattern: "^(languages_frameworks|cloud_devops|data|spoken_languages|other)$"
+  description: Languages and frameworks, cloud and DevOps, data, spoken languages, or other. Another value is 422.
+SkillWrite:
+  type: object
+  additionalProperties: false
+  required: [name, category, proficiency]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 80
+      description: Unique among the person's skills, ignoring case (409 skill_exists).
+    category:
+      $ref: "#/SkillCategory"
+    proficiency:
+      type: integer
+      minimum: 1
+      maximum: 4
+      description: 1 beginner, 2 intermediate, 3 advanced, 4 expert.
+    years:
+      type: [integer, "null"]
+      minimum: 0
+      maximum: 60
+Skill:
+  type: object
+  required: [id, name, category, proficiency, years, endorsedBy, endorsedAt, version]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    category:
+      $ref: "#/SkillCategory"
+    proficiency:
+      type: integer
+    years:
+      type: [integer, "null"]
+    endorsedBy:
+      type: [string, "null"]
+      description: The name of the manager who endorsed it; a change of name, category or proficiency clears it.
+    endorsedAt:
+      type: [string, "null"]
+      format: date-time
+    version:
+      type: integer
+      description: For If-Match on a change or removal.
+CertificationWrite:
+  type: object
+  additionalProperties: false
+  required: [name, issuer, issuedOn]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 150
+    issuer:
+      type: string
+      minLength: 1
+      maxLength: 150
+    issuedOn:
+      type: string
+      format: date
+      description: Not after the company's today (422 /issuedOn).
+    expiresOn:
+      type: [string, "null"]
+      format: date
+      description: Not before the issue date (422 /expiresOn); none when it does not expire.
+    credentialId:
+      type: [string, "null"]
+      maxLength: 100
+    documentId:
+      type: [string, "null"]
+      format: uuid
+      description: The certificate, one of the person's own documents, not rejected (422 /documentId).
+Certification:
+  type: object
+  required: [id, name, issuer, issuedOn, expiresOn, credentialId, documentId, status, verifiedBy, verifiedAt, version]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    issuer:
+      type: string
+    issuedOn:
+      type: string
+      format: date
+    expiresOn:
+      type: [string, "null"]
+      format: date
+    credentialId:
+      type: [string, "null"]
+    documentId:
+      type: [string, "null"]
+      format: uuid
+    status:
+      type: string
+      pattern: "^(valid|expiring|expired)$"
+      description: Expired after its expiry date, expiring within 60 days of it (the design's "Renew soon"), otherwise valid.
+    verifiedBy:
+      type: [string, "null"]
+      description: The name of the HR person who verified it; any change clears it.
+    verifiedAt:
+      type: [string, "null"]
+      format: date-time
+    version:
+      type: integer
+Skills:
+  type: object
+  required: [employeeId, skills, certifications, canEdit, canEndorse, canVerify]
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+    skills:
+      type: array
+      description: By category, then name.
+      items:
+        $ref: "#/Skill"
+    certifications:
+      type: array
+      description: Latest issue date first.
+      items:
+        $ref: "#/Certification"
+    canEdit:
+      type: boolean
+      description: Whether the caller adds, changes and removes them (the person, or HR managing their records).
+    canEndorse:
+      type: boolean
+      description: Whether the caller is the person's reporting manager, who endorses skills.
+    canVerify:
+      type: boolean
+      description: Whether the caller is HR managing the person's records and not the person, who verifies certifications.

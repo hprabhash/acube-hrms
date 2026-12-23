@@ -16,6 +16,7 @@ import { BalanceCells } from "@/features/leave/my-leave";
 import { employeeBalances } from "@/features/leave/leave-client";
 import { employeeMonth } from "@/features/attendance/attendance-client";
 import { DayPanel, MonthCalendar, MonthStats } from "@/features/attendance/month-view";
+import { SkillsPanel } from "@/features/employees/skills";
 
 export type TeamMember = Schemas["TeamMember"];
 
@@ -145,6 +146,8 @@ export function TeamMemberDetail({ api, employeeId, today, timeZone }: { api: Ap
       </section>
       <TeamBalances api={api} employeeId={employeeId} year={Number(today.slice(0, 4))} />
       <TeamAttendance api={api} employeeId={employeeId} today={today} timeZone={timeZone} />
+      {/* Z-41c1: their skills and certifications; the manager endorses skills. */}
+      <SkillsPanel api={api} scope={{ kind: "employee", employeeId, name: "" }} />
     </div>
   );
 }

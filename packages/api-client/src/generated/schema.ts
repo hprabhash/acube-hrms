@@ -2404,6 +2404,176 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employees/{employeeId}/skills": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An employee's skills and certifications
+         * @description The employee's skills and certifications, with what the caller may do.
+         */
+        readonly get: operations["getEmployeeSkills"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/skills/certifications": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a certification
+         * @description Adds a certification to the employee's (HR managing their records) list, with the certificate optionally chosen from the person's own documents.
+         */
+        readonly post: operations["addEmployeeCertification"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/skills/certifications/{certificationId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly certificationId: string;
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change a certification
+         * @description Replaces the certification with the version read (If-Match). Any change clears HR's verification.
+         */
+        readonly put: operations["updateEmployeeCertification"];
+        readonly post?: never;
+        /**
+         * Remove a certification
+         * @description Removes the certification, with the version read (If-Match).
+         */
+        readonly delete: operations["removeEmployeeCertification"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/skills/certifications/{certificationId}/verify": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly certificationId: string;
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Verify a certification
+         * @description HR managing the employee's records, never on their own record (403), marks the certification verified; once (409 already_verified).
+         */
+        readonly post: operations["verifyEmployeeCertification"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/skills/skills": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a skill
+         * @description Adds a skill to the employee's (HR managing their records) list; one of a name, ignoring case (409 skill_exists).
+         */
+        readonly post: operations["addEmployeeSkill"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/skills/skills/{skillId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly skillId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change a skill
+         * @description Replaces the skill with the version read (If-Match; 412 when stale). A new name, category or proficiency clears the manager's endorsement.
+         */
+        readonly put: operations["updateEmployeeSkill"];
+        readonly post?: never;
+        /**
+         * Remove a skill
+         * @description Removes the skill, with the version read (If-Match).
+         */
+        readonly delete: operations["removeEmployeeSkill"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/skills/skills/{skillId}/endorsement": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly skillId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Endorse a skill
+         * @description The employee's reporting manager today endorses the skill; once (409 already_endorsed).
+         */
+        readonly put: operations["endorseEmployeeSkill"];
+        readonly post?: never;
+        /**
+         * Withdraw an endorsement
+         * @description The reporting manager withdraws their endorsement (409 not_endorsed when there is none).
+         */
+        readonly delete: operations["withdrawSkillEndorsement"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employees/{employeeId}/statutory-numbers": {
         readonly parameters: {
             readonly query?: never;
@@ -5654,6 +5824,118 @@ export type paths = {
          * @description Revokes one of the caller's sessions immediately.
          */
         readonly delete: operations["revokeMySession"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/skills": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Skills and certifications
+         * @description The caller's skills and certifications, with what the caller may do.
+         */
+        readonly get: operations["getMySkills"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/skills/certifications": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a certification
+         * @description Adds a certification to the caller's list, with the certificate optionally chosen from the person's own documents.
+         */
+        readonly post: operations["addMyCertification"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/skills/certifications/{certificationId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly certificationId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change a certification
+         * @description Replaces the certification with the version read (If-Match). Any change clears HR's verification.
+         */
+        readonly put: operations["updateMyCertification"];
+        readonly post?: never;
+        /**
+         * Remove a certification
+         * @description Removes the certification, with the version read (If-Match).
+         */
+        readonly delete: operations["removeMyCertification"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/skills/skills": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a skill
+         * @description Adds a skill to the caller's list; one of a name, ignoring case (409 skill_exists).
+         */
+        readonly post: operations["addMySkill"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/skills/skills/{skillId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly skillId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change a skill
+         * @description Replaces the skill with the version read (If-Match; 412 when stale). A new name, category or proficiency clears the manager's endorsement.
+         */
+        readonly put: operations["updateMySkill"];
+        readonly post?: never;
+        /**
+         * Remove a skill
+         * @description Removes the skill, with the version read (If-Match).
+         */
+        readonly delete: operations["removeMySkill"];
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -11935,6 +12217,46 @@ export type components = {
             readonly perUnit: components["schemas"]["Rupees"];
             readonly unit: components["schemas"]["ClaimRateUnit"];
         } | null;
+        readonly Certification: {
+            readonly credentialId: string | null;
+            /** Format: uuid */
+            readonly documentId: string | null;
+            /** Format: date */
+            readonly expiresOn: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date */
+            readonly issuedOn: string;
+            readonly issuer: string;
+            readonly name: string;
+            /** @description Expired after its expiry date, expiring within 60 days of it (the design's "Renew soon"), otherwise valid. */
+            readonly status: string;
+            /** Format: date-time */
+            readonly verifiedAt: string | null;
+            /** @description The name of the HR person who verified it; any change clears it. */
+            readonly verifiedBy: string | null;
+            readonly version: number;
+        };
+        readonly CertificationWrite: {
+            readonly credentialId?: string | null;
+            /**
+             * Format: uuid
+             * @description The certificate, one of the person's own documents, not rejected (422 /documentId).
+             */
+            readonly documentId?: string | null;
+            /**
+             * Format: date
+             * @description Not before the issue date (422 /expiresOn); none when it does not expire.
+             */
+            readonly expiresOn?: string | null;
+            /**
+             * Format: date
+             * @description Not after the company's today (422 /issuedOn).
+             */
+            readonly issuedOn: string;
+            readonly issuer: string;
+            readonly name: string;
+        };
         readonly ChangePasswordRequest: {
             readonly currentPassword: string;
             readonly newPassword: string;
@@ -18204,6 +18526,44 @@ export type components = {
             readonly signedOut: number;
             /** @description Other people with live sessions the caller may not sign out (more access, or restricted). */
             readonly skipped: number;
+        };
+        readonly Skill: {
+            readonly category: components["schemas"]["SkillCategory"];
+            /** Format: date-time */
+            readonly endorsedAt: string | null;
+            /** @description The name of the manager who endorsed it; a change of name, category or proficiency clears it. */
+            readonly endorsedBy: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            readonly proficiency: number;
+            /** @description For If-Match on a change or removal. */
+            readonly version: number;
+            readonly years: number | null;
+        };
+        /** @description Languages and frameworks, cloud and DevOps, data, spoken languages, or other. Another value is 422. */
+        readonly SkillCategory: string;
+        readonly Skills: {
+            /** @description Whether the caller adds, changes and removes them (the person, or HR managing their records). */
+            readonly canEdit: boolean;
+            /** @description Whether the caller is the person's reporting manager, who endorses skills. */
+            readonly canEndorse: boolean;
+            /** @description Whether the caller is HR managing the person's records and not the person, who verifies certifications. */
+            readonly canVerify: boolean;
+            /** @description Latest issue date first. */
+            readonly certifications: readonly components["schemas"]["Certification"][];
+            /** Format: uuid */
+            readonly employeeId: string;
+            /** @description By category, then name. */
+            readonly skills: readonly components["schemas"]["Skill"][];
+        };
+        readonly SkillWrite: {
+            readonly category: components["schemas"]["SkillCategory"];
+            /** @description Unique among the person's skills, ignoring case (409 skill_exists). */
+            readonly name: string;
+            /** @description 1 beginner, 2 intermediate, 3 advanced, 4 expert. */
+            readonly proficiency: number;
+            readonly years?: number | null;
         };
         /**
          * @description `second_half`: the first day starts after the midday break.
@@ -28135,6 +28495,732 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getEmployeeSkills: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The skills and certifications. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "skills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411c1",
+                     *           "name": "Kubernetes",
+                     *           "category": "cloud_devops",
+                     *           "proficiency": 3,
+                     *           "years": 4,
+                     *           "endorsedBy": "Mohan M",
+                     *           "endorsedAt": "2026-12-20T10:00:00Z",
+                     *           "version": 2
+                     *         }
+                     *       ],
+                     *       "certifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411d1",
+                     *           "name": "Certified Kubernetes Application Developer",
+                     *           "issuer": "The Linux Foundation",
+                     *           "issuedOn": "2025-01-15",
+                     *           "expiresOn": "2027-01-15",
+                     *           "credentialId": "LF-12345",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-21T09:00:00Z",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canEndorse": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Skills"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addEmployeeCertification: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Certified Kubernetes Application Developer",
+                 *       "issuer": "The Linux Foundation",
+                 *       "issuedOn": "2025-01-15",
+                 *       "expiresOn": "2027-01-15",
+                 *       "credentialId": "LF-12345",
+                 *       "documentId": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CertificationWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The skills and certifications. */
+            readonly 201: {
+                headers: {
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "skills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411c1",
+                     *           "name": "Kubernetes",
+                     *           "category": "cloud_devops",
+                     *           "proficiency": 3,
+                     *           "years": 4,
+                     *           "endorsedBy": "Mohan M",
+                     *           "endorsedAt": "2026-12-20T10:00:00Z",
+                     *           "version": 2
+                     *         }
+                     *       ],
+                     *       "certifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411d1",
+                     *           "name": "Certified Kubernetes Application Developer",
+                     *           "issuer": "The Linux Foundation",
+                     *           "issuedOn": "2025-01-15",
+                     *           "expiresOn": "2027-01-15",
+                     *           "credentialId": "LF-12345",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-21T09:00:00Z",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canEndorse": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Skills"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateEmployeeCertification: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly certificationId: string;
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Certified Kubernetes Application Developer",
+                 *       "issuer": "The Linux Foundation",
+                 *       "issuedOn": "2025-01-15",
+                 *       "expiresOn": "2027-01-15",
+                 *       "credentialId": "LF-12345",
+                 *       "documentId": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CertificationWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The skills and certifications. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "skills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411c1",
+                     *           "name": "Kubernetes",
+                     *           "category": "cloud_devops",
+                     *           "proficiency": 3,
+                     *           "years": 4,
+                     *           "endorsedBy": "Mohan M",
+                     *           "endorsedAt": "2026-12-20T10:00:00Z",
+                     *           "version": 2
+                     *         }
+                     *       ],
+                     *       "certifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411d1",
+                     *           "name": "Certified Kubernetes Application Developer",
+                     *           "issuer": "The Linux Foundation",
+                     *           "issuedOn": "2025-01-15",
+                     *           "expiresOn": "2027-01-15",
+                     *           "credentialId": "LF-12345",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-21T09:00:00Z",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canEndorse": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Skills"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeEmployeeCertification: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly certificationId: string;
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The skills and certifications. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "skills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411c1",
+                     *           "name": "Kubernetes",
+                     *           "category": "cloud_devops",
+                     *           "proficiency": 3,
+                     *           "years": 4,
+                     *           "endorsedBy": "Mohan M",
+                     *           "endorsedAt": "2026-12-20T10:00:00Z",
+                     *           "version": 2
+                     *         }
+                     *       ],
+                     *       "certifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411d1",
+                     *           "name": "Certified Kubernetes Application Developer",
+                     *           "issuer": "The Linux Foundation",
+                     *           "issuedOn": "2025-01-15",
+                     *           "expiresOn": "2027-01-15",
+                     *           "credentialId": "LF-12345",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-21T09:00:00Z",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canEndorse": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Skills"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly verifyEmployeeCertification: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly certificationId: string;
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The skills and certifications. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "skills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411c1",
+                     *           "name": "Kubernetes",
+                     *           "category": "cloud_devops",
+                     *           "proficiency": 3,
+                     *           "years": 4,
+                     *           "endorsedBy": "Mohan M",
+                     *           "endorsedAt": "2026-12-20T10:00:00Z",
+                     *           "version": 2
+                     *         }
+                     *       ],
+                     *       "certifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411d1",
+                     *           "name": "Certified Kubernetes Application Developer",
+                     *           "issuer": "The Linux Foundation",
+                     *           "issuedOn": "2025-01-15",
+                     *           "expiresOn": "2027-01-15",
+                     *           "credentialId": "LF-12345",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-21T09:00:00Z",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canEndorse": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Skills"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addEmployeeSkill: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Kubernetes",
+                 *       "category": "cloud_devops",
+                 *       "proficiency": 3,
+                 *       "years": 4
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SkillWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The skills and certifications. */
+            readonly 201: {
+                headers: {
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "skills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411c1",
+                     *           "name": "Kubernetes",
+                     *           "category": "cloud_devops",
+                     *           "proficiency": 3,
+                     *           "years": 4,
+                     *           "endorsedBy": "Mohan M",
+                     *           "endorsedAt": "2026-12-20T10:00:00Z",
+                     *           "version": 2
+                     *         }
+                     *       ],
+                     *       "certifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411d1",
+                     *           "name": "Certified Kubernetes Application Developer",
+                     *           "issuer": "The Linux Foundation",
+                     *           "issuedOn": "2025-01-15",
+                     *           "expiresOn": "2027-01-15",
+                     *           "credentialId": "LF-12345",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-21T09:00:00Z",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canEndorse": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Skills"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateEmployeeSkill: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+                readonly skillId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Kubernetes",
+                 *       "category": "cloud_devops",
+                 *       "proficiency": 3,
+                 *       "years": 4
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SkillWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The skills and certifications. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "skills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411c1",
+                     *           "name": "Kubernetes",
+                     *           "category": "cloud_devops",
+                     *           "proficiency": 3,
+                     *           "years": 4,
+                     *           "endorsedBy": "Mohan M",
+                     *           "endorsedAt": "2026-12-20T10:00:00Z",
+                     *           "version": 2
+                     *         }
+                     *       ],
+                     *       "certifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411d1",
+                     *           "name": "Certified Kubernetes Application Developer",
+                     *           "issuer": "The Linux Foundation",
+                     *           "issuedOn": "2025-01-15",
+                     *           "expiresOn": "2027-01-15",
+                     *           "credentialId": "LF-12345",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-21T09:00:00Z",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canEndorse": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Skills"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeEmployeeSkill: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+                readonly skillId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The skills and certifications. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "skills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411c1",
+                     *           "name": "Kubernetes",
+                     *           "category": "cloud_devops",
+                     *           "proficiency": 3,
+                     *           "years": 4,
+                     *           "endorsedBy": "Mohan M",
+                     *           "endorsedAt": "2026-12-20T10:00:00Z",
+                     *           "version": 2
+                     *         }
+                     *       ],
+                     *       "certifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411d1",
+                     *           "name": "Certified Kubernetes Application Developer",
+                     *           "issuer": "The Linux Foundation",
+                     *           "issuedOn": "2025-01-15",
+                     *           "expiresOn": "2027-01-15",
+                     *           "credentialId": "LF-12345",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-21T09:00:00Z",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canEndorse": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Skills"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly endorseEmployeeSkill: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly skillId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The skills and certifications. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "skills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411c1",
+                     *           "name": "Kubernetes",
+                     *           "category": "cloud_devops",
+                     *           "proficiency": 3,
+                     *           "years": 4,
+                     *           "endorsedBy": "Mohan M",
+                     *           "endorsedAt": "2026-12-20T10:00:00Z",
+                     *           "version": 2
+                     *         }
+                     *       ],
+                     *       "certifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411d1",
+                     *           "name": "Certified Kubernetes Application Developer",
+                     *           "issuer": "The Linux Foundation",
+                     *           "issuedOn": "2025-01-15",
+                     *           "expiresOn": "2027-01-15",
+                     *           "credentialId": "LF-12345",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-21T09:00:00Z",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canEndorse": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Skills"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly withdrawSkillEndorsement: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly skillId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The skills and certifications. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "skills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411c1",
+                     *           "name": "Kubernetes",
+                     *           "category": "cloud_devops",
+                     *           "proficiency": 3,
+                     *           "years": 4,
+                     *           "endorsedBy": "Mohan M",
+                     *           "endorsedAt": "2026-12-20T10:00:00Z",
+                     *           "version": 2
+                     *         }
+                     *       ],
+                     *       "certifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411d1",
+                     *           "name": "Certified Kubernetes Application Developer",
+                     *           "issuer": "The Linux Foundation",
+                     *           "issuedOn": "2025-01-15",
+                     *           "expiresOn": "2027-01-15",
+                     *           "credentialId": "LF-12345",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-21T09:00:00Z",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canEndorse": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Skills"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -40970,6 +42056,520 @@ export interface operations {
             readonly 204: components["responses"]["NoContent"];
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMySkills: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The skills and certifications. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "skills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411c1",
+                     *           "name": "Kubernetes",
+                     *           "category": "cloud_devops",
+                     *           "proficiency": 3,
+                     *           "years": 4,
+                     *           "endorsedBy": "Mohan M",
+                     *           "endorsedAt": "2026-12-20T10:00:00Z",
+                     *           "version": 2
+                     *         }
+                     *       ],
+                     *       "certifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411d1",
+                     *           "name": "Certified Kubernetes Application Developer",
+                     *           "issuer": "The Linux Foundation",
+                     *           "issuedOn": "2025-01-15",
+                     *           "expiresOn": "2027-01-15",
+                     *           "credentialId": "LF-12345",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-21T09:00:00Z",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canEndorse": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Skills"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addMyCertification: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Certified Kubernetes Application Developer",
+                 *       "issuer": "The Linux Foundation",
+                 *       "issuedOn": "2025-01-15",
+                 *       "expiresOn": "2027-01-15",
+                 *       "credentialId": "LF-12345",
+                 *       "documentId": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CertificationWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The skills and certifications. */
+            readonly 201: {
+                headers: {
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "skills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411c1",
+                     *           "name": "Kubernetes",
+                     *           "category": "cloud_devops",
+                     *           "proficiency": 3,
+                     *           "years": 4,
+                     *           "endorsedBy": "Mohan M",
+                     *           "endorsedAt": "2026-12-20T10:00:00Z",
+                     *           "version": 2
+                     *         }
+                     *       ],
+                     *       "certifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411d1",
+                     *           "name": "Certified Kubernetes Application Developer",
+                     *           "issuer": "The Linux Foundation",
+                     *           "issuedOn": "2025-01-15",
+                     *           "expiresOn": "2027-01-15",
+                     *           "credentialId": "LF-12345",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-21T09:00:00Z",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canEndorse": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Skills"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateMyCertification: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly certificationId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Certified Kubernetes Application Developer",
+                 *       "issuer": "The Linux Foundation",
+                 *       "issuedOn": "2025-01-15",
+                 *       "expiresOn": "2027-01-15",
+                 *       "credentialId": "LF-12345",
+                 *       "documentId": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CertificationWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The skills and certifications. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "skills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411c1",
+                     *           "name": "Kubernetes",
+                     *           "category": "cloud_devops",
+                     *           "proficiency": 3,
+                     *           "years": 4,
+                     *           "endorsedBy": "Mohan M",
+                     *           "endorsedAt": "2026-12-20T10:00:00Z",
+                     *           "version": 2
+                     *         }
+                     *       ],
+                     *       "certifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411d1",
+                     *           "name": "Certified Kubernetes Application Developer",
+                     *           "issuer": "The Linux Foundation",
+                     *           "issuedOn": "2025-01-15",
+                     *           "expiresOn": "2027-01-15",
+                     *           "credentialId": "LF-12345",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-21T09:00:00Z",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canEndorse": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Skills"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeMyCertification: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly certificationId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The skills and certifications. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "skills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411c1",
+                     *           "name": "Kubernetes",
+                     *           "category": "cloud_devops",
+                     *           "proficiency": 3,
+                     *           "years": 4,
+                     *           "endorsedBy": "Mohan M",
+                     *           "endorsedAt": "2026-12-20T10:00:00Z",
+                     *           "version": 2
+                     *         }
+                     *       ],
+                     *       "certifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411d1",
+                     *           "name": "Certified Kubernetes Application Developer",
+                     *           "issuer": "The Linux Foundation",
+                     *           "issuedOn": "2025-01-15",
+                     *           "expiresOn": "2027-01-15",
+                     *           "credentialId": "LF-12345",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-21T09:00:00Z",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canEndorse": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Skills"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addMySkill: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Kubernetes",
+                 *       "category": "cloud_devops",
+                 *       "proficiency": 3,
+                 *       "years": 4
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SkillWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The skills and certifications. */
+            readonly 201: {
+                headers: {
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "skills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411c1",
+                     *           "name": "Kubernetes",
+                     *           "category": "cloud_devops",
+                     *           "proficiency": 3,
+                     *           "years": 4,
+                     *           "endorsedBy": "Mohan M",
+                     *           "endorsedAt": "2026-12-20T10:00:00Z",
+                     *           "version": 2
+                     *         }
+                     *       ],
+                     *       "certifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411d1",
+                     *           "name": "Certified Kubernetes Application Developer",
+                     *           "issuer": "The Linux Foundation",
+                     *           "issuedOn": "2025-01-15",
+                     *           "expiresOn": "2027-01-15",
+                     *           "credentialId": "LF-12345",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-21T09:00:00Z",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canEndorse": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Skills"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateMySkill: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly skillId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Kubernetes",
+                 *       "category": "cloud_devops",
+                 *       "proficiency": 3,
+                 *       "years": 4
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SkillWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The skills and certifications. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "skills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411c1",
+                     *           "name": "Kubernetes",
+                     *           "category": "cloud_devops",
+                     *           "proficiency": 3,
+                     *           "years": 4,
+                     *           "endorsedBy": "Mohan M",
+                     *           "endorsedAt": "2026-12-20T10:00:00Z",
+                     *           "version": 2
+                     *         }
+                     *       ],
+                     *       "certifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411d1",
+                     *           "name": "Certified Kubernetes Application Developer",
+                     *           "issuer": "The Linux Foundation",
+                     *           "issuedOn": "2025-01-15",
+                     *           "expiresOn": "2027-01-15",
+                     *           "credentialId": "LF-12345",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-21T09:00:00Z",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canEndorse": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Skills"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeMySkill: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly skillId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The skills and certifications. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "skills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411c1",
+                     *           "name": "Kubernetes",
+                     *           "category": "cloud_devops",
+                     *           "proficiency": 3,
+                     *           "years": 4,
+                     *           "endorsedBy": "Mohan M",
+                     *           "endorsedAt": "2026-12-20T10:00:00Z",
+                     *           "version": 2
+                     *         }
+                     *       ],
+                     *       "certifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000411d1",
+                     *           "name": "Certified Kubernetes Application Developer",
+                     *           "issuer": "The Linux Foundation",
+                     *           "issuedOn": "2025-01-15",
+                     *           "expiresOn": "2027-01-15",
+                     *           "credentialId": "LF-12345",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-21T09:00:00Z",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canEndorse": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Skills"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

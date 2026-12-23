@@ -2181,6 +2181,30 @@ Object.assign(LISTS, {
     ],
     canVerify: true,
   },
+  // Z-41c1 (IMP-341): skills and certifications, with a long name, an endorsement and an expiring one.
+  "/api/v1/me/skills": {
+    employeeId: id(1),
+    skills: [
+      { id: id(4111), name: "Kubernetes", category: "cloud_devops", proficiency: 3, years: 4, endorsedBy: "Karthik Raman", endorsedAt: "2026-12-20T10:00:00Z", version: 2 },
+      { id: id(4112), name: "Distributed systems design and large-scale event-driven architectures", category: "languages_frameworks", proficiency: 4, years: null, endorsedBy: null, endorsedAt: null, version: 1 },
+    ],
+    certifications: [
+      { id: id(4113), name: "Certified Kubernetes Application Developer", issuer: "The Linux Foundation", issuedOn: "2025-01-15", expiresOn: "2027-01-15", credentialId: "LF-12345", documentId: null, status: "expiring", verifiedBy: null, verifiedAt: null, version: 1 },
+    ],
+    canEdit: true,
+    canEndorse: false,
+    canVerify: false,
+  },
+  [`/api/v1/employees/${id(802)}/skills`]: {
+    employeeId: id(802),
+    skills: [{ id: id(4114), name: "PostgreSQL", category: "data", proficiency: 3, years: 6, endorsedBy: null, endorsedAt: null, version: 1 }],
+    certifications: [
+      { id: id(4115), name: "AWS Solutions Architect – Associate", issuer: "Amazon Web Services", issuedOn: "2024-03-01", expiresOn: "2027-03-01", credentialId: null, documentId: null, status: "valid", verifiedBy: null, verifiedAt: null, version: 1 },
+    ],
+    canEdit: true,
+    canEndorse: false,
+    canVerify: true,
+  },
   "/api/v1/me/family": {
     employeeId: id(1),
     members: [FAMILY_MEMBER("0190a0a0-0000-7000-8000-000000000f03", "Arun Kumar", "spouse", "1992-02-03", { bloodGroup: "O+", profession: "Architect", nationality: "Indian", mobile: "+91 98400 65432" }, [])],

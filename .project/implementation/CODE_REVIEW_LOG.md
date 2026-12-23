@@ -1889,3 +1889,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Rule changes, with comments.** The grades list's band status changes from not_set to payroll_only. masterdata_integration_test, structure.test and the mock were updated with comments. db/tests/16 gains payroll.ctc_band_set.
 - **Data classification.** grade_ctc_bands is Sensitive (business-confidential), like project rates.
 - **A side effect.** Opening the salary revision dialog reads the salary list for the band, so it records employee_salary.viewed, as opening the history does. This is accepted because the dialog shows that person's pay range.
+
+## Z-41c1: skills and certifications (IMP-341), self-review 2026-12-23
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Test order.** db/tests/229, TestSkillsAndCertifications and z41c1-skills.test were written before the code they test. A mutation that skipped the HR read check failed the Go test (a colleague read 200, want 404).
+- **Who.** The database decides: RLS on both tables (self, the reporting manager today, records viewers and managers covering the person), column grants that leave out the endorsement and verification columns, and two definer functions that refuse the employee endorsing or verifying their own. The handler maps them to 404 and 403.
+- **Privacy.** The audit names the action only, never a skill or certification name. A certificate must be the person's own document and not rejected (checked by a trigger, 422 /documentId).
+- **Found by the checks.** The idempotency pin rose from 67 to 71 for the four adds, with a comment. Two example IDs were registered in docs/api/EXAMPLES.md. Both tables were added to the data dictionary groups (Personal). A team page test's catch-all 500 also failed the new skills panel, so the test gained a skills route, with a comment. A browser locator matched help text as well as the badge, and was made exact.
+- **Full suites (cp18).** The full Go suite found that Z-41a's counter rule made the seed's onboarding joiner take a code the seed later inserted. The joiner is now seeded last (commit 043decb6), and the demo test expects the next ID after the seed's codes, with a comment.

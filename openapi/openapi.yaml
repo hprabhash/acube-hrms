@@ -1533,6 +1533,541 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/skills:
+    get:
+      operationId: getMySkills
+      tags:
+        - My account
+      summary: Skills and certifications
+      description: The caller's skills and certifications, with what the caller may do.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own employee record; without one, 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The skills and certifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skills"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                skills:
+                  - id: 00000000-0000-7000-8000-0000000411c1
+                    name: Kubernetes
+                    category: cloud_devops
+                    proficiency: 3
+                    years: 4
+                    endorsedBy: Mohan M
+                    endorsedAt: "2026-12-20T10:00:00Z"
+                    version: 2
+                certifications:
+                  - id: 00000000-0000-7000-8000-0000000411d1
+                    name: Certified Kubernetes Application Developer
+                    issuer: The Linux Foundation
+                    issuedOn: "2025-01-15"
+                    expiresOn: "2027-01-15"
+                    credentialId: LF-12345
+                    documentId: null
+                    status: valid
+                    verifiedBy: Hema HR
+                    verifiedAt: "2026-12-21T09:00:00Z"
+                    version: 1
+                canEdit: true
+                canEndorse: false
+                canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/skills/skills:
+    post:
+      operationId: addMySkill
+      tags:
+        - My account
+      summary: Add a skill
+      description: Adds a skill to the caller's list; one of a name, ignoring case (409 skill_exists).
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own employee record; without one, 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.skill_added
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SkillWrite"
+            example:
+              name: Kubernetes
+              category: cloud_devops
+              proficiency: 3
+              years: 4
+      responses:
+        "201":
+          description: The skills and certifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skills"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                skills:
+                  - id: 00000000-0000-7000-8000-0000000411c1
+                    name: Kubernetes
+                    category: cloud_devops
+                    proficiency: 3
+                    years: 4
+                    endorsedBy: Mohan M
+                    endorsedAt: "2026-12-20T10:00:00Z"
+                    version: 2
+                certifications:
+                  - id: 00000000-0000-7000-8000-0000000411d1
+                    name: Certified Kubernetes Application Developer
+                    issuer: The Linux Foundation
+                    issuedOn: "2025-01-15"
+                    expiresOn: "2027-01-15"
+                    credentialId: LF-12345
+                    documentId: null
+                    status: valid
+                    verifiedBy: Hema HR
+                    verifiedAt: "2026-12-21T09:00:00Z"
+                    version: 1
+                canEdit: true
+                canEndorse: false
+                canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/skills/skills/{skillId}:
+    parameters:
+      - name: skillId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: updateMySkill
+      tags:
+        - My account
+      summary: Change a skill
+      description: Replaces the skill with the version read (If-Match; 412 when stale). A new name, category or proficiency clears the manager's endorsement.
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own employee record; without one, 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.skill_updated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SkillWrite"
+            example:
+              name: Kubernetes
+              category: cloud_devops
+              proficiency: 3
+              years: 4
+      responses:
+        "200":
+          description: The skills and certifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skills"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                skills:
+                  - id: 00000000-0000-7000-8000-0000000411c1
+                    name: Kubernetes
+                    category: cloud_devops
+                    proficiency: 3
+                    years: 4
+                    endorsedBy: Mohan M
+                    endorsedAt: "2026-12-20T10:00:00Z"
+                    version: 2
+                certifications:
+                  - id: 00000000-0000-7000-8000-0000000411d1
+                    name: Certified Kubernetes Application Developer
+                    issuer: The Linux Foundation
+                    issuedOn: "2025-01-15"
+                    expiresOn: "2027-01-15"
+                    credentialId: LF-12345
+                    documentId: null
+                    status: valid
+                    verifiedBy: Hema HR
+                    verifiedAt: "2026-12-21T09:00:00Z"
+                    version: 1
+                canEdit: true
+                canEndorse: false
+                canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: removeMySkill
+      tags:
+        - My account
+      summary: Remove a skill
+      description: Removes the skill, with the version read (If-Match).
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own employee record; without one, 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.skill_removed
+      responses:
+        "200":
+          description: The skills and certifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skills"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                skills:
+                  - id: 00000000-0000-7000-8000-0000000411c1
+                    name: Kubernetes
+                    category: cloud_devops
+                    proficiency: 3
+                    years: 4
+                    endorsedBy: Mohan M
+                    endorsedAt: "2026-12-20T10:00:00Z"
+                    version: 2
+                certifications:
+                  - id: 00000000-0000-7000-8000-0000000411d1
+                    name: Certified Kubernetes Application Developer
+                    issuer: The Linux Foundation
+                    issuedOn: "2025-01-15"
+                    expiresOn: "2027-01-15"
+                    credentialId: LF-12345
+                    documentId: null
+                    status: valid
+                    verifiedBy: Hema HR
+                    verifiedAt: "2026-12-21T09:00:00Z"
+                    version: 1
+                canEdit: true
+                canEndorse: false
+                canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/skills/certifications:
+    post:
+      operationId: addMyCertification
+      tags:
+        - My account
+      summary: Add a certification
+      description: Adds a certification to the caller's list, with the certificate optionally chosen from the person's own documents.
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own employee record; without one, 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.certification_added
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CertificationWrite"
+            example:
+              name: Certified Kubernetes Application Developer
+              issuer: The Linux Foundation
+              issuedOn: "2025-01-15"
+              expiresOn: "2027-01-15"
+              credentialId: LF-12345
+              documentId: null
+      responses:
+        "201":
+          description: The skills and certifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skills"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                skills:
+                  - id: 00000000-0000-7000-8000-0000000411c1
+                    name: Kubernetes
+                    category: cloud_devops
+                    proficiency: 3
+                    years: 4
+                    endorsedBy: Mohan M
+                    endorsedAt: "2026-12-20T10:00:00Z"
+                    version: 2
+                certifications:
+                  - id: 00000000-0000-7000-8000-0000000411d1
+                    name: Certified Kubernetes Application Developer
+                    issuer: The Linux Foundation
+                    issuedOn: "2025-01-15"
+                    expiresOn: "2027-01-15"
+                    credentialId: LF-12345
+                    documentId: null
+                    status: valid
+                    verifiedBy: Hema HR
+                    verifiedAt: "2026-12-21T09:00:00Z"
+                    version: 1
+                canEdit: true
+                canEndorse: false
+                canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/skills/certifications/{certificationId}:
+    parameters:
+      - name: certificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: updateMyCertification
+      tags:
+        - My account
+      summary: Change a certification
+      description: Replaces the certification with the version read (If-Match). Any change clears HR's verification.
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own employee record; without one, 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.certification_updated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CertificationWrite"
+            example:
+              name: Certified Kubernetes Application Developer
+              issuer: The Linux Foundation
+              issuedOn: "2025-01-15"
+              expiresOn: "2027-01-15"
+              credentialId: LF-12345
+              documentId: null
+      responses:
+        "200":
+          description: The skills and certifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skills"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                skills:
+                  - id: 00000000-0000-7000-8000-0000000411c1
+                    name: Kubernetes
+                    category: cloud_devops
+                    proficiency: 3
+                    years: 4
+                    endorsedBy: Mohan M
+                    endorsedAt: "2026-12-20T10:00:00Z"
+                    version: 2
+                certifications:
+                  - id: 00000000-0000-7000-8000-0000000411d1
+                    name: Certified Kubernetes Application Developer
+                    issuer: The Linux Foundation
+                    issuedOn: "2025-01-15"
+                    expiresOn: "2027-01-15"
+                    credentialId: LF-12345
+                    documentId: null
+                    status: valid
+                    verifiedBy: Hema HR
+                    verifiedAt: "2026-12-21T09:00:00Z"
+                    version: 1
+                canEdit: true
+                canEndorse: false
+                canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: removeMyCertification
+      tags:
+        - My account
+      summary: Remove a certification
+      description: Removes the certification, with the version read (If-Match).
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own employee record; without one, 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.certification_removed
+      responses:
+        "200":
+          description: The skills and certifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skills"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                skills:
+                  - id: 00000000-0000-7000-8000-0000000411c1
+                    name: Kubernetes
+                    category: cloud_devops
+                    proficiency: 3
+                    years: 4
+                    endorsedBy: Mohan M
+                    endorsedAt: "2026-12-20T10:00:00Z"
+                    version: 2
+                certifications:
+                  - id: 00000000-0000-7000-8000-0000000411d1
+                    name: Certified Kubernetes Application Developer
+                    issuer: The Linux Foundation
+                    issuedOn: "2025-01-15"
+                    expiresOn: "2027-01-15"
+                    credentialId: LF-12345
+                    documentId: null
+                    status: valid
+                    verifiedBy: Hema HR
+                    verifiedAt: "2026-12-21T09:00:00Z"
+                    version: 1
+                canEdit: true
+                canEndorse: false
+                canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /me/family/members:
     post:
       operationId: addMyFamilyMember
@@ -7429,6 +7964,819 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/skills:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getEmployeeSkills
+      tags:
+        - People
+      summary: An employee's skills and certifications
+      description: The employee's skills and certifications, with what the caller may do.
+      x-acube-authorization:
+        permission: employees.records.view
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope; employees.records.manage also reads, and so does the employee's reporting manager today (otherwise 404).
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The skills and certifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skills"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                skills:
+                  - id: 00000000-0000-7000-8000-0000000411c1
+                    name: Kubernetes
+                    category: cloud_devops
+                    proficiency: 3
+                    years: 4
+                    endorsedBy: Mohan M
+                    endorsedAt: "2026-12-20T10:00:00Z"
+                    version: 2
+                certifications:
+                  - id: 00000000-0000-7000-8000-0000000411d1
+                    name: Certified Kubernetes Application Developer
+                    issuer: The Linux Foundation
+                    issuedOn: "2025-01-15"
+                    expiresOn: "2027-01-15"
+                    credentialId: LF-12345
+                    documentId: null
+                    status: valid
+                    verifiedBy: Hema HR
+                    verifiedAt: "2026-12-21T09:00:00Z"
+                    version: 1
+                canEdit: true
+                canEndorse: false
+                canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/skills/skills:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: addEmployeeSkill
+      tags:
+        - People
+      summary: Add a skill
+      description: Adds a skill to the employee's (HR managing their records) list; one of a name, ignoring case (409 skill_exists).
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-acube-authorization:
+        permission: employees.records.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.skill_added
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SkillWrite"
+            example:
+              name: Kubernetes
+              category: cloud_devops
+              proficiency: 3
+              years: 4
+      responses:
+        "201":
+          description: The skills and certifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skills"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                skills:
+                  - id: 00000000-0000-7000-8000-0000000411c1
+                    name: Kubernetes
+                    category: cloud_devops
+                    proficiency: 3
+                    years: 4
+                    endorsedBy: Mohan M
+                    endorsedAt: "2026-12-20T10:00:00Z"
+                    version: 2
+                certifications:
+                  - id: 00000000-0000-7000-8000-0000000411d1
+                    name: Certified Kubernetes Application Developer
+                    issuer: The Linux Foundation
+                    issuedOn: "2025-01-15"
+                    expiresOn: "2027-01-15"
+                    credentialId: LF-12345
+                    documentId: null
+                    status: valid
+                    verifiedBy: Hema HR
+                    verifiedAt: "2026-12-21T09:00:00Z"
+                    version: 1
+                canEdit: true
+                canEndorse: false
+                canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/skills/skills/{skillId}:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: skillId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: updateEmployeeSkill
+      tags:
+        - People
+      summary: Change a skill
+      description: Replaces the skill with the version read (If-Match; 412 when stale). A new name, category or proficiency clears the manager's endorsement.
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      x-acube-authorization:
+        permission: employees.records.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.skill_updated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SkillWrite"
+            example:
+              name: Kubernetes
+              category: cloud_devops
+              proficiency: 3
+              years: 4
+      responses:
+        "200":
+          description: The skills and certifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skills"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                skills:
+                  - id: 00000000-0000-7000-8000-0000000411c1
+                    name: Kubernetes
+                    category: cloud_devops
+                    proficiency: 3
+                    years: 4
+                    endorsedBy: Mohan M
+                    endorsedAt: "2026-12-20T10:00:00Z"
+                    version: 2
+                certifications:
+                  - id: 00000000-0000-7000-8000-0000000411d1
+                    name: Certified Kubernetes Application Developer
+                    issuer: The Linux Foundation
+                    issuedOn: "2025-01-15"
+                    expiresOn: "2027-01-15"
+                    credentialId: LF-12345
+                    documentId: null
+                    status: valid
+                    verifiedBy: Hema HR
+                    verifiedAt: "2026-12-21T09:00:00Z"
+                    version: 1
+                canEdit: true
+                canEndorse: false
+                canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: removeEmployeeSkill
+      tags:
+        - People
+      summary: Remove a skill
+      description: Removes the skill, with the version read (If-Match).
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      x-acube-authorization:
+        permission: employees.records.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.skill_removed
+      responses:
+        "200":
+          description: The skills and certifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skills"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                skills:
+                  - id: 00000000-0000-7000-8000-0000000411c1
+                    name: Kubernetes
+                    category: cloud_devops
+                    proficiency: 3
+                    years: 4
+                    endorsedBy: Mohan M
+                    endorsedAt: "2026-12-20T10:00:00Z"
+                    version: 2
+                certifications:
+                  - id: 00000000-0000-7000-8000-0000000411d1
+                    name: Certified Kubernetes Application Developer
+                    issuer: The Linux Foundation
+                    issuedOn: "2025-01-15"
+                    expiresOn: "2027-01-15"
+                    credentialId: LF-12345
+                    documentId: null
+                    status: valid
+                    verifiedBy: Hema HR
+                    verifiedAt: "2026-12-21T09:00:00Z"
+                    version: 1
+                canEdit: true
+                canEndorse: false
+                canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/skills/skills/{skillId}/endorsement:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: skillId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: endorseEmployeeSkill
+      tags:
+        - People
+      summary: Endorse a skill
+      description: The employee's reporting manager today endorses the skill; once (409 already_endorsed).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - team
+        resourceCheck: Only the employee's reporting manager today, never the employee (403); 404 for anyone who cannot read their skills.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.skill_endorsed
+      responses:
+        "200":
+          description: The skills and certifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skills"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                skills:
+                  - id: 00000000-0000-7000-8000-0000000411c1
+                    name: Kubernetes
+                    category: cloud_devops
+                    proficiency: 3
+                    years: 4
+                    endorsedBy: Mohan M
+                    endorsedAt: "2026-12-20T10:00:00Z"
+                    version: 2
+                certifications:
+                  - id: 00000000-0000-7000-8000-0000000411d1
+                    name: Certified Kubernetes Application Developer
+                    issuer: The Linux Foundation
+                    issuedOn: "2025-01-15"
+                    expiresOn: "2027-01-15"
+                    credentialId: LF-12345
+                    documentId: null
+                    status: valid
+                    verifiedBy: Hema HR
+                    verifiedAt: "2026-12-21T09:00:00Z"
+                    version: 1
+                canEdit: true
+                canEndorse: false
+                canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: withdrawSkillEndorsement
+      tags:
+        - People
+      summary: Withdraw an endorsement
+      description: The reporting manager withdraws their endorsement (409 not_endorsed when there is none).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - team
+        resourceCheck: Only the employee's reporting manager today, never the employee (403); 404 for anyone who cannot read their skills.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.skill_endorsed
+      responses:
+        "200":
+          description: The skills and certifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skills"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                skills:
+                  - id: 00000000-0000-7000-8000-0000000411c1
+                    name: Kubernetes
+                    category: cloud_devops
+                    proficiency: 3
+                    years: 4
+                    endorsedBy: Mohan M
+                    endorsedAt: "2026-12-20T10:00:00Z"
+                    version: 2
+                certifications:
+                  - id: 00000000-0000-7000-8000-0000000411d1
+                    name: Certified Kubernetes Application Developer
+                    issuer: The Linux Foundation
+                    issuedOn: "2025-01-15"
+                    expiresOn: "2027-01-15"
+                    credentialId: LF-12345
+                    documentId: null
+                    status: valid
+                    verifiedBy: Hema HR
+                    verifiedAt: "2026-12-21T09:00:00Z"
+                    version: 1
+                canEdit: true
+                canEndorse: false
+                canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/skills/certifications:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: addEmployeeCertification
+      tags:
+        - People
+      summary: Add a certification
+      description: Adds a certification to the employee's (HR managing their records) list, with the certificate optionally chosen from the person's own documents.
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-acube-authorization:
+        permission: employees.records.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.certification_added
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CertificationWrite"
+            example:
+              name: Certified Kubernetes Application Developer
+              issuer: The Linux Foundation
+              issuedOn: "2025-01-15"
+              expiresOn: "2027-01-15"
+              credentialId: LF-12345
+              documentId: null
+      responses:
+        "201":
+          description: The skills and certifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skills"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                skills:
+                  - id: 00000000-0000-7000-8000-0000000411c1
+                    name: Kubernetes
+                    category: cloud_devops
+                    proficiency: 3
+                    years: 4
+                    endorsedBy: Mohan M
+                    endorsedAt: "2026-12-20T10:00:00Z"
+                    version: 2
+                certifications:
+                  - id: 00000000-0000-7000-8000-0000000411d1
+                    name: Certified Kubernetes Application Developer
+                    issuer: The Linux Foundation
+                    issuedOn: "2025-01-15"
+                    expiresOn: "2027-01-15"
+                    credentialId: LF-12345
+                    documentId: null
+                    status: valid
+                    verifiedBy: Hema HR
+                    verifiedAt: "2026-12-21T09:00:00Z"
+                    version: 1
+                canEdit: true
+                canEndorse: false
+                canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/skills/certifications/{certificationId}:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: certificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: updateEmployeeCertification
+      tags:
+        - People
+      summary: Change a certification
+      description: Replaces the certification with the version read (If-Match). Any change clears HR's verification.
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      x-acube-authorization:
+        permission: employees.records.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.certification_updated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CertificationWrite"
+            example:
+              name: Certified Kubernetes Application Developer
+              issuer: The Linux Foundation
+              issuedOn: "2025-01-15"
+              expiresOn: "2027-01-15"
+              credentialId: LF-12345
+              documentId: null
+      responses:
+        "200":
+          description: The skills and certifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skills"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                skills:
+                  - id: 00000000-0000-7000-8000-0000000411c1
+                    name: Kubernetes
+                    category: cloud_devops
+                    proficiency: 3
+                    years: 4
+                    endorsedBy: Mohan M
+                    endorsedAt: "2026-12-20T10:00:00Z"
+                    version: 2
+                certifications:
+                  - id: 00000000-0000-7000-8000-0000000411d1
+                    name: Certified Kubernetes Application Developer
+                    issuer: The Linux Foundation
+                    issuedOn: "2025-01-15"
+                    expiresOn: "2027-01-15"
+                    credentialId: LF-12345
+                    documentId: null
+                    status: valid
+                    verifiedBy: Hema HR
+                    verifiedAt: "2026-12-21T09:00:00Z"
+                    version: 1
+                canEdit: true
+                canEndorse: false
+                canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: removeEmployeeCertification
+      tags:
+        - People
+      summary: Remove a certification
+      description: Removes the certification, with the version read (If-Match).
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      x-acube-authorization:
+        permission: employees.records.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.certification_removed
+      responses:
+        "200":
+          description: The skills and certifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skills"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                skills:
+                  - id: 00000000-0000-7000-8000-0000000411c1
+                    name: Kubernetes
+                    category: cloud_devops
+                    proficiency: 3
+                    years: 4
+                    endorsedBy: Mohan M
+                    endorsedAt: "2026-12-20T10:00:00Z"
+                    version: 2
+                certifications:
+                  - id: 00000000-0000-7000-8000-0000000411d1
+                    name: Certified Kubernetes Application Developer
+                    issuer: The Linux Foundation
+                    issuedOn: "2025-01-15"
+                    expiresOn: "2027-01-15"
+                    credentialId: LF-12345
+                    documentId: null
+                    status: valid
+                    verifiedBy: Hema HR
+                    verifiedAt: "2026-12-21T09:00:00Z"
+                    version: 1
+                canEdit: true
+                canEndorse: false
+                canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/skills/certifications/{certificationId}/verify:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: certificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: verifyEmployeeCertification
+      tags:
+        - People
+      summary: Verify a certification
+      description: HR managing the employee's records, never on their own record (403), marks the certification verified; once (409 already_verified).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: employees.records.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope, and never the caller's own record (403).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.certification_verified
+      responses:
+        "200":
+          description: The skills and certifications.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skills"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                skills:
+                  - id: 00000000-0000-7000-8000-0000000411c1
+                    name: Kubernetes
+                    category: cloud_devops
+                    proficiency: 3
+                    years: 4
+                    endorsedBy: Mohan M
+                    endorsedAt: "2026-12-20T10:00:00Z"
+                    version: 2
+                certifications:
+                  - id: 00000000-0000-7000-8000-0000000411d1
+                    name: Certified Kubernetes Application Developer
+                    issuer: The Linux Foundation
+                    issuedOn: "2025-01-15"
+                    expiresOn: "2027-01-15"
+                    credentialId: LF-12345
+                    documentId: null
+                    status: valid
+                    verifiedBy: Hema HR
+                    verifiedAt: "2026-12-21T09:00:00Z"
+                    version: 1
+                canEdit: true
+                canEndorse: false
+                canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -43853,6 +45201,198 @@ components:
         canVerify:
           type: boolean
           description: The caller may verify the nominations (HR managing the records; never the employee).
+    SkillCategory:
+      type: string
+      pattern: ^(languages_frameworks|cloud_devops|data|spoken_languages|other)$
+      description: Languages and frameworks, cloud and DevOps, data, spoken languages, or other. Another value is 422.
+    Skill:
+      type: object
+      required:
+        - id
+        - name
+        - category
+        - proficiency
+        - years
+        - endorsedBy
+        - endorsedAt
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        category:
+          $ref: "#/components/schemas/SkillCategory"
+        proficiency:
+          type: integer
+        years:
+          type:
+            - integer
+            - "null"
+        endorsedBy:
+          type:
+            - string
+            - "null"
+          description: The name of the manager who endorsed it; a change of name, category or proficiency clears it.
+        endorsedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        version:
+          type: integer
+          description: For If-Match on a change or removal.
+    Certification:
+      type: object
+      required:
+        - id
+        - name
+        - issuer
+        - issuedOn
+        - expiresOn
+        - credentialId
+        - documentId
+        - status
+        - verifiedBy
+        - verifiedAt
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        issuer:
+          type: string
+        issuedOn:
+          type: string
+          format: date
+        expiresOn:
+          type:
+            - string
+            - "null"
+          format: date
+        credentialId:
+          type:
+            - string
+            - "null"
+        documentId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        status:
+          type: string
+          pattern: ^(valid|expiring|expired)$
+          description: Expired after its expiry date, expiring within 60 days of it (the design's "Renew soon"), otherwise valid.
+        verifiedBy:
+          type:
+            - string
+            - "null"
+          description: The name of the HR person who verified it; any change clears it.
+        verifiedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        version:
+          type: integer
+    Skills:
+      type: object
+      required:
+        - employeeId
+        - skills
+        - certifications
+        - canEdit
+        - canEndorse
+        - canVerify
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+        skills:
+          type: array
+          description: By category, then name.
+          items:
+            $ref: "#/components/schemas/Skill"
+        certifications:
+          type: array
+          description: Latest issue date first.
+          items:
+            $ref: "#/components/schemas/Certification"
+        canEdit:
+          type: boolean
+          description: Whether the caller adds, changes and removes them (the person, or HR managing their records).
+        canEndorse:
+          type: boolean
+          description: Whether the caller is the person's reporting manager, who endorses skills.
+        canVerify:
+          type: boolean
+          description: Whether the caller is HR managing the person's records and not the person, who verifies certifications.
+    SkillWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - category
+        - proficiency
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: Unique among the person's skills, ignoring case (409 skill_exists).
+        category:
+          $ref: "#/components/schemas/SkillCategory"
+        proficiency:
+          type: integer
+          minimum: 1
+          maximum: 4
+          description: 1 beginner, 2 intermediate, 3 advanced, 4 expert.
+        years:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          maximum: 60
+    CertificationWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - issuer
+        - issuedOn
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        issuer:
+          type: string
+          minLength: 1
+          maxLength: 150
+        issuedOn:
+          type: string
+          format: date
+          description: Not after the company's today (422 /issuedOn).
+        expiresOn:
+          type:
+            - string
+            - "null"
+          format: date
+          description: Not before the issue date (422 /expiresOn); none when it does not expire.
+        credentialId:
+          type:
+            - string
+            - "null"
+          maxLength: 100
+        documentId:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The certificate, one of the person's own documents, not rejected (422 /documentId).
     FamilyMemberWrite:
       type: object
       additionalProperties: false

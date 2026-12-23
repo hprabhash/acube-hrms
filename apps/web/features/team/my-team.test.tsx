@@ -116,6 +116,8 @@ describe("TeamMemberDetail", () => {
     const { api } = routedApi((c) => {
       if (c.url === "/team/members/e2") return [200, ravi];
       if (c.url === "/employees/e2/attendance/days") return [200, { month: "2026-12", lateDays: 0, data: [] }];
+      // Z-41c1 added the member's skills to this page; they load, so the only retry is the balances'.
+      if (c.url === "/employees/e2/skills") return [200, { employeeId: "e2", skills: [], certifications: [], canEdit: false, canEndorse: true, canVerify: false }];
       return [500, { type: "/problems/internal-error", title: "x", status: 500, code: "internal_error" }];
     });
     render(<TeamMemberDetail api={api} employeeId="e2" today="2026-12-20" timeZone="Asia/Kolkata" />);

@@ -568,6 +568,46 @@ func (Unserved) AssignShift(context.Context, AssignShiftRequestObject) (AssignSh
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetEmployeeSkills(context.Context, GetEmployeeSkillsRequestObject) (GetEmployeeSkillsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddEmployeeCertification(context.Context, AddEmployeeCertificationRequestObject) (AddEmployeeCertificationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemoveEmployeeCertification(context.Context, RemoveEmployeeCertificationRequestObject) (RemoveEmployeeCertificationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateEmployeeCertification(context.Context, UpdateEmployeeCertificationRequestObject) (UpdateEmployeeCertificationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) VerifyEmployeeCertification(context.Context, VerifyEmployeeCertificationRequestObject) (VerifyEmployeeCertificationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddEmployeeSkill(context.Context, AddEmployeeSkillRequestObject) (AddEmployeeSkillResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemoveEmployeeSkill(context.Context, RemoveEmployeeSkillRequestObject) (RemoveEmployeeSkillResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateEmployeeSkill(context.Context, UpdateEmployeeSkillRequestObject) (UpdateEmployeeSkillResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) WithdrawSkillEndorsement(context.Context, WithdrawSkillEndorsementRequestObject) (WithdrawSkillEndorsementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) EndorseEmployeeSkill(context.Context, EndorseEmployeeSkillRequestObject) (EndorseEmployeeSkillResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetEmployeeStatutoryNumbers(context.Context, GetEmployeeStatutoryNumbersRequestObject) (GetEmployeeStatutoryNumbersResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1321,6 +1361,34 @@ func (Unserved) ListMySessions(context.Context, ListMySessionsRequestObject) (Li
 }
 
 func (Unserved) RevokeMySession(context.Context, RevokeMySessionRequestObject) (RevokeMySessionResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMySkills(context.Context, GetMySkillsRequestObject) (GetMySkillsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddMyCertification(context.Context, AddMyCertificationRequestObject) (AddMyCertificationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemoveMyCertification(context.Context, RemoveMyCertificationRequestObject) (RemoveMyCertificationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateMyCertification(context.Context, UpdateMyCertificationRequestObject) (UpdateMyCertificationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddMySkill(context.Context, AddMySkillRequestObject) (AddMySkillResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemoveMySkill(context.Context, RemoveMySkillRequestObject) (RemoveMySkillResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateMySkill(context.Context, UpdateMySkillRequestObject) (UpdateMySkillResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

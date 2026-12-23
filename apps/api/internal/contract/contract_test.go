@@ -242,9 +242,11 @@ func TestIdempotentOperationsComeFromTheContract(t *testing.T) {
 	// (IMP-297): requestCompOff, a create like requestWorkFromHome (raised from 63). Z-33b (IMP-314):
 	// registerAttendanceDevice, a creating POST (raised from 64). Z-35a (IMP-318): copyHolidayCalendar,
 	// which creates the next year's calendar (raised from 65).
-	// Z-37b (IMP-322): createLicence, a creating POST (raised from 66).
-	if len(c.idempotent) != 67 {
-		t.Fatalf("%d operations declare Idempotency-Key, want 67 (66 tenant creates, with createRole since IMP-239, the statutory rule version, rule confirmation and format confirmation since Z-20, the two family member adds since Z-22c, the CTC review's confirmation since Z-24, requestCompOff since Z-30b and registerAttendanceDevice since Z-33b, copyHolidayCalendar since Z-35a, createLicence since Z-37b, and createTenant)", len(c.idempotent))
+	// Z-37b (IMP-322): createLicence, a creating POST (raised from 66). Z-41c1 (IMP-341):
+	// addMySkill, addMyCertification, addEmployeeSkill and addEmployeeCertification, creates like the
+	// family member adds (raised from 67).
+	if len(c.idempotent) != 71 {
+		t.Fatalf("%d operations declare Idempotency-Key, want 71 (70 tenant creates, the four skill and certification adds since Z-41c1, with createRole since IMP-239, the statutory rule version, rule confirmation and format confirmation since Z-20, the two family member adds since Z-22c, the CTC review's confirmation since Z-24, requestCompOff since Z-30b and registerAttendanceDevice since Z-33b, copyHolidayCalendar since Z-35a, createLicence since Z-37b, and createTenant)", len(c.idempotent))
 	}
 	r := chi.NewRouter()
 	var got string
