@@ -108,6 +108,12 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-91c | My projects shows own logged hours: this month per project, all time by client (PRJ-004; IMP-370) | sweep | done |
 | Z-52c | Projects › Settings: dashboard and planner settings editable, lock shown before a save (KL-121; migration 00229; IMP-371) | sweep | done |
 | Z-52d | Onboarding settings editable in the UI: template, agenda, thresholds, joined status (KL-121; migration 00230; IMP-373) | sweep | done |
+| Z-92a | Scheduled reports: privileged recipients link only (D-40); last day of month and quarter (D-42); recipients stay company people (D-41) (KL-159, KL-160, KL-161) | owner 2026-12-23 | open |
+| Z-92b | HR reopens a timesheet week with a reason (D-44); Done % on project entries and the export (D-45) (KL-137) | owner 2026-12-23 | open |
+| Z-92c | Leave encashment on request in the last month of the leave year, HR approves, paid by payroll (D-43) (KL-122) | owner 2026-12-23 | open |
+| Z-92d | People overview: today's late arrivals and outside-office check-ins (D-46) (KL-98) | owner 2026-12-23 | open |
+| Z-92e | Resource planner capacity leaves out branch holidays and weekly offs (D-47) (KL-87) | owner 2026-12-23 | open |
+| Z-92f | Privacy and Acceptable use pages, per-company text (D-48) (KL-100) | owner 2026-12-23 | open |
 | Z-52e | Lock notice before a save on the organization, notifications, help desk and exits settings screens (KL-121; IMP-372) | sweep | done |
 | Z-90 | Final verification, reports and handover | all | todo |
 
