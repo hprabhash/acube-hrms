@@ -2232,3 +2232,15 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
 - **Full suite (`db/scripts/test.sh`, migrations up, down to zero, up; 254 files):** 251 passed and 3 failed (01, 14 and 95), plus the 100-way concurrency check. All three failures were stale checks from earlier units, now fixed (Z-91b). Each passes alone: 01, 14 and 95, with 10, 39 and 231 rerun after 00228.
 - **The run was not clean at the end.** 00228 was applied to acube_test while it ran, so a full rerun is due at the final checkpoint (Z-90).
 - **Go:** TestPassportAndVisas and TestCertificationReminders pass on the template at 228; vet passes for employees.
+
+### cp22b: clean full database rerun (after Z-91b)
+
+- **`db/scripts/test.sh` (migrations up, down to zero, up; 254 files):** all 254 passed, plus the 100-way concurrency check ("ALL DATABASE TESTS PASSED", exit 0). This closes the cp22 rerun noted above.
+
+### Z-91c self-review (Codex unavailable until 11 Jan 2027)
+
+- **Tenancy and scope:** the query runs in the bound read transaction, so row security scopes it to the tenant. `leave.OwnEmployee` restricts it to the caller's own employee row. The joins carry tenant_id. No other person's hours can be read, and the test checks that.
+- **Correctness:** the month comes from the tenant's time zone, as elsewhere; the month filter is a half-open range. Sums are cast to float8 to match the schema's numbers. The HAVING clause drops zero-hour projects.
+- **Contract:** additionalProperties false, month pattern `YYYY-MM`, 409 as on the sibling operations. The contract checks pass, with no breaking change.
+- **UI:** the hours load separately, so a failure never hides the projects. The by-client list sums by client id. Numbers use en-IN grouping.
+- **Checks run:** timesheets integration package and api package pass; vitest features/projects 84 passed; tsc 0; lint 0; contract checks pass; Playwright projects-pages 14 passed (desktop-light, mobile-light).

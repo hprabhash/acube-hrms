@@ -165,7 +165,8 @@ describe("ProjectDetail", () => {
 
 describe("MyProjects", () => {
   it("splits current, upcoming and past, and sums today's allocation", async () => {
-    const { api } = routedApi(() => [
+    // Z-91c: My projects also asks for /me/project-hours (its own test); here only the assignments answer.
+    const { api } = routedApi((c) => c.url === "/me/project-hours" ? [404] : [
       200,
       page([
         assignment("a1"),
@@ -190,7 +191,7 @@ describe("MyProjects", () => {
   });
 
   it("shows an empty state", async () => {
-    const { api } = routedApi(() => [200, page([])]);
+    const { api } = routedApi((c) => (c.url === "/me/project-hours" ? [404] : [200, page([])]));
     render(<MyProjects api={api} today="2026-12-11" />);
     expect(await screen.findByText("No projects yet")).toBeTruthy();
   });

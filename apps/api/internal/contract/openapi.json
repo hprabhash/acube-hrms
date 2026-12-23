@@ -22348,6 +22348,74 @@
     }
    }
   },
+  "/me/project-hours": {
+   "get": {
+    "operationId": "getMyProjectHours",
+    "tags": [
+     "Timesheets"
+    ],
+    "summary": "My hours by project",
+    "description": "Z-91c (PRJ-004; MyProjects.dc.html \"Hours logged … this month\" and \"Hours by client\"): the caller's own timesheet hours by project, all time and in the company's current month. Counts every saved entry of a week that is not rejected (draft, submitted or approved), as \"logged\" reads on the design; approved hours alone are on the reports. Projects with no hours are left out.",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own timesheets; another person's IDs return 404."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "Hours by project.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MyProjectHours"
+        },
+        "example": {
+         "month": "2026-12",
+         "data": [
+          {
+           "project": {
+            "id": "00000000-0000-7000-8000-0000000000a8",
+            "code": "P1",
+            "name": "POS Modernisation"
+           },
+           "client": {
+            "id": "00000000-0000-7000-8000-0000000000a7",
+            "code": "CL1",
+            "name": "Kaveri Retail"
+           },
+           "totalHours": 326.5,
+           "monthHours": 41.5
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/me/timesheets/{weekStart}": {
    "parameters": [
     {
@@ -76670,6 +76738,53 @@
      },
      "name": {
       "type": "string"
+     }
+    }
+   },
+   "MyProjectHoursRow": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "project",
+     "client",
+     "totalHours",
+     "monthHours"
+    ],
+    "properties": {
+     "project": {
+      "$ref": "#/components/schemas/NamedRef"
+     },
+     "client": {
+      "$ref": "#/components/schemas/NamedRef"
+     },
+     "totalHours": {
+      "type": "number",
+      "minimum": 0
+     },
+     "monthHours": {
+      "type": "number",
+      "minimum": 0
+     }
+    }
+   },
+   "MyProjectHours": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "month",
+     "data"
+    ],
+    "description": "Z-91c (PRJ-004) the caller's hours by project, all time and in the company's current month.",
+    "properties": {
+     "month": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}$"
+     },
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/MyProjectHoursRow"
+      }
      }
     }
    },

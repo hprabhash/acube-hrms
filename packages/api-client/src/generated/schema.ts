@@ -5964,6 +5964,26 @@ export type paths = {
         readonly patch: operations["updateMyContact"];
         readonly trace?: never;
     };
+    readonly "/me/project-hours": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My hours by project
+         * @description Z-91c (PRJ-004; MyProjects.dc.html "Hours logged … this month" and "Hours by client"): the caller's own timesheet hours by project, all time and in the company's current month. Counts every saved entry of a week that is not rejected (draft, submitted or approved), as "logged" reads on the design; approved hours alone are on the reports. Projects with no hours are left out.
+         */
+        readonly get: operations["getMyProjectHours"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/reimbursements": {
         readonly parameters: {
             readonly query?: never;
@@ -15968,6 +15988,17 @@ export type components = {
             readonly employee: components["schemas"]["EmployeeSummary"] | null;
             readonly hrOwned: readonly components["schemas"]["ProfileField"][];
             readonly user: components["schemas"]["AccountUser"];
+        };
+        /** @description Z-91c (PRJ-004) the caller's hours by project, all time and in the company's current month. */
+        readonly MyProjectHours: {
+            readonly data: readonly components["schemas"]["MyProjectHoursRow"][];
+            readonly month: string;
+        };
+        readonly MyProjectHoursRow: {
+            readonly client: components["schemas"]["NamedRef"];
+            readonly monthHours: number;
+            readonly project: components["schemas"]["NamedRef"];
+            readonly totalHours: number;
         };
         readonly MyReimbursements: {
             /** @description Who approves the caller's claims with a manager step; null sends them straight to payroll. */
@@ -43402,6 +43433,52 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyProjectHours: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Hours by project. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "month": "2026-12",
+                     *       "data": [
+                     *         {
+                     *           "project": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a8",
+                     *             "code": "P1",
+                     *             "name": "POS Modernisation"
+                     *           },
+                     *           "client": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a7",
+                     *             "code": "CL1",
+                     *             "name": "Kaveri Retail"
+                     *           },
+                     *           "totalHours": 326.5,
+                     *           "monthHours": 41.5
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyProjectHours"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

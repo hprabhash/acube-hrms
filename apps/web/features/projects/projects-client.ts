@@ -78,6 +78,10 @@ export const createProjectKeyed = (api: ApiClient, body: Schemas["ProjectCreate"
 export const createAssignmentKeyed = (api: ApiClient, projectId: string, body: Schemas["AssignmentCreate"]) =>
   call<Assignment>(() => api.POST("/projects/{projectId}/assignments", { params: { path: { projectId }, header: key() }, body }));
 
+/** Z-91c (PRJ-004): the caller's own logged hours by project, all time and this month. */
+export type MyProjectHours = Schemas["MyProjectHours"];
+export const myProjectHours = (api: ApiClient) => call<MyProjectHours>(() => api.GET("/me/project-hours"));
+
 export const listMyAssignments = async (api: ApiClient, cursor?: string) =>
   page<Assignment>(await call(() => api.GET("/me/assignments", { params: { query: { limit: 100, ...(cursor ? { cursor } : {}) } } })));
 

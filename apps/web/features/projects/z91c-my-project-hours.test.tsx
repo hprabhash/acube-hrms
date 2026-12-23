@@ -1,0 +1,59 @@
+// Z-91c (PRJ-004; MyProjects.dc.html "Hours logged … this month", "Hours by client · All time"): My
+// projects shows the person's own logged hours from GET /me/project-hours: this month on each
+// current project, all time in the summary, and all time by client. Fictional data.
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { routedApi } from "@/lib/fake-api";
+import { axeViolations } from "@/test/axe";
+import { MyProjects } from "./my-projects";
+
+const assignment = (id: string, project: { id: string; code: string; name: string }, startDate = "2026-04-01", endDate: string | null = null) => ({
+  id, project, employee: { id: "e2", employeeCode: "ATS-000102", displayName: "Divya Natarajan" },
+  startDate, endDate, allocationPercent: "50.00", billable: true, roleOnProject: "Developer", version: '"1"',
+});
+const portal = { id: "p1", code: "NW-PORTAL", name: "Customer portal rebuild" };
+const fleet = { id: "p2", code: "BP-TRACK", name: "Fleet tracking app" };
+const old = { id: "p3", code: "OLD", name: "Old work" };
+const kaveri = { id: "c1", code: "KAV", name: "Kaveri Retail" };
+const orbis = { id: "c2", code: "ORB", name: "Orbis Freight" };
+
+function api(hoursFail = false) {
+  return routedApi((c) => {
+    if (c.url === "/me/assignments")
+      return [200, { data: [assignment("a1", portal), assignment("a2", fleet), assignment("a3", old, "2025-01-01", "2025-12-31")], page: { limit: 100, nextCursor: null } }];
+    if (c.url === "/me/project-hours")
+      return hoursFail
+        ? [500, { status: 500, title: "Server error" }]
+        : [200, { month: "2026-12", data: [
+            { project: portal, client: kaveri, totalHours: 326.5, monthHours: 41.5 },
+            { project: old, client: kaveri, totalHours: 120, monthHours: 0 },
+            { project: fleet, client: orbis, totalHours: 12, monthHours: 12 },
+          ] }];
+    return [404];
+  });
+}
+
+describe("My projects hours", () => {
+  it("shows this month's hours on each current project, the total, and hours by client", async () => {
+    const { api: client } = api();
+    const { container } = render(<MyProjects api={client} today="2026-12-11" />);
+    const portalCard = (await screen.findByRole("heading", { level: 3, name: "Customer portal rebuild" })).closest("li")!;
+    expect(await within(portalCard as HTMLElement).findByText("41.5 h this month")).toBeTruthy();
+    const fleetCard = screen.getByRole("heading", { level: 3, name: "Fleet tracking app" }).closest("li")!;
+    expect(within(fleetCard as HTMLElement).getByText("12 h this month")).toBeTruthy();
+    const summary = screen.getByRole("list", { name: "Summary" });
+    expect(summary.textContent).toMatch(/Projects so far3458\.5 h logged in all/);
+    const byClient = screen.getByRole("region", { name: "Hours by client" });
+    expect(within(byClient).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Kaveri Retail446.5 h", "Orbis Freight12 h"]);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("keeps the projects when the hours cannot be read", async () => {
+    const { api: client } = api(true);
+    render(<MyProjects api={client} today="2026-12-11" />);
+    const portalCard = (await screen.findByRole("heading", { level: 3, name: "Customer portal rebuild" })).closest("li")!;
+    expect(await within(portalCard as HTMLElement).findByText("—")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Hours by client" })).toBeNull();
+    expect(screen.getByRole("table", { name: "All my projects" })).toBeTruthy();
+  });
+});

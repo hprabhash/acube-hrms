@@ -2111,6 +2111,15 @@ Object.assign(LISTS, {
     ],
     page: { limit: 50, nextCursor: null },
   },
+  // Z-91c (PRJ-004): the person's own hours by project, all time and this month.
+  "/api/v1/me/project-hours": {
+    month: "2026-12",
+    data: [
+      { project: { id: id(951), code: "NW-PORTAL-REBUILD", name: PROJECT.name }, client: { id: PROJECT.client.id, code: PROJECT.client.code, name: PROJECT.client.name }, totalHours: 3402.5, monthHours: 41.5 },
+      { project: { id: id(953), code: "BP-TRACK", name: "Fleet tracking app" }, client: { id: PROJECT.client.id, code: PROJECT.client.code, name: PROJECT.client.name }, totalHours: 286, monthHours: 12 },
+      { project: { id: id(952), code: "INT-HRMS", name: "Internal HR system" }, client: { id: id(942), code: "INTERNAL", name: "Acubetech internal" }, totalHours: 802, monthHours: 0 },
+    ],
+  },
   "/api/v1/me/assignments": {
     data: [
       ASSIGNMENT,

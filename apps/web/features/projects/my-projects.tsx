@@ -1,14 +1,15 @@
 "use client";
 // My projects (12-03; PRJ-004): the signed-in person's current and past assignments, with
-// their role, allocation and dates. Hours logged arrive with timesheets (BR-TIM-001), so the
-// screen shows none yet and says so. No permission is needed: everyone sees their own.
+// their role, allocation and dates, and (Z-91c) their own logged hours from GET
+// /me/project-hours: this month on each current project, all time in the summary and by client.
+// No permission is needed: everyone sees their own.
 import type { ApiClient } from "@acube/api-client";
 import { EmptyState, ErrorState, LoadingRows, StatusPill, cardClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
-import { formatDate, listMyAssignments, period, type Assignment } from "./projects-client";
+import { formatDate, listMyAssignments, myProjectHours, period, type Assignment } from "./projects-client";
 import { Allocation } from "./project-detail";
 import { BillablePill } from "./projects";
 
@@ -28,6 +29,9 @@ const WHEN_LABEL: Record<When, { status: string; label: string }> = {
 
 export function MyProjects({ api, today }: { api: ApiClient; today: string }) {
   const [state, reload] = useLoad(() => listMyAssignments(api), [api]);
+  // Z-91c: loaded on its own, so the projects stay when the hours cannot be read.
+  const [hours] = useLoad(() => myProjectHours(api), [api]);
+  const rows = hours.kind === "ok" ? hours.data.data : null;
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading your projects" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
   const all = state.data.data;
@@ -39,7 +43,11 @@ export function MyProjects({ api, today }: { api: ApiClient; today: string }) {
       <ul aria-label="Summary" className={cn(cardClass, "grid divide-ac-border sm:grid-cols-3 sm:divide-x max-sm:divide-y")}>
         <Stat label="Working on now" value={String(current.length)} note={current.length === 1 ? "project" : "projects"} />
         <Stat label="Allocated now" value={`${Math.round(total * 100) / 100}%`} note={total > 100 ? "More than 100%: talk to your manager" : "of your time"} />
-        <Stat label="Projects so far" value={String(projects)} note="Hours logged arrive with timesheets" />
+        <Stat
+          label="Projects so far"
+          value={String(projects)}
+          note={rows ? `${hoursText(rows.reduce((n, r) => n + r.totalHours, 0))} logged in all` : "Hours logged: not available"}
+        />
       </ul>
       {all.length === 0 ? (
         <EmptyState title="No projects yet">When a project manager assigns you to a project, it appears here.</EmptyState>
@@ -73,12 +81,19 @@ export function MyProjects({ api, today }: { api: ApiClient; today: string }) {
                         <dt className="text-[12px] text-ac-muted">Since</dt>
                         <dd className="font-medium text-ac-fg">{formatDate(a.startDate)}</dd>
                       </div>
+                      <div className="col-span-2 grid gap-0.5">
+                        <dt className="text-[12px] text-ac-muted">Hours logged</dt>
+                        <dd className="font-medium text-ac-fg tabular-nums">
+                          {rows ? `${hoursText(rows.find((r) => r.project.id === a.project.id)?.monthHours ?? 0)} this month` : "—"}
+                        </dd>
+                      </div>
                     </dl>
                   </li>
                 ))}
               </ul>
             </section>
           )}
+          {rows && rows.length > 0 && <HoursByClient rows={rows} />}
           <section aria-labelledby="all-h" className={cn(cardClass, "min-w-0")}>
             <h2 id="all-h" className="border-b border-ac-border px-5 py-4 text-[15px] font-semibold text-ac-fg">
               All projects
@@ -119,6 +134,38 @@ export function MyProjects({ api, today }: { api: ApiClient; today: string }) {
         </>
       )}
     </div>
+  );
+}
+
+/** Hours as "41.5 h" or "3,402 h". */
+const hoursText = (h: number) => `${h.toLocaleString("en-IN", { maximumFractionDigits: 2 })} h`;
+
+/** Z-91c: all-time hours by client (MyProjects.dc.html "Hours by client · All time"), largest first. */
+function HoursByClient({ rows }: { rows: readonly { client: { id: string; name: string }; totalHours: number }[] }) {
+  const by = new Map<string, { name: string; hours: number }>();
+  for (const r of rows) {
+    const c = by.get(r.client.id) ?? { name: r.client.name, hours: 0 };
+    c.hours += r.totalHours;
+    by.set(r.client.id, c);
+  }
+  const list = [...by.values()].sort((a, b) => b.hours - a.hours);
+  return (
+    <section aria-labelledby="by-client-h" className={cn(cardClass, "grid gap-3 px-5 py-4")}>
+      <div className="grid gap-0.5">
+        <h2 id="by-client-h" className="text-[15px] font-semibold text-ac-fg">
+          Hours by client
+        </h2>
+        <p className="text-[12px] text-ac-muted">All time, from your timesheets (rejected weeks left out)</p>
+      </div>
+      <ul className="divide-y divide-ac-border">
+        {list.map((c) => (
+          <li key={c.name} className="flex items-center justify-between gap-3 py-2 text-[13px]">
+            <span className="min-w-0 break-words text-ac-fg">{c.name}</span>
+            <span className="font-semibold whitespace-nowrap text-ac-fg tabular-nums">{hoursText(c.hours)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

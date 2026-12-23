@@ -8797,3 +8797,10 @@ Migration 00228 renames the column `valid_to`, beside `valid_from`:
 The same run found two more stale pinned lists, both updated with a comment:
 - db test 14's database event names lacked Z-52a's four `policy_setting.change_*` names (as test 39 did);
 - db test 95's policy setting areas lacked 00212's `employee_records`.
+
+## IMP-370: Z-91c, My projects shows the person's own logged hours (PRJ-004; MyProjects.dc.html)
+
+- **What:** `GET /me/project-hours` (`getMyProjectHours`, own rule, no grant) returns the caller's hours by project. Each row has the client, all-time hours and hours in the company's current month (the month is in the reply). My projects shows "n h this month" on each current project card, "n h logged in all" in the summary, and an "Hours by client" card with all-time hours, largest first, as the design shows ("Hours logged … this month", "Hours by client · All time").
+- **Provisional default (routine engineering, not an HR rule):** "logged" counts every saved entry of a week that is not rejected (draft, submitted or approved). That is what the person has logged, and the design's word is "logged". The reports and project income count approved hours only; that is unchanged. Projects with no hours are left out.
+- **Errors:** an account with no employee record gets 409 `no_employee_record`, as on the other "my" timesheet operations. If the hours cannot be read, the projects still show and the hours read "—"; the by-client card is hidden.
+- **Tests:** TestMyProjectHours (red at 404 unserved, then green; another person's hours never count; a rejected week drops out), `z91c-my-project-hours.test.tsx` (2), and the projects-pages spec on desktop-light and mobile-light. The old MyProjects test now routes by URL (with a comment).

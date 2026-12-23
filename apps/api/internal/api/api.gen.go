@@ -12289,6 +12289,20 @@ type MyProfile struct {
 	User          AccountUser      `json:"user"`
 }
 
+// MyProjectHours Z-91c (PRJ-004) the caller's hours by project, all time and in the company's current month.
+type MyProjectHours struct {
+	Data  []MyProjectHoursRow `json:"data"`
+	Month string              `json:"month"`
+}
+
+// MyProjectHoursRow defines model for MyProjectHoursRow.
+type MyProjectHoursRow struct {
+	Client     NamedRef `json:"client"`
+	MonthHours float32  `json:"monthHours"`
+	Project    NamedRef `json:"project"`
+	TotalHours float32  `json:"totalHours"`
+}
+
 // MyReimbursements defines model for MyReimbursements.
 type MyReimbursements struct {
 	// Approver Who approves the caller's claims with a manager step; null sends them straight to payroll.
@@ -22863,6 +22877,9 @@ type ServerInterface interface {
 	// UpdateMyContact Edit my contact details
 	// (PATCH /me/profile/contact)
 	UpdateMyContact(w http.ResponseWriter, r *http.Request, params UpdateMyContactParams)
+	// GetMyProjectHours My hours by project
+	// (GET /me/project-hours)
+	GetMyProjectHours(w http.ResponseWriter, r *http.Request)
 	// GetMyReimbursements My reimbursement claims
 	// (GET /me/reimbursements)
 	GetMyReimbursements(w http.ResponseWriter, r *http.Request)
@@ -25796,6 +25813,12 @@ func (_ Unimplemented) GetMyProfile(w http.ResponseWriter, r *http.Request) {
 // UpdateMyContact Edit my contact details
 // (PATCH /me/profile/contact)
 func (_ Unimplemented) UpdateMyContact(w http.ResponseWriter, r *http.Request, params UpdateMyContactParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyProjectHours My hours by project
+// (GET /me/project-hours)
+func (_ Unimplemented) GetMyProjectHours(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -39193,6 +39216,20 @@ func (siw *ServerInterfaceWrapper) UpdateMyContact(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetMyProjectHours operation middleware
+func (siw *ServerInterfaceWrapper) GetMyProjectHours(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyProjectHours(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMyReimbursements operation middleware
 func (siw *ServerInterfaceWrapper) GetMyReimbursements(w http.ResponseWriter, r *http.Request) {
 
@@ -49066,6 +49103,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/timesheets", wrapper.ListMyTimesheetWeeks)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/project-hours", wrapper.GetMyProjectHours)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/timesheets/{weekStart}", wrapper.GetMyTimesheetWeek)
@@ -123757,6 +123797,172 @@ func (response UpdateMyContactdefaultApplicationProblemPlusJSONResponse) VisitUp
 	return err
 }
 
+type GetMyProjectHoursRequestObject struct {
+}
+
+type GetMyProjectHoursResponseObject interface {
+	VisitGetMyProjectHoursResponse(w http.ResponseWriter) error
+}
+
+type GetMyProjectHours200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetMyProjectHours200JSONResponse struct {
+	Body    MyProjectHours
+	Headers GetMyProjectHours200ResponseHeaders
+}
+
+func (response GetMyProjectHours200JSONResponse) VisitGetMyProjectHoursResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyProjectHours401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyProjectHours401ApplicationProblemPlusJSONResponse) VisitGetMyProjectHoursResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyProjectHours409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyProjectHours409ApplicationProblemPlusJSONResponse) VisitGetMyProjectHoursResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyProjectHours429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyProjectHours429ApplicationProblemPlusJSONResponse) VisitGetMyProjectHoursResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyProjectHoursdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetMyProjectHoursdefaultApplicationProblemPlusJSONResponse) VisitGetMyProjectHoursResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMyReimbursementsRequestObject struct {
 }
 
@@ -183666,6 +183872,9 @@ type StrictServerInterface interface {
 	// UpdateMyContact Edit my contact details
 	// (PATCH /me/profile/contact)
 	UpdateMyContact(ctx context.Context, request UpdateMyContactRequestObject) (UpdateMyContactResponseObject, error)
+	// GetMyProjectHours My hours by project
+	// (GET /me/project-hours)
+	GetMyProjectHours(ctx context.Context, request GetMyProjectHoursRequestObject) (GetMyProjectHoursResponseObject, error)
 	// GetMyReimbursements My reimbursement claims
 	// (GET /me/reimbursements)
 	GetMyReimbursements(ctx context.Context, request GetMyReimbursementsRequestObject) (GetMyReimbursementsResponseObject, error)
@@ -194552,6 +194761,30 @@ func (sh *strictHandler) UpdateMyContact(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateMyContactResponseObject); ok {
 		if err := validResponse.VisitUpdateMyContactResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyProjectHours operation middleware
+func (sh *strictHandler) GetMyProjectHours(w http.ResponseWriter, r *http.Request) {
+	var request GetMyProjectHoursRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyProjectHours(ctx, request.(GetMyProjectHoursRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyProjectHours")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyProjectHoursResponseObject); ok {
+		if err := validResponse.VisitGetMyProjectHoursResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

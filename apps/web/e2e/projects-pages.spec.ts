@@ -103,6 +103,9 @@ test("my projects", async ({ page }, info) => {
   await page.goto("/me/projects");
   const main = page.getByRole("main");
   await expect(main.getByRole("table", { name: "All my projects" })).toContainText("Internal HR system", { timeout: 15_000 });
+  // Z-91c (PRJ-004): own logged hours, this month per project and all time by client.
+  await expect(main.getByText("41.5 h this month")).toBeVisible();
+  await expect(main.getByRole("region", { name: "Hours by client" })).toContainText("3,688.5 h");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-projects.png`, fullPage: true });
 });

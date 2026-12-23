@@ -1396,6 +1396,10 @@ func (Unserved) UpdateMyContact(context.Context, UpdateMyContactRequestObject) (
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetMyProjectHours(context.Context, GetMyProjectHoursRequestObject) (GetMyProjectHoursResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetMyReimbursements(context.Context, GetMyReimbursementsRequestObject) (GetMyReimbursementsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

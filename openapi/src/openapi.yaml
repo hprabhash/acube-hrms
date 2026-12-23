@@ -441,6 +441,8 @@ paths:
     $ref: paths/attendance.yaml#/employee-attendance-days
   /me/timesheets:
     $ref: paths/timesheets.yaml#/me-timesheets
+  /me/project-hours:
+    $ref: paths/timesheets.yaml#/me-project-hours
   /me/timesheets/{weekStart}:
     $ref: paths/timesheets.yaml#/me-timesheet-week
   /me/timesheets/{weekStart}/projects:
