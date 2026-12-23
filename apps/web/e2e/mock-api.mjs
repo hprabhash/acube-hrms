@@ -882,7 +882,8 @@ const ATT_DAYS = Array.from({ length: 31 }, (_, i) => {
   if (i === 7) return { ...blank, kind: "no_record", correction: "pending" };
   // IMP-157: a past working day without a check-in or leave, flagged for HR.
   if (i === 8) return { ...blank, kind: "no_record", flag: { id: id(1531), kind: "absent", status: "open" } };
-  if (i > 10) return blank;
+  // Z-51c: an upcoming working day has its scheduled shift, as the API gives it.
+  if (i > 10) return { ...blank, shift: SHIFT_REF };
   const ps = [
     {
       id: id(1300 + i * 4),
@@ -924,14 +925,16 @@ const ATT_DAYS = Array.from({ length: 31 }, (_, i) => {
     marks: i === 9 ? ["late"] : i === 10 ? ["late", "over_daily_limit"] : [],
   };
 });
+// Z-51c: today's check-in two hours ago, so the dashboard's ring and timeline show a real day.
+const CHECKED_IN_AT = new Date(Date.now() - 2 * 3600_000);
 const ATT_TODAY = {
-  date: "2026-12-11",
+  date: CHECKED_IN_AT.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
   checkedIn: true,
   locationRequested: false,
   punches: [
     {
       id: id(1399),
-      punchedAt: at("2026-12-11", "09:05"),
+      punchedAt: CHECKED_IN_AT.toISOString(),
       direction: "in",
       source: "web",
     },

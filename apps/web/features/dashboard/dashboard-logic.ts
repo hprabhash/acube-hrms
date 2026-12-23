@@ -169,7 +169,7 @@ export function minutesInZone(at: Date, timeZone: string): number {
   return n("hour") * 60 + n("minute");
 }
 
-export type ShiftLine = { ticks: string[]; shift: { left: number; width: number }; work: { left: number; width: number }[]; now: number | null; label: string };
+export type ShiftLine = { ticks: { label: string; at: number }[]; shift: { left: number; width: number }; work: { left: number; width: number }[]; now: number | null; label: string };
 export type ShiftView = { shiftMinutes: number; shiftWords: string; percent: number; ends: string; line: ShiftLine | null };
 
 /** The ring's share of the shift worked (whole per cent, at most 100), "Shift ends", and the day's
@@ -211,8 +211,9 @@ export function shiftView(
   const from = Math.floor(Math.min(...points) / 60) * 60;
   const to = Math.max(from + 180, Math.ceil(Math.max(...points) / 60) * 60);
   const pct = (m: number) => Math.round(((m - from) / (to - from)) * 1000) / 10;
-  const ticks: string[] = [];
-  for (let m = from; m < to; m += 180) ticks.push(timeOf(m));
+  // Each tick is placed at its own time, the axis's end included when it falls on one.
+  const ticks: { label: string; at: number }[] = [];
+  for (let m = from; m <= to; m += 180) ticks.push({ label: timeOf(m), at: pct(m) });
   const first = spans[0]?.[0];
   const last = spans.at(-1)?.[1];
   const label =

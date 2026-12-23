@@ -1120,9 +1120,15 @@ function ShiftRing({ view, worked }: { view: ShiftView; worked: string }) {
               <span className="absolute -top-1 -ml-px h-[18px] w-0.5 rounded-[1px] bg-ac-fg shadow-[0_0_0_3px_var(--ac-card)]" style={{ left: `${view.line.now}%` }} />
             )}
           </div>
-          <div aria-hidden="true" className="mt-1.5 flex justify-between text-[11px] text-ac-muted tabular-nums">
-            {view.line.ticks.map((t) => (
-              <span key={t}>{t}</span>
+          <div aria-hidden="true" className="relative mt-1.5 h-4 text-[11px] text-ac-muted tabular-nums">
+            {view.line.ticks.map((t, i, all) => (
+              <span
+                key={t.label}
+                className={cn("absolute top-0", i === 0 ? "" : i === all.length - 1 && t.at >= 95 ? "-translate-x-full" : "-translate-x-1/2")}
+                style={{ left: `${t.at}%` }}
+              >
+                {t.label}
+              </span>
             ))}
           </div>
         </div>

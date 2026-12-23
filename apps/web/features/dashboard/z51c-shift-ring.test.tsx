@@ -21,7 +21,13 @@ describe("shiftView", () => {
     expect(v.shiftWords).toBe("9h");
     expect(v.ends).toBe("18:30 · 4h 54m left");
     expect(v.line).not.toBeNull();
-    expect(v.line!.ticks).toEqual(["09:00", "12:00", "15:00", "18:00"]);
+    // 09:00 to 19:00, a tick every 3 hours at its own place (19:00 is not a tick).
+    expect(v.line!.ticks).toEqual([
+      { label: "09:00", at: 0 },
+      { label: "12:00", at: 30 },
+      { label: "15:00", at: 60 },
+      { label: "18:00", at: 90 },
+    ]);
     expect(v.line!.label).toBe("Shift 09:30 to 18:30. Worked from 09:12 to now.");
     expect(v.line!.now).not.toBeNull();
   });

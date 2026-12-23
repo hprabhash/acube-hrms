@@ -1974,3 +1974,4 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
   - vitest dashboard (37) and organisation;
   - tsc and lint;
   - dashboard spec on desktop-light and mobile-light.
+- **Follow-up from the browser check.** The first screenshot showed no ring, because the mock gave upcoming days no shift and dated its check-in 11 Dec. Upcoming weekdays in the mock now carry the shift, and the check-in is two hours before now. The tick labels were spread evenly rather than placed at their times; each tick is now placed at its own time, with the axis's end included. The dashboard and attendance specs (22) pass.
