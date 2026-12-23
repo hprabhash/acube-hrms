@@ -2267,3 +2267,7 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
 - **Concurrency:** one If-Match save. A stale or conflicting reply reloads the settings, and the form remounts on the new version (keyed by version).
 - **Accessibility:** each item and agenda entry is a fieldset with a legend; each remove button names its item. The axe check passes in the component test.
 - **Checks run:** db test 244 red, then green; down-guard check passes; goose up to 230; Go template rebuilt at 230; vitest features/onboarding 49 passed; tsc 0; lint 0; Playwright onboarding-pages and policy-settings-page 11 passed (desktop-light, mobile-light).
+
+### cp23 checkpoint (2026-12-23)
+
+- vitest 241 files and 2,042 tests passed; Playwright 447 passed and 13 skipped in six batches, after a full run was stopped by low memory; Go vet clean, and every Go package passed in batches. Details are in TEST_REPORT.md under "Checkpoint 2026-12-23".

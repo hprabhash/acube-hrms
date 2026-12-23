@@ -2,7 +2,21 @@
 
 Final verification before owner-led acceptance testing, run on 2026-12-19 and 2026-12-20 on the development laptop (Windows 11, PostgreSQL 19 on port 54329). Branch `security/threat-model`, at or after commit `956c8b1`. Every result below is from a run in this session; nothing is assumed.
 
-## Summary
+## Checkpoint 2026-12-23 (cp22b and cp23, after Z-91c, Z-52c, Z-52e and Z-52d; migrations through 00230)
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database tests | `bash db/scripts/test.sh` (clean run, cp22b, at 00228) | ALL DATABASE TESTS PASSED: 254 files plus the 100-way concurrency check. Tests 243 and 244 (00229, 00230) were then run alone, red and then green |
+| Go: vet | `go vet -tags integration ./...` (in `apps/api`) | OK |
+| Go: unit and integration | `go test -tags integration -count=1 -p 1 ./...` in package batches | Every package with tests passed. The first batch was cut off by my own 590 s limit (exit 143), and authn and payroll hit Go's default 10-minute package timeout under memory pressure. All three were rerun with `-timeout 45m` and passed; no assertion failed |
+| Web: unit and component | `npx vitest run` (in `apps/web`) | 241 files, 2,042 tests passed |
+| Web: types and lint | `npx tsc --noEmit -p .`, `npm run lint` | Clean |
+| Browser tests, mock API | `npx playwright test --project=desktop-light --project=mobile-light --workers=1` | The single full run was stopped by low memory ("Target crashed" and "worker process exited", not product failures). Rerun in six batches of ten spec files: 447 passed, 13 skipped by design, 0 failed |
+| Contract | `bash openapi/scripts/check.sh` (after Z-91c) | ALL CONTRACT CHECKS PASSED |
+
+The owner's tiered test plan of 2026-12-20 applies: the browser tests run at desktop-light and mobile-light only. The real-API journeys were not rerun in this checkpoint.
+
+## Summary (2026-12-19 and 2026-12-20)
 
 | Gate | Command (from the repository root unless stated) | Result |
 | --- | --- | --- |
