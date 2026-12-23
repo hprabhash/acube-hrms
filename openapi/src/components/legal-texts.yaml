@@ -1,0 +1,42 @@
+# The company's Privacy and Acceptable use texts (Z-92f; owner decision D-48; KL-100; IMP-377).
+LegalTexts:
+  type: object
+  description: >-
+    The company's Privacy and Acceptable use texts, area legal: versioned and lockable like every
+    policy area (IMP-152). A null text is still to be supplied by the company; the product supplies
+    no legal wording of its own.
+  required: [privacyText, acceptableUseText, source, effectiveFrom, version, canEdit]
+  properties:
+    privacyText:
+      type: [string, "null"]
+      maxLength: 20000
+      description: The privacy notice as plain text, paragraphs separated by blank lines; null until supplied.
+    acceptableUseText:
+      type: [string, "null"]
+      maxLength: 20000
+      description: The acceptable use policy as plain text; null until supplied.
+    source:
+      type: string
+      description: The source of the texts in force (none yet, or a company setting).
+    effectiveFrom:
+      type: [string, "null"]
+      format: date
+      description: The day the texts in force apply from; null until the company supplies them.
+    version:
+      type: string
+      description: The ETag value for If-Match.
+    canEdit:
+      type: boolean
+      description: Whether the caller may change them (an org admin for all branches).
+LegalTextsPut:
+  type: object
+  additionalProperties: false
+  required: [privacyText, acceptableUseText]
+  properties:
+    privacyText:
+      type: [string, "null"]
+      maxLength: 20000
+      description: Null or blank clears it, so the page says it is to be supplied by the company.
+    acceptableUseText:
+      type: [string, "null"]
+      maxLength: 20000

@@ -3833,6 +3833,7 @@ const (
 	PolicySettingAreaHelpdesk         PolicySettingArea = "helpdesk"
 	PolicySettingAreaLeave            PolicySettingArea = "leave"
 	PolicySettingAreaLeavePolicy      PolicySettingArea = "leave_policy"
+	PolicySettingAreaLegal            PolicySettingArea = "legal"
 	PolicySettingAreaLegalDetails     PolicySettingArea = "legal_details"
 	PolicySettingAreaLoans            PolicySettingArea = "loans"
 	PolicySettingAreaNotifications    PolicySettingArea = "notifications"
@@ -3872,6 +3873,8 @@ func (e PolicySettingArea) Valid() bool {
 	case PolicySettingAreaLeave:
 		return true
 	case PolicySettingAreaLeavePolicy:
+		return true
+	case PolicySettingAreaLegal:
 		return true
 	case PolicySettingAreaLegalDetails:
 		return true
@@ -11487,6 +11490,35 @@ type LegalDetailsPut struct {
 
 	// Tan The TAN for TDS, AAAA99999A.
 	Tan *string `json:"tan"`
+}
+
+// LegalTexts The company's Privacy and Acceptable use texts, area legal: versioned and lockable like every policy area (IMP-152). A null text is still to be supplied by the company; the product supplies no legal wording of its own.
+type LegalTexts struct {
+	// AcceptableUseText The acceptable use policy as plain text; null until supplied.
+	AcceptableUseText *string `json:"acceptableUseText"`
+
+	// CanEdit Whether the caller may change them (an org admin for all branches).
+	CanEdit bool `json:"canEdit"`
+
+	// EffectiveFrom The day the texts in force apply from; null until the company supplies them.
+	EffectiveFrom *openapi_types.Date `json:"effectiveFrom"`
+
+	// PrivacyText The privacy notice as plain text, paragraphs separated by blank lines; null until supplied.
+	PrivacyText *string `json:"privacyText"`
+
+	// Source The source of the texts in force (none yet, or a company setting).
+	Source string `json:"source"`
+
+	// Version The ETag value for If-Match.
+	Version string `json:"version"`
+}
+
+// LegalTextsPut defines model for LegalTextsPut.
+type LegalTextsPut struct {
+	AcceptableUseText *string `json:"acceptableUseText"`
+
+	// PrivacyText Null or blank clears it, so the page says it is to be supplied by the company.
+	PrivacyText *string `json:"privacyText"`
 }
 
 // LetterheadPut The company logo and the signatory's signature image (Z-27e, owner decision D-14 (4)), both given: the current id to keep one, another to replace it, null to remove it. A new image is a ready letterhead_image upload of the caller's (PNG or JPEG, scanned); anything else is 422 with its pointer.
@@ -19607,6 +19639,12 @@ type ListWorkFromHomeParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// UpdateLegalTextsParams defines parameters for UpdateLegalTexts.
+type UpdateLegalTextsParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // ListLicencesParams defines parameters for ListLicences.
 type ListLicencesParams struct {
 	BranchId *openapi_types.UUID `form:"branchId,omitempty" json:"branchId,omitempty"`
@@ -20984,6 +21022,9 @@ type UpdateLeaveSettingsJSONRequestBody = LeaveSettingsUpdate
 
 // CloseLeaveYearJSONRequestBody defines body for CloseLeaveYear for application/json ContentType.
 type CloseLeaveYearJSONRequestBody = LeaveYearClosingCreate
+
+// UpdateLegalTextsJSONRequestBody defines body for UpdateLegalTexts for application/json ContentType.
+type UpdateLegalTextsJSONRequestBody = LegalTextsPut
 
 // CreateLicenceJSONRequestBody defines body for CreateLicence for application/json ContentType.
 type CreateLicenceJSONRequestBody = LicenceWrite
@@ -22604,6 +22645,12 @@ type ServerInterface interface {
 	// CloseLeaveYear Preview or close a leave year
 	// (POST /leave/year-closings)
 	CloseLeaveYear(w http.ResponseWriter, r *http.Request)
+	// GetLegalTexts The company's Privacy and Acceptable use texts
+	// (GET /legal-texts)
+	GetLegalTexts(w http.ResponseWriter, r *http.Request)
+	// UpdateLegalTexts Change the company's Privacy and Acceptable use texts
+	// (PUT /legal-texts)
+	UpdateLegalTexts(w http.ResponseWriter, r *http.Request, params UpdateLegalTextsParams)
 	// ListLicences Software licences
 	// (GET /licences)
 	ListLicences(w http.ResponseWriter, r *http.Request, params ListLicencesParams)
@@ -25261,6 +25308,18 @@ func (_ Unimplemented) ListLeaveYearClosings(w http.ResponseWriter, r *http.Requ
 // CloseLeaveYear Preview or close a leave year
 // (POST /leave/year-closings)
 func (_ Unimplemented) CloseLeaveYear(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetLegalTexts The company's Privacy and Acceptable use texts
+// (GET /legal-texts)
+func (_ Unimplemented) GetLegalTexts(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateLegalTexts Change the company's Privacy and Acceptable use texts
+// (PUT /legal-texts)
+func (_ Unimplemented) UpdateLegalTexts(w http.ResponseWriter, r *http.Request, params UpdateLegalTextsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -36552,6 +36611,65 @@ func (siw *ServerInterfaceWrapper) CloseLeaveYear(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CloseLeaveYear(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLegalTexts operation middleware
+func (siw *ServerInterfaceWrapper) GetLegalTexts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLegalTexts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateLegalTexts operation middleware
+func (siw *ServerInterfaceWrapper) UpdateLegalTexts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateLegalTextsParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateLegalTexts(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -49472,6 +49590,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/employee-record-settings", wrapper.UpdateEmployeeRecordSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/legal-texts", wrapper.GetLegalTexts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/legal-texts", wrapper.UpdateLegalTexts)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/email-sending", wrapper.GetEmailSending)
@@ -106053,6 +106177,435 @@ type CloseLeaveYeardefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CloseLeaveYeardefaultApplicationProblemPlusJSONResponse) VisitCloseLeaveYearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLegalTextsRequestObject struct {
+}
+
+type GetLegalTextsResponseObject interface {
+	VisitGetLegalTextsResponse(w http.ResponseWriter) error
+}
+
+type GetLegalTexts200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type GetLegalTexts200JSONResponse struct {
+	Body    LegalTexts
+	Headers GetLegalTexts200ResponseHeaders
+}
+
+func (response GetLegalTexts200JSONResponse) VisitGetLegalTextsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLegalTexts401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetLegalTexts401ApplicationProblemPlusJSONResponse) VisitGetLegalTextsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLegalTexts429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetLegalTexts429ApplicationProblemPlusJSONResponse) VisitGetLegalTextsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLegalTextsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetLegalTextsdefaultApplicationProblemPlusJSONResponse) VisitGetLegalTextsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLegalTextsRequestObject struct {
+	Params UpdateLegalTextsParams
+	Body   *UpdateLegalTextsJSONRequestBody
+}
+
+type UpdateLegalTextsResponseObject interface {
+	VisitUpdateLegalTextsResponse(w http.ResponseWriter) error
+}
+
+type UpdateLegalTexts200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type UpdateLegalTexts200JSONResponse struct {
+	Body    LegalTexts
+	Headers UpdateLegalTexts200ResponseHeaders
+}
+
+func (response UpdateLegalTexts200JSONResponse) VisitUpdateLegalTextsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLegalTexts401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLegalTexts401ApplicationProblemPlusJSONResponse) VisitUpdateLegalTextsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLegalTexts403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLegalTexts403ApplicationProblemPlusJSONResponse) VisitUpdateLegalTextsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLegalTexts409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLegalTexts409ApplicationProblemPlusJSONResponse) VisitUpdateLegalTextsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLegalTexts412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLegalTexts412ApplicationProblemPlusJSONResponse) VisitUpdateLegalTextsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLegalTexts422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLegalTexts422ApplicationProblemPlusJSONResponse) VisitUpdateLegalTextsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLegalTexts428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLegalTexts428ApplicationProblemPlusJSONResponse) VisitUpdateLegalTextsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLegalTexts429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLegalTexts429ApplicationProblemPlusJSONResponse) VisitUpdateLegalTextsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLegalTextsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateLegalTextsdefaultApplicationProblemPlusJSONResponse) VisitUpdateLegalTextsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -183599,6 +184152,12 @@ type StrictServerInterface interface {
 	// CloseLeaveYear Preview or close a leave year
 	// (POST /leave/year-closings)
 	CloseLeaveYear(ctx context.Context, request CloseLeaveYearRequestObject) (CloseLeaveYearResponseObject, error)
+	// GetLegalTexts The company's Privacy and Acceptable use texts
+	// (GET /legal-texts)
+	GetLegalTexts(ctx context.Context, request GetLegalTextsRequestObject) (GetLegalTextsResponseObject, error)
+	// UpdateLegalTexts Change the company's Privacy and Acceptable use texts
+	// (PUT /legal-texts)
+	UpdateLegalTexts(ctx context.Context, request UpdateLegalTextsRequestObject) (UpdateLegalTextsResponseObject, error)
 	// ListLicences Software licences
 	// (GET /licences)
 	ListLicences(ctx context.Context, request ListLicencesRequestObject) (ListLicencesResponseObject, error)
@@ -192198,6 +192757,63 @@ func (sh *strictHandler) CloseLeaveYear(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CloseLeaveYearResponseObject); ok {
 		if err := validResponse.VisitCloseLeaveYearResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetLegalTexts operation middleware
+func (sh *strictHandler) GetLegalTexts(w http.ResponseWriter, r *http.Request) {
+	var request GetLegalTextsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLegalTexts(ctx, request.(GetLegalTextsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLegalTexts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLegalTextsResponseObject); ok {
+		if err := validResponse.VisitGetLegalTextsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateLegalTexts operation middleware
+func (sh *strictHandler) UpdateLegalTexts(w http.ResponseWriter, r *http.Request, params UpdateLegalTextsParams) {
+	var request UpdateLegalTextsRequestObject
+
+	request.Params = params
+
+	var body UpdateLegalTextsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateLegalTexts(ctx, request.(UpdateLegalTextsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateLegalTexts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateLegalTextsResponseObject); ok {
+		if err := validResponse.VisitUpdateLegalTextsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

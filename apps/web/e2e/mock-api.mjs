@@ -2379,6 +2379,17 @@ Object.assign(LISTS, {
     reminderDays: 60,
   },
   // Z-41c2 (IMP-342): the employee records settings.
+  // Z-92f (D-48): the company's texts, the privacy notice supplied (fictional) and the acceptable use
+  // policy still to be supplied.
+  "/api/v1/legal-texts": {
+    privacyText:
+      "This fictional notice stands in for the company's own.\n\nHR keeps your records for employment, pay and statutory work, and shares them only as the law or your consent allows.",
+    acceptableUseText: null,
+    source: "Company setting",
+    effectiveFrom: "2026-12-23",
+    version: '"2"',
+    canEdit: true,
+  },
   "/api/v1/employee-record-settings": {
     certificationReminderDays: 60,
     travelReminderDays: 60,

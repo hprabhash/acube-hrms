@@ -24300,6 +24300,109 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /legal-texts:
+    get:
+      operationId: getLegalTexts
+      tags:
+        - Organization
+      summary: The company's Privacy and Acceptable use texts
+      description: "Z-92f (D-48): the company's texts, null until it supplies them, with their version and source. Everyone signed in to the company reads them."
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: The caller's own company's texts; every signed-in person of the company reads them.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The texts.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegalTexts"
+              example:
+                privacyText: null
+                acceptableUseText: null
+                source: "No text yet: to be supplied by the company (owner decision D-48, IMP-377)"
+                effectiveFrom: null
+                version: '"1765965600000000"'
+                canEdit: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateLegalTexts
+      tags:
+        - Organization
+      summary: Change the company's Privacy and Acceptable use texts
+      description: A new version of the legal area (IMP-152) from today; a null or blank text clears it. A locked area is 409 setting_locked. Each text is at most 20,000 characters (422 /privacyText, /acceptableUseText). Audited without the text.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: organization.settings.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: organization.legal_texts_updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegalTextsPut"
+            example:
+              privacyText: Our privacy notice.
+              acceptableUseText: null
+      responses:
+        "200":
+          description: The texts.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegalTexts"
+              example:
+                privacyText: null
+                acceptableUseText: null
+                source: "No text yet: to be supplied by the company (owner decision D-48, IMP-377)"
+                effectiveFrom: null
+                version: '"1765965600000000"'
+                canEdit: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /email-sending:
     get:
       operationId: getEmailSending
@@ -49226,6 +49329,7 @@ components:
         - appraisals
         - retention
         - employee_records
+        - legal
       description: A policy settings area; each is one existing settings store and the tables its lock covers.
     PolicySettingLock:
       type: object
@@ -59970,6 +60074,62 @@ components:
           type: integer
           minimum: 1
           maximum: 365
+    LegalTexts:
+      type: object
+      description: "The company's Privacy and Acceptable use texts, area legal: versioned and lockable like every policy area (IMP-152). A null text is still to be supplied by the company; the product supplies no legal wording of its own."
+      required:
+        - privacyText
+        - acceptableUseText
+        - source
+        - effectiveFrom
+        - version
+        - canEdit
+      properties:
+        privacyText:
+          type:
+            - string
+            - "null"
+          maxLength: 20000
+          description: The privacy notice as plain text, paragraphs separated by blank lines; null until supplied.
+        acceptableUseText:
+          type:
+            - string
+            - "null"
+          maxLength: 20000
+          description: The acceptable use policy as plain text; null until supplied.
+        source:
+          type: string
+          description: The source of the texts in force (none yet, or a company setting).
+        effectiveFrom:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The day the texts in force apply from; null until the company supplies them.
+        version:
+          type: string
+          description: The ETag value for If-Match.
+        canEdit:
+          type: boolean
+          description: Whether the caller may change them (an org admin for all branches).
+    LegalTextsPut:
+      type: object
+      additionalProperties: false
+      required:
+        - privacyText
+        - acceptableUseText
+      properties:
+        privacyText:
+          type:
+            - string
+            - "null"
+          maxLength: 20000
+          description: Null or blank clears it, so the page says it is to be supplied by the company.
+        acceptableUseText:
+          type:
+            - string
+            - "null"
+          maxLength: 20000
     EmailTestStatus:
       type: object
       required:

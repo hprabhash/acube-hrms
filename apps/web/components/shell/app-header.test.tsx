@@ -241,6 +241,17 @@ describe("account menu", () => {
     expect(screen.getByRole("menuitem", { name: "Help & support" }).getAttribute("href")).toBe("/helpdesk");
   });
 
+  // Z-92f (D-48): the company's Privacy and Acceptable use pages, just above Help & support.
+  it("offers the Privacy and Acceptable use pages", async () => {
+    const u = userEvent.setup();
+    renderHeader();
+    await u.click(screen.getByRole("button", { name: "Account menu: Divya Natarajan" }));
+    const items = screen.getAllByRole("menuitem").map((m) => m.textContent);
+    expect(items.slice(-4, -2)).toEqual(["Privacy", "Acceptable use"]);
+    expect(screen.getByRole("menuitem", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
+    expect(screen.getByRole("menuitem", { name: "Acceptable use" }).getAttribute("href")).toBe("/acceptable-use");
+  });
+
   it("lives on the avatar and signs out", async () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign });

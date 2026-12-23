@@ -8,6 +8,8 @@ export const SETTINGS_TABS = [
   { id: "notifications", label: "Notifications", href: "/admin/settings/notifications" },
   // IMP-186: how long each kind of record is kept; off by default (owner decision 2026-12-16 F7).
   { id: "retention", label: "Data retention", href: "/admin/settings/retention" },
+  // Z-92f (D-48): the company's own Privacy and Acceptable use texts.
+  { id: "legal", label: "Privacy and acceptable use", href: "/admin/settings/legal" },
   { id: "email-templates", label: "Email templates", href: "/admin/integrations/email-templates" },
 ];
 

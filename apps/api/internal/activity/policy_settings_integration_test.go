@@ -64,7 +64,8 @@ func TestPolicySettingsList(t *testing.T) {
 	// Z-41c2 (IMP-342) adds employee_records (the certification reminder days; screen HR › Employees › Records settings).
 	// IMP-178 adds statutory_outputs (the ECR's NCP rounding and the output formats; screen Payroll › Settings › Statutory outputs).
 	// IMP-182 adds appraisals (the rating scale and the stages; screen HR › Appraisals › Settings).
-	want := []string{"organization", "notifications", "attendance", "leave", "payroll", "exits", "onboarding", "helpdesk", "projects", "leave_policy", "approvals", "timesheets", "loans", "claims", "assets", "aadhaar", "email", "legal_details", "policies", "statutory_outputs", "appraisals", "retention", "employee_records"}
+	// Z-92f (D-48, 2026-12-23): legal (the Privacy and Acceptable use texts) is the 24th area.
+	want := []string{"organization", "notifications", "attendance", "leave", "payroll", "exits", "onboarding", "helpdesk", "projects", "leave_policy", "approvals", "timesheets", "loans", "claims", "assets", "aadhaar", "email", "legal_details", "policies", "statutory_outputs", "appraisals", "retention", "employee_records", "legal"}
 	if len(all) != len(want) {
 		t.Fatalf("an org admin sees %d areas, want %d: %+v", len(all), len(want), all)
 	}

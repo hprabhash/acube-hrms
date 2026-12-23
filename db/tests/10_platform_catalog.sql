@@ -770,7 +770,9 @@ SELECT pg_temp.assert_eq(
   -- 00226 (Z-52a): +6, policy_setting_row_part and policy_setting_write_row (no grant), policy_setting_capture,
   --   schedule_policy_setting_change and cancel_policy_setting_change (acube_app), apply_policy_setting_changes
   --   (acube_worker), definers; 741 to 747.
-  '747 664dbdb3201e5ac5431796d5060734d4', 'app function catalogue fingerprint');
+  -- 00231 to 00234 (Z-92a, b, e): functions replaced with the same signatures; no new function.
+  -- 00235 (Z-92f): +1, add_legal_texts (trigger, no grant), definer; 747 to 748.
+  '748 3533e326219fc1467231f86eacce56a9', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

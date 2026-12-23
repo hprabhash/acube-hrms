@@ -641,6 +641,8 @@ paths:
     $ref: paths/aadhaar.yaml#/aadhaar-settings
   /employee-record-settings:
     $ref: paths/skills.yaml#/employee-record-settings
+  /legal-texts:
+    $ref: paths/legal-texts.yaml#/legal-texts
   /email-sending:
     $ref: paths/email-sending.yaml#/email-sending
   /email-sending/test:

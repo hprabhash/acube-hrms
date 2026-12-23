@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useTheme } from "next-themes";
-import { Bell, CircleUser, Info, Keyboard, LogOut, Monitor, Moon, ShieldCheck, Sun } from "lucide-react";
+import { Bell, CircleUser, FileText, Info, Keyboard, LogOut, Monitor, Moon, Scale, ShieldCheck, Sun } from "lucide-react";
 import { createApiClient } from "@acube/api-client";
 import { signOut } from "@/features/auth/auth-client";
 import {
@@ -135,6 +135,19 @@ export function AccountMenu({
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
+        {/* Z-92f (D-48): the company's own Privacy and Acceptable use texts. */}
+        <DropdownMenuItem asChild>
+          <Link href="/privacy">
+            <FileText {...icon} />
+            Privacy
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/acceptable-use">
+            <Scale {...icon} />
+            Acceptable use
+          </Link>
+        </DropdownMenuItem>
         {/* Z-51a (KL-36; Main.dc.html): help and support is the help desk. */}
         <DropdownMenuItem asChild>
           <Link href="/helpdesk">

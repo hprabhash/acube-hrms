@@ -12,7 +12,7 @@ import sys
 
 GROUPS = [
     ("Platform", "tenants platform_users platform_sessions platform_recovery_codes platform_audit_events "
-     "organization_settings organization_legal_details employee_id_sequences company_suspension_requests policy_setting_versions policy_setting_locks policy_setting_schedules"),
+     "organization_settings organization_legal_details legal_texts employee_id_sequences company_suspension_requests policy_setting_versions policy_setting_locks policy_setting_schedules"),
     ("Organization", "branches departments designations holiday_calendars holidays optional_holidays master_values master_value_labels grades"),
     ("Identity and access", "users password_credentials external_identities sessions mfa_totp_factors mfa_recovery_codes "
      "trusted_devices two_step_challenges authentication_events invitations password_reset_tokens email_verification_tokens "
@@ -62,7 +62,7 @@ _PERSONAL = (
     "organization_legal_details policy_acknowledgements policy_reminders policy_reminder_runs appraisal_reminder_runs appraisal_nudges tax_proof_reminders employee_family_members employee_nominations employee_skills employee_certifications employee_visas employee_nomination_filings"
 )
 _INTERNAL = (
-    "tenants organization_settings employee_id_sequences company_suspension_requests branches branch_geofences attendance_devices departments designations "
+    "tenants organization_settings legal_texts employee_id_sequences company_suspension_requests branches branch_geofences attendance_devices departments designations "
     "holiday_calendars holidays optional_holidays roles role_permissions leave_types leave_settings leave_policy_settings approval_settings timesheet_settings loan_settings claim_settings aadhaar_settings employee_record_settings file_object_purges assets asset_settings software_licences asset_maintenance accessory_categories accessory_items payroll_settings statutory_output_settings "
     "salary_components salary_structures salary_structure_lines payroll_runs projects tax_declaration_windows claim_types "
     "statutory_rule_versions statutory_rule_confirmations statutory_format_confirmations "

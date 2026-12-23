@@ -4375,6 +4375,30 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/legal-texts": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The company's Privacy and Acceptable use texts
+         * @description Z-92f (D-48): the company's texts, null until it supplies them, with their version and source. Everyone signed in to the company reads them.
+         */
+        readonly get: operations["getLegalTexts"];
+        /**
+         * Change the company's Privacy and Acceptable use texts
+         * @description A new version of the legal area (IMP-152) from today; a null or blank text clears it. A locked area is 409 setting_locked. Each text is at most 20,000 characters (422 /privacyText, /acceptableUseText). Audited without the text.
+         */
+        readonly put: operations["updateLegalTexts"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/licences": {
         readonly parameters: {
             readonly query?: never;
@@ -15379,6 +15403,29 @@ export type components = {
             /** @description The TAN for TDS, AAAA99999A. */
             readonly tan: string | null;
         };
+        /** @description The company's Privacy and Acceptable use texts, area legal: versioned and lockable like every policy area (IMP-152). A null text is still to be supplied by the company; the product supplies no legal wording of its own. */
+        readonly LegalTexts: {
+            /** @description The acceptable use policy as plain text; null until supplied. */
+            readonly acceptableUseText: string | null;
+            /** @description Whether the caller may change them (an org admin for all branches). */
+            readonly canEdit: boolean;
+            /**
+             * Format: date
+             * @description The day the texts in force apply from; null until the company supplies them.
+             */
+            readonly effectiveFrom: string | null;
+            /** @description The privacy notice as plain text, paragraphs separated by blank lines; null until supplied. */
+            readonly privacyText: string | null;
+            /** @description The source of the texts in force (none yet, or a company setting). */
+            readonly source: string;
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+        };
+        readonly LegalTextsPut: {
+            readonly acceptableUseText: string | null;
+            /** @description Null or blank clears it, so the page says it is to be supplied by the company. */
+            readonly privacyText: string | null;
+        };
         /** @description The company logo and the signatory's signature image (Z-27e, owner decision D-14 (4)), both given: the current id to keep one, another to replace it, null to remove it. A new image is a ready letterhead_image upload of the caller's (PNG or JPEG, scanned); anything else is 422 with its pointer. */
         readonly LetterheadPut: {
             /** Format: uuid */
@@ -17632,7 +17679,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details" | "policies" | "statutory_outputs" | "appraisals" | "retention" | "employee_records";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details" | "policies" | "statutory_outputs" | "appraisals" | "retention" | "employee_records" | "legal";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -37756,6 +37803,94 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getLegalTexts: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The texts. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "privacyText": null,
+                     *       "acceptableUseText": null,
+                     *       "source": "No text yet: to be supplied by the company (owner decision D-48, IMP-377)",
+                     *       "effectiveFrom": null,
+                     *       "version": "\"1765965600000000\"",
+                     *       "canEdit": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LegalTexts"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateLegalTexts: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "privacyText": "Our privacy notice.",
+                 *       "acceptableUseText": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LegalTextsPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The texts. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "privacyText": null,
+                     *       "acceptableUseText": null,
+                     *       "source": "No text yet: to be supplied by the company (owner decision D-48, IMP-377)",
+                     *       "effectiveFrom": null,
+                     *       "version": "\"1765965600000000\"",
+                     *       "canEdit": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LegalTexts"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

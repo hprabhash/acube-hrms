@@ -7,9 +7,10 @@
 //
 // Not ported, by decision (IMP-074): the holiday cards, the Holidays link and dialog, and the
 // branch chip, because nothing before sign-in may depend on a company (X-25); the
-// "Single sign-on" tab, because no single sign-on is offered (X-12, AUTH-015); the Privacy and
-// Acceptable use links, because those pages do not exist; and the fixed "12 hours" session
-// note, because each company sets its own timeout.
+// "Single sign-on" tab, because no single sign-on is offered (X-12, AUTH-015); and the fixed
+// "12 hours" session note, because each company sets its own timeout. Since Z-92f (D-48) the
+// footer's Legal links open company-neutral pages that send people to sign in to read their
+// company's own Privacy and Acceptable use texts.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -143,7 +144,9 @@ export function SignedOutFrame({ children }: { children: ReactNode }) {
           </main>
           <footer className="v2-foot">
             <span>© ACubetech Solutions Pvt Ltd 2026. All rights reserved.</span>
-            <nav aria-label="Support">
+            <nav aria-label="Legal">
+              <Link href="/legal/privacy">Privacy</Link>
+              <Link href="/legal/acceptable-use">Acceptable use</Link>
               <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
             </nav>
           </footer>

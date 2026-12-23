@@ -1024,6 +1024,14 @@ func (Unserved) CloseLeaveYear(context.Context, CloseLeaveYearRequestObject) (Cl
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetLegalTexts(context.Context, GetLegalTextsRequestObject) (GetLegalTextsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateLegalTexts(context.Context, UpdateLegalTextsRequestObject) (UpdateLegalTextsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListLicences(context.Context, ListLicencesRequestObject) (ListLicencesResponseObject, error) {
 	return nil, ErrNotImplemented
 }
