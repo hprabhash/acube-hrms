@@ -51,6 +51,7 @@ import {
 } from "./leave-client";
 import { wfhMonthUsed, wfhProblem } from "./leave-policy-logic";
 import { CompOffSection } from "./comp-off";
+import { MyEncashment } from "./encashment";
 import { AttachCertificate, LeaveDocumentLinks } from "./leave-documents";
 import { MaternityBenefits } from "./maternity-benefits";
 
@@ -350,6 +351,7 @@ export function MyLeave({
 
       <WorkFromHomeSection state={wfh} today={today} cancelling={cancelling} onCancel={(r) => void doCancelWfh(r)} onRetry={reloadWfh} />
       <CompOffSection api={api} today={today} />
+      <MyEncashment api={api} />
       <MaternityBenefits api={api} />
 
       {requestingWfh && (

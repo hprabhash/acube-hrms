@@ -2637,6 +2637,24 @@ func (e LeaveAccrual) Valid() bool {
 	}
 }
 
+// Defines values for LeaveEncashmentDecisionDecision.
+const (
+	LeaveEncashmentDecisionDecisionApprove LeaveEncashmentDecisionDecision = "approve"
+	LeaveEncashmentDecisionDecisionReject  LeaveEncashmentDecisionDecision = "reject"
+)
+
+// Valid indicates whether the value is a known member of the LeaveEncashmentDecisionDecision enum.
+func (e LeaveEncashmentDecisionDecision) Valid() bool {
+	switch e {
+	case LeaveEncashmentDecisionDecisionApprove:
+		return true
+	case LeaveEncashmentDecisionDecisionReject:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LeaveKind.
 const (
 	LeaveKindBereavement      LeaveKind = "bereavement"
@@ -10940,6 +10958,63 @@ type LeaveDocumentAttach struct {
 	FileId openapi_types.UUID `json:"fileId"`
 }
 
+// LeaveEncashmentCreate defines model for LeaveEncashmentCreate.
+type LeaveEncashmentCreate struct {
+	Days        string             `json:"days"`
+	LeaveTypeId openapi_types.UUID `json:"leaveTypeId"`
+	Reason      *string            `json:"reason,omitempty"`
+}
+
+// LeaveEncashmentDecision defines model for LeaveEncashmentDecision.
+type LeaveEncashmentDecision struct {
+	Comment  *string                         `json:"comment,omitempty"`
+	Decision LeaveEncashmentDecisionDecision `json:"decision"`
+}
+
+// LeaveEncashmentDecisionDecision defines model for LeaveEncashmentDecision.Decision.
+type LeaveEncashmentDecisionDecision string
+
+// LeaveEncashmentList defines model for LeaveEncashmentList.
+type LeaveEncashmentList struct {
+	Data []LeaveEncashmentRequest `json:"data"`
+	Year int                      `json:"year"`
+}
+
+// LeaveEncashmentOption defines model for LeaveEncashmentOption.
+type LeaveEncashmentOption struct {
+	// Available The available balance today, in days.
+	Available string       `json:"available"`
+	LeaveType LeaveTypeRef `json:"leaveType"`
+
+	// Limit The days of the year the company lets one ask to encash of this type.
+	Limit string `json:"limit"`
+
+	// MayAsk What the caller may still ask, in days (0 when none).
+	MayAsk string `json:"mayAsk"`
+}
+
+// LeaveEncashmentRequest Z-92c (D-43; provisional). A request to encash earned leave days.
+type LeaveEncashmentRequest struct {
+	// CanDecide In HR's list only. Whether the caller may decide it.
+	CanDecide *bool     `json:"canDecide,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Days Whole or half days.
+	Days            string     `json:"days"`
+	DecidedAt       *time.Time `json:"decidedAt"`
+	DecisionComment *string    `json:"decisionComment"`
+
+	// Employee A reference to an employee, with display fields only.
+	Employee  PersonRef          `json:"employee"`
+	Id        openapi_types.UUID `json:"id"`
+	LeaveType LeaveTypeRef       `json:"leaveType"`
+	Reason    *string            `json:"reason"`
+	Status    LeaveRequestStatus `json:"status"`
+
+	// Year The leave year the days come from.
+	Year int `json:"year"`
+}
+
 // LeaveKind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual. `optional_holiday` (Z-35b; D-25 (2)) takes one optional holiday of the employee's calendars a request, within the policy's optionalHolidayLimit a year; one such type a company, paid, without an allowance or accrual.
 type LeaveKind string
 
@@ -10983,6 +11058,9 @@ type LeavePolicy struct {
 
 	// CompOffHalfDayMinutes Worked time that earns half a day, at most the full day's; 240 (4 hours) by default.
 	CompOffHalfDayMinutes int `json:"compOffHalfDayMinutes"`
+
+	// EncashRequestLimit Z-92c (D-43; provisional): the days of a leave year an employee may ask to encash of one leave type, in its last month; null (the default) for the days above the carry-forward cap; 0 to offer none. On update, left out or null means the default.
+	EncashRequestLimit *string `json:"encashRequestLimit"`
 
 	// EncashmentRate F2. Earned leave encashed on exit at the higher of fixed gross / 26 and the previous month's daily average earnings, or at gross / 26 only.
 	EncashmentRate LeavePolicyEncashmentRate `json:"encashmentRate"`
@@ -11058,6 +11136,9 @@ type LeavePolicyValues struct {
 
 	// CompOffHalfDayMinutes Worked time that earns half a day, at most the full day's; 240 (4 hours) by default.
 	CompOffHalfDayMinutes *int `json:"compOffHalfDayMinutes,omitempty"`
+
+	// EncashRequestLimit Z-92c (D-43; provisional): the days of a leave year an employee may ask to encash of one leave type, in its last month; null (the default) for the days above the carry-forward cap; 0 to offer none. On update, left out or null means the default.
+	EncashRequestLimit *string `json:"encashRequestLimit"`
 
 	// EncashmentRate F2. Earned leave encashed on exit at the higher of fixed gross / 26 and the previous month's daily average earnings, or at gross / 26 only.
 	EncashmentRate LeavePolicyValuesEncashmentRate `json:"encashmentRate"`
@@ -12269,6 +12350,21 @@ type MyGratuity struct {
 	// Wages Monthly wages under the Code from the salary in force; null without one.
 	Wages        *string `json:"wages"`
 	YearsCounted int     `json:"yearsCounted"`
+}
+
+// MyLeaveEncashments defines model for MyLeaveEncashments.
+type MyLeaveEncashments struct {
+	Data []LeaveEncashmentRequest `json:"data"`
+
+	// Open Whether the window (the leave year's last month) is open today.
+	Open bool `json:"open"`
+
+	// OpensOn The first day of the window of this year.
+	OpensOn openapi_types.Date `json:"opensOn"`
+
+	// Options Empty while the window is closed.
+	Options []LeaveEncashmentOption `json:"options"`
+	Year    int                     `json:"year"`
 }
 
 // MyLicence defines model for MyLicence.
@@ -19603,6 +19699,12 @@ type UpdateLeaveTypeParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// ListLeaveEncashmentsParams defines parameters for ListLeaveEncashments.
+type ListLeaveEncashmentsParams struct {
+	Year   *int                `form:"year,omitempty" json:"year,omitempty"`
+	Status *LeaveRequestStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
 // UpdateLeavePolicyParams defines parameters for UpdateLeavePolicy.
 type UpdateLeavePolicyParams struct {
 	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
@@ -19824,6 +19926,12 @@ type CountMyLeaveDaysParams struct {
 	EndDate   openapi_types.Date `form:"endDate" json:"endDate"`
 	StartHalf *StartHalf         `form:"startHalf,omitempty" json:"startHalf,omitempty"`
 	EndHalf   *EndHalf           `form:"endHalf,omitempty" json:"endHalf,omitempty"`
+}
+
+// RequestLeaveEncashmentParams defines parameters for RequestLeaveEncashment.
+type RequestLeaveEncashmentParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // ListMyLeaveRequestsParams defines parameters for ListMyLeaveRequests.
@@ -21034,6 +21142,9 @@ type CreateLeaveTypeJSONRequestBody = LeaveTypeCreate
 // UpdateLeaveTypeJSONRequestBody defines body for UpdateLeaveType for application/json ContentType.
 type UpdateLeaveTypeJSONRequestBody = LeaveTypePatch
 
+// DecideLeaveEncashmentJSONRequestBody defines body for DecideLeaveEncashment for application/json ContentType.
+type DecideLeaveEncashmentJSONRequestBody = LeaveEncashmentDecision
+
 // UpdateLeavePolicyJSONRequestBody defines body for UpdateLeavePolicy for application/json ContentType.
 type UpdateLeavePolicyJSONRequestBody = LeavePolicyValues
 
@@ -21114,6 +21225,9 @@ type UnlinkMyGoogleIdentityJSONRequestBody = ReauthRequest
 
 // StartGoogleLinkJSONRequestBody defines body for StartGoogleLink for application/json ContentType.
 type StartGoogleLinkJSONRequestBody = ReauthRequest
+
+// RequestLeaveEncashmentJSONRequestBody defines body for RequestLeaveEncashment for application/json ContentType.
+type RequestLeaveEncashmentJSONRequestBody = LeaveEncashmentCreate
 
 // ApplyForLeaveJSONRequestBody defines body for ApplyForLeave for application/json ContentType.
 type ApplyForLeaveJSONRequestBody = LeaveRequestCreate
@@ -22638,6 +22752,12 @@ type ServerInterface interface {
 	// UpdateLeaveType Change a leave type
 	// (PATCH /leave-types/{leaveTypeId})
 	UpdateLeaveType(w http.ResponseWriter, r *http.Request, leaveTypeId openapi_types.UUID, params UpdateLeaveTypeParams)
+	// ListLeaveEncashments Leave encashment requests
+	// (GET /leave/encashments)
+	ListLeaveEncashments(w http.ResponseWriter, r *http.Request, params ListLeaveEncashmentsParams)
+	// DecideLeaveEncashment Approve or reject a leave encashment request
+	// (POST /leave/encashments/{requestId}/decision)
+	DecideLeaveEncashment(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
 	// GetLeavePolicy Leave policy
 	// (GET /leave/policy)
 	GetLeavePolicy(w http.ResponseWriter, r *http.Request)
@@ -22875,6 +22995,15 @@ type ServerInterface interface {
 	// CountMyLeaveDays Count leave days
 	// (GET /me/leave/day-count)
 	CountMyLeaveDays(w http.ResponseWriter, r *http.Request, params CountMyLeaveDaysParams)
+	// ListMyLeaveEncashments My leave encashment requests, and what I may ask to encash
+	// (GET /me/leave/encashments)
+	ListMyLeaveEncashments(w http.ResponseWriter, r *http.Request)
+	// RequestLeaveEncashment Ask to encash earned leave
+	// (POST /me/leave/encashments)
+	RequestLeaveEncashment(w http.ResponseWriter, r *http.Request, params RequestLeaveEncashmentParams)
+	// CancelMyLeaveEncashment Cancel my leave encashment request
+	// (POST /me/leave/encashments/{requestId}/cancel)
+	CancelMyLeaveEncashment(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
 	// ListMyLeaveRequests My leave requests
 	// (GET /me/leave/requests)
 	ListMyLeaveRequests(w http.ResponseWriter, r *http.Request, params ListMyLeaveRequestsParams)
@@ -25280,6 +25409,18 @@ func (_ Unimplemented) UpdateLeaveType(w http.ResponseWriter, r *http.Request, l
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListLeaveEncashments Leave encashment requests
+// (GET /leave/encashments)
+func (_ Unimplemented) ListLeaveEncashments(w http.ResponseWriter, r *http.Request, params ListLeaveEncashmentsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DecideLeaveEncashment Approve or reject a leave encashment request
+// (POST /leave/encashments/{requestId}/decision)
+func (_ Unimplemented) DecideLeaveEncashment(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetLeavePolicy Leave policy
 // (GET /leave/policy)
 func (_ Unimplemented) GetLeavePolicy(w http.ResponseWriter, r *http.Request) {
@@ -25751,6 +25892,24 @@ func (_ Unimplemented) ListMyLeaveBalances(w http.ResponseWriter, r *http.Reques
 // CountMyLeaveDays Count leave days
 // (GET /me/leave/day-count)
 func (_ Unimplemented) CountMyLeaveDays(w http.ResponseWriter, r *http.Request, params CountMyLeaveDaysParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMyLeaveEncashments My leave encashment requests, and what I may ask to encash
+// (GET /me/leave/encashments)
+func (_ Unimplemented) ListMyLeaveEncashments(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RequestLeaveEncashment Ask to encash earned leave
+// (POST /me/leave/encashments)
+func (_ Unimplemented) RequestLeaveEncashment(w http.ResponseWriter, r *http.Request, params RequestLeaveEncashmentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelMyLeaveEncashment Cancel my leave encashment request
+// (POST /me/leave/encashments/{requestId}/cancel)
+func (_ Unimplemented) CancelMyLeaveEncashment(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -36224,6 +36383,78 @@ func (siw *ServerInterfaceWrapper) UpdateLeaveType(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListLeaveEncashments operation middleware
+func (siw *ServerInterfaceWrapper) ListLeaveEncashments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLeaveEncashmentsParams
+
+	// ------------- Optional query parameter "year" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "year", r.URL.Query(), &params.Year, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "year"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "year", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLeaveEncashments(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideLeaveEncashment operation middleware
+func (siw *ServerInterfaceWrapper) DecideLeaveEncashment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", chi.URLParam(r, "requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideLeaveEncashment(w, r, requestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetLeavePolicy operation middleware
 func (siw *ServerInterfaceWrapper) GetLeavePolicy(w http.ResponseWriter, r *http.Request) {
 
@@ -38644,6 +38875,87 @@ func (siw *ServerInterfaceWrapper) CountMyLeaveDays(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CountMyLeaveDays(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyLeaveEncashments operation middleware
+func (siw *ServerInterfaceWrapper) ListMyLeaveEncashments(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyLeaveEncashments(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestLeaveEncashment operation middleware
+func (siw *ServerInterfaceWrapper) RequestLeaveEncashment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RequestLeaveEncashmentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestLeaveEncashment(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelMyLeaveEncashment operation middleware
+func (siw *ServerInterfaceWrapper) CancelMyLeaveEncashment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", chi.URLParam(r, "requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelMyLeaveEncashment(w, r, requestId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -49177,6 +49489,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/me/work-from-home/{requestId}/cancel", wrapper.CancelMyWorkFromHome)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/leave/encashments", wrapper.ListMyLeaveEncashments)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/leave/encashments", wrapper.RequestLeaveEncashment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/leave/encashments/{requestId}/cancel", wrapper.CancelMyLeaveEncashment)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/comp-off", wrapper.ListMyCompOff)
 	})
 	r.Group(func(r chi.Router) {
@@ -49193,6 +49514,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/leave/work-from-home/{requestId}", wrapper.GetWorkFromHome)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/leave/encashments", wrapper.ListLeaveEncashments)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/leave/encashments/{requestId}/decision", wrapper.DecideLeaveEncashment)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/leave-types", wrapper.ListLeaveTypes)
@@ -104420,6 +104747,441 @@ func (response UpdateLeaveTypedefaultApplicationProblemPlusJSONResponse) VisitUp
 	return err
 }
 
+type ListLeaveEncashmentsRequestObject struct {
+	Params ListLeaveEncashmentsParams
+}
+
+type ListLeaveEncashmentsResponseObject interface {
+	VisitListLeaveEncashmentsResponse(w http.ResponseWriter) error
+}
+
+type ListLeaveEncashments200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListLeaveEncashments200JSONResponse struct {
+	Body    LeaveEncashmentList
+	Headers ListLeaveEncashments200ResponseHeaders
+}
+
+func (response ListLeaveEncashments200JSONResponse) VisitListLeaveEncashmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLeaveEncashments401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListLeaveEncashments401ApplicationProblemPlusJSONResponse) VisitListLeaveEncashmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLeaveEncashments403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListLeaveEncashments403ApplicationProblemPlusJSONResponse) VisitListLeaveEncashmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLeaveEncashments422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ListLeaveEncashments422ApplicationProblemPlusJSONResponse) VisitListLeaveEncashmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLeaveEncashments429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListLeaveEncashments429ApplicationProblemPlusJSONResponse) VisitListLeaveEncashmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLeaveEncashmentsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListLeaveEncashmentsdefaultApplicationProblemPlusJSONResponse) VisitListLeaveEncashmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideLeaveEncashmentRequestObject struct {
+	RequestId openapi_types.UUID `json:"requestId"`
+	Body      *DecideLeaveEncashmentJSONRequestBody
+}
+
+type DecideLeaveEncashmentResponseObject interface {
+	VisitDecideLeaveEncashmentResponse(w http.ResponseWriter) error
+}
+
+type DecideLeaveEncashment200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type DecideLeaveEncashment200JSONResponse struct {
+	Body    LeaveEncashmentRequest
+	Headers DecideLeaveEncashment200ResponseHeaders
+}
+
+func (response DecideLeaveEncashment200JSONResponse) VisitDecideLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideLeaveEncashment401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DecideLeaveEncashment401ApplicationProblemPlusJSONResponse) VisitDecideLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideLeaveEncashment403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DecideLeaveEncashment403ApplicationProblemPlusJSONResponse) VisitDecideLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideLeaveEncashment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DecideLeaveEncashment404ApplicationProblemPlusJSONResponse) VisitDecideLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideLeaveEncashment409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DecideLeaveEncashment409ApplicationProblemPlusJSONResponse) VisitDecideLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideLeaveEncashment422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response DecideLeaveEncashment422ApplicationProblemPlusJSONResponse) VisitDecideLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideLeaveEncashment429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DecideLeaveEncashment429ApplicationProblemPlusJSONResponse) VisitDecideLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideLeaveEncashmentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response DecideLeaveEncashmentdefaultApplicationProblemPlusJSONResponse) VisitDecideLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetLeavePolicyRequestObject struct {
 }
 
@@ -119822,6 +120584,532 @@ type CountMyLeaveDaysdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CountMyLeaveDaysdefaultApplicationProblemPlusJSONResponse) VisitCountMyLeaveDaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyLeaveEncashmentsRequestObject struct {
+}
+
+type ListMyLeaveEncashmentsResponseObject interface {
+	VisitListMyLeaveEncashmentsResponse(w http.ResponseWriter) error
+}
+
+type ListMyLeaveEncashments200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListMyLeaveEncashments200JSONResponse struct {
+	Body    MyLeaveEncashments
+	Headers ListMyLeaveEncashments200ResponseHeaders
+}
+
+func (response ListMyLeaveEncashments200JSONResponse) VisitListMyLeaveEncashmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyLeaveEncashments401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyLeaveEncashments401ApplicationProblemPlusJSONResponse) VisitListMyLeaveEncashmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyLeaveEncashments429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyLeaveEncashments429ApplicationProblemPlusJSONResponse) VisitListMyLeaveEncashmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyLeaveEncashmentsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListMyLeaveEncashmentsdefaultApplicationProblemPlusJSONResponse) VisitListMyLeaveEncashmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestLeaveEncashmentRequestObject struct {
+	Params RequestLeaveEncashmentParams
+	Body   *RequestLeaveEncashmentJSONRequestBody
+}
+
+type RequestLeaveEncashmentResponseObject interface {
+	VisitRequestLeaveEncashmentResponse(w http.ResponseWriter) error
+}
+
+type RequestLeaveEncashment201ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RequestLeaveEncashment201JSONResponse struct {
+	Body    LeaveEncashmentRequest
+	Headers RequestLeaveEncashment201ResponseHeaders
+}
+
+func (response RequestLeaveEncashment201JSONResponse) VisitRequestLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestLeaveEncashment401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RequestLeaveEncashment401ApplicationProblemPlusJSONResponse) VisitRequestLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestLeaveEncashment409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RequestLeaveEncashment409ApplicationProblemPlusJSONResponse) VisitRequestLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestLeaveEncashment422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RequestLeaveEncashment422ApplicationProblemPlusJSONResponse) VisitRequestLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestLeaveEncashment429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RequestLeaveEncashment429ApplicationProblemPlusJSONResponse) VisitRequestLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestLeaveEncashmentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RequestLeaveEncashmentdefaultApplicationProblemPlusJSONResponse) VisitRequestLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyLeaveEncashmentRequestObject struct {
+	RequestId openapi_types.UUID `json:"requestId"`
+}
+
+type CancelMyLeaveEncashmentResponseObject interface {
+	VisitCancelMyLeaveEncashmentResponse(w http.ResponseWriter) error
+}
+
+type CancelMyLeaveEncashment200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type CancelMyLeaveEncashment200JSONResponse struct {
+	Body    LeaveEncashmentRequest
+	Headers CancelMyLeaveEncashment200ResponseHeaders
+}
+
+func (response CancelMyLeaveEncashment200JSONResponse) VisitCancelMyLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyLeaveEncashment401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyLeaveEncashment401ApplicationProblemPlusJSONResponse) VisitCancelMyLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyLeaveEncashment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyLeaveEncashment404ApplicationProblemPlusJSONResponse) VisitCancelMyLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyLeaveEncashment409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyLeaveEncashment409ApplicationProblemPlusJSONResponse) VisitCancelMyLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyLeaveEncashment429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyLeaveEncashment429ApplicationProblemPlusJSONResponse) VisitCancelMyLeaveEncashmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyLeaveEncashmentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CancelMyLeaveEncashmentdefaultApplicationProblemPlusJSONResponse) VisitCancelMyLeaveEncashmentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -184357,6 +185645,12 @@ type StrictServerInterface interface {
 	// UpdateLeaveType Change a leave type
 	// (PATCH /leave-types/{leaveTypeId})
 	UpdateLeaveType(ctx context.Context, request UpdateLeaveTypeRequestObject) (UpdateLeaveTypeResponseObject, error)
+	// ListLeaveEncashments Leave encashment requests
+	// (GET /leave/encashments)
+	ListLeaveEncashments(ctx context.Context, request ListLeaveEncashmentsRequestObject) (ListLeaveEncashmentsResponseObject, error)
+	// DecideLeaveEncashment Approve or reject a leave encashment request
+	// (POST /leave/encashments/{requestId}/decision)
+	DecideLeaveEncashment(ctx context.Context, request DecideLeaveEncashmentRequestObject) (DecideLeaveEncashmentResponseObject, error)
 	// GetLeavePolicy Leave policy
 	// (GET /leave/policy)
 	GetLeavePolicy(ctx context.Context, request GetLeavePolicyRequestObject) (GetLeavePolicyResponseObject, error)
@@ -184594,6 +185888,15 @@ type StrictServerInterface interface {
 	// CountMyLeaveDays Count leave days
 	// (GET /me/leave/day-count)
 	CountMyLeaveDays(ctx context.Context, request CountMyLeaveDaysRequestObject) (CountMyLeaveDaysResponseObject, error)
+	// ListMyLeaveEncashments My leave encashment requests, and what I may ask to encash
+	// (GET /me/leave/encashments)
+	ListMyLeaveEncashments(ctx context.Context, request ListMyLeaveEncashmentsRequestObject) (ListMyLeaveEncashmentsResponseObject, error)
+	// RequestLeaveEncashment Ask to encash earned leave
+	// (POST /me/leave/encashments)
+	RequestLeaveEncashment(ctx context.Context, request RequestLeaveEncashmentRequestObject) (RequestLeaveEncashmentResponseObject, error)
+	// CancelMyLeaveEncashment Cancel my leave encashment request
+	// (POST /me/leave/encashments/{requestId}/cancel)
+	CancelMyLeaveEncashment(ctx context.Context, request CancelMyLeaveEncashmentRequestObject) (CancelMyLeaveEncashmentResponseObject, error)
 	// ListMyLeaveRequests My leave requests
 	// (GET /me/leave/requests)
 	ListMyLeaveRequests(ctx context.Context, request ListMyLeaveRequestsRequestObject) (ListMyLeaveRequestsResponseObject, error)
@@ -192752,6 +194055,65 @@ func (sh *strictHandler) UpdateLeaveType(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// ListLeaveEncashments operation middleware
+func (sh *strictHandler) ListLeaveEncashments(w http.ResponseWriter, r *http.Request, params ListLeaveEncashmentsParams) {
+	var request ListLeaveEncashmentsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListLeaveEncashments(ctx, request.(ListLeaveEncashmentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLeaveEncashments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLeaveEncashmentsResponseObject); ok {
+		if err := validResponse.VisitListLeaveEncashmentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideLeaveEncashment operation middleware
+func (sh *strictHandler) DecideLeaveEncashment(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	var request DecideLeaveEncashmentRequestObject
+
+	request.RequestId = requestId
+
+	var body DecideLeaveEncashmentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DecideLeaveEncashment(ctx, request.(DecideLeaveEncashmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideLeaveEncashment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideLeaveEncashmentResponseObject); ok {
+		if err := validResponse.VisitDecideLeaveEncashmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetLeavePolicy operation middleware
 func (sh *strictHandler) GetLeavePolicy(w http.ResponseWriter, r *http.Request) {
 	var request GetLeavePolicyRequestObject
@@ -194932,6 +196294,89 @@ func (sh *strictHandler) CountMyLeaveDays(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CountMyLeaveDaysResponseObject); ok {
 		if err := validResponse.VisitCountMyLeaveDaysResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMyLeaveEncashments operation middleware
+func (sh *strictHandler) ListMyLeaveEncashments(w http.ResponseWriter, r *http.Request) {
+	var request ListMyLeaveEncashmentsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyLeaveEncashments(ctx, request.(ListMyLeaveEncashmentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyLeaveEncashments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyLeaveEncashmentsResponseObject); ok {
+		if err := validResponse.VisitListMyLeaveEncashmentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestLeaveEncashment operation middleware
+func (sh *strictHandler) RequestLeaveEncashment(w http.ResponseWriter, r *http.Request, params RequestLeaveEncashmentParams) {
+	var request RequestLeaveEncashmentRequestObject
+
+	request.Params = params
+
+	var body RequestLeaveEncashmentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RequestLeaveEncashment(ctx, request.(RequestLeaveEncashmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestLeaveEncashment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestLeaveEncashmentResponseObject); ok {
+		if err := validResponse.VisitRequestLeaveEncashmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelMyLeaveEncashment operation middleware
+func (sh *strictHandler) CancelMyLeaveEncashment(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	var request CancelMyLeaveEncashmentRequestObject
+
+	request.RequestId = requestId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelMyLeaveEncashment(ctx, request.(CancelMyLeaveEncashmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelMyLeaveEncashment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelMyLeaveEncashmentResponseObject); ok {
+		if err := validResponse.VisitCancelMyLeaveEncashmentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

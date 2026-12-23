@@ -118,6 +118,7 @@ _policyValues: &policyValues
   medicalBonus: "3500.00"
   medicalBonusFreeCare: false
   wfhMonthlyCap: null
+  encashRequestLimit: null
   compOffEnabled: true
   compOffFullDayMinutes: 480
   compOffHalfDayMinutes: 240
@@ -1210,4 +1211,196 @@ leave-opening-imports:
             schema:
               $ref: "../components/people.yaml#/EmployeeImportResult"
             example: { rows: 2, problems: [{ line: 3, column: leave_type, message: "No leave type has this code." }], created: 0 }
+      "422": *r422
+
+_encA: &encA
+  id: 00000000-0000-7000-8000-0000000000e9
+  employee: { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha A }
+  leaveType: { id: 00000000-0000-7000-8000-0000000000c1, code: EL, name: Earned leave, paid: true }
+  year: 2026
+  days: "5"
+  reason: null
+  status: pending
+  decisionComment: null
+  decidedAt: null
+  createdAt: "2026-12-02T05:30:00Z"
+
+me-leave-encashments:
+  get:
+    operationId: listMyLeaveEncashments
+    tags: [Leave]
+    summary: My leave encashment requests, and what I may ask to encash
+    description: >-
+      Z-92c (owner decision D-43; KL-122; provisional). The caller's requests of the year, newest
+      first, and, while the window is open (the last month of the leave year, December), each paid
+      leave type that does not lapse at the year end with the days the caller may still ask to
+      encash: the least of the available balance and the company's limit (Leave > Policy; by
+      default the days above the carry-forward cap) less the days already asked for this year.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The requests and the offer.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/MyLeaveEncashments"
+            example:
+              year: 2026
+              open: true
+              opensOn: "2026-12-01"
+              data: [*encA]
+              options:
+                - leaveType: { id: 00000000-0000-7000-8000-0000000000c1, code: EL, name: Earned leave, paid: true }
+                  available: "38"
+                  limit: "8"
+                  mayAsk: "3"
+  post:
+    operationId: requestLeaveEncashment
+    tags: [Leave]
+    summary: Ask to encash earned leave
+    description: >-
+      Z-92c (D-43). Only while the window is open (409 window_closed); a paid leave type that does
+      not lapse (422 not_encashable); whole or half days up to what the caller may still ask (422
+      over_limit); one pending request a leave type (409 pending_request). HR covering the employee
+      is told (leave.encashment_requested). The days stay in the balance until HR approves.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: leave.encashment_requested
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/leave.yaml#/LeaveEncashmentCreate"
+          example: { leaveTypeId: 00000000-0000-7000-8000-0000000000c1, days: "5" }
+    responses:
+      <<: *self
+      "201":
+        description: Requested.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveEncashmentRequest"
+            example: *encA
+      "409": *r409
+      "422": *r422
+
+me-leave-encashment-cancel:
+  parameters:
+    - name: requestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: cancelMyLeaveEncashment
+    tags: [Leave]
+    summary: Cancel my leave encashment request
+    description: Z-92c (D-43). A pending request only; anything else is a 409 not_cancellable.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: leave.encashment_cancelled
+    responses:
+      <<: *self
+      "200":
+        description: The request after cancelling.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveEncashmentRequest"
+            example: { <<: *encA, status: cancelled }
+      "404": *r404
+      "409": *r409
+
+leave-encashments:
+  get:
+    operationId: listLeaveEncashments
+    tags: [Leave]
+    summary: Leave encashment requests
+    description: >-
+      Z-92c (D-43). A leave year's requests (by default the current one) of the employees within
+      the caller's leave.view or leave.manage grant, optionally of one status, pending first, then
+      newest first. canDecide says whether the caller may decide each (leave.manage covering the
+      employee, never their own).
+    x-acube-authorization:
+      permission: leave.view
+      scopes: [branch, all]
+      resourceCheck: Employees whose current branch is within the leave.view or leave.manage grant.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - { name: year, in: query, schema: { type: integer, minimum: 2000, maximum: 2100 } }
+      - { name: status, in: query, schema: { $ref: "../components/leave.yaml#/LeaveRequestStatus" } }
+    responses:
+      <<: *guarded
+      "200":
+        description: The requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveEncashmentList"
+            example: { year: 2026, data: [{ <<: *encA, canDecide: true }] }
+      "422": *r422
+
+leave-encashment-decision:
+  parameters:
+    - name: requestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: decideLeaveEncashment
+    tags: [Leave]
+    summary: Approve or reject a leave encashment request
+    description: >-
+      Z-92c (D-43). leave.manage covering the employee, never their own (404 otherwise). A pending
+      request only (409 not_pending). Approving re-checks the days against the balance and the
+      limit (409 over_limit) and needs the year still open (409 year_closed); it takes the days off
+      the year's balance as a leave adjustment, and payroll pays them in the next monthly run from
+      December at the leave policy's encashment rate. The employee is told.
+    security: *unsafe
+    x-acube-authorization:
+      permission: leave.manage
+      scopes: [branch, all]
+      resourceCheck: The employee's current branch is within the grant, and the caller is not the employee; otherwise 404.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: leave.encashment_approved / leave.encashment_rejected
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/leave.yaml#/LeaveEncashmentDecision"
+          example: { decision: approve }
+    responses:
+      <<: *guarded
+      "200":
+        description: The request after the decision.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveEncashmentRequest"
+            example: { <<: *encA, status: approved, decidedAt: "2026-12-03T05:30:00Z" }
+      "404": *r404
+      "409": *r409
       "422": *r422

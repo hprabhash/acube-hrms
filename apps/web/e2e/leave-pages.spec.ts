@@ -27,6 +27,10 @@ test("my leave", async ({ page }, info) => {
   const requests = main.getByRole("table", { name: "My requests" });
   await expect(requests.getByLabel(/^Attach certificate for /)).toHaveCount(1);
   await expect(requests.getByRole("button", { name: "Open Medical certificate.pdf" })).toBeVisible();
+  // Z-92c (D-43): in December, earned leave to encash on request, and the pending ask.
+  const enc = main.getByRole("region", { name: "Encash leave" });
+  await expect(enc.getByRole("table", { name: "Leave you may encash" })).toContainText("Earned leave");
+  await expect(enc.getByRole("button", { name: "Cancel the request for 3 days of Earned leave" })).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-leave.png`, fullPage: true });
 });
@@ -88,6 +92,8 @@ test("the leave policy tab", async ({ page }, info) => {
   await expect(policy).toContainText("Below the minimum of 5 working days (Owner decision 2026-12-16 (item 5))");
   // Z-29a (KL-141; s.64): free maternity care stops the medical bonus payroll pays.
   await expect(policy.getByLabel("Free pre-natal and post-natal care")).toHaveValue("false");
+  // Z-92c (D-43): the encashment limit, empty for the days above the carry-forward cap.
+  await expect(policy.getByLabel(/Leave an employee may ask to encash in December/)).toHaveValue("");
   await expect(main.getByRole("list", { name: "Closed leave years" })).toContainText("2025: closed under the Karnataka");
   await expectClean(page);
   await page.screenshot({ path: `../../.project/implementation/evidence/imp-155/${info.project.name}-policy-tab.png`, fullPage: true });
@@ -122,4 +128,18 @@ test("the opening leave balance import page", async ({ page }, info) => {
   await expect(section.getByLabel("CSV file")).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-leave-opening-import.png`, fullPage: true });
+});
+
+// Z-92c (D-43): HR decides requests to encash leave on Leave policy › Encashment requests.
+test("encashment requests", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/hr/leave/encashments");
+  const main = page.getByRole("main");
+  const table = main.getByRole("table", { name: "Leave encashment requests" });
+  await expect(table).toContainText("Asha A", { timeout: 15_000 });
+  await expect(table.getByRole("button", { name: "Approve 3 days of Earned leave for Asha A" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Encashment requests" })).toHaveAttribute("aria-current", "page");
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-encashment-requests.png`, fullPage: true });
 });

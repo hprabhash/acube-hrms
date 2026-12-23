@@ -234,11 +234,13 @@ const UnusedBenefitPrefix = "UB_"
 // LeaveEncashCode is the payslip code of year-end leave encashment (Z-27g); it has no component.
 const LeaveEncashCode = "LEAVE_ENC"
 
-// LeaveEncash is one closed year's encashed days of one leave type (Ref, the closing line), with
-// the line's name and its amount as the caller priced it.
+// LeaveEncash is one closed year's encashed days of one leave type (Ref, the closing line), or an
+// approved request to encash leave (Request; Ref, the request: Z-92c, D-43), with the line's name
+// and its amount as the caller priced it.
 type LeaveEncash struct {
 	Ref, Days, Name string
 	Amount          Paise
+	Request         bool
 }
 
 // Loan recovery items (IMP-108).

@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -22,17 +23,19 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/settlement"
 )
 
-// yearEndDue is one closing line's encashed days that no approved or paid run has paid.
+// yearEndDue is one closing line's encashed days, or one approved request's (request; Z-92c,
+// D-43), that no approved or paid run has paid.
 type yearEndDue struct {
 	ref, typ, days string
 	year           int
 	hundredths     settlement.Hundredths
+	request        bool
 }
 
 // yearEndLeaveDue lists the unpaid year-end encashment of closed years before the period's, by
 // employee (app.leave_encashments_due: all-branch payroll run managers only).
 func yearEndLeaveDue(ctx context.Context, tx db.Tx, period time.Time) (map[string][]yearEndDue, error) {
-	rows, err := tx.Query(ctx, `SELECT closing_line_id, employee_id, leave_type, year, days::text FROM app.leave_encashments_due($1)`, period)
+	rows, err := tx.Query(ctx, `SELECT closing_line_id, employee_id, leave_type, year, days::text, request FROM app.leave_encashments_due($1)`, period)
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +44,7 @@ func yearEndLeaveDue(ctx context.Context, tx db.Tx, period time.Time) (map[strin
 	for rows.Next() {
 		var ref, emp openapi_types.UUID
 		var d yearEndDue
-		if err := rows.Scan(&ref, &emp, &d.typ, &d.year, &d.days); err != nil {
+		if err := rows.Scan(&ref, &emp, &d.typ, &d.year, &d.days, &d.request); err != nil {
 			return nil, err
 		}
 		h, err := ParseDecimal(d.days)
@@ -49,6 +52,7 @@ func yearEndLeaveDue(ctx context.Context, tx db.Tx, period time.Time) (map[strin
 			return nil, err
 		}
 		d.ref, d.hundredths = ref.String(), settlement.Hundredths(h)
+		d.days = strings.TrimSuffix(d.days, ".0") // "4", not "4.0", in the line's name
 		out[emp.String()] = append(out[emp.String()], d)
 	}
 	return out, rows.Err()
@@ -102,19 +106,24 @@ func loadLeaveEncashments(ctx context.Context, tx db.Tx, period time.Time, peopl
 				continue
 			}
 			name := []rune(fmt.Sprintf("Leave encashed at the %d year end: %s, %s days", d.year, d.typ, d.days))
-			e.LeaveEncash = append(e.LeaveEncash, payrun.LeaveEncash{Ref: d.ref, Days: d.days, Name: string(name[:min(len(name), 80)]), Amount: amt})
+			if d.request {
+				name = []rune(fmt.Sprintf("Leave encashed on request in %d: %s, %s days", d.year, d.typ, d.days))
+			}
+			e.LeaveEncash = append(e.LeaveEncash, payrun.LeaveEncash{Ref: d.ref, Days: d.days, Name: string(name[:min(len(name), 80)]), Amount: amt, Request: d.request})
 		}
 	}
 	return nil
 }
 
-// encashArrays holds a run's paid closing lines column by column for one INSERT.
+// encashArrays holds a run's paid closing lines and requests column by column for one INSERT.
 type encashArrays struct {
 	emp, ref, days, amount []string
+	request                []bool
 }
 
 func (a *encashArrays) add(employee string, x payrun.LeaveEncash) {
 	a.emp, a.ref, a.days, a.amount = append(a.emp, employee), append(a.ref, x.Ref), append(a.days, x.Days), append(a.amount, x.Amount.String())
+	a.request = append(a.request, x.Request)
 }
 
 // storeLeaveEncashments replaces the closing lines a run pays.
@@ -125,9 +134,10 @@ func storeLeaveEncashments(ctx context.Context, tx db.Tx, b db.Binding, run open
 	if len(a.emp) == 0 {
 		return nil
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO payroll_run_leave_encashments (tenant_id, run_id, employee_id, closing_line_id, days, amount)
-		SELECT $1, $2, u.e, u.r, u.d, u.a FROM unnest($3::uuid[], $4::uuid[], $5::numeric[], $6::numeric[]) AS u(e, r, d, a)`,
-		b.TenantID, run, a.emp, a.ref, a.days, a.amount)
+	_, err := tx.Exec(ctx, `INSERT INTO payroll_run_leave_encashments (tenant_id, run_id, employee_id, closing_line_id, request_id, days, amount)
+		SELECT $1, $2, u.e, CASE WHEN u.q THEN NULL ELSE u.r END, CASE WHEN u.q THEN u.r END, u.d, u.a
+		  FROM unnest($3::uuid[], $4::uuid[], $5::numeric[], $6::numeric[], $7::boolean[]) AS u(e, r, d, a, q)`,
+		b.TenantID, run, a.emp, a.ref, a.days, a.amount, a.request)
 	return err
 }
 
@@ -139,7 +149,7 @@ func leaveEncashmentsPaid(ctx context.Context, tx db.Tx, b db.Binding, run opena
 	}
 	var paid bool
 	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payroll_run_leave_encashments a
-		JOIN payroll_run_leave_encashments o ON o.closing_line_id = a.closing_line_id AND o.run_id <> a.run_id
+		JOIN payroll_run_leave_encashments o ON (o.closing_line_id = a.closing_line_id OR o.request_id = a.request_id) AND o.run_id <> a.run_id
 		JOIN payroll_runs p ON p.tenant_id = o.tenant_id AND p.id = o.run_id
 		WHERE a.run_id = $1 AND p.status IN ('approved', 'disbursed'))`, run).Scan(&paid)
 	return paid, err

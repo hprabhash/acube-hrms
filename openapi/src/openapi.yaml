@@ -375,6 +375,10 @@ paths:
     $ref: paths/leave.yaml#/me-maternity-benefits
   /me/work-from-home/{requestId}/cancel:
     $ref: paths/leave.yaml#/me-work-from-home-cancel
+  /me/leave/encashments:
+    $ref: paths/leave.yaml#/me-leave-encashments
+  /me/leave/encashments/{requestId}/cancel:
+    $ref: paths/leave.yaml#/me-leave-encashment-cancel
   /me/comp-off:
     $ref: paths/leave.yaml#/me-comp-off
   /me/comp-off/{compOffId}/cancel:
@@ -385,6 +389,10 @@ paths:
     $ref: paths/leave.yaml#/leave-work-from-home-list
   /leave/work-from-home/{requestId}:
     $ref: paths/leave.yaml#/leave-work-from-home
+  /leave/encashments:
+    $ref: paths/leave.yaml#/leave-encashments
+  /leave/encashments/{requestId}/decision:
+    $ref: paths/leave.yaml#/leave-encashment-decision
   /leave-types:
     $ref: paths/leave.yaml#/leave-types
   /leave-types/{leaveTypeId}:

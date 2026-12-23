@@ -21,7 +21,7 @@ GROUPS = [
     ("People", "employees employee_positions employee_bank_accounts employee_tax_ids employee_aadhaar aadhaar_settings employee_record_settings employee_pt_exemptions employee_statutory_numbers files file_object_purges employee_documents employee_change_requests employee_family_members employee_nominations employee_skills employee_certifications employee_passports employee_visas employee_nomination_filings"),
     ("Attendance and timesheets", "attendance_punches attendance_corrections attendance_flags attendance_flag_reviews shifts attendance_settings branch_geofences attendance_devices attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_queries timesheet_settings timesheet_reminders"),
     ("Leave", "leave_types leave_settings leave_requests leave_request_files comp_off_requests leave_adjustments leave_policy_settings leave_refusals leave_year_closings "
-     "leave_year_closing_lines work_from_home_requests"),
+     "leave_year_closing_lines work_from_home_requests leave_encashment_requests"),
     ("Assets", "assets asset_requests asset_custody asset_settings accessory_categories accessory_items accessory_assignments software_licences licence_seats asset_maintenance accessory_part_returns"),
     ("Payroll", "payroll_settings salary_components salary_structures salary_structure_lines grade_ctc_bands employee_salaries "
      "employee_salary_lines payroll_runs payroll_run_lines payroll_run_line_items payroll_run_line_salaries payroll_run_lop "
@@ -57,7 +57,7 @@ _PERSONAL = (
     "email_verification_tokens two_step_challenges authentication_events oidc_sign_in_flows account_action_requests "
     "recovery_restrictions clearance_attempts user_status_changes second_admin_requests role_change_requests role_grant_requests "
     "attendance_punches attendance_corrections attendance_flags attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_queries timesheet_reminders leave_requests leave_adjustments comp_off_requests "
-    "leave_refusals leave_year_closing_lines work_from_home_requests asset_requests asset_custody accessory_assignments accessory_part_returns licence_seats approval_requests approval_steps approval_delegations approval_step_events project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
+    "leave_refusals leave_year_closing_lines work_from_home_requests leave_encashment_requests asset_requests asset_custody accessory_assignments accessory_part_returns licence_seats approval_requests approval_steps approval_delegations approval_step_events project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
     "announcement_reads onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_ratings helpdesk_ticket_files exit_cases exit_clearance_items former_employee_access "
     "organization_legal_details policy_acknowledgements policy_reminders policy_reminder_runs appraisal_reminder_runs appraisal_nudges tax_proof_reminders employee_family_members employee_nominations employee_skills employee_certifications employee_visas employee_nomination_filings"
 )

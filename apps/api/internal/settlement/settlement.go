@@ -440,6 +440,7 @@ type YearEndLeave struct {
 	Ref, Type string
 	Year      int
 	Days      Hundredths
+	Request   bool // Z-92c (D-43): an approved request to encash leave; Ref is the request
 }
 
 // EncashAt prices leave days at the encashment rate (IMP-154, F2): fixed gross ÷ the divisor, or
@@ -768,10 +769,15 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 			continue
 		}
 		what := fmt.Sprintf("leave encashed at the %d year end", y.Year)
+		label := fmt.Sprintf("Leave encashed at the %d year end: %s", y.Year, y.Type)
+		why := ": days above the carry-forward cap when the year closed under the OSH Code, not paid by a monthly run (owner decision 2026-12-16, F2)"
+		if y.Request {
+			what = fmt.Sprintf("leave encashed on request in %d", y.Year)
+			label = fmt.Sprintf("Leave encashed on request in %d: %s", y.Year, y.Type)
+			why = ": an approved request to encash leave, not paid by a monthly run (owner decision D-43, provisional)"
+		}
 		if amt, basis := atRate(y.Days, what); amt > 0 {
-			res.Lines = append(res.Lines, Line{Code: CodeYearEndLeave, Label: fmt.Sprintf("Leave encashed at the %d year end: %s", y.Year, y.Type),
-				Kind: Earning, Amount: amt, Ref: y.Ref,
-				Basis: basis + ": days above the carry-forward cap when the year closed under the OSH Code, not paid by a monthly run (owner decision 2026-12-16, F2)"})
+			res.Lines = append(res.Lines, Line{Code: CodeYearEndLeave, Label: label, Kind: Earning, Amount: amt, Ref: y.Ref, Basis: basis + why})
 			pool += amt
 		}
 	}

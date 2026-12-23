@@ -5,13 +5,9 @@ import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
 import { LeavePolicyScreen, LeavePolicySettingsScreen } from "@/features/leave/screens";
 import { businessDate, pageSession } from "@/lib/page-access";
+import { LEAVE_POLICY_TABS } from "@/features/leave/leave-policy-tabs";
 
 export const metadata: Metadata = { title: "Leave policy" };
-
-const TABS = [
-  { id: "types", label: "Types and requests", href: "/hr/leave" },
-  { id: "policy", label: "Policy", href: "/hr/leave?tab=policy" },
-];
 
 export default async function LeavePolicyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { session, can } = await pageSession();
@@ -36,7 +32,7 @@ export default async function LeavePolicyPage({ searchParams }: { searchParams: 
                 </a>
               </p>
             )}
-            <TabLinks label="Leave policy sections" tabs={TABS} current={tab} />
+            <TabLinks label="Leave policy sections" tabs={LEAVE_POLICY_TABS} current={tab} />
             {tab === "policy" ? (
               <LeavePolicySettingsScreen
                 csrfToken={session.csrfToken}

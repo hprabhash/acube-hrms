@@ -72,7 +72,9 @@ const toDraft = (p: LeavePolicyValues): Draft =>
       .map(([k, v]) => [k, v == null ? "" : HOUR_KEYS.has(k) ? String(Math.round((Number(v) / 60) * 100) / 100) : String(v)]),
   ) as Draft;
 
-const INT_KEYS = new Set<keyof LeavePolicyValues>(POLICY_FIELDS.filter((f) => !["carryForwardCapShopsAct", "carryForwardCapOsh", "medicalBonus"].includes(f.key)).map((f) => f.key));
+const INT_KEYS = new Set<keyof LeavePolicyValues>(
+  POLICY_FIELDS.filter((f) => !["carryForwardCapShopsAct", "carryForwardCapOsh", "medicalBonus", "encashRequestLimit"].includes(f.key)).map((f) => f.key),
+);
 
 function fromDraft(d: Draft): LeavePolicyValues {
   const out: Record<string, unknown> = {};
@@ -80,6 +82,7 @@ function fromDraft(d: Draft): LeavePolicyValues {
     if (BOOLEAN_KEYS.has(k)) out[k] = v === "true";
     else if (HOUR_KEYS.has(k)) out[k] = Math.round(Number(v) * 60);
     else if (k === "wfhMonthlyCap") out[k] = v.trim() === "" ? null : Number(v);
+    else if (k === "encashRequestLimit") out[k] = v.trim() === "" ? null : v.trim();
     else if (INT_KEYS.has(k)) out[k] = Number(v);
     else out[k] = v.trim();
   }
@@ -150,7 +153,7 @@ function PolicyForm({ api, canManage, today }: { api: ApiClient; canManage: bool
       <div key={f.key} className="grid gap-1">
         <TextField
           label={`${f.label} (${f.unit})`}
-          inputMode={f.key === "medicalBonus" || f.key.startsWith("carry") || HOUR_KEYS.has(f.key) ? "decimal" : "numeric"}
+          inputMode={f.key === "medicalBonus" || f.key === "encashRequestLimit" || f.key.startsWith("carry") || HOUR_KEYS.has(f.key) ? "decimal" : "numeric"}
           value={d[f.key]}
           disabled={!editable || busy}
           hint={f.hint}

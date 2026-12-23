@@ -99,6 +99,14 @@ type NumberKey = Exclude<keyof LeavePolicyValues, "leaveLaw" | "encashmentRate" 
 export const POLICY_FIELDS: { key: NumberKey; label: string; unit: string; group: "carry" | "special" | "pay" | "wfh" | "comp" | "optional"; hint?: string }[] = [
   { key: "carryForwardCapShopsAct", label: "Carry-forward cap, Shops Act", unit: "days", group: "carry" },
   { key: "carryForwardCapOsh", label: "Carry-forward cap, OSH Code", unit: "days", group: "carry" },
+  // Z-92c (D-43; provisional): empty is the API's null, the days above the carry-forward cap.
+  {
+    key: "encashRequestLimit",
+    label: "Leave an employee may ask to encash in December",
+    unit: "days a year, each leave type",
+    group: "carry",
+    hint: "Empty: the days above the carry-forward cap. 0 offers none. HR approves each request.",
+  },
   { key: "maternityWeeks", label: "Maternity leave", unit: "weeks", group: "special" },
   { key: "maternityWeeksTwoOrMoreChildren", label: "Maternity leave with two or more surviving children", unit: "weeks", group: "special" },
   { key: "maternityWeeksAdoption", label: "Maternity leave for adopting or commissioning mothers", unit: "weeks", group: "special" },

@@ -377,12 +377,14 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	// Z-27g (KL-122): the leaver's year-end leave encashment no monthly run has paid.
 	var yearEnd []settlement.YearEndLeave
 	yearEndDays := map[string]string{}
+	yearEndRequests := map[string]bool{} // Z-92c (D-43): approved requests to encash leave
 	if due, err := yearEndLeaveDue(ctx, tx, w.period); err != nil {
 		return nil, err
 	} else {
 		for _, d := range due[w.employee.String()] {
-			yearEnd = append(yearEnd, settlement.YearEndLeave{Ref: d.ref, Type: d.typ, Year: d.year, Days: d.hundredths})
+			yearEnd = append(yearEnd, settlement.YearEndLeave{Ref: d.ref, Type: d.typ, Year: d.year, Days: d.hundredths, Request: d.request})
 			yearEndDays[d.ref] = d.days
+			yearEndRequests[d.ref] = d.request
 		}
 	}
 
@@ -510,7 +512,7 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 			}
 			l.Items = append(l.Items, payrun.Item{ComponentID: cid, Code: x.Code, Name: x.Label, Kind: payrun.Earning, Amount: x.Amount})
 			if x.Code == settlement.CodeYearEndLeave {
-				l.LeaveEncash = append(l.LeaveEncash, payrun.LeaveEncash{Ref: x.Ref, Days: yearEndDays[x.Ref], Name: x.Label, Amount: x.Amount})
+				l.LeaveEncash = append(l.LeaveEncash, payrun.LeaveEncash{Ref: x.Ref, Days: yearEndDays[x.Ref], Name: x.Label, Amount: x.Amount, Request: yearEndRequests[x.Ref]})
 			}
 		case settlement.Deduction, settlement.Recovery:
 			l.Items = append(l.Items, payrun.Item{Code: x.Code, Name: x.Label, Kind: payrun.Deduction, Amount: x.Amount})

@@ -988,6 +988,14 @@ func (Unserved) UpdateLeaveType(context.Context, UpdateLeaveTypeRequestObject) (
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListLeaveEncashments(context.Context, ListLeaveEncashmentsRequestObject) (ListLeaveEncashmentsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) DecideLeaveEncashment(context.Context, DecideLeaveEncashmentRequestObject) (DecideLeaveEncashmentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetLeavePolicy(context.Context, GetLeavePolicyRequestObject) (GetLeavePolicyResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1301,6 +1309,18 @@ func (Unserved) ListMyLeaveBalances(context.Context, ListMyLeaveBalancesRequestO
 }
 
 func (Unserved) CountMyLeaveDays(context.Context, CountMyLeaveDaysRequestObject) (CountMyLeaveDaysResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyLeaveEncashments(context.Context, ListMyLeaveEncashmentsRequestObject) (ListMyLeaveEncashmentsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RequestLeaveEncashment(context.Context, RequestLeaveEncashmentRequestObject) (RequestLeaveEncashmentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelMyLeaveEncashment(context.Context, CancelMyLeaveEncashmentRequestObject) (CancelMyLeaveEncashmentResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

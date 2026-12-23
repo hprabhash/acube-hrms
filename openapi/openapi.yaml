@@ -12421,6 +12421,7 @@ paths:
                 medicalBonus: "3500.00"
                 medicalBonusFreeCare: false
                 wfhMonthlyCap: null
+                encashRequestLimit: null
                 compOffEnabled: true
                 compOffFullDayMinutes: 480
                 compOffHalfDayMinutes: 240
@@ -12484,6 +12485,7 @@ paths:
               medicalBonus: "3500.00"
               medicalBonusFreeCare: false
               wfhMonthlyCap: null
+              encashRequestLimit: null
               compOffEnabled: true
               compOffFullDayMinutes: 480
               compOffHalfDayMinutes: 240
@@ -12522,6 +12524,7 @@ paths:
                 medicalBonus: "3500.00"
                 medicalBonusFreeCare: false
                 wfhMonthlyCap: null
+                encashRequestLimit: null
                 compOffEnabled: true
                 compOffFullDayMinutes: 480
                 compOffHalfDayMinutes: 240
@@ -12849,6 +12852,197 @@ paths:
                 decisionComment: null
                 createdAt: "2026-12-16T05:00:00Z"
                 secondStep: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/leave/encashments:
+    get:
+      operationId: listMyLeaveEncashments
+      tags:
+        - Leave
+      summary: My leave encashment requests, and what I may ask to encash
+      description: "Z-92c (owner decision D-43; KL-122; provisional). The caller's requests of the year, newest first, and, while the window is open (the last month of the leave year, December), each paid leave type that does not lapse at the year end with the days the caller may still ask to encash: the least of the available balance and the company's limit (Leave > Policy; by default the days above the carry-forward cap) less the days already asked for this year."
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own leave; another person's IDs return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The requests and the offer.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyLeaveEncashments"
+              example:
+                year: 2026
+                open: true
+                opensOn: "2026-12-01"
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000e9
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    leaveType:
+                      id: 00000000-0000-7000-8000-0000000000c1
+                      code: EL
+                      name: Earned leave
+                      paid: true
+                    year: 2026
+                    days: "5"
+                    reason: null
+                    status: pending
+                    decisionComment: null
+                    decidedAt: null
+                    createdAt: "2026-12-02T05:30:00Z"
+                options:
+                  - leaveType:
+                      id: 00000000-0000-7000-8000-0000000000c1
+                      code: EL
+                      name: Earned leave
+                      paid: true
+                    available: "38"
+                    limit: "8"
+                    mayAsk: "3"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: requestLeaveEncashment
+      tags:
+        - Leave
+      summary: Ask to encash earned leave
+      description: Z-92c (D-43). Only while the window is open (409 window_closed); a paid leave type that does not lapse (422 not_encashable); whole or half days up to what the caller may still ask (422 over_limit); one pending request a leave type (409 pending_request). HR covering the employee is told (leave.encashment_requested). The days stay in the balance until HR approves.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own leave; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: leave.encashment_requested
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveEncashmentCreate"
+            example:
+              leaveTypeId: 00000000-0000-7000-8000-0000000000c1
+              days: "5"
+      responses:
+        "201":
+          description: Requested.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveEncashmentRequest"
+              example:
+                id: 00000000-0000-7000-8000-0000000000e9
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                leaveType:
+                  id: 00000000-0000-7000-8000-0000000000c1
+                  code: EL
+                  name: Earned leave
+                  paid: true
+                year: 2026
+                days: "5"
+                reason: null
+                status: pending
+                decisionComment: null
+                decidedAt: null
+                createdAt: "2026-12-02T05:30:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/leave/encashments/{requestId}/cancel:
+    parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: cancelMyLeaveEncashment
+      tags:
+        - Leave
+      summary: Cancel my leave encashment request
+      description: Z-92c (D-43). A pending request only; anything else is a 409 not_cancellable.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own leave; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: leave.encashment_cancelled
+      responses:
+        "200":
+          description: The request after cancelling.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveEncashmentRequest"
+              example:
+                id: 00000000-0000-7000-8000-0000000000e9
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                leaveType:
+                  id: 00000000-0000-7000-8000-0000000000c1
+                  code: EL
+                  name: Earned leave
+                  paid: true
+                year: 2026
+                days: "5"
+                reason: null
+                status: cancelled
+                decisionComment: null
+                decidedAt: null
+                createdAt: "2026-12-02T05:30:00Z"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -13219,6 +13413,150 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /leave/encashments:
+    get:
+      operationId: listLeaveEncashments
+      tags:
+        - Leave
+      summary: Leave encashment requests
+      description: Z-92c (D-43). A leave year's requests (by default the current one) of the employees within the caller's leave.view or leave.manage grant, optionally of one status, pending first, then newest first. canDecide says whether the caller may decide each (leave.manage covering the employee, never their own).
+      x-acube-authorization:
+        permission: leave.view
+        scopes:
+          - branch
+          - all
+        resourceCheck: Employees whose current branch is within the leave.view or leave.manage grant.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      parameters:
+        - name: year
+          in: query
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/LeaveRequestStatus"
+      responses:
+        "200":
+          description: The requests.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveEncashmentList"
+              example:
+                year: 2026
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000e9
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    leaveType:
+                      id: 00000000-0000-7000-8000-0000000000c1
+                      code: EL
+                      name: Earned leave
+                      paid: true
+                    year: 2026
+                    days: "5"
+                    reason: null
+                    status: pending
+                    decisionComment: null
+                    decidedAt: null
+                    createdAt: "2026-12-02T05:30:00Z"
+                    canDecide: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /leave/encashments/{requestId}/decision:
+    parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: decideLeaveEncashment
+      tags:
+        - Leave
+      summary: Approve or reject a leave encashment request
+      description: Z-92c (D-43). leave.manage covering the employee, never their own (404 otherwise). A pending request only (409 not_pending). Approving re-checks the days against the balance and the limit (409 over_limit) and needs the year still open (409 year_closed); it takes the days off the year's balance as a leave adjustment, and payroll pays them in the next monthly run from December at the leave policy's encashment rate. The employee is told.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: leave.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee's current branch is within the grant, and the caller is not the employee; otherwise 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: leave.encashment_approved / leave.encashment_rejected
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveEncashmentDecision"
+            example:
+              decision: approve
+      responses:
+        "200":
+          description: The request after the decision.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveEncashmentRequest"
+              example:
+                id: 00000000-0000-7000-8000-0000000000e9
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                leaveType:
+                  id: 00000000-0000-7000-8000-0000000000c1
+                  code: EL
+                  name: Earned leave
+                  paid: true
+                year: 2026
+                days: "5"
+                reason: null
+                status: approved
+                decisionComment: null
+                decidedAt: "2026-12-03T05:30:00Z"
+                createdAt: "2026-12-02T05:30:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -52336,6 +52674,7 @@ components:
         - medicalBonus
         - medicalBonusFreeCare
         - wfhMonthlyCap
+        - encashRequestLimit
         - compOffEnabled
         - compOffFullDayMinutes
         - compOffHalfDayMinutes
@@ -52419,6 +52758,12 @@ components:
           minimum: 0
           maximum: 31
           description: Work-from-home days a month an employee may request; null for no cap (item 21).
+        encashRequestLimit:
+          type:
+            - string
+            - "null"
+          pattern: ^[0-9]{1,3}(\.[05])?$
+          description: "Z-92c (D-43; provisional): the days of a leave year an employee may ask to encash of one leave type, in its last month; null (the default) for the days above the carry-forward cap; 0 to offer none. On update, left out or null means the default."
         compOffEnabled:
           type: boolean
           description: "Employees may ask for compensatory off for a weekly off or holiday they worked (Z-30b; D-20 (1)). On by default. Optional on update, as are the three below: left out, each keeps its value."
@@ -52552,6 +52897,12 @@ components:
           minimum: 0
           maximum: 31
           description: Work-from-home days a month an employee may request; null for no cap (item 21).
+        encashRequestLimit:
+          type:
+            - string
+            - "null"
+          pattern: ^[0-9]{1,3}(\.[05])?$
+          description: "Z-92c (D-43; provisional): the days of a leave year an employee may ask to encash of one leave type, in its last month; null (the default) for the days above the carry-forward cap; 0 to offer none. On update, left out or null means the default."
         compOffEnabled:
           type: boolean
           description: "Employees may ask for compensatory off for a weekly off or holiday they worked (Z-30b; D-20 (1)). On by default. Optional on update, as are the three below: left out, each keeps its value."
@@ -52822,6 +53173,118 @@ components:
         source:
           type: string
           description: Where the values come from.
+    LeaveEncashmentRequest:
+      type: object
+      description: Z-92c (D-43; provisional). A request to encash earned leave days.
+      required:
+        - id
+        - employee
+        - leaveType
+        - year
+        - days
+        - reason
+        - status
+        - decisionComment
+        - decidedAt
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee:
+          $ref: "#/components/schemas/PersonRef"
+        leaveType:
+          $ref: "#/components/schemas/LeaveTypeRef"
+        year:
+          type: integer
+          description: The leave year the days come from.
+        days:
+          type: string
+          pattern: ^[0-9]{1,3}(\.[05])?$
+          description: Whole or half days.
+        reason:
+          type:
+            - string
+            - "null"
+        status:
+          $ref: "#/components/schemas/LeaveRequestStatus"
+        decisionComment:
+          type:
+            - string
+            - "null"
+        decidedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        canDecide:
+          type: boolean
+          description: In HR's list only. Whether the caller may decide it.
+    LeaveEncashmentOption:
+      type: object
+      required:
+        - leaveType
+        - available
+        - limit
+        - mayAsk
+      properties:
+        leaveType:
+          $ref: "#/components/schemas/LeaveTypeRef"
+        available:
+          type: string
+          description: The available balance today, in days.
+        limit:
+          type: string
+          description: The days of the year the company lets one ask to encash of this type.
+        mayAsk:
+          type: string
+          description: What the caller may still ask, in days (0 when none).
+    MyLeaveEncashments:
+      type: object
+      required:
+        - year
+        - open
+        - opensOn
+        - data
+        - options
+      properties:
+        year:
+          type: integer
+        open:
+          type: boolean
+          description: Whether the window (the leave year's last month) is open today.
+        opensOn:
+          type: string
+          format: date
+          description: The first day of the window of this year.
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaveEncashmentRequest"
+        options:
+          type: array
+          description: Empty while the window is closed.
+          items:
+            $ref: "#/components/schemas/LeaveEncashmentOption"
+    LeaveEncashmentCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - leaveTypeId
+        - days
+      properties:
+        leaveTypeId:
+          type: string
+          format: uuid
+        days:
+          type: string
+          pattern: ^[0-9]{1,3}(\.[05])?$
+        reason:
+          type: string
+          maxLength: 500
     CompOffRequest:
       type: object
       description: Compensatory off asked for a worked weekly off or holiday (Z-30b; D-20 (1)). Approved, it is a credit of `days`, from the day's worked time at the decision, that expires unused on `expiresOn`.
@@ -52959,6 +53422,32 @@ components:
             $ref: "#/components/schemas/WorkFromHomeEntry"
         page:
           $ref: "#/components/schemas/PageInfo"
+    LeaveEncashmentList:
+      type: object
+      required:
+        - year
+        - data
+      properties:
+        year:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaveEncashmentRequest"
+    LeaveEncashmentDecision:
+      type: object
+      additionalProperties: false
+      required:
+        - decision
+      properties:
+        decision:
+          type: string
+          enum:
+            - approve
+            - reject
+        comment:
+          type: string
+          maxLength: 2000
     LeaveKind:
       type: string
       enum:

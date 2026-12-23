@@ -575,6 +575,13 @@ LeavePolicyValues:
       minimum: 0
       maximum: 31
       description: Work-from-home days a month an employee may request; null for no cap (item 21).
+    encashRequestLimit:
+      type: [string, "null"]
+      pattern: '^[0-9]{1,3}(\.[05])?$'
+      description: >-
+        Z-92c (D-43; provisional): the days of a leave year an employee may ask to encash of one
+        leave type, in its last month; null (the default) for the days above the carry-forward
+        cap; 0 to offer none. On update, left out or null means the default.
     compOffEnabled:
       type: boolean
       description: >-
@@ -629,7 +636,7 @@ LeavePolicy:
   required:
     [leaveLaw, carryForwardCapShopsAct, carryForwardCapOsh, encashmentRate, sickLeaveCode, sickPaidOnDischarge, maternityWeeks,
      maternityWeeksTwoOrMoreChildren, maternityWeeksAdoption, maternityEligibilityDays, miscarriageWeeks, tubectomyWeeks,
-     pregnancyIllnessMonths, paternityDays, bereavementDays, medicalBonus, medicalBonusFreeCare, wfhMonthlyCap,
+     pregnancyIllnessMonths, paternityDays, bereavementDays, medicalBonus, medicalBonusFreeCare, wfhMonthlyCap, encashRequestLimit,
      compOffEnabled, compOffFullDayMinutes, compOffHalfDayMinutes, compOffExpiryDays, advanceAccrual, prorateJoiners, optionalHolidayLimit, source, belowMinimum, version]
   properties:
     <<: *leavePolicyProps
@@ -917,3 +924,109 @@ LeaveOpeningImport:
     save:
       type: boolean
       description: False checks only (the dry run); true credits every balance, but only when no row has a problem.
+LeaveEncashmentRequest:
+  type: object
+  description: Z-92c (D-43; provisional). A request to encash earned leave days.
+  required: [id, employee, leaveType, year, days, reason, status, decisionComment, decidedAt, createdAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    leaveType:
+      $ref: "#/LeaveTypeRef"
+    year:
+      type: integer
+      description: The leave year the days come from.
+    days:
+      type: string
+      pattern: '^[0-9]{1,3}(\.[05])?$'
+      description: Whole or half days.
+    reason:
+      type: [string, "null"]
+    status:
+      $ref: "#/LeaveRequestStatus"
+    decisionComment:
+      type: [string, "null"]
+    decidedAt:
+      type: [string, "null"]
+      format: date-time
+    createdAt:
+      type: string
+      format: date-time
+    canDecide:
+      type: boolean
+      description: In HR's list only. Whether the caller may decide it.
+LeaveEncashmentCreate:
+  type: object
+  additionalProperties: false
+  required: [leaveTypeId, days]
+  properties:
+    leaveTypeId:
+      type: string
+      format: uuid
+    days:
+      type: string
+      pattern: '^[0-9]{1,3}(\.[05])?$'
+    reason:
+      type: string
+      maxLength: 500
+LeaveEncashmentDecision:
+  type: object
+  additionalProperties: false
+  required: [decision]
+  properties:
+    decision:
+      type: string
+      enum: [approve, reject]
+    comment:
+      type: string
+      maxLength: 2000
+LeaveEncashmentOption:
+  type: object
+  required: [leaveType, available, limit, mayAsk]
+  properties:
+    leaveType:
+      $ref: "#/LeaveTypeRef"
+    available:
+      type: string
+      description: The available balance today, in days.
+    limit:
+      type: string
+      description: The days of the year the company lets one ask to encash of this type.
+    mayAsk:
+      type: string
+      description: What the caller may still ask, in days (0 when none).
+MyLeaveEncashments:
+  type: object
+  required: [year, open, opensOn, data, options]
+  properties:
+    year:
+      type: integer
+    open:
+      type: boolean
+      description: Whether the window (the leave year's last month) is open today.
+    opensOn:
+      type: string
+      format: date
+      description: The first day of the window of this year.
+    data:
+      type: array
+      items:
+        $ref: "#/LeaveEncashmentRequest"
+    options:
+      type: array
+      description: Empty while the window is closed.
+      items:
+        $ref: "#/LeaveEncashmentOption"
+LeaveEncashmentList:
+  type: object
+  required: [year, data]
+  properties:
+    year:
+      type: integer
+    data:
+      type: array
+      items:
+        $ref: "#/LeaveEncashmentRequest"

@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00235
+- **Schema version:** migration 00236
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 217 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 748 functions of schema `app`.
+- **Contents:** 218 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 749 functions of schema `app`.
 
 ## Conventions
 
@@ -4227,7 +4227,7 @@ Per company: the leave policy (IMP-154; owner decisions 2026-12-16 items 4, 5, 2
 
 - **Row-level security:** yes
 - **Data class:** Internal
-- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (advance_accrual, bereavement_days, carry_forward_cap_osh, carry_forward_cap_shops_act, comp_off_enabled, comp_off_expiry_days, comp_off_full_minutes, comp_off_half_minutes, encashment_rate, leave_law, maternity_eligibility_days, maternity_weeks, maternity_weeks_adoption, maternity_weeks_two_children, medical_bonus, medical_bonus_free_care, miscarriage_weeks, optional_holiday_limit, paternity_days, pregnancy_illness_months, prorate_joiners, sick_leave_code, sick_paid_on_discharge, tubectomy_weeks, wfh_monthly_cap); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (advance_accrual, bereavement_days, carry_forward_cap_osh, carry_forward_cap_shops_act, comp_off_enabled, comp_off_expiry_days, comp_off_full_minutes, comp_off_half_minutes, encash_request_limit, encashment_rate, leave_law, maternity_eligibility_days, maternity_weeks, maternity_weeks_adoption, maternity_weeks_two_children, medical_bonus, medical_bonus_free_care, miscarriage_weeks, optional_holiday_limit, paternity_days, pregnancy_illness_months, prorate_joiners, sick_leave_code, sick_paid_on_discharge, tubectomy_weeks, wfh_monthly_cap); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
 | Column                         | Type                       | Null | Default                       | Description                                                                                                                                                                                                                                                 |
 | ------------------------------ | -------------------------- | ---- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -4258,6 +4258,7 @@ Per company: the leave policy (IMP-154; owner decisions 2026-12-16 items 4, 5, 2
 | `advance_accrual`              | `boolean`                  | no   | `true`                        |                                                                                                                                                                                                                                                             |
 | `prorate_joiners`              | `boolean`                  | no   | `true`                        |                                                                                                                                                                                                                                                             |
 | `optional_holiday_limit`       | `smallint`                 | no   | `2`                           | Z-35b (D-25 (2)): optional holidays an employee may choose a calendar year; 2 by default, 0 for none.                                                                                                                                                       |
+| `encash_request_limit`         | `numeric(5,1)`             | yes  |                               | D-43 (Z-92c, IMP-378): the days a leave year an employee may ask to encash of one leave type, in its last month; null: the days above the carry-forward cap; 0: none. Provisional.                                                                          |
 
 Constraints and indexes:
 
@@ -4270,6 +4271,7 @@ Constraints and indexes:
 - Check `leave_policy_settings_comp_off_full_minutes_check`: `CHECK (((comp_off_full_minutes >= 30) AND (comp_off_full_minutes <= 1440)))`
 - Check `leave_policy_settings_comp_off_half`: `CHECK ((comp_off_half_minutes <= comp_off_full_minutes))`
 - Check `leave_policy_settings_comp_off_half_minutes_check`: `CHECK ((comp_off_half_minutes >= 30))`
+- Check `leave_policy_settings_encash_request_limit_check`: `CHECK (((encash_request_limit IS NULL) OR (((encash_request_limit >= (0)::numeric) AND (encash_request_limit <= (365)::numeric)) AND ((encash_request_limit * (2)::numeric) = trunc((encash_request_limit * (2)::numeric))))))`
 - Check `leave_policy_settings_encashment_rate_check`: `CHECK ((encashment_rate = ANY (ARRAY['higher_of_both'::text, 'gross_26'::text])))`
 - Check `leave_policy_settings_leave_law_check`: `CHECK ((leave_law = ANY (ARRAY['karnataka_shops_act'::text, 'osh_code'::text])))`
 - Check `leave_policy_settings_maternity_eligibility_days_check`: `CHECK (((maternity_eligibility_days >= 0) AND (maternity_eligibility_days <= 365)))`
@@ -4470,6 +4472,61 @@ Triggers:
 - `work_from_home_requests_payroll_lock`: `AFTER INSERT OR UPDATE OF status ON public.work_from_home_requests FOR EACH ROW EXECUTE FUNCTION app.leave_payroll_lock()`
 - `work_from_home_requests_status`: `BEFORE UPDATE ON public.work_from_home_requests FOR EACH ROW EXECUTE FUNCTION app.guard_leave_status()`
 - `work_from_home_requests_updated_at`: `BEFORE UPDATE ON public.work_from_home_requests FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
+
+### `leave_encashment_requests`
+
+D-43 (Z-92c, KL-122, IMP-378): an employee's request, in the leave year's last month, to encash earned days of a paid leave type; HR decides; an approved one is a leave adjustment and is paid by payroll. Provisional.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (days, employee_id, leave_type_id, reason, tenant_id, year), UPDATE (adjustment_id, decided_at, decided_by_user_id, decision_comment, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column               | Type                       | Null | Default           |
+| -------------------- | -------------------------- | ---- | ----------------- |
+| `id`                 | `uuid`                     | no   | `uuidv7()`        |
+| `tenant_id`          | `uuid`                     | no   |                   |
+| `employee_id`        | `uuid`                     | no   |                   |
+| `leave_type_id`      | `uuid`                     | no   |                   |
+| `year`               | `integer`                  | no   |                   |
+| `days`               | `numeric(5,1)`             | no   |                   |
+| `reason`             | `text`                     | yes  |                   |
+| `status`             | `text`                     | no   | `'pending'::text` |
+| `decided_by_user_id` | `uuid`                     | yes  |                   |
+| `decided_at`         | `timestamp with time zone` | yes  |                   |
+| `decision_comment`   | `text`                     | yes  |                   |
+| `adjustment_id`      | `uuid`                     | yes  |                   |
+| `created_at`         | `timestamp with time zone` | no   | `now()`           |
+
+Constraints and indexes:
+
+- Primary key `leave_encashment_requests_pkey`: `PRIMARY KEY (id)`
+- Unique `leave_encashment_requests_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `leave_encashment_requests_tenant_id_adjustment_id_fkey`: `FOREIGN KEY (tenant_id, adjustment_id) REFERENCES leave_adjustments(tenant_id, id)`
+- Foreign key `leave_encashment_requests_tenant_id_decided_by_user_id_fkey`: `FOREIGN KEY (tenant_id, decided_by_user_id) REFERENCES users(tenant_id, id)`
+- Foreign key `leave_encashment_requests_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `leave_encashment_requests_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `leave_encashment_requests_tenant_id_leave_type_id_fkey`: `FOREIGN KEY (tenant_id, leave_type_id) REFERENCES leave_types(tenant_id, id)`
+- Check `leave_encashment_requests_check`: `CHECK (((status = 'approved'::text) = (adjustment_id IS NOT NULL)))`
+- Check `leave_encashment_requests_check1`: `CHECK (((status = ANY (ARRAY['approved'::text, 'rejected'::text])) = ((decided_by_user_id IS NOT NULL) AND (decided_at IS NOT NULL))))`
+- Check `leave_encashment_requests_days_check`: `CHECK (((days > (0)::numeric) AND (days <= (365)::numeric) AND ((days * (2)::numeric) = trunc((days * (2)::numeric)))))`
+- Check `leave_encashment_requests_decision_comment_check`: `CHECK (((decision_comment IS NULL) OR ((length(btrim(decision_comment)) >= 1) AND (length(btrim(decision_comment)) <= 2000))))`
+- Check `leave_encashment_requests_reason_check`: `CHECK (((reason IS NULL) OR ((length(btrim(reason)) >= 1) AND (length(btrim(reason)) <= 500))))`
+- Check `leave_encashment_requests_status_check`: `CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'cancelled'::text])))`
+- Check `leave_encashment_requests_year_check`: `CHECK (((year >= 2000) AND (year <= 2100)))`
+- Index `leave_encashment_requests_employee_idx`: `btree (tenant_id, employee_id, year DESC)`
+- Index `leave_encashment_requests_one_pending`: `btree (tenant_id, employee_id, leave_type_id, year) WHERE (status = 'pending'::text)`
+- Index `leave_encashment_requests_pending_idx`: `btree (tenant_id, created_at) WHERE (status = 'pending'::text)`
+
+Row-level security policies:
+
+- `leave_encashment_requests_insert` (restrictive, INSERT, to acube_app); with check `(employee_id IN ( SELECT app.bound_user_employees() AS bound_user_employees))`
+- `leave_encashment_requests_select` (restrictive, SELECT, to acube_app); using `((employee_id IN ( SELECT app.bound_user_employees() AS bound_user_employees)) OR app.bound_user_covers_employee('leave.manage'::text, employee_id) OR app.bound_user_covers_employee('leave.view'::text, employee_id))`
+- `leave_encashment_requests_update` (restrictive, UPDATE, to acube_app); using `((employee_id IN ( SELECT app.bound_user_employees() AS bound_user_employees)) OR app.bound_user_covers_employee('leave.manage'::text, employee_id))`; with check `((employee_id IN ( SELECT app.bound_user_employees() AS bound_user_employees)) OR app.bound_user_covers_employee('leave.manage'::text, employee_id))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `leave_encashment_requests_guard`: `BEFORE INSERT OR UPDATE ON public.leave_encashment_requests FOR EACH ROW EXECUTE FUNCTION app.leave_encashment_request_guard()`
 
 ## Assets
 
@@ -5772,31 +5829,36 @@ Triggers:
 
 ### `payroll_run_leave_encashments`
 
-Leave days a closed year encashed under the OSH Code, paid by a monthly run or a leaver's settlement (Z-27g, KL-122; F2).
+Leave days encashed, paid by a monthly run or a leaver's settlement: a closed year's OSH encashment (Z-27g, KL-122; F2), or an approved request (Z-92c, D-43).
 
 - **Row-level security:** yes
 - **Data class:** Sensitive
-- **Grants:** `acube_app` DELETE, SELECT; `acube_app` INSERT (amount, closing_line_id, days, employee_id, run_id, tenant_id); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` DELETE, SELECT; `acube_app` INSERT (amount, closing_line_id, days, employee_id, request_id, run_id, tenant_id); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
 | Column            | Type            | Null | Default |
 | ----------------- | --------------- | ---- | ------- |
 | `tenant_id`       | `uuid`          | no   |         |
 | `run_id`          | `uuid`          | no   |         |
 | `employee_id`     | `uuid`          | no   |         |
-| `closing_line_id` | `uuid`          | no   |         |
+| `closing_line_id` | `uuid`          | yes  |         |
 | `days`            | `numeric(6,1)`  | no   |         |
 | `amount`          | `numeric(12,2)` | no   |         |
+| `request_id`      | `uuid`          | yes  |         |
 
 Constraints and indexes:
 
-- Primary key `payroll_run_leave_encashments_pkey`: `PRIMARY KEY (tenant_id, run_id, closing_line_id)`
+- Foreign key `payroll_run_leave_encashments_request_fkey`: `FOREIGN KEY (tenant_id, request_id) REFERENCES leave_encashment_requests(tenant_id, id)`
 - Foreign key `payroll_run_leave_encashments_tenant_id_closing_line_id_fkey`: `FOREIGN KEY (tenant_id, closing_line_id) REFERENCES leave_year_closing_lines(tenant_id, id)`
 - Foreign key `payroll_run_leave_encashments_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
 - Foreign key `payroll_run_leave_encashments_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Foreign key `payroll_run_leave_encashments_tenant_id_run_id_fkey`: `FOREIGN KEY (tenant_id, run_id) REFERENCES payroll_runs(tenant_id, id)`
 - Check `payroll_run_leave_encashments_amount_check`: `CHECK ((amount > (0)::numeric))`
 - Check `payroll_run_leave_encashments_days_check`: `CHECK ((days > (0)::numeric))`
+- Check `payroll_run_leave_encashments_one_source`: `CHECK ((num_nonnulls(closing_line_id, request_id) = 1))`
 - Index `payroll_run_leave_encashments_line_idx`: `btree (tenant_id, closing_line_id)`
+- Index `payroll_run_leave_encashments_line_key`: `btree (tenant_id, run_id, closing_line_id) WHERE (closing_line_id IS NOT NULL)`
+- Index `payroll_run_leave_encashments_request_idx`: `btree (tenant_id, request_id) WHERE (request_id IS NOT NULL)`
+- Index `payroll_run_leave_encashments_request_key`: `btree (tenant_id, run_id, request_id) WHERE (request_id IS NOT NULL)`
 
 Row-level security policies:
 
@@ -10647,7 +10709,8 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `joiner_never_joined(p_employee uuid)`                                                                                                                                                                                                                                                                        | `boolean`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `leave_accrued_to(p_tenant uuid, p_employee uuid, p_type uuid, p_year integer, p_as_of date)`                                                                                                                                                                                                                 | `numeric`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `leave_approver(p_employee uuid)`                                                                                                                                                                                                                                                                             | `uuid`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `leave_encashments_due(p_period date)`                                                                                                                                                                                                                                                                        | `TABLE(closing_line_id uuid, employee_id uuid, leave_type text, year integer, days numeric)`                                                                                                                                                                                                                                                                                                                                                                                                                              | definer  | acube_app, acube_owner      | Leave days closed years encashed under the OSH Code (F2) that no approved or paid run has paid, for a run of the given month (closed years before it only). To all-branch payroll run managers (Z-27g, KL-122).                                                                                                                                                                                                                                                                                                                                         |
+| `leave_encashment_request_guard()`                                                                                                                                                                                                                                                                            | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `leave_encashments_due(p_period date)`                                                                                                                                                                                                                                                                        | `TABLE(closing_line_id uuid, employee_id uuid, leave_type text, year integer, days numeric, request boolean)`                                                                                                                                                                                                                                                                                                                                                                                                             | definer  | acube_app, acube_owner      | Leave days encashed that no approved or paid run has paid, for a run of the given month: closed years' OSH encashment before it (F2, Z-27g), and approved requests of its year's December or earlier (request true; D-43, Z-92c); the first column is the closing line or the request. To all-branch payroll run managers (KL-122).                                                                                                                                                                                                                     |
 | `leave_entitlement(p_employee uuid, p_type uuid, p_year integer, p_as_of date)`                                                                                                                                                                                                                               | `numeric`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_app, acube_owner      | The days a leave type gives an employee in a year up to a day (IMP-154), to the employee, their manager and leave readers covering them; null for no yearly allowance.                                                                                                                                                                                                                                                                                                                                                                                  |
 | `leave_entitlement_of(p_tenant uuid, p_employee uuid, p_type uuid, p_year integer, p_as_of date)`                                                                                                                                                                                                             | `numeric`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 | Owner only (IMP-154): the days a leave type gives an employee in a year up to a day: monthly accrual by the values in force each month from the joining month, or the yearly days, plus the days carried in; null for no yearly allowance.                                                                                                                                                                                                                                                                                                              |
 | `leave_halves(p_tenant uuid, p_employee uuid, p_start date, p_end date, p_start_half text, p_end_half text)`                                                                                                                                                                                                  | `integer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |

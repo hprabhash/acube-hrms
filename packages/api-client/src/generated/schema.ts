@@ -4239,6 +4239,48 @@ export type paths = {
         readonly patch: operations["updateLeaveType"];
         readonly trace?: never;
     };
+    readonly "/leave/encashments": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Leave encashment requests
+         * @description Z-92c (D-43). A leave year's requests (by default the current one) of the employees within the caller's leave.view or leave.manage grant, optionally of one status, pending first, then newest first. canDecide says whether the caller may decide each (leave.manage covering the employee, never their own).
+         */
+        readonly get: operations["listLeaveEncashments"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/leave/encashments/{requestId}/decision": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve or reject a leave encashment request
+         * @description Z-92c (D-43). leave.manage covering the employee, never their own (404 otherwise). A pending request only (409 not_pending). Approving re-checks the days against the balance and the limit (409 over_limit) and needs the year still open (409 year_closed); it takes the days off the year's balance as a leave adjustment, and payroll pays them in the next monthly run from December at the leave policy's encashment rate. The employee is told.
+         */
+        readonly post: operations["decideLeaveEncashment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/leave/policy": {
         readonly parameters: {
             readonly query?: never;
@@ -5532,6 +5574,52 @@ export type paths = {
         readonly get: operations["countMyLeaveDays"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/leave/encashments": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My leave encashment requests, and what I may ask to encash
+         * @description Z-92c (owner decision D-43; KL-122; provisional). The caller's requests of the year, newest first, and, while the window is open (the last month of the leave year, December), each paid leave type that does not lapse at the year end with the days the caller may still ask to encash: the least of the available balance and the company's limit (Leave > Policy; by default the days above the carry-forward cap) less the days already asked for this year.
+         */
+        readonly get: operations["listMyLeaveEncashments"];
+        readonly put?: never;
+        /**
+         * Ask to encash earned leave
+         * @description Z-92c (D-43). Only while the window is open (409 window_closed); a paid leave type that does not lapse (422 not_encashable); whole or half days up to what the caller may still ask (422 over_limit); one pending request a leave type (409 pending_request). HR covering the employee is told (leave.encashment_requested). The days stay in the balance until HR approves.
+         */
+        readonly post: operations["requestLeaveEncashment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/leave/encashments/{requestId}/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel my leave encashment request
+         * @description Z-92c (D-43). A pending request only; anything else is a 409 not_cancellable.
+         */
+        readonly post: operations["cancelMyLeaveEncashment"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -15031,6 +15119,50 @@ export type components = {
              */
             readonly fileId: string;
         };
+        readonly LeaveEncashmentCreate: {
+            readonly days: string;
+            /** Format: uuid */
+            readonly leaveTypeId: string;
+            readonly reason?: string;
+        };
+        readonly LeaveEncashmentDecision: {
+            readonly comment?: string;
+            /** @enum {string} */
+            readonly decision: "approve" | "reject";
+        };
+        readonly LeaveEncashmentList: {
+            readonly data: readonly components["schemas"]["LeaveEncashmentRequest"][];
+            readonly year: number;
+        };
+        readonly LeaveEncashmentOption: {
+            /** @description The available balance today, in days. */
+            readonly available: string;
+            readonly leaveType: components["schemas"]["LeaveTypeRef"];
+            /** @description The days of the year the company lets one ask to encash of this type. */
+            readonly limit: string;
+            /** @description What the caller may still ask, in days (0 when none). */
+            readonly mayAsk: string;
+        };
+        /** @description Z-92c (D-43; provisional). A request to encash earned leave days. */
+        readonly LeaveEncashmentRequest: {
+            /** @description In HR's list only. Whether the caller may decide it. */
+            readonly canDecide?: boolean;
+            /** Format: date-time */
+            readonly createdAt: string;
+            /** @description Whole or half days. */
+            readonly days: string;
+            /** Format: date-time */
+            readonly decidedAt: string | null;
+            readonly decisionComment: string | null;
+            readonly employee: components["schemas"]["PersonRef"];
+            /** Format: uuid */
+            readonly id: string;
+            readonly leaveType: components["schemas"]["LeaveTypeRef"];
+            readonly reason: string | null;
+            readonly status: components["schemas"]["LeaveRequestStatus"];
+            /** @description The leave year the days come from. */
+            readonly year: number;
+        };
         /**
          * @description `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual. `optional_holiday` (Z-35b; D-25 (2)) takes one optional holiday of the employee's calendars a request, within the policy's optionalHolidayLimit a year; one such type a company, paid, without an allowance or accrual.
          * @enum {string}
@@ -15070,6 +15202,8 @@ export type components = {
              * @enum {string}
              */
             readonly encashmentRate: "higher_of_both" | "gross_26";
+            /** @description Z-92c (D-43; provisional): the days of a leave year an employee may ask to encash of one leave type, in its last month; null (the default) for the days above the carry-forward cap; 0 to offer none. On update, left out or null means the default. */
+            readonly encashRequestLimit: string | null;
             readonly leaveLaw: components["schemas"]["LeaveLaw"];
             /** @description Days worked in the 12 months before the expected delivery that maternity leave needs. */
             readonly maternityEligibilityDays: number;
@@ -15119,6 +15253,8 @@ export type components = {
              * @enum {string}
              */
             readonly encashmentRate: "higher_of_both" | "gross_26";
+            /** @description Z-92c (D-43; provisional): the days of a leave year an employee may ask to encash of one leave type, in its last month; null (the default) for the days above the carry-forward cap; 0 to offer none. On update, left out or null means the default. */
+            readonly encashRequestLimit?: string | null;
             readonly leaveLaw: components["schemas"]["LeaveLaw"];
             /** @description Days worked in the 12 months before the expected delivery that maternity leave needs. */
             readonly maternityEligibilityDays: number;
@@ -16020,6 +16156,19 @@ export type components = {
             /** @description Monthly wages under the Code from the salary in force; null without one. */
             readonly wages: string | null;
             readonly yearsCounted: number;
+        };
+        readonly MyLeaveEncashments: {
+            readonly data: readonly components["schemas"]["LeaveEncashmentRequest"][];
+            /** @description Whether the window (the leave year's last month) is open today. */
+            readonly open: boolean;
+            /**
+             * Format: date
+             * @description The first day of the window of this year.
+             */
+            readonly opensOn: string;
+            /** @description Empty while the window is closed. */
+            readonly options: readonly components["schemas"]["LeaveEncashmentOption"][];
+            readonly year: number;
         };
         readonly MyLicence: {
             /** Format: date */
@@ -37283,6 +37432,126 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listLeaveEncashments: {
+        readonly parameters: {
+            readonly query?: {
+                readonly status?: components["schemas"]["LeaveRequestStatus"];
+                readonly year?: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "year": 2026,
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000e9",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "leaveType": {
+                     *             "id": "00000000-0000-7000-8000-0000000000c1",
+                     *             "code": "EL",
+                     *             "name": "Earned leave",
+                     *             "paid": true
+                     *           },
+                     *           "year": 2026,
+                     *           "days": "5",
+                     *           "reason": null,
+                     *           "status": "pending",
+                     *           "decisionComment": null,
+                     *           "decidedAt": null,
+                     *           "createdAt": "2026-12-02T05:30:00Z",
+                     *           "canDecide": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveEncashmentList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly decideLeaveEncashment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "decision": "approve"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LeaveEncashmentDecision"];
+            };
+        };
+        readonly responses: {
+            /** @description The request after the decision. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000e9",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "leaveType": {
+                     *         "id": "00000000-0000-7000-8000-0000000000c1",
+                     *         "code": "EL",
+                     *         "name": "Earned leave",
+                     *         "paid": true
+                     *       },
+                     *       "year": 2026,
+                     *       "days": "5",
+                     *       "reason": null,
+                     *       "status": "approved",
+                     *       "decisionComment": null,
+                     *       "decidedAt": "2026-12-03T05:30:00Z",
+                     *       "createdAt": "2026-12-02T05:30:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveEncashmentRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getLeavePolicy: {
         readonly parameters: {
             readonly query?: never;
@@ -37320,6 +37589,7 @@ export interface operations {
                      *       "medicalBonus": "3500.00",
                      *       "medicalBonusFreeCare": false,
                      *       "wfhMonthlyCap": null,
+                     *       "encashRequestLimit": null,
                      *       "compOffEnabled": true,
                      *       "compOffFullDayMinutes": 480,
                      *       "compOffHalfDayMinutes": 240,
@@ -37375,6 +37645,7 @@ export interface operations {
                  *       "medicalBonus": "3500.00",
                  *       "medicalBonusFreeCare": false,
                  *       "wfhMonthlyCap": null,
+                 *       "encashRequestLimit": null,
                  *       "compOffEnabled": true,
                  *       "compOffFullDayMinutes": 480,
                  *       "compOffHalfDayMinutes": 240,
@@ -37416,6 +37687,7 @@ export interface operations {
                      *       "medicalBonus": "3500.00",
                      *       "medicalBonusFreeCare": false,
                      *       "wfhMonthlyCap": null,
+                     *       "encashRequestLimit": null,
                      *       "compOffEnabled": true,
                      *       "compOffFullDayMinutes": 480,
                      *       "compOffHalfDayMinutes": 240,
@@ -42059,6 +42331,186 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyLeaveEncashments: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The requests and the offer. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "year": 2026,
+                     *       "open": true,
+                     *       "opensOn": "2026-12-01",
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000e9",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "leaveType": {
+                     *             "id": "00000000-0000-7000-8000-0000000000c1",
+                     *             "code": "EL",
+                     *             "name": "Earned leave",
+                     *             "paid": true
+                     *           },
+                     *           "year": 2026,
+                     *           "days": "5",
+                     *           "reason": null,
+                     *           "status": "pending",
+                     *           "decisionComment": null,
+                     *           "decidedAt": null,
+                     *           "createdAt": "2026-12-02T05:30:00Z"
+                     *         }
+                     *       ],
+                     *       "options": [
+                     *         {
+                     *           "leaveType": {
+                     *             "id": "00000000-0000-7000-8000-0000000000c1",
+                     *             "code": "EL",
+                     *             "name": "Earned leave",
+                     *             "paid": true
+                     *           },
+                     *           "available": "38",
+                     *           "limit": "8",
+                     *           "mayAsk": "3"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyLeaveEncashments"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly requestLeaveEncashment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "leaveTypeId": "00000000-0000-7000-8000-0000000000c1",
+                 *       "days": "5"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LeaveEncashmentCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Requested. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000e9",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "leaveType": {
+                     *         "id": "00000000-0000-7000-8000-0000000000c1",
+                     *         "code": "EL",
+                     *         "name": "Earned leave",
+                     *         "paid": true
+                     *       },
+                     *       "year": 2026,
+                     *       "days": "5",
+                     *       "reason": null,
+                     *       "status": "pending",
+                     *       "decisionComment": null,
+                     *       "decidedAt": null,
+                     *       "createdAt": "2026-12-02T05:30:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveEncashmentRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelMyLeaveEncashment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The request after cancelling. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000e9",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "leaveType": {
+                     *         "id": "00000000-0000-7000-8000-0000000000c1",
+                     *         "code": "EL",
+                     *         "name": "Earned leave",
+                     *         "paid": true
+                     *       },
+                     *       "year": 2026,
+                     *       "days": "5",
+                     *       "reason": null,
+                     *       "status": "cancelled",
+                     *       "decisionComment": null,
+                     *       "decidedAt": null,
+                     *       "createdAt": "2026-12-02T05:30:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveEncashmentRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

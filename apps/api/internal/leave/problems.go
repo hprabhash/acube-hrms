@@ -36,3 +36,10 @@ func (x problem) VisitRequestWorkFromHomeResponse(w http.ResponseWriter) error  
 func (x problem) VisitCancelMyWorkFromHomeResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitGetWorkFromHomeResponse(w http.ResponseWriter) error       { return x.Write(w) }
 func (x problem) VisitListWorkFromHomeResponse(w http.ResponseWriter) error      { return x.Write(w) }
+
+// Z-92c (D-43): leave encashment on request.
+func (x problem) VisitListMyLeaveEncashmentsResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitRequestLeaveEncashmentResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitCancelMyLeaveEncashmentResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListLeaveEncashmentsResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitDecideLeaveEncashmentResponse(w http.ResponseWriter) error   { return x.Write(w) }

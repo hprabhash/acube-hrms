@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
 import { ApprovalsInbox } from "./approvals";
 import { EmployeeLeave } from "./employee-leave";
+import { EncashmentRequests } from "./encashment";
 import { LeavePolicy } from "./leave-policy";
 import { LeavePolicySettings } from "./leave-policy-settings";
 import { MyLeave } from "./my-leave";
@@ -35,6 +36,10 @@ export function LeavePolicySettingsScreen({ csrfToken, canManage, thisYear }: { 
 }
 
 export { EmployeeLeave };
+
+export function EncashmentRequestsScreen({ csrfToken }: { csrfToken: string }) {
+  return <EncashmentRequests api={useApi(csrfToken)} />;
+}
 
 export function TeamLeaveScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
   const api = useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);

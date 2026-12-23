@@ -2469,11 +2469,25 @@ Object.assign(LISTS, {
   "/api/v1/leave/settings": { weeklyOffDays: [6, 7], version: '"1"' },
   // IMP-154/155: the leave policy (provisional defaults, one value below the law's minimum), the
   // closed years and the signed-in person's work from home against a cap, worst-case reasons.
+  // Z-92c (D-43): leave encashment on request, in December.
+  "/api/v1/me/leave/encashments": {
+    year: 2026, open: true, opensOn: "2026-12-01",
+    data: [{ id: "00000000-0000-7000-8000-0000000092c1", employee: { id: "00000000-0000-7000-8000-0000000000a5", employeeCode: "ATS-000001", displayName: "Asha A" },
+      leaveType: { id: "00000000-0000-7000-8000-0000000092c2", code: "EL", name: "Earned leave", paid: true }, year: 2026, days: "3", reason: null,
+      status: "pending", decisionComment: null, decidedAt: null, createdAt: "2026-12-02T05:30:00Z" }],
+    options: [{ leaveType: { id: "00000000-0000-7000-8000-0000000092c2", code: "EL", name: "Earned leave", paid: true }, available: "18", limit: "8", mayAsk: "5" }],
+  },
+  "/api/v1/leave/encashments": {
+    year: 2026,
+    data: [{ id: "00000000-0000-7000-8000-0000000092c1", employee: { id: "00000000-0000-7000-8000-0000000000a5", employeeCode: "ATS-000001", displayName: "Asha A" },
+      leaveType: { id: "00000000-0000-7000-8000-0000000092c2", code: "EL", name: "Earned leave", paid: true }, year: 2026, days: "3", reason: null,
+      status: "pending", decisionComment: null, decidedAt: null, createdAt: "2026-12-02T05:30:00Z", canDecide: true }],
+  },
   "/api/v1/leave/policy": {
     leaveLaw: "karnataka_shops_act", carryForwardCapShopsAct: "45", carryForwardCapOsh: "30", encashmentRate: "higher_of_both",
     sickLeaveCode: "SL", sickPaidOnDischarge: true, maternityWeeks: 26, maternityWeeksTwoOrMoreChildren: 12, maternityWeeksAdoption: 12,
     maternityEligibilityDays: 80, miscarriageWeeks: 6, tubectomyWeeks: 2, pregnancyIllnessMonths: 1, paternityDays: 3, bereavementDays: 3,
-    medicalBonus: "3500.00", medicalBonusFreeCare: false, wfhMonthlyCap: 6,
+    medicalBonus: "3500.00", medicalBonusFreeCare: false, wfhMonthlyCap: 6, encashRequestLimit: null,
     compOffEnabled: true, compOffFullDayMinutes: 480, compOffHalfDayMinutes: 240, compOffExpiryDays: 90, advanceAccrual: true, prorateJoiners: true,
     source: "Owner decision 2026-12-16 (items 4, 5, 21, 30; F1 to F3); provisional, CA or legal adviser to confirm (BR-LVE-001, BR-LVE-002)",
     belowMinimum: [{ field: "paternityDays", minimum: "5 working days", source: "Owner decision 2026-12-16 (item 5)" }],

@@ -43,19 +43,23 @@ type policy struct {
 	advance, prorate bool
 	// Z-35b (D-25 (2)): optional holidays an employee may choose a year.
 	optionalLimit int
+	// Z-92c (D-43): the days a year one may ask to encash of a leave type, in halves; nil: the days
+	// above the carry-forward cap.
+	encashLimit *int
 }
 
 const policyCols = `leave_law, (carry_forward_cap_shops_act * 2)::int, (carry_forward_cap_osh * 2)::int, encashment_rate, sick_leave_code,
 	sick_paid_on_discharge, maternity_weeks, maternity_weeks_two_children, maternity_weeks_adoption, maternity_eligibility_days,
 	miscarriage_weeks, tubectomy_weeks, pregnancy_illness_months, paternity_days, bereavement_days, medical_bonus::text, wfh_monthly_cap, updated_at, medical_bonus_free_care,
-	comp_off_enabled, comp_off_full_minutes, comp_off_half_minutes, comp_off_expiry_days, advance_accrual, prorate_joiners, optional_holiday_limit`
+	comp_off_enabled, comp_off_full_minutes, comp_off_half_minutes, comp_off_expiry_days, advance_accrual, prorate_joiners, optional_holiday_limit,
+	(encash_request_limit * 2)::int`
 
 func readPolicy(ctx context.Context, tx db.Tx) (policy, error) {
 	var p policy
 	err := tx.QueryRow(ctx, `SELECT `+policyCols+` FROM leave_policy_settings`).Scan(&p.law, &p.capShops, &p.capOSH, &p.encashment, &p.sickCode,
 		&p.sickOnDischarge, &p.maternity, &p.maternityTwo, &p.adoption, &p.eligibility, &p.miscarriage, &p.tubectomy, &p.illnessMonths,
 		&p.paternity, &p.bereavement, &p.bonus, &p.wfhCap, &p.updated, &p.freeCare, &p.compOff, &p.compFull, &p.compHalf, &p.compExpiry,
-		&p.advance, &p.prorate, &p.optionalLimit)
+		&p.advance, &p.prorate, &p.optionalLimit, &p.encashLimit)
 	return p, err
 }
 
@@ -126,6 +130,9 @@ func (h *Handlers) policyOut(ctx context.Context, tx db.Tx) (api.LeavePolicy, ti
 		MedicalBonusFreeCare: p.freeCare, WfhMonthlyCap: p.wfhCap, Source: source, BelowMinimum: p.warnings(sick), Version: module.ETag(p.updated),
 		CompOffEnabled: p.compOff, CompOffFullDayMinutes: p.compFull, CompOffHalfDayMinutes: p.compHalf, CompOffExpiryDays: p.compExpiry,
 		AdvanceAccrual: p.advance, ProrateJoiners: p.prorate, OptionalHolidayLimit: p.optionalLimit,
+	}
+	if p.encashLimit != nil {
+		out.EncashRequestLimit = module.Ptr(daysText(*p.encashLimit))
 	}
 	return out, p.updated, nil
 }
@@ -245,6 +252,14 @@ func checkPolicy(in api.LeavePolicyValues, cur policy) (policy, error) {
 	if p.optionalLimit < 0 || p.optionalLimit > 20 {
 		return p, module.Invalid("/optionalHolidayLimit", "invalid", "Enter 0 to 20 days.")
 	}
+	p.encashLimit = nil
+	if in.EncashRequestLimit != nil {
+		h, ok := halvesOf(*in.EncashRequestLimit)
+		if !ok || h < 0 || h > 730 {
+			return p, module.Invalid("/encashRequestLimit", "invalid", "Enter 0 to 365 days, in whole or half days, or leave it empty for the days above the carry-forward cap.")
+		}
+		p.encashLimit = &h
+	}
 	return p, nil
 }
 
@@ -283,10 +298,10 @@ func (h *Handlers) UpdateLeavePolicy(ctx context.Context, req api.UpdateLeavePol
 			tubectomy_weeks = $12, pregnancy_illness_months = $13, paternity_days = $14, bereavement_days = $15, medical_bonus = $16::numeric,
 			wfh_monthly_cap = $17, medical_bonus_free_care = CASE WHEN $18 THEN $19 ELSE medical_bonus_free_care END,
 			comp_off_enabled = $20, comp_off_full_minutes = $21, comp_off_half_minutes = $22, comp_off_expiry_days = $23,
-			advance_accrual = $24, prorate_joiners = $25, optional_holiday_limit = $26`,
+			advance_accrual = $24, prorate_joiners = $25, optional_holiday_limit = $26, encash_request_limit = $27::numeric / 2`,
 			p.law, p.capShops, p.capOSH, p.encashment, p.sickCode, p.sickOnDischarge, p.maternity, p.maternityTwo, p.adoption, p.eligibility,
 			p.miscarriage, p.tubectomy, p.illnessMonths, p.paternity, p.bereavement, p.bonus, p.wfhCap, p.freeCareSet, p.freeCare,
-			p.compOff, p.compFull, p.compHalf, p.compExpiry, p.advance, p.prorate, p.optionalLimit); err != nil {
+			p.compOff, p.compFull, p.compHalf, p.compExpiry, p.advance, p.prorate, p.optionalLimit, p.encashLimit); err != nil {
 			return err
 		}
 		// Record the version now (the trigger is deferred), so the answer shows its source.
