@@ -184,7 +184,7 @@ func (h *Handlers) ListProjectTimesheetEntries(ctx context.Context, req api.List
 		}
 		rows, err := tx.Query(ctx, `SELECT entry_id, employee_id, employee_code,
 			coalesce(nullif(btrim(preferred_name), ''), first_name || ' ' || last_name), work_date, title, jira_ref,
-			actual_hours::float8, note, week_id, week_status, app.bound_user_is_employee(employee_id) FROM app.project_timesheet_entries($1, $2, $3)`, req.ProjectId, from, to)
+			actual_hours::float8, done_percent::int, note, week_id, week_status, app.bound_user_is_employee(employee_id) FROM app.project_timesheet_entries($1, $2, $3)`, req.ProjectId, from, to)
 		if err != nil {
 			return err
 		}
@@ -196,7 +196,7 @@ func (h *Handlers) ListProjectTimesheetEntries(ctx context.Context, req api.List
 			var status string
 			var own bool
 			if err := rows.Scan(&e.Id, &e.Employee.Id, &e.Employee.EmployeeCode, &e.Employee.DisplayName, &day, &e.Title, &e.JiraRef,
-				&hours, &e.Note, &e.WeekId, &status, &own); err != nil {
+				&hours, &e.DonePercent, &e.Note, &e.WeekId, &status, &own); err != nil {
 				return err
 			}
 			e.CanQuery = *manager && !own && status != "approved"

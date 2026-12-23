@@ -89,6 +89,9 @@ test("a project with assignments and rates", async ({ page }, info) => {
   await expect(main.getByRole("table", { name: "Income by month" })).toContainText("Jun 2026");
   // Z-34a (D-23 (1)): the hours booked, with a query on a submitted entry.
   await expect(main.getByRole("table", { name: "Hours booked to this project" })).toContainText("Reconcile split-tender GST rounding");
+  // Z-92b (D-45): each entry's Done % as entered.
+  await expect(main.getByRole("table", { name: "Hours booked to this project" }).getByRole("columnheader", { name: "Done %" })).toBeVisible();
+  await expect(main.getByRole("table", { name: "Hours booked to this project" })).toContainText("60%");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-project.png`, fullPage: true });
   await main.getByRole("button", { name: "Assign someone" }).click();

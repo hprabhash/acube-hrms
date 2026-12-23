@@ -14925,6 +14925,9 @@ type ProjectTimesheetEntry struct {
 	// CanQuery Whether the caller may query the entry now (they manage the project, it is not their own, its week is not approved).
 	CanQuery bool `json:"canQuery"`
 
+	// DonePercent Z-92b (D-45): the entry's Done % as entered, never averaged; null where none was given or its week's rules hide Done %.
+	DonePercent *int `json:"donePercent"`
+
 	// Employee A reference to an employee, with display fields only.
 	Employee PersonRef          `json:"employee"`
 	Id       openapi_types.UUID `json:"id"`

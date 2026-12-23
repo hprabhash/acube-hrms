@@ -535,6 +535,7 @@ project-timesheet-entries:
                   title: Fix GST rounding on split-tender payments
                   jiraRef: KRT-1051
                   actualHours: 3.5
+                  donePercent: 40
                   note: null
                   weekId: 00000000-0000-7000-8000-0000000000f9
                   weekStatus: submitted

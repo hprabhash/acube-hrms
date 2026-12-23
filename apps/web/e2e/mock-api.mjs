@@ -1912,9 +1912,9 @@ Object.assign(LISTS, {
     data: [
       { id: id(1574), employee: { id: id(1575), employeeCode: "ATS-000117", displayName: "Arjun Subramanian" }, workDate: "2026-12-01",
         title: "Reconcile split-tender GST rounding across the southern region stores before the quarter close", jiraRef: "KRT-1051",
-        actualHours: 3.5, note: "Paired with the payments team for the afternoon", weekId: id(1576), weekStatus: "submitted", canQuery: true },
+        actualHours: 3.5, donePercent: 60, note: "Paired with the payments team for the afternoon", weekId: id(1576), weekStatus: "submitted", canQuery: true },
       { id: id(1577), employee: { id: id(1575), employeeCode: "ATS-000117", displayName: "Arjun Subramanian" }, workDate: "2026-12-02",
-        title: "Release notes", jiraRef: null, actualHours: 1, note: null, weekId: id(1576), weekStatus: "approved", canQuery: false },
+        title: "Release notes", jiraRef: null, actualHours: 1, donePercent: null, note: null, weekId: id(1576), weekStatus: "approved", canQuery: false },
     ],
     totalHours: 4.5,
   },

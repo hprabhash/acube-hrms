@@ -409,7 +409,7 @@ TimesheetQueryCreate:
 ProjectTimesheetEntry:
   type: object
   description: Z-34a (D-23 (1)). An entry booked to a project, as its manager sees it.
-  required: [id, employee, workDate, title, jiraRef, actualHours, note, weekId, weekStatus, canQuery]
+  required: [id, employee, workDate, title, jiraRef, actualHours, donePercent, note, weekId, weekStatus, canQuery]
   properties:
     id:
       type: string
@@ -425,6 +425,13 @@ ProjectTimesheetEntry:
       type: [string, "null"]
     actualHours:
       type: number
+    donePercent:
+      type: [integer, "null"]
+      minimum: 0
+      maximum: 100
+      description: >-
+        Z-92b (D-45): the entry's Done % as entered, never averaged; null where none was given or its
+        week's rules hide Done %.
     note:
       type: [string, "null"]
     weekId:

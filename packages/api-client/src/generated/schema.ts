@@ -17991,6 +17991,8 @@ export type components = {
             readonly actualHours: number;
             /** @description Whether the caller may query the entry now (they manage the project, it is not their own, its week is not approved). */
             readonly canQuery: boolean;
+            /** @description Z-92b (D-45): the entry's Done % as entered, never averaged; null where none was given or its week's rules hide Done %. */
+            readonly donePercent: number | null;
             readonly employee: components["schemas"]["PersonRef"];
             /** Format: uuid */
             readonly id: string;
@@ -56894,6 +56896,7 @@ export interface operations {
                      *           "title": "Fix GST rounding on split-tender payments",
                      *           "jiraRef": "KRT-1051",
                      *           "actualHours": 3.5,
+                     *           "donePercent": 40,
                      *           "note": null,
                      *           "weekId": "00000000-0000-7000-8000-0000000000f9",
                      *           "weekStatus": "submitted",

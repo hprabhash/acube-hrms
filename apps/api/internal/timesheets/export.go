@@ -29,7 +29,7 @@ import (
 const exportCode = "timesheets.export"
 
 var exportHeader = []string{"Employee code", "Employee", "Date", "Project code", "Project", "Client", "Jira", "Title",
-	"Estimated hours", "Actual hours", "Note", "Week status"}
+	"Estimated hours", "Actual hours", "Done %", "Note", "Week status"}
 
 var statusWords = map[string]string{"draft": "Draft", "submitted": "Waiting for approval", "approved": "Approved", "rejected": "Returned"}
 
@@ -94,7 +94,7 @@ func hoursFile(ctx context.Context, tx db.Tx, from, to time.Time, project *opena
 		// answers anyone else with nothing).
 		sql = `SELECT f.employee_code, coalesce(nullif(btrim(f.preferred_name), ''), f.first_name || ' ' || f.last_name), f.work_date,
 			p.code, p.name, coalesce(c.name, ''), coalesce(f.jira_ref, ''), f.title, f.estimated_hours::float8, f.actual_hours::float8,
-			coalesce(f.note, ''), f.week_status
+			coalesce(f.done_percent::text, ''), coalesce(f.note, ''), f.week_status
 			FROM app.project_timesheet_entries($3, $1, $2) f
 			JOIN projects p ON p.id = $3
 			LEFT JOIN clients c ON c.id = p.client_id
@@ -103,7 +103,7 @@ func hoursFile(ctx context.Context, tx db.Tx, from, to time.Time, project *opena
 	} else {
 		// The people the caller's timesheets.view grant covers.
 		sql = `SELECT e.employee_code, ` + displayName + `, x.work_date, p.code, p.name, coalesce(c.name, ''), coalesce(x.jira_ref, ''), x.title,
-			x.estimated_hours::float8, x.actual_hours::float8, coalesce(x.note, ''), w.status
+			x.estimated_hours::float8, x.actual_hours::float8, coalesce(x.done_percent::text, ''), coalesce(x.note, ''), w.status
 			FROM timesheet_entries x
 			JOIN timesheet_weeks w ON w.id = x.week_id
 			JOIN employees e ON e.id = x.employee_id
@@ -119,14 +119,15 @@ func hoursFile(ctx context.Context, tx db.Tx, from, to time.Time, project *opena
 	defer q.Close()
 	rows := [][]string{}
 	for q.Next() {
-		var code, name, pcode, pname, client, jira, title, note, status string
+		// done is the entry's Done % as entered (D-45), blank where none; never averaged.
+		var code, name, pcode, pname, client, jira, title, done, note, status string
 		var day time.Time
 		var est, act float64
-		if err := q.Scan(&code, &name, &day, &pcode, &pname, &client, &jira, &title, &est, &act, &note, &status); err != nil {
+		if err := q.Scan(&code, &name, &day, &pcode, &pname, &client, &jira, &title, &est, &act, &done, &note, &status); err != nil {
 			return nil, 0, err
 		}
 		rows = append(rows, []string{code, name, day.Format(time.DateOnly), pcode, pname, client, jira, title,
-			strconv.FormatFloat(est, 'f', -1, 64), strconv.FormatFloat(act, 'f', -1, 64), note, statusWords[status]})
+			strconv.FormatFloat(est, 'f', -1, 64), strconv.FormatFloat(act, 'f', -1, 64), done, note, statusWords[status]})
 	}
 	if err := q.Err(); err != nil {
 		return nil, 0, err

@@ -46,11 +46,12 @@ func TestTimesheetExport(t *testing.T) {
 	}
 	x := apitest.JSON[export](t, e.Do(http.MethodPost, ex, s, rng), 200)
 	raw := string(e.Download(s, x.FileID))
-	header := "Employee code,Employee,Date,Project code,Project,Client,Jira,Title,Estimated hours,Actual hours,Note,Week status"
+	// D-45 (Z-92b, 2026-12-23): the file gained the Done % column after Actual hours.
+	header := "Employee code,Employee,Date,Project code,Project,Client,Jira,Title,Estimated hours,Actual hours,Done %,Note,Week status"
 	if x.FileName != "timesheet-hours-2026-11-01-to-2026-12-31.csv" || !strings.HasPrefix(raw, "\ufeff"+header+"\r\n") || x.Rows != 2 {
 		t.Fatalf("file %s (%d rows): %q", x.FileName, x.Rows, raw)
 	}
-	if !strings.Contains(raw, "\r\nATS-000001,Asha A,2026-11-30,POS,POS Modernisation,Kaveri Retail,KRT-1051,Fix GST rounding,3,3.5,,Draft\r\n") {
+	if !strings.Contains(raw, "\r\nATS-000001,Asha A,2026-11-30,POS,POS Modernisation,Kaveri Retail,KRT-1051,Fix GST rounding,3,3.5,,,Draft\r\n") {
 		t.Fatalf("Asha's Monday: %q", raw)
 	}
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/files/"+x.FileID+"/download-link", h, nil), 404, "someone else downloads it")

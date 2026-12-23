@@ -48,6 +48,7 @@ export function ProjectHours({
   const [shift, setShift] = useState(0);
   const month = monthRange(today, shift);
   const [state, reload] = useLoad(() => projectEntries(api, projectId, month.from, month.to), [api, projectId, month.from, month.to]);
+  const showDone = state.kind === "ok" && state.data.data.some((r) => r.donePercent != null);
   const [asking, setAsking] = useState<Row | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -96,6 +97,7 @@ export function ProjectHours({
       ) : (
         <>
           <p className="text-[13px] font-semibold text-ac-fg">{hours(state.data.totalHours)} in total</p>
+          {/* D-45 (Z-92b): each entry's Done % as entered, never averaged; only when one has it. */}
           <ScrollRegion label="Hours booked to this project, scrollable">
             <table aria-label="Hours booked to this project" className="w-full min-w-[640px] text-[13px]">
               <thead>
@@ -104,6 +106,7 @@ export function ProjectHours({
                   <th scope="col" className={thClass}>Person</th>
                   <th scope="col" className={thClass}>Work</th>
                   <th scope="col" className={cn(thClass, "text-right")}>Hours</th>
+                  {showDone && <th scope="col" className={cn(thClass, "text-right")}>Done %</th>}
                   <th scope="col" className={thClass}>Week</th>
                   <th scope="col" className={thClass}>
                     <span className="sr-only">Actions</span>
@@ -123,6 +126,9 @@ export function ProjectHours({
                       {r.note && <span className="block text-[12px] text-ac-muted">{r.note}</span>}
                     </td>
                     <td className={cn(tdClass, "text-right tabular-nums")}>{hours(r.actualHours)}</td>
+                    {showDone && (
+                      <td className={cn(tdClass, "text-right tabular-nums")}>{r.donePercent == null ? "—" : `${r.donePercent}%`}</td>
+                    )}
                     <td className={tdClass}>
                       <TimesheetStatusPill status={r.weekStatus} />
                     </td>
