@@ -18215,7 +18215,7 @@ export type components = {
                 readonly month: string;
                 /** Format: date */
                 readonly start: string;
-                /** @description The company working days in the month (weekly off days left out). */
+                /** @description The company working days in the month: weekly off days and the holidays of every branch left out (D-47). */
                 readonly workingDays: number;
             };
             readonly rows: readonly components["schemas"]["ResourcePlannerRow"][];
@@ -18242,6 +18242,8 @@ export type components = {
             readonly segments: readonly components["schemas"]["ResourcePlannerSegment"][];
             /** @description The rounded sum of the segments. */
             readonly totalPercent: number;
+            /** @description Z-92e (D-47): the person's working days of the month, weekly offs and their branch's published holidays left out; each share is weighted by these. */
+            readonly workingDays: number;
         };
         /** @description A person's allocation on one project in the month, weighted by the working days it covers. With project scope, the person's projects the caller does not manage are one segment with no project. */
         readonly ResourcePlannerSegment: {
@@ -58491,6 +58493,7 @@ export interface operations {
                      *           },
                      *           "designation": "Engineer",
                      *           "joiningDate": "2026-01-05",
+                     *           "workingDays": 22,
                      *           "exitDate": null,
                      *           "segments": [
                      *             {

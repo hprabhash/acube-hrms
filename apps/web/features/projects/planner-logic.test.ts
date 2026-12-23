@@ -17,6 +17,7 @@ const row = (over: Partial<PlannerRow> = {}): PlannerRow => ({
   designation: "Software Engineer",
   joiningDate: "2024-01-01",
   exitDate: null,
+  workingDays: 23, // Z-92e (D-47): rows carry the person's working days.
   segments: [seg("POS Modernisation", 80), seg(null, 40)],
   totalPercent: 120,
   overAllocated: true,

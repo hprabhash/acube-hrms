@@ -176,7 +176,7 @@ function Allocation({ d, canEdit, onOpen }: { d: PlannerData; canEdit: boolean; 
                     </span>
                     <span className="min-w-0">
                       <span className="block text-[13px] font-semibold break-words text-ac-fg">{name}</span>
-                      <span className="block text-[12px] break-words text-ac-muted">{subLine(r, d.month.month)}</span>
+                      <span className="block text-[12px] break-words text-ac-muted">{subLine(r, d.month.month, d.month.workingDays)}</span>
                     </span>
                   </span>
                   <span role="cell" className="max-[720px]:col-span-2">
@@ -206,7 +206,7 @@ function Allocation({ d, canEdit, onOpen }: { d: PlannerData; canEdit: boolean; 
         </div>
       )}
       <p className="border-t border-ac-border px-4 py-3 text-[12px] text-ac-muted">
-        {`Thresholds: ${d.settings.source}. Planned from assignments: each share is weighted by the ${d.month.workingDays} working days of the month it covers. Timesheets are not used, and rates never appear here.`}
+        {`Thresholds: ${d.settings.source}. Planned from assignments: each share is weighted by the person's working days of the month it covers, weekly offs and their branch's holidays left out (${d.month.workingDays} for the company). Timesheets are not used, and rates never appear here.`}
       </p>
     </section>
   );

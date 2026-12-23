@@ -50,11 +50,15 @@ export function barLabel(r: PlannerRow): string {
   return `${parts}. Total ${r.totalPercent}%${flag}`;
 }
 
-/** The designation, with a joining or leaving date that falls in the month. */
-export function subLine(r: PlannerRow, month: string): string {
+/**
+ * The designation, with a joining or leaving date that falls in the month, and (D-47) the person's
+ * own working days when their branch's holidays make them differ from the company's month.
+ */
+export function subLine(r: PlannerRow, month: string, monthDays?: number): string {
   const parts = r.designation ? [r.designation] : [];
   if (r.joiningDate.startsWith(month)) parts.push(`Joins ${fmt(r.joiningDate, { day: "numeric", month: "short" })}`);
   if (r.exitDate?.startsWith(month)) parts.push(`Leaves ${fmt(r.exitDate, { day: "numeric", month: "short" })}`);
+  if (monthDays !== undefined && r.workingDays !== monthDays) parts.push(`${r.workingDays} working day${r.workingDays === 1 ? "" : "s"}`);
   return parts.length ? parts.join(" · ") : "No designation";
 }
 

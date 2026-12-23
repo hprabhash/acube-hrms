@@ -1777,6 +1777,7 @@ Object.assign(LISTS, {
       designation,
       joiningDate: "2024-04-01",
       exitDate: null,
+      workingDays: 23,
       segments,
       totalPercent: total,
       overAllocated: total > 100,
@@ -1793,7 +1794,8 @@ Object.assign(LISTS, {
         row(p(806, "ATS-000106", "Divya Natarajan"), "QA Engineer", [seg(952, "Internal HR system", "Acubetech internal", 30, false)], 30),
         row(p(966, "ATS-000109", "Venkatanarasimharajuvaripeta Subrahmanyam Farhan"), "Principal Solutions Architect, Enterprise Integration and Platform Engineering", [seg(951, PROJECT.name, PROJECT.client.name, 50), seg(953, "Claims Portal", "Meridian Health", 25), seg(954, "Warehouse Tracker", "Kaveri Retail", 25)], 100),
         row(p(805, "ATS-000105", "Vignesh Murugan"), null, [seg(951, PROJECT.name, PROJECT.client.name, 50)], 50, { exitDate: "2026-12-19" }),
-        row(p(807, "ATS-000107", "Sneha Pillai"), "Software Engineer", [seg(955, "Payments Gateway", "Northwind Bank", 60), seg(956, "Mobile Banking", "Northwind Bank", 40)], 100),
+        // Z-92e (D-47): a branch holiday gives Sneha one working day fewer than the company.
+        row(p(807, "ATS-000107", "Sneha Pillai"), "Software Engineer", [seg(955, "Payments Gateway", "Northwind Bank", 60), seg(956, "Mobile Banking", "Northwind Bank", 40)], 100, { workingDays: 22 }),
         row(p(808, "ATS-000108", "Rahul Verma"), "Software Engineer", [], 0, { joiningDate: "2026-12-07" }),
       ],
     };

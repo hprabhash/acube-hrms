@@ -848,6 +848,7 @@ resource-planner:
                 - employee: { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha A }
                   designation: Engineer
                   joiningDate: "2026-01-05"
+                  workingDays: 22
                   exitDate: null
                   segments:
                     - { projectId: 00000000-0000-7000-8000-0000000000a8, projectCode: P1, projectName: P, clientName: Client one, billable: true, percent: 80 }

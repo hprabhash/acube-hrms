@@ -15199,7 +15199,7 @@ type ResourcePlanner struct {
 		Month string             `json:"month"`
 		Start openapi_types.Date `json:"start"`
 
-		// WorkingDays The company working days in the month (weekly off days left out).
+		// WorkingDays The company working days in the month: weekly off days and the holidays of every branch left out (D-47).
 		WorkingDays int `json:"workingDays"`
 	} `json:"month"`
 	Rows []ResourcePlannerRow `json:"rows"`
@@ -15232,6 +15232,9 @@ type ResourcePlannerRow struct {
 
 	// TotalPercent The rounded sum of the segments.
 	TotalPercent int `json:"totalPercent"`
+
+	// WorkingDays Z-92e (D-47): the person's working days of the month, weekly offs and their branch's published holidays left out; each share is weighted by these.
+	WorkingDays int `json:"workingDays"`
 }
 
 // ResourcePlannerSegment A person's allocation on one project in the month, weighted by the working days it covers. With project scope, the person's projects the caller does not manage are one segment with no project.

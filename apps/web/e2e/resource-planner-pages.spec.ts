@@ -19,6 +19,9 @@ test("the resource planner", async ({ page }, info) => {
   await expect(table).toContainText("Venkatanarasimharajuvaripeta");
   await expect(table).toContainText("Joins 7 Dec");
   await expect(table).toContainText("Leaves 19 Dec");
+  // Z-92e (D-47): a person whose branch has a holiday shows their own working days.
+  await expect(table).toContainText("Software Engineer · 22 working days");
+  await expect(main).toContainText("weekly offs and their branch's holidays left out (23 for the company)");
   await expect(main.getByRole("list", { name: "Legend" })).toContainText("Other projects");
   if (info.project.name.startsWith("desktop"))
     await expect(page.getByRole("navigation").getByRole("link", { name: "Resource planner" }).first()).toHaveAttribute("aria-current", "page");

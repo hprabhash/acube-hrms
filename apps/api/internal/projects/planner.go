@@ -126,7 +126,10 @@ func (h *Handlers) GetResourcePlanner(ctx context.Context, req api.GetResourcePl
 		end := m.AddDate(0, 1, -1)
 		out.Month.Month, out.Month.Start, out.Month.End = m.Format("2006-01"), date(m), date(end)
 		if err := tx.QueryRow(ctx, `SELECT count(*) FROM generate_series($1::date::timestamp, $2::date::timestamp, interval '1 day') g(ts)
-			WHERE NOT (extract(isodow FROM g.ts)::smallint = ANY (coalesce((SELECT s.weekly_off_days FROM leave_settings s), '{6,7}'::smallint[])))`,
+			WHERE NOT (extract(isodow FROM g.ts)::smallint = ANY (coalesce((SELECT s.weekly_off_days FROM leave_settings s), '{6,7}'::smallint[])))
+			-- D-47 (Z-92e): the published holidays of every branch are left out too.
+			AND NOT EXISTS (SELECT 1 FROM holidays h JOIN holiday_calendars c ON c.id = h.holiday_calendar_id
+				WHERE c.status = 'published' AND c.branch_id IS NULL AND h.holiday_date = g.ts::date)`,
 			m, end).Scan(&out.Month.WorkingDays); err != nil {
 			return err
 		}
@@ -151,7 +154,7 @@ func (h *Handlers) GetResourcePlanner(ctx context.Context, req api.GetResourcePl
 // position in force at the month's end), by name; named projects by name, the unnamed last.
 func plannerRows(ctx context.Context, tx db.Tx, out *api.ResourcePlanner, m time.Time, branch, department *openapi_types.UUID) error {
 	rows, err := tx.Query(ctx, `SELECT employee_id, employee_code, display_name, designation, joining_date, exit_date,
-		project_id, project_code, project_name, client_name, billable, weighted_percent::float8
+		project_id, project_code, project_name, client_name, billable, weighted_percent::float8, working_days
 		FROM app.resource_planner_month($1)
 		WHERE ($2::uuid IS NULL OR branch_id = $2) AND ($3::uuid IS NULL OR department_id = $3)
 		ORDER BY display_name, employee_code, project_id IS NULL, project_name, project_code`, m, branch, department)
@@ -167,7 +170,7 @@ func plannerRows(ctx context.Context, tx db.Tx, out *api.ResourcePlanner, m time
 		var exit *time.Time
 		var pct *float64
 		if err := rows.Scan(&r.Employee.Id, &r.Employee.EmployeeCode, &r.Employee.DisplayName, &r.Designation, &joined, &exit,
-			&g.ProjectId, &g.ProjectCode, &g.ProjectName, &g.ClientName, &g.Billable, &pct); err != nil {
+			&g.ProjectId, &g.ProjectCode, &g.ProjectName, &g.ClientName, &g.Billable, &pct, &r.WorkingDays); err != nil {
 			return err
 		}
 		i, seen := index[r.Employee.Id]

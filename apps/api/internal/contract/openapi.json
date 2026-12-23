@@ -59879,6 +59879,7 @@
            },
            "designation": "Engineer",
            "joiningDate": "2026-01-05",
+           "workingDays": 22,
            "exitDate": null,
            "segments": [
             {
@@ -96885,6 +96886,7 @@
      "designation",
      "joiningDate",
      "exitDate",
+     "workingDays",
      "segments",
      "totalPercent",
      "overAllocated",
@@ -96912,6 +96914,10 @@
       ],
       "format": "date",
       "description": "The last working day, when one is set."
+     },
+     "workingDays": {
+      "type": "integer",
+      "description": "Z-92e (D-47): the person's working days of the month, weekly offs and their branch's published holidays left out; each share is weighted by these."
      },
      "segments": {
       "type": "array",
@@ -96965,7 +96971,7 @@
        },
        "workingDays": {
         "type": "integer",
-        "description": "The company working days in the month (weekly off days left out)."
+        "description": "The company working days in the month: weekly off days and the holidays of every branch left out (D-47)."
        }
       }
      },

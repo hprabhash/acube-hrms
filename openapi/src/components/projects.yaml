@@ -503,12 +503,17 @@ ResourcePlannerSegment:
     percent: { type: number, format: double, description: "The weighted percent, to two decimals." }
 ResourcePlannerRow:
   type: object
-  required: [employee, designation, joiningDate, exitDate, segments, totalPercent, overAllocated, bench]
+  required: [employee, designation, joiningDate, exitDate, workingDays, segments, totalPercent, overAllocated, bench]
   properties:
     employee: { $ref: "./common.yaml#/schemas/PersonRef" }
     designation: { type: [string, "null"], description: "The position in force at the month's end, or the person's last day." }
     joiningDate: { type: string, format: date }
     exitDate: { type: [string, "null"], format: date, description: "The last working day, when one is set." }
+    workingDays:
+      type: integer
+      description: >-
+        Z-92e (D-47): the person's working days of the month, weekly offs and their branch's published
+        holidays left out; each share is weighted by these.
     segments: { type: array, items: { $ref: "#/ResourcePlannerSegment" } }
     totalPercent: { type: integer, description: The rounded sum of the segments. }
     overAllocated: { type: boolean }
@@ -527,7 +532,7 @@ ResourcePlanner:
         month: { type: string, description: "The month, as 2026-12." }
         start: { type: string, format: date }
         end: { type: string, format: date }
-        workingDays: { type: integer, description: The company working days in the month (weekly off days left out). }
+        workingDays: { type: integer, description: "The company working days in the month: weekly off days and the holidays of every branch left out (D-47)." }
     scope: { type: string, enum: [project, all], description: "project: the caller's projects; all: every employee." }
     settings: { $ref: "#/PlannerSettings" }
     kpis:

@@ -25,10 +25,11 @@ export const PLANNER = {
   scope: "project",
   settings: SETTINGS,
   kpis: { plannedUtilisationPercent: 58, overAllocatedCount: 1, benchCount: 2, people: 3 },
+  // Z-92e (D-47, 2026-12-23): each row now carries the person's working days.
   rows: [
-    { employee: person("e1", "ATS-000101", "Arjun Mehta"), designation: "Software Engineer", joiningDate: "2024-01-01", exitDate: null, segments: [named("p1", "POS Modernisation", 80), other(40)], totalPercent: 120, overAllocated: true, bench: false },
-    { employee: person("e2", "ATS-000102", "Kavya Iyer"), designation: "Software Engineer", joiningDate: "2024-01-01", exitDate: null, segments: [named("p1", "POS Modernisation", 30)], totalPercent: 30, overAllocated: false, bench: true },
-    { employee: person("e3", "ATS-000103", "Rahul Menon"), designation: "Associate Engineer", joiningDate: "2026-12-07", exitDate: null, segments: [named("p1", "POS Modernisation", 24.4)], totalPercent: 24, overAllocated: false, bench: true },
+    { employee: person("e1", "ATS-000101", "Arjun Mehta"), designation: "Software Engineer", joiningDate: "2024-01-01", exitDate: null, workingDays: 23, segments: [named("p1", "POS Modernisation", 80), other(40)], totalPercent: 120, overAllocated: true, bench: false },
+    { employee: person("e2", "ATS-000102", "Kavya Iyer"), designation: "Software Engineer", joiningDate: "2024-01-01", exitDate: null, workingDays: 23, segments: [named("p1", "POS Modernisation", 30)], totalPercent: 30, overAllocated: false, bench: true },
+    { employee: person("e3", "ATS-000103", "Rahul Menon"), designation: "Associate Engineer", joiningDate: "2026-12-07", exitDate: null, workingDays: 23, segments: [named("p1", "POS Modernisation", 24.4)], totalPercent: 24, overAllocated: false, bench: true },
   ],
 };
 const ASSIGNMENT = {
