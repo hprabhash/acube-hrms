@@ -2244,3 +2244,11 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
 - **Contract:** additionalProperties false, month pattern `YYYY-MM`, 409 as on the sibling operations. The contract checks pass, with no breaking change.
 - **UI:** the hours load separately, so a failure never hides the projects. The by-client list sums by client id. Numbers use en-IN grouping.
 - **Checks run:** timesheets integration package and api package pass; vitest features/projects 84 passed; tsc 0; lint 0; contract checks pass; Playwright projects-pages 14 passed (desktop-light, mobile-light).
+
+### Z-52c self-review (Codex unavailable until 11 Jan 2027)
+
+- **Authorization:** the page offers saving only to all-branch projects.master.manage holders, matching the API's settingsWrite (scope all). The API refuses everyone else whatever the page shows. The read needs projects.master.view; the planner card is shown only with projects.assignments.view, as its GET requires.
+- **Concurrency:** one record, two cards. Each save bumps a shared tick that reloads both cards, so the second card's If-Match is the new version (tested). A stale or conflicting save reloads the card and drops the draft.
+- **Validation:** whole numbers and half-hour steps as the contract's descriptions say. The API stays the authority (422 per field, worded "Check this value.").
+- **Migration 00229:** data only (one area's screen path), with the local-only Down guard and the fix-forward header. No functions, grants or columns change, so tests 10, 14, 39 and 95 and the data dictionary are untouched.
+- **Checks run:** db test 243 red, then green; down-guard check passes; goose up to 229; Go template rebuilt at 229; vitest features/projects and policy-settings 102 passed; tsc 0; lint 0; Playwright projects-pages and policy-settings-page 20 passed (desktop-light, mobile-light).

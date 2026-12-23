@@ -2027,7 +2027,7 @@ Object.assign(LISTS, {
     { area: "payroll", title: "Payroll settings and salary components", statutory: true, version: 2, effectiveFrom: "2026-12-01", source: "Company setting",
       changedBy: "Karthik Raman", changedAt: "2026-12-12T09:30:00Z", closedThrough: "2026-11-30", canEdit: true, canLock: true, schedulable: true, screenPath: "/payroll/settings" },
     { area: "projects", title: "Project dashboard and planner", statutory: false, version: 0, effectiveFrom: null, source: "Provisional default (IMP-131 and IMP-140, owner directive 2026-12-13)",
-      changedBy: null, changedAt: null, closedThrough: null, canEdit: true, canLock: true, schedulable: false, screenPath: null },
+      changedBy: null, changedAt: null, closedThrough: null, canEdit: true, canLock: true, schedulable: false, screenPath: "/projects/settings" },
     { area: "leave_policy", title: "Leave policy", statutory: true, version: 3, effectiveFrom: "2026-12-16", source: "Company setting",
       changedBy: "Karthik Raman", changedAt: "2026-12-16T06:00:00Z", closedThrough: "2026-11-30", canEdit: true, canLock: true, schedulable: true, screenPath: "/hr/leave?tab=policy" },
   ] },
@@ -2111,6 +2111,9 @@ Object.assign(LISTS, {
     ],
     page: { limit: 50, nextCursor: null },
   },
+  // Z-52c (KL-121): Projects › Settings, the dashboard and planner cards (one record).
+  "/api/v1/project-settings": { weeklyHours: 40, leaveDayHours: 8, underUtilisationPercent: 70, overUtilisationPercent: 110, approvalWaitDays: 3, isDefault: true, source: "Provisional default (IMP-131, owner directive 2026-12-13)", version: '"0"' },
+  "/api/v1/resource-planner/settings": { targetPercent: 85, overAllocatedAbovePercent: 100, benchBelowPercent: 50, isDefault: true, source: "Provisional default (IMP-140)", version: '"0"' },
   // Z-91c (PRJ-004): the person's own hours by project, all time and this month.
   "/api/v1/me/project-hours": {
     month: "2026-12",

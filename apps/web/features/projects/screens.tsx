@@ -9,9 +9,14 @@ import { PmDashboard } from "./pm-dashboard";
 import { ResourcePlanner } from "./planner";
 import { IncomeView } from "./income";
 import { ProjectDetail } from "./project-detail";
+import { ProjectSettingsView } from "./project-settings";
 
 function useApi(csrfToken: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
+}
+
+export function ProjectSettingsScreen({ csrfToken, canManage, canViewPlanner }: { csrfToken: string; canManage: boolean; canViewPlanner: boolean }) {
+  return <ProjectSettingsView api={useApi(csrfToken)} canManage={canManage} canViewPlanner={canViewPlanner} />;
 }
 
 export function ProjectsScreen({ csrfToken, ...props }: { csrfToken: string; tab: DirectoryTab; today: string; initialQuery: string; can: DirectoryCan }) {

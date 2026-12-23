@@ -78,6 +78,16 @@ export const createProjectKeyed = (api: ApiClient, body: Schemas["ProjectCreate"
 export const createAssignmentKeyed = (api: ApiClient, projectId: string, body: Schemas["AssignmentCreate"]) =>
   call<Assignment>(() => api.POST("/projects/{projectId}/assignments", { params: { path: { projectId }, header: key() }, body }));
 
+/** Z-52c (KL-121): the projects area's two cards, one record and version (IMP-131, IMP-140). */
+export type ProjectSettings = Schemas["ProjectSettings"];
+export type PlannerSettings = Schemas["PlannerSettings"];
+export const getProjectSettings = (api: ApiClient) => call<ProjectSettings>(() => api.GET("/project-settings"));
+export const saveProjectSettings = (api: ApiClient, body: Schemas["ProjectSettingsInput"], version: string) =>
+  call<ProjectSettings>(() => api.PUT("/project-settings", { params: { header: { "If-Match": version } }, body }));
+export const getPlannerSettings = (api: ApiClient) => call<PlannerSettings>(() => api.GET("/resource-planner/settings"));
+export const savePlannerSettings = (api: ApiClient, body: Schemas["PlannerSettingsInput"], version: string) =>
+  call<PlannerSettings>(() => api.PUT("/resource-planner/settings", { params: { header: { "If-Match": version } }, body }));
+
 /** Z-91c (PRJ-004): the caller's own logged hours by project, all time and this month. */
 export type MyProjectHours = Schemas["MyProjectHours"];
 export const myProjectHours = (api: ApiClient) => call<MyProjectHours>(() => api.GET("/me/project-hours"));

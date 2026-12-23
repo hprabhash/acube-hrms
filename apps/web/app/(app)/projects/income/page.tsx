@@ -27,6 +27,7 @@ export default async function ProjectIncomePage() {
                 { id: "clients", label: "Clients", href: "/projects?tab=clients" },
                 ...(d.viewAssignments ? [{ id: "assignments", label: "Assignments", href: "/projects?tab=assignments" }] : []),
                 { id: "income", label: "Income", href: "/projects/income" },
+                ...(d.manageClients ? [{ id: "settings", label: "Settings", href: "/projects/settings" }] : []),
               ]}
             />
             <IncomeScreen

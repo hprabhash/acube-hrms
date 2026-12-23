@@ -8804,3 +8804,15 @@ The same run found two more stale pinned lists, both updated with a comment:
 - **Provisional default (routine engineering, not an HR rule):** "logged" counts every saved entry of a week that is not rejected (draft, submitted or approved). That is what the person has logged, and the design's word is "logged". The reports and project income count approved hours only; that is unchanged. Projects with no hours are left out.
 - **Errors:** an account with no employee record gets 409 `no_employee_record`, as on the other "my" timesheet operations. If the hours cannot be read, the projects still show and the hours read "—"; the by-client card is hidden.
 - **Tests:** TestMyProjectHours (red at 404 unserved, then green; another person's hours never count; a rejected week drops out), `z91c-my-project-hours.test.tsx` (2), and the projects-pages spec on desktop-light and mobile-light. The old MyProjects test now routes by URL (with a comment).
+
+## IMP-371: Z-52c, Projects › Settings edits the dashboard and planner settings (KL-121; migration 00229)
+
+- **Gap found (sweep 2026-12-23):** three policy areas have an API writer but no screen: projects (`updateProjectSettings`, `updatePlannerSettings`), onboarding (`updateOnboardingSettings`), and nothing else. That breaks the rule that every policy is editable in the UI. This unit covers projects; onboarding is Z-52d.
+- **What:** `/projects/settings` with two cards. "Project manager dashboard" holds the working week, leave day, both utilisation bands and the approval wait (IMP-131). "Resource planner" holds the target, over-allocation and bench (IMP-140).
+  - Both cards are one record: a save on either reloads both, so the other card sends the new version.
+  - The browser checks the API's ranges before sending, and the API checks again with 422 per field.
+  - Each card shows whether it is a provisional default or a company setting, with its source.
+- **Access:** read by projects.master.view holders; the planner card also needs projects.assignments.view, as its GET does. Changed only by all-branch holders of projects.master.manage (the API's settingsWrite). Others see the values read-only, with no save buttons.
+- **Lock before a save:** the area's lock from `/policy-settings` shows as a note ("Locked by …: reason. An org admin unlocks it in Admin › Policy settings."), and the form is read-only while it holds. A 409 `setting_locked` that arrives anyway is still worded.
+- **Navigation:** a "Settings" tab in Project sections for those who may change them. Migration 00229 gives the projects area its screen path, so Admin › Policy settings links there. Db test 243 also checks that every area now names a screen.
+- **Tests:** db test 243 (red, then green); `z52c-project-settings.test.tsx` (5: ranges, both saves on the shared version, refusal before sending, the lock note and read-only, no manage grant); projects-pages and policy-settings-page specs on desktop-light and mobile-light.

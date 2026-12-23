@@ -97,6 +97,8 @@ export function ClientsProjects({ api, tab, today, can, initialQuery = "" }: { a
     { id: "clients", label: "Clients", href: "/projects?tab=clients", count: data?.clients?.length },
     ...(can.viewAssignments ? [{ id: "assignments", label: "Assignments", href: "/projects?tab=assignments", count: data?.assignments?.length }] : []),
     ...(can.viewIncome ? [{ id: "income", label: "Income", href: "/projects/income" }] : []),
+    // Z-52c (KL-121): the dashboard and planner settings, for those who may change them.
+    ...(can.manageClients ? [{ id: "settings", label: "Settings", href: "/projects/settings" }] : []),
   ];
   const actions: ReactNode[] = [];
   actions.push(

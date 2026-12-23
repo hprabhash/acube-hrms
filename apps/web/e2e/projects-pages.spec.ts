@@ -110,6 +110,20 @@ test("my projects", async ({ page }, info) => {
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-projects.png`, fullPage: true });
 });
 
+// Z-52c (KL-121): Projects › Settings, the dashboard and planner thresholds, reached from the tabs.
+test("project settings", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/projects?tab=projects");
+  const main = page.getByRole("main");
+  await main.getByRole("navigation", { name: "Project sections" }).getByRole("link", { name: "Settings" }).click();
+  await expect(main.getByRole("region", { name: "Project manager dashboard" }).getByLabel("Working week (hours)")).toHaveValue("40", { timeout: 15_000 });
+  await expect(main.getByRole("region", { name: "Resource planner" }).getByLabel("On the bench below (%)")).toHaveValue("50");
+  await expect(main.getByRole("button", { name: "Save planner settings" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${DIRECTORY}/${info.project.name}-settings.png`, fullPage: true });
+});
+
 // Z-36 (D-26 (8)): the company's income by client, project and month, with export.
 test("project income", async ({ page }, info) => {
   await signInAs(page, "e2e-admin");
