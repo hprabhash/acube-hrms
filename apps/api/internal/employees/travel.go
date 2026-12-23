@@ -86,8 +86,8 @@ func readTravel(ctx context.Context, tx db.Tx, employee openapi_types.UUID) (api
 		p.IssuedOn, p.ExpiresOn = openapi_types.Date{Time: issued}, openapi_types.Date{Time: expires}
 		out.Passport = &p
 	}
-	rows, err := tx.Query(ctx, `SELECT v.id, v.country, v.visa_type, v.valid_from, v.valid_until, v.entries, v.document_id, `+statusSQL("v.valid_until")+`, v.version
-		FROM employee_visas v WHERE v.employee_id = $1 ORDER BY v.valid_until DESC, v.id`, employee, out.ReminderDays)
+	rows, err := tx.Query(ctx, `SELECT v.id, v.country, v.visa_type, v.valid_from, v.valid_to, v.entries, v.document_id, `+statusSQL("v.valid_to")+`, v.version
+		FROM employee_visas v WHERE v.employee_id = $1 ORDER BY v.valid_to DESC, v.id`, employee, out.ReminderDays)
 	if err != nil {
 		return out, err
 	}
@@ -254,7 +254,7 @@ func addVisa(ctx context.Context, tx db.Tx, b db.Binding, employee openapi_types
 	if err != nil {
 		return id, err
 	}
-	if err := tx.QueryRow(ctx, `INSERT INTO employee_visas (tenant_id, employee_id, country, visa_type, valid_from, valid_until, entries, document_id, created_by, updated_by)
+	if err := tx.QueryRow(ctx, `INSERT INTO employee_visas (tenant_id, employee_id, country, visa_type, valid_from, valid_to, entries, document_id, created_by, updated_by)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9) RETURNING id`, b.TenantID, employee, v.country, v.kind, v.from, v.until, v.entries, v.document, b.UserID).Scan(&id); err != nil {
 		return id, copyError(err)
 	}
@@ -269,8 +269,8 @@ func updateVisa(ctx context.Context, tx db.Tx, b db.Binding, employee, id openap
 	if err := atVersion(ctx, tx, "employee_visas", employee, id, ifMatch); err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, `UPDATE employee_visas SET country = $2, visa_type = $3, valid_from = $4, valid_until = $5, entries = $6, document_id = $7, updated_by = $8
-		WHERE id = $1 AND (country, visa_type, valid_from, valid_until, entries, document_id) IS DISTINCT FROM ($2, $3, $4::date, $5::date, $6, $7::uuid)`,
+	tag, err := tx.Exec(ctx, `UPDATE employee_visas SET country = $2, visa_type = $3, valid_from = $4, valid_to = $5, entries = $6, document_id = $7, updated_by = $8
+		WHERE id = $1 AND (country, visa_type, valid_from, valid_to, entries, document_id) IS DISTINCT FROM ($2, $3, $4::date, $5::date, $6, $7::uuid)`,
 		id, v.country, v.kind, v.from, v.until, v.entries, v.document, b.UserID)
 	if err != nil {
 		return copyError(err)

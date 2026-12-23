@@ -104,6 +104,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-51h | Attrition by branch in the people overview (IMP-366) | KL-98 | done |
 | Z-51i | Recent employee activity in the people overview (IMP-367) | KL-98 | done |
 | Z-51j | Comparisons with last month in the people overview (IMP-368) | KL-98 | done |
+| Z-91b | Visa end date column renamed valid_to; stale checks in db tests 14 and 95 (migration 00228; IMP-369) | cp22 | done |
 | Z-90 | Final verification, reports and handover | all | todo |
 
 **External steps:** none of these can be completed here. They are recorded as waiting on the named party, not claimed as done.

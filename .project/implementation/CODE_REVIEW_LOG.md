@@ -2220,3 +2220,15 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
 - **Same definitions.** Closing headcount and rolling12 come from the movement report (D-24 (2)) under the same scope as the KPIs. lastMonth handles January (December of the year before) and month lengths, both pinned by the unit test.
 - **Failure.** It is a separate load, so its failure cannot hide the KPIs.
 - **TDD.** z51j-kpi-deltas.test.tsx ran red (countDelta missing) before the change. The report tests (72), tsc, lint and the people overview spec (2 passed) pass.
+
+## Z-91b: visa column rename and cp22 database findings (self-review; Codex unavailable until 11 Jan 2027)
+
+- **Why a rename, not an exemption.** The rule is a schema invariant with no exemptions in test 01. A date named `_until` would mislead the next reader into treating it as an instant.
+- **Safety.** RENAME COLUMN keeps constraints, indexes and column privileges. The two functions were dumped from the database and recreated with only the column name changed; Down restores both. Tests 01, 14 and 231 pass; the data dictionary is regenerated and its test passes; the down-guard and query checks pass.
+- **Lesson.** Z-41d and Z-52a ran only their targeted database tests, which is how four checks (tests 01, 14, 39 and 95) slipped until the full run. The tiered plan (owner, 2026-12-20) accepts that; the full suite at each checkpoint catches it.
+
+## Checkpoint cp22 (database), after Z-91a and before Z-91b
+
+- **Full suite (`db/scripts/test.sh`, migrations up, down to zero, up; 254 files):** 251 passed and 3 failed (01, 14 and 95), plus the 100-way concurrency check. All three failures were stale checks from earlier units, now fixed (Z-91b). Each passes alone: 01, 14 and 95, with 10, 39 and 231 rerun after 00228.
+- **The run was not clean at the end.** 00228 was applied to acube_test while it ran, so a full rerun is due at the final checkpoint (Z-90).
+- **Go:** TestPassportAndVisas and TestCertificationReminders pass on the template at 228; vet passes for employees.

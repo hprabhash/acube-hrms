@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00226
+- **Schema version:** migration 00228
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 216 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 747 functions of schema `app`.
@@ -2920,7 +2920,7 @@ Z-41d (IMP-343): the employee's visas. The person and HR managing their records 
 
 - **Row-level security:** yes
 - **Data class:** Personal
-- **Grants:** `acube_app` DELETE, SELECT; `acube_app` INSERT (country, created_by, document_id, employee_id, entries, id, tenant_id, updated_by, valid_from, valid_until, visa_type), UPDATE (country, document_id, entries, updated_by, valid_from, valid_until, visa_type); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` DELETE, SELECT; `acube_app` INSERT (country, created_by, document_id, employee_id, entries, id, tenant_id, updated_by, valid_from, valid_to, visa_type), UPDATE (country, document_id, entries, updated_by, valid_from, valid_to, visa_type); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
 | Column               | Type                       | Null | Default    |
 | -------------------- | -------------------------- | ---- | ---------- |
@@ -2930,7 +2930,7 @@ Z-41d (IMP-343): the employee's visas. The person and HR managing their records 
 | `country`            | `text`                     | no   |            |
 | `visa_type`          | `text`                     | no   |            |
 | `valid_from`         | `date`                     | no   |            |
-| `valid_until`        | `date`                     | no   |            |
+| `valid_to`           | `date`                     | no   |            |
 | `entries`            | `text`                     | no   |            |
 | `document_id`        | `uuid`                     | yes  |            |
 | `expiry_reminded_on` | `date`                     | yes  |            |
@@ -2948,7 +2948,7 @@ Constraints and indexes:
 - Foreign key `employee_visas_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
 - Foreign key `employee_visas_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Foreign key `employee_visas_tenant_id_updated_by_fkey`: `FOREIGN KEY (tenant_id, updated_by) REFERENCES users(tenant_id, id)`
-- Check `employee_visas_check`: `CHECK ((valid_until >= valid_from))`
+- Check `employee_visas_check`: `CHECK ((valid_to >= valid_from))`
 - Check `employee_visas_country_check`: `CHECK (((length(btrim(country)) >= 1) AND (length(btrim(country)) <= 80)))`
 - Check `employee_visas_entries_check`: `CHECK ((entries = ANY (ARRAY['single'::text, 'double'::text, 'multiple'::text])))`
 - Check `employee_visas_visa_type_check`: `CHECK (((length(btrim(visa_type)) >= 1) AND (length(btrim(visa_type)) <= 80)))`

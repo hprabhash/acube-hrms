@@ -8783,3 +8783,17 @@ Still open on KL-98:
 - late arrivals and outside-office marks;
 - on duty;
 - open positions.
+
+## IMP-369: Z-91b, the visa end date column renamed (migration 00228; found by cp22)
+
+The schema rule in db test 01 keeps the `_until` suffix for instants (timestamptz); business dates end in `_date`, `_from`, `_to` or `_on`. Migration 00213 (Z-41d) gave `employee_visas` a date column `valid_until`, and the next full database run (cp22) caught it.
+
+Migration 00228 renames the column `valid_to`, beside `valid_from`:
+- its CHECK, index and column grants follow the rename;
+- the visa guard (`app.travel_document_guard`) and the expiry reminder job (`app.travel_expiry_run`) are recreated with the new name;
+- the Go travel queries and db test 231 use it;
+- the API field stays `validUntil`, so nothing changes for clients.
+
+The same run found two more stale pinned lists, both updated with a comment:
+- db test 14's database event names lacked Z-52a's four `policy_setting.change_*` names (as test 39 did);
+- db test 95's policy setting areas lacked 00212's `employee_records`.

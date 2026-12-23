@@ -3,6 +3,7 @@
 -- never the person, verifies the passport, and any change clears it; a copy is one of the person's
 -- own documents; only the run marks a reminder, once for each expiry date within the travel
 -- reminder days. Red first: before 00213 none of this exists. Fictional data only.
+-- 00228 (Z-91b): the visa column valid_until is renamed valid_to (schema naming rule, test 01).
 \i db/tests/_assertions.sql
 
 \set A '''00000000-0000-7000-8000-00000000000a'''
@@ -51,7 +52,7 @@ EXCEPTION WHEN OTHERS THEN
 END
 $$;
 \set addPassport '$q$INSERT INTO employee_passports (tenant_id, employee_id, number_ciphertext, number_last4, name_on_passport, place_of_issue, issued_on, expires_on, ecr_status, created_by, updated_by) VALUES (''00000000-0000-7000-8000-00000000000a'', ''00000000-0000-7000-8000-0000000000a5'', ''\x01''::bytea, ''9173'', ''Asha A'', ''Chennai'', ''2019-06-18'', %L, ''ecnr'', app.current_user_id(), app.current_user_id()) RETURNING number_last4$q$'
-\set addVisa '$q$INSERT INTO employee_visas (tenant_id, employee_id, country, visa_type, valid_from, valid_until, entries, created_by, updated_by) VALUES (''00000000-0000-7000-8000-00000000000a'', ''00000000-0000-7000-8000-0000000000a5'', %L, ''B1/B2'', ''2025-08-14'', %L, ''multiple'', app.current_user_id(), app.current_user_id()) RETURNING country$q$'
+\set addVisa '$q$INSERT INTO employee_visas (tenant_id, employee_id, country, visa_type, valid_from, valid_to, entries, created_by, updated_by) VALUES (''00000000-0000-7000-8000-00000000000a'', ''00000000-0000-7000-8000-0000000000a5'', %L, ''B1/B2'', ''2025-08-14'', %L, ''multiple'', app.current_user_id(), app.current_user_id()) RETURNING country$q$'
 
 -- 1. Writers: the person and HR; not a viewer or the manager.
 SELECT pg_temp.assert_eq(pg_temp.as_app(:mgr, format(:addPassport, '2029-06-17')), 'error 42501', 'the manager writes nothing');
@@ -61,7 +62,7 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, format(:addPassport, '2029-06-17
 SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, format(:addPassport, '2030-06-17')), 'error 23505', 'one passport each');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format(:addVisa, 'United States', '2035-08-13')), 'United States', 'HR adds a visa');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, format(:addVisa, 'Germany', '2024-01-01')), 'error 23514', 'a visa ends on or after it starts');
-SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, $q$INSERT INTO employee_visas (tenant_id, employee_id, country, visa_type, valid_from, valid_until, entries, created_by, updated_by) VALUES ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000a5', 'Japan', 'Visitor', '2026-01-01', '2026-12-31', 'triple', app.current_user_id(), app.current_user_id()) RETURNING 1$q$), 'error 23514', 'single, double or multiple entries');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, $q$INSERT INTO employee_visas (tenant_id, employee_id, country, visa_type, valid_from, valid_to, entries, created_by, updated_by) VALUES ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000a5', 'Japan', 'Visitor', '2026-01-01', '2026-12-31', 'triple', app.current_user_id(), app.current_user_id()) RETURNING 1$q$), 'error 23514', 'single, double or multiple entries');
 
 -- 2. Readers: the person, viewers and HR; never the manager.
 SELECT pg_temp.assert_eq(pg_temp.as_app(:mgr, $q$SELECT count(*)::text FROM employee_passports$q$), '0', 'the manager sees no passport');

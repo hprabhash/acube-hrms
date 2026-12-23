@@ -70,7 +70,8 @@ $$;
 -- 1. The catalogue: one area per existing store, read-only to acube_app.
 SELECT pg_temp.assert_eq((SELECT string_agg(key, ',' ORDER BY sort_order) FROM app.policy_setting_areas),
   -- 00072 (IMP-154) adds leave_policy, the tenth. 00089 (IMP-185) adds retention.
-  'organization,notifications,attendance,leave,payroll,exits,onboarding,helpdesk,projects,leave_policy,approvals,timesheets,loans,claims,assets,aadhaar,email,legal_details,policies,statutory_outputs,appraisals,retention', 'nine areas over the existing stores, the leave policy, approvals (00074), timesheets (00075), loans (00077), claims (00079), assets (00080), the Aadhaar notice (00081), email sending (00082), appraisals (00088) and data retention (00089)');
+  -- 00212 (Z-41c2) adds employee_records (missed in its own checks; found by cp22).
+  'organization,notifications,attendance,leave,payroll,exits,onboarding,helpdesk,projects,leave_policy,approvals,timesheets,loans,claims,assets,aadhaar,email,legal_details,policies,statutory_outputs,appraisals,retention,employee_records', 'nine areas over the existing stores, the leave policy, approvals (00074), timesheets (00075), loans (00077), claims (00079), assets (00080), the Aadhaar notice (00081), email sending (00082), appraisals (00088) and data retention (00089)');
 -- 00183 (Z-33a, D-22): the attendance lock also covers branch_geofences (caught by checkpoint cp13).
 SELECT pg_temp.assert_eq((SELECT owner_permission || ' ' || period_kind || ' ' || statutory::text || ' ' || array_to_string(lock_tables, ',')
   FROM app.policy_setting_areas WHERE key = 'attendance'), 'attendance.manage payroll_month false attendance_settings,shifts,branch_geofences', 'attendance: owner, period, the tables a lock covers');
