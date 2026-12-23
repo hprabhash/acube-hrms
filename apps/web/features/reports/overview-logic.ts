@@ -104,3 +104,32 @@ export function pendingByType(
     if (!i.decidedAt) by.set(i.requestType, (by.get(i.requestType) ?? 0) + 1);
   return [...by].map(([t, count]) => ({ label: KINDS[t] ?? t, count }));
 }
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Z-51j (KL-98): last calendar month, from its 1st to its last day. */
+export function lastMonth(today: string): { from: string; to: string } {
+  const y = Number(today.slice(0, 4));
+  const m = Number(today.slice(5, 7)); // 1-12, this month
+  const py = m === 1 ? y - 1 : y;
+  const pm = m === 1 ? 12 : m - 1;
+  const days = new Date(Date.UTC(py, pm, 0)).getUTCDate();
+  const mm = String(pm).padStart(2, "0");
+  return { from: `${py}-${mm}-01`, to: `${py}-${mm}-${String(days).padStart(2, "0")}` };
+}
+
+/** Z-51j: a count now against the end of last month, as the design words it ("+4 vs Oct"). */
+export function countDelta(now: number, before: number, today: string): string {
+  const name = MONTHS[Number(lastMonth(today).from.slice(5, 7)) - 1];
+  const d = now - before;
+  if (d === 0) return `No change vs ${name}`;
+  return `${d > 0 ? "+" : "−"}${Math.abs(d)} vs ${name}`;
+}
+
+/** Z-51j: two attrition rates ("8.70", "9.50") as a change in points, or null without both. */
+export function attritionDelta(now: string | null | undefined, before: string | null | undefined): string | null {
+  if (!now || !before) return null;
+  const d = Math.round((Number(now) - Number(before)) * 10) / 10;
+  if (d === 0) return "No change vs last month";
+  return `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)} pts vs last month`;
+}

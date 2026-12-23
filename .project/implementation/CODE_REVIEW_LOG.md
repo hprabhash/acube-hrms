@@ -2214,3 +2214,9 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
 - **Access.** The card renders, and the request is made, only with `audit.view`, which the API also enforces (all-branch grant, IMP-065). The second test pins that nothing is requested without it.
 - **No personal data beyond the audit log's.** It shows the actor's display name and the action, never the details payload.
 - **TDD.** z51i-recent-activity.test.tsx ran red (1 failed) before the card. The report and activity tests (77), tsc, lint and the people overview spec (2 passed) pass.
+
+## Z-51j: KPI comparisons (self-review; Codex unavailable until 11 Jan 2027)
+
+- **Same definitions.** Closing headcount and rolling12 come from the movement report (D-24 (2)) under the same scope as the KPIs. lastMonth handles January (December of the year before) and month lengths, both pinned by the unit test.
+- **Failure.** It is a separate load, so its failure cannot hide the KPIs.
+- **TDD.** z51j-kpi-deltas.test.tsx ran red (countDelta missing) before the change. The report tests (72), tsc, lint and the people overview spec (2 passed) pass.

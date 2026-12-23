@@ -42,8 +42,11 @@ import {
 } from "./reports-client";
 import {
   attendanceRate,
+  attritionDelta,
   branchStats,
+  countDelta,
   departmentTotals,
+  lastMonth,
   leaveTotals,
   monthToDate,
   pendingByType,
@@ -348,6 +351,9 @@ function OverviewCards({
     if (y.kind !== "ok") return y;
     return { kind: "ok" as const, data: { month: m.data, year: y.data } };
   }, deps);
+  // Z-51j (KL-98; IMP-368): last month's movement, for the comparisons under two KPIs. Its
+  // closing headcount and its 12 months to the month's end; a failure only drops the comparisons.
+  const [last] = useLoad(() => movement(api, { ...lastMonth(today), ...scope }), deps);
   const [att, retryAtt] = useLoad<AttendanceReport | null>(
     async (): Promise<Result<AttendanceReport | null>> =>
       can.attendance
@@ -390,6 +396,7 @@ function OverviewCards({
           retry={retryHead}
           value={(h) => num(h.total)}
           detail={`People employed in ${where}`}
+          delta={head.kind === "ok" && last.kind === "ok" ? countDelta(head.data.total, last.data.closing, today) : null}
         />
         <Kpi
           label="Joiners this month"
@@ -413,6 +420,7 @@ function OverviewCards({
             m.year.attritionPercent ? `${m.year.attritionPercent}%` : "—"
           }
           detail="Leavers ÷ average headcount"
+          delta={moves.kind === "ok" && last.kind === "ok" ? attritionDelta(moves.data.year.attritionPercent, last.data.rolling12.attritionPercent) : null}
         />
       </section>
 
@@ -781,12 +789,15 @@ function Kpi<T>({
   retry,
   value,
   detail,
+  delta = null,
 }: {
   label: string;
   state: Loaded<T>;
   retry: () => void;
   value: (d: T) => string;
   detail: string;
+  /** Z-51j: the comparison with last month, when it can be read. */
+  delta?: string | null;
 }) {
   return (
     <div className="grid content-start gap-1 px-5 py-4">
@@ -807,6 +818,7 @@ function Kpi<T>({
           {value(state.data)}
         </p>
       )}
+      {delta && state.kind === "ok" && <p className="text-[12px] font-medium text-ac-fg-2">{delta}</p>}
       <p className="text-[12px] text-ac-muted">{detail}</p>
     </div>
   );

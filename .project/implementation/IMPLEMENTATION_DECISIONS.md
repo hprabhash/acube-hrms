@@ -8766,3 +8766,20 @@ Still open on KL-98:
 - on duty;
 - open positions;
 - comparisons with last month.
+
+## IMP-368: Z-51j, comparisons with last month in the people overview (KL-98; HRDashboard.dc.html KPI deltas)
+
+Two KPIs gain the design's comparison line:
+- **Headcount today:** against the closing headcount of last calendar month, from the movement report for that month ("+4 vs Nov", "No change vs Nov").
+- **Attrition, 12 months:** against the 12 months to the end of last month, from the same report's rolling12, in points to one decimal ("−0.8 pts vs last month").
+
+Both follow the branch filter and the viewer's report access. If last month's report fails, or a rate is missing, only the comparison is dropped.
+
+**Provisional choices (mine).**
+- The design colours a fall in attrition green. Here the line stays neutral: whether a change is good is the reader's call.
+- Joiners and exits get no comparison, as in the design.
+
+Still open on KL-98:
+- late arrivals and outside-office marks;
+- on duty;
+- open positions.
