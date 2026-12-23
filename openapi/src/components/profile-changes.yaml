@@ -76,7 +76,75 @@ MyContactPatch:
       pattern: '^\+?[0-9 ()-]{6,20}$'
 ChangeType:
   type: string
-  enum: [bank_account, pan]
+  description: personal_details (Z-41e, IMP-345) asks HR for a new legal name, birth date, gender or permanent address.
+  enum: [bank_account, pan, personal_details]
+DetailField:
+  type: string
+  description: The HR-owned field a personal_details request changes, one at a time.
+  enum: [legal_name, birth_date, gender, permanent_address]
+DetailChangeInput:
+  type: object
+  additionalProperties: false
+  required: [field]
+  description: >-
+    The new value of one field, and only that field's values (422 otherwise): legal_name sends
+    firstName and lastName (middleName optional); birth_date sends birthDate; gender sends gender;
+    permanent_address sends permanentAddress, permanentCity and permanentPin.
+  properties:
+    field:
+      $ref: "#/DetailField"
+    firstName:
+      type: string
+      minLength: 1
+      maxLength: 100
+    middleName:
+      type: string
+      maxLength: 100
+    lastName:
+      type: string
+      minLength: 1
+      maxLength: 100
+    birthDate:
+      type: string
+      format: date
+    gender:
+      type: string
+      enum: [female, male, other]
+    permanentAddress:
+      type: string
+      minLength: 1
+      maxLength: 500
+    permanentCity:
+      type: string
+      minLength: 1
+      maxLength: 100
+    permanentPin:
+      type: string
+      pattern: "^[1-9][0-9]{5}$"
+DetailChange:
+  type: object
+  description: The requested value of one field.
+  required: [field, firstName, middleName, lastName, birthDate, gender, permanentAddress, permanentCity, permanentPin]
+  properties:
+    field:
+      $ref: "#/DetailField"
+    firstName:
+      type: [string, "null"]
+    middleName:
+      type: [string, "null"]
+    lastName:
+      type: [string, "null"]
+    birthDate:
+      type: [string, "null"]
+      format: date
+    gender:
+      type: [string, "null"]
+    permanentAddress:
+      type: [string, "null"]
+    permanentCity:
+      type: [string, "null"]
+    permanentPin:
+      type: [string, "null"]
 ChangeStatus:
   type: string
   enum: [pending, approved, rejected, cancelled]
@@ -117,8 +185,10 @@ ChangeRequestCreate:
   additionalProperties: false
   required: [changeType]
   description: >-
-    A new bank account (bankAccount) or a PAN (pan), never both. The proof is one of the caller's
-    own documents: bank_proof for an account, pan_card for a PAN (422 /proofDocumentId otherwise).
+    A new bank account (bankAccount), a PAN (pan) or, since Z-41e, a new value of an HR-owned
+    personal detail (details), exactly the one changeType names. The proof is one of the caller's
+    own documents: bank_proof for an account, pan_card for a PAN, any document for a personal
+    detail (422 /proofDocumentId otherwise).
   properties:
     changeType:
       $ref: "#/ChangeType"
@@ -128,6 +198,8 @@ ChangeRequestCreate:
       type: string
       writeOnly: true
       pattern: "^[A-Za-z]{5}[0-9]{4}[A-Za-z]$"
+    details:
+      $ref: "#/DetailChangeInput"
     proofDocumentId:
       type: string
       format: uuid
@@ -178,6 +250,28 @@ CurrentDetails:
         - type: "null"
     panMasked:
       type: [string, "null"]
+    personal:
+      description: For a personal_details request (Z-41e), the person's details on file now.
+      type: object
+      required: [firstName, middleName, lastName, birthDate, gender, permanentAddress, permanentCity, permanentPin]
+      properties:
+        firstName:
+          type: string
+        middleName:
+          type: [string, "null"]
+        lastName:
+          type: string
+        birthDate:
+          type: [string, "null"]
+          format: date
+        gender:
+          type: [string, "null"]
+        permanentAddress:
+          type: [string, "null"]
+        permanentCity:
+          type: [string, "null"]
+        permanentPin:
+          type: [string, "null"]
 ChangeRequest:
   type: object
   required:
@@ -202,6 +296,11 @@ ChangeRequest:
     panMasked:
       type: [string, "null"]
       description: The proposed PAN behind five bullets and its last five characters.
+    details:
+      description: A personal_details request's new value (Z-41e); null for the other kinds.
+      oneOf:
+        - $ref: "#/DetailChange"
+        - type: "null"
     proofDocumentId:
       type: [string, "null"]
       format: uuid

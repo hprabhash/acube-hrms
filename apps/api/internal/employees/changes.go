@@ -7,6 +7,10 @@ package employees
 //   - a new bank account or a PAN is a change request, decided in the approvals inbox by an
 //     active holder of employees.bank.manage (and approvals.decide) covering the employee, the
 //     first by user ID, never the requester (BR-APR-001's provisional default; 409 no_approver).
+// Since Z-41e (IMP-345) a person also asks for a new legal name, birth date, gender or permanent
+// address (personal_details, one field at a time), decided the same way by a holder of
+// employees.records.manage and approvals.decide covering them (employee.detail_change); the
+// approval writes the record through the database's employee functions.
 // The number and PAN are sealed at once, bound to the account the approval creates or to the
 // employee, so the approval copies the ciphertext without opening it (D4). Migration 00066 keeps
 // who may write what in the database as well.
@@ -34,6 +38,8 @@ import (
 const (
 	BankChangeType = "employee.bank_change"
 	PanChangeType  = "employee.pan_change"
+	// DetailChangeType is a personal details change (Z-41e).
+	DetailChangeType = "employee.detail_change"
 )
 
 var (
@@ -267,7 +273,8 @@ func setEmployeeContact(ctx context.Context, tx db.Tx, id openapi_types.UUID, v 
 
 const changeCols = `r.id, r.change_type, r.status, e.id, e.employee_code, ` + displayName + `, r.note, r.bank_name, r.branch_name,
   r.account_number_last4, r.ifsc, r.account_holder_name, r.account_type, r.make_primary, r.pan_last5, r.proof_document_id,
-  r.approval_request_id, r.created_at, r.decided_at, d.id, d.display_name, r.decision_reason`
+  r.approval_request_id, r.created_at, r.decided_at, d.id, d.display_name, r.decision_reason, r.detail_field, r.new_first_name, r.new_middle_name,
+  r.new_last_name, r.new_birth_date, r.new_gender, r.new_permanent_address, r.new_permanent_city, r.new_permanent_pin`
 
 const changeFrom = ` FROM employee_change_requests r JOIN employees e ON e.tenant_id = r.tenant_id AND e.id = r.employee_id
   LEFT JOIN users d ON d.tenant_id = r.tenant_id AND d.id = r.decided_by_user_id `
@@ -281,11 +288,18 @@ func scanChange(row pgx.Row) (api.ChangeRequest, error) {
 	var last5 *string
 	var dID *openapi_types.UUID
 	var dName *string
+	var field *string
+	var d api.DetailChange
 	err := row.Scan(&x.Id, &kind, &status, &x.Employee.Id, &x.Employee.EmployeeCode, &x.Employee.DisplayName, &x.Note, &bankName, &branch,
 		&last4, &ifscCode, &holder, &accType, &primary, &last5, &x.ProofDocumentId, &x.ApprovalRequestId, &x.RequestedAt, &x.DecidedAt,
-		&dID, &dName, &x.DecisionReason)
+		&dID, &dName, &x.DecisionReason, &field, &d.FirstName, &d.MiddleName, &d.LastName, &d.BirthDate, &d.Gender, &d.PermanentAddress,
+		&d.PermanentCity, &d.PermanentPin)
 	if err != nil {
 		return x, err
+	}
+	if field != nil {
+		d.Field = api.DetailField(*field)
+		x.Details = &d
 	}
 	x.ChangeType, x.Status = api.ChangeType(kind), api.ChangeStatus(status)
 	if kind == "bank_account" && bankName != nil && last4 != nil && ifscCode != nil && holder != nil && accType != nil && primary != nil {
@@ -349,20 +363,24 @@ func auditKind(kind string) string {
 	if kind == "pan" {
 		return "employee.pan_change_"
 	}
+	if kind == "personal_details" {
+		return "employee.detail_change_"
+	}
 	return "employee.bank_change_"
 }
 
-// changeApprover is the request's approver: an active holder of employees.bank.manage and
-// approvals.decide covering the employee's branch today, the first by user ID, never the
-// requester (BR-APR-001 provisional default).
-func changeApprover(ctx context.Context, tx db.Tx, employee openapi_types.UUID, requester string) (string, error) {
+// changeApprover is the request's approver: an active holder of the given permission
+// (employees.bank.manage, or employees.records.manage for personal details) and approvals.decide
+// covering the employee's branch today, the first by user ID, never the requester (BR-APR-001
+// provisional default).
+func changeApprover(ctx context.Context, tx db.Tx, employee openapi_types.UUID, requester, code string) (string, error) {
 	var branch *string
 	if err := tx.QueryRow(ctx, `SELECT p.branch_id::text FROM employee_positions p
 		WHERE p.employee_id = $1 AND p.effective_from <= `+today+`
 		  AND (p.effective_to IS NULL OR p.effective_to > `+today+`)`, employee).Scan(&branch); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", err
 	}
-	bank, err := module.Holders(ctx, tx, bankManage, branch)
+	bank, err := module.Holders(ctx, tx, code, branch)
 	if err != nil {
 		return "", err
 	}
@@ -374,6 +392,9 @@ func changeApprover(ctx context.Context, tx db.Tx, employee openapi_types.UUID, 
 		if u != requester && slices.Contains(decide, u) {
 			return u, nil
 		}
+	}
+	if code == recordsManage {
+		return "", module.Conflict("no_approver", "Nobody can approve this change yet. Ask HR to give someone the employee records permission.")
 	}
 	return "", module.Conflict("no_approver", "Nobody can approve this change yet. Ask HR to give someone the bank details permission.")
 }
@@ -405,7 +426,17 @@ func (h *Handlers) CreateMyChangeRequest(ctx context.Context, req api.CreateMyCh
 		}
 		kind := string(in.ChangeType)
 		var args map[string]any
+		if in.ChangeType != api.ChangeTypePersonalDetails && in.Details != nil {
+			return module.Invalid("/details", "not_allowed", "Send personal details on their own request.")
+		}
 		switch in.ChangeType {
+		case api.ChangeTypePersonalDetails:
+			if in.BankAccount != nil || in.Pan != nil {
+				return module.Invalid("/details", "required", "Enter the new value, and nothing else.")
+			}
+			if args, err = detailArgs(ctx, tx, me, in.Details); err != nil {
+				return err
+			}
 		case api.ChangeTypeBankAccount:
 			if in.BankAccount == nil || in.Pan != nil {
 				return module.Invalid("/bankAccount", "required", "Enter the new account, and nothing else.")
@@ -466,8 +497,12 @@ func (h *Handlers) CreateMyChangeRequest(ctx context.Context, req api.CreateMyCh
 			if kind == "pan" {
 				want = "pan_card"
 			}
+			if kind == "personal_details" {
+				want = "" // any of their own documents
+			}
 			var ok bool
-			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM employee_documents WHERE id = $1 AND employee_id = $2 AND document_type = $3 AND status <> 'rejected')`,
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM employee_documents WHERE id = $1 AND employee_id = $2
+				AND ($3 = '' OR document_type = $3) AND status <> 'rejected')`,
 				*in.ProofDocumentId, me, want).Scan(&ok); err != nil {
 				return err
 			}
@@ -479,21 +514,26 @@ func (h *Handlers) CreateMyChangeRequest(ctx context.Context, req api.CreateMyCh
 			return err
 		}
 		var pending bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM employee_change_requests WHERE employee_id = $1 AND change_type = $2 AND status = 'pending')`,
-			me, kind).Scan(&pending); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM employee_change_requests WHERE employee_id = $1 AND change_type = $2
+			AND detail_field IS NOT DISTINCT FROM $3 AND status = 'pending')`, me, kind, args["detail_field"]).Scan(&pending); err != nil {
 			return err
 		}
 		if pending {
 			return module.Conflict("already_pending", "You already have a request of this kind waiting. Cancel it first to send a new one.")
 		}
-		approver, err := changeApprover(ctx, tx, me, b.UserID)
+		code := bankManage
+		if kind == "personal_details" {
+			code = recordsManage
+		}
+		approver, err := changeApprover(ctx, tx, me, b.UserID, code)
 		if err != nil {
 			return err
 		}
 		cols := []string{"id", "tenant_id", "employee_id", "change_type", "note", "proof_document_id"}
 		vals := []any{id, b.TenantID, me, kind, note, in.ProofDocumentId}
 		for _, k := range []string{"account_id", "account_holder_name", "account_number_ciphertext", "account_number_last4", "ifsc", "bank_name",
-			"branch_name", "account_type", "make_primary", "pan_ciphertext", "pan_last5"} {
+			"branch_name", "account_type", "make_primary", "pan_ciphertext", "pan_last5", "detail_field", "new_first_name", "new_middle_name", "new_last_name",
+			"new_birth_date", "new_gender", "new_permanent_address", "new_permanent_city", "new_permanent_pin"} {
 			if v, ok := args[k]; ok {
 				cols, vals = append(cols, k), append(vals, v)
 			}
@@ -506,8 +546,11 @@ func (h *Handlers) CreateMyChangeRequest(ctx context.Context, req api.CreateMyCh
 			return err
 		}
 		reqType := BankChangeType
-		if kind == "pan" {
+		switch kind {
+		case "pan":
 			reqType = PanChangeType
+		case "personal_details":
+			reqType = DetailChangeType
 		}
 		var apr openapi_types.UUID
 		if err := tx.QueryRow(ctx, `INSERT INTO approval_requests (tenant_id, request_type, subject_id, requested_by_user_id) VALUES ($1, $2, $3, $4) RETURNING id`,
@@ -618,8 +661,12 @@ func (h *Handlers) ListChangeRequests(ctx context.Context, req api.ListChangeReq
 		status = *req.Params.Status
 	}
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		// Bank holders read bank and PAN requests, records holders personal details requests
+		// (Z-41e); the database narrows the rows to each.
 		if err := needBankRead(ctx, tx); err != nil {
-			return err
+			if needRecordsRead(ctx, tx) != nil {
+				return err
+			}
 		}
 		var err error
 		out, err = listChanges(ctx, tx, `WHERE r.status = $1 ORDER BY r.created_at, r.id LIMIT 200`, string(status))
@@ -634,12 +681,49 @@ func (h *Handlers) ListChangeRequests(ctx context.Context, req api.ListChangeReq
 // GetChangeRequest answers one request with what is on file now, masked.
 func (h *Handlers) GetChangeRequest(ctx context.Context, req api.GetChangeRequestRequestObject) (api.GetChangeRequestResponseObject, error) {
 	var out api.ChangeRequest
-	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
-		if err := needBankRead(ctx, tx); err != nil {
-			return err
-		}
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 		var err error
 		if out, err = readChange(ctx, tx, req.ChangeRequestId); err != nil {
+			return err
+		}
+		if out.Details != nil {
+			// A personal details request (Z-41e): records holders, with the details on file now.
+			if err := needRecordsRead(ctx, tx); err != nil {
+				return err
+			}
+			if mine, err := ownEmployee(ctx, tx, b); err == nil && mine == out.Employee.Id {
+				return module.Refuse(httpx.Forbidden())
+			}
+			var p struct {
+				FirstName        string              `json:"firstName"`
+				MiddleName       *string             `json:"middleName"`
+				LastName         string              `json:"lastName"`
+				BirthDate        *openapi_types.Date `json:"birthDate"`
+				Gender           *string             `json:"gender"`
+				PermanentAddress *string             `json:"permanentAddress"`
+				PermanentCity    *string             `json:"permanentCity"`
+				PermanentPin     *string             `json:"permanentPin"`
+			}
+			if err := tx.QueryRow(ctx, `SELECT first_name, middle_name, last_name, birth_date, gender, permanent_address, permanent_city, permanent_pin
+				FROM employees WHERE id = $1`, out.Employee.Id).Scan(&p.FirstName, &p.MiddleName, &p.LastName, &p.BirthDate, &p.Gender,
+				&p.PermanentAddress, &p.PermanentCity, &p.PermanentPin); err != nil {
+				return err
+			}
+			cur := api.CurrentDetails{}
+			cur.Personal = &struct {
+				BirthDate        *openapi_types.Date `json:"birthDate"`
+				FirstName        string              `json:"firstName"`
+				Gender           *string             `json:"gender"`
+				LastName         string              `json:"lastName"`
+				MiddleName       *string             `json:"middleName"`
+				PermanentAddress *string             `json:"permanentAddress"`
+				PermanentCity    *string             `json:"permanentCity"`
+				PermanentPin     *string             `json:"permanentPin"`
+			}{p.BirthDate, p.FirstName, p.Gender, p.LastName, p.MiddleName, p.PermanentAddress, p.PermanentCity, p.PermanentPin}
+			out.Current = &cur
+			return nil
+		}
+		if err := needBankRead(ctx, tx); err != nil {
 			return err
 		}
 		cur := api.CurrentDetails{}
@@ -700,6 +784,9 @@ func (h *Handlers) RevealChangeRequest(ctx context.Context, req api.RevealChange
 		if err != nil {
 			return err
 		}
+		if kind == "personal_details" {
+			return module.NotFound() // nothing sealed to reveal (Z-41e)
+		}
 		if err := covered(ctx, tx, bankManage, employee); err != nil {
 			return err
 		}
@@ -755,7 +842,12 @@ func SettleChange(ctx context.Context, tx db.Tx, b db.Binding, approvalRequest o
 		return module.Conflict("already_decided", "This step has already been decided or the request was withdrawn")
 	}
 	to := "rejected"
-	if approve {
+	if approve && kind == "personal_details" {
+		to = "approved"
+		if err := applyDetailChange(ctx, tx, id, employee); err != nil {
+			return err
+		}
+	} else if approve {
 		to = "approved"
 		if kind == "pan" {
 			if err := lockEmployee(ctx, tx, "pan", employee); err != nil {

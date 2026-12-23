@@ -180,7 +180,7 @@ approval-step-decision:
         delegate today (never for bank or PAN changes), and not the requester.
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: personal
-    x-acube-audit: approval.step_decided / exit.accepted / employee.bank_change_approved / employee.bank_change_rejected / employee.pan_change_approved / employee.pan_change_rejected
+    x-acube-audit: approval.step_decided / exit.accepted / employee.bank_change_approved / employee.bank_change_rejected / employee.pan_change_approved / employee.pan_change_rejected / employee.detail_change_approved / employee.detail_change_rejected
     requestBody:
       required: true
       content:

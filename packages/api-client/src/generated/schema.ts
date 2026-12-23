@@ -1390,7 +1390,7 @@ export type paths = {
         };
         /**
          * Change requests
-         * @description Bank account and PAN change requests of the employees in the caller's branch scope, masked, oldest first; pending by default, at most 200.
+         * @description Bank account and PAN change requests (for bank holders) and personal details requests (for records holders) of the employees in the caller's branch scope, masked, oldest first; pending by default, at most 200.
          */
         readonly get: operations["listChangeRequests"];
         readonly put?: never;
@@ -4972,8 +4972,8 @@ export type paths = {
         readonly get: operations["listMyChangeRequests"];
         readonly put?: never;
         /**
-         * Ask for a bank account or PAN change
-         * @description Files a change request for the caller's own record (HR-008), sealed at once. One pending request per type (409 already_pending). It goes to an active holder of employees.bank.manage covering the caller, never the caller (409 no_approver when there is none), who decides it in the approvals inbox (employee.bank_change or employee.pan_change); the approver is notified. An approved account is added verified (and made primary when asked); an approved PAN replaces the one on file.
+         * Ask for a bank account, PAN or personal details change
+         * @description Files a change request for the caller's own record (HR-008), sealed at once. One pending request per type, and per field for personal details (409 already_pending). A personal details request (Z-41e, IMP-345: legal name, birth date, gender or permanent address) goes to an active holder of employees.records.manage and approvals.decide covering the caller (employee.detail_change), who sees the value on file beside the new one; approving it writes the record. It goes to an active holder of employees.bank.manage covering the caller, never the caller (409 no_approver when there is none), who decides it in the approvals inbox (employee.bank_change or employee.pan_change); the approver is notified. An approved account is added verified (and made primary when asked); an approved PAN replaces the one on file.
          */
         readonly post: operations["createMyChangeRequest"];
         readonly delete?: never;
@@ -12526,6 +12526,8 @@ export type components = {
             readonly decidedAt: string | null;
             readonly decidedBy: components["schemas"]["UserRef"] | null;
             readonly decisionReason: string | null;
+            /** @description A personal_details request's new value (Z-41e); null for the other kinds. */
+            readonly details?: components["schemas"]["DetailChange"] | null;
             readonly employee: components["schemas"]["PersonRef"];
             /** Format: uuid */
             readonly id: string;
@@ -12538,10 +12540,11 @@ export type components = {
             readonly requestedAt: string;
             readonly status: components["schemas"]["ChangeStatus"];
         };
-        /** @description A new bank account (bankAccount) or a PAN (pan), never both. The proof is one of the caller's own documents: bank_proof for an account, pan_card for a PAN (422 /proofDocumentId otherwise). */
+        /** @description A new bank account (bankAccount), a PAN (pan) or, since Z-41e, a new value of an HR-owned personal detail (details), exactly the one changeType names. The proof is one of the caller's own documents: bank_proof for an account, pan_card for a PAN, any document for a personal detail (422 /proofDocumentId otherwise). */
         readonly ChangeRequestCreate: {
             readonly bankAccount?: components["schemas"]["BankChangeInput"];
             readonly changeType: components["schemas"]["ChangeType"];
+            readonly details?: components["schemas"]["DetailChangeInput"];
             /** @description Shown to the approver as it is, so it may not carry an ID number: a PAN-shaped value, or nine or more digits however spaced, is refused (422 /note, not_allowed; IMP-143). */
             readonly note?: string;
             readonly pan?: string;
@@ -12560,8 +12563,11 @@ export type components = {
         };
         /** @enum {string} */
         readonly ChangeStatus: "pending" | "approved" | "rejected" | "cancelled";
-        /** @enum {string} */
-        readonly ChangeType: "bank_account" | "pan";
+        /**
+         * @description personal_details (Z-41e, IMP-345) asks HR for a new legal name, birth date, gender or permanent address.
+         * @enum {string}
+         */
+        readonly ChangeType: "bank_account" | "pan" | "personal_details";
         readonly Claim: {
             /** @description The name of who holds the manager step; null without one. */
             readonly approver: string | null;
@@ -12989,6 +12995,18 @@ export type components = {
         /** @description What is on file now, masked (the approver's "old" side). */
         readonly CurrentDetails: {
             readonly panMasked: string | null;
+            /** @description For a personal_details request (Z-41e), the person's details on file now. */
+            readonly personal?: {
+                /** Format: date */
+                readonly birthDate: string | null;
+                readonly firstName: string;
+                readonly gender: string | null;
+                readonly lastName: string;
+                readonly middleName: string | null;
+                readonly permanentAddress: string | null;
+                readonly permanentCity: string | null;
+                readonly permanentPin: string | null;
+            };
             readonly primaryAccount: {
                 readonly accountHolderName: string;
                 readonly accountNumberLast4: string;
@@ -13129,6 +13147,38 @@ export type components = {
             readonly name?: string;
             readonly status?: components["schemas"]["ActiveStatus"];
         };
+        /** @description The requested value of one field. */
+        readonly DetailChange: {
+            /** Format: date */
+            readonly birthDate: string | null;
+            readonly field: components["schemas"]["DetailField"];
+            readonly firstName: string | null;
+            readonly gender: string | null;
+            readonly lastName: string | null;
+            readonly middleName: string | null;
+            readonly permanentAddress: string | null;
+            readonly permanentCity: string | null;
+            readonly permanentPin: string | null;
+        };
+        /** @description The new value of one field, and only that field's values (422 otherwise): legal_name sends firstName and lastName (middleName optional); birth_date sends birthDate; gender sends gender; permanent_address sends permanentAddress, permanentCity and permanentPin. */
+        readonly DetailChangeInput: {
+            /** Format: date */
+            readonly birthDate?: string;
+            readonly field: components["schemas"]["DetailField"];
+            readonly firstName?: string;
+            /** @enum {string} */
+            readonly gender?: "female" | "male" | "other";
+            readonly lastName?: string;
+            readonly middleName?: string;
+            readonly permanentAddress?: string;
+            readonly permanentCity?: string;
+            readonly permanentPin?: string;
+        };
+        /**
+         * @description The HR-owned field a personal_details request changes, one at a time.
+         * @enum {string}
+         */
+        readonly DetailField: "legal_name" | "birth_date" | "gender" | "permanent_address";
         readonly DeviceUser: {
             readonly deviceUserId: string;
             readonly displayName: string;

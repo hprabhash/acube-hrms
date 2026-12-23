@@ -271,7 +271,7 @@ func lockSubject(ctx context.Context, tx db.Tx, reqType string, id openapi_types
 		return reimbursements.Lock(ctx, tx, id)
 	case exits.RequestType:
 		return exits.Lock(ctx, tx, id)
-	case employees.BankChangeType, employees.PanChangeType:
+	case employees.BankChangeType, employees.PanChangeType, employees.DetailChangeType:
 		return employees.LockChange(ctx, tx, id)
 	}
 	return nil
@@ -295,7 +295,7 @@ func settleSubject(ctx context.Context, tx db.Tx, b db.Binding, reqType string, 
 		return timesheets.Settle(ctx, tx, id, approve, comment)
 	case reimbursements.RequestType:
 		return reimbursements.Settle(ctx, tx, id, approve, comment)
-	case employees.BankChangeType, employees.PanChangeType:
+	case employees.BankChangeType, employees.PanChangeType, employees.DetailChangeType:
 		return employees.SettleChange(ctx, tx, b, id, approve, comment)
 	}
 	return nil
@@ -338,7 +338,7 @@ func notifyDecision(ctx context.Context, tx db.Tx, reqType string, id openapi_ty
 		}
 	case exits.RequestType:
 		n.Type = "exit.resignation_decided"
-	case employees.BankChangeType, employees.PanChangeType:
+	case employees.BankChangeType, employees.PanChangeType, employees.DetailChangeType:
 		n.Type = employees.ChangeNotice(approve)
 	default:
 		return nil

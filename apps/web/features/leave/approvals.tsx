@@ -85,8 +85,9 @@ type Kind =
   | "attendance.correction"
   | "exit.resignation"
   | "employee.bank_change"
-  | "employee.pan_change";
-const CHANGE_TYPES: string[] = ["employee.bank_change", "employee.pan_change"];
+  | "employee.pan_change"
+  | "employee.detail_change";
+const CHANGE_TYPES: string[] = ["employee.bank_change", "employee.pan_change", "employee.detail_change"];
 // Z-31b (D-21): decided in bulk; every other type one at a time.
 const BULK_KINDS: string[] = ["leave.request", "wfh.request", "timesheet.week", "attendance.correction"];
 /** Whether an item may be selected for a bulk decision: loaded, pending, and not leave missing its certificate. */
@@ -143,6 +144,12 @@ const KINDS: { id: Kind; label: string; empty: string }[] = [
     label: "PAN corrections",
     empty:
       "When someone you approve for asks to correct their PAN, it appears here.",
+  },
+  {
+    id: "employee.detail_change",
+    label: "Details changes",
+    empty:
+      "When someone asks HR to change their legal name, date of birth, gender or permanent address, it appears here.",
   },
 ];
 
@@ -407,7 +414,9 @@ export function ApprovalsInbox({
                   {item.change ? (
                     <>
                       <p className="text-[13px] break-words text-ac-fg">
-                        {`${changeTitle(item.change)}: ${changeSummary(item.change)}`}
+                        {item.change.changeType === "personal_details"
+                          ? changeSummary(item.change)
+                          : `${changeTitle(item.change)}: ${changeSummary(item.change)}`}
                       </p>
                       {item.change.note && (
                         <p className="text-[12px] break-words text-ac-muted">

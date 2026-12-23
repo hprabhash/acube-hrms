@@ -1919,3 +1919,23 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Codex** is unavailable until 11 Jan 2027; this is a self-review.
 - **Test order.** 00214 was applied before db/tests/113 was extended. As a stand-in for the red run, 00214 was rolled down and test 113 failed: "the preview keeps her family member (expected 1, got null)". It passed again after 00214 was applied. The Go privacy test asserts profile_extras both in the preview and in the result. It passed after the Go template was rebuilt to version 214.
 - **Scope.** The function bodies are exactly those of 00145, with the new deletes and counts added; Down restores them. The deletes are scoped by tenant and employee. The audit log keeps only the counts.
+
+## Z-41e: "Ask HR to change" with the new value (IMP-345), self-review 2026-12-23
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Red first.**
+  - db/tests/232 failed first because the column did not exist.
+  - TestDetailChangeRequests and z41e-detail-changes.test were written before the code, and failed on the missing behaviour.
+  - Mutations caught: the read policy opened to everyone (test 232: "a records manager sees the details request, not the PAN"), and the approval not writing the record (Go: "the legal name was not written").
+- **Rule changes in existing tests, with comments.**
+  - profile-changes.test now asks for a ticket for "Position": the permanent address sends its value.
+  - db test 113 counts 3 profile extras.
+  - The Go test expects one notice per request.
+- **Found while building.**
+  - The HR overview's "Bank detail changes" card, and Access › security requests, use the change request list. For a holder of both permissions that list now includes personal details requests, so the browser spec failed on the count. The client now keeps that list to bank and PAN requests, with a unit test.
+  - The one-pending index was per type, so it would have allowed only one pending personal details request of any field. It is now per type and field.
+- **Security.**
+  - The guard keeps every value immutable once filed.
+  - The decider must cover the person with the permission matching the type.
+  - Deletion is only by the erasure (owner, with the erasing employee set) and only for personal details.
+  - Notification titles and audit details carry no value.

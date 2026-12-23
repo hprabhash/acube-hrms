@@ -92,6 +92,7 @@ const KINDS: Record<string, string> = {
   "exit.resignation": "Resignations",
   "employee.bank_change": "Bank changes",
   "employee.pan_change": "PAN corrections",
+  "employee.detail_change": "Details changes",
 };
 
 /** Undecided inbox items by kind, in words, in the order first seen. */

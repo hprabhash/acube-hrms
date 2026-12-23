@@ -122,11 +122,14 @@ describe("MyOverview contact details (IMP-143)", () => {
     expect(within(dialog).getByText("Choose what should change.")).toBeTruthy();
     // No free text: the ticket names the field and nothing else (Codex, IMP-143).
     expect(within(dialog).queryByRole("textbox")).toBeNull();
-    await user.selectOptions(select, "permanentAddress");
+    // Z-41e (IMP-345): the permanent address, legal name, birth date and gender now send their new
+    // value as a change request (z41e-detail-changes.test.tsx); a field the company decides, such
+    // as the position, is still a ticket naming the field.
+    await user.selectOptions(select, "position");
     await user.click(within(dialog).getByRole("button", { name: "Send to HR" }));
     expect(await screen.findByText(/HR will pick it up in the help desk as HD-0042/)).toBeTruthy();
     const ticket = calls.find((c) => c.url === "/me/tickets")!;
-    expect(ticket.body).toEqual({ category: "hr", priority: "normal", subject: "Profile change: Permanent address", details: "Please change my permanent address on my employee record." });
+    expect(ticket.body).toEqual({ category: "hr", priority: "normal", subject: "Profile change: Position", details: "Please change my position on my employee record." });
     expect(ticket.headers.get("idempotency-key")).toBeTruthy();
   });
 

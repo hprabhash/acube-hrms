@@ -27,9 +27,14 @@ export const createMyChangeRequest = (api: ApiClient, body: ChangeRequestCreate)
 export const cancelMyChangeRequest = (api: ApiClient, changeRequestId: string) =>
   call<ChangeRequest>(() => api.POST("/me/change-requests/{changeRequestId}/cancel", { params: { path: { changeRequestId } } }));
 
+/**
+ * Bank account and PAN change requests in the caller's scope. A caller who also holds the records
+ * permissions gets personal details requests too (Z-41e); those are left out here, since every
+ * screen using this list is about bank details, and are decided in the approvals inbox.
+ */
 export const listChangeRequests = async (api: ApiClient, status: ChangeStatus = "pending"): Promise<Result<ChangeRequest[]>> => {
   const r = await call<{ data: readonly ChangeRequest[] }>(() => api.GET("/change-requests", { params: { query: { status } } }));
-  return r.kind === "ok" ? { kind: "ok", data: Array.from(r.data.data) } : r;
+  return r.kind === "ok" ? { kind: "ok", data: r.data.data.filter((c) => c.changeType !== "personal_details") } : r;
 };
 export const getChangeRequest = (api: ApiClient, changeRequestId: string) =>
   call<ChangeRequest>(() => api.GET("/change-requests/{changeRequestId}", { params: { path: { changeRequestId } } }));

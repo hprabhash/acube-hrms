@@ -57,9 +57,17 @@ import {
   type ProfileField,
 } from "./profile-changes-client";
 import {
+  DETAIL_LABEL,
   FIELD_LABEL,
+  GENDER_LABEL,
   addressLine,
   askHrTicket,
+  detailBody,
+  detailFieldOf,
+  detailValue,
+  fullName,
+  validateDetail,
+  type DetailDraft,
   changeNoun,
   changeSummary,
   changeTitle,
@@ -346,8 +354,9 @@ export function HrOwnedCard({
         note={
           <span className="inline-flex items-start gap-1.5">
             <Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-            Only HR changes these. To correct one, ask HR: they get a help desk
-            ticket naming the field.
+            Only HR changes these. To correct one, ask HR: a new name, date of
+            birth, gender or permanent address goes with its value for HR to
+            approve; for the others HR gets a help desk ticket naming the field.
           </span>
         }
         action={
@@ -397,10 +406,45 @@ function AskHrDialog({
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Z-41e (IMP-345): a field the person can vouch for carries its new value, as a change request
+  // a records manager approves; the others stay a ticket naming the field.
+  const detail = field ? detailFieldOf(field as ProfileField) : null;
+  const [draft, setDraft] = useState<DetailDraft>({ firstName: "", middleName: "", lastName: "", birthDate: "", gender: "", address: "", city: "", pin: "" });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [proof, setProof] = useState("");
+  const [docs, setDocs] = useState<{ value: string; label: string }[]>([]);
+  useEffect(() => {
+    if (!detail) return;
+    let live = true;
+    void listDocuments(api, { kind: "me" }).then((r) => {
+      if (live && r.kind === "ok") setDocs(r.data.filter((d) => d.status !== "rejected").map((d) => ({ value: d.id, label: d.file.originalName })));
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, detail]);
+  const set = (k: keyof DetailDraft) => (e: { target: { value: string } }) => setDraft((d) => ({ ...d, [k]: e.target.value }));
+  // Fields the dialog offers: the permanent city and PIN ride with the address.
+  const offered = fields.filter((f) => f !== "permanentCity" && f !== "permanentPin");
+
   async function send() {
     setProblem(null);
     if (!field) return setError("Choose what should change.");
     setError(undefined);
+    if (detail) {
+      const e = validateDetail(detail, draft);
+      setErrors(e);
+      if (Object.keys(e).length) return;
+      setBusy(true);
+      const r = await createMyChangeRequest(api, { changeType: "personal_details", details: detailBody(detail, draft), ...(proof ? { proofDocumentId: proof } : {}) });
+      setBusy(false);
+      if (r.kind === "signed_out") return goToSignIn();
+      if (r.kind === "ok") return onSent("Request sent. HR reviews the new value and you're told when it's decided.");
+      if (r.kind === "conflict" && r.code === "already_pending") return setProblem("A request for this field is already waiting. Cancel it first to send a new one.");
+      if (r.kind === "conflict" && r.code === "no_approver") return setProblem("Nobody can approve this yet. Ask HR to give someone the employee records permission.");
+      if (r.kind === "invalid" && r.fields["details/birthDate"]) return setErrors({ birthDate: "Enter a date of birth before your joining date." });
+      return setProblem(failMessage(r));
+    }
     setBusy(true);
     const r = await raiseTicket(api, askHrTicket(field as ProfileField));
     setBusy(false);
@@ -418,7 +462,11 @@ function AskHrDialog({
       open
       onOpenChange={(o) => !o && onClose()}
       title="Ask HR to change"
-      description="HR gets a help desk ticket naming the field, and contacts you for the new value."
+      description={
+        detail
+          ? "HR sees the new value beside the one on file and approves it; your record changes then."
+          : "HR gets a help desk ticket naming the field, and contacts you for the new value."
+      }
       submitLabel="Send to HR"
       busy={busy}
       problem={problem}
@@ -428,12 +476,45 @@ function AskHrDialog({
         label="What should change"
         value={field}
         error={error}
-        onChange={(e) => setField(e.target.value)}
+        onChange={(e) => (setField(e.target.value), setErrors({}), setProblem(null))}
         options={[
           { value: "", label: "Choose a field" },
-          ...fields.map((f) => ({ value: f, label: FIELD_LABEL[f] })),
+          ...offered.map((f) => ({ value: f, label: FIELD_LABEL[f] })),
         ]}
       />
+      {detail === "legal_name" && (
+        <>
+          <TextField label="First name" value={draft.firstName} error={errors.firstName} maxLength={100} onChange={set("firstName")} />
+          <TextField label="Middle name (optional)" value={draft.middleName} maxLength={100} onChange={set("middleName")} />
+          <TextField label="Last name" value={draft.lastName} error={errors.lastName} maxLength={100} onChange={set("lastName")} />
+        </>
+      )}
+      {detail === "birth_date" && <TextField label="Date of birth" type="date" value={draft.birthDate} error={errors.birthDate} onChange={set("birthDate")} />}
+      {detail === "gender" && (
+        <SelectField
+          label="Gender"
+          value={draft.gender}
+          error={errors.gender}
+          onChange={set("gender")}
+          options={[{ value: "", label: "Choose" }, ...Object.entries(GENDER_LABEL).map(([value, label]) => ({ value, label }))]}
+        />
+      )}
+      {detail === "permanent_address" && (
+        <>
+          <TextField label="Address" value={draft.address} error={errors.address} maxLength={500} onChange={set("address")} />
+          <TextField label="City" value={draft.city} error={errors.city} maxLength={100} onChange={set("city")} />
+          <TextField label="PIN code" inputMode="numeric" value={draft.pin} error={errors.pin} maxLength={6} onChange={set("pin")} />
+        </>
+      )}
+      {detail && (
+        <SelectField
+          label="Proof (optional)"
+          value={proof}
+          hint="One of your documents in Documents, such as an address proof or a certificate."
+          onChange={(e) => setProof(e.target.value)}
+          options={[{ value: "", label: "No proof attached" }, ...docs]}
+        />
+      )}
     </FormDialog>
   );
 }
@@ -1082,6 +1163,8 @@ export function ChangeReview({
   const bank = change.changeType === "bank_account";
   const now = change.current;
   const b = change.bankAccount;
+  // Z-41e: a personal details request has nothing sealed: no reveal, the value on file beside the new one.
+  const d = change.details;
 
   async function reveal() {
     setRevealProblem(null);
@@ -1119,7 +1202,18 @@ export function ChangeReview({
     );
   }
 
-  const onFile: [string, ReactNode][] = bank
+  const p = now?.personal;
+  const label = d ? DETAIL_LABEL[d.field] : "";
+  const onFileDetail: [string, ReactNode][] = !d
+    ? []
+    : d.field === "legal_name"
+      ? [[label, fullName(p?.firstName, p?.middleName, p?.lastName)]]
+      : d.field === "birth_date"
+        ? [[label, dash(p?.birthDate)]]
+        : d.field === "gender"
+          ? [[label, p?.gender ? (GENDER_LABEL[p.gender] ?? p.gender) : "—"]]
+          : [[label, addressLine(p?.permanentAddress, p?.permanentCity, p?.permanentPin)]];
+  const onFile: [string, ReactNode][] = d ? onFileDetail : bank
     ? now?.primaryAccount
       ? [
           ["Bank", dash(now.primaryAccount.bankName)],
@@ -1132,8 +1226,9 @@ export function ChangeReview({
         ]
       : [["Primary account", "None on file"]]
     : [["PAN", <span className="font-mono">{dash(now?.panMasked)}</span>]];
-  const requested: [string, ReactNode][] =
-    bank && b
+  const requested: [string, ReactNode][] = d
+    ? [[label, detailValue(d)]]
+    : bank && b
       ? [
           ["Bank", b.bankName],
           ["Branch", dash(b.branchName)],
@@ -1155,7 +1250,7 @@ export function ChangeReview({
       <DialogContent className={cn(drawerClass, "sm:max-w-[520px]")}>
         <div className="grid gap-1 border-b border-ac-border px-5 pt-4 pr-12 pb-3">
           <DialogTitle>
-            {bank ? "Review bank change" : "Review PAN correction"}
+            {d ? `Review ${changeNoun(change)}` : bank ? "Review bank change" : "Review PAN correction"}
           </DialogTitle>
           <DialogDescription>{`${name} · ${change.employee.employeeCode} · sent ${formatWhen(change.requestedAt)}`}</DialogDescription>
         </div>
@@ -1174,6 +1269,7 @@ export function ChangeReview({
             </p>
           )}
           <Proof api={api} change={change} openUrl={openUrl} />
+          {!d && (
           <div className="grid gap-2 rounded-lg border border-ac-border p-4">
             {revealed ? (
               <p className="text-[13px] text-ac-fg">
@@ -1225,6 +1321,7 @@ export function ChangeReview({
               </div>
             )}
           </div>
+          )}
         </div>
         <div className="flex flex-wrap justify-end gap-2 border-t border-ac-border px-5 py-3">
           <button

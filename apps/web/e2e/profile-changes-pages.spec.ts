@@ -31,6 +31,29 @@ test("my contact details, what HR holds, and their dialogs", async ({ page }, in
   await expect(ask.getByText("Choose what should change.")).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-ask-hr.png` });
+  // Z-41e (IMP-345): the permanent address goes with its new value.
+  await ask.getByLabel("What should change").selectOption("permanentAddress");
+  await expect(ask.getByLabel("PIN code")).toBeVisible();
+  await ask.getByRole("button", { name: "Send to HR" }).click();
+  await expect(ask.getByText("Enter the six-digit PIN code.")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-ask-hr-value.png` });
+});
+
+test("the records manager's review of a new permanent address (Z-41e)", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/team/approvals");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: /^Details changes/ }).click({ timeout: 15_000 });
+  const list = main.getByRole("list", { name: "Waiting for your decision" });
+  await expect(list).toContainText("Thiruvananthapuram", { timeout: 15_000 });
+  await list.getByRole("button", { name: `Review ${LONG}'s permanent address change` }).click();
+  const sheet = page.getByRole("dialog", { name: "Review permanent address change" });
+  await expect(sheet.getByRole("region", { name: "On file now" })).toContainText("Kumbakonam");
+  await expect(sheet.getByRole("button", { name: /Reveal/ })).toHaveCount(0);
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-review-details.png` });
 });
 
 test("bank and PAN change requests: pending, history and the forms", async ({ page }, info) => {

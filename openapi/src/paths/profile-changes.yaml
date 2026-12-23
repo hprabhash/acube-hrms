@@ -61,7 +61,9 @@ _bankRead: &bankRead
   scopes: [branch, all]
   resourceCheck: >-
     The employee must be within the caller's branch scope for employees.bank.view or
-    employees.bank.manage; holders of either read the requests.
+    employees.bank.manage; holders of either read the bank and PAN requests. Personal details
+    requests (Z-41e) are read instead by holders of employees.records.view or
+    employees.records.manage covering the employee, and the bank holders never see them.
 _bankManage: &bankManage
   permission: employees.bank.manage
   scopes: [branch, all]
@@ -157,10 +159,14 @@ me-change-requests:
   post:
     operationId: createMyChangeRequest
     tags: [My account]
-    summary: Ask for a bank account or PAN change
+    summary: Ask for a bank account, PAN or personal details change
     description: >-
       Files a change request for the caller's own record (HR-008), sealed at once. One pending
-      request per type (409 already_pending). It goes to an active holder of
+      request per type, and per field for personal details (409 already_pending). A personal
+      details request (Z-41e, IMP-345: legal name, birth date, gender or permanent address) goes to
+      an active holder of employees.records.manage and approvals.decide covering the caller
+      (employee.detail_change), who sees the value on file beside the new one; approving it writes
+      the record. It goes to an active holder of
       employees.bank.manage covering the caller, never the caller (409 no_approver when there is
       none), who decides it in the approvals inbox (employee.bank_change or employee.pan_change);
       the approver is notified. An approved account is added verified (and made primary when
@@ -169,7 +175,7 @@ me-change-requests:
     x-acube-authorization: *own
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: sensitive
-    x-acube-audit: employee.bank_change_requested / employee.pan_change_requested
+    x-acube-audit: employee.bank_change_requested / employee.pan_change_requested / employee.detail_change_requested
     parameters:
       - *idempotencyKey
     requestBody:
@@ -207,7 +213,7 @@ me-change-request-cancel:
     x-acube-authorization: *own
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: sensitive
-    x-acube-audit: employee.bank_change_cancelled / employee.pan_change_cancelled
+    x-acube-audit: employee.bank_change_cancelled / employee.pan_change_cancelled / employee.detail_change_cancelled
     responses:
       <<: *self
       "200":
@@ -226,7 +232,10 @@ change-requests:
     operationId: listChangeRequests
     tags: [People]
     summary: Change requests
-    description: Bank account and PAN change requests of the employees in the caller's branch scope, masked, oldest first; pending by default, at most 200.
+    description: >-
+      Bank account and PAN change requests (for bank holders) and personal details requests (for
+      records holders) of the employees in the caller's branch scope, masked, oldest first;
+      pending by default, at most 200.
     x-acube-authorization: *bankRead
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: sensitive

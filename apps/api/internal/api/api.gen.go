@@ -1028,8 +1028,9 @@ func (e ChangeStatus) Valid() bool {
 
 // Defines values for ChangeType.
 const (
-	ChangeTypeBankAccount ChangeType = "bank_account"
-	ChangeTypePan         ChangeType = "pan"
+	ChangeTypeBankAccount     ChangeType = "bank_account"
+	ChangeTypePan             ChangeType = "pan"
+	ChangeTypePersonalDetails ChangeType = "personal_details"
 )
 
 // Valid indicates whether the value is a known member of the ChangeType enum.
@@ -1038,6 +1039,8 @@ func (e ChangeType) Valid() bool {
 	case ChangeTypeBankAccount:
 		return true
 	case ChangeTypePan:
+		return true
+	case ChangeTypePersonalDetails:
 		return true
 	default:
 		return false
@@ -1338,6 +1341,51 @@ func (e DeliveryStatus) Valid() bool {
 	case DeliveryStatusQueued:
 		return true
 	case DeliveryStatusSuppressed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DetailChangeInputGender.
+const (
+	DetailChangeInputGenderFemale DetailChangeInputGender = "female"
+	DetailChangeInputGenderMale   DetailChangeInputGender = "male"
+	DetailChangeInputGenderOther  DetailChangeInputGender = "other"
+)
+
+// Valid indicates whether the value is a known member of the DetailChangeInputGender enum.
+func (e DetailChangeInputGender) Valid() bool {
+	switch e {
+	case DetailChangeInputGenderFemale:
+		return true
+	case DetailChangeInputGenderMale:
+		return true
+	case DetailChangeInputGenderOther:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DetailField.
+const (
+	DetailFieldBirthDate        DetailField = "birth_date"
+	DetailFieldGender           DetailField = "gender"
+	DetailFieldLegalName        DetailField = "legal_name"
+	DetailFieldPermanentAddress DetailField = "permanent_address"
+)
+
+// Valid indicates whether the value is a known member of the DetailField enum.
+func (e DetailField) Valid() bool {
+	switch e {
+	case DetailFieldBirthDate:
+		return true
+	case DetailFieldGender:
+		return true
+	case DetailFieldLegalName:
+		return true
+	case DetailFieldPermanentAddress:
 		return true
 	default:
 		return false
@@ -8056,13 +8104,18 @@ type ChangePasswordRequest struct {
 type ChangeRequest struct {
 	ApprovalRequestId *openapi_types.UUID `json:"approvalRequestId"`
 	BankAccount       *BankChange         `json:"bankAccount"`
-	ChangeType        ChangeType          `json:"changeType"`
+
+	// ChangeType personal_details (Z-41e, IMP-345) asks HR for a new legal name, birth date, gender or permanent address.
+	ChangeType ChangeType `json:"changeType"`
 
 	// Current What is on file now, masked (the approver's "old" side).
 	Current        *CurrentDetails `json:"current,omitempty"`
 	DecidedAt      *time.Time      `json:"decidedAt"`
 	DecidedBy      *UserRef        `json:"decidedBy"`
 	DecisionReason *string         `json:"decisionReason"`
+
+	// Details A personal_details request's new value (Z-41e); null for the other kinds.
+	Details *DetailChange `json:"details"`
 
 	// Employee A reference to an employee, with display fields only.
 	Employee PersonRef          `json:"employee"`
@@ -8076,10 +8129,15 @@ type ChangeRequest struct {
 	Status          ChangeStatus        `json:"status"`
 }
 
-// ChangeRequestCreate A new bank account (bankAccount) or a PAN (pan), never both. The proof is one of the caller's own documents: bank_proof for an account, pan_card for a PAN (422 /proofDocumentId otherwise).
+// ChangeRequestCreate A new bank account (bankAccount), a PAN (pan) or, since Z-41e, a new value of an HR-owned personal detail (details), exactly the one changeType names. The proof is one of the caller's own documents: bank_proof for an account, pan_card for a PAN, any document for a personal detail (422 /proofDocumentId otherwise).
 type ChangeRequestCreate struct {
 	BankAccount *BankChangeInput `json:"bankAccount,omitempty"`
-	ChangeType  ChangeType       `json:"changeType"`
+
+	// ChangeType personal_details (Z-41e, IMP-345) asks HR for a new legal name, birth date, gender or permanent address.
+	ChangeType ChangeType `json:"changeType"`
+
+	// Details The new value of one field, and only that field's values (422 otherwise): legal_name sends firstName and lastName (middleName optional); birth_date sends birthDate; gender sends gender; permanent_address sends permanentAddress, permanentCity and permanentPin.
+	Details *DetailChangeInput `json:"details,omitempty"`
 
 	// Note Shown to the approver as it is, so it may not carry an ID number: a PAN-shaped value, or nine or more digits however spaced, is refused (422 /note, not_allowed; IMP-143).
 	Note            *string             `json:"note,omitempty"`
@@ -8106,7 +8164,7 @@ type ChangeRevealed struct {
 // ChangeStatus defines model for ChangeStatus.
 type ChangeStatus string
 
-// ChangeType defines model for ChangeType.
+// ChangeType personal_details (Z-41e, IMP-345) asks HR for a new legal name, birth date, gender or permanent address.
 type ChangeType string
 
 // Claim defines model for Claim.
@@ -8683,7 +8741,19 @@ type CtcReviewRow struct {
 
 // CurrentDetails What is on file now, masked (the approver's "old" side).
 type CurrentDetails struct {
-	PanMasked      *string `json:"panMasked"`
+	PanMasked *string `json:"panMasked"`
+
+	// Personal For a personal_details request (Z-41e), the person's details on file now.
+	Personal *struct {
+		BirthDate        *openapi_types.Date `json:"birthDate"`
+		FirstName        string              `json:"firstName"`
+		Gender           *string             `json:"gender"`
+		LastName         string              `json:"lastName"`
+		MiddleName       *string             `json:"middleName"`
+		PermanentAddress *string             `json:"permanentAddress"`
+		PermanentCity    *string             `json:"permanentCity"`
+		PermanentPin     *string             `json:"permanentPin"`
+	} `json:"personal,omitempty"`
 	PrimaryAccount *struct {
 		AccountHolderName  string  `json:"accountHolderName"`
 		AccountNumberLast4 string  `json:"accountNumberLast4"`
@@ -8883,6 +8953,42 @@ type DesignationPatch struct {
 	Name    *string             `json:"name,omitempty"`
 	Status  *ActiveStatus       `json:"status,omitempty"`
 }
+
+// DetailChange The requested value of one field.
+type DetailChange struct {
+	BirthDate *openapi_types.Date `json:"birthDate"`
+
+	// Field The HR-owned field a personal_details request changes, one at a time.
+	Field            DetailField `json:"field"`
+	FirstName        *string     `json:"firstName"`
+	Gender           *string     `json:"gender"`
+	LastName         *string     `json:"lastName"`
+	MiddleName       *string     `json:"middleName"`
+	PermanentAddress *string     `json:"permanentAddress"`
+	PermanentCity    *string     `json:"permanentCity"`
+	PermanentPin     *string     `json:"permanentPin"`
+}
+
+// DetailChangeInput The new value of one field, and only that field's values (422 otherwise): legal_name sends firstName and lastName (middleName optional); birth_date sends birthDate; gender sends gender; permanent_address sends permanentAddress, permanentCity and permanentPin.
+type DetailChangeInput struct {
+	BirthDate *openapi_types.Date `json:"birthDate,omitempty"`
+
+	// Field The HR-owned field a personal_details request changes, one at a time.
+	Field            DetailField              `json:"field"`
+	FirstName        *string                  `json:"firstName,omitempty"`
+	Gender           *DetailChangeInputGender `json:"gender,omitempty"`
+	LastName         *string                  `json:"lastName,omitempty"`
+	MiddleName       *string                  `json:"middleName,omitempty"`
+	PermanentAddress *string                  `json:"permanentAddress,omitempty"`
+	PermanentCity    *string                  `json:"permanentCity,omitempty"`
+	PermanentPin     *string                  `json:"permanentPin,omitempty"`
+}
+
+// DetailChangeInputGender defines model for DetailChangeInput.Gender.
+type DetailChangeInputGender string
+
+// DetailField The HR-owned field a personal_details request changes, one at a time.
+type DetailField string
 
 // DeviceUser defines model for DeviceUser.
 type DeviceUser struct {
@@ -22257,7 +22363,7 @@ type ServerInterface interface {
 	// ListMyChangeRequests My change requests
 	// (GET /me/change-requests)
 	ListMyChangeRequests(w http.ResponseWriter, r *http.Request)
-	// CreateMyChangeRequest Ask for a bank account or PAN change
+	// CreateMyChangeRequest Ask for a bank account, PAN or personal details change
 	// (POST /me/change-requests)
 	CreateMyChangeRequest(w http.ResponseWriter, r *http.Request, params CreateMyChangeRequestParams)
 	// CancelMyChangeRequest Cancel my change request
@@ -24983,7 +25089,7 @@ func (_ Unimplemented) ListMyChangeRequests(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// CreateMyChangeRequest Ask for a bank account or PAN change
+// CreateMyChangeRequest Ask for a bank account, PAN or personal details change
 // (POST /me/change-requests)
 func (_ Unimplemented) CreateMyChangeRequest(w http.ResponseWriter, r *http.Request, params CreateMyChangeRequestParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -179445,7 +179551,7 @@ type StrictServerInterface interface {
 	// ListMyChangeRequests My change requests
 	// (GET /me/change-requests)
 	ListMyChangeRequests(ctx context.Context, request ListMyChangeRequestsRequestObject) (ListMyChangeRequestsResponseObject, error)
-	// CreateMyChangeRequest Ask for a bank account or PAN change
+	// CreateMyChangeRequest Ask for a bank account, PAN or personal details change
 	// (POST /me/change-requests)
 	CreateMyChangeRequest(ctx context.Context, request CreateMyChangeRequestRequestObject) (CreateMyChangeRequestResponseObject, error)
 	// CancelMyChangeRequest Cancel my change request

@@ -4352,8 +4352,37 @@ const PC_INBOX = [
     panMasked: "•••••1234Z",
     employee: { id: id(803), employeeCode: "ATS-000292", displayName: "Subramaniam Venkatanarasimharajuvaripeta Krishnamurthy" },
   }),
+  // Z-41e (IMP-345): a new permanent address, long, for a records manager to approve.
+  pcChange(1809, {
+    changeType: "personal_details",
+    bankAccount: null,
+    details: {
+      field: "permanent_address",
+      firstName: null,
+      middleName: null,
+      lastName: null,
+      birthDate: null,
+      gender: null,
+      permanentAddress: "Flat 14B, Sri Venkateswara Residency, 3rd Cross, Lakshmipuram Extension, near the Vinayagar temple",
+      permanentCity: "Thiruvananthapuram",
+      permanentPin: "695004",
+    },
+  }),
 ];
-const PC_CURRENT = { primaryAccount: { bankName: null, accountNumberLast4: "6789", ifsc: "TEST0001234", accountHolderName: PC_NAME }, panMasked: "•••••3412K" };
+const PC_CURRENT = {
+  primaryAccount: { bankName: null, accountNumberLast4: "6789", ifsc: "TEST0001234", accountHolderName: PC_NAME },
+  panMasked: "•••••3412K",
+  personal: {
+    firstName: "Meenakshi",
+    middleName: null,
+    lastName: "Venkataraghavan",
+    birthDate: "1990-05-14",
+    gender: "female",
+    permanentAddress: "Door 7, Agraharam Street, Thiruvidaimaruthur",
+    permanentCity: "Kumbakonam",
+    permanentPin: "612104",
+  },
+};
 Object.assign(LISTS["/api/v1/me/profile"], {
   contact: PC_CONTACT,
   editable: ["preferredName", "mobilePhone", "personalEmail", "currentAddress", "currentCity", "currentPin", "emergencyContactName", "emergencyContactRelation", "emergencyContactPhone"],
@@ -4367,7 +4396,7 @@ for (const c of PC_INBOX) LISTS[`/api/v1/change-requests/${c.id}`] = { ...c, cur
 LISTS["/api/v1/approvals/inbox"].data.push(
   ...PC_INBOX.map((c, i) => ({
     id: c.approvalRequestId,
-    requestType: c.changeType === "pan" ? "employee.pan_change" : "employee.bank_change",
+    requestType: c.changeType === "pan" ? "employee.pan_change" : c.changeType === "personal_details" ? "employee.detail_change" : "employee.bank_change",
     subjectId: c.id,
     requestedBy: { id: id(931 + i), displayName: c.employee.displayName },
     status: "pending",

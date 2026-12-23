@@ -11525,7 +11525,7 @@ paths:
         resourceCheck: The caller must be the step's approver, the HR holder it was escalated to, or the approver's delegate today (never for bank or PAN changes), and not the requester.
       x-acube-rate-limit: standard-write
       x-acube-sensitivity: personal
-      x-acube-audit: approval.step_decided / exit.accepted / employee.bank_change_approved / employee.bank_change_rejected / employee.pan_change_approved / employee.pan_change_rejected
+      x-acube-audit: approval.step_decided / exit.accepted / employee.bank_change_approved / employee.bank_change_rejected / employee.pan_change_approved / employee.pan_change_rejected / employee.detail_change_approved / employee.detail_change_rejected
       requestBody:
         required: true
         content:
@@ -41345,8 +41345,8 @@ paths:
       operationId: createMyChangeRequest
       tags:
         - My account
-      summary: Ask for a bank account or PAN change
-      description: Files a change request for the caller's own record (HR-008), sealed at once. One pending request per type (409 already_pending). It goes to an active holder of employees.bank.manage covering the caller, never the caller (409 no_approver when there is none), who decides it in the approvals inbox (employee.bank_change or employee.pan_change); the approver is notified. An approved account is added verified (and made primary when asked); an approved PAN replaces the one on file.
+      summary: Ask for a bank account, PAN or personal details change
+      description: "Files a change request for the caller's own record (HR-008), sealed at once. One pending request per type, and per field for personal details (409 already_pending). A personal details request (Z-41e, IMP-345: legal name, birth date, gender or permanent address) goes to an active holder of employees.records.manage and approvals.decide covering the caller (employee.detail_change), who sees the value on file beside the new one; approving it writes the record. It goes to an active holder of employees.bank.manage covering the caller, never the caller (409 no_approver when there is none), who decides it in the approvals inbox (employee.bank_change or employee.pan_change); the approver is notified. An approved account is added verified (and made primary when asked); an approved PAN replaces the one on file."
       security:
         - session: []
           csrfToken: []
@@ -41357,7 +41357,7 @@ paths:
         resourceCheck: Only the caller's own records; another user's IDs return 404.
       x-acube-rate-limit: standard-write
       x-acube-sensitivity: sensitive
-      x-acube-audit: employee.bank_change_requested / employee.pan_change_requested
+      x-acube-audit: employee.bank_change_requested / employee.pan_change_requested / employee.detail_change_requested
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -41450,7 +41450,7 @@ paths:
         resourceCheck: Only the caller's own records; another user's IDs return 404.
       x-acube-rate-limit: standard-write
       x-acube-sensitivity: sensitive
-      x-acube-audit: employee.bank_change_cancelled / employee.pan_change_cancelled
+      x-acube-audit: employee.bank_change_cancelled / employee.pan_change_cancelled / employee.detail_change_cancelled
       responses:
         "200":
           description: Cancelled.
@@ -41501,13 +41501,13 @@ paths:
       tags:
         - People
       summary: Change requests
-      description: Bank account and PAN change requests of the employees in the caller's branch scope, masked, oldest first; pending by default, at most 200.
+      description: Bank account and PAN change requests (for bank holders) and personal details requests (for records holders) of the employees in the caller's branch scope, masked, oldest first; pending by default, at most 200.
       x-acube-authorization:
         permission: employees.bank.view
         scopes:
           - branch
           - all
-        resourceCheck: The employee must be within the caller's branch scope for employees.bank.view or employees.bank.manage; holders of either read the requests.
+        resourceCheck: The employee must be within the caller's branch scope for employees.bank.view or employees.bank.manage; holders of either read the bank and PAN requests. Personal details requests (Z-41e) are read instead by holders of employees.records.view or employees.records.manage covering the employee, and the bank holders never see them.
       x-acube-rate-limit: standard-read
       x-acube-sensitivity: sensitive
       x-acube-audit: none
@@ -41578,7 +41578,7 @@ paths:
         scopes:
           - branch
           - all
-        resourceCheck: The employee must be within the caller's branch scope for employees.bank.view or employees.bank.manage; holders of either read the requests.
+        resourceCheck: The employee must be within the caller's branch scope for employees.bank.view or employees.bank.manage; holders of either read the bank and PAN requests. Personal details requests (Z-41e) are read instead by holders of employees.records.view or employees.records.manage covering the employee, and the bank holders never see them.
       x-acube-rate-limit: standard-read
       x-acube-sensitivity: sensitive
       x-acube-audit: none
@@ -67270,9 +67270,11 @@ components:
           pattern: ^\+?[0-9 ()-]{6,20}$
     ChangeType:
       type: string
+      description: personal_details (Z-41e, IMP-345) asks HR for a new legal name, birth date, gender or permanent address.
       enum:
         - bank_account
         - pan
+        - personal_details
     ChangeStatus:
       type: string
       enum:
@@ -67309,6 +67311,63 @@ components:
           $ref: "#/components/schemas/AccountType"
         makePrimary:
           type: boolean
+    DetailField:
+      type: string
+      description: The HR-owned field a personal_details request changes, one at a time.
+      enum:
+        - legal_name
+        - birth_date
+        - gender
+        - permanent_address
+    DetailChange:
+      type: object
+      description: The requested value of one field.
+      required:
+        - field
+        - firstName
+        - middleName
+        - lastName
+        - birthDate
+        - gender
+        - permanentAddress
+        - permanentCity
+        - permanentPin
+      properties:
+        field:
+          $ref: "#/components/schemas/DetailField"
+        firstName:
+          type:
+            - string
+            - "null"
+        middleName:
+          type:
+            - string
+            - "null"
+        lastName:
+          type:
+            - string
+            - "null"
+        birthDate:
+          type:
+            - string
+            - "null"
+          format: date
+        gender:
+          type:
+            - string
+            - "null"
+        permanentAddress:
+          type:
+            - string
+            - "null"
+        permanentCity:
+          type:
+            - string
+            - "null"
+        permanentPin:
+          type:
+            - string
+            - "null"
     CurrentDetails:
       type: object
       description: What is on file now, masked (the approver's "old" side).
@@ -67340,6 +67399,48 @@ components:
           type:
             - string
             - "null"
+        personal:
+          description: For a personal_details request (Z-41e), the person's details on file now.
+          type: object
+          required:
+            - firstName
+            - middleName
+            - lastName
+            - birthDate
+            - gender
+            - permanentAddress
+            - permanentCity
+            - permanentPin
+          properties:
+            firstName:
+              type: string
+            middleName:
+              type:
+                - string
+                - "null"
+            lastName:
+              type: string
+            birthDate:
+              type:
+                - string
+                - "null"
+              format: date
+            gender:
+              type:
+                - string
+                - "null"
+            permanentAddress:
+              type:
+                - string
+                - "null"
+            permanentCity:
+              type:
+                - string
+                - "null"
+            permanentPin:
+              type:
+                - string
+                - "null"
     ChangeRequest:
       type: object
       required:
@@ -67379,6 +67480,11 @@ components:
             - string
             - "null"
           description: The proposed PAN behind five bullets and its last five characters.
+        details:
+          description: A personal_details request's new value (Z-41e); null for the other kinds.
+          oneOf:
+            - $ref: "#/components/schemas/DetailChange"
+            - type: "null"
         proofDocumentId:
           type:
             - string
@@ -67450,12 +67556,52 @@ components:
         makePrimary:
           type: boolean
           default: false
+    DetailChangeInput:
+      type: object
+      additionalProperties: false
+      required:
+        - field
+      description: "The new value of one field, and only that field's values (422 otherwise): legal_name sends firstName and lastName (middleName optional); birth_date sends birthDate; gender sends gender; permanent_address sends permanentAddress, permanentCity and permanentPin."
+      properties:
+        field:
+          $ref: "#/components/schemas/DetailField"
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        middleName:
+          type: string
+          maxLength: 100
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        birthDate:
+          type: string
+          format: date
+        gender:
+          type: string
+          enum:
+            - female
+            - male
+            - other
+        permanentAddress:
+          type: string
+          minLength: 1
+          maxLength: 500
+        permanentCity:
+          type: string
+          minLength: 1
+          maxLength: 100
+        permanentPin:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
     ChangeRequestCreate:
       type: object
       additionalProperties: false
       required:
         - changeType
-      description: "A new bank account (bankAccount) or a PAN (pan), never both. The proof is one of the caller's own documents: bank_proof for an account, pan_card for a PAN (422 /proofDocumentId otherwise)."
+      description: "A new bank account (bankAccount), a PAN (pan) or, since Z-41e, a new value of an HR-owned personal detail (details), exactly the one changeType names. The proof is one of the caller's own documents: bank_proof for an account, pan_card for a PAN, any document for a personal detail (422 /proofDocumentId otherwise)."
       properties:
         changeType:
           $ref: "#/components/schemas/ChangeType"
@@ -67465,6 +67611,8 @@ components:
           type: string
           writeOnly: true
           pattern: ^[A-Za-z]{5}[0-9]{4}[A-Za-z]$
+        details:
+          $ref: "#/components/schemas/DetailChangeInput"
         proofDocumentId:
           type: string
           format: uuid

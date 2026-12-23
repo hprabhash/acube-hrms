@@ -243,3 +243,4 @@ Every provisional default is a row in `.project/BUSINESS_RULE_DECISIONS.md` mark
 
 - 2026-12-23: Z-41d (passport and visas; IMP-343) built: 00213, db test 231, TestPassportAndVisas, the travel panel on Bank & IDs and HR's Passport & visas tab, and the travel reminder days in Records settings. Next: Z-41d2 (erasure of the new personal tables), then Z-41e.
 - 2026-12-23: Z-41d2 (IMP-344), 00214: erasure takes skills, certifications, passport and visas; family is kept and counted. The Go template is at version 214. Next: Z-41e.
+- 2026-12-23: Z-41e (IMP-345), 00215: Ask HR to change carries the new value for legal name, birth date, gender and permanent address, as personal_details change requests approved by records managers. The Go template is at version 215. Next: the full-suite checkpoint cp19, then Z-43.
