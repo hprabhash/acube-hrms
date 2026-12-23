@@ -1,0 +1,168 @@
+# Passport and visas (Z-41d; KL-117 in part; IMP-343; Profile.dc.html "Passport" and "Visas").
+EntryPattern:
+  type: string
+  pattern: "^(single|double|multiple)$"
+  description: The visa's entries.
+Passport:
+  type: object
+  required: [numberMasked, nameOnPassport, placeOfIssue, issuedOn, expiresOn, ecrStatus, documentId, status, verifiedBy, verifiedAt, version]
+  properties:
+    numberMasked:
+      type: string
+      description: The passport number's last 4 characters behind bullets; the number is sealed, and HR reveals it for a reason (audited).
+    nameOnPassport:
+      type: string
+    placeOfIssue:
+      type: string
+    issuedOn:
+      type: string
+      format: date
+    expiresOn:
+      type: string
+      format: date
+    ecrStatus:
+      type: [string, "null"]
+      pattern: "^(ecr|ecnr)$"
+      description: Emigration check required (ecr) or not required (ecnr), as printed; null when not given.
+    documentId:
+      type: [string, "null"]
+      format: uuid
+      description: The scan, one of the person's own documents.
+    status:
+      type: string
+      pattern: "^(valid|expiring|expired)$"
+      description: Expired after its expiry date, expiring within the travel reminder days before it, otherwise valid.
+    verifiedBy:
+      type: [string, "null"]
+      description: The name of the HR person who verified it; any change clears it.
+    verifiedAt:
+      type: [string, "null"]
+      format: date-time
+    version:
+      type: integer
+      minimum: 1
+PassportWrite:
+  type: object
+  additionalProperties: false
+  required: [nameOnPassport, placeOfIssue, issuedOn, expiresOn]
+  properties:
+    number:
+      type: [string, "null"]
+      maxLength: 20
+      description: >-
+        6 to 12 letters and digits; required when no passport is on file, and left out to keep the
+        number on file (422 /number).
+    nameOnPassport:
+      type: string
+      maxLength: 120
+    placeOfIssue:
+      type: string
+      maxLength: 80
+    issuedOn:
+      type: string
+      format: date
+    expiresOn:
+      type: string
+      format: date
+    ecrStatus:
+      type: [string, "null"]
+      pattern: "^(ecr|ecnr)$"
+    documentId:
+      type: [string, "null"]
+      format: uuid
+Visa:
+  type: object
+  required: [id, country, visaType, validFrom, validUntil, entries, documentId, status, version]
+  properties:
+    id:
+      type: string
+      format: uuid
+    country:
+      type: string
+    visaType:
+      type: string
+    validFrom:
+      type: string
+      format: date
+    validUntil:
+      type: string
+      format: date
+    entries:
+      $ref: "#/EntryPattern"
+    documentId:
+      type: [string, "null"]
+      format: uuid
+    status:
+      type: string
+      pattern: "^(valid|expiring|expired)$"
+      description: Expired after its end date, expiring within the travel reminder days before it, otherwise valid.
+    version:
+      type: integer
+      minimum: 1
+VisaWrite:
+  type: object
+  additionalProperties: false
+  required: [country, visaType, validFrom, validUntil, entries]
+  properties:
+    country:
+      type: string
+      maxLength: 80
+    visaType:
+      type: string
+      maxLength: 80
+    validFrom:
+      type: string
+      format: date
+    validUntil:
+      type: string
+      format: date
+    entries:
+      $ref: "#/EntryPattern"
+    documentId:
+      type: [string, "null"]
+      format: uuid
+TravelDocuments:
+  type: object
+  required: [employeeId, passport, visas, canEdit, canVerify, canReveal, reminderDays]
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+    passport:
+      oneOf:
+        - $ref: "#/Passport"
+        - type: "null"
+    visas:
+      type: array
+      description: Latest end date first.
+      items:
+        $ref: "#/Visa"
+    canEdit:
+      type: boolean
+      description: Whether the caller changes them (the person, or HR managing their records).
+    canVerify:
+      type: boolean
+      description: Whether the caller is HR managing the person's records and not the person, who verifies the passport.
+    canReveal:
+      type: boolean
+      description: Whether the caller may reveal the full passport number (HR managing the records, not the person).
+    reminderDays:
+      type: integer
+      minimum: 1
+      maximum: 365
+      description: The employee records settings' travel reminder days (60 by default).
+PassportRevealRequest:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason:
+      type: string
+      minLength: 3
+      maxLength: 200
+PassportRevealed:
+  type: object
+  required: [number]
+  properties:
+    number:
+      type: string

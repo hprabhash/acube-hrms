@@ -1682,12 +1682,12 @@ export type paths = {
         };
         /**
          * Employee records settings
-         * @description The certification reminder days (Z-41c2, IMP-342; 60 by default, from the design), with their version and source.
+         * @description The certification reminder days (Z-41c2, IMP-342) and the passport and visa reminder days (Z-41d, IMP-343), 60 by default from the design, with their version and source.
          */
         readonly get: operations["getEmployeeRecordSettings"];
         /**
          * Change the employee records settings
-         * @description A new version of the employee_records area (IMP-152) from today. A locked area is 409 setting_locked. The reminder days run from 1 to 365 (422 /certificationReminderDays).
+         * @description A new version of the employee_records area (IMP-152) from today. A locked area is 409 setting_locked. Each count of days runs from 1 to 365 (422 /certificationReminderDays, /travelReminderDays).
          */
         readonly put: operations["updateEmployeeRecordSettings"];
         readonly post?: never;
@@ -2275,6 +2275,76 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employees/{employeeId}/passport": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Save the passport
+         * @description Adds or replaces the passport with the version read (If-Match; "0" when none is on file, 412 when stale). The number is required for a new passport and kept when left out; any change clears the verification.
+         */
+        readonly put: operations["setEmployeePassport"];
+        readonly post?: never;
+        /**
+         * Remove the passport
+         * @description Removes the passport, with the version read (If-Match).
+         */
+        readonly delete: operations["removeEmployeePassport"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/passport/reveal": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Reveal the passport number
+         * @description Answers the full passport number for a stated reason, which the audit log keeps; HR managing the person's records, never their own (403); 404 when none is on file.
+         */
+        readonly post: operations["revealEmployeePassport"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/passport/verify": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Verify the passport
+         * @description HR managing the person's records, never the person (403), verifies the passport (409 already_verified).
+         */
+        readonly post: operations["verifyEmployeePassport"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employees/{employeeId}/positions": {
         readonly parameters: {
             readonly query?: never;
@@ -2619,6 +2689,77 @@ export type paths = {
         readonly put: operations["setEmployeeStatutoryNumbers"];
         readonly post?: never;
         readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/travel-documents": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A person's passport and visas
+         * @description The person's passport (number masked) and visas; records holders only, never the manager (404).
+         */
+        readonly get: operations["getEmployeeTravelDocuments"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/visas": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a visa
+         * @description Adds a visa; it ends on or after it starts (422 /validUntil).
+         */
+        readonly post: operations["addEmployeeVisa"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/visas/{visaId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly visaId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change a visa
+         * @description Replaces the visa with the version read (If-Match; 412 when stale).
+         */
+        readonly put: operations["updateEmployeeVisa"];
+        readonly post?: never;
+        /**
+         * Remove a visa
+         * @description Removes the visa, with the version read (If-Match).
+         */
+        readonly delete: operations["removeEmployeeVisa"];
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -5593,6 +5734,30 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/passport": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Save the passport
+         * @description Adds or replaces the passport with the version read (If-Match; "0" when none is on file, 412 when stale). The number is required for a new passport and kept when left out; any change clears the verification.
+         */
+        readonly put: operations["setMyPassport"];
+        readonly post?: never;
+        /**
+         * Remove the passport
+         * @description Removes the passport, with the version read (If-Match).
+         */
+        readonly delete: operations["removeMyPassport"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/password": {
         readonly parameters: {
             readonly query?: never;
@@ -6261,6 +6426,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/travel-documents": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Passport and visas
+         * @description The caller's passport (number masked) and visas, with the reminder days.
+         */
+        readonly get: operations["getMyTravelDocuments"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/trusted-devices": {
         readonly parameters: {
             readonly query?: never;
@@ -6362,6 +6547,52 @@ export type paths = {
          */
         readonly post: operations["confirmTotpEnrolment"];
         readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/visas": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a visa
+         * @description Adds a visa; it ends on or after it starts (422 /validUntil).
+         */
+        readonly post: operations["addMyVisa"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/visas/{visaId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly visaId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change a visa
+         * @description Replaces the visa with the version read (If-Match; 412 when stale).
+         */
+        readonly put: operations["updateMyVisa"];
+        readonly post?: never;
+        /**
+         * Remove a visa
+         * @description Removes the visa, with the version read (If-Match).
+         */
+        readonly delete: operations["removeMyVisa"];
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -13232,11 +13463,14 @@ export type components = {
             readonly effectiveFrom: string | null;
             /** @description The source of the settings in force (the design's default, or a company setting). */
             readonly source: string;
+            /** @description How many days before a passport or visa expires the employee is reminded (60 by default, from the design; Z-41d). */
+            readonly travelReminderDays: number;
             /** @description The ETag value for If-Match. */
             readonly version: string;
         };
         readonly EmployeeRecordSettingsPut: {
             readonly certificationReminderDays: number;
+            readonly travelReminderDays: number;
         };
         readonly EmployeeSalary: {
             readonly annualCtc: components["schemas"]["Rupees"];
@@ -13367,6 +13601,8 @@ export type components = {
          * @enum {string}
          */
         readonly EndHalf: "full" | "first_half";
+        /** @description The visa's entries. */
+        readonly EntryPattern: string;
         /**
          * @description Why the employee is outside EPS (IMP-191): joined_above_ceiling, first joined EPF on or after the cutoff (1 Sep 2014) with pay above the ceiling then (EPS 1995 para 6(a) as amended by G.S.R. 609(E); under EPS 2026 above Rs 25,000, G.S.R. 847(E) para 7(1)(iii), secondary text); or other. Null for a member. Provisional; CA to confirm.
          * @enum {string|null}
@@ -15988,6 +16224,49 @@ export type components = {
         };
         readonly PanRevealRequest: {
             readonly reason: string;
+        };
+        readonly Passport: {
+            /**
+             * Format: uuid
+             * @description The scan, one of the person's own documents.
+             */
+            readonly documentId: string | null;
+            /** @description Emigration check required (ecr) or not required (ecnr), as printed; null when not given. */
+            readonly ecrStatus: string | null;
+            /** Format: date */
+            readonly expiresOn: string;
+            /** Format: date */
+            readonly issuedOn: string;
+            readonly nameOnPassport: string;
+            /** @description The passport number's last 4 characters behind bullets; the number is sealed, and HR reveals it for a reason (audited). */
+            readonly numberMasked: string;
+            readonly placeOfIssue: string;
+            /** @description Expired after its expiry date, expiring within the travel reminder days before it, otherwise valid. */
+            readonly status: string;
+            /** Format: date-time */
+            readonly verifiedAt: string | null;
+            /** @description The name of the HR person who verified it; any change clears it. */
+            readonly verifiedBy: string | null;
+            readonly version: number;
+        };
+        readonly PassportRevealed: {
+            readonly number: string;
+        };
+        readonly PassportRevealRequest: {
+            readonly reason: string;
+        };
+        readonly PassportWrite: {
+            /** Format: uuid */
+            readonly documentId?: string | null;
+            readonly ecrStatus?: string | null;
+            /** Format: date */
+            readonly expiresOn: string;
+            /** Format: date */
+            readonly issuedOn: string;
+            readonly nameOnPassport: string;
+            /** @description 6 to 12 letters and digits; required when no passport is on file, and left out to keep the number on file (422 /number). */
+            readonly number?: string | null;
+            readonly placeOfIssue: string;
         };
         readonly PasswordResetConfirm: {
             /** @description At least the organization's minimum length (12 or more, BR-SEC-001). */
@@ -19803,6 +20082,21 @@ export type components = {
             /** @description Base32 secret, shown once while enrolling. Never returned again. */
             readonly secret: string;
         };
+        readonly TravelDocuments: {
+            /** @description Whether the caller changes them (the person, or HR managing their records). */
+            readonly canEdit: boolean;
+            /** @description Whether the caller may reveal the full passport number (HR managing the records, not the person). */
+            readonly canReveal: boolean;
+            /** @description Whether the caller is HR managing the person's records and not the person, who verifies the passport. */
+            readonly canVerify: boolean;
+            /** Format: uuid */
+            readonly employeeId: string;
+            readonly passport: components["schemas"]["Passport"] | null;
+            /** @description The employee records settings' travel reminder days (60 by default). */
+            readonly reminderDays: number;
+            /** @description Latest end date first. */
+            readonly visas: readonly components["schemas"]["Visa"][];
+        };
         readonly TrustedDevice: {
             /** Format: date-time */
             readonly createdAt: string;
@@ -20016,6 +20310,33 @@ export type components = {
         };
         /** @description The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list. */
         readonly Version: string;
+        readonly Visa: {
+            readonly country: string;
+            /** Format: uuid */
+            readonly documentId: string | null;
+            readonly entries: components["schemas"]["EntryPattern"];
+            /** Format: uuid */
+            readonly id: string;
+            /** @description Expired after its end date, expiring within the travel reminder days before it, otherwise valid. */
+            readonly status: string;
+            /** Format: date */
+            readonly validFrom: string;
+            /** Format: date */
+            readonly validUntil: string;
+            readonly version: number;
+            readonly visaType: string;
+        };
+        readonly VisaWrite: {
+            readonly country: string;
+            /** Format: uuid */
+            readonly documentId?: string | null;
+            readonly entries: components["schemas"]["EntryPattern"];
+            /** Format: date */
+            readonly validFrom: string;
+            /** Format: date */
+            readonly validUntil: string;
+            readonly visaType: string;
+        };
         /**
          * @description For the Code on Wages test: wages (basic, DA, retaining allowance) or excluded (other allowances). A deduction is none.
          * @enum {string}
@@ -25577,6 +25898,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "certificationReminderDays": 60,
+                     *       "travelReminderDays": 60,
                      *       "source": "Design 2026-12-12 (Profile, \"Expiry reminders are sent 60 days ahead\"); provisional default (IMP-342)",
                      *       "effectiveFrom": null,
                      *       "version": "\"1765965600000000\""
@@ -25605,7 +25927,8 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
-                 *       "certificationReminderDays": 45
+                 *       "certificationReminderDays": 45,
+                 *       "travelReminderDays": 60
                  *     }
                  */
                 readonly "application/json": components["schemas"]["EmployeeRecordSettingsPut"];
@@ -25623,6 +25946,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "certificationReminderDays": 60,
+                     *       "travelReminderDays": 60,
                      *       "source": "Design 2026-12-12 (Profile, \"Expiry reminders are sent 60 days ahead\"); provisional default (IMP-342)",
                      *       "effectiveFrom": null,
                      *       "version": "\"1765965600000000\""
@@ -27893,6 +28217,265 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly setEmployeePassport: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "number": "T4829173",
+                 *       "nameOnPassport": "Asha A",
+                 *       "placeOfIssue": "Chennai",
+                 *       "issuedOn": "2019-06-18",
+                 *       "expiresOn": "2029-06-17",
+                 *       "ecrStatus": "ecnr",
+                 *       "documentId": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PassportWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The passport and visas. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "passport": {
+                     *         "numberMasked": "••••9173",
+                     *         "nameOnPassport": "Asha A",
+                     *         "placeOfIssue": "Chennai",
+                     *         "issuedOn": "2019-06-18",
+                     *         "expiresOn": "2029-06-17",
+                     *         "ecrStatus": "ecnr",
+                     *         "documentId": null,
+                     *         "status": "valid",
+                     *         "verifiedBy": "Hema HR",
+                     *         "verifiedAt": "2026-12-21T09:00:00Z",
+                     *         "version": 1
+                     *       },
+                     *       "visas": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000413a1",
+                     *           "country": "United States",
+                     *           "visaType": "B1/B2 business",
+                     *           "validFrom": "2025-08-14",
+                     *           "validUntil": "2035-08-13",
+                     *           "entries": "multiple",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canVerify": false,
+                     *       "canReveal": false,
+                     *       "reminderDays": 60
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TravelDocuments"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeEmployeePassport: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The passport and visas. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "passport": {
+                     *         "numberMasked": "••••9173",
+                     *         "nameOnPassport": "Asha A",
+                     *         "placeOfIssue": "Chennai",
+                     *         "issuedOn": "2019-06-18",
+                     *         "expiresOn": "2029-06-17",
+                     *         "ecrStatus": "ecnr",
+                     *         "documentId": null,
+                     *         "status": "valid",
+                     *         "verifiedBy": "Hema HR",
+                     *         "verifiedAt": "2026-12-21T09:00:00Z",
+                     *         "version": 1
+                     *       },
+                     *       "visas": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000413a1",
+                     *           "country": "United States",
+                     *           "visaType": "B1/B2 business",
+                     *           "validFrom": "2025-08-14",
+                     *           "validUntil": "2035-08-13",
+                     *           "entries": "multiple",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canVerify": false,
+                     *       "canReveal": false,
+                     *       "reminderDays": 60
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TravelDocuments"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly revealEmployeePassport: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Visa application for a client visit"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PassportRevealRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The passport number. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "number": "T4829173"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PassportRevealed"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly verifyEmployeePassport: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The passport and visas. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "passport": {
+                     *         "numberMasked": "••••9173",
+                     *         "nameOnPassport": "Asha A",
+                     *         "placeOfIssue": "Chennai",
+                     *         "issuedOn": "2019-06-18",
+                     *         "expiresOn": "2029-06-17",
+                     *         "ecrStatus": "ecnr",
+                     *         "documentId": null,
+                     *         "status": "valid",
+                     *         "verifiedBy": "Hema HR",
+                     *         "verifiedAt": "2026-12-21T09:00:00Z",
+                     *         "version": 1
+                     *       },
+                     *       "visas": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000413a1",
+                     *           "country": "United States",
+                     *           "visaType": "B1/B2 business",
+                     *           "validFrom": "2025-08-14",
+                     *           "validUntil": "2035-08-13",
+                     *           "entries": "multiple",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canVerify": false,
+                     *       "canReveal": false,
+                     *       "reminderDays": 60
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TravelDocuments"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listEmployeePositions: {
         readonly parameters: {
             readonly query?: never;
@@ -29455,6 +30038,304 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getEmployeeTravelDocuments: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The passport and visas. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "passport": {
+                     *         "numberMasked": "••••9173",
+                     *         "nameOnPassport": "Asha A",
+                     *         "placeOfIssue": "Chennai",
+                     *         "issuedOn": "2019-06-18",
+                     *         "expiresOn": "2029-06-17",
+                     *         "ecrStatus": "ecnr",
+                     *         "documentId": null,
+                     *         "status": "valid",
+                     *         "verifiedBy": "Hema HR",
+                     *         "verifiedAt": "2026-12-21T09:00:00Z",
+                     *         "version": 1
+                     *       },
+                     *       "visas": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000413a1",
+                     *           "country": "United States",
+                     *           "visaType": "B1/B2 business",
+                     *           "validFrom": "2025-08-14",
+                     *           "validUntil": "2035-08-13",
+                     *           "entries": "multiple",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canVerify": false,
+                     *       "canReveal": false,
+                     *       "reminderDays": 60
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TravelDocuments"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addEmployeeVisa: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "country": "United States",
+                 *       "visaType": "B1/B2 business",
+                 *       "validFrom": "2025-08-14",
+                 *       "validUntil": "2035-08-13",
+                 *       "entries": "multiple",
+                 *       "documentId": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["VisaWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The passport and visas. */
+            readonly 201: {
+                headers: {
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "passport": {
+                     *         "numberMasked": "••••9173",
+                     *         "nameOnPassport": "Asha A",
+                     *         "placeOfIssue": "Chennai",
+                     *         "issuedOn": "2019-06-18",
+                     *         "expiresOn": "2029-06-17",
+                     *         "ecrStatus": "ecnr",
+                     *         "documentId": null,
+                     *         "status": "valid",
+                     *         "verifiedBy": "Hema HR",
+                     *         "verifiedAt": "2026-12-21T09:00:00Z",
+                     *         "version": 1
+                     *       },
+                     *       "visas": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000413a1",
+                     *           "country": "United States",
+                     *           "visaType": "B1/B2 business",
+                     *           "validFrom": "2025-08-14",
+                     *           "validUntil": "2035-08-13",
+                     *           "entries": "multiple",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canVerify": false,
+                     *       "canReveal": false,
+                     *       "reminderDays": 60
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TravelDocuments"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateEmployeeVisa: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+                readonly visaId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "country": "United States",
+                 *       "visaType": "B1/B2 business",
+                 *       "validFrom": "2025-08-14",
+                 *       "validUntil": "2035-08-13",
+                 *       "entries": "multiple",
+                 *       "documentId": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["VisaWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The passport and visas. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "passport": {
+                     *         "numberMasked": "••••9173",
+                     *         "nameOnPassport": "Asha A",
+                     *         "placeOfIssue": "Chennai",
+                     *         "issuedOn": "2019-06-18",
+                     *         "expiresOn": "2029-06-17",
+                     *         "ecrStatus": "ecnr",
+                     *         "documentId": null,
+                     *         "status": "valid",
+                     *         "verifiedBy": "Hema HR",
+                     *         "verifiedAt": "2026-12-21T09:00:00Z",
+                     *         "version": 1
+                     *       },
+                     *       "visas": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000413a1",
+                     *           "country": "United States",
+                     *           "visaType": "B1/B2 business",
+                     *           "validFrom": "2025-08-14",
+                     *           "validUntil": "2035-08-13",
+                     *           "entries": "multiple",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canVerify": false,
+                     *       "canReveal": false,
+                     *       "reminderDays": 60
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TravelDocuments"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeEmployeeVisa: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+                readonly visaId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The passport and visas. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "passport": {
+                     *         "numberMasked": "••••9173",
+                     *         "nameOnPassport": "Asha A",
+                     *         "placeOfIssue": "Chennai",
+                     *         "issuedOn": "2019-06-18",
+                     *         "expiresOn": "2029-06-17",
+                     *         "ecrStatus": "ecnr",
+                     *         "documentId": null,
+                     *         "status": "valid",
+                     *         "verifiedBy": "Hema HR",
+                     *         "verifiedAt": "2026-12-21T09:00:00Z",
+                     *         "version": 1
+                     *       },
+                     *       "visas": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000413a1",
+                     *           "country": "United States",
+                     *           "visaType": "B1/B2 business",
+                     *           "validFrom": "2025-08-14",
+                     *           "validUntil": "2035-08-13",
+                     *           "entries": "multiple",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canVerify": false,
+                     *       "canReveal": false,
+                     *       "reminderDays": 60
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TravelDocuments"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -41315,6 +42196,152 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly setMyPassport: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "number": "T4829173",
+                 *       "nameOnPassport": "Asha A",
+                 *       "placeOfIssue": "Chennai",
+                 *       "issuedOn": "2019-06-18",
+                 *       "expiresOn": "2029-06-17",
+                 *       "ecrStatus": "ecnr",
+                 *       "documentId": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PassportWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The passport and visas. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "passport": {
+                     *         "numberMasked": "••••9173",
+                     *         "nameOnPassport": "Asha A",
+                     *         "placeOfIssue": "Chennai",
+                     *         "issuedOn": "2019-06-18",
+                     *         "expiresOn": "2029-06-17",
+                     *         "ecrStatus": "ecnr",
+                     *         "documentId": null,
+                     *         "status": "valid",
+                     *         "verifiedBy": "Hema HR",
+                     *         "verifiedAt": "2026-12-21T09:00:00Z",
+                     *         "version": 1
+                     *       },
+                     *       "visas": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000413a1",
+                     *           "country": "United States",
+                     *           "visaType": "B1/B2 business",
+                     *           "validFrom": "2025-08-14",
+                     *           "validUntil": "2035-08-13",
+                     *           "entries": "multiple",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canVerify": false,
+                     *       "canReveal": false,
+                     *       "reminderDays": 60
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TravelDocuments"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeMyPassport: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The passport and visas. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "passport": {
+                     *         "numberMasked": "••••9173",
+                     *         "nameOnPassport": "Asha A",
+                     *         "placeOfIssue": "Chennai",
+                     *         "issuedOn": "2019-06-18",
+                     *         "expiresOn": "2029-06-17",
+                     *         "ecrStatus": "ecnr",
+                     *         "documentId": null,
+                     *         "status": "valid",
+                     *         "verifiedBy": "Hema HR",
+                     *         "verifiedAt": "2026-12-21T09:00:00Z",
+                     *         "version": 1
+                     *       },
+                     *       "visas": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000413a1",
+                     *           "country": "United States",
+                     *           "visaType": "B1/B2 business",
+                     *           "validFrom": "2025-08-14",
+                     *           "validUntil": "2035-08-13",
+                     *           "entries": "multiple",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canVerify": false,
+                     *       "canReveal": false,
+                     *       "reminderDays": 60
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TravelDocuments"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly changeMyPassword: {
         readonly parameters: {
             readonly query?: never;
@@ -44100,6 +45127,66 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getMyTravelDocuments: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The passport and visas. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "passport": {
+                     *         "numberMasked": "••••9173",
+                     *         "nameOnPassport": "Asha A",
+                     *         "placeOfIssue": "Chennai",
+                     *         "issuedOn": "2019-06-18",
+                     *         "expiresOn": "2029-06-17",
+                     *         "ecrStatus": "ecnr",
+                     *         "documentId": null,
+                     *         "status": "valid",
+                     *         "verifiedBy": "Hema HR",
+                     *         "verifiedAt": "2026-12-21T09:00:00Z",
+                     *         "version": 1
+                     *       },
+                     *       "visas": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000413a1",
+                     *           "country": "United States",
+                     *           "visaType": "B1/B2 business",
+                     *           "validFrom": "2025-08-14",
+                     *           "validUntil": "2035-08-13",
+                     *           "entries": "multiple",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canVerify": false,
+                     *       "canReveal": false,
+                     *       "reminderDays": 60
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TravelDocuments"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listMyTrustedDevices: {
         readonly parameters: {
             readonly query?: never;
@@ -44294,6 +45381,234 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addMyVisa: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "country": "United States",
+                 *       "visaType": "B1/B2 business",
+                 *       "validFrom": "2025-08-14",
+                 *       "validUntil": "2035-08-13",
+                 *       "entries": "multiple",
+                 *       "documentId": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["VisaWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The passport and visas. */
+            readonly 201: {
+                headers: {
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "passport": {
+                     *         "numberMasked": "••••9173",
+                     *         "nameOnPassport": "Asha A",
+                     *         "placeOfIssue": "Chennai",
+                     *         "issuedOn": "2019-06-18",
+                     *         "expiresOn": "2029-06-17",
+                     *         "ecrStatus": "ecnr",
+                     *         "documentId": null,
+                     *         "status": "valid",
+                     *         "verifiedBy": "Hema HR",
+                     *         "verifiedAt": "2026-12-21T09:00:00Z",
+                     *         "version": 1
+                     *       },
+                     *       "visas": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000413a1",
+                     *           "country": "United States",
+                     *           "visaType": "B1/B2 business",
+                     *           "validFrom": "2025-08-14",
+                     *           "validUntil": "2035-08-13",
+                     *           "entries": "multiple",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canVerify": false,
+                     *       "canReveal": false,
+                     *       "reminderDays": 60
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TravelDocuments"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateMyVisa: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly visaId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "country": "United States",
+                 *       "visaType": "B1/B2 business",
+                 *       "validFrom": "2025-08-14",
+                 *       "validUntil": "2035-08-13",
+                 *       "entries": "multiple",
+                 *       "documentId": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["VisaWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The passport and visas. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "passport": {
+                     *         "numberMasked": "••••9173",
+                     *         "nameOnPassport": "Asha A",
+                     *         "placeOfIssue": "Chennai",
+                     *         "issuedOn": "2019-06-18",
+                     *         "expiresOn": "2029-06-17",
+                     *         "ecrStatus": "ecnr",
+                     *         "documentId": null,
+                     *         "status": "valid",
+                     *         "verifiedBy": "Hema HR",
+                     *         "verifiedAt": "2026-12-21T09:00:00Z",
+                     *         "version": 1
+                     *       },
+                     *       "visas": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000413a1",
+                     *           "country": "United States",
+                     *           "visaType": "B1/B2 business",
+                     *           "validFrom": "2025-08-14",
+                     *           "validUntil": "2035-08-13",
+                     *           "entries": "multiple",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canVerify": false,
+                     *       "canReveal": false,
+                     *       "reminderDays": 60
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TravelDocuments"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeMyVisa: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly visaId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The passport and visas. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "passport": {
+                     *         "numberMasked": "••••9173",
+                     *         "nameOnPassport": "Asha A",
+                     *         "placeOfIssue": "Chennai",
+                     *         "issuedOn": "2019-06-18",
+                     *         "expiresOn": "2029-06-17",
+                     *         "ecrStatus": "ecnr",
+                     *         "documentId": null,
+                     *         "status": "valid",
+                     *         "verifiedBy": "Hema HR",
+                     *         "verifiedAt": "2026-12-21T09:00:00Z",
+                     *         "version": 1
+                     *       },
+                     *       "visas": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000413a1",
+                     *           "country": "United States",
+                     *           "visaType": "B1/B2 business",
+                     *           "validFrom": "2025-08-14",
+                     *           "validUntil": "2035-08-13",
+                     *           "entries": "multiple",
+                     *           "documentId": null,
+                     *           "status": "valid",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "canEdit": true,
+                     *       "canVerify": false,
+                     *       "canReveal": false,
+                     *       "reminderDays": 60
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TravelDocuments"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

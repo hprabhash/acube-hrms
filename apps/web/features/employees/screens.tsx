@@ -12,6 +12,7 @@ import { EmployeeDirectory, EmployeeProfile } from "./employees";
 import { AadhaarCard } from "./aadhaar";
 import { FamilyPanel } from "./family";
 import { SkillsPanel } from "./skills";
+import { TravelPanel } from "./travel";
 import { MyBankAccounts, MyOverview } from "./my-profile";
 
 function useApi(csrfToken: string) {
@@ -79,6 +80,7 @@ export function ProfileScreen({
       aadhaar={(p) => <AadhaarCard key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} timeZone={timeZone} />}
       family={(p) => <FamilyPanel key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} timeZone={timeZone} canManage={rights.canManage} />}
       skills={(p) => <SkillsPanel key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} />}
+      travel={(p) => <TravelPanel key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} />}
     />
   );
 }
@@ -93,6 +95,7 @@ export function MyBankScreen({ csrfToken, timeZone }: { csrfToken: string; timeZ
     <div className="grid min-w-0 gap-4">
       <MyBankAccounts api={api} />
       <AadhaarCard api={api} scope={{ kind: "me" }} timeZone={timeZone} />
+      <TravelPanel api={api} scope={{ kind: "me" }} />
     </div>
   );
 }

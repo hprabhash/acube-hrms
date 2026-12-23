@@ -95,10 +95,10 @@ SELECT pg_temp.assert_eq((SELECT string_agg(p.proname, ',' ORDER BY p.proname) F
   -- 00147 (Z-45b): announcements_due_run (scheduled announcements); 00149 (Z-27a): settlement_due_warnings_run
   -- (the settlement due and overdue warnings). Missed in their own checks, caught by checkpoint cp3.
   -- 00177 (Z-32e): attendance_flag_reviews_run (the monthly flag review reminder), caught by checkpoint cp12.
-  -- 00212 (Z-41c2): certification_expiry_run.
+  -- 00212 (Z-41c2): certification_expiry_run. 00213 (Z-41d): travel_expiry_run.
   -- 00192 (Z-37): asset_returns_due_run; 00193: licence_expiry_run; 00197 (Z-38a): policy_reminder_run; 00199 and
   -- 00200 (Z-39): appraisal_daily_run and appraisal_reminder_run. Missed in their own checks, caught by the Z-41a run.
-  'announcements_due_run,appraisal_daily_run,appraisal_reminder_run,approval_reminders_run,assertion_purge,asset_returns_due_run,attendance_flag_reviews_run,bind_job,certification_expiry_run,export_audit_rows,export_expiry_purge,export_job_begin,export_job_fail,export_job_finish,file_object_purge_done,file_object_purge_failed,file_object_purges_due,job_token_purge,licence_expiry_run,policy_reminder_run,rate_limit_purge,report_schedules_run,retention_due_companies,retention_run_company,second_admin_expiry_purge,settlement_due_warnings_run,timesheet_reminders_run', 'J5 J6 acube_worker executes only its own functions');
+  'announcements_due_run,appraisal_daily_run,appraisal_reminder_run,approval_reminders_run,assertion_purge,asset_returns_due_run,attendance_flag_reviews_run,bind_job,certification_expiry_run,export_audit_rows,export_expiry_purge,export_job_begin,export_job_fail,export_job_finish,file_object_purge_done,file_object_purge_failed,file_object_purges_due,job_token_purge,licence_expiry_run,policy_reminder_run,rate_limit_purge,report_schedules_run,retention_due_companies,retention_run_company,second_admin_expiry_purge,settlement_due_warnings_run,timesheet_reminders_run,travel_expiry_run', 'J5 J6 acube_worker executes only its own functions');
 SELECT pg_temp.assert_eq((SELECT string_agg(polname || ':' || r::regrole::text, ',') FROM pg_policy, unnest(polroles) r
    WHERE r IN ('acube_worker'::regrole, 'acube_mailer'::regrole)), NULL::text, 'no row-level policy names acube_worker or acube_mailer');
 SET ROLE acube_worker;

@@ -15,6 +15,7 @@ import (
 
 type recordSettings struct {
 	CertificationReminderDays int
+	TravelReminderDays        int
 	Source                    string
 	EffectiveFrom             *string
 	Version                   string
@@ -52,7 +53,8 @@ func TestCertificationReminders(t *testing.T) {
 		t.Fatalf("at 60 days: %+v", s)
 	}
 
-	// The settings: read by records holders, changed by HR for all branches.
+	// The settings: read by records holders, changed by HR for all branches. Since Z-41d (IMP-343)
+	// a save carries the passport and visa reminder days as well, kept at 60 here.
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/employee-record-settings", a, nil), 403, "an employee sees the days with their certifications")
 	w := e.Do(http.MethodGet, "/api/v1/employee-record-settings", h, nil)
 	got := apitest.JSON[recordSettings](t, w, 200)
@@ -60,14 +62,14 @@ func TestCertificationReminders(t *testing.T) {
 		t.Fatalf("settings: %+v", got)
 	}
 	etag := w.Header().Get("ETag")
-	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/employee-record-settings", h, map[string]any{"certificationReminderDays": 30}), 428, "If-Match")
-	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/employee-record-settings", h, map[string]any{"certificationReminderDays": 0}, "If-Match", etag), 422, "a day at least")
-	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/employee-record-settings", h, map[string]any{"certificationReminderDays": 366}, "If-Match", etag), 422, "a year at most")
-	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/employee-record-settings", h, map[string]any{"certificationReminderDays": 30}, "If-Match", `"1"`), 412, "stale")
+	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/employee-record-settings", h, map[string]any{"certificationReminderDays": 30, "travelReminderDays": 60}), 428, "If-Match")
+	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/employee-record-settings", h, map[string]any{"certificationReminderDays": 0, "travelReminderDays": 60}, "If-Match", etag), 422, "a day at least")
+	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/employee-record-settings", h, map[string]any{"certificationReminderDays": 366, "travelReminderDays": 60}, "If-Match", etag), 422, "a year at most")
+	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/employee-record-settings", h, map[string]any{"certificationReminderDays": 30, "travelReminderDays": 60}, "If-Match", `"1"`), 412, "stale")
 	branchHR := e.User(apitest.TenantA, "cr-branch@tenant-a.example", "Bala Branch")
 	e.GrantIn(branchHR, []string{headOffice}, "employees.records.manage")
-	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/employee-record-settings", e.SignIn("cr-branch@tenant-a.example"), map[string]any{"certificationReminderDays": 30}, "If-Match", etag), 403, "all branches only")
-	up := apitest.JSON[recordSettings](t, e.Do(http.MethodPut, "/api/v1/employee-record-settings", h, map[string]any{"certificationReminderDays": 30}, "If-Match", etag), 200)
+	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/employee-record-settings", e.SignIn("cr-branch@tenant-a.example"), map[string]any{"certificationReminderDays": 30, "travelReminderDays": 60}, "If-Match", etag), 403, "all branches only")
+	up := apitest.JSON[recordSettings](t, e.Do(http.MethodPut, "/api/v1/employee-record-settings", h, map[string]any{"certificationReminderDays": 30, "travelReminderDays": 60}, "If-Match", etag), 200)
 	if up.CertificationReminderDays != 30 || up.Source != "Company setting" || up.EffectiveFrom == nil {
 		t.Fatalf("updated: %+v", up)
 	}
@@ -102,7 +104,7 @@ func TestCertificationReminders(t *testing.T) {
 	e.Grant(admin, "organization.settings.manage")
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/policy-settings/employee_records/lock", e.SignIn("admin@tenant-a.example"), map[string]any{"reason": "Review"}), 200, "locked")
 	cur := e.Do(http.MethodGet, "/api/v1/employee-record-settings", h, nil)
-	if body := apitest.Status(t, e.Do(http.MethodPut, "/api/v1/employee-record-settings", h, map[string]any{"certificationReminderDays": 45}, "If-Match", cur.Header().Get("ETag")), 409, "locked"); !strings.Contains(body, "setting_locked") {
+	if body := apitest.Status(t, e.Do(http.MethodPut, "/api/v1/employee-record-settings", h, map[string]any{"certificationReminderDays": 45, "travelReminderDays": 60}, "If-Match", cur.Header().Get("ETag")), 409, "locked"); !strings.Contains(body, "setting_locked") {
 		t.Fatal(body)
 	}
 }

@@ -119,6 +119,7 @@ _skills: &skills
   reminderDays: 60
 _settingsEx: &settingsEx
   certificationReminderDays: 60
+  travelReminderDays: 60
   source: "Design 2026-12-12 (Profile, \"Expiry reminders are sent 60 days ahead\"); provisional default (IMP-342)"
   effectiveFrom: null
   version: '"1765965600000000"'
@@ -646,8 +647,8 @@ employee-record-settings:
     tags: [People]
     summary: Employee records settings
     description: >-
-      The certification reminder days (Z-41c2, IMP-342; 60 by default, from the design), with their
-      version and source.
+      The certification reminder days (Z-41c2, IMP-342) and the passport and visa reminder days
+      (Z-41d, IMP-343), 60 by default from the design, with their version and source.
     x-acube-authorization: *settingsRead
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: internal
@@ -668,7 +669,8 @@ employee-record-settings:
     summary: Change the employee records settings
     description: >-
       A new version of the employee_records area (IMP-152) from today. A locked area is 409
-      setting_locked. The reminder days run from 1 to 365 (422 /certificationReminderDays).
+      setting_locked. Each count of days runs from 1 to 365 (422 /certificationReminderDays,
+      /travelReminderDays).
     security: *unsafe
     x-acube-authorization: *settingsWrite
     x-acube-rate-limit: standard-write
@@ -682,7 +684,7 @@ employee-record-settings:
         application/json:
           schema:
             $ref: "../components/skills.yaml#/EmployeeRecordSettingsPut"
-          example: { certificationReminderDays: 45 }
+          example: { certificationReminderDays: 45, travelReminderDays: 60 }
     responses:
       <<: *guarded
       "200":

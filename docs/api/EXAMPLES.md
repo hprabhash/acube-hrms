@@ -123,6 +123,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-0000000154f1` | Asha A's family member Arun Kumar, spouse (Z-22c) | nominated for EPF (60%) and gratuity (100%) |
 | `00000000-0000-7000-8000-0000000154f2` | Asha A's family member Meena Kumar, child under 18 (Z-22c) | nominated for EPF (40%), guardian Arun Kumar |
 | `00000000-0000-7000-8000-0000000411c1` | Asha A's skill Kubernetes, advanced (Z-41c1) | endorsed by her manager Mohan M |
+| `00000000-0000-7000-8000-0000000413a1` | Asha A's United States B1/B2 business visa (Z-41d) | valid to 13 Aug 2035, multiple entry |
 | `00000000-0000-7000-8000-0000000411d1` | Asha A's certification Certified Kubernetes Application Developer (Z-41c1) | verified by Hema HR |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

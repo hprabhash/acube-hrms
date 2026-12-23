@@ -1,6 +1,7 @@
 "use client";
 
-// HR › Employees › Records settings (Z-41c2, IMP-342): the certification reminder days, 60 by default
+// HR › Employees › Records settings (Z-41c2, IMP-342): the certification reminder days and, since Z-41d
+// (IMP-343), the passport and visa reminder days, each 60 by default
 // from the design ("Expiry reminders are sent 60 days ahead"), a provisional default. Read by
 // employee records holders, changed by records managers for all branches; each change is a new
 // version of the employee_records area, and an org admin can lock it in Admin › Policy settings.
@@ -18,8 +19,8 @@ import { dayLabel, lockLine } from "@/features/policy-settings/policy-settings-l
 type RecordSettings = Schemas["EmployeeRecordSettings"];
 
 export const getRecordSettings = (api: ApiClient) => call<RecordSettings>(() => api.GET("/employee-record-settings"));
-export const saveRecordSettings = (api: ApiClient, certificationReminderDays: number, etag: string) =>
-  call<RecordSettings>(() => api.PUT("/employee-record-settings", { params: { header: { "If-Match": etag } }, body: { certificationReminderDays } }));
+export const saveRecordSettings = (api: ApiClient, body: { certificationReminderDays: number; travelReminderDays: number }, etag: string) =>
+  call<RecordSettings>(() => api.PUT("/employee-record-settings", { params: { header: { "If-Match": etag } }, body }));
 
 /** Why the typed days are refused, or undefined for a whole number from 1 to 365. */
 export function daysError(typed: string): string | undefined {
@@ -31,6 +32,8 @@ export function RecordSettingsForm({ api, canManage }: { api: ApiClient; canMana
   const [state, reload] = useLoad(() => getRecordSettings(api), [api]);
   const [area] = useLoad(() => listPolicySettings(api), [api]);
   const [draft, setDraft] = useState<string | null>(null);
+  const [travelDraft, setTravelDraft] = useState<string | null>(null);
+  const [travelError, setTravelError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [message, setMessage] = useState<string | null>(null);
@@ -44,26 +47,34 @@ export function RecordSettingsForm({ api, canManage }: { api: ApiClient; canMana
   const locked = !!setting?.lock;
   const editable = canManage && !locked;
   const days = draft ?? String(s.certificationReminderDays);
+  const travel = travelDraft ?? String(s.travelReminderDays);
 
   async function save() {
     setMessage(null);
     setProblem(null);
     const e = daysError(days);
+    const t = daysError(travel);
     setError(e);
-    if (e) return;
+    setTravelError(t);
+    if (e || t) return;
     setBusy(true);
-    const r = await saveRecordSettings(api, Number(days.trim()), etag);
+    const r = await saveRecordSettings(api, { certificationReminderDays: Number(days.trim()), travelReminderDays: Number(travel.trim()) }, etag);
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
       setDraft(null);
-      setMessage(`Saved. Certifications are reminded ${r.data.certificationReminderDays} days before they expire.`);
+      setTravelDraft(null);
+      setMessage(
+        `Saved. Certifications are reminded ${r.data.certificationReminderDays} days before they expire, passports and visas ${r.data.travelReminderDays} days before.`,
+      );
       return reload();
     }
     if (r.kind === "invalid" && r.fields.certificationReminderDays) return setError("Enter 1 to 365 days.");
+    if (r.kind === "invalid" && r.fields.travelReminderDays) return setTravelError("Enter 1 to 365 days.");
     setProblem(r.kind === "conflict" && r.code === "setting_locked" ? "An org admin has locked these settings." : failMessage(r));
     if (r.kind === "stale" || r.kind === "conflict") {
       setDraft(null);
+      setTravelDraft(null);
       reload();
     }
   }
@@ -72,13 +83,13 @@ export function RecordSettingsForm({ api, canManage }: { api: ApiClient; canMana
     <section aria-labelledby="record-settings-h" className={cn(cardClass, "grid min-w-0 gap-4 px-5 py-4")}>
       <div className="grid gap-1">
         <h2 id="record-settings-h" className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ac-fg">
-          Certification reminders
+          Expiry reminders
           <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">Provisional</span>
         </h2>
         <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
         <p className="text-[12px] text-ac-muted">
-          Each person is reminded once, by notification and email, this many days before a certification on their profile expires; it shows
-          Renew soon from then. In force{s.effectiveFrom ? ` from ${dayLabel(s.effectiveFrom)}` : " from the start"}.
+          Each person is reminded once, by notification and email, this many days before a certification, their passport or a visa on
+          their profile expires; it shows Renew soon from then. In force{s.effectiveFrom ? ` from ${dayLabel(s.effectiveFrom)}` : " from the start"}.
         </p>
       </div>
       {locked && setting?.lock && (
@@ -127,6 +138,27 @@ export function RecordSettingsForm({ api, canManage }: { api: ApiClient; canMana
             </p>
           )}
         </div>
+        <div className="grid max-w-sm gap-1.5">
+          <label htmlFor={`${id}-t`} className="text-[13px] text-ac-fg">
+            Remind this many days before a passport or visa expires
+          </label>
+          <input
+            id={`${id}-t`}
+            inputMode="numeric"
+            value={travel}
+            readOnly={!editable}
+            disabled={busy}
+            onChange={(e) => setTravelDraft(e.target.value)}
+            aria-invalid={travelError ? true : undefined}
+            aria-describedby={travelError ? `${id}-te` : undefined}
+            className={inputClass}
+          />
+          {travelError && (
+            <p id={`${id}-te`} className="text-[12px] text-ac-error">
+              {travelError}
+            </p>
+          )}
+        </div>
         {editable && (
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy}>
@@ -134,8 +166,8 @@ export function RecordSettingsForm({ api, canManage }: { api: ApiClient; canMana
                 Save settings
               </Busy>
             </button>
-            {draft !== null && (
-              <button type="button" className={buttonClass} disabled={busy} onClick={() => setDraft(null)}>
+            {(draft !== null || travelDraft !== null) && (
+              <button type="button" className={buttonClass} disabled={busy} onClick={() => (setDraft(null), setTravelDraft(null))}>
                 Undo changes
               </button>
             )}

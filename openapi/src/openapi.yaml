@@ -127,6 +127,14 @@ paths:
     $ref: paths/skills.yaml#/me-certification-list
   /me/skills/certifications/{certificationId}:
     $ref: paths/skills.yaml#/me-certification
+  /me/travel-documents:
+    $ref: paths/travel.yaml#/me-travel-documents
+  /me/passport:
+    $ref: paths/travel.yaml#/me-passport
+  /me/visas:
+    $ref: paths/travel.yaml#/me-visa-list
+  /me/visas/{visaId}:
+    $ref: paths/travel.yaml#/me-visa
   /me/family/members:
     $ref: paths/family.yaml#/me-family-members
   /me/family/members/{memberId}:
@@ -287,6 +295,18 @@ paths:
     $ref: paths/skills.yaml#/employee-certification
   /employees/{employeeId}/skills/certifications/{certificationId}/verify:
     $ref: paths/skills.yaml#/employee-certification-verify
+  /employees/{employeeId}/travel-documents:
+    $ref: paths/travel.yaml#/employee-travel-documents
+  /employees/{employeeId}/passport:
+    $ref: paths/travel.yaml#/employee-passport
+  /employees/{employeeId}/passport/verify:
+    $ref: paths/travel.yaml#/employee-passport-verify
+  /employees/{employeeId}/passport/reveal:
+    $ref: paths/travel.yaml#/employee-passport-reveal
+  /employees/{employeeId}/visas:
+    $ref: paths/travel.yaml#/employee-visa-list
+  /employees/{employeeId}/visas/{visaId}:
+    $ref: paths/travel.yaml#/employee-visa
   /employees/{employeeId}/family/members:
     $ref: paths/family.yaml#/employee-family-members
   /employees/{employeeId}/family/members/{memberId}:

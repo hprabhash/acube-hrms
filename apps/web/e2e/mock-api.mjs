@@ -2324,9 +2324,32 @@ Object.assign(LISTS, {
   [`/api/v1/hr/erasure/employees/${id(18501)}/preview`]: { employee: ERASURE_PERSON, erasable: true, items: ERASURE_ITEMS },
   [`/api/v1/hr/erasure/employees/${id(18502)}/preview`]: { employee: ERASURE_PERSON, erasable: true, items: ERASURE_ITEMS },
   "/api/v1/me/aadhaar": { status: "none", masked: null, consent: null, notice: AADHAAR_NOTICE, canChange: true },
+  // Z-41d (IMP-343): passport and visas, with a long visa type and an expiring visa.
+  "/api/v1/me/travel-documents": {
+    employeeId: id(1),
+    passport: { numberMasked: "••••9173", nameOnPassport: "Divya Natarajan", placeOfIssue: "Chennai", issuedOn: "2019-06-18", expiresOn: "2029-06-17", ecrStatus: "ecnr", documentId: null, status: "valid", verifiedBy: null, verifiedAt: null, version: 1 },
+    visas: [
+      { id: id(4131), country: "United States", visaType: "B1/B2 business", validFrom: "2025-08-14", validUntil: "2035-08-13", entries: "multiple", documentId: null, status: "valid", version: 1 },
+      { id: id(4132), country: "United Kingdom", visaType: "Standard visitor for business and client workshops", validFrom: "2025-02-02", validUntil: "2027-02-01", entries: "multiple", documentId: null, status: "expiring", version: 1 },
+    ],
+    canEdit: true,
+    canVerify: false,
+    canReveal: false,
+    reminderDays: 60,
+  },
+  [`/api/v1/employees/${id(802)}/travel-documents`]: {
+    employeeId: id(802),
+    passport: { numberMasked: "••••4471", nameOnPassport: "Venkatanarasimharajuvaripeta Lakshmi Narayanan", placeOfIssue: "Visakhapatnam", issuedOn: "2020-01-10", expiresOn: "2030-01-09", ecrStatus: null, documentId: null, status: "valid", verifiedBy: null, verifiedAt: null, version: 1 },
+    visas: [],
+    canEdit: true,
+    canVerify: true,
+    canReveal: true,
+    reminderDays: 60,
+  },
   // Z-41c2 (IMP-342): the employee records settings.
   "/api/v1/employee-record-settings": {
     certificationReminderDays: 60,
+    travelReminderDays: 60,
     source: 'Design 2026-12-12 (Profile, "Expiry reminders are sent 60 days ahead"); provisional default (IMP-342)',
     effectiveFrom: null,
     version: '"1"',

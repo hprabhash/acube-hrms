@@ -532,6 +532,22 @@ func (Unserved) RevealEmployeePan(context.Context, RevealEmployeePanRequestObjec
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) RemoveEmployeePassport(context.Context, RemoveEmployeePassportRequestObject) (RemoveEmployeePassportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetEmployeePassport(context.Context, SetEmployeePassportRequestObject) (SetEmployeePassportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RevealEmployeePassport(context.Context, RevealEmployeePassportRequestObject) (RevealEmployeePassportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) VerifyEmployeePassport(context.Context, VerifyEmployeePassportRequestObject) (VerifyEmployeePassportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListEmployeePositions(context.Context, ListEmployeePositionsRequestObject) (ListEmployeePositionsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -621,6 +637,22 @@ func (Unserved) GetEmployeeStatutoryNumbers(context.Context, GetEmployeeStatutor
 }
 
 func (Unserved) SetEmployeeStatutoryNumbers(context.Context, SetEmployeeStatutoryNumbersRequestObject) (SetEmployeeStatutoryNumbersResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetEmployeeTravelDocuments(context.Context, GetEmployeeTravelDocumentsRequestObject) (GetEmployeeTravelDocumentsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddEmployeeVisa(context.Context, AddEmployeeVisaRequestObject) (AddEmployeeVisaResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemoveEmployeeVisa(context.Context, RemoveEmployeeVisaRequestObject) (RemoveEmployeeVisaResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateEmployeeVisa(context.Context, UpdateEmployeeVisaRequestObject) (UpdateEmployeeVisaResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -1316,6 +1348,14 @@ func (Unserved) ChangeMyOnboardingItem(context.Context, ChangeMyOnboardingItemRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) RemoveMyPassport(context.Context, RemoveMyPassportRequestObject) (RemoveMyPassportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetMyPassport(context.Context, SetMyPassportRequestObject) (SetMyPassportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ChangeMyPassword(context.Context, ChangeMyPasswordRequestObject) (ChangeMyPasswordResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1468,6 +1508,10 @@ func (Unserved) WithdrawTimesheetWeek(context.Context, WithdrawTimesheetWeekRequ
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetMyTravelDocuments(context.Context, GetMyTravelDocumentsRequestObject) (GetMyTravelDocumentsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListMyTrustedDevices(context.Context, ListMyTrustedDevicesRequestObject) (ListMyTrustedDevicesResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1489,6 +1533,18 @@ func (Unserved) StartTotpEnrolment(context.Context, StartTotpEnrolmentRequestObj
 }
 
 func (Unserved) ConfirmTotpEnrolment(context.Context, ConfirmTotpEnrolmentRequestObject) (ConfirmTotpEnrolmentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddMyVisa(context.Context, AddMyVisaRequestObject) (AddMyVisaResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemoveMyVisa(context.Context, RemoveMyVisaRequestObject) (RemoveMyVisaResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateMyVisa(context.Context, UpdateMyVisaRequestObject) (UpdateMyVisaResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

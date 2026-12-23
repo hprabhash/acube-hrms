@@ -1,7 +1,7 @@
 package employees
 
 // The employee records settings (Z-41c2, IMP-342), area employee_records: the certification
-// reminder days, 60 by default from the design. HR managing records for all branches changes them;
+// reminder days and the passport and visa reminder days (Z-41d), 60 by default from the design. HR managing records for all branches changes them;
 // every change is a version (IMP-152) and an org admin's lock stops it. The worker reminds
 // employees by them (app.certification_expiry_run), and the skills view shows Renew soon by them.
 
@@ -33,11 +33,11 @@ func readRecordSettings(ctx context.Context, tx db.Tx) (api.EmployeeRecordSettin
 	var from *time.Time
 	// The source and date are the latest version's (IMP-152), else the area's default; the company
 	// filter is explicit as well as row-level security's.
-	err := tx.QueryRow(ctx, `SELECT s.certification_reminder_days, s.updated_at,
+	err := tx.QueryRow(ctx, `SELECT s.certification_reminder_days, s.travel_reminder_days, s.updated_at,
 		coalesce((SELECT x.source FROM policy_setting_versions x WHERE x.tenant_id = s.tenant_id AND x.area = 'employee_records' ORDER BY x.version DESC LIMIT 1),
 			(SELECT p.default_source FROM app.policy_setting_areas p WHERE p.key = 'employee_records')),
 		(SELECT x.effective_from FROM policy_setting_versions x WHERE x.tenant_id = s.tenant_id AND x.area = 'employee_records' ORDER BY x.version DESC LIMIT 1)
-		FROM employee_record_settings s WHERE s.tenant_id = app.current_tenant_id()`).Scan(&s.CertificationReminderDays, &v, &s.Source, &from)
+		FROM employee_record_settings s WHERE s.tenant_id = app.current_tenant_id()`).Scan(&s.CertificationReminderDays, &s.TravelReminderDays, &v, &s.Source, &from)
 	if err != nil {
 		return s, v, err
 	}
@@ -76,7 +76,7 @@ func (h *Handlers) UpdateEmployeeRecordSettings(ctx context.Context, req api.Upd
 	if req.Body == nil {
 		return nil, errors.New("employees: no body")
 	}
-	days := req.Body.CertificationReminderDays
+	days, travel := req.Body.CertificationReminderDays, req.Body.TravelReminderDays
 	var s api.EmployeeRecordSettings
 	var v time.Time
 	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
@@ -94,16 +94,20 @@ func (h *Handlers) UpdateEmployeeRecordSettings(ctx context.Context, req api.Upd
 		if days < 1 || days > 365 {
 			return module.Invalid("/certificationReminderDays", "range", "Enter 1 to 365 days.")
 		}
+		if travel < 1 || travel > 365 {
+			return module.Invalid("/travelReminderDays", "range", "Enter 1 to 365 days.")
+		}
 		current, _, err := readRecordSettings(ctx, tx)
 		if err != nil {
 			return err
 		}
-		if current.CertificationReminderDays == days {
+		if current.CertificationReminderDays == days && current.TravelReminderDays == travel {
 			// Nothing changed: no new version, nothing to audit (IMP-152 records a version only on a change).
 			s, v, err = readRecordSettings(ctx, tx)
 			return err
 		}
-		tag, err := tx.Exec(ctx, `UPDATE employee_record_settings SET certification_reminder_days = $2 WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, days)
+		tag, err := tx.Exec(ctx, `UPDATE employee_record_settings SET certification_reminder_days = $2, travel_reminder_days = $3
+			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, days, travel)
 		if err != nil {
 			return err
 		}
@@ -121,7 +125,7 @@ func (h *Handlers) UpdateEmployeeRecordSettings(ctx context.Context, req api.Upd
 		}
 		s.EffectiveFrom = &openapi_types.Date{Time: day}
 		return db.RecordAuditDetails(ctx, tx, b, "employee_records.settings_updated", "employee_record_settings", b.TenantID, httpx.RequestIDFrom(ctx),
-			map[string]string{"certificationReminderDays": strconv.Itoa(days)})
+			map[string]string{"certificationReminderDays": strconv.Itoa(days), "travelReminderDays": strconv.Itoa(travel)})
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err

@@ -154,13 +154,18 @@ EmployeeRecordSettings:
   description: >-
     The employee records settings (Z-41c2, IMP-342), area employee_records: provisional defaults
     the company edits, versioned and lockable like every policy area (IMP-152).
-  required: [certificationReminderDays, source, effectiveFrom, version]
+  required: [certificationReminderDays, travelReminderDays, source, effectiveFrom, version]
   properties:
     certificationReminderDays:
       type: integer
       minimum: 1
       maximum: 365
       description: How many days before a certification expires the employee is reminded (60 by default, from the design).
+    travelReminderDays:
+      type: integer
+      minimum: 1
+      maximum: 365
+      description: How many days before a passport or visa expires the employee is reminded (60 by default, from the design; Z-41d).
     source:
       type: string
       description: The source of the settings in force (the design's default, or a company setting).
@@ -174,9 +179,13 @@ EmployeeRecordSettings:
 EmployeeRecordSettingsPut:
   type: object
   additionalProperties: false
-  required: [certificationReminderDays]
+  required: [certificationReminderDays, travelReminderDays]
   properties:
     certificationReminderDays:
+      type: integer
+      minimum: 1
+      maximum: 365
+    travelReminderDays:
       type: integer
       minimum: 1
       maximum: 365
