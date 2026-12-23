@@ -8395,3 +8395,19 @@ The design's branch card (Organisation.dc.html) shows Active, Open roles and Hol
 The figures and the head's name come from `app.branch_card_summary()`, a definer function that returns counts and the head's code and name only. A structure viewer who cannot read the directory therefore still sees the card.
 
 **Open roles is not shown.** The SRS has no recruitment or requisition model: HR-014's "open positions" is the HR dashboard's KPI, and it stays on KL-98. It is listed in the handover as a gap that needs an owner scope decision. Provisional default, until the owner reviews it.
+
+## IMP-348: Z-51c, the Today card's shift ring and day timeline (KL-97)
+
+dashboard-logic shiftView, z51c-shift-ring.test.
+
+The dashboard's Today card now draws the design's ring and timeline (Main.dc.html `.datt`). Both come from the day's scheduled shift, which /me/attendance/days gives for the month (the employee's assignment or the branch default, IMP-146). Without a shift, neither is drawn and the card keeps its facts.
+
+- **The ring** is the time worked as a share of the shift, at most 100%. A shift's length runs from start to end with breaks included, as in the design's "of 9h shift".
+- **The timeline** puts the shift and the worked spans on an hour-aligned axis, with a tick every 3 hours and a marker for now while checked in. A shift that crosses midnight has no timeline.
+- While checked in, the third fact reads "Shift ends · Xh Ym left", or "ended".
+
+Both images have a text equivalent. Still open on KL-97:
+- the location (which office) beside the facts;
+- payroll items;
+- the HR and project manager dashboards;
+- the leave-balance wording.

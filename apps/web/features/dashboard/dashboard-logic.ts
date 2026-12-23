@@ -152,3 +152,83 @@ export function workedMinutes(punches: readonly { direction: "in" | "out"; punch
 export function duration(minutes: number): string {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
+
+// ---- Z-51c (IMP-348; KL-97; Main.dc.html `.datt`): the day's shift on the Today card ----
+
+const hhmm = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+};
+const pad = (n: number) => String(n).padStart(2, "0");
+const timeOf = (m: number) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+
+/** Minutes since midnight of an instant in the company's time zone. */
+export function minutesInZone(at: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at);
+  const n = (k: string) => Number(parts.find((p) => p.type === k)?.value ?? 0);
+  return n("hour") * 60 + n("minute");
+}
+
+export type ShiftLine = { ticks: string[]; shift: { left: number; width: number }; work: { left: number; width: number }[]; now: number | null; label: string };
+export type ShiftView = { shiftMinutes: number; shiftWords: string; percent: number; ends: string; line: ShiftLine | null };
+
+/** The ring's share of the shift worked (whole per cent, at most 100), "Shift ends", and the day's
+ * timeline: the shift and the worked spans on an hour-aligned axis with a tick every 3 hours. A
+ * shift crossing midnight has no timeline. The shift's length is start to end, breaks included,
+ * as the design's "of 9h shift". */
+export function shiftView(
+  shift: { startTime: string; endTime: string },
+  punches: readonly { direction: "in" | "out"; punchedAt: string }[],
+  now: Date,
+  timeZone: string,
+  checkedIn: boolean,
+): ShiftView {
+  const start = hhmm(shift.startTime);
+  let end = hhmm(shift.endTime);
+  const crosses = end <= start;
+  const shiftMinutes = crosses ? end + 1440 - start : end - start;
+  const worked = workedMinutes(punches, now);
+  const percent = Math.min(100, Math.round((worked / shiftMinutes) * 100));
+  const nowM = minutesInZone(now, timeZone);
+  const left = crosses ? null : end - nowM;
+  const ends = left != null && left > 0 ? `${shift.endTime} · ${duration(left)} left` : left == null ? shift.endTime : `${shift.endTime} · ended`;
+  const shiftWords = shiftMinutes % 60 === 0 ? `${shiftMinutes / 60}h` : duration(shiftMinutes);
+  if (crosses) return { shiftMinutes, shiftWords, percent, ends, line: null };
+  // Worked spans, in minutes of the day; an open span runs to now.
+  const spans: [number, number][] = [];
+  let since: number | null = null;
+  for (const p of punches) {
+    const m = minutesInZone(new Date(p.punchedAt), timeZone);
+    if (p.direction === "in") since = since ?? m;
+    else if (since != null) {
+      spans.push([since, m]);
+      since = null;
+    }
+  }
+  const open = since != null && checkedIn;
+  if (open) spans.push([since!, nowM]);
+  const points = [start, end, ...spans.flat()];
+  const from = Math.floor(Math.min(...points) / 60) * 60;
+  const to = Math.max(from + 180, Math.ceil(Math.max(...points) / 60) * 60);
+  const pct = (m: number) => Math.round(((m - from) / (to - from)) * 1000) / 10;
+  const ticks: string[] = [];
+  for (let m = from; m < to; m += 180) ticks.push(timeOf(m));
+  const first = spans[0]?.[0];
+  const last = spans.at(-1)?.[1];
+  const label =
+    `Shift ${shift.startTime} to ${shift.endTime}.` + (first != null ? ` Worked from ${timeOf(first)} to ${open ? "now" : timeOf(last!)}.` : " Not worked yet.");
+  end = Math.max(end, start);
+  return {
+    shiftMinutes,
+    shiftWords,
+    percent,
+    ends,
+    line: {
+      ticks,
+      shift: { left: pct(start), width: pct(end) - pct(start) },
+      work: spans.map(([a, b]) => ({ left: pct(a), width: Math.max(0.5, pct(b) - pct(a)) })),
+      now: open ? pct(nowM) : null,
+      label,
+    },
+  };
+}

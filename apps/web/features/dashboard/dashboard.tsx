@@ -28,6 +28,7 @@ import { PostIcon } from "@/features/announcements/announcement-parts";
 import {
   clock,
   getToday,
+  myMonth,
   punch,
 } from "@/features/attendance/attendance-client";
 import { getMyProfile } from "@/features/employees/employees-client";
@@ -46,8 +47,10 @@ import {
   leaveSummary,
   recentRequests,
   safePath,
+  shiftView,
   upcomingHolidays,
   type RecentItem,
+  type ShiftView,
 } from "./dashboard-logic";
 import { RetentionReminder } from "./retention-reminder";
 import "./dashboard.css";
@@ -451,6 +454,9 @@ function Today({
   timeZone: string;
 }) {
   const [loaded, retry] = useLoad(() => getToday(api), [api]);
+  // Z-51c (IMP-348): the day's scheduled shift, for the ring and the timeline; none drawn without it.
+  const [month] = useLoad(() => myMonth(api, today.slice(0, 7)), [api, today]);
+  const dayShift = month.kind === "ok" ? (month.data.data.find((d) => d.date === today)?.shift ?? null) : null;
   // The day as re-read after a punch; it replaces the first load until the next retry.
   const [fresh, setFresh] = useState<Loaded<Schemas["Today"]> | null>(null);
   const state = fresh ?? loaded;
@@ -510,16 +516,18 @@ function Today({
                 </span>
                 <p className="text-[14px] font-medium text-ac-fg">{words}</p>
               </div>
+              {dayShift && <ShiftRing view={shiftView(dayShift, t.punches, now, timeZone, t.checkedIn)} worked={duration(workedMinutes(t.punches, now))} />}
               {t.punches.length > 0 && (
-                // The design's facts beside the ring (Main.dc.html `.datt-dl`). The ring,
-                // timeline and location need shifts and geofences, which are not decided (KL-97).
+                // The design's facts beside the ring (Main.dc.html `.datt-dl`). The location is not
+                // shown (KL-97).
                 <dl className="grid grid-cols-3 gap-3 max-sm:grid-cols-1">
                   {[
                     { k: "First check-in", v: clock(t.punches.find((x) => x.direction === "in")?.punchedAt ?? t.punches[0]!.punchedAt, timeZone) },
                     { k: t.checkedIn ? "Worked so far" : "Worked today", v: duration(workedMinutes(t.punches, now)) },
                     {
-                      k: "Last check-out",
+                      k: dayShift && t.checkedIn ? "Shift ends" : "Last check-out",
                       v: (() => {
+                        if (dayShift && t.checkedIn) return shiftView(dayShift, t.punches, now, timeZone, true).ends;
                         const out = t.punches.filter((x) => x.direction === "out").at(-1);
                         return out ? clock(out.punchedAt, timeZone) : "Not yet";
                       })(),
@@ -1067,5 +1075,58 @@ function Notifications({
         }}
       </Body>
     </Card>
+  );
+}
+
+/** The ring of time worked against the day's shift and the day's timeline (Z-51c, IMP-348;
+ * Main.dc.html `.datt`). Both are images with a text equivalent. */
+function ShiftRing({ view, worked }: { view: ShiftView; worked: string }) {
+  const c = 2 * Math.PI * 48;
+  return (
+    <div className="grid gap-3">
+      <div className="flex items-center gap-4">
+        <div className="relative size-[112px] shrink-0">
+          <svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label={`${worked} worked of a ${view.shiftWords} shift`}>
+            <circle cx="56" cy="56" r="48" fill="none" strokeWidth="10" className="stroke-ac-surface-2" />
+            <circle
+              cx="56"
+              cy="56"
+              r="48"
+              fill="none"
+              strokeWidth="10"
+              strokeLinecap="round"
+              transform="rotate(-90 56 56)"
+              className="stroke-ac-primary transition-[stroke-dasharray] duration-500 motion-reduce:transition-none"
+              strokeDasharray={`${((c * view.percent) / 100).toFixed(1)} ${c.toFixed(1)}`}
+            />
+          </svg>
+          <div aria-hidden="true" className="absolute inset-0 grid place-content-center text-center">
+            <span className="text-[20px] font-bold tracking-tight text-ac-fg tabular-nums">{worked}</span>
+            <span className="text-[11px] text-ac-muted">of {view.shiftWords} shift</span>
+          </div>
+        </div>
+      </div>
+      {view.line && (
+        <div>
+          <div role="img" aria-label={view.line.label} className="relative h-2.5 rounded-[5px] bg-ac-surface-2">
+            <span
+              className="absolute inset-y-0 rounded-[5px] bg-[repeating-linear-gradient(135deg,var(--ac-border)_0_2px,transparent_2px_6px)]"
+              style={{ left: `${view.line.shift.left}%`, width: `${view.line.shift.width}%` }}
+            />
+            {view.line.work.map((w, i) => (
+              <span key={i} className="absolute inset-y-0 rounded-[5px] bg-ac-primary" style={{ left: `${w.left}%`, width: `${w.width}%` }} />
+            ))}
+            {view.line.now != null && (
+              <span className="absolute -top-1 -ml-px h-[18px] w-0.5 rounded-[1px] bg-ac-fg shadow-[0_0_0_3px_var(--ac-card)]" style={{ left: `${view.line.now}%` }} />
+            )}
+          </div>
+          <div aria-hidden="true" className="mt-1.5 flex justify-between text-[11px] text-ac-muted tabular-nums">
+            {view.line.ticks.map((t) => (
+              <span key={t}>{t}</span>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

@@ -1962,3 +1962,15 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
   - tsc and lint;
   - organisation and dashboard specs on desktop-light and mobile-light (36).
 - **cp19.** The full Go suite passed before this unit: 71 packages, exit 0.
+
+## Z-51c: shift ring and timeline (IMP-348), self-review 2026-12-23
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review.
+
+- **Reads.** The card reads only the caller's own /me/attendance/days, which it already had access to. If that read fails, the card shows no ring and keeps its facts.
+- **Correctness.** Times are converted to the company's time zone, and the unit tests cover Asia/Kolkata. A shift crossing midnight is not drawn as a timeline, and the ring is capped at 100%.
+- **Accessibility.** The ring and timeline are images with text equivalents, and the tick labels are hidden from screen readers. The transition is off under reduced motion. Axe is clean.
+- **Checks run.** All pass:
+  - vitest dashboard (37) and organisation;
+  - tsc and lint;
+  - dashboard spec on desktop-light and mobile-light.
