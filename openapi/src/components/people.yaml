@@ -426,8 +426,8 @@ BankAccountCreate:
     accountNumber:
       type: string
       writeOnly: true
-      pattern: "^[0-9]{4,34}$"
-      description: Digits only. Stored encrypted; only the last 4 digits are kept in clear. Bank-specific validation is not defined yet.
+      pattern: "^[0-9]{9,18}$"
+      description: 9 to 18 digits (owner decision D-28 (1)). Stored encrypted; only the last 4 digits are kept in clear.
     ifsc:
       type: string
       pattern: "^[A-Z]{4}0[A-Z0-9]{6}$"
@@ -721,4 +721,21 @@ EmployeeImportResult:
         $ref: "#/EmployeeImportProblem"
     created:
       type: integer
-      description: Employees added; 0 on a dry run or when any row has a problem.
+      description: Rows added (employees, or bank accounts for that import); 0 on a dry run or when any row has a problem.
+BankAccountImport:
+  type: object
+  additionalProperties: false
+  required: [csv, save]
+  properties:
+    csv:
+      type: string
+      minLength: 1
+      maxLength: 900000
+      description: >-
+        UTF-8 CSV (Z-43b; D-37) with a header row naming the columns employee_code,
+        account_holder_name, account_number, ifsc and is_primary in any order; all but is_primary are
+        required. is_primary is yes, no or blank. Account numbers are 9 to 18 digits (D-28 (1)).
+        Up to 1,000 rows.
+    save:
+      type: boolean
+      description: False checks only (the dry run); true saves every row, but only when no row has a problem.

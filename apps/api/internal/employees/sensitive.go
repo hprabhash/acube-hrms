@@ -35,6 +35,11 @@ const (
 
 var ifsc = regexp.MustCompile(ifscPattern)
 
+// bankNumberOK is owner decision D-28 (1): a bank account number is 9 to 18 digits.
+func bankNumberOK(n string) bool {
+	return len(n) >= 9 && len(n) <= 18 && strings.Trim(n, "0123456789") == ""
+}
+
 // BankAccountContext binds an account number's ciphertext to its company and row.
 func BankAccountContext(tenantID, accountID string) []byte {
 	return []byte(bankContextV + tenantID + "\x00" + accountID)
@@ -101,8 +106,9 @@ func (h *Handlers) AddEmployeeBankAccount(ctx context.Context, req api.AddEmploy
 		if in.AccountNumber != nil {
 			number = *in.AccountNumber
 		}
-		if len(number) < 4 || len(number) > 34 || strings.Trim(number, "0123456789") != "" {
-			return module.Invalid("/accountNumber", "format", "Enter 4 to 34 digits.")
+		// Owner decision D-28 (1) (Z-43b0): 9 to 18 digits.
+		if !bankNumberOK(number) {
+			return module.Invalid("/accountNumber", "format", "Enter 9 to 18 digits.")
 		}
 		if !ifsc.MatchString(in.Ifsc) {
 			return module.Invalid("/ifsc", "format", "Enter an IFSC such as HDFC0001234.")

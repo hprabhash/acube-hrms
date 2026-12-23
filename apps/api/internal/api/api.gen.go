@@ -7842,12 +7842,21 @@ type BankAccountClose struct {
 type BankAccountCreate struct {
 	AccountHolderName string `json:"accountHolderName"`
 
-	// AccountNumber Digits only. Stored encrypted; only the last 4 digits are kept in clear. Bank-specific validation is not defined yet.
+	// AccountNumber 9 to 18 digits (owner decision D-28 (1)). Stored encrypted; only the last 4 digits are kept in clear.
 	AccountNumber *string `json:"accountNumber,omitempty"`
 	Ifsc          string  `json:"ifsc"`
 
 	// IsPrimary Making this account primary clears the flag on the others.
 	IsPrimary *bool `json:"isPrimary,omitempty"`
+}
+
+// BankAccountImport defines model for BankAccountImport.
+type BankAccountImport struct {
+	// Csv UTF-8 CSV (Z-43b; D-37) with a header row naming the columns employee_code, account_holder_name, account_number, ifsc and is_primary in any order; all but is_primary are required. is_primary is yes, no or blank. Account numbers are 9 to 18 digits (D-28 (1)). Up to 1,000 rows.
+	Csv string `json:"csv"`
+
+	// Save False checks only (the dry run); true saves every row, but only when no row has a problem.
+	Save bool `json:"save"`
 }
 
 // BankAccountList defines model for BankAccountList.
@@ -9364,7 +9373,7 @@ type EmployeeImportProblem struct {
 
 // EmployeeImportResult defines model for EmployeeImportResult.
 type EmployeeImportResult struct {
-	// Created Employees added; 0 on a dry run or when any row has a problem.
+	// Created Rows added (employees, or bank accounts for that import); 0 on a dry run or when any row has a problem.
 	Created int `json:"created"`
 
 	// Problems Every problem, by line; none means the file can be saved.
@@ -20469,6 +20478,9 @@ type SignInJSONRequestBody = SignInRequest
 // VerifyTwoStepJSONRequestBody defines body for VerifyTwoStep for application/json ContentType.
 type VerifyTwoStepJSONRequestBody = TwoStepRequest
 
+// ImportBankAccountsJSONRequestBody defines body for ImportBankAccounts for application/json ContentType.
+type ImportBankAccountsJSONRequestBody = BankAccountImport
+
 // CreateBranchJSONRequestBody defines body for CreateBranch for application/json ContentType.
 type CreateBranchJSONRequestBody = BranchCreate
 
@@ -21770,6 +21782,9 @@ type ServerInterface interface {
 	// SignOut Sign out
 	// (POST /auth/sign-out)
 	SignOut(w http.ResponseWriter, r *http.Request)
+	// ImportBankAccounts Import bank accounts from a CSV file
+	// (POST /bank-account-imports)
+	ImportBankAccounts(w http.ResponseWriter, r *http.Request)
 	// ListAssignmentsWithoutRate Billable work without a rate
 	// (GET /billing/assignments-without-rate)
 	ListAssignmentsWithoutRate(w http.ResponseWriter, r *http.Request, params ListAssignmentsWithoutRateParams)
@@ -23836,6 +23851,12 @@ func (_ Unimplemented) VerifyTwoStep(w http.ResponseWriter, r *http.Request) {
 // SignOut Sign out
 // (POST /auth/sign-out)
 func (_ Unimplemented) SignOut(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ImportBankAccounts Import bank accounts from a CSV file
+// (POST /bank-account-imports)
+func (_ Unimplemented) ImportBankAccounts(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29486,6 +29507,20 @@ func (siw *ServerInterfaceWrapper) SignOut(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SignOut(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportBankAccounts operation middleware
+func (siw *ServerInterfaceWrapper) ImportBankAccounts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportBankAccounts(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -47951,6 +47986,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/employee-imports", wrapper.ImportEmployees)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/bank-account-imports", wrapper.ImportBankAccounts)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/employees/{employeeId}", wrapper.GetEmployee)
 	})
 	r.Group(func(r chi.Router) {
@@ -63724,6 +63762,198 @@ type SignOutdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SignOutdefaultApplicationProblemPlusJSONResponse) VisitSignOutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportBankAccountsRequestObject struct {
+	Body *ImportBankAccountsJSONRequestBody
+}
+
+type ImportBankAccountsResponseObject interface {
+	VisitImportBankAccountsResponse(w http.ResponseWriter) error
+}
+
+type ImportBankAccounts200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ImportBankAccounts200JSONResponse struct {
+	Body    EmployeeImportResult
+	Headers ImportBankAccounts200ResponseHeaders
+}
+
+func (response ImportBankAccounts200JSONResponse) VisitImportBankAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportBankAccounts401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ImportBankAccounts401ApplicationProblemPlusJSONResponse) VisitImportBankAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportBankAccounts403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ImportBankAccounts403ApplicationProblemPlusJSONResponse) VisitImportBankAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportBankAccounts422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ImportBankAccounts422ApplicationProblemPlusJSONResponse) VisitImportBankAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportBankAccounts429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ImportBankAccounts429ApplicationProblemPlusJSONResponse) VisitImportBankAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportBankAccountsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ImportBankAccountsdefaultApplicationProblemPlusJSONResponse) VisitImportBankAccountsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -179546,6 +179776,9 @@ type StrictServerInterface interface {
 	// SignOut Sign out
 	// (POST /auth/sign-out)
 	SignOut(ctx context.Context, request SignOutRequestObject) (SignOutResponseObject, error)
+	// ImportBankAccounts Import bank accounts from a CSV file
+	// (POST /bank-account-imports)
+	ImportBankAccounts(ctx context.Context, request ImportBankAccountsRequestObject) (ImportBankAccountsResponseObject, error)
 	// ListAssignmentsWithoutRate Billable work without a rate
 	// (GET /billing/assignments-without-rate)
 	ListAssignmentsWithoutRate(ctx context.Context, request ListAssignmentsWithoutRateRequestObject) (ListAssignmentsWithoutRateResponseObject, error)
@@ -183254,6 +183487,37 @@ func (sh *strictHandler) SignOut(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SignOutResponseObject); ok {
 		if err := validResponse.VisitSignOutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ImportBankAccounts operation middleware
+func (sh *strictHandler) ImportBankAccounts(w http.ResponseWriter, r *http.Request) {
+	var request ImportBankAccountsRequestObject
+
+	var body ImportBankAccountsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ImportBankAccounts(ctx, request.(ImportBankAccountsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportBankAccounts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ImportBankAccountsResponseObject); ok {
+		if err := validResponse.VisitImportBankAccountsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

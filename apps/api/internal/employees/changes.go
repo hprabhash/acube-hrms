@@ -453,8 +453,8 @@ func (h *Handlers) CreateMyChangeRequest(ctx context.Context, req api.CreateMyCh
 			if x.AccountNumber != nil {
 				number = *x.AccountNumber
 			}
-			if len(number) < 4 || len(number) > 34 || strings.Trim(number, "0123456789") != "" {
-				return module.Invalid("/bankAccount/accountNumber", "format", "Enter 4 to 34 digits.")
+			if !bankNumberOK(number) { // D-28 (1)
+				return module.Invalid("/bankAccount/accountNumber", "format", "Enter 9 to 18 digits.")
 			}
 			if !ifsc.MatchString(x.Ifsc) {
 				return module.Invalid("/bankAccount/ifsc", "format", "Enter an IFSC such as HDFC0001234.")

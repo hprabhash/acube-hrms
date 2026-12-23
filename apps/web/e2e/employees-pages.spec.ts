@@ -121,6 +121,10 @@ test("the employee import page", async ({ page }, info) => {
   const section = page.getByRole("region", { name: "Import employees" });
   await expect(section.getByRole("link", { name: /Download the template/ })).toBeVisible();
   await expect(section.getByLabel("CSV file")).toBeVisible();
+  // Z-43b (IMP-353): a bank manager also has the bank account import here.
+  const banks = page.getByRole("region", { name: "Import bank accounts" });
+  await expect(banks.getByRole("link", { name: /Download the template/ })).toHaveAttribute("download", "bank-account-import-template.csv");
+  await expect(banks.getByLabel("CSV file")).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-employee-import.png`, fullPage: true });
 });

@@ -1202,7 +1202,7 @@ function BankDialog({ api, employee, first, onClose, onDone }: { api: ApiClient;
     const ifsc = f.ifsc.trim().toUpperCase();
     const e: typeof errors = {};
     if (!f.holder.trim()) e.holder = "Enter the account holder's name.";
-    if (!/^[0-9]{4,34}$/.test(number)) e.number = "Enter 4 to 34 digits.";
+    if (!/^[0-9]{9,18}$/.test(number)) e.number = "Enter 9 to 18 digits."; // D-28 (1)
     else if (f.confirm.replace(/\s+/g, "") !== number) e.confirm = "The account numbers don't match.";
     if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) e.ifsc = "Enter an IFSC such as HDFC0001234: 4 letters, 0, then 6 letters or digits.";
     setErrors(e);

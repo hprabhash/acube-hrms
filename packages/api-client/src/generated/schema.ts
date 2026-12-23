@@ -1273,6 +1273,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/bank-account-imports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Import bank accounts from a CSV file
+         * @description Checks every row with the same rules as adding an account (Z-43b; D-37, D-28 (1)): the employee by code, within the caller's bank grant and not the caller's own record; the holder's name; 9 to 18 digits; the IFSC. A file may not make two accounts primary for one person, nor give the same person the same number twice. With save false nothing is written. With save true every account is added in one step when no row has a problem, and none otherwise, each sealed and not verified, as a single add is; a primary one clears the person's other primary. Each is audited as employee.bank_account_added, and the import once as employee.bank_accounts_imported. Problems never repeat a number.
+         */
+        readonly post: operations["importBankAccounts"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/billing/assignments-without-rate": {
         readonly parameters: {
             readonly query?: never;
@@ -12329,7 +12349,7 @@ export type components = {
         };
         readonly BankAccountCreate: {
             readonly accountHolderName: string;
-            /** @description Digits only. Stored encrypted; only the last 4 digits are kept in clear. Bank-specific validation is not defined yet. */
+            /** @description 9 to 18 digits (owner decision D-28 (1)). Stored encrypted; only the last 4 digits are kept in clear. */
             readonly accountNumber: string;
             readonly ifsc: string;
             /**
@@ -12337,6 +12357,12 @@ export type components = {
              * @default false
              */
             readonly isPrimary?: boolean;
+        };
+        readonly BankAccountImport: {
+            /** @description UTF-8 CSV (Z-43b; D-37) with a header row naming the columns employee_code, account_holder_name, account_number, ifsc and is_primary in any order; all but is_primary are required. is_primary is yes, no or blank. Account numbers are 9 to 18 digits (D-28 (1)). Up to 1,000 rows. */
+            readonly csv: string;
+            /** @description False checks only (the dry run); true saves every row, but only when no row has a problem. */
+            readonly save: boolean;
         };
         readonly BankAccountList: {
             readonly data: readonly components["schemas"]["BankAccount"][];
@@ -13520,7 +13546,7 @@ export type components = {
             readonly message: string;
         };
         readonly EmployeeImportResult: {
-            /** @description Employees added; 0 on a dry run or when any row has a problem. */
+            /** @description Rows added (employees, or bank accounts for that import); 0 on a dry run or when any row has a problem. */
             readonly created: number;
             /** @description Every problem, by line; none means the file can be saved. */
             readonly problems: readonly components["schemas"]["EmployeeImportProblem"][];
@@ -24771,6 +24797,55 @@ export interface operations {
         readonly responses: {
             readonly 204: components["responses"]["NoContent"];
             readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly importBankAccounts: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "csv": "employee_code,account_holder_name,account_number,ifsc,is_primary\nATS-000001,Asha A,000123456789,HDFC0001234,yes\n",
+                 *       "save": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["BankAccountImport"];
+            };
+        };
+        readonly responses: {
+            /** @description Checked, and saved when asked and no row has a problem. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "rows": 2,
+                     *       "problems": [
+                     *         {
+                     *           "line": 3,
+                     *           "column": "ifsc",
+                     *           "message": "Enter an IFSC such as HDFC0001234."
+                     *         }
+                     *       ],
+                     *       "created": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeImportResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

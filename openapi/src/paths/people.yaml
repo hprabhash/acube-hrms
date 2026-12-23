@@ -1060,3 +1060,44 @@ employee-imports:
               $ref: "../components/people.yaml#/EmployeeImportResult"
             example: { rows: 2, problems: [{ line: 3, column: employee_code, message: "Another row already has this code." }], created: 0 }
       "422": *r422
+
+bank-account-imports:
+  post:
+    operationId: importBankAccounts
+    tags: [People]
+    summary: Import bank accounts from a CSV file
+    description: >-
+      Checks every row with the same rules as adding an account (Z-43b; D-37, D-28 (1)): the
+      employee by code, within the caller's bank grant and not the caller's own record; the holder's
+      name; 9 to 18 digits; the IFSC. A file may not make two accounts primary for one person, nor
+      give the same person the same number twice. With save false nothing is written. With save true
+      every account is added in one step when no row has a problem, and none otherwise, each sealed
+      and not verified, as a single add is; a primary one clears the person's other primary. Each is
+      audited as employee.bank_account_added, and the import once as employee.bank_accounts_imported.
+      Problems never repeat a number.
+    security: *unsafe
+    x-acube-authorization:
+      permission: employees.bank.manage
+      scopes: [branch, all]
+      resourceCheck: Every row's employee must be within the caller's branch scope.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.bank_accounts_imported
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/people.yaml#/BankAccountImport"
+          example: { csv: "employee_code,account_holder_name,account_number,ifsc,is_primary\nATS-000001,Asha A,000123456789,HDFC0001234,yes\n", save: false }
+    responses:
+      <<: *guarded
+      "200":
+        description: Checked, and saved when asked and no row has a problem.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/people.yaml#/EmployeeImportResult"
+            example: { rows: 2, problems: [{ line: 3, column: ifsc, message: "Enter an IFSC such as HDFC0001234." }], created: 0 }
+      "422": *r422

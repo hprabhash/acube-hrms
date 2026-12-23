@@ -265,6 +265,8 @@ paths:
     $ref: paths/people.yaml#/employees
   /employee-imports:
     $ref: paths/people.yaml#/employee-imports
+  /bank-account-imports:
+    $ref: paths/people.yaml#/bank-account-imports
   /employees/{employeeId}:
     $ref: paths/people.yaml#/employee
   /employees/{employeeId}/positions:

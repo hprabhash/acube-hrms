@@ -288,6 +288,10 @@ func (Unserved) SignOut(context.Context, SignOutRequestObject) (SignOutResponseO
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ImportBankAccounts(context.Context, ImportBankAccountsRequestObject) (ImportBankAccountsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAssignmentsWithoutRate(context.Context, ListAssignmentsWithoutRateRequestObject) (ListAssignmentsWithoutRateResponseObject, error) {
 	return nil, ErrNotImplemented
 }

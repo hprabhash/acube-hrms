@@ -2,6 +2,8 @@
 
 package employees_test
 
+// Z-43b0 (D-28 (1)): the account numbers here have 9 to 18 digits; shorter ones are now refused.
+
 import (
 	"net/http"
 	"testing"
@@ -33,7 +35,7 @@ func TestBankAccountChanges(t *testing.T) {
 		return apitest.JSON[bankAccount](t, e.Do(http.MethodPost, path, p, map[string]any{"accountHolderName": "Meena Iyer", "accountNumber": number, "ifsc": "HDFC0001234", "isPrimary": primary}), 201).ID
 	}
 	first := add("000123456789", true)
-	second := add("99887766", false)
+	second := add("099887766", false)
 	state := func() map[string]bankAccountState {
 		out := map[string]bankAccountState{}
 		for _, a := range apitest.JSON[struct{ Data []bankAccountState }](t, e.Do(http.MethodGet, path, p, nil), 200).Data {
@@ -103,7 +105,7 @@ func TestBankAccountChanges(t *testing.T) {
 	// Nobody acts on their own record, adding included.
 	e.Exec(`UPDATE employees SET user_id = $1 WHERE id = $2`, payroll, y.ID)
 	own := "/api/v1/employees/" + y.ID + "/bank-accounts"
-	if code := e.Do(http.MethodPost, own, p, map[string]any{"accountHolderName": "Ravi Kumar", "accountNumber": "11223344", "ifsc": "HDFC0001234"}).Code; code != 403 {
+	if code := e.Do(http.MethodPost, own, p, map[string]any{"accountHolderName": "Ravi Kumar", "accountNumber": "011223344", "ifsc": "HDFC0001234"}).Code; code != 403 {
 		t.Fatalf("adding to one's own record: %d", code)
 	}
 	e.Exec(`INSERT INTO employee_bank_accounts (tenant_id, employee_id, account_holder_name, account_number_ciphertext, account_number_last4, ifsc)

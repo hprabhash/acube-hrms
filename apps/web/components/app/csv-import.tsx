@@ -26,6 +26,7 @@ export function CsvImport({
   template,
   templateName,
   noun,
+  one,
   run,
 }: {
   id: string;
@@ -35,6 +36,8 @@ export function CsvImport({
   templateName: string;
   /** Plural, as in "Import 3 people". */
   noun: string;
+  /** Singular, for a count of one, as in "Import 1 account"; the plural when not given. */
+  one?: string;
   run: (csv: string, save: boolean) => Promise<Result<ImportResult>>;
 }) {
   const [file, setFile] = useState<File | null>(null);
@@ -71,7 +74,7 @@ export function CsvImport({
     if (r.data.problems.length > 0) return setChecked(r.data); // changed since the check
     setChecked(null);
     setFile(null);
-    setMessage(`Imported ${r.data.created} ${noun}.`);
+    setMessage(`Imported ${r.data.created} ${r.data.created === 1 && one ? one : noun}.`);
   }
 
   const href = `data:text/csv;charset=utf-8,${encodeURIComponent(template)}`;
@@ -154,7 +157,7 @@ export function CsvImport({
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-[13px] text-ac-fg">All {checked.rows} rows are ready to import.</p>
           <button type="button" className={primaryClass} disabled={busy} onClick={() => void save()}>
-            Import {checked.rows} {noun}
+            Import {checked.rows} {checked.rows === 1 && one ? one : noun}
           </button>
         </div>
       )}

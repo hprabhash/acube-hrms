@@ -166,7 +166,7 @@ BankChangeInput:
     accountNumber:
       type: string
       writeOnly: true
-      pattern: "^[0-9]{4,34}$"
+      pattern: "^[0-9]{9,18}$"
       description: Digits only. Sealed at once; only the last 4 digits are kept in clear.
     ifsc:
       type: string

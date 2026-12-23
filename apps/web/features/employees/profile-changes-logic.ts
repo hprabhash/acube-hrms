@@ -78,7 +78,7 @@ export type BankDraft = {
 export function validateBank(d: BankDraft): Record<string, string> {
   const e: Record<string, string> = {};
   if (!d.bankName.trim()) e.bankName = "Enter the bank's name.";
-  if (!/^[0-9]{4,34}$/.test(d.accountNumber.trim())) e.accountNumber = "Enter 4 to 34 digits.";
+  if (!/^[0-9]{9,18}$/.test(d.accountNumber.trim())) e.accountNumber = "Enter 9 to 18 digits."; // D-28 (1)
   if (d.confirmNumber.trim() !== d.accountNumber.trim()) e.confirmNumber = "The account numbers don't match.";
   if (!IFSC.test(d.ifsc.trim().toUpperCase())) e.ifsc = "That doesn't look like a valid IFSC.";
   if (!d.accountHolderName.trim()) e.accountHolderName = "Enter the name as per the bank.";

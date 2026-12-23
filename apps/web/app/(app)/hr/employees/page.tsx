@@ -19,17 +19,27 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Se
       <AppHeader title="Employees" />
       <PageMain>
         <PageHeader title="Employees" description={`Everyone at ${session.organization.name}. Open a person to see their profile.`} />
-        {can("employees.records.view", "employees.records.manage") && (
+        {can("employees.records.view", "employees.records.manage", "employees.bank.manage") && (
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
-            <a href="/hr/employees/aadhaar" className="text-ac-link hover:underline">
-              Aadhaar notice
-            </a>
-            <a href="/hr/employees/settings" className="text-ac-link hover:underline">
-              Records settings
-            </a>
+            {can("employees.records.view", "employees.records.manage") && (
+              <>
+                <a href="/hr/employees/aadhaar" className="text-ac-link hover:underline">
+                  Aadhaar notice
+                </a>
+                <a href="/hr/employees/settings" className="text-ac-link hover:underline">
+                  Records settings
+                </a>
+              </>
+            )}
             {can("employees.records.manage") && (
               <a href="/hr/employees/import" className="text-ac-link hover:underline">
                 Import employees
+              </a>
+            )}
+            {/* Z-43b (IMP-353): bank managers import accounts on the same page. */}
+            {can("employees.bank.manage") && (
+              <a href="/hr/employees/import#bank-account-import" className="text-ac-link hover:underline">
+                Import bank accounts
               </a>
             )}
           </p>

@@ -100,8 +100,8 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
 
   // IMP-220 (KL-83): a second account becomes primary, the first is verified, then closed.
   await main.getByRole("button", { name: "Add bank account" }).click();
-  await bank.getByLabel("Account number", { exact: true }).fill("99887766");
-  await bank.getByLabel("Confirm account number").fill("99887766");
+  await bank.getByLabel("Account number", { exact: true }).fill("099887766");
+  await bank.getByLabel("Confirm account number").fill("099887766");
   await bank.getByLabel("IFSC").fill("ICIC0000001");
   await bank.getByRole("button", { name: "Add account" }).click();
   await expect(main.getByRole("status")).toContainText("Account ending 7766 added");

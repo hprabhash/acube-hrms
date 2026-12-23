@@ -2,6 +2,8 @@
 
 package payroll_test
 
+// Z-43b0 (D-28 (1)): the account numbers here have 9 to 18 digits; shorter ones are now refused.
+
 import (
 	"net/http"
 	"net/http/httptest"
@@ -56,7 +58,7 @@ func TestHeldSalaryRelease(t *testing.T) {
 		nila, ravi, apitest.TenantA)
 	// Z-45: Nila signs in, so the release's notice to her can be checked.
 	e.Exec(`UPDATE employees SET user_id = $1 WHERE id = $2`, e.User(apitest.TenantA, "nila@tenant-a.example", "Nila Held"), nila)
-	addAccount(nila, "Nila Held", "11112222")
+	addAccount(nila, "Nila Held", "111122220")
 	for _, who := range []string{nila, ravi} {
 		apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+who+"/salaries", b,
 			map[string]any{"effectiveFrom": "2026-04-01", "annualCtc": "360000.00", "structureId": ids["structure"], "reason": "Joining"}), 201, "salary")
@@ -120,7 +122,7 @@ func TestHeldSalaryRelease(t *testing.T) {
 	// The next export is a second batch with Nila alone; a retry repeats it.
 	second := batchOf(t, e, adv, e.Do(http.MethodPost, base+"/bank-advice", adv, nil))
 	if second.Sequence != 2 || second.Reference == first.Reference || second.Count != 1 || len(second.Payments) != 1 ||
-		second.Payments[0].Employee.Code != "ATS-000078" || second.Payments[0].AccountNumber != "11112222" ||
+		second.Payments[0].Employee.Code != "ATS-000078" || second.Payments[0].AccountNumber != "111122220" ||
 		second.Payments[0].NetPay != nilaNet || second.Total != nilaNet {
 		t.Fatalf("second batch: %+v", second)
 	}
@@ -131,7 +133,7 @@ func TestHeldSalaryRelease(t *testing.T) {
 
 	// After payment, Ravi gets an account and is released into a third batch.
 	apitest.Status(t, e.Do(http.MethodPost, base+"/disburse", pay, nil), 200, "paid")
-	addAccount(ravi, "Ravi Unbanked", "33334444")
+	addAccount(ravi, "Ravi Unbanked", "333344440")
 	apitest.Status(t, release(chk, ravi, "Bank account added"), 200, "release Ravi")
 	third := batchOf(t, e, adv, e.Do(http.MethodPost, base+"/bank-advice", adv, nil))
 	if third.Sequence != 3 || third.Count != 1 || third.Payments[0].Employee.Code != "ATS-000079" {
@@ -164,7 +166,7 @@ func TestHeldSalaryReleaseBatches(t *testing.T) {
 	const nila = "00000000-0000-7000-8000-0000000007e2"
 	e.Exec(`INSERT INTO employees (id, tenant_id, employee_code, first_name, last_name, joining_date, status) VALUES
 		($1, $2, 'ATS-000078', 'Nila', 'Held', '2026-01-05', 'active')`, nila, apitest.TenantA)
-	addAccount(nila, "Nila Held", "11112222")
+	addAccount(nila, "Nila Held", "111122220")
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+nila+"/salaries", b,
 		map[string]any{"effectiveFrom": "2026-04-01", "annualCtc": "360000.00", "structureId": ids["structure"], "reason": "Joining"}), 201, "salary")
 

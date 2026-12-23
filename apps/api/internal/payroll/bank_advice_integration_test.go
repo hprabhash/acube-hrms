@@ -2,6 +2,8 @@
 
 package payroll_test
 
+// Z-43b0 (D-28 (1)): the account numbers here have 9 to 18 digits; shorter ones are now refused.
+
 import (
 	"encoding/csv"
 	"net/http"
@@ -74,7 +76,7 @@ func TestPayrollBankAdvice(t *testing.T) {
 	const nila = "00000000-0000-7000-8000-0000000007e2"
 	e.Exec(`INSERT INTO employees (id, tenant_id, employee_code, first_name, last_name, joining_date, status)
 		VALUES ($1, $2, 'ATS-000078', 'Nila', 'Held', '2026-01-05', 'active')`, nila, apitest.TenantA)
-	addAccount(nila, "Nila Held", "11112222")
+	addAccount(nila, "Nila Held", "111122220")
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+nila+"/salaries", b,
 		map[string]any{"effectiveFrom": "2026-04-01", "annualCtc": "360000.00", "structureId": ids["structure"], "reason": "Joining"}), 201, "Nila's salary")
 

@@ -2,6 +2,8 @@
 
 package employees_test
 
+// Z-43b0 (D-28 (1)): the account numbers here have 9 to 18 digits; shorter ones are now refused.
+
 import (
 	"bytes"
 	"net/http"
@@ -44,15 +46,15 @@ func TestBankAccounts(t *testing.T) {
 	if first.AccountNumberLast4 != "6789" || !first.IsPrimary || strings.Contains(w.Body.String(), "000123456789") {
 		t.Fatalf("added %s", w.Body.String())
 	}
-	second := apitest.JSON[bankAccount](t, e.Do(http.MethodPost, path, p, map[string]any{"accountHolderName": "Meena Iyer", "accountNumber": "99887766", "ifsc": "ICIC0000001", "isPrimary": true}), 201)
-	apitest.JSON[bankAccount](t, e.Do(http.MethodPost, path, p, map[string]any{"accountHolderName": "Meena Iyer", "accountNumber": "5544", "ifsc": "SBIN0000001"}), 201)
+	second := apitest.JSON[bankAccount](t, e.Do(http.MethodPost, path, p, map[string]any{"accountHolderName": "Meena Iyer", "accountNumber": "099887766", "ifsc": "ICIC0000001", "isPrimary": true}), 201)
+	apitest.JSON[bankAccount](t, e.Do(http.MethodPost, path, p, map[string]any{"accountHolderName": "Meena Iyer", "accountNumber": "000005544", "ifsc": "SBIN0000001"}), 201)
 
 	w = e.Do(http.MethodGet, path, p, nil)
 	list := apitest.JSON[bankList](t, w, 200)
 	if len(list.Data) != 3 || list.Data[0].ID != second.ID || !list.Data[0].IsPrimary || list.Data[1].IsPrimary || list.Data[2].IsPrimary {
 		t.Fatalf("listed %s", w.Body.String())
 	}
-	for _, n := range []string{"000123456789", "99887766"} {
+	for _, n := range []string{"000123456789", "099887766"} {
 		if strings.Contains(w.Body.String(), n) {
 			t.Fatal("full number answered")
 		}
@@ -84,14 +86,14 @@ func TestBankAccounts(t *testing.T) {
 	if ptr, code := fieldError(t, apitest.Status(t, e.Do(http.MethodPost, path, p, map[string]any{"accountHolderName": "M", "accountNumber": "12ab", "ifsc": "HDFC0001234"}), 422, "digits")); ptr != "/accountNumber" {
 		t.Fatalf("%s %s", ptr, code)
 	}
-	if ptr, _ := fieldError(t, apitest.Status(t, e.Do(http.MethodPost, path, p, map[string]any{"accountHolderName": "M", "accountNumber": "1234", "ifsc": "hdfc0001234"}), 422, "ifsc")); ptr != "/ifsc" {
+	if ptr, _ := fieldError(t, apitest.Status(t, e.Do(http.MethodPost, path, p, map[string]any{"accountHolderName": "M", "accountNumber": "123456789", "ifsc": "hdfc0001234"}), 422, "ifsc")); ptr != "/ifsc" {
 		t.Fatal(ptr)
 	}
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/employees/"+bala+"/bank-accounts", p, nil), 404, "another company")
 
 	// Concurrent primary adds run one after the other: both added, one primary (CL-S6B-1 #1).
 	codes := make(chan int, 2)
-	for _, n := range []string{"11112222", "33334444"} {
+	for _, n := range []string{"111122220", "333344440"} {
 		go func(n string) {
 			codes <- e.Do(http.MethodPost, path, p, map[string]any{"accountHolderName": "Meena Iyer", "accountNumber": n, "ifsc": "HDFC0001234", "isPrimary": true}).Code
 		}(n)
@@ -114,7 +116,7 @@ func TestBankAccountScope(t *testing.T) {
 	id := e.User(apitest.TenantA, "branch-payroll@tenant-a.example", "Branch payroll")
 	e.GrantIn(id, []string{headOffice}, "employees.bank.view", "employees.bank.manage")
 	b := e.SignIn("branch-payroll@tenant-a.example")
-	acct := map[string]any{"accountHolderName": "X", "accountNumber": "123456", "ifsc": "HDFC0001234"}
+	acct := map[string]any{"accountHolderName": "X", "accountNumber": "123456789", "ifsc": "HDFC0001234"}
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+here.ID+"/bank-accounts", b, acct), 201, "own branch")
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/employees/"+here.ID+"/bank-accounts", b, nil), 200, "own branch")
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+there.ID+"/bank-accounts", b, acct), 404, "other branch")

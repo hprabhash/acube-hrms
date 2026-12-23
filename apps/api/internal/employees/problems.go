@@ -14,6 +14,7 @@ func (x problem) VisitRevealChangeRequestResponse(w http.ResponseWriter) error  
 func (x problem) VisitListEmployeesResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitCreateEmployeeResponse(w http.ResponseWriter) error        { return x.Write(w) }
 func (x problem) VisitImportEmployeesResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitImportBankAccountsResponse(w http.ResponseWriter) error    { return x.Write(w) }
 func (x problem) VisitGetEmployeeResponse(w http.ResponseWriter) error           { return x.Write(w) }
 func (x problem) VisitUpdateEmployeeResponse(w http.ResponseWriter) error        { return x.Write(w) }
 func (x problem) VisitListEmployeePositionsResponse(w http.ResponseWriter) error { return x.Write(w) }

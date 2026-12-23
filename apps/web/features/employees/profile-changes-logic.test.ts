@@ -47,12 +47,18 @@ describe("profile change checks", () => {
     expect(validateBank(bank)).toEqual({});
     expect(validateBank({ ...bank, bankName: " ", accountNumber: "12a", confirmNumber: "12", ifsc: "HDFC1234", accountHolderName: "", accountType: "" })).toEqual({
       bankName: "Enter the bank's name.",
-      accountNumber: "Enter 4 to 34 digits.",
+      accountNumber: "Enter 9 to 18 digits.", // D-28 (1) (Z-43b0) replaced 4 to 34 digits
       confirmNumber: "The account numbers don't match.",
       ifsc: "That doesn't look like a valid IFSC.",
       accountHolderName: "Enter the name as per the bank.",
       accountType: "Choose the account type.",
     });
+  });
+
+  // Z-43b0 (D-28 (1)): 9 to 18 digits, the ends included.
+  it("takes 9 to 18 digits for an account number", () => {
+    for (const n of ["12345678", "1234567890123456789"]) expect(validateBank({ ...bank, accountNumber: n, confirmNumber: n }).accountNumber).toBe("Enter 9 to 18 digits.");
+    for (const n of ["123456789", "123456789012345678"]) expect(validateBank({ ...bank, accountNumber: n, confirmNumber: n }).accountNumber).toBeUndefined();
   });
 
   it("accepts only an individual's PAN, in any case", () => {

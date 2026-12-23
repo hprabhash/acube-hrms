@@ -8460,3 +8460,34 @@ A password column is refused outright, because passwords are never imported (D-3
 **Audit.** Each employee is audited as employee.created with imported: true, and the file once as employee.imported with its row count.
 
 **Still to come in Z-43.** The other imports of D-37: bank accounts, salary structures, opening leave balances, and year-to-date pay and tax figures. Assets were done in Z-37d.
+
+## IMP-352: Z-43b0, bank account numbers of 9 to 18 digits (D-28 (1); KL-85)
+
+z43b0 integration test, profile-changes-logic test.
+
+Owner decision D-28 (1), a bank account number of 9 to 18 digits, had not been built: the contract, the API and the forms took 4 to 34. It now holds everywhere a number is entered:
+- the contract patterns (BankAccountCreate, and the change request's bank account);
+- the API (`bankNumberOK`, for HR's add and for an employee's change request);
+- HR's bank dialog and the employee's change form, with the message "Enter 9 to 18 digits.".
+
+Numbers are sealed, so the database cannot check their length. Accounts already stored are not touched, and payroll keeps paying them. Every test and journey that used a shorter number now uses 9 or more digits, with a comment. Because every new number has at least 9 digits, KL-85's unmasked 4-digit numbers can no longer arise. The contract's breaking-change check warns that the pattern of `POST /employees/{employeeId}/bank-accounts` is narrower. That is intended: the owner's decision narrows it.
+
+## IMP-353: Z-43b, the bank account import (D-37, D-28 (1))
+
+Migration 00218 (the audit action only), employees z43b integration test, module TestReadCSV, z43b-bank-import.test, employees-pages spec.
+
+`POST /bank-account-imports` takes a CSV of bank accounts, with the columns employee_code, account_holder_name, account_number, ifsc and is_primary. As with the other imports, a dry run saves nothing, and a save is whole or nothing. The import is on the Import page at /hr/employees/import, for holders of employees.bank.manage, and Employees links to it.
+
+**Row checks.** Each row gets the rules of HR's single add:
+- the employee is named by code, is within the caller's bank grant, and is not the caller's own record;
+- the holder's name is required, up to 200 characters;
+- the number is 9 to 18 digits;
+- the IFSC must fit the pattern (written in lower case, it is upper-cased).
+
+**File checks.** The file may make only one account primary for a person, and may not give a person the same number twice. A problem's message never repeats an account number.
+
+**Saving.** Each account is sealed to its row and stored with only its last four digits in clear. It is added unverified, so the usual verification still applies. A primary account clears the person's other primary. Each account is audited as employee.bank_account_added, and the file once as employee.bank_accounts_imported with its row count. The database's row security on employee_bank_accounts checks the branch scope a second time.
+
+**Shared reader.** Reading the CSV's form is now shared: `module.ReadCSV` checks the header, the quoting, the size and the width of each row. The employee import still has its own copy of this step; moving it over is a refactor for later, and does not change behaviour.
+
+**Still to come in Z-43.** Salary structures, opening leave balances, and year-to-date pay and tax figures.

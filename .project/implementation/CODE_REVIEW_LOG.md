@@ -2000,3 +2000,31 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
   - vitest employees and assets, tsc and lint;
   - employees and assets specs on desktop-light and mobile-light (28).
 - **cp19.** The full suites passed before this unit: Go 71 packages, vitest 1973, Playwright 433 (13 skipped).
+
+## Z-43b0: bank account length (IMP-352), self-review 2026-12-23
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review.
+
+- **Coverage.** Every entry path takes 9 to 18 digits: the contract pattern (the middleware answers 422 first), the handlers for HR's add and for an employee's change request, and both web forms. A grep for "4,34" and "4 to 34" finds nothing left.
+- **Existing data.** Stored accounts are not checked again or changed, so payroll output for them is unchanged.
+- **Tests.** The new tests were red first and pass now: the Go z43b0 test and the logic unit test. The old tests' numbers were lengthened, not weakened, each with a note.
+
+## Z-43b: bank account import (IMP-353), self-review 2026-12-23
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review.
+
+- **Scope.** The API checks each row with `app.current_user_covers_employee('employees.bank.manage', id)`, and refuses the caller's own record. Row security on employee_bank_accounts refuses the insert as well.
+- **Mutations.** Each was caught:
+  - saving while problems remain;
+  - dropping the coverage check, caught by a same-company Pune employee under a head-office-only grant;
+  - allowing the caller's own record;
+  - dropping the required-column check in ReadCSV.
+- **A gap found and fixed.** The first test used only another company's employee, whom row security already hides. So the coverage mutation survived until the branch case was added.
+- **Secrets.** A number is sealed with the same binding as a single add. Problem messages never contain a number, and the test checks this for every number in a bad file.
+- **Not done.** The employee import still has its own CSV reading; moving it to ReadCSV is a refactor that changes no behaviour, and is listed here.
+- **Checks run.** All pass:
+  - Go: employees (full), module, contract and archtest;
+  - payroll's bank tests (the full payroll run hit the default 10-minute go test timeout while running TestLoanOnTheReducingBalance, with no failure; it is rerun at checkpoint cp20);
+  - the contract check (one intended pattern warning), the static checks, and db tests 16 and 10;
+  - vitest employees and assets (170), tsc and lint;
+  - the employees spec on desktop-light and mobile-light (16).
