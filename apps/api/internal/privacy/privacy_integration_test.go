@@ -141,13 +141,17 @@ func setup(t *testing.T) (*apitest.Env, apitest.Session, apitest.Session, string
 	e.Grant(e.User(apitest.TenantA, "erasure.docs@tenant-a.example", "Divya Docs"), "employees.documents.view", "employees.documents.manage")
 	file := e.Upload(e.SignIn("erasure.docs@tenant-a.example"), "passport.pdf", "application/pdf", apitest.SamplePDF("Passport"))
 	e.Exec(`INSERT INTO employee_documents (tenant_id, employee_id, file_id, document_type) VALUES ($1, $2, $3, 'passport')`, apitest.TenantA, lataEmployee, file)
+	// Z-41d2 (IMP-344): a listed skill, which the erasure takes (profile_extras).
+	e.Exec(`INSERT INTO employee_skills (tenant_id, employee_id, name, category, proficiency, created_by, updated_by)
+		SELECT $1, $2, 'Go', 'languages_frameworks', 3, id, id FROM users WHERE email = 'erasure.docs@tenant-a.example'`, apitest.TenantA, lataEmployee)
 	return e, one, e.SignIn("erasure.two@tenant-a.example"), file
 }
 
 func TestAnErasureNeedsASecondPersonAndKeepsStatutoryRecords(t *testing.T) {
 	e, one, two, file := setup(t)
 	p := apitest.JSON[preview](t, e.Do(http.MethodGet, "/api/v1/hr/erasure/employees/"+lataEmployee+"/preview", one, nil), 200)
-	if !p.Erasable || count(p.Items, "contact_details") != 4 || count(p.Items, "personal_documents") != 1 || count(p.Items, "payroll") != 0 {
+	if !p.Erasable || count(p.Items, "contact_details") != 4 || count(p.Items, "personal_documents") != 1 || count(p.Items, "payroll") != 0 ||
+		count(p.Items, "profile_extras") != 1 || count(p.Items, "family") != 0 {
 		t.Fatalf("preview: %+v", p)
 	}
 	if q := apitest.JSON[preview](t, e.Do(http.MethodGet, "/api/v1/hr/erasure/employees/"+ashaEmployee+"/preview", one, nil), 200); q.Erasable {
@@ -171,7 +175,8 @@ func TestAnErasureNeedsASecondPersonAndKeepsStatutoryRecords(t *testing.T) {
 		t.Fatal("erased before approval")
 	}
 	done := apitest.JSON[request](t, e.Do(http.MethodPost, approve, two, map[string]any{"confirm": true, "note": "Checked with payroll."}, "If-Match", r.Version), 200)
-	if done.Status != "approved" || done.Result == nil || count(*done.Result, "personal_documents") != 1 || count(*done.Result, "contact_details") != 4 {
+	if done.Status != "approved" || done.Result == nil || count(*done.Result, "personal_documents") != 1 || count(*done.Result, "contact_details") != 4 ||
+		count(*done.Result, "profile_extras") != 1 {
 		t.Fatalf("approved: %+v", done)
 	}
 	if n := e.Count(`SELECT count(*) FROM employees WHERE id = $1 AND first_name = 'Lata' AND personal_email IS NULL AND mobile_phone IS NULL AND current_address IS NULL`, lataEmployee); n != 1 {

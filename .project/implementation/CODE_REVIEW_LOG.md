@@ -1913,3 +1913,9 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Secrets.** The passport number is sealed like PAN. The Go test checks that the ciphertext does not contain the number and that the number reaches neither the audit log nor the logs. The reveal keeps its reason in the audit log, and is refused to the person themselves.
 - **Found by the checks.** The audit-name list was out of sort order (pan_ comes before passport). Passports were classified Sensitive beside tax IDs, visas Personal. The idempotency pin rose from 71 to 73 for the two visa adds, with a comment. The employee records settings gained travelReminderDays, so the Z-41c2 Go and web tests send it, with a comment.
 - **Found while reviewing.** Personal-data erasure (IMP-186) does not clear passports, visas, skills, certifications or family members. That is recorded as Z-41d2 rather than widened here, because erasure's categories are listed in IMP-186.
+
+## Z-41d2: erasure of the profile extras (IMP-344), self-review 2026-12-23
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Test order.** 00214 was applied before db/tests/113 was extended. As a stand-in for the red run, 00214 was rolled down and test 113 failed: "the preview keeps her family member (expected 1, got null)". It passed again after 00214 was applied. The Go privacy test asserts profile_extras both in the preview and in the result. It passed after the Go template was rebuilt to version 214.
+- **Scope.** The function bodies are exactly those of 00145, with the new deletes and counts added; Down restores them. The deletes are scoped by tenant and employee. The audit log keeps only the counts.

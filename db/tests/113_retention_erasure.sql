@@ -317,10 +317,19 @@ SELECT pg_temp.assert_eq((SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON 
                            AND p.prosrc ~* '(payroll_run_lines|tax_|settlement|employee_statutory|audit_events|employee_salaries|employee_bank)'), 0::bigint,
   'the purge names no statutory table');
 
+-- 00214 (Z-41d2, IMP-344): Lata's skill and passport go with the erasure (profile_extras); her
+-- mother, a family member who may be a PF or gratuity nominee, is kept and counted (family).
+INSERT INTO employee_skills (tenant_id, employee_id, name, category, proficiency, created_by, updated_by)
+VALUES (:A, :lata, 'Go', 'languages_frameworks', 3, :uHr, :uHr);
+INSERT INTO employee_passports (tenant_id, employee_id, number_ciphertext, number_last4, name_on_passport, place_of_issue, issued_on, expires_on, created_by, updated_by)
+VALUES (:A, :lata, '\x00', '9173', 'Lata L', 'Chennai', current_date - 400, current_date + 3000, :uHr, :uHr);
+INSERT INTO employee_family_members (tenant_id, employee_id, full_name, relation, birth_date, created_by, updated_by)
+VALUES (:A, :lata, 'Sita L', 'mother', '1960-02-02', :uHr, :uHr);
+SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$SELECT (app.erasure_preview(%L) -> 'keep' ->> 'family')$q$, :lata)), '1', 'the preview keeps her family member');
 -- 7. Erasure: maker-checker by all-branch employees.erasure.manage, only of a former employee.
 \set ask '$q$INSERT INTO erasure_requests (tenant_id, employee_id, reason) VALUES (''00000000-0000-7000-8000-00000000000a'', %1$L, %2$L) RETURNING concat_ws('' '', status, (requested_by IS NOT NULL)::text, preview -> ''erase'' ->> ''personal_documents'')$q$'
 SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$SELECT (app.erasure_preview(%L) -> 'erase')::text$q$, :lata)),
-  '{"aadhaar": 1, "notifications": 1, "exit_interview": 0, "contact_details": 7, "helpdesk_tickets": 1, "personal_documents": 1}', 'HR previews what Lata''s erasure takes, counts only');
+  '{"aadhaar": 1, "notifications": 1, "exit_interview": 0, "profile_extras": 2, "contact_details": 7, "helpdesk_tickets": 1, "personal_documents": 1}', 'HR previews what Lata''s erasure takes, counts only');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$SELECT (app.erasure_preview(%L) -> 'keep' ->> 'employment_letters')$q$, :lata)), '1', 'and what it keeps: her relieving letter');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:br, format($q$SELECT app.erasure_preview(%L)::text$q$, :lata)), 'error 42501', 'one branch is not enough');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format($q$SELECT app.erasure_preview(%L)::text$q$, :lata)), 'error 42501', 'nor org settings');
@@ -354,7 +363,7 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:bT, $q$SELECT count(*)::text FROM erasu
 SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, $q$SELECT count(*)::text FROM erasure_requests$q$), '0', 'nor does an employee');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:hr2, format($q$UPDATE erasure_requests SET status = 'approved', decision_note = 'Checked with the payroll team' WHERE employee_id = %L AND status = 'pending'
   RETURNING concat_ws(' ', status, (decided_by = app.current_user_id())::text, result::text)$q$, :lata)),
-  'approved true {"aadhaar": 1, "notifications": 1, "exit_interview": 0, "contact_details": 7, "helpdesk_tickets": 1, "personal_documents": 1}', 'another HR approves: erased, with counts');
+  'approved true {"aadhaar": 1, "notifications": 1, "exit_interview": 0, "profile_extras": 2, "contact_details": 7, "helpdesk_tickets": 1, "personal_documents": 1}', 'another HR approves: erased, with counts');
 
 -- 8. What the erasure took and what it kept.
 SELECT pg_temp.assert_eq((SELECT num_nonnulls(preferred_name, mobile_phone, personal_email, current_address, current_city, current_pin, permanent_address, permanent_city,
@@ -369,6 +378,8 @@ SELECT pg_temp.assert_eq((SELECT count(*) FROM file_object_purges WHERE tenant_i
   'both stored objects are queued');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM notifications WHERE recipient_user_id = :uLata), 0::bigint, 'her notifications are gone');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM helpdesk_tickets WHERE requester_user_id = :uLata), 0::bigint, 'and the tickets she raised');
+SELECT pg_temp.assert_eq((SELECT concat_ws(' ', (SELECT count(*) FROM employee_skills WHERE employee_id = :lata), (SELECT count(*) FROM employee_passports WHERE employee_id = :lata),
+  (SELECT count(*) FROM employee_family_members WHERE employee_id = :lata))), '0 0 1', 'her skill and passport are gone; her family member stays (00214)');
 SELECT pg_temp.assert_eq((SELECT details::text FROM audit_events WHERE action = 'employee.personal_data_erased' AND entity_id = :lata AND actor_user_id = :uHr2),
   (SELECT (result || jsonb_build_object('requestId', id::text))::text FROM erasure_requests WHERE employee_id = :lata AND status = 'approved'), 'audited with counts and the request only');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM audit_events WHERE tenant_id = :A AND details::text ~* '(lata\.home|imaginary|9000000003|mala l)'), 0::bigint, 'no audit entry holds an erased value');

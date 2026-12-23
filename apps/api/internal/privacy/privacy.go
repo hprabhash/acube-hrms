@@ -466,6 +466,8 @@ var erased = []item{
 	{"notifications", "Notifications", "In-app notifications sent to them, with their email delivery records."},
 	{"helpdesk_tickets", "Help desk tickets", "Tickets they raised, with the conversation and history."},
 	{"exit_interview", "Exit interview notes", "The interview notes and the fit-to-rehire answer; the interview date stays."},
+	// Z-41d2 (IMP-344).
+	{"profile_extras", "Skills, certifications, passport and visas", "What they listed on their profile; the scans in Documents go with the personal documents."},
 }
 
 var kept = []item{
@@ -473,6 +475,7 @@ var kept = []item{
 	{"payroll", "Payroll and wage records", "Statutory: salaries, payslips, loans, reimbursements and bank details are kept with no erase option."},
 	{"tax", "Tax records", "Statutory: PAN, declarations and proofs are kept with no erase option."},
 	{"pf_esi", "PF and ESI records", "Statutory: UAN, ESI number and EPS membership are kept with no erase option."},
+	{"family", "Family members", "They may be PF, gratuity or insurance nominees, so they stay with the statutory records."},
 	{"settlements", "Exit case and settlement", "Statutory: the full and final settlement and its exit case are kept with no erase option."},
 	{"employment_letters", "Employment letters and change proofs", "Offer, appointment and relieving letters the company issued, and proofs kept with a bank or PAN change."},
 	{"work_records", "Attendance, leave and timesheets", "Work records follow the data retention settings, not an erasure. Appraisals stay too (confidential; not counted here)."},

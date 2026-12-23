@@ -8359,3 +8359,9 @@ db/tests/231, TestPassportAndVisas, z41d-travel.test, e2e/travel.spec.ts.
 - **Verification.** The design says "They'll verify the scan before it's updated". The person's save takes effect at once and shows "Not verified yet". HR, never the person, verifies it (app.verify_passport), and any change clears the verification. Scans and copies are chosen from the person's own documents.
 - **Reminders.** The design says "We'll remind you 60 days before it expires". The reminder days are a new travel_reminder_days setting in the employee_records area (60 by default, provisional, versioned and lockable), shown on HR › Employees › Records settings. The hourly job travel_documents.expiring (app.travel_expiry_run, which only acube_worker may call) reminds the person once for each expiry date of their passport (passport.expiring) and of each visa (visa.expiring). The Renew soon status follows the same days.
 - **Not built here.** The design's "Travel history" line, and erasing these with a person's personal data (Z-41d2).
+## IMP-344: Z-41d2, erasure takes skills, certifications, the passport and visas; PROVISIONAL
+
+00214; db/tests/113, privacy TestAnErasureNeedsASecondPersonAndKeepsStatutoryRecords.
+
+- **What the erasure takes.** A former employee's personal-data erasure (IMP-186) also deletes their skills, certifications, passport and visas (Z-41c1, Z-41d). They are counted together as `profile_extras`, both in the preview and in the result kept in the audit log. Their scans and copies are documents, and go with personal_documents as before.
+- **What it keeps.** Family members are kept, and the preview counts them under `family`. They may be PF, gratuity or insurance nominees, so they stay with the statutory records, as bank and tax records do. This is a provisional default: the owner may change it, as with the other categories.

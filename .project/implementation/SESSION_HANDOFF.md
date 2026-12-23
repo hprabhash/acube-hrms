@@ -242,3 +242,4 @@ Every provisional default is a row in `.project/BUSINESS_RULE_DECISIONS.md` mark
 - 2026-12-23: cp18 complete: Go full (69 ok, then apitest and serve after 043decb6), vitest 1950 passed, Playwright 423 passed and 13 skipped. Z-41c2 (certification expiry reminders; IMP-342) built: 00212 (employee_records area, certification_expiry_run), db test 230, TestCertificationReminders, Records settings page. Next: Z-41d (passport and visas).
 
 - 2026-12-23: Z-41d (passport and visas; IMP-343) built: 00213, db test 231, TestPassportAndVisas, the travel panel on Bank & IDs and HR's Passport & visas tab, and the travel reminder days in Records settings. Next: Z-41d2 (erasure of the new personal tables), then Z-41e.
+- 2026-12-23: Z-41d2 (IMP-344), 00214: erasure takes skills, certifications, passport and visas; family is kept and counted. The Go template is at version 214. Next: Z-41e.
