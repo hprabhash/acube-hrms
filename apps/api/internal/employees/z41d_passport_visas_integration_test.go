@@ -155,4 +155,8 @@ func TestPassportAndVisas(t *testing.T) {
 	if strings.Contains(e.Logs(), "4829173") {
 		t.Fatal("a passport number reached the logs")
 	}
+	// SEC-005: no passport number reaches the API's logs.
+	if strings.Contains(e.Logs(), "T4829173") || strings.Contains(e.Logs(), "T48-29173") {
+		t.Fatal("the logs carry a passport number")
+	}
 }

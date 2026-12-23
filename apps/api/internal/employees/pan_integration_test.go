@@ -95,4 +95,10 @@ func TestEmployeePAN(t *testing.T) {
 	other := e.User(apitest.TenantB, "payroll@tenant-b.example", "Payroll B")
 	e.Grant(other, "employees.bank.view", "employees.bank.manage")
 	apitest.Status(t, e.Do(http.MethodGet, path, e.SignIn("payroll@tenant-b.example"), nil), 404, "another company's employee")
+	// SEC-005: no PAN reaches the API's logs, in any case.
+	for _, pan := range []string{"ABCPN3412K", "abcpn3412k", "XYZPQ9876L"} {
+		if strings.Contains(e.Logs(), pan) {
+			t.Fatalf("the logs carry the PAN %s", pan)
+		}
+	}
 }

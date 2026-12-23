@@ -104,6 +104,10 @@ func TestBankAccounts(t *testing.T) {
 	if n := e.Count(`SELECT count(*) FROM employee_bank_accounts WHERE employee_id = $1 AND is_primary`, x.ID); n != 1 {
 		t.Fatalf("%d primary accounts", n)
 	}
+	// SEC-005: no account number reaches the API's logs.
+	if found := e.LogsMention("000123456789", "000005544"); len(found) > 0 {
+		t.Fatalf("the logs carry account numbers %v", found)
+	}
 }
 
 // The contract's resource check: the employee must be within the caller's branch scope.

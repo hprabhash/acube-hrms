@@ -138,6 +138,10 @@ func TestAadhaarLast4(t *testing.T) {
 
 	// Without an employee record there is nothing of one's own.
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/aadhaar", v, nil), 404, "no employee record")
+	// SEC-005: a full Aadhaar number, though refused, never reaches the API's logs.
+	if found := e.LogsMention("234567890123"); len(found) > 0 {
+		t.Fatalf("the logs carry an Aadhaar number %v", found)
+	}
 }
 
 // The notice is HR's setting: a change is a new notice version that a new consent must follow; an org
