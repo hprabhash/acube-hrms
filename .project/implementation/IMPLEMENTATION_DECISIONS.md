@@ -8718,3 +8718,17 @@ The sweeper stops retrying a deleted file's stored copy after ten failed removal
 The platform console counts it with the other alerts and reads it as "Operations alert: a deleted file's stored copy could not be removed after 10 tries; it needs the operator". The company's retention screen still shows how many objects need the operator. Which object it is, the operator finds in `file_object_purges` (attempts >= 10). That table is owner-only on purpose: no screen lists object keys.
 
 **Provisional choice (mine).** The alert uses the existing platform alert action rather than a new "operations" action, so the console's count and list need no change. The kind tells the two apart.
+
+## IMP-365: Z-51g, the Today card's location (KL-97; Main.dc.html `.datt-dl`)
+
+The Today card's facts gain the design's "Location":
+- the person's branch, from their position in effect today;
+- where the branch geofence is on, the latest punch's side: "In geofence" or "Outside the office" (Z-33a, D-22).
+
+No position means no Location fact. The facts now sit two to a row (one on a phone), and long branch names wrap instead of being cut off.
+
+**Sweep, same day.** The project manager dashboard was already built at `/pm` (IMP-132), and the HR one at `/hr` (IMP-072). KL-97 and the design inventory still listed both as not built.
+
+Still open on KL-97:
+- payroll items on the employee dashboard;
+- the leave-balance wording.

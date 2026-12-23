@@ -2196,3 +2196,9 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
 
 - **vitest:** full suite, 233 files, 2014 tests passed (exit 0).
 - **Playwright:** full suite on desktop-light and mobile-light, `--workers=1`: 441 passed, 13 skipped (the real-API journeys, which need a live API), 0 failed (exit 0, 30.1 min).
+
+## Z-51g: the Today card's location (self-review; Codex unavailable until 11 Jan 2027)
+
+- **No new data.** The branch comes from /me/profile, already loaded for the hero, and the side from the punch's `location`. No coordinates are shown, and none are stored (Z-33a).
+- **Layout.** The dl moved from 3 columns to 2 so the long branch name has room; `break-words` replaces `truncate`, so nothing is hidden. Checked in the dashboard spec on desktop-light and mobile-light.
+- **TDD.** z51g-location.test.tsx ran red (3 failed) before the change; the dashboard tests (40) pass, and so do tsc and lint.

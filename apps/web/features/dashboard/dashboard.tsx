@@ -260,7 +260,7 @@ function EmployeeDashboard(p: DashboardProps) {
           <NextHoliday state={holidays} retry={retryHolidays} today={today} />
           <PinnedAnnouncements api={api} timeZone={timeZone} />
         </div>
-        <Today api={api} today={today} timeZone={timeZone} />
+        <Today api={api} today={today} timeZone={timeZone} branch={position?.branch.name ?? null} />
       </div>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <ThisWeek api={api} today={today} />
@@ -444,14 +444,24 @@ function TimesheetTile({
   );
 }
 
+/** Z-51g (KL-97): where the person works and, where the branch geofence is on, the latest punch's side. */
+function locationText(branch: string, location?: "inside" | "outside"): string {
+  if (location === "inside") return `${branch} · In geofence`;
+  if (location === "outside") return `${branch} · Outside the office`;
+  return branch;
+}
+
 function Today({
   api,
   today,
   timeZone,
+  branch = null,
 }: {
   api: ApiClient;
   today: string;
   timeZone: string;
+  /** Z-51g (KL-97): the position's branch, for the Location fact; null while unknown. */
+  branch?: string | null;
 }) {
   const [loaded, retry] = useLoad(() => getToday(api), [api]);
   // Z-51c (IMP-348): the day's scheduled shift, for the ring and the timeline; none drawn without it.
@@ -518,9 +528,9 @@ function Today({
               </div>
               {dayShift && <ShiftRing view={shiftView(dayShift, t.punches, now, timeZone, t.checkedIn)} worked={duration(workedMinutes(t.punches, now))} />}
               {t.punches.length > 0 && (
-                // The design's facts beside the ring (Main.dc.html `.datt-dl`). The location is not
-                // shown (KL-97).
-                <dl className="grid grid-cols-3 gap-3 max-sm:grid-cols-1">
+                // The design's facts beside the ring (Main.dc.html `.datt-dl`), with the location
+                // (Z-51g, IMP-365): the branch, and the latest punch's geofence result where it is on.
+                <dl className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
                   {[
                     { k: "First check-in", v: clock(t.punches.find((x) => x.direction === "in")?.punchedAt ?? t.punches[0]!.punchedAt, timeZone) },
                     { k: t.checkedIn ? "Worked so far" : "Worked today", v: duration(workedMinutes(t.punches, now)) },
@@ -532,10 +542,11 @@ function Today({
                         return out ? clock(out.punchedAt, timeZone) : "Not yet";
                       })(),
                     },
+                    ...(branch ? [{ k: "Location", v: locationText(branch, t.punches.at(-1)?.location) }] : []),
                   ].map((f) => (
                     <div key={f.k} className="min-w-0">
                       <dt className="text-[11px] text-ac-muted">{f.k}</dt>
-                      <dd className="truncate text-[13px] font-semibold text-ac-fg tabular-nums">{f.v}</dd>
+                      <dd className="text-[13px] font-semibold break-words text-ac-fg tabular-nums">{f.v}</dd>
                     </div>
                   ))}
                 </dl>

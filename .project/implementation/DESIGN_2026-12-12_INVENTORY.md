@@ -39,7 +39,7 @@ Status:
 | Main (shell) | every in-app page | Frame v2 | Top bar, search palette, account menu on the avatar, sidebar art and footer (IMP-075) |
 | Main | `/` | Built | Dashboard (IMP-071, KL-97); body fidelity pass next |
 | HRDashboard | `/hr` | Built | People overview (IMP-072, KL-98) |
-| PMDashboard | — | Not built | Project manager dashboard (KL-97) |
+| PMDashboard | `/pm` | Built | Project manager dashboard (IMP-132; corrected by the 2026-12-23 sweep) |
 | Employees | `/hr/employees`, `/hr/employees/[id]` | Built | |
 | Profile | `/me/profile`, `/me/profile/bank`, `/me/profile/security` | Built | |
 | Organisation | `/organisation/structure` | Built | |
