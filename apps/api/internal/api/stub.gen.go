@@ -312,6 +312,10 @@ func (Unserved) SetBranchDefaultShift(context.Context, SetBranchDefaultShiftRequ
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) SetBranchHead(context.Context, SetBranchHeadRequestObject) (SetBranchHeadResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListChangeRequests(context.Context, ListChangeRequestsRequestObject) (ListChangeRequestsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

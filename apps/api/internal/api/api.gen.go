@@ -7970,13 +7970,19 @@ type Branch struct {
 
 	// DefaultShiftId The shift of the branch's people without one of their own (IMP-146); set with PUT /branches/{branchId}/default-shift.
 	DefaultShiftId *openapi_types.UUID `json:"defaultShiftId"`
-	Id             openapi_types.UUID  `json:"id"`
-	Name           string              `json:"name"`
-	State          *string             `json:"state"`
+
+	// Head The branch head (Z-51b, IMP-347), set with PUT /branches/{branchId}/head; null when none.
+	Head  *PersonRef         `json:"head"`
+	Id    openapi_types.UUID `json:"id"`
+	Name  string             `json:"name"`
+	State *string            `json:"state"`
 
 	// StateCode The state's ISO code (IN-TN, IN-KA, IN-MH, IN-TG), derived from state for the four with shift settings (IMP-146); null uses the company values.
 	StateCode *string      `json:"stateCode"`
 	Status    ActiveStatus `json:"status"`
+
+	// Summary The branch card's figures (Z-51b; Organisation.dc.html), read from the data that holds them; on the branch list and a branch's read only.
+	Summary *BranchSummary `json:"summary,omitempty"`
 
 	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
 	Version Version `json:"version"`
@@ -8019,6 +8025,12 @@ type BranchGeofencePut struct {
 	RadiusMetres int      `json:"radiusMetres"`
 }
 
+// BranchHead defines model for BranchHead.
+type BranchHead struct {
+	// EmployeeId An active employee of the company; null clears it.
+	EmployeeId *openapi_types.UUID `json:"employeeId"`
+}
+
 // BranchList defines model for BranchList.
 type BranchList struct {
 	Data []Branch `json:"data"`
@@ -8048,6 +8060,21 @@ type BranchRegistration struct {
 // BranchShift defines model for BranchShift.
 type BranchShift struct {
 	ShiftId *openapi_types.UUID `json:"shiftId"`
+}
+
+// BranchSummary The branch card's figures (Z-51b; Organisation.dc.html), read from the data that holds them; on the branch list and a branch's read only.
+type BranchSummary struct {
+	// ActivePeople People whose current position is at the branch and who have not left.
+	ActivePeople int `json:"activePeople"`
+
+	// GeofenceRadiusM The check-in geofence's radius in metres; null when the branch has none.
+	GeofenceRadiusM *int `json:"geofenceRadiusM"`
+
+	// HolidaysThisYear Holidays this year in the branch's published calendar, else the company-wide one; null when neither is published.
+	HolidaysThisYear *int `json:"holidaysThisYear"`
+
+	// PtRegistered Whether the branch's Professional Tax registration is recorded in the company's legal details.
+	PtRegistered bool `json:"ptRegistered"`
 }
 
 // BusinessLimit A business limit: at most perUnit a km, night or day (Z-26a; D-18 (1)). A claim above the rate times its quantity is flagged, not refused; approving the excess needs a reason. Null without one; on an update, leaving it out removes it.
@@ -18817,6 +18844,12 @@ type UpdateBranchParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// SetBranchHeadParams defines parameters for SetBranchHead.
+type SetBranchHeadParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // ListChangeRequestsParams defines parameters for ListChangeRequests.
 type ListChangeRequestsParams struct {
 	Status *ChangeStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -20414,6 +20447,9 @@ type UpdateBranchJSONRequestBody = BranchPatch
 // SetBranchDefaultShiftJSONRequestBody defines body for SetBranchDefaultShift for application/json ContentType.
 type SetBranchDefaultShiftJSONRequestBody = BranchShift
 
+// SetBranchHeadJSONRequestBody defines body for SetBranchHead for application/json ContentType.
+type SetBranchHeadJSONRequestBody = BranchHead
+
 // RevealChangeRequestJSONRequestBody defines body for RevealChangeRequest for application/json ContentType.
 type RevealChangeRequestJSONRequestBody = ChangeRevealRequest
 
@@ -21718,6 +21754,9 @@ type ServerInterface interface {
 	// SetBranchDefaultShift Set a branch's shift
 	// (PUT /branches/{branchId}/default-shift)
 	SetBranchDefaultShift(w http.ResponseWriter, r *http.Request, branchId openapi_types.UUID)
+	// SetBranchHead Set a branch's head
+	// (PUT /branches/{branchId}/head)
+	SetBranchHead(w http.ResponseWriter, r *http.Request, branchId openapi_types.UUID, params SetBranchHeadParams)
 	// ListChangeRequests Change requests
 	// (GET /change-requests)
 	ListChangeRequests(w http.ResponseWriter, r *http.Request, params ListChangeRequestsParams)
@@ -23796,6 +23835,12 @@ func (_ Unimplemented) UpdateBranch(w http.ResponseWriter, r *http.Request, bran
 // SetBranchDefaultShift Set a branch's shift
 // (PUT /branches/{branchId}/default-shift)
 func (_ Unimplemented) SetBranchDefaultShift(w http.ResponseWriter, r *http.Request, branchId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetBranchHead Set a branch's head
+// (PUT /branches/{branchId}/head)
+func (_ Unimplemented) SetBranchHead(w http.ResponseWriter, r *http.Request, branchId openapi_types.UUID, params SetBranchHeadParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29631,6 +29676,60 @@ func (siw *ServerInterfaceWrapper) SetBranchDefaultShift(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetBranchDefaultShift(w, r, branchId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetBranchHead operation middleware
+func (siw *ServerInterfaceWrapper) SetBranchHead(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "branchId" -------------
+	var branchId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "branchId", chi.URLParam(r, "branchId"), &branchId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "branchId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetBranchHeadParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetBranchHead(w, r, branchId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -47648,6 +47747,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Patch(options.BaseURL+"/branches/{branchId}", wrapper.UpdateBranch)
 	})
 	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/branches/{branchId}/head", wrapper.SetBranchHead)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/departments", wrapper.ListDepartments)
 	})
 	r.Group(func(r chi.Router) {
@@ -64883,6 +64985,310 @@ type SetBranchDefaultShiftdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SetBranchDefaultShiftdefaultApplicationProblemPlusJSONResponse) VisitSetBranchDefaultShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBranchHeadRequestObject struct {
+	BranchId openapi_types.UUID `json:"branchId"`
+	Params   SetBranchHeadParams
+	Body     *SetBranchHeadJSONRequestBody
+}
+
+type SetBranchHeadResponseObject interface {
+	VisitSetBranchHeadResponse(w http.ResponseWriter) error
+}
+
+type SetBranchHead200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type SetBranchHead200JSONResponse struct {
+	Body    Branch
+	Headers SetBranchHead200ResponseHeaders
+}
+
+func (response SetBranchHead200JSONResponse) VisitSetBranchHeadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBranchHead401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetBranchHead401ApplicationProblemPlusJSONResponse) VisitSetBranchHeadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBranchHead403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetBranchHead403ApplicationProblemPlusJSONResponse) VisitSetBranchHeadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBranchHead404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetBranchHead404ApplicationProblemPlusJSONResponse) VisitSetBranchHeadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBranchHead409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SetBranchHead409ApplicationProblemPlusJSONResponse) VisitSetBranchHeadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBranchHead412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response SetBranchHead412ApplicationProblemPlusJSONResponse) VisitSetBranchHeadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBranchHead422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response SetBranchHead422ApplicationProblemPlusJSONResponse) VisitSetBranchHeadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBranchHead428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response SetBranchHead428ApplicationProblemPlusJSONResponse) VisitSetBranchHeadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBranchHead429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetBranchHead429ApplicationProblemPlusJSONResponse) VisitSetBranchHeadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBranchHeaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SetBranchHeaddefaultApplicationProblemPlusJSONResponse) VisitSetBranchHeadResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -178906,6 +179312,9 @@ type StrictServerInterface interface {
 	// SetBranchDefaultShift Set a branch's shift
 	// (PUT /branches/{branchId}/default-shift)
 	SetBranchDefaultShift(ctx context.Context, request SetBranchDefaultShiftRequestObject) (SetBranchDefaultShiftResponseObject, error)
+	// SetBranchHead Set a branch's head
+	// (PUT /branches/{branchId}/head)
+	SetBranchHead(ctx context.Context, request SetBranchHeadRequestObject) (SetBranchHeadResponseObject, error)
 	// ListChangeRequests Change requests
 	// (GET /change-requests)
 	ListChangeRequests(ctx context.Context, request ListChangeRequestsRequestObject) (ListChangeRequestsResponseObject, error)
@@ -182768,6 +183177,40 @@ func (sh *strictHandler) SetBranchDefaultShift(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetBranchDefaultShiftResponseObject); ok {
 		if err := validResponse.VisitSetBranchDefaultShiftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetBranchHead operation middleware
+func (sh *strictHandler) SetBranchHead(w http.ResponseWriter, r *http.Request, branchId openapi_types.UUID, params SetBranchHeadParams) {
+	var request SetBranchHeadRequestObject
+
+	request.BranchId = branchId
+	request.Params = params
+
+	var body SetBranchHeadJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetBranchHead(ctx, request.(SetBranchHeadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetBranchHead")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetBranchHeadResponseObject); ok {
+		if err := validResponse.VisitSetBranchHeadResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -4568,6 +4568,81 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /branches/{branchId}/head:
+    parameters:
+      - name: branchId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: setBranchHead
+      tags:
+        - Organization
+      summary: Set a branch's head
+      description: "The branch head of the design's branch card (Z-51b, IMP-347): an active employee of the company (422 `/employeeId` invalid otherwise), or null to clear it. At the branch's version."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: organization.structure.manage
+        scopes:
+          - all
+        resourceCheck: Records of the caller's organization only; others return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: branch.updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BranchHead"
+            example:
+              employeeId: 00000000-0000-7000-8000-0000000000a5
+      responses:
+        "200":
+          description: The branch.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branch"
+              example:
+                id: 00000000-0000-7000-8000-0000000000a2
+                code: HQ
+                name: Head office A
+                city: null
+                state: null
+                stateCode: null
+                defaultShiftId: null
+                status: active
+                version: '"1796962900529416"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /departments:
     get:
       operationId: listDepartments
@@ -48238,6 +48313,33 @@ components:
     OrgCode:
       type: string
       pattern: ^[A-Z0-9][A-Z0-9_-]{0,19}$
+    BranchSummary:
+      type: object
+      description: The branch card's figures (Z-51b; Organisation.dc.html), read from the data that holds them; on the branch list and a branch's read only.
+      required:
+        - activePeople
+        - holidaysThisYear
+        - geofenceRadiusM
+        - ptRegistered
+      properties:
+        activePeople:
+          type: integer
+          minimum: 0
+          description: People whose current position is at the branch and who have not left.
+        holidaysThisYear:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          description: Holidays this year in the branch's published calendar, else the company-wide one; null when neither is published.
+        geofenceRadiusM:
+          type:
+            - integer
+            - "null"
+          description: The check-in geofence's radius in metres; null when the branch has none.
+        ptRegistered:
+          type: boolean
+          description: Whether the branch's Professional Tax registration is recorded in the company's legal details.
     Branch:
       type: object
       required:
@@ -48281,6 +48383,13 @@ components:
           $ref: "#/components/schemas/ActiveStatus"
         version:
           $ref: "#/components/schemas/Version"
+        head:
+          description: The branch head (Z-51b, IMP-347), set with PUT /branches/{branchId}/head; null when none.
+          oneOf:
+            - $ref: "#/components/schemas/PersonRef"
+            - type: "null"
+        summary:
+          $ref: "#/components/schemas/BranchSummary"
     BranchList:
       type: object
       required:
@@ -48330,6 +48439,18 @@ components:
           maxLength: 100
         status:
           $ref: "#/components/schemas/ActiveStatus"
+    BranchHead:
+      type: object
+      additionalProperties: false
+      required:
+        - employeeId
+      properties:
+        employeeId:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: An active employee of the company; null clears it.
     Department:
       type: object
       required:

@@ -181,6 +181,8 @@ paths:
     $ref: paths/organization.yaml#/branches
   /branches/{branchId}:
     $ref: paths/organization.yaml#/branch
+  /branches/{branchId}/head:
+    $ref: paths/organization.yaml#/branch-head
   /departments:
     $ref: paths/organization.yaml#/departments
   /departments/{departmentId}:

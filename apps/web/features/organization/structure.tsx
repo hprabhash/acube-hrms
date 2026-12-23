@@ -19,6 +19,7 @@ import {
   listDepartments,
   listDesignations,
   listGrades,
+  setBranchHead,
   updateBranch,
   updateDepartment,
   updateDesignation,
@@ -30,6 +31,9 @@ import {
 } from "./org-client";
 import { listShifts, setBranchShift } from "@/features/attendance/attendance-client";
 import { RecordEditor, optional, type FieldSpec, type Values } from "./record-editor";
+import { FormDialog } from "@/components/app/kit";
+import { goToSignIn } from "@/components/app/use-load";
+import { PersonPicker } from "@/features/employees/person-picker";
 
 export type StructureTab = "branches" | "departments" | "designations" | "lists";
 
@@ -97,6 +101,8 @@ export function BranchesPanel({ api, canManage, canSetShift = false }: { api: Ap
     return s ? `${s.name} · ${s.startTime}–${s.endTime}` : "No shift";
   };
   const ed = useEditor<Branch>();
+  const [fresh, setFresh] = useState<Record<string, Branch>>({});
+  const [headOf, setHeadOf] = useState<Branch | null>(null);
   const fields: FieldSpec[] = [
     { name: "code", label: "Code", required: true, maxLength: 20, upper: true, createOnly: true, hint: "Up to 20 capital letters, digits, - or _. Cannot change later." },
     { name: "name", label: "Name", required: true, maxLength: 200 },
@@ -118,6 +124,7 @@ export function BranchesPanel({ api, canManage, canSetShift = false }: { api: Ap
   ];
   if (state.kind === "loading") return <LoadingRows label="Loading branches" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const shown = (b: Branch) => fresh[b.id] ?? b;
   const editing = ed.edit?.mode === "edit";
   const row = ed.edit?.mode === "edit" ? ed.edit.row : undefined;
   return (
@@ -127,7 +134,7 @@ export function BranchesPanel({ api, canManage, canSetShift = false }: { api: Ap
         <EmptyState title="No branches yet">Add the offices and sites where people work.</EmptyState>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4" aria-label="Branches">
-          {state.data.map((b) => (
+          {state.data.map(shown).map((b) => (
             <li key={b.id} className={cn(cardClass, "grid content-start")}>
               <div className="flex items-start gap-3 p-4">
                 <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg bg-ac-primary-soft text-[13px] font-bold text-ac-primary-soft-fg">
@@ -139,6 +146,19 @@ export function BranchesPanel({ api, canManage, canSetShift = false }: { api: Ap
                 </div>
                 <StatusPill status={b.status} />
               </div>
+              {b.summary && (
+                // Z-51b (IMP-347; Organisation.dc.html): the card's figures.
+                <dl className="grid grid-cols-2 border-t border-ac-border text-center">
+                  <div className="flex flex-col-reverse gap-0.5 px-4 py-3">
+                    <dt className="text-[12px] text-ac-muted">Active</dt>
+                    <dd className="text-[18px] font-semibold text-ac-fg tabular-nums">{b.summary.activePeople}</dd>
+                  </div>
+                  <div className="flex flex-col-reverse gap-0.5 border-l border-ac-border px-4 py-3">
+                    <dt className="text-[12px] text-ac-muted">Holidays</dt>
+                    <dd className="text-[18px] font-semibold text-ac-fg tabular-nums">{b.summary.holidaysThisYear ?? "—"}</dd>
+                  </div>
+                </dl>
+              )}
               <dl className="grid gap-2 border-t border-ac-border px-4 py-3 text-[13px]">
                 <div className="flex justify-between gap-3">
                   <dt className="text-ac-muted">Code</dt>
@@ -152,6 +172,22 @@ export function BranchesPanel({ api, canManage, canSetShift = false }: { api: Ap
                   <dt className="text-ac-muted">State limits</dt>
                   <dd className="text-right font-medium text-ac-fg">{stateRulesWords(b)}</dd>
                 </div>
+                {b.summary && (
+                  <>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-ac-muted">Branch head</dt>
+                      <dd className="min-w-0 text-right font-medium break-words text-ac-fg">{b.head?.displayName ?? "Not set"}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-ac-muted">Geofence radius</dt>
+                      <dd className="text-right font-medium text-ac-fg">{b.summary.geofenceRadiusM != null ? `${b.summary.geofenceRadiusM} m` : "No geofence"}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-ac-muted">Professional Tax</dt>
+                      <dd className="text-right font-medium text-ac-fg">{b.summary.ptRegistered ? "Registered" : "Not recorded"}</dd>
+                    </div>
+                  </>
+                )}
                 {shifts && (
                   <div className="flex justify-between gap-3">
                     <dt className="text-ac-muted">Shift</dt>
@@ -160,7 +196,10 @@ export function BranchesPanel({ api, canManage, canSetShift = false }: { api: Ap
                 )}
               </dl>
               {canManage && (
-                <div className="flex justify-end border-t border-ac-border px-4 py-3">
+                <div className="flex flex-wrap justify-end gap-2 border-t border-ac-border px-4 py-3">
+                  <button type="button" className={buttonClass} aria-label={`Change head of ${b.name}`} onClick={() => setHeadOf(b)}>
+                    Change head
+                  </button>
                   <button type="button" className={buttonClass} onClick={() => ed.change(b)}>
                     <Pencil aria-hidden="true" className="size-4" />
                     Edit branch <span className="sr-only">{b.name}</span>
@@ -170,6 +209,17 @@ export function BranchesPanel({ api, canManage, canSetShift = false }: { api: Ap
             </li>
           ))}
         </ul>
+      )}
+      {headOf && (
+        <BranchHeadDialog
+          api={api}
+          branch={headOf}
+          onClose={() => setHeadOf(null)}
+          onSaved={(next) => {
+            setFresh((f) => ({ ...f, [next.id]: next }));
+            setHeadOf(null);
+          }}
+        />
       )}
       <RecordEditor<Branch>
         open={ed.edit !== null}
@@ -527,5 +577,48 @@ export function DesignationsAndGrades({ api, canManage }: { api: ApiClient; canM
       <DesignationsPanel api={api} canManage={canManage} refresh={gradeSaved} onChanged={() => setDesigSaved((n) => n + 1)} />
       <GradesPanel api={api} canManage={canManage} refresh={desigSaved} onChanged={() => setGradeSaved((n) => n + 1)} />
     </div>
+  );
+}
+
+/** Sets or clears a branch's head (Z-51b, IMP-347): an active employee, at the branch's version. */
+function BranchHeadDialog({ api, branch, onClose, onSaved }: { api: ApiClient; branch: Branch; onClose: () => void; onSaved: (b: Branch) => void }) {
+  const [person, setPerson] = useState(branch.head?.id ?? "");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [error, setError] = useState<string | undefined>();
+  async function submit() {
+    setBusy(true);
+    setProblem(null);
+    const r = await setBranchHead(api, branch.id, branch.version, person || null);
+    setBusy(false);
+    if (r.kind === "ok") return onSaved(r.data);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "invalid") return setError("Choose someone who works here now.");
+    if (r.kind === "stale") return setProblem("This branch changed meanwhile. Close and open it again.");
+    setProblem(failMessage(r));
+  }
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Branch head of ${branch.name}`}
+      description="Shown on the branch card. Choose no one to clear it."
+      submitLabel="Save head"
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      <PersonPicker
+        api={api}
+        label="Branch head"
+        findLabel="Find a person"
+        value={person}
+        error={error}
+        emptyLabel="No branch head"
+        status="active"
+        keep={branch.head ? [{ value: branch.head.id, label: `${branch.head.displayName} · ${branch.head.employeeCode}` }] : []}
+        onChange={(id) => setPerson(id)}
+      />
+    </FormDialog>
   );
 }

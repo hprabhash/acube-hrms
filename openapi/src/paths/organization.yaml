@@ -280,6 +280,47 @@ branch:
               $ref: "../components/organization.yaml#/Branch"
             example: *branchA
 
+branch-head:
+  parameters:
+    - name: branchId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  put:
+    operationId: setBranchHead
+    tags: [Organization]
+    summary: Set a branch's head
+    description: >-
+      The branch head of the design's branch card (Z-51b, IMP-347): an active employee of the
+      company (422 `/employeeId` invalid otherwise), or null to clear it. At the branch's version.
+    security: *unsafe
+    x-acube-authorization: *structureManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: branch.updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/organization.yaml#/BranchHead"
+          example:
+            employeeId: 00000000-0000-7000-8000-0000000000a5
+    responses:
+      <<: [*guarded, *patchResponses]
+      "200":
+        description: The branch.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/organization.yaml#/Branch"
+            example: *branchA
+
 departments:
   get:
     operationId: listDepartments

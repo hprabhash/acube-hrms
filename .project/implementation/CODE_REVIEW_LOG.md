@@ -1945,3 +1945,20 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Codex** is unavailable until 11 Jan 2027; this is a self-review.
 - **Red first.** The app-header test failed first, because the menu item was missing.
 - **Accessibility.** It is a menu link, keyboard-reachable like its neighbours, and its icon is decorative.
+
+## Z-51b: branch card figures and head (IMP-347), self-review 2026-12-23
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review.
+
+- **Tenancy.** `app.branch_card_summary` filters on the bound company at every join (branches, employees, positions, calendars, geofences, legal details), and it returns no rows without organization.structure.view or .manage. `app_set_branch_head` locks the branch in the bound company and refuses another company's employee (23503 → 422). db test 233 covers both, including another company's employee and a user without the permission.
+- **Exposure.** The definer function gives a structure viewer counts and the head's code and name only, never other employee data. The head's name is organisation information on the design's card.
+- **Writes.** The column has no INSERT or UPDATE grant (test 233). The head is set at the branch's version (412 when stale), and only an actual change is audited, with the field name only.
+- **Mutation.** Two mutations were caught: dropping the summary's permission gate (db test 233) and dropping the card figures in withSummary (the Go z51b test).
+- **Checks run.** All pass:
+  - db tests 233, 15 and 10 (catalogue 729);
+  - static and contract checks, and sqlc;
+  - Go org, contract, archtest and attendance;
+  - vitest organisation and dashboard (167);
+  - tsc and lint;
+  - organisation and dashboard specs on desktop-light and mobile-light (36).
+- **cp19.** The full Go suite passed before this unit: 71 packages, exit 0.

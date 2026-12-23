@@ -166,6 +166,43 @@ Branch:
       $ref: "./common.yaml#/schemas/ActiveStatus"
     version:
       $ref: "./common.yaml#/schemas/Version"
+    head:
+      description: The branch head (Z-51b, IMP-347), set with PUT /branches/{branchId}/head; null when none.
+      oneOf:
+        - $ref: "./common.yaml#/schemas/PersonRef"
+        - type: "null"
+    summary:
+      $ref: "#/BranchSummary"
+BranchSummary:
+  type: object
+  description: >-
+    The branch card's figures (Z-51b; Organisation.dc.html), read from the data that holds them;
+    on the branch list and a branch's read only.
+  required: [activePeople, holidaysThisYear, geofenceRadiusM, ptRegistered]
+  properties:
+    activePeople:
+      type: integer
+      minimum: 0
+      description: People whose current position is at the branch and who have not left.
+    holidaysThisYear:
+      type: [integer, "null"]
+      minimum: 0
+      description: Holidays this year in the branch's published calendar, else the company-wide one; null when neither is published.
+    geofenceRadiusM:
+      type: [integer, "null"]
+      description: The check-in geofence's radius in metres; null when the branch has none.
+    ptRegistered:
+      type: boolean
+      description: Whether the branch's Professional Tax registration is recorded in the company's legal details.
+BranchHead:
+  type: object
+  additionalProperties: false
+  required: [employeeId]
+  properties:
+    employeeId:
+      type: [string, "null"]
+      format: uuid
+      description: An active employee of the company; null clears it.
 BranchCreate:
   type: object
   additionalProperties: false

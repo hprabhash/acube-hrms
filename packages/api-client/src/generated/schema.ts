@@ -1381,6 +1381,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/branches/{branchId}/head": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly branchId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Set a branch's head
+         * @description The branch head of the design's branch card (Z-51b, IMP-347): an active employee of the company (422 `/employeeId` invalid otherwise), or null to clear it. At the branch's version.
+         */
+        readonly put: operations["setBranchHead"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/change-requests": {
         readonly parameters: {
             readonly query?: never;
@@ -12398,6 +12420,8 @@ export type components = {
              * @description The shift of the branch's people without one of their own (IMP-146); set with PUT /branches/{branchId}/default-shift.
              */
             readonly defaultShiftId: string | null;
+            /** @description The branch head (Z-51b, IMP-347), set with PUT /branches/{branchId}/head; null when none. */
+            readonly head?: components["schemas"]["PersonRef"] | null;
             /** Format: uuid */
             readonly id: string;
             readonly name: string;
@@ -12405,6 +12429,7 @@ export type components = {
             /** @description The state's ISO code (IN-TN, IN-KA, IN-MH, IN-TG), derived from state for the four with shift settings (IMP-146); null uses the company values. */
             readonly stateCode: string | null;
             readonly status: components["schemas"]["ActiveStatus"];
+            readonly summary?: components["schemas"]["BranchSummary"];
             readonly version: components["schemas"]["Version"];
         };
         readonly BranchCreate: {
@@ -12443,6 +12468,13 @@ export type components = {
             readonly longitude?: number;
             readonly radiusMetres: number;
         };
+        readonly BranchHead: {
+            /**
+             * Format: uuid
+             * @description An active employee of the company; null clears it.
+             */
+            readonly employeeId: string | null;
+        };
         readonly BranchList: {
             readonly data: readonly components["schemas"]["Branch"][];
         };
@@ -12466,6 +12498,17 @@ export type components = {
         readonly BranchShift: {
             /** Format: uuid */
             readonly shiftId: string | null;
+        };
+        /** @description The branch card's figures (Z-51b; Organisation.dc.html), read from the data that holds them; on the branch list and a branch's read only. */
+        readonly BranchSummary: {
+            /** @description People whose current position is at the branch and who have not left. */
+            readonly activePeople: number;
+            /** @description The check-in geofence's radius in metres; null when the branch has none. */
+            readonly geofenceRadiusM: number | null;
+            /** @description Holidays this year in the branch's published calendar, else the company-wide one; null when neither is published. */
+            readonly holidaysThisYear: number | null;
+            /** @description Whether the branch's Professional Tax registration is recorded in the company's legal details. */
+            readonly ptRegistered: boolean;
         };
         /** @description A business limit: at most perUnit a km, night or day (Z-26a; D-18 (1)). A claim above the rate times its quantity is flagged, not refused; approving the excess needs a reason. Null without one; on an update, leaving it out removes it. */
         readonly BusinessLimit: {
@@ -25021,6 +25064,64 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setBranchHead: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly branchId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeId": "00000000-0000-7000-8000-0000000000a5"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["BranchHead"];
+            };
+        };
+        readonly responses: {
+            /** @description The branch. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000a2",
+                     *       "code": "HQ",
+                     *       "name": "Head office A",
+                     *       "city": null,
+                     *       "state": null,
+                     *       "stateCode": null,
+                     *       "defaultShiftId": null,
+                     *       "status": "active",
+                     *       "version": "\"1796962900529416\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Branch"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

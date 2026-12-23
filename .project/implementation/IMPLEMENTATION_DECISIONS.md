@@ -8379,3 +8379,19 @@ db/tests/231, TestPassportAndVisas, z41d-travel.test, e2e/travel.spec.ts.
 app-header.test.
 
 The design (Main.dc.html) puts "Help & support" in the avatar's account menu, above Sign out, rather than a separate header button. It opens the help desk (/helpdesk), where every signed-in person raises tickets and follows them. The design's link target is "#", so the help desk is the destination chosen here. With it, the header gaps of KL-36 are closed.
+
+## IMP-347: Z-51b, the branch card's figures and branch head (KL-72)
+
+Migration 00216, db test 233, org z51b integration test, z51b-branch-card.test, organisation-pages spec.
+
+The design's branch card (Organisation.dc.html) shows Active, Open roles and Holidays as figures, and State, Branch head, Shift, Geofence radius and Professional Tax as rows. Built:
+
+- **Active** uses the reports' headcount rule (joined by today, not left before today, a confirmed joiner), placed by each person's position on the company's today.
+- **Holidays** counts this year's published calendar of the branch, else the company-wide one. It shows "—" when neither is published.
+- **Geofence radius** is the branch geofence's radius while it is on, else "No geofence".
+- **Professional Tax** reads "Registered" when the branch's PT number is recorded in the legal details (branch registrations), else "Not recorded". A company-level PT number alone does not count, since PT is registered per state.
+- **Branch head** is a new optional field, `branches.head_employee_id`. Only an employee of the company who has not left can hold it. An organization administrator (structure manage, all branches) sets it at the branch's version through `PUT /branches/{branchId}/head`, and it is audited as branch.updated with the field name only.
+
+The figures and the head's name come from `app.branch_card_summary()`, a definer function that returns counts and the head's code and name only. A structure viewer who cannot read the directory therefore still sees the card.
+
+**Open roles is not shown.** The SRS has no recruitment or requisition model: HR-014's "open positions" is the HR dashboard's KPI, and it stays on KL-98. It is listed in the handover as a gap that needs an owner scope decision. Provisional default, until the owner reviews it.

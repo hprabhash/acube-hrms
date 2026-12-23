@@ -22,6 +22,10 @@ export const createBranch = (api: ApiClient, body: Schemas["BranchCreate"]) =>
 export const updateBranch = (api: ApiClient, id: string, version: string, body: Schemas["BranchPatch"]) =>
   call<Branch>(() => api.PATCH("/branches/{branchId}", { params: { path: { branchId: id }, header: { "If-Match": version } }, body }));
 
+/** Sets or clears a branch's head at its version (Z-51b, IMP-347). */
+export const setBranchHead = (api: ApiClient, id: string, version: string, employeeId: string | null) =>
+  call<Branch>(() => api.PUT("/branches/{branchId}/head", { params: { path: { branchId: id }, header: { "If-Match": version } }, body: { employeeId } }));
+
 export const listDepartments = async (api: ApiClient) => rows<Department>(await call(() => api.GET("/departments")));
 export const createDepartment = (api: ApiClient, body: Schemas["DepartmentCreate"]) =>
   call<Department>(() => api.POST("/departments", { body }));

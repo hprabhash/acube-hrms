@@ -67,6 +67,22 @@ test("the add-grade dialog fits", async ({ page }, info) => {
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-add-grade.png` });
 });
 
+// Z-51b (IMP-347; KL-72): the branch card's figures and head, and the head dialog fits.
+test("a branch card shows its figures and head, and its head dialog fits", async ({ page }, info) => {
+  await signInAs(page, "e2e-admin");
+  await page.goto("/organisation/structure?tab=branches");
+  const card = page.getByRole("list", { name: "Branches" }).getByRole("listitem").filter({ hasText: "Chennai head office" });
+  await expect(card.getByText("128")).toBeVisible({ timeout: 15_000 });
+  await expect(card.getByText("Divya Natarajan")).toBeVisible();
+  await expect(card.getByText("150 m")).toBeVisible();
+  await expect(card.getByText("Registered")).toBeVisible();
+  await card.getByRole("button", { name: "Change head of Chennai head office" }).click();
+  const dialog = page.getByRole("dialog", { name: "Branch head of Chennai head office" });
+  await expect(dialog.getByLabel("Branch head")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-branch-head.png` });
+});
+
 test("without the permission, the page says so", async ({ page }) => {
   await signInAs(page, "e2e-employee");
   await page.goto("/organisation/structure?tab=branches");

@@ -11,6 +11,7 @@ func (x problem) VisitUpdateOrganizationSettingsResponse(w http.ResponseWriter) 
 func (x problem) VisitListBranchesResponse(w http.ResponseWriter) error           { return x.Write(w) }
 func (x problem) VisitCreateBranchResponse(w http.ResponseWriter) error           { return x.Write(w) }
 func (x problem) VisitUpdateBranchResponse(w http.ResponseWriter) error           { return x.Write(w) }
+func (x problem) VisitSetBranchHeadResponse(w http.ResponseWriter) error          { return x.Write(w) }
 func (x problem) VisitListDepartmentsResponse(w http.ResponseWriter) error        { return x.Write(w) }
 func (x problem) VisitCreateDepartmentResponse(w http.ResponseWriter) error       { return x.Write(w) }
 func (x problem) VisitUpdateDepartmentResponse(w http.ResponseWriter) error       { return x.Write(w) }

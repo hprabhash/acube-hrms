@@ -198,6 +198,51 @@ func scanBranch(row pgx.Row) (api.Branch, time.Time, error) {
 	return br, v, err
 }
 
+// withSummary fills the branch cards' figures and head (Z-51b, IMP-347) from
+// app.branch_card_summary, which counts without reading the employees themselves.
+func withSummary(ctx context.Context, tx db.Tx, brs []api.Branch) error {
+	if len(brs) == 0 {
+		return nil
+	}
+	at := map[openapi_types.UUID]int{}
+	for i := range brs {
+		at[brs[i].Id] = i
+	}
+	rows, err := tx.Query(ctx, `SELECT branch_id, active_people, holidays_this_year, geofence_radius_m, pt_registered, head_id, head_code, head_name
+	  FROM app.branch_card_summary()`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id openapi_types.UUID
+		var s api.BranchSummary
+		var headID *openapi_types.UUID
+		var code, name *string
+		if err := rows.Scan(&id, &s.ActivePeople, &s.HolidaysThisYear, &s.GeofenceRadiusM, &s.PtRegistered, &headID, &code, &name); err != nil {
+			return err
+		}
+		i, ok := at[id]
+		if !ok {
+			continue
+		}
+		brs[i].Summary = &s
+		if headID != nil {
+			brs[i].Head = &api.PersonRef{Id: *headID, EmployeeCode: *code, DisplayName: *name}
+		}
+	}
+	return rows.Err()
+}
+
+func oneWithSummary(ctx context.Context, tx db.Tx, br *api.Branch) error {
+	one := []api.Branch{*br}
+	if err := withSummary(ctx, tx, one); err != nil {
+		return err
+	}
+	*br = one[0]
+	return nil
+}
+
 func (h *Handlers) ListBranches(ctx context.Context, req api.ListBranchesRequestObject) (api.ListBranchesResponseObject, error) {
 	out := []api.Branch{}
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
@@ -216,7 +261,11 @@ func (h *Handlers) ListBranches(ctx context.Context, req api.ListBranchesRequest
 			}
 			out = append(out, br)
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		rows.Close()
+		return withSummary(ctx, tx, out)
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err
@@ -294,12 +343,53 @@ func (h *Handlers) UpdateBranch(ctx context.Context, req api.UpdateBranchRequest
 		}
 		br, v, err = scanBranch(tx.QueryRow(ctx, `SELECT `+branchCols+` FROM app.app_update_branch($1, $2, $3, $4, $5, $6)`,
 			req.BranchId, version, name, city, state, status))
-		return err
+		if err != nil {
+			return err
+		}
+		return oneWithSummary(ctx, tx, &br)
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err
 	}
 	return api.UpdateBranch200JSONResponse{Body: br, Headers: api.UpdateBranch200ResponseHeaders{ETag: module.Ptr(module.ETag(v))}}, nil
+}
+
+// SetBranchHead sets or clears a branch's head (Z-51b, IMP-347) through app.app_set_branch_head:
+// an active employee of the company, at the branch's version.
+func (h *Handlers) SetBranchHead(ctx context.Context, req api.SetBranchHeadRequestObject) (api.SetBranchHeadResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("org: no body")
+	}
+	var br api.Branch
+	var v time.Time
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := module.Need(ctx, tx, structureManage); err != nil {
+			return err
+		}
+		version, err := module.Version(req.Params.IfMatch)
+		if err != nil {
+			return err
+		}
+		var found bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM branches WHERE id = $1)`, req.BranchId).Scan(&found); err != nil {
+			return err
+		}
+		if !found {
+			return module.NotFound()
+		}
+		br, v, err = scanBranch(tx.QueryRow(ctx, `SELECT `+branchCols+` FROM app.app_set_branch_head($1, $2, $3)`, req.BranchId, version, req.Body.EmployeeId))
+		if db.SQLState(err) == db.StateForeignKey {
+			return module.Invalid("/employeeId", "invalid", "Choose an active employee of the company")
+		}
+		if err != nil {
+			return err
+		}
+		return oneWithSummary(ctx, tx, &br)
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.SetBranchHead200JSONResponse{Body: br, Headers: api.SetBranchHead200ResponseHeaders{ETag: module.Ptr(module.ETag(v))}}, nil
 }
 
 // ---- Departments ----

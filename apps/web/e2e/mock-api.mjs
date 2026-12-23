@@ -593,6 +593,14 @@ const branch = (n, code, name, city, state, status = "active") => ({
   defaultShiftId: n <= 2 ? id(1501) : null,
   status,
   version: `"${n}"`,
+  // Z-51b (IMP-347): the card's head and figures.
+  head: n === 1 ? { id: id(1), employeeCode: "ATS-000001", displayName: "Divya Natarajan" } : null,
+  summary: {
+    activePeople: [0, 128, 42, 64, 0][n] ?? 0,
+    holidaysThisYear: status === "active" ? 14 : null,
+    geofenceRadiusM: n === 1 ? 150 : null,
+    ptRegistered: n <= 2,
+  },
 });
 // Z-35a (D-25): each holiday has a type; festival dates may be tentative.
 const holidays = [
