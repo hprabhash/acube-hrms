@@ -8419,3 +8419,15 @@ Records only.
 KL-99 listed indirect reports, a whole department and an HR view of every team as gaps. The 2026-12-12 export, the visual source of truth, scopes a manager to their direct reports: its role note in Leave.dc.html reads "You approve timesheets, leave and WFH for your direct reports only". So team leave, like row security (app.bound_user_reports), stays with direct reports. Showing a skip-level manager their indirect reports' leave would widen who sees personal data, and that would need an owner decision. It is listed in the handover as an option, not a gap.
 
 HR already sees every team: with leave.view or leave.manage, the HR leave pages (/hr/leave) list the requests of everyone in their grant. The team list (team=true) is covered by the leave Go integration tests. A permanent real-API browser journey for team leave needs a reporting manager in apitest.SeedBrowser, and goes on the handover's test list.
+
+## IMP-350: Z-51e, working from home today on the people overview (KL-98)
+
+z51e-overview-wfh.test.
+
+The design's attendance-today breakdown (HRDashboard.dc.html) has a "Working from home" segment. The overview's Attendance today card now shows it as a count: people with an approved work-from-home request covering today, one per person. It is read from /leave/work-from-home with the viewer's leave access, and it is not narrowed by the branch filter, because the list has no branch filter, like "On leave today". The card's stale words "there are no shifts yet" are gone.
+
+**Still open on KL-98, and why:**
+- **Late arrivals and outside-office marks.** These are computed per person and month from shifts and punches (the attendance day view), so a company-wide figure for today needs a report that computes them in bulk.
+- **On duty / travel.** There is no such request type.
+- **Open positions.** There is no recruitment model.
+- **Activity, comparisons and attrition by branch.** No endpoint serves them yet.

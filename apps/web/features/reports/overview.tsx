@@ -3,8 +3,10 @@
 // (IMP-070), the branch list, the viewer's own approvals inbox and today's approved leave
 // from the leave list. The report figures follow the reports' provisional counting rules and
 // the viewer's report scope; "On leave today" follows the viewer's leave access and is not
-// narrowed by the branch filter. Cards the viewer may not read are left out and not requested. Not shown (KL-98): open positions, work from home,
-// on duty, late arrivals, geofence flags, leave escalations and recent employee activity.
+// narrowed by the branch filter. Cards the viewer may not read are left out and not requested. Working from home
+// today (Z-51e, IMP-350) counts approved work-from-home requests covering today, one per person, with leave
+// access. Not shown (KL-98): open positions, on duty, late arrivals, geofence flags, leave escalations and
+// recent employee activity.
 import Link from "next/link";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
@@ -19,6 +21,7 @@ import {
   dateRange,
   inbox,
   listRequests,
+  listWorkFromHome,
   type ApprovalRequest,
   type LeaveRequest,
   type Page,
@@ -297,6 +300,14 @@ function OverviewCards({
         : { kind: "ok" as const, data: null },
     deps,
   );
+  // Z-51e (IMP-350): who works from home today, with leave access; not narrowed by the branch filter.
+  const [home] = useLoad<number | null>(async (): Promise<Result<number | null>> => {
+    if (!can.leave || !can.attendance) return { kind: "ok" as const, data: null };
+    const r = await allPages((cursor) => listWorkFromHome(api, { status: "approved", from: today, to: today, ...(cursor ? { cursor } : {}) }));
+    if (r.kind !== "ok") return r;
+    const people = new Set(r.data.data.filter((x) => x.request.startDate <= today && x.request.endDate >= today).map((x) => x.employee.id));
+    return { kind: "ok" as const, data: people.size };
+  }, deps);
   const kpiHeading = useId();
   const attUnknown = att.kind !== "ok";
   return (
@@ -370,9 +381,17 @@ function OverviewCards({
                       </span>
                     </p>
                     <Bar pct={rate ?? 0} />
+                    {home.kind === "ok" && home.data != null && (
+                      <dl className="flex flex-wrap gap-x-6 gap-y-1 text-[13px]">
+                        <div className="flex gap-2">
+                          <dt className="text-ac-muted">Working from home</dt>
+                          <dd className="font-semibold text-ac-fg tabular-nums">{home.data}</dd>
+                        </div>
+                      </dl>
+                    )}
                     <p className="text-[12px] text-ac-muted">
-                      Leave, weekly offs and holidays are not subtracted; there
-                      are no shifts yet.
+                      Leave, weekly offs and holidays are not subtracted.
+                      {home.kind === "ok" && home.data != null && " Working from home is approved requests for today, across every branch."}
                     </p>
                   </div>
                 );

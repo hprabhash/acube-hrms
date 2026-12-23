@@ -1975,3 +1975,11 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
   - tsc and lint;
   - dashboard spec on desktop-light and mobile-light.
 - **Follow-up from the browser check.** The first screenshot showed no ring, because the mock gave upcoming days no shift and dated its check-in 11 Dec. Upcoming weekdays in the mock now carry the shift, and the check-in is two hours before now. The tick labels were spread evenly rather than placed at their times; each tick is now placed at its own time, with the axis's end included. The dashboard and attendance specs (22) pass.
+
+## Z-51e: working from home today (IMP-350), self-review 2026-12-23
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review.
+
+- **Access.** The figure is read only with leave access (`can.leave`) as well as attendance access. The test checks that nothing is requested without it. The server's requestFilter enforces the same access.
+- **Correctness.** Each person is counted once across their requests, and only requests covering today count, even if the list returns a wider overlap.
+- **Checks run.** vitest reports (67), and tsc.
