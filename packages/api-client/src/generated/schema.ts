@@ -1695,6 +1695,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employee-imports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Import employees from a CSV file
+         * @description Checks every row with the same rules as creating an employee (Z-43a; D-37): names, email, mobile, dates (born before joining), gender, status, employment type and contract end, a branch code within the caller's records grant and active, a department and designation of the company by name, a reporting manager on record or on an earlier row, and the employee code: kept exactly when given (D-32 (2)), not used anywhere nor twice in the file. With save false nothing is written (the dry run). With save true every row is added in one step when no row has a problem, and none otherwise; each employee is audited as created (imported) and the import once as employee.imported with its row count.
+         */
+        readonly post: operations["importEmployees"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employee-record-settings": {
         readonly parameters: {
             readonly query?: never;
@@ -13485,6 +13505,27 @@ export type components = {
             /** @description The code the next new employee gets (PREFIX-000001; seven digits after 999999). */
             readonly nextCode: string;
             readonly prefix: string;
+        };
+        readonly EmployeeImport: {
+            /** @description UTF-8 CSV (Z-43a; D-37) with a header row naming the columns employee_code, first_name, middle_name, last_name, preferred_name, work_email, mobile_phone, birth_date, gender, joining_date, status, employment_type, contract_ends, branch_code, department, designation and reporting_manager_code in any order. first_name, last_name, joining_date, branch_code, department and designation are required. A blank employee_code is issued by the counter; a given one is kept exactly (D-32 (2)). A reporting manager is an employee already on record or one on an earlier row. Up to 1,000 rows. Passwords are never imported. */
+            readonly csv: string;
+            /** @description False checks only (the dry run); true saves every row, but only when no row has a problem. */
+            readonly save: boolean;
+        };
+        readonly EmployeeImportProblem: {
+            /** @description The column at fault; null for a problem with the whole row or file. */
+            readonly column: string | null;
+            /** @description The file's line, the header being line 1. */
+            readonly line: number;
+            readonly message: string;
+        };
+        readonly EmployeeImportResult: {
+            /** @description Employees added; 0 on a dry run or when any row has a problem. */
+            readonly created: number;
+            /** @description Every problem, by line; none means the file can be saved. */
+            readonly problems: readonly components["schemas"]["EmployeeImportProblem"][];
+            /** @description Data rows read. */
+            readonly rows: number;
         };
         readonly EmployeePage: {
             readonly data: readonly components["schemas"]["EmployeeSummary"][];
@@ -26025,6 +26066,55 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly importEmployees: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "csv": "employee_code,first_name,last_name,joining_date,branch_code,department,designation\nEMP/0042,Kavya,Rao,2024-04-01,HQ,Engineering,Engineer\n",
+                 *       "save": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EmployeeImport"];
+            };
+        };
+        readonly responses: {
+            /** @description Checked, and saved when asked and no row has a problem. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "rows": 2,
+                     *       "problems": [
+                     *         {
+                     *           "line": 3,
+                     *           "column": "employee_code",
+                     *           "message": "Another row already has this code."
+                     *         }
+                     *       ],
+                     *       "created": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeImportResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

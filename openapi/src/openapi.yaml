@@ -263,6 +263,8 @@ paths:
     $ref: paths/access.yaml#/role-grant-request-cancel
   /employees:
     $ref: paths/people.yaml#/employees
+  /employee-imports:
+    $ref: paths/people.yaml#/employee-imports
   /employees/{employeeId}:
     $ref: paths/people.yaml#/employee
   /employees/{employeeId}/positions:

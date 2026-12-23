@@ -1022,3 +1022,41 @@ team-member:
               $ref: "../components/people.yaml#/TeamMember"
             example: *teamMemberA
       "404": *r404
+
+employee-imports:
+  post:
+    operationId: importEmployees
+    tags: [People]
+    summary: Import employees from a CSV file
+    description: >-
+      Checks every row with the same rules as creating an employee (Z-43a; D-37): names, email,
+      mobile, dates (born before joining), gender, status, employment type and contract end, a branch
+      code within the caller's records grant and active, a department and designation of the company
+      by name, a reporting manager on record or on an earlier row, and the employee code: kept
+      exactly when given (D-32 (2)), not used anywhere nor twice in the file. With save false nothing
+      is written (the dry run). With save true every row is added in one step when no row has a
+      problem, and none otherwise; each employee is audited as created (imported) and the import
+      once as employee.imported with its row count.
+    security: *unsafe
+    x-acube-authorization: *recordsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: employee.imported
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/people.yaml#/EmployeeImport"
+          example: { csv: "employee_code,first_name,last_name,joining_date,branch_code,department,designation\nEMP/0042,Kavya,Rao,2024-04-01,HQ,Engineering,Engineer\n", save: false }
+    responses:
+      <<: *guarded
+      "200":
+        description: Checked, and saved when asked and no row has a problem.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/people.yaml#/EmployeeImportResult"
+            example: { rows: 2, problems: [{ line: 3, column: employee_code, message: "Another row already has this code." }], created: 0 }
+      "422": *r422

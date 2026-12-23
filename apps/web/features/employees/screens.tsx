@@ -2,6 +2,7 @@
 // Client entry points for the employee pages: each builds the browser API client with the
 // session's CSRF token.
 import { useMemo } from "react";
+import { EmployeeImport } from "./employee-import";
 import { createApiClient } from "@acube/api-client";
 import { EmployeeAttendance } from "@/features/attendance/employee-attendance";
 import { EmployeeLeave } from "@/features/leave/employee-leave";
@@ -110,4 +111,9 @@ export function MyFamilyScreen({ csrfToken, timeZone }: { csrfToken: string; tim
 
 export function MyDocumentsScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {
   return <DocumentsPanel api={useApi(csrfToken)} scope={{ kind: "me" }} canUpload timeZone={timeZone} />;
+}
+
+// The employee import (Z-43a, D-37).
+export function EmployeeImportScreen({ csrfToken }: { csrfToken: string }) {
+  return <EmployeeImport api={useApi(csrfToken)} />;
 }

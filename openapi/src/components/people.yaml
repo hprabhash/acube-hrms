@@ -675,3 +675,50 @@ TeamMemberList:
       type: array
       items:
         $ref: "#/TeamMember"
+EmployeeImport:
+  type: object
+  additionalProperties: false
+  required: [csv, save]
+  properties:
+    csv:
+      type: string
+      minLength: 1
+      maxLength: 900000
+      description: >-
+        UTF-8 CSV (Z-43a; D-37) with a header row naming the columns employee_code, first_name,
+        middle_name, last_name, preferred_name, work_email, mobile_phone, birth_date, gender,
+        joining_date, status, employment_type, contract_ends, branch_code, department, designation
+        and reporting_manager_code in any order. first_name, last_name, joining_date, branch_code,
+        department and designation are required. A blank employee_code is issued by the counter; a
+        given one is kept exactly (D-32 (2)). A reporting manager is an employee already on record
+        or one on an earlier row. Up to 1,000 rows. Passwords are never imported.
+    save:
+      type: boolean
+      description: False checks only (the dry run); true saves every row, but only when no row has a problem.
+EmployeeImportProblem:
+  type: object
+  required: [line, column, message]
+  properties:
+    line:
+      type: integer
+      description: The file's line, the header being line 1.
+    column:
+      type: [string, "null"]
+      description: The column at fault; null for a problem with the whole row or file.
+    message:
+      type: string
+EmployeeImportResult:
+  type: object
+  required: [rows, problems, created]
+  properties:
+    rows:
+      type: integer
+      description: Data rows read.
+    problems:
+      type: array
+      description: Every problem, by line; none means the file can be saved.
+      items:
+        $ref: "#/EmployeeImportProblem"
+    created:
+      type: integer
+      description: Employees added; 0 on a dry run or when any row has a problem.

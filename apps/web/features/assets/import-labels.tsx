@@ -6,159 +6,42 @@
 // name and a QR code that opens the device's page (which still asks the reader to sign in and to
 // hold asset access). The API checks again.
 import { useState } from "react";
+import { CsvImport } from "@/components/app/csv-import";
 import type { ApiClient } from "@acube/api-client";
-import { Download, Printer, Search, Upload } from "lucide-react";
+import { Printer, Search } from "lucide-react";
 import {
   EmptyState,
   ErrorState,
   LoadingRows,
   buttonClass,
-  cardClass,
   primaryClass,
 } from "@/components/app/kit";
 import { QrCode } from "@/components/app/qr-code";
-import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
-import { cn } from "@/lib/utils";
-import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { importAssets, listAssets } from "./assets-client";
 
 export const IMPORT_TEMPLATE =
   "tag,category,name,serial_number,purchase_date,purchase_value,vendor,warranty_end,refresh_on,branch_code,status,notes\n" +
   "LAP-0042,laptop,Lenovo ThinkPad T14 Gen 4,PF3XK2LM,2025-04-01,98000.00,Redington,2028-03-31,2029-04-01,HQ,in_stock,\n";
 
-type Checked = {
-  readonly rows: number;
-  readonly problems: readonly { readonly line: number; readonly column: string | null; readonly message: string }[];
-};
-
 export function AssetImport({ api }: { api: ApiClient }) {
-  const [file, setFile] = useState<File | null>(null);
-  const [checked, setChecked] = useState<Checked | null>(null);
-  const [text, setText] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function check() {
-    setProblem(null);
-    setMessage(null);
-    setChecked(null);
-    if (!file) return setError("Choose a CSV file.");
-    if (file.size > 900_000) return setError("The file is too large: import up to 1,000 rows at a time.");
-    setError(null);
-    const csv = await file.text();
-    setBusy(true);
-    const r = await importAssets(api, csv, false);
-    setBusy(false);
-    if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(failMessage(r));
-    setText(csv);
-    setChecked(r.data);
-  }
-
-  async function save() {
-    setBusy(true);
-    const r = await importAssets(api, text, true);
-    setBusy(false);
-    if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(failMessage(r));
-    if (r.data.problems.length > 0) return setChecked(r.data); // changed since the check
-    setChecked(null);
-    setFile(null);
-    setMessage(`Imported ${r.data.created} devices.`);
-  }
-
-  const template = `data:text/csv;charset=utf-8,${encodeURIComponent(IMPORT_TEMPLATE)}`;
   return (
-    <section aria-labelledby="import-h" className={cn(cardClass, "grid gap-4 p-5")}>
-      <div className="grid gap-1">
-        <h2 id="import-h" className="text-[15px] font-semibold text-ac-fg">
-          Import devices
-        </h2>
-        <p className="text-[13px] text-ac-muted">
+    <CsvImport
+      id="import"
+      title="Import devices"
+      intro={
+        <>
           Fill in the template, one device a row, up to 1,000 at a time. Tag, category and name are
           required; use your branches&apos; codes, or leave the branch blank if you are IT for all
           branches. The file is checked first, and saved only when every row is right.
-        </p>
-      </div>
-      <a href={template} download="asset-import-template.csv" className={cn(buttonClass, "w-fit")}>
-        <Download aria-hidden="true" className="size-4" />
-        Download the template
-      </a>
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-[12px] font-medium text-ac-fg-2">
-          CSV file
-          <input
-            type="file"
-            accept=".csv,text/csv"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "import-error" : undefined}
-            className="text-[13px] text-ac-fg"
-            onChange={(e) => {
-              setFile(e.target.files?.[0] ?? null);
-              setChecked(null);
-              setError(null);
-            }}
-          />
-        </label>
-        <button type="button" className={buttonClass} disabled={busy} onClick={() => void check()}>
-          <Upload aria-hidden="true" className="size-4" />
-          Check file
-        </button>
-      </div>
-      {error && (
-        <p id="import-error" className="text-[12px] text-ac-error">
-          {error}
-        </p>
-      )}
-      {checked && checked.problems.length > 0 && (
-        <div className="grid gap-2">
-          <p className="text-[13px] text-ac-fg">
-            Nothing was saved. Fix these {checked.problems.length} problems and check the file again.
-          </p>
-          <ScrollRegion label="Problems in the file, scrollable">
-            <table aria-label="Problems in the file" className="w-full min-w-[560px] border-t border-ac-border text-[13px]">
-              <thead>
-                <tr className="border-b border-ac-border">
-                  <th scope="col" className={thClass}>Line</th>
-                  <th scope="col" className={thClass}>Column</th>
-                  <th scope="col" className={thClass}>Problem</th>
-                </tr>
-              </thead>
-              <tbody>
-                {checked.problems.map((p, i) => (
-                  <tr key={`${p.line}-${p.column}-${i}`} className="border-b border-ac-border last:border-0">
-                    <td className={cn(tdClass, "tabular-nums")}>{p.line}</td>
-                    <td className={cn(tdClass, "font-mono")}>{p.column ?? "Whole row"}</td>
-                    <td className={tdClass}>{p.message}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollRegion>
-        </div>
-      )}
-      {checked && checked.problems.length === 0 && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-[13px] text-ac-fg">All {checked.rows} rows are ready to import.</p>
-          <button type="button" className={primaryClass} disabled={busy} onClick={() => void save()}>
-            Import {checked.rows} devices
-          </button>
-        </div>
-      )}
-    </section>
+        </>
+      }
+      template={IMPORT_TEMPLATE}
+      templateName="asset-import-template.csv"
+      noun="devices"
+      run={(csv, save) => importAssets(api, csv, save)}
+    />
   );
 }
 

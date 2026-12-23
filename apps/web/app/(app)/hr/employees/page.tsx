@@ -27,6 +27,11 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Se
             <a href="/hr/employees/settings" className="text-ac-link hover:underline">
               Records settings
             </a>
+            {can("employees.records.manage") && (
+              <a href="/hr/employees/import" className="text-ac-link hover:underline">
+                Import employees
+              </a>
+            )}
           </p>
         )}
         {can("employees.directory.view") ? (

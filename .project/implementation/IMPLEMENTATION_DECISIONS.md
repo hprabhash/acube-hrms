@@ -8431,3 +8431,32 @@ The design's attendance-today breakdown (HRDashboard.dc.html) has a "Working fro
 - **On duty / travel.** There is no such request type.
 - **Open positions.** There is no recruitment model.
 - **Activity, comparisons and attrition by branch.** No endpoint serves them yet.
+
+## IMP-351: Z-43a, the employee import (D-37, D-32 (2))
+
+Migration 00217, db test 234, employees z43a integration test, z43a-employee-import.test, employees-pages spec.
+
+`POST /employee-imports` takes a CSV of employees and their first positions. With save false it is a dry run; with save true it saves every row, or none if any row has a problem, as the asset import does (Z-37d). The page is /hr/employees/import, linked from Employees for records managers. The CSV import UI is now one shared component (`components/app/csv-import.tsx`), used by both imports.
+
+**Columns.**
+- Required: first_name, last_name, joining_date, branch_code, department, designation.
+- Optional: employee_code, middle_name, preferred_name, work_email, mobile_phone, birth_date, gender, status (active by default), employment_type (full_time by default), contract_ends, reporting_manager_code.
+- Department and designation are matched by name, case-insensitively. A name shared by two records is refused.
+
+**Checks.** Each row gets the same checks as the create form and API:
+- name lengths, the email form and the contract's mobile pattern;
+- dates as YYYY-MM-DD, with birth before joining;
+- gender, status, and the fixed-term contract end;
+- the branch must exist, be covered by the caller's records grant, and be active.
+
+The cross-row checks:
+- an employee code may not appear twice in the file or be in use anywhere (`app.employee_codes_taken`, for records managers only);
+- a reporting manager must be a current employee or someone on an earlier row.
+
+A password column is refused outright, because passwords are never imported (D-37).
+
+**Codes (D-32 (2)).** A given code is kept exactly, upper-cased, and marked code_legacy. One in the company's own format moves the counter past it (00209). A blank code is issued by the counter.
+
+**Audit.** Each employee is audited as employee.created with imported: true, and the file once as employee.imported with its row count.
+
+**Still to come in Z-43.** The other imports of D-37: bank accounts, salary structures, opening leave balances, and year-to-date pay and tax figures. Assets were done in Z-37d.

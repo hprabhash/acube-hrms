@@ -1983,3 +1983,20 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
 - **Access.** The figure is read only with leave access (`can.leave`) as well as attendance access. The test checks that nothing is requested without it. The server's requestFilter enforces the same access.
 - **Correctness.** Each person is counted once across their requests, and only requests covering today count, even if the list returns a wider overlap.
 - **Checks run.** vitest reports (67), and tsc.
+
+## Z-43a: employee import (IMP-351), self-review 2026-12-23
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review.
+
+- **Tenancy and scope.** `app_import_employee` checks the binding and that records manage covers the row's branch, as `app_create_employee` does. The API also checks each branch code against the caller's grant. Departments, designations and managers are read under row security in the caller's company. `app.employee_codes_taken` answers only for a records manager, and only with codes that would collide anyway on the platform-wide unique index.
+- **All or nothing.** The rows are saved in one transaction, only after a dry check finds no problem. The test checks that a file with problems saves nothing, and the mutation that let it save was caught.
+- **A defect found while testing.** The first branch check called `app.records_manage_covers`, which acube_app may not execute (42501, answered as 403). It now uses `app.bound_user_covers_branch('employees.records.manage', id)`, as the asset import does.
+- **Passwords.** A password column is refused, and the template has none.
+- **Refactor.** The asset import now renders through the shared CsvImport, with the same words. Its tests (53) and the assets spec pass.
+- **Checks run.** All pass:
+  - db tests 234 (its permission-gate mutation was caught), 10 (731) and 16;
+  - contract and static checks, and sqlc;
+  - Go employees, contract and archtest;
+  - vitest employees and assets, tsc and lint;
+  - employees and assets specs on desktop-light and mobile-light (28).
+- **cp19.** The full suites passed before this unit: Go 71 packages, vitest 1973, Playwright 433 (13 skipped).

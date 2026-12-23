@@ -388,6 +388,10 @@ func (Unserved) SendEmailTest(context.Context, SendEmailTestRequestObject) (Send
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ImportEmployees(context.Context, ImportEmployeesRequestObject) (ImportEmployeesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetEmployeeRecordSettings(context.Context, GetEmployeeRecordSettingsRequestObject) (GetEmployeeRecordSettingsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

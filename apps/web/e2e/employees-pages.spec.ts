@@ -111,3 +111,16 @@ test("without the permission, the page says so", async ({ page }) => {
   await expect(page.getByRole("main").getByRole("alert")).toContainText("You don't have access to the employee directory");
   await expectClean(page);
 });
+
+// Z-43a (IMP-351; D-37): the employee import page, linked from Employees, fits at each size.
+test("the employee import page", async ({ page }, info) => {
+  await signInAs(page, "e2e-admin");
+  await page.goto("/hr/employees");
+  await page.getByRole("main").getByRole("link", { name: "Import employees" }).click();
+  await expect(page).toHaveURL(/\/hr\/employees\/import$/);
+  const section = page.getByRole("region", { name: "Import employees" });
+  await expect(section.getByRole("link", { name: /Download the template/ })).toBeVisible();
+  await expect(section.getByLabel("CSV file")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-employee-import.png`, fullPage: true });
+});

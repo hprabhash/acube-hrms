@@ -9343,6 +9343,37 @@ type EmployeeIdSettings struct {
 	Prefix   string `json:"prefix"`
 }
 
+// EmployeeImport defines model for EmployeeImport.
+type EmployeeImport struct {
+	// Csv UTF-8 CSV (Z-43a; D-37) with a header row naming the columns employee_code, first_name, middle_name, last_name, preferred_name, work_email, mobile_phone, birth_date, gender, joining_date, status, employment_type, contract_ends, branch_code, department, designation and reporting_manager_code in any order. first_name, last_name, joining_date, branch_code, department and designation are required. A blank employee_code is issued by the counter; a given one is kept exactly (D-32 (2)). A reporting manager is an employee already on record or one on an earlier row. Up to 1,000 rows. Passwords are never imported.
+	Csv string `json:"csv"`
+
+	// Save False checks only (the dry run); true saves every row, but only when no row has a problem.
+	Save bool `json:"save"`
+}
+
+// EmployeeImportProblem defines model for EmployeeImportProblem.
+type EmployeeImportProblem struct {
+	// Column The column at fault; null for a problem with the whole row or file.
+	Column *string `json:"column"`
+
+	// Line The file's line, the header being line 1.
+	Line    int    `json:"line"`
+	Message string `json:"message"`
+}
+
+// EmployeeImportResult defines model for EmployeeImportResult.
+type EmployeeImportResult struct {
+	// Created Employees added; 0 on a dry run or when any row has a problem.
+	Created int `json:"created"`
+
+	// Problems Every problem, by line; none means the file can be saved.
+	Problems []EmployeeImportProblem `json:"problems"`
+
+	// Rows Data rows read.
+	Rows int `json:"rows"`
+}
+
 // EmployeePage defines model for EmployeePage.
 type EmployeePage struct {
 	Data []EmployeeSummary `json:"data"`
@@ -20477,6 +20508,9 @@ type UpdateDesignationJSONRequestBody = DesignationPatch
 // UpdateEmailSendingJSONRequestBody defines body for UpdateEmailSending for application/json ContentType.
 type UpdateEmailSendingJSONRequestBody = EmailSendingPut
 
+// ImportEmployeesJSONRequestBody defines body for ImportEmployees for application/json ContentType.
+type ImportEmployeesJSONRequestBody = EmployeeImport
+
 // UpdateEmployeeRecordSettingsJSONRequestBody defines body for UpdateEmployeeRecordSettings for application/json ContentType.
 type UpdateEmployeeRecordSettingsJSONRequestBody = EmployeeRecordSettingsPut
 
@@ -21811,6 +21845,9 @@ type ServerInterface interface {
 	// SendEmailTest Send a test email
 	// (POST /email-sending/test)
 	SendEmailTest(w http.ResponseWriter, r *http.Request)
+	// ImportEmployees Import employees from a CSV file
+	// (POST /employee-imports)
+	ImportEmployees(w http.ResponseWriter, r *http.Request)
 	// GetEmployeeRecordSettings Employee records settings
 	// (GET /employee-record-settings)
 	GetEmployeeRecordSettings(w http.ResponseWriter, r *http.Request)
@@ -23949,6 +23986,12 @@ func (_ Unimplemented) UpdateEmailSending(w http.ResponseWriter, r *http.Request
 // SendEmailTest Send a test email
 // (POST /email-sending/test)
 func (_ Unimplemented) SendEmailTest(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ImportEmployees Import employees from a CSV file
+// (POST /employee-imports)
+func (_ Unimplemented) ImportEmployees(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -30345,6 +30388,20 @@ func (siw *ServerInterfaceWrapper) SendEmailTest(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SendEmailTest(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportEmployees operation middleware
+func (siw *ServerInterfaceWrapper) ImportEmployees(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportEmployees(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -47889,6 +47946,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/employees", wrapper.CreateEmployee)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/employee-imports", wrapper.ImportEmployees)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/employees/{employeeId}", wrapper.GetEmployee)
@@ -69282,6 +69342,198 @@ type SendEmailTestdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SendEmailTestdefaultApplicationProblemPlusJSONResponse) VisitSendEmailTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportEmployeesRequestObject struct {
+	Body *ImportEmployeesJSONRequestBody
+}
+
+type ImportEmployeesResponseObject interface {
+	VisitImportEmployeesResponse(w http.ResponseWriter) error
+}
+
+type ImportEmployees200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ImportEmployees200JSONResponse struct {
+	Body    EmployeeImportResult
+	Headers ImportEmployees200ResponseHeaders
+}
+
+func (response ImportEmployees200JSONResponse) VisitImportEmployeesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportEmployees401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ImportEmployees401ApplicationProblemPlusJSONResponse) VisitImportEmployeesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportEmployees403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ImportEmployees403ApplicationProblemPlusJSONResponse) VisitImportEmployeesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportEmployees422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ImportEmployees422ApplicationProblemPlusJSONResponse) VisitImportEmployeesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportEmployees429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ImportEmployees429ApplicationProblemPlusJSONResponse) VisitImportEmployeesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportEmployeesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ImportEmployeesdefaultApplicationProblemPlusJSONResponse) VisitImportEmployeesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -179369,6 +179621,9 @@ type StrictServerInterface interface {
 	// SendEmailTest Send a test email
 	// (POST /email-sending/test)
 	SendEmailTest(ctx context.Context, request SendEmailTestRequestObject) (SendEmailTestResponseObject, error)
+	// ImportEmployees Import employees from a CSV file
+	// (POST /employee-imports)
+	ImportEmployees(ctx context.Context, request ImportEmployeesRequestObject) (ImportEmployeesResponseObject, error)
 	// GetEmployeeRecordSettings Employee records settings
 	// (GET /employee-record-settings)
 	GetEmployeeRecordSettings(ctx context.Context, request GetEmployeeRecordSettingsRequestObject) (GetEmployeeRecordSettingsResponseObject, error)
@@ -183735,6 +183990,37 @@ func (sh *strictHandler) SendEmailTest(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SendEmailTestResponseObject); ok {
 		if err := validResponse.VisitSendEmailTestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ImportEmployees operation middleware
+func (sh *strictHandler) ImportEmployees(w http.ResponseWriter, r *http.Request) {
+	var request ImportEmployeesRequestObject
+
+	var body ImportEmployeesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ImportEmployees(ctx, request.(ImportEmployeesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportEmployees")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ImportEmployeesResponseObject); ok {
+		if err := validResponse.VisitImportEmployeesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
