@@ -8411,3 +8411,11 @@ Both images have a text equivalent. Still open on KL-97:
 - payroll items;
 - the HR and project manager dashboards;
 - the leave-balance wording.
+
+## IMP-349: Z-51d, team leave stays with direct reports (KL-99)
+
+Records only.
+
+KL-99 listed indirect reports, a whole department and an HR view of every team as gaps. The 2026-12-12 export, the visual source of truth, scopes a manager to their direct reports: its role note in Leave.dc.html reads "You approve timesheets, leave and WFH for your direct reports only". So team leave, like row security (app.bound_user_reports), stays with direct reports. Showing a skip-level manager their indirect reports' leave would widen who sees personal data, and that would need an owner decision. It is listed in the handover as an option, not a gap.
+
+HR already sees every team: with leave.view or leave.manage, the HR leave pages (/hr/leave) list the requests of everyone in their grant. The team list (team=true) is covered by the leave Go integration tests. A permanent real-API browser journey for team leave needs a reporting manager in apitest.SeedBrowser, and goes on the handover's test list.
