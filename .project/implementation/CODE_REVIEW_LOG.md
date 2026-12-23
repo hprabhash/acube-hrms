@@ -2092,3 +2092,25 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
   - the contract (one intended warning, the bank pattern) and the static checks, and sqlc;
   - vitest for help desk, files and leave documents (83); tsc and lint;
   - the help desk spec on desktop-light and mobile-light (8).
+
+## Checkpoint cp20 (full suites)
+
+- **Go.** All packages pass. The first 28 ran before Z-43e, Z-44a and Z-44b; payroll (947 s), helpdesk and files were rerun in full after them; the rest ran in foreground batches after the background run was killed by memory pressure while the session sat idle.
+- **Vitest.** 229 files, 1990 tests, all pass.
+- **Playwright.** 454 tests on desktop-light and mobile-light: 441 passed, 13 skipped (the same intended skips as cp19), exit 0, in 46.7 minutes.
+
+## Z-50a: trial and seat limits (self-review; Codex unavailable until 11 Jan 2027)
+
+- **Where the rules live.** The state and the seat count are computed in the database (`app.tenant_plan`), so the platform page, Z-50b's banners and its enforcement all read the same answer. The seat guard is a trigger on employees, so no path (create, import, joiner activation) can go past the limit.
+- **SQLSTATE.** ACB14 is new; ACB07 to ACB09 were free, but I took the next code after the highest in use (ACB13) so the gaps stay unassigned.
+- **Platform access.** Setting limits uses `platform_status_change_start`, which checks the verified session and the reason and locks the company row. `app.tenant_plan(uuid)` has no grant to the app; the app reads only its own company's plan, through `app.current_tenant_plan()`.
+- **TDD.** Db test 239 and the UI tests were written first and ran red. The Go integration test was written after the handler, against my own rule; a mutation shows it catches a missing 22023-to-422 mapping (the 500 that results fails it).
+- **Testing the seat guard.** Db test 239's success path only checks that the seat guard does not refuse: the identity guard refuses every direct insert into employees anyway. Creating employees through the API at the limit is tested in Z-50b, where the 409 is added.
+- **Contract.** Two flow-style descriptions containing commas needed quoting. The two new operations are in the served-operations test (both need a platform session).
+- **Checks run.** All pass:
+  - Go platformadmin (full), with one mutation caught;
+  - db tests 10, 16, 86 and 239 (239 red before 00224);
+  - the data dictionary regenerated and its test;
+  - the contract (one intended warning, the bank pattern), the static checks and sqlc;
+  - vitest for the platform screens (54), tsc and lint;
+  - the platform spec on desktop-light and mobile-light (10).

@@ -1059,6 +1059,8 @@ paths:
     $ref: paths/platform.yaml#/platform-tenant-suspend
   /platform/tenants/{tenantId}/reactivate:
     $ref: paths/platform.yaml#/platform-tenant-reactivate
+  /platform/tenants/{tenantId}/limits:
+    $ref: paths/platform.yaml#/platform-tenant-limits
   /platform/audit-events:
     $ref: paths/platform.yaml#/platform-audit-events
   /platform/overview:

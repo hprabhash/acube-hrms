@@ -322,3 +322,31 @@ PlatformAuditEventPage:
         $ref: "#/PlatformAuditEvent"
     page:
       $ref: "./common.yaml#/schemas/PageInfo"
+TenantPlanState:
+  type: string
+  enum: [none, trial, grace, read_only]
+  x-enum-varnames: [TenantPlanNone, TenantPlanTrial, TenantPlanGrace, TenantPlanReadOnly]
+  description: >-
+    Z-50a (D-33): none without a trial; trial up to and on its last day; grace for the 14 days after,
+    with a banner for admins; read_only from then until a platform administrator extends or clears the
+    trial (sign-in, viewing and downloads still work; nothing new is created). Data is never deleted.
+TenantLimits:
+  type: object
+  required: [state, trialEndsOn, graceEndsOn, seatLimit, seatsUsed]
+  properties:
+    state: { $ref: "#/TenantPlanState" }
+    trialEndsOn: { type: [string, "null"], format: date, description: "The trial's last day, in the company's calendar." }
+    graceEndsOn: { type: [string, "null"], format: date, description: "The last day of grace, 14 days after the trial." }
+    seatLimit: { type: [integer, "null"], minimum: 1, description: "The most employees on probation, active or on notice; null: no limit." }
+    seatsUsed: { type: integer, minimum: 0, description: "Employees on probation, active or on notice." }
+TenantLimitsInput:
+  type: object
+  additionalProperties: false
+  required: [trialEndsOn, seatLimit, reason]
+  properties:
+    trialEndsOn:
+      type: [string, "null"]
+      format: date
+      description: The trial's last day (null for none, which converts a trial); at most ten years ahead. The page suggests 30 days from today.
+    seatLimit: { type: [integer, "null"], minimum: 1, maximum: 1000000, description: Null for no limit. }
+    reason: { type: string, minLength: 1, maxLength: 500, description: Recorded in the platform audit log. }

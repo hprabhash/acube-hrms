@@ -8602,3 +8602,21 @@ The sheet's Details tab shows an "Attachments" section, with an "Attach file" bu
 **Audit.** helpdesk.attachment_added.
 
 **Contract.** FilePurpose's new value is listed in approved-breaking-changes.txt, as for leave_document.
+
+## IMP-359: Z-50a, trial and seat limits set by platform administrators (D-33; PLAT-003; provisional defaults)
+
+Migration 00224, db test 239, platformadmin z50a integration test, platform-screens tests, platform-pages spec.
+
+**What it does.**
+- Each company has an optional trial end date (`tenants.trial_ends_on`, its last day in the company's calendar) and an optional seat limit (`tenants.seat_limit`, 1 to 1,000,000). Without them there are no limits (D-33 (1)).
+- `GET` and `PUT /platform/tenants/{id}/limits` read and set both at once, with a reason, for a verified platform session (`platform.tenants.manage` to set). Null clears either: clearing the trial is how a company is converted. Each change is in the platform log as `platform.tenant_limits_set`, with the old and new values and the reason.
+- `app.tenant_plan` works out the state: `none`; `trial` up to and on the last day; `grace` for the 14 days after (D-33 (3)); then `read_only` until the trial is extended or cleared. Data is never deleted.
+- At the seat limit the database refuses a new employee (the `employees_seat_guard` trigger, SQLSTATE ACB14, constraint `employees_seat_limit`), whatever the path (D-33 (4)). Other changes, payroll included, go on.
+- The company sheet shows "Trial and seats" (the state, and the seats used of the limit) and changes them in a dialog that needs a reason. The trial date suggests 30 days from today (D-33 (2)). There is no billing (D-33 (5), X-24).
+
+**Provisional choices (mine, to confirm at acceptance).**
+- A seat is an employee on probation, active or on notice: D-33 (4) says "an active employee", and I read that as anyone employed and not yet separated. Joiners not yet active and former employees take no seat.
+- A trial can end at most ten years ahead, as a guard against typing errors.
+- Lowering the limit below the seats in use is allowed: nobody is removed, and no one new can be added until the count is below it.
+
+**Left for Z-50b.** The admins' banners (trial, grace, and seats at 90% or more), read-only enforcement in the API, and the 409 `seat_limit` answer on create, import and joiner activation.

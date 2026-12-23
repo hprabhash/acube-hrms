@@ -400,3 +400,32 @@ func (p *Platform) AuditEvents(ctx context.Context, token string, beforeID *stri
 	}
 	return out, nil
 }
+
+// TenantLimits is a company's trial and seats (Z-50a; D-33): the state, the trial's last day and
+// grace's, the seat limit and the seats used.
+type TenantLimits struct {
+	State                    string
+	TrialEndsOn, GraceEndsOn *time.Time
+	SeatLimit                *int
+	SeatsUsed                int
+}
+
+// GetTenantLimits reads a company's limits (app.platform_tenant_limits); ACB04 when refused or absent.
+func (p *Platform) GetTenantLimits(ctx context.Context, token, id string) (TenantLimits, error) {
+	var l TenantLimits
+	err := p.pool.QueryRow(ctx, `SELECT state, trial_ends_on, grace_ends_on, seat_limit, seats_used FROM app.platform_tenant_limits($1, $2::uuid)`, token, id).
+		Scan(&l.State, &l.TrialEndsOn, &l.GraceEndsOn, &l.SeatLimit, &l.SeatsUsed)
+	if err != nil {
+		return l, fmt.Errorf("db: platform tenant limits: %w", err)
+	}
+	return l, nil
+}
+
+// SetTenantLimits sets both limits with a reason (app.platform_set_tenant_limits); 22023 for a
+// value refused, ACB04 when refused or absent.
+func (p *Platform) SetTenantLimits(ctx context.Context, token, id string, trialEndsOn *time.Time, seatLimit *int, reason string) error {
+	if _, err := p.pool.Exec(ctx, `SELECT app.platform_set_tenant_limits($1, $2::uuid, $3::date, $4, $5)`, token, id, trialEndsOn, seatLimit, reason); err != nil {
+		return fmt.Errorf("db: platform set tenant limits: %w", err)
+	}
+	return nil
+}

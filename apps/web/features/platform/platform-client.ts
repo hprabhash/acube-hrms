@@ -199,3 +199,28 @@ export async function reissueInvitation(api: ApiClient, id: string): Promise<Rei
   if (r?.response.status === 401) return { kind: "signed_out" };
   return { kind: "error" };
 }
+
+// Z-50a (D-33; IMP-359): a company's trial and seats, read and set by hand with a reason.
+export type TenantLimits = Schemas["TenantLimits"];
+export type LimitsInput = { trialEndsOn: string | null; seatLimit: number | null; reason: string };
+export type LimitsResult = { kind: "ok"; limits: TenantLimits } | { kind: "invalid" } | { kind: "not_found" } | { kind: "signed_out" } | { kind: "error" };
+
+function limitsAnswer(r: Answer | undefined): LimitsResult {
+  if (r?.response.status === 200 && r.data) return { kind: "ok", limits: r.data as TenantLimits };
+  if (r?.response.status === 422) return { kind: "invalid" };
+  if (r?.response.status === 404) return { kind: "not_found" };
+  if (r?.response.status === 401) return { kind: "signed_out" };
+  return { kind: "error" };
+}
+
+export async function getLimits(api: ApiClient, id: string): Promise<LimitsResult> {
+  return limitsAnswer(await attempt(() => api.GET("/platform/tenants/{tenantId}/limits", { params: { path: { tenantId: id } } })));
+}
+
+export async function setLimits(api: ApiClient, id: string, input: LimitsInput): Promise<LimitsResult> {
+  return limitsAnswer(
+    await attempt(() =>
+      api.PUT("/platform/tenants/{tenantId}/limits", { params: { path: { tenantId: id } }, body: { trialEndsOn: input.trialEndsOn, seatLimit: input.seatLimit, reason: input.reason.trim() } }),
+    ),
+  );
+}

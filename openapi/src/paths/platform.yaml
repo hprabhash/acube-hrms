@@ -657,3 +657,65 @@ platform-tenant-first-admin-reissue:
       "204": *r204
       "404": *r404
       "409": *r409
+
+platform-tenant-limits:
+  parameters: *tenantParam
+  get:
+    operationId: getTenantLimits
+    tags: [Platform]
+    summary: An organization's trial and seats
+    description: Z-50a (D-33; PLAT-003) the trial's state and dates, the seat limit and the seats used (a count only).
+    security:
+      - platformSession: []
+    x-acube-authorization:
+      permission: platform.tenants.view
+      scopes: [all]
+      resourceCheck: Platform admins only.
+    x-acube-two-step: verified
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The limits.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/platform.yaml#/TenantLimits"
+            example: { state: trial, trialEndsOn: "2027-01-05", graceEndsOn: "2027-01-19", seatLimit: 50, seatsUsed: 42 }
+      "404": *r404
+  put:
+    operationId: setTenantLimits
+    tags: [Platform]
+    summary: Set an organization's trial and seats
+    description: >-
+      Z-50a (D-33; PLAT-003): sets both limits at once with a reason; null clears one (no trial, or no
+      seat limit). Extending the trial ends grace or read-only at once. There is no billing in the
+      product: platform administrators change limits by hand.
+    security: *unsafe
+    x-acube-authorization: *tenantsManage
+    x-acube-two-step: verified
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: platform.tenant_limits_set
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/platform.yaml#/TenantLimitsInput"
+          example: { trialEndsOn: "2027-01-05", seatLimit: 50, reason: Thirty-day trial agreed with the customer. }
+    responses:
+      <<: *guarded
+      "200":
+        description: Set.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/platform.yaml#/TenantLimits"
+            example: { state: trial, trialEndsOn: "2027-01-05", graceEndsOn: "2027-01-19", seatLimit: 50, seatsUsed: 42 }
+      "404": *r404
+      "422": *r422

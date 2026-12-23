@@ -45906,6 +45906,113 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /platform/tenants/{tenantId}/limits:
+    parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getTenantLimits
+      tags:
+        - Platform
+      summary: An organization's trial and seats
+      description: Z-50a (D-33; PLAT-003) the trial's state and dates, the seat limit and the seats used (a count only).
+      security:
+        - platformSession: []
+      x-acube-authorization:
+        permission: platform.tenants.view
+        scopes:
+          - all
+        resourceCheck: Platform admins only.
+      x-acube-two-step: verified
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The limits.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantLimits"
+              example:
+                state: trial
+                trialEndsOn: "2027-01-05"
+                graceEndsOn: "2027-01-19"
+                seatLimit: 50
+                seatsUsed: 42
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setTenantLimits
+      tags:
+        - Platform
+      summary: Set an organization's trial and seats
+      description: "Z-50a (D-33; PLAT-003): sets both limits at once with a reason; null clears one (no trial, or no seat limit). Extending the trial ends grace or read-only at once. There is no billing in the product: platform administrators change limits by hand."
+      security:
+        - platformSession: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: platform.tenants.manage
+        scopes:
+          - all
+        resourceCheck: Platform admins only; tenant users can never reach platform routes.
+      x-acube-two-step: verified
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: platform.tenant_limits_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantLimitsInput"
+            example:
+              trialEndsOn: "2027-01-05"
+              seatLimit: 50
+              reason: Thirty-day trial agreed with the customer.
+      responses:
+        "200":
+          description: Set.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantLimits"
+              example:
+                state: trial
+                trialEndsOn: "2027-01-05"
+                graceEndsOn: "2027-01-19"
+                seatLimit: 50
+                seatsUsed: 42
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /platform/audit-events:
     get:
       operationId: listPlatformAuditEvents
@@ -70409,6 +70516,78 @@ components:
       required:
         - reason
       properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Recorded in the platform audit log.
+    TenantPlanState:
+      type: string
+      enum:
+        - none
+        - trial
+        - grace
+        - read_only
+      x-enum-varnames:
+        - TenantPlanNone
+        - TenantPlanTrial
+        - TenantPlanGrace
+        - TenantPlanReadOnly
+      description: "Z-50a (D-33): none without a trial; trial up to and on its last day; grace for the 14 days after, with a banner for admins; read_only from then until a platform administrator extends or clears the trial (sign-in, viewing and downloads still work; nothing new is created). Data is never deleted."
+    TenantLimits:
+      type: object
+      required:
+        - state
+        - trialEndsOn
+        - graceEndsOn
+        - seatLimit
+        - seatsUsed
+      properties:
+        state:
+          $ref: "#/components/schemas/TenantPlanState"
+        trialEndsOn:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The trial's last day, in the company's calendar.
+        graceEndsOn:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The last day of grace, 14 days after the trial.
+        seatLimit:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          description: "The most employees on probation, active or on notice; null: no limit."
+        seatsUsed:
+          type: integer
+          minimum: 0
+          description: Employees on probation, active or on notice.
+    TenantLimitsInput:
+      type: object
+      additionalProperties: false
+      required:
+        - trialEndsOn
+        - seatLimit
+        - reason
+      properties:
+        trialEndsOn:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The trial's last day (null for none, which converts a trial); at most ten years ahead. The page suggests 30 days from today.
+        seatLimit:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          maximum: 1000000
+          description: Null for no limit.
         reason:
           type: string
           minLength: 1

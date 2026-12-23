@@ -414,6 +414,8 @@ func TestPlatformOperationsAreServed(t *testing.T) {
 		{http.MethodGet, "/tenants"}, {http.MethodPost, "/tenants"}, {http.MethodGet, "/tenants/" + apitest.TenantA},
 		{http.MethodPost, "/tenants/" + apitest.TenantA + "/suspend"}, {http.MethodPost, "/tenants/" + apitest.TenantA + "/reactivate"},
 		{http.MethodGet, "/audit-events"}, {http.MethodGet, "/overview"}, {http.MethodPost, "/tenants/" + apitest.TenantA + "/first-admin-invitation/reissue"},
+		// Z-50a: the trial and seats.
+		{http.MethodGet, "/tenants/" + apitest.TenantA + "/limits"}, {http.MethodPut, "/tenants/" + apitest.TenantA + "/limits"},
 	} {
 		var body any
 		switch op.p {
@@ -430,6 +432,9 @@ func TestPlatformOperationsAreServed(t *testing.T) {
 		}
 		if strings.HasSuffix(op.p, "/suspend") || strings.HasSuffix(op.p, "/reactivate") {
 			body = map[string]any{"reason": "x"}
+		}
+		if op.m == http.MethodPut && strings.HasSuffix(op.p, "/limits") {
+			body = map[string]any{"trialEndsOn": nil, "seatLimit": nil, "reason": "x"}
 		}
 		w := e.PlatformDo(op.m, base+op.p, nil, "", body)
 		if w.Code != http.StatusUnauthorized {

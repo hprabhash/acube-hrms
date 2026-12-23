@@ -8933,6 +8933,32 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/platform/tenants/{tenantId}/limits": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly tenantId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An organization's trial and seats
+         * @description Z-50a (D-33; PLAT-003) the trial's state and dates, the seat limit and the seats used (a count only).
+         */
+        readonly get: operations["getTenantLimits"];
+        /**
+         * Set an organization's trial and seats
+         * @description Z-50a (D-33; PLAT-003): sets both limits at once with a reason; null clears one (no trial, or no seat limit). Extending the trial ends grace or read-only at once. There is no billing in the product: platform administrators change limits by hand.
+         */
+        readonly put: operations["setTenantLimits"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/platform/tenants/{tenantId}/reactivate": {
         readonly parameters: {
             readonly query?: never;
@@ -19971,10 +19997,43 @@ export type components = {
             /** @description IANA time zone. */
             readonly timezone: string;
         };
+        readonly TenantLimits: {
+            /**
+             * Format: date
+             * @description The last day of grace, 14 days after the trial.
+             */
+            readonly graceEndsOn: string | null;
+            /** @description The most employees on probation, active or on notice; null: no limit. */
+            readonly seatLimit: number | null;
+            /** @description Employees on probation, active or on notice. */
+            readonly seatsUsed: number;
+            readonly state: components["schemas"]["TenantPlanState"];
+            /**
+             * Format: date
+             * @description The trial's last day, in the company's calendar.
+             */
+            readonly trialEndsOn: string | null;
+        };
+        readonly TenantLimitsInput: {
+            /** @description Recorded in the platform audit log. */
+            readonly reason: string;
+            /** @description Null for no limit. */
+            readonly seatLimit: number | null;
+            /**
+             * Format: date
+             * @description The trial's last day (null for none, which converts a trial); at most ten years ahead. The page suggests 30 days from today.
+             */
+            readonly trialEndsOn: string | null;
+        };
         readonly TenantPage: {
             readonly data: readonly components["schemas"]["Tenant"][];
             readonly page: components["schemas"]["PageInfo"];
         };
+        /**
+         * @description Z-50a (D-33): none without a trial; trial up to and on its last day; grace for the 14 days after, with a banner for admins; read_only from then until a platform administrator extends or clears the trial (sign-in, viewing and downloads still work; nothing new is created). Data is never deleted.
+         * @enum {string}
+         */
+        readonly TenantPlanState: "none" | "trial" | "grace" | "read_only";
         readonly TenantStatusChange: {
             /** @description Recorded in the platform audit log. */
             readonly reason: string;
@@ -54854,6 +54913,92 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getTenantLimits: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly tenantId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The limits. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "state": "trial",
+                     *       "trialEndsOn": "2027-01-05",
+                     *       "graceEndsOn": "2027-01-19",
+                     *       "seatLimit": 50,
+                     *       "seatsUsed": 42
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TenantLimits"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setTenantLimits: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly tenantId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "trialEndsOn": "2027-01-05",
+                 *       "seatLimit": 50,
+                 *       "reason": "Thirty-day trial agreed with the customer."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TenantLimitsInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Set. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "state": "trial",
+                     *       "trialEndsOn": "2027-01-05",
+                     *       "graceEndsOn": "2027-01-19",
+                     *       "seatLimit": 50,
+                     *       "seatsUsed": 42
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TenantLimits"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

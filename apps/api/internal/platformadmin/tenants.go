@@ -458,6 +458,8 @@ func (x problem) VisitListPlatformAuditEventsResponse(w http.ResponseWriter) err
 	return x.write(w)
 }
 func (x problem) VisitGetPlatformOverviewResponse(w http.ResponseWriter) error { return x.write(w) }
+func (x problem) VisitGetTenantLimitsResponse(w http.ResponseWriter) error     { return x.write(w) }
+func (x problem) VisitSetTenantLimitsResponse(w http.ResponseWriter) error     { return x.write(w) }
 func (x problem) VisitReissueFirstAdminInvitationResponse(w http.ResponseWriter) error {
 	return x.write(w)
 }

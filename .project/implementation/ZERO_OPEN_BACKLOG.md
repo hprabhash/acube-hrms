@@ -90,7 +90,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 
 | Unit | Scope | Closes | Status |
 | --- | --- | --- | --- |
-| Z-50 | Trial and seat limits (D-33) | PLAT-003 | todo |
+| Z-50 | Trial and seat limits (D-33) | PLAT-003 | in progress: Z-50a done (platform administrators set the trial and seats; the database refuses employees past the limit; IMP-359). Z-50b next: banners, read-only enforcement and the 409 |
 | Z-51 | Design gaps: shell search and help, signed-out screens, branch cards, dashboard and people overview cards, team leave calendar | KL-36, 72, 97 to 100 | in progress: Z-51a done (Help & support; IMP-346; KL-36 resolved); Z-51b done (branch cards and head; IMP-347; KL-72 resolved); Z-51c done (shift ring and timeline; IMP-348; KL-97 partly); Z-51d done (team leave stays with direct reports, per the design; IMP-349; KL-99 resolved); Z-51e done (working from home today on the overview; IMP-350; KL-98 partly) |
 | Z-52 | Policy settings: future-dated changes | KL-121 | todo |
 | Z-53 | Idempotency store inside the handler's transaction; River insert restriction | KL-114, KL-39 | done (IMP-264, migration 00144, db test 166) |

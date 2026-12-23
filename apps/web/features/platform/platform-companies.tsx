@@ -3,7 +3,7 @@
 // table or cards with search and the status segment (Active or Suspended: no "Trial" until
 // BR-PLAT-001), the add-company drawer (02-08-c1 fields plus the contract's address name), and
 // the company sheet with Overview and Settings (no billing, X-24; no branding, X-25; no "View
-// data", X-23). Suspend and reactivate ask for a reason and wait for the server (§0.5).
+// data", X-23), and the trial and seats set by hand (Z-50a, D-33). Suspend and reactivate ask for a reason and wait for the server (§0.5).
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Building2, CircleAlert, LayoutGrid, Plus, Rows3, Search, ShieldOff, ShieldCheck, Send } from "lucide-react";
@@ -17,9 +17,11 @@ import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import {
   changeStatus,
   createCompany,
+  getLimits,
   getOverview,
   listAllCompanies,
   reissueInvitation,
+  setLimits,
   type CompanyHealth,
   type CreateResult,
   type Load,
@@ -29,8 +31,9 @@ import {
 } from "./platform-client";
 import { filterCompanies, prefixFromName, slugFromName, TIME_ZONES, validateCompany, type CompanyErrors, type CompanyForm, type StatusFilter } from "./platform-logic";
 import { dateOnly, dateTime, HealthPill, SignedOutState, usePlatformApi, usePlatformLoad } from "./platform-parts";
+import { TrialSeats, type LimitsActions } from "./platform-limits";
 
-export interface CompaniesActions {
+export interface CompaniesActions extends LimitsActions {
   create(form: CompanyForm): Promise<CreateResult>;
   changeStatus(id: string, to: "suspend" | "reactivate", reason: string): Promise<StatusResult>;
   reissue(id: string): Promise<ReissueResult>;
@@ -524,6 +527,7 @@ function CompanySheet({
                   ["First administrator", health.firstAdminPending ? "Invited, not yet accepted" : suspended ? "—" : "Active"],
                 ]}
               />
+              <TrialSeats company={c} actions={actions} />
               {health.firstAdminPending && (
                 <div className="grid gap-2 rounded-lg border border-ac-border p-3">
                   <p className="text-[13px] font-semibold text-ac-fg">Re-issue the first administrator&apos;s invitation</p>
@@ -704,6 +708,8 @@ export function PlatformCompaniesPage() {
       create: (f) => createCompany(api, f),
       changeStatus: (id, to, reason) => changeStatus(api, id, to, reason),
       reissue: (id) => reissueInvitation(api, id),
+      getLimits: (id) => getLimits(api, id),
+      setLimits: (id, input) => setLimits(api, id, input),
     }),
     [api],
   );

@@ -77,6 +77,8 @@ function actions(over: Partial<CompaniesActions> = {}): CompaniesActions {
       tenant: { ...COMPANIES[0]!, status: to === "suspend" ? ("suspended" as const) : ("active" as const), suspendedAt: to === "suspend" ? "2026-12-16T05:00:00Z" : null },
     })),
     reissue: vi.fn(async () => ({ kind: "ok" as const })),
+    getLimits: vi.fn(async () => ({ kind: "ok" as const, limits: { state: "trial" as const, trialEndsOn: "2027-01-05", graceEndsOn: "2027-01-19", seatLimit: 50, seatsUsed: 42 } })),
+    setLimits: vi.fn(async () => ({ kind: "ok" as const, limits: { state: "none" as const, trialEndsOn: null, graceEndsOn: null, seatLimit: 60, seatsUsed: 42 } })),
     ...over,
   };
 }
@@ -169,6 +171,43 @@ describe("CompaniesView", () => {
     await user.click(within(confirm).getByRole("button", { name: "Suspend company" }));
     expect(a.changeStatus).toHaveBeenCalledWith("1", "suspend", "Owner asked to pause");
     expect(screen.getByRole("status").textContent).toContain("Kestrel Labs suspended");
+  });
+
+  // Z-50a (D-33; IMP-359): the trial and seats, set by hand with a reason (no billing, X-24).
+  it("shows a company's trial and seats, and changes them only with a reason", async () => {
+    const user = userEvent.setup();
+    const a = actions();
+    render(<CompaniesView companies={COMPANIES} health={OVERVIEW.companies} actions={a} />);
+    await user.click(screen.getByRole("button", { name: "Open Kestrel Labs" }));
+    const sheet = screen.getByRole("dialog", { name: "Kestrel Labs" });
+    const block = await within(sheet).findByRole("region", { name: "Trial and seats" });
+    expect(a.getLimits).toHaveBeenCalledWith("1");
+    expect(block.textContent).toContain("Trial until 5 Jan 2027");
+    expect(block.textContent).toContain("42 of 50 seats used");
+    await user.click(within(block).getByRole("button", { name: "Change trial and seats" }));
+    const dialog = screen.getByRole("dialog", { name: "Trial and seats for Kestrel Labs" });
+    expect((within(dialog).getByLabelText("Trial ends on") as HTMLInputElement).value).toBe("2027-01-05");
+    await user.clear(within(dialog).getByLabelText("Trial ends on"));
+    await user.clear(within(dialog).getByLabelText("Seat limit"));
+    await user.type(within(dialog).getByLabelText("Seat limit"), "60");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByText("Give a reason.")).toBeTruthy();
+    expect(a.setLimits).not.toHaveBeenCalled();
+    await user.type(within(dialog).getByLabelText("Reason"), "Converted to a paid plan");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(a.setLimits).toHaveBeenCalledWith("1", { trialEndsOn: null, seatLimit: 60, reason: "Converted to a paid plan" });
+    expect(block.textContent).toContain("No trial");
+    expect(block.textContent).toContain("42 of 60 seats used");
+  });
+
+  it("says when the trial is over: grace, then read-only", async () => {
+    const user = userEvent.setup();
+    const a = actions({ getLimits: vi.fn(async () => ({ kind: "ok" as const, limits: { state: "read_only" as const, trialEndsOn: "2026-11-01", graceEndsOn: "2026-11-15", seatLimit: null, seatsUsed: 3 } })) });
+    render(<CompaniesView companies={COMPANIES} health={OVERVIEW.companies} actions={a} />);
+    await user.click(screen.getByRole("button", { name: "Open Kestrel Labs" }));
+    const block = await within(screen.getByRole("dialog", { name: "Kestrel Labs" })).findByRole("region", { name: "Trial and seats" });
+    expect(block.textContent).toContain("Read-only since 16 Nov 2026");
+    expect(block.textContent).toContain("3 seats used, no limit");
   });
 
   it("re-issues a pending first admin's invitation, and says when it can't", async () => {

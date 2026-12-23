@@ -2052,6 +2052,14 @@ func (Unserved) ReissueFirstAdminInvitation(context.Context, ReissueFirstAdminIn
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetTenantLimits(context.Context, GetTenantLimitsRequestObject) (GetTenantLimitsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetTenantLimits(context.Context, SetTenantLimitsRequestObject) (SetTenantLimitsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ReactivateTenant(context.Context, ReactivateTenantRequestObject) (ReactivateTenantResponseObject, error) {
 	return nil, ErrNotImplemented
 }

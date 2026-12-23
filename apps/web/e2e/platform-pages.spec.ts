@@ -77,6 +77,9 @@ test("companies: table, cards, the add drawer and a company's sheet", async ({ p
   const sheet = page.getByRole("dialog", { name: "Kestrel Labs" });
   await expect(sheet.getByRole("tab")).toHaveText(["Overview", "Settings"]);
   await expect(sheet.getByRole("button", { name: "Re-issue invitation" })).toBeVisible();
+  // Z-50a: the trial and seats.
+  await expect(sheet.getByRole("region", { name: "Trial and seats" })).toContainText("Trial until 15 Jan 2027");
+  await expect(sheet.getByRole("region", { name: "Trial and seats" })).toContainText("0 of 25 seats used");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-company-sheet.png` });
   await sheet.getByRole("button", { name: "Suspend company" }).click();

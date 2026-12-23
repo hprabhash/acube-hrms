@@ -4516,6 +4516,15 @@ const P_ANSWERS = {
   },
   "/api/v1/platform/tenants": { data: P_TENANT_LIST, page: { limit: 100, nextCursor: null } },
   "/api/v1/platform/audit-events": { data: P_EVENTS, page: { limit: 50, nextCursor: null } },
+  // Z-50a: each company's trial and seats (Kestrel Labs on a trial).
+  ...Object.fromEntries(
+    P_TENANTS.map(([id, , , , , employees, , , pending]) => [
+      `/api/v1/platform/tenants/${id}/limits`,
+      pending
+        ? { state: "trial", trialEndsOn: "2027-01-15", graceEndsOn: "2027-01-29", seatLimit: 25, seatsUsed: employees }
+        : { state: "none", trialEndsOn: null, graceEndsOn: null, seatLimit: null, seatsUsed: employees },
+    ]),
+  ),
 };
 
 function platformAnswer(req, res, path) {
