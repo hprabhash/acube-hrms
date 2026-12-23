@@ -1939,3 +1939,9 @@ Codex unavailable until 2027-01-11; self-review of the diff.
   - The decider must cover the person with the permission matching the type.
   - Deletion is only by the erasure (owner, with the erasing employee set) and only for personal details.
   - Notification titles and audit details carry no value.
+
+## Z-51a: Help & support (IMP-346), self-review 2026-12-23
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Red first.** The app-header test failed first, because the menu item was missing.
+- **Accessibility.** It is a menu link, keyboard-reachable like its neighbours, and its icon is decorative.
