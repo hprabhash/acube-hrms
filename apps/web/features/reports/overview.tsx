@@ -5,16 +5,17 @@
 // the viewer's report scope; "On leave today" follows the viewer's leave access and is not
 // narrowed by the branch filter. Cards the viewer may not read are left out and not requested. Working from home
 // today (Z-51e, IMP-350) counts approved work-from-home requests covering today, one per person, with leave
-// access. Not shown (KL-98): open positions, on duty, late arrivals, geofence flags, leave escalations and
-// recent employee activity.
+// access. Late arrivals and outside-office check-ins today (Z-92d, D-46) are counts from
+// GET /attendance/today, of the people who checked in, narrowed by the branch filter. Not shown
+// (KL-98): open positions, on duty, leave escalations.
 import Link from "next/link";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import type { ApiClient } from "@acube/api-client";
+import type { ApiClient, Schemas } from "@acube/api-client";
 import { cardClass, ErrorState, LoadingRows } from "@/components/app/kit";
 import { ScrollRegion } from "@/features/employees/employees";
 import { useLoad, type Loaded } from "@/components/app/use-load";
-import { failMessage } from "@/lib/api-result";
+import { call, failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import {
   allPages,
@@ -52,6 +53,8 @@ import {
   pendingByType,
   yearToDate12,
 } from "./overview-logic";
+
+type AttendanceToday = Schemas["AttendanceToday"];
 
 export type OverviewAccess = {
   leave: boolean;
@@ -376,6 +379,14 @@ function OverviewCards({
     const people = new Set(r.data.data.filter((x) => x.request.startDate <= today && x.request.endDate >= today).map((x) => x.employee.id));
     return { kind: "ok" as const, data: people.size };
   }, deps);
+  // Z-92d (D-46): today's late arrivals and outside-office check-ins, narrowed by the branch filter.
+  const [marks] = useLoad<AttendanceToday | null>(
+    async (): Promise<Result<AttendanceToday | null>> =>
+      can.attendance
+        ? call<AttendanceToday>(() => api.GET("/attendance/today", { params: { query: scope } }))
+        : { kind: "ok" as const, data: null },
+    deps,
+  );
   const kpiHeading = useId();
   const attUnknown = att.kind !== "ok";
   return (
@@ -451,17 +462,34 @@ function OverviewCards({
                       </span>
                     </p>
                     <Bar pct={rate ?? 0} />
-                    {home.kind === "ok" && home.data != null && (
+                    {((home.kind === "ok" && home.data != null) || (marks.kind === "ok" && marks.data != null)) && (
                       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-[13px]">
-                        <div className="flex gap-2">
-                          <dt className="text-ac-muted">Working from home</dt>
-                          <dd className="font-semibold text-ac-fg tabular-nums">{home.data}</dd>
-                        </div>
+                        {home.kind === "ok" && home.data != null && (
+                          <div className="flex gap-2">
+                            <dt className="text-ac-muted">Working from home</dt>
+                            <dd className="font-semibold text-ac-fg tabular-nums">{home.data}</dd>
+                          </div>
+                        )}
+                        {marks.kind === "ok" && marks.data != null && (
+                          <>
+                            <div className="flex gap-2">
+                              <dt className="text-ac-muted">Late arrivals</dt>
+                              <dd className="font-semibold text-ac-fg tabular-nums">{marks.data.late}</dd>
+                            </div>
+                            <div className="flex gap-2">
+                              <dt className="text-ac-muted">Outside office</dt>
+                              <dd className="font-semibold text-ac-fg tabular-nums">{marks.data.outsideOffice}</dd>
+                            </div>
+                          </>
+                        )}
                       </dl>
                     )}
                     <p className="text-[12px] text-ac-muted">
                       Leave, weekly offs and holidays are not subtracted.
                       {home.kind === "ok" && home.data != null && " Working from home is approved requests for today, across every branch."}
+                      {marks.kind === "ok" &&
+                        marks.data != null &&
+                        ` Late and outside office are of the ${marks.data.checkedIn} people who checked in today, by their shift and grace.`}
                     </p>
                   </div>
                 );

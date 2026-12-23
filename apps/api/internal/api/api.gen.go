@@ -7842,6 +7842,21 @@ type AttendanceSettingsPut struct {
 	OvertimeWeeklyMinutes *int `json:"overtimeWeeklyMinutes,omitempty"`
 }
 
+// AttendanceToday Z-92d (D-46). Today's attendance counts for the people overview; counts only.
+type AttendanceToday struct {
+	// CheckedIn People who have checked in today.
+	CheckedIn int `json:"checkedIn"`
+
+	// Date The company's today.
+	Date openapi_types.Date `json:"date"`
+
+	// Late Of them, those whose first check-in is late by the day view's rule.
+	Late int `json:"late"`
+
+	// OutsideOffice Of them, those with a punch outside the branch geofence today and no approved work from home.
+	OutsideOffice int `json:"outsideOffice"`
+}
+
 // AudienceKind Everyone in the company, one branch, or one department (the employee's current position).
 type AudienceKind string
 
@@ -19075,6 +19090,11 @@ type ApproveOvertimeParams struct {
 	Month string `form:"month" json:"month"`
 }
 
+// GetAttendanceTodayParams defines parameters for GetAttendanceToday.
+type GetAttendanceTodayParams struct {
+	BranchId *openapi_types.UUID `form:"branchId,omitempty" json:"branchId,omitempty"`
+}
+
 // ListAuditEventsParams defines parameters for ListAuditEvents.
 type ListAuditEventsParams struct {
 	From        *time.Time          `form:"from,omitempty" json:"from,omitempty"`
@@ -22054,6 +22074,9 @@ type ServerInterface interface {
 	// ApproveOvertime Approve a direct report's overtime for a month
 	// (PUT /attendance/team/overtime/{employeeId})
 	ApproveOvertime(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params ApproveOvertimeParams)
+	// GetAttendanceToday Today's check-ins, late arrivals and outside-office check-ins
+	// (GET /attendance/today)
+	GetAttendanceToday(w http.ResponseWriter, r *http.Request, params GetAttendanceTodayParams)
 	// ListAuditEvents Audit log
 	// (GET /audit-events)
 	ListAuditEvents(w http.ResponseWriter, r *http.Request, params ListAuditEventsParams)
@@ -24126,6 +24149,12 @@ func (_ Unimplemented) ListTeamOvertime(w http.ResponseWriter, r *http.Request, 
 // ApproveOvertime Approve a direct report's overtime for a month
 // (PUT /attendance/team/overtime/{employeeId})
 func (_ Unimplemented) ApproveOvertime(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params ApproveOvertimeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAttendanceToday Today's check-ins, late arrivals and outside-office check-ins
+// (GET /attendance/today)
+func (_ Unimplemented) GetAttendanceToday(w http.ResponseWriter, r *http.Request, params GetAttendanceTodayParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29567,6 +29596,39 @@ func (siw *ServerInterfaceWrapper) ApproveOvertime(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ApproveOvertime(w, r, employeeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAttendanceToday operation middleware
+func (siw *ServerInterfaceWrapper) GetAttendanceToday(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAttendanceTodayParams
+
+	// ------------- Optional query parameter "branchId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "branchId", r.URL.Query(), &params.BranchId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "branchId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "branchId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAttendanceToday(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -49214,6 +49276,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/attendance/team", wrapper.ListTeamAttendance)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/attendance/today", wrapper.GetAttendanceToday)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/attendance/overtime", wrapper.ListAttendanceOvertime)
 	})
 	r.Group(func(r chi.Router) {
@@ -62640,6 +62705,173 @@ type ApproveOvertimedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ApproveOvertimedefaultApplicationProblemPlusJSONResponse) VisitApproveOvertimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAttendanceTodayRequestObject struct {
+	Params GetAttendanceTodayParams
+}
+
+type GetAttendanceTodayResponseObject interface {
+	VisitGetAttendanceTodayResponse(w http.ResponseWriter) error
+}
+
+type GetAttendanceToday200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetAttendanceToday200JSONResponse struct {
+	Body    AttendanceToday
+	Headers GetAttendanceToday200ResponseHeaders
+}
+
+func (response GetAttendanceToday200JSONResponse) VisitGetAttendanceTodayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAttendanceToday401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAttendanceToday401ApplicationProblemPlusJSONResponse) VisitGetAttendanceTodayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAttendanceToday403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetAttendanceToday403ApplicationProblemPlusJSONResponse) VisitGetAttendanceTodayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAttendanceToday429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAttendanceToday429ApplicationProblemPlusJSONResponse) VisitGetAttendanceTodayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAttendanceTodaydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetAttendanceTodaydefaultApplicationProblemPlusJSONResponse) VisitGetAttendanceTodayResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -183561,6 +183793,9 @@ type StrictServerInterface interface {
 	// ApproveOvertime Approve a direct report's overtime for a month
 	// (PUT /attendance/team/overtime/{employeeId})
 	ApproveOvertime(ctx context.Context, request ApproveOvertimeRequestObject) (ApproveOvertimeResponseObject, error)
+	// GetAttendanceToday Today's check-ins, late arrivals and outside-office check-ins
+	// (GET /attendance/today)
+	GetAttendanceToday(ctx context.Context, request GetAttendanceTodayRequestObject) (GetAttendanceTodayResponseObject, error)
 	// ListAuditEvents Audit log
 	// (GET /audit-events)
 	ListAuditEvents(ctx context.Context, request ListAuditEventsRequestObject) (ListAuditEventsResponseObject, error)
@@ -186984,6 +187219,32 @@ func (sh *strictHandler) ApproveOvertime(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ApproveOvertimeResponseObject); ok {
 		if err := validResponse.VisitApproveOvertimeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAttendanceToday operation middleware
+func (sh *strictHandler) GetAttendanceToday(w http.ResponseWriter, r *http.Request, params GetAttendanceTodayParams) {
+	var request GetAttendanceTodayRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAttendanceToday(ctx, request.(GetAttendanceTodayRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAttendanceToday")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAttendanceTodayResponseObject); ok {
+		if err := validResponse.VisitGetAttendanceTodayResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

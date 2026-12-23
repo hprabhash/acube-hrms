@@ -2674,6 +2674,8 @@ Object.assign(LISTS, {
       },
     ],
   },
+  // Z-92d (D-46): today's late arrivals and outside-office check-ins, counts only.
+  "/api/v1/attendance/today": { date: "2026-12-12", checkedIn: 41, late: 3, outsideOffice: 2 },
   "/api/v1/reports/attendance": {
     from: "2026-01-01",
     to: "2026-12-12",

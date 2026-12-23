@@ -1013,6 +1013,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/attendance/today": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Today's check-ins, late arrivals and outside-office check-ins
+         * @description Z-92d (owner decision D-46; KL-98): for the people overview, counts for the company's today over the people the caller's attendance.view grant covers, optionally one branch (the position in force today): who has checked in, who of them is late (the day view's late mark: the first check-in after the shift's start, or a flexi shift's core start, plus the grace, on a working day of the shift that is not a holiday) and who checked in or out outside the branch geofence on a day without approved work from home. Counts only, never names.
+         */
+        readonly get: operations["getAttendanceToday"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/audit-events": {
         readonly parameters: {
             readonly query?: never;
@@ -12546,6 +12566,20 @@ export type components = {
             readonly overtimeRatePercent?: number;
             /** @description Left out, unchanged (Z-32g1). */
             readonly overtimeWeeklyMinutes?: number;
+        };
+        /** @description Z-92d (D-46). Today's attendance counts for the people overview; counts only. */
+        readonly AttendanceToday: {
+            /** @description People who have checked in today. */
+            readonly checkedIn: number;
+            /**
+             * Format: date
+             * @description The company's today.
+             */
+            readonly date: string;
+            /** @description Of them, those whose first check-in is late by the day view's rule. */
+            readonly late: number;
+            /** @description Of them, those with a punch outside the branch geofence today and no approved work from home. */
+            readonly outsideOffice: number;
         };
         /**
          * @description Everyone in the company, one branch, or one department (the employee's current position).
@@ -24641,6 +24675,41 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getAttendanceToday: {
+        readonly parameters: {
+            readonly query?: {
+                readonly branchId?: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Today's counts. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "date": "2026-12-24",
+                     *       "checkedIn": 41,
+                     *       "late": 3,
+                     *       "outsideOffice": 2
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AttendanceToday"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

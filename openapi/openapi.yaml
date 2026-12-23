@@ -15025,6 +15025,52 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /attendance/today:
+    get:
+      operationId: getAttendanceToday
+      tags:
+        - Attendance
+      summary: Today's check-ins, late arrivals and outside-office check-ins
+      description: "Z-92d (owner decision D-46; KL-98): for the people overview, counts for the company's today over the people the caller's attendance.view grant covers, optionally one branch (the position in force today): who has checked in, who of them is late (the day view's late mark: the first check-in after the shift's start, or a flexi shift's core start, plus the grace, on a working day of the shift that is not a holiday) and who checked in or out outside the branch geofence on a day without approved work from home. Counts only, never names."
+      x-acube-authorization:
+        permission: attendance.view
+        scopes:
+          - branch
+          - all
+        resourceCheck: Counts only the employees the grant's branches cover; without the grant, 403.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: branchId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Today's counts.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceToday"
+              example:
+                date: "2026-12-24"
+                checkedIn: 41
+                late: 3
+                outsideOffice: 2
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /attendance/overtime:
     get:
       operationId: listAttendanceOvertime
@@ -53954,6 +54000,28 @@ components:
           maxItems: 500
           items:
             $ref: "#/components/schemas/TeamAttendanceRow"
+    AttendanceToday:
+      type: object
+      description: Z-92d (D-46). Today's attendance counts for the people overview; counts only.
+      required:
+        - date
+        - checkedIn
+        - late
+        - outsideOffice
+      properties:
+        date:
+          type: string
+          format: date
+          description: The company's today.
+        checkedIn:
+          type: integer
+          description: People who have checked in today.
+        late:
+          type: integer
+          description: Of them, those whose first check-in is late by the day view's rule.
+        outsideOffice:
+          type: integer
+          description: Of them, those with a punch outside the branch geofence today and no approved work from home.
     OvertimeApproval:
       type: object
       additionalProperties: false

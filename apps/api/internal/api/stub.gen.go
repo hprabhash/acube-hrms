@@ -236,6 +236,10 @@ func (Unserved) ApproveOvertime(context.Context, ApproveOvertimeRequestObject) (
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetAttendanceToday(context.Context, GetAttendanceTodayRequestObject) (GetAttendanceTodayResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAuditEvents(context.Context, ListAuditEventsRequestObject) (ListAuditEventsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

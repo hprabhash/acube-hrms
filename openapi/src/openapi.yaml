@@ -431,6 +431,8 @@ paths:
     $ref: paths/attendance.yaml#/attendance-exports
   /attendance/team:
     $ref: paths/attendance.yaml#/attendance-team
+  /attendance/today:
+    $ref: paths/attendance.yaml#/attendance-today
   /attendance/overtime:
     $ref: paths/attendance.yaml#/attendance-overtime
   /attendance/team/overtime:

@@ -372,6 +372,24 @@ TeamAttendanceRow:
     workedMinutes:
       type: integer
       minimum: 0
+AttendanceToday:
+  type: object
+  description: Z-92d (D-46). Today's attendance counts for the people overview; counts only.
+  required: [date, checkedIn, late, outsideOffice]
+  properties:
+    date:
+      type: string
+      format: date
+      description: The company's today.
+    checkedIn:
+      type: integer
+      description: People who have checked in today.
+    late:
+      type: integer
+      description: Of them, those whose first check-in is late by the day view's rule.
+    outsideOffice:
+      type: integer
+      description: Of them, those with a punch outside the branch geofence today and no approved work from home.
 TeamAttendance:
   type: object
   additionalProperties: false
