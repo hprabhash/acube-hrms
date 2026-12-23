@@ -2,7 +2,7 @@
 // Skills and certifications (Z-41c1, IMP-341; Profile.dc.html "Skills & certifications"). On My
 // profile › Skills, HR's profile › Skills tab and a team member's page: skills by category with the
 // proficiency and the manager's endorsement ("Self-declared and endorsed by your manager"), and
-// certifications with their status (Valid, Renew soon within 60 days of expiry, Expired) and HR's
+// certifications with their status (Valid, Renew soon within the company's reminder days of expiry, 60 by default (Z-41c2), Expired) and HR's
 // verification ("Upload the certificate so HR can verify it": the certificate is chosen from the
 // person's own documents). What the caller may do comes from the server's canEdit, canEndorse and
 // canVerify. A change of a skill's name, category or proficiency clears its endorsement; any change of
@@ -188,7 +188,7 @@ export function SkillsPanel({ api, scope }: { api: ApiClient; scope: SkillsScope
             <h3 id={`certs-h-${key}`} className="text-[15px] font-semibold text-ac-fg">
               Certifications
             </h3>
-            <p className="text-[13px] text-ac-muted">A certification within 60 days of its expiry shows Renew soon.</p>
+            <p className="text-[13px] text-ac-muted">Expiry reminders are sent {v.reminderDays} days ahead.</p>
           </div>
           {v.canEdit && (
             <button type="button" className={buttonClass} onClick={() => (setMessage(null), setDialog({ kind: "cert", cert: null }))}>

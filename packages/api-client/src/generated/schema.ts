@@ -1673,6 +1673,30 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employee-record-settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Employee records settings
+         * @description The certification reminder days (Z-41c2, IMP-342; 60 by default, from the design), with their version and source.
+         */
+        readonly get: operations["getEmployeeRecordSettings"];
+        /**
+         * Change the employee records settings
+         * @description A new version of the employee_records area (IMP-152) from today. A locked area is 409 setting_locked. The reminder days run from 1 to 365 (422 /certificationReminderDays).
+         */
+        readonly put: operations["updateEmployeeRecordSettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employees": {
         readonly parameters: {
             readonly query?: never;
@@ -12229,7 +12253,7 @@ export type components = {
             readonly issuedOn: string;
             readonly issuer: string;
             readonly name: string;
-            /** @description Expired after its expiry date, expiring within 60 days of it (the design's "Renew soon"), otherwise valid. */
+            /** @description Expired after its expiry date, expiring within the reminder days before it (the design's "Renew soon"; reminderDays, 60 by default, Z-41c2), otherwise valid. */
             readonly status: string;
             /** Format: date-time */
             readonly verifiedAt: string | null;
@@ -13196,6 +13220,23 @@ export type components = {
         };
         readonly EmployeePtExemptionWrite: {
             readonly class: components["schemas"]["PtExemptionClass"];
+        };
+        /** @description The employee records settings (Z-41c2, IMP-342), area employee_records: provisional defaults the company edits, versioned and lockable like every policy area (IMP-152). */
+        readonly EmployeeRecordSettings: {
+            /** @description How many days before a certification expires the employee is reminded (60 by default, from the design). */
+            readonly certificationReminderDays: number;
+            /**
+             * Format: date
+             * @description The day the settings in force apply from; null for the default.
+             */
+            readonly effectiveFrom: string | null;
+            /** @description The source of the settings in force (the design's default, or a company setting). */
+            readonly source: string;
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+        };
+        readonly EmployeeRecordSettingsPut: {
+            readonly certificationReminderDays: number;
         };
         readonly EmployeeSalary: {
             readonly annualCtc: components["schemas"]["Rupees"];
@@ -16886,7 +16927,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details" | "policies" | "statutory_outputs" | "appraisals" | "retention";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details" | "policies" | "statutory_outputs" | "appraisals" | "retention" | "employee_records";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -18554,6 +18595,8 @@ export type components = {
             readonly certifications: readonly components["schemas"]["Certification"][];
             /** Format: uuid */
             readonly employeeId: string;
+            /** @description The employee records settings' reminder days (Z-41c2; 60 by default): the employee is reminded this many days before a certification expires, and it shows "Renew soon" from then. */
+            readonly reminderDays: number;
             /** @description By category, then name. */
             readonly skills: readonly components["schemas"]["Skill"][];
         };
@@ -25514,6 +25557,90 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getEmployeeRecordSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "certificationReminderDays": 60,
+                     *       "source": "Design 2026-12-12 (Profile, \"Expiry reminders are sent 60 days ahead\"); provisional default (IMP-342)",
+                     *       "effectiveFrom": null,
+                     *       "version": "\"1765965600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeRecordSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateEmployeeRecordSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "certificationReminderDays": 45
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EmployeeRecordSettingsPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "certificationReminderDays": 60,
+                     *       "source": "Design 2026-12-12 (Profile, \"Expiry reminders are sent 60 days ahead\"); provisional default (IMP-342)",
+                     *       "effectiveFrom": null,
+                     *       "version": "\"1765965600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeRecordSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listEmployees: {
         readonly parameters: {
             readonly query?: {
@@ -28549,7 +28676,8 @@ export interface operations {
                      *       ],
                      *       "canEdit": true,
                      *       "canEndorse": false,
-                     *       "canVerify": false
+                     *       "canVerify": false,
+                     *       "reminderDays": 60
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Skills"];
@@ -28630,7 +28758,8 @@ export interface operations {
                      *       ],
                      *       "canEdit": true,
                      *       "canEndorse": false,
-                     *       "canVerify": false
+                     *       "canVerify": false,
+                     *       "reminderDays": 60
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Skills"];
@@ -28712,7 +28841,8 @@ export interface operations {
                      *       ],
                      *       "canEdit": true,
                      *       "canEndorse": false,
-                     *       "canVerify": false
+                     *       "canVerify": false,
+                     *       "reminderDays": 60
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Skills"];
@@ -28782,7 +28912,8 @@ export interface operations {
                      *       ],
                      *       "canEdit": true,
                      *       "canEndorse": false,
-                     *       "canVerify": false
+                     *       "canVerify": false,
+                     *       "reminderDays": 60
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Skills"];
@@ -28848,7 +28979,8 @@ export interface operations {
                      *       ],
                      *       "canEdit": true,
                      *       "canEndorse": false,
-                     *       "canVerify": false
+                     *       "canVerify": false,
+                     *       "reminderDays": 60
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Skills"];
@@ -28928,7 +29060,8 @@ export interface operations {
                      *       ],
                      *       "canEdit": true,
                      *       "canEndorse": false,
-                     *       "canVerify": false
+                     *       "canVerify": false,
+                     *       "reminderDays": 60
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Skills"];
@@ -29009,7 +29142,8 @@ export interface operations {
                      *       ],
                      *       "canEdit": true,
                      *       "canEndorse": false,
-                     *       "canVerify": false
+                     *       "canVerify": false,
+                     *       "reminderDays": 60
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Skills"];
@@ -29080,7 +29214,8 @@ export interface operations {
                      *       ],
                      *       "canEdit": true,
                      *       "canEndorse": false,
-                     *       "canVerify": false
+                     *       "canVerify": false,
+                     *       "reminderDays": 60
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Skills"];
@@ -29146,7 +29281,8 @@ export interface operations {
                      *       ],
                      *       "canEdit": true,
                      *       "canEndorse": false,
-                     *       "canVerify": false
+                     *       "canVerify": false,
+                     *       "reminderDays": 60
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Skills"];
@@ -29211,7 +29347,8 @@ export interface operations {
                      *       ],
                      *       "canEdit": true,
                      *       "canEndorse": false,
-                     *       "canVerify": false
+                     *       "canVerify": false,
+                     *       "reminderDays": 60
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Skills"];
@@ -42108,7 +42245,8 @@ export interface operations {
                      *       ],
                      *       "canEdit": true,
                      *       "canEndorse": false,
-                     *       "canVerify": false
+                     *       "canVerify": false,
+                     *       "reminderDays": 60
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Skills"];
@@ -42186,7 +42324,8 @@ export interface operations {
                      *       ],
                      *       "canEdit": true,
                      *       "canEndorse": false,
-                     *       "canVerify": false
+                     *       "canVerify": false,
+                     *       "reminderDays": 60
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Skills"];
@@ -42266,7 +42405,8 @@ export interface operations {
                      *       ],
                      *       "canEdit": true,
                      *       "canEndorse": false,
-                     *       "canVerify": false
+                     *       "canVerify": false,
+                     *       "reminderDays": 60
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Skills"];
@@ -42334,7 +42474,8 @@ export interface operations {
                      *       ],
                      *       "canEdit": true,
                      *       "canEndorse": false,
-                     *       "canVerify": false
+                     *       "canVerify": false,
+                     *       "reminderDays": 60
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Skills"];
@@ -42412,7 +42553,8 @@ export interface operations {
                      *       ],
                      *       "canEdit": true,
                      *       "canEndorse": false,
-                     *       "canVerify": false
+                     *       "canVerify": false,
+                     *       "reminderDays": 60
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Skills"];
@@ -42491,7 +42633,8 @@ export interface operations {
                      *       ],
                      *       "canEdit": true,
                      *       "canEndorse": false,
-                     *       "canVerify": false
+                     *       "canVerify": false,
+                     *       "reminderDays": 60
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Skills"];
@@ -42560,7 +42703,8 @@ export interface operations {
                      *       ],
                      *       "canEdit": true,
                      *       "canEndorse": false,
-                     *       "canVerify": false
+                     *       "canVerify": false,
+                     *       "reminderDays": 60
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Skills"];

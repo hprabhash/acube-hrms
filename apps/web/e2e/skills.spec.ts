@@ -38,3 +38,12 @@ test("HR's Skills tab with Verify", async ({ page }, info) => {
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-hr.png`, fullPage: true });
 });
+
+test("HR's records settings: the certification reminder days", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/hr/employees/settings");
+  await expect(page.getByLabel("Remind this many days before a certification expires")).toHaveValue("60", { timeout: 15_000 });
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-settings.png`, fullPage: true });
+});

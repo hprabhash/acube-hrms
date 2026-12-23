@@ -20,9 +20,12 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Se
       <PageMain>
         <PageHeader title="Employees" description={`Everyone at ${session.organization.name}. Open a person to see their profile.`} />
         {can("employees.records.view", "employees.records.manage") && (
-          <p className="text-[13px]">
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
             <a href="/hr/employees/aadhaar" className="text-ac-link hover:underline">
               Aadhaar notice
+            </a>
+            <a href="/hr/employees/settings" className="text-ac-link hover:underline">
+              Records settings
             </a>
           </p>
         )}

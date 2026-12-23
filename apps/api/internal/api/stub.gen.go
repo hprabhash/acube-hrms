@@ -384,6 +384,14 @@ func (Unserved) SendEmailTest(context.Context, SendEmailTestRequestObject) (Send
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetEmployeeRecordSettings(context.Context, GetEmployeeRecordSettingsRequestObject) (GetEmployeeRecordSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateEmployeeRecordSettings(context.Context, UpdateEmployeeRecordSettingsRequestObject) (UpdateEmployeeRecordSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListEmployees(context.Context, ListEmployeesRequestObject) (ListEmployeesResponseObject, error) {
 	return nil, ErrNotImplemented
 }

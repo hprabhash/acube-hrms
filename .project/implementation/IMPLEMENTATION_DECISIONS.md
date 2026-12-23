@@ -8340,3 +8340,12 @@ db/tests/229, TestSkillsAndCertifications, z41c1-skills.test, e2e/skills.spec.ts
 - **Verification.** The design says "Upload the certificate so HR can verify it". The certificate is one of the person's own documents that is not rejected, chosen from Documents; nothing here uploads, and no new document type is added. HR managing the records, never on their own record, verifies a certification. Any change clears the verification.
 - **The database decides.** Who endorsed or verified, and when, change only through app.endorse_skill and app.verify_certification. Audited by action name only, never a skill or certification name.
 - **Not built here.** The design's 60-day expiry reminders are Z-41c2, staffing use of skills ("Used for project staffing") is not built, and neither is the design's "View all" on the Overview card.
+## IMP-342: Z-41c2, certification expiry reminders (KL-117 in part; HR-008); PROVISIONAL
+
+db/tests/230, TestCertificationReminders, z41c2-record-settings.test, e2e/skills.spec.ts.
+
+- **Design.** Profile.dc.html: "Expiry reminders are sent 60 days ahead." (One of the design's prototype toasts says 30 days; the heading's 60 is taken as the rule.)
+- **A company setting.** The reminder days are in a new policy area, employee_records ("Employee records"), on HR › Employees › Records settings. They are 60 by default, from 1 to 365, a provisional default. HR managing records for all branches changes them. Every change is a version (IMP-152), and an org admin's lock refuses changes (409 setting_locked). Everyone reads the days with their own certifications.
+- **Who is reminded.** The employee only ("we'll remind you"), once for each expiry date, by notification and email (certification.expiring, link My profile › Skills). This happens when the expiry is within the reminder days and not yet past, and never after the person has left. A new expiry date is reminded again. The hourly worker job certifications.expiring runs app.certification_expiry_run, which only acube_worker may call. Only the run marks a reminder.
+- **Renew soon** follows the same days, so what a person sees and when they are reminded agree.
+- **Not built here.** HR and the manager are not told. Lapsed certifications are not reported.

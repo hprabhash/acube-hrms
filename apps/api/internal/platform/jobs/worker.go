@@ -357,6 +357,44 @@ func LicencesExpiring(ctx context.Context, pool *pgxpool.Pool, now time.Time) (i
 	return n, nil
 }
 
+// certificationExpiryArgs reminds an employee once when a certification of theirs expires within the
+// employee records settings' reminder days (Z-41c2, IMP-342; 60 by default, from the design),
+// through app.certification_expiry_run, granted to acube_worker alone. Hourly, with the due-back
+// job's interval.
+type certificationExpiryArgs struct{}
+
+func (certificationExpiryArgs) Kind() string { return "certifications.expiring" }
+
+func (certificationExpiryArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: Maintenance, MaxAttempts: MaxAttempts}
+}
+
+type certificationExpiryWorker struct {
+	river.WorkerDefaults[certificationExpiryArgs]
+	pool *pgxpool.Pool
+	log  *slog.Logger
+}
+
+func (w *certificationExpiryWorker) Work(ctx context.Context, _ *river.Job[certificationExpiryArgs]) error {
+	n, err := CertificationsExpiring(ctx, w.pool, time.Now())
+	if err != nil {
+		return err
+	}
+	w.log.Info("certification expiry reminders sent", "certifications", n)
+	return nil
+}
+
+// CertificationsExpiring runs app.certification_expiry_run for the Indian date of now and returns how
+// many certifications were reminded about. Running it again reminds about none until a date changes.
+func CertificationsExpiring(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, error) {
+	var n int
+	today := now.In(indiaTime).Format(time.DateOnly)
+	if err := pool.QueryRow(ctx, `SELECT app.certification_expiry_run($1::date)`, today).Scan(&n); err != nil {
+		return 0, fmt.Errorf("jobs: certification expiry reminders failed: %w", err)
+	}
+	return n, nil
+}
+
 // policyReminderArgs sends the automatic policy reminders and overdue notices (Z-38a; owner
 // decision D-29 (2)) through app.policy_reminder_run, granted to acube_worker alone: the people
 // still waiting are reminded on the policies settings' reminder days, and on the due date their
@@ -509,6 +547,7 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 	river.AddWorker(workers, &settlementDueWorker{pool: pool, log: log})
 	river.AddWorker(workers, &assetDueWorker{pool: pool, log: log})
 	river.AddWorker(workers, &licenceExpiryWorker{pool: pool, log: log})
+	river.AddWorker(workers, &certificationExpiryWorker{pool: pool, log: log})
 	river.AddWorker(workers, &policyReminderWorker{pool: pool, log: log})
 	river.AddWorker(workers, &appraisalDailyWorker{pool: pool, log: log})
 	river.AddWorker(workers, &reportSchedulesWorker{pool: pool, log: log})
@@ -538,6 +577,8 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 			func() (river.JobArgs, *river.InsertOpts) { return assetDueArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(AssetDueInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return licenceExpiryArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+		river.NewPeriodicJob(river.PeriodicInterval(AssetDueInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return certificationExpiryArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(AssetDueInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return policyReminderArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(AssetDueInterval),

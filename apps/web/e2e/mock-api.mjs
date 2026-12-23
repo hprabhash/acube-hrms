@@ -2194,6 +2194,7 @@ Object.assign(LISTS, {
     canEdit: true,
     canEndorse: false,
     canVerify: false,
+    reminderDays: 60,
   },
   [`/api/v1/employees/${id(802)}/skills`]: {
     employeeId: id(802),
@@ -2204,6 +2205,7 @@ Object.assign(LISTS, {
     canEdit: true,
     canEndorse: false,
     canVerify: true,
+    reminderDays: 60,
   },
   "/api/v1/me/family": {
     employeeId: id(1),
@@ -2322,6 +2324,13 @@ Object.assign(LISTS, {
   [`/api/v1/hr/erasure/employees/${id(18501)}/preview`]: { employee: ERASURE_PERSON, erasable: true, items: ERASURE_ITEMS },
   [`/api/v1/hr/erasure/employees/${id(18502)}/preview`]: { employee: ERASURE_PERSON, erasable: true, items: ERASURE_ITEMS },
   "/api/v1/me/aadhaar": { status: "none", masked: null, consent: null, notice: AADHAAR_NOTICE, canChange: true },
+  // Z-41c2 (IMP-342): the employee records settings.
+  "/api/v1/employee-record-settings": {
+    certificationReminderDays: 60,
+    source: 'Design 2026-12-12 (Profile, "Expiry reminders are sent 60 days ahead"); provisional default (IMP-342)',
+    effectiveFrom: null,
+    version: '"1"',
+  },
   "/api/v1/aadhaar-settings": {
     noticeText: AADHAAR_NOTICE.text,
     noticeVersion: 1,

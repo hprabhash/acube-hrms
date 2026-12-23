@@ -64,6 +64,10 @@ func readSkills(ctx context.Context, tx db.Tx, employee openapi_types.UUID) (api
 		Scan(&out.CanEdit, &out.CanEndorse, &out.CanVerify); err != nil {
 		return out, err
 	}
+	// Z-41c2: the company's reminder days, which also set when a certification shows Renew soon.
+	if err := tx.QueryRow(ctx, `SELECT certification_reminder_days FROM employee_record_settings WHERE tenant_id = app.current_tenant_id()`).Scan(&out.ReminderDays); err != nil {
+		return out, err
+	}
 	rows, err := tx.Query(ctx, `SELECT s.id, s.name, s.category, s.proficiency, s.years, (SELECT u.display_name FROM users u WHERE u.id = s.endorsed_by), s.endorsed_at, s.version
 		FROM employee_skills s
 		WHERE s.employee_id = $1 ORDER BY s.category, lower(s.name), s.id`, employee)
@@ -84,10 +88,10 @@ func readSkills(ctx context.Context, tx db.Tx, employee openapi_types.UUID) (api
 	}
 	rows, err = tx.Query(ctx, `SELECT c.id, c.name, c.issuer, c.issued_on, c.expires_on, c.credential_id, c.document_id,
 			CASE WHEN c.expires_on IS NULL THEN 'valid' WHEN c.expires_on < `+companyDate+` THEN 'expired'
-			     WHEN c.expires_on <= `+companyDate+` + 60 THEN 'expiring' ELSE 'valid' END,
+			     WHEN c.expires_on <= `+companyDate+` + $2::integer THEN 'expiring' ELSE 'valid' END,
 			(SELECT u.display_name FROM users u WHERE u.id = c.verified_by), c.verified_at, c.version
 		FROM employee_certifications c
-		WHERE c.employee_id = $1 ORDER BY c.issued_on DESC, c.id`, employee)
+		WHERE c.employee_id = $1 ORDER BY c.issued_on DESC, c.id`, employee, out.ReminderDays)
 	if err != nil {
 		return out, err
 	}

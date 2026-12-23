@@ -105,7 +105,9 @@ Certification:
     status:
       type: string
       pattern: "^(valid|expiring|expired)$"
-      description: Expired after its expiry date, expiring within 60 days of it (the design's "Renew soon"), otherwise valid.
+      description: >-
+        Expired after its expiry date, expiring within the reminder days before it (the design's
+        "Renew soon"; reminderDays, 60 by default, Z-41c2), otherwise valid.
     verifiedBy:
       type: [string, "null"]
       description: The name of the HR person who verified it; any change clears it.
@@ -116,7 +118,7 @@ Certification:
       type: integer
 Skills:
   type: object
-  required: [employeeId, skills, certifications, canEdit, canEndorse, canVerify]
+  required: [employeeId, skills, certifications, canEdit, canEndorse, canVerify, reminderDays]
   properties:
     employeeId:
       type: string
@@ -140,3 +142,41 @@ Skills:
     canVerify:
       type: boolean
       description: Whether the caller is HR managing the person's records and not the person, who verifies certifications.
+    reminderDays:
+      type: integer
+      minimum: 1
+      maximum: 365
+      description: >-
+        The employee records settings' reminder days (Z-41c2; 60 by default): the employee is
+        reminded this many days before a certification expires, and it shows "Renew soon" from then.
+EmployeeRecordSettings:
+  type: object
+  description: >-
+    The employee records settings (Z-41c2, IMP-342), area employee_records: provisional defaults
+    the company edits, versioned and lockable like every policy area (IMP-152).
+  required: [certificationReminderDays, source, effectiveFrom, version]
+  properties:
+    certificationReminderDays:
+      type: integer
+      minimum: 1
+      maximum: 365
+      description: How many days before a certification expires the employee is reminded (60 by default, from the design).
+    source:
+      type: string
+      description: The source of the settings in force (the design's default, or a company setting).
+    effectiveFrom:
+      type: [string, "null"]
+      format: date
+      description: The day the settings in force apply from; null for the default.
+    version:
+      type: string
+      description: The ETag value for If-Match.
+EmployeeRecordSettingsPut:
+  type: object
+  additionalProperties: false
+  required: [certificationReminderDays]
+  properties:
+    certificationReminderDays:
+      type: integer
+      minimum: 1
+      maximum: 365

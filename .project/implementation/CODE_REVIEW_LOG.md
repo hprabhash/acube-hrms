@@ -1898,3 +1898,10 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Privacy.** The audit names the action only, never a skill or certification name. A certificate must be the person's own document and not rejected (checked by a trigger, 422 /documentId).
 - **Found by the checks.** The idempotency pin rose from 67 to 71 for the four adds, with a comment. Two example IDs were registered in docs/api/EXAMPLES.md. Both tables were added to the data dictionary groups (Personal). A team page test's catch-all 500 also failed the new skills panel, so the test gained a skills route, with a comment. A browser locator matched help text as well as the badge, and was made exact.
 - **Full suites (cp18).** The full Go suite found that Z-41a's counter rule made the seed's onboarding joiner take a code the seed later inserted. The joiner is now seeded last (commit 043decb6), and the demo test expects the next ID after the seed's codes, with a comment.
+
+## Z-41c2: certification expiry reminders (IMP-342), self-review 2026-12-23
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Test order.** The Go and web tests were run red first (no CertificationsExpiring, no record-settings module). db/tests/230 was written after 00212. To make up for that, a mutation that dropped the "not yet past" condition failed it ("not 31 days before": the past certification was reminded). A mutation that skipped the handler's all-branch check failed the Go test (412, want 403).
+- **A policy value is a setting.** The design's 60 days are not hard-coded. They are the new employee_records area, editable, versioned and lockable, as the owner's rule requires, and the Renew soon status reads the same value.
+- **Found by the checks.** `date + $2` would not prepare without a type, so it is now `$2::integer`. A version count without a company filter counted both test companies. The policy settings area enum and the area-list test gained employee_records, with a comment. The catalogue (723), the audit list and the worker list were updated with history comments.

@@ -3777,6 +3777,7 @@ const (
 	PolicySettingAreaAttendance       PolicySettingArea = "attendance"
 	PolicySettingAreaClaims           PolicySettingArea = "claims"
 	PolicySettingAreaEmail            PolicySettingArea = "email"
+	PolicySettingAreaEmployeeRecords  PolicySettingArea = "employee_records"
 	PolicySettingAreaExits            PolicySettingArea = "exits"
 	PolicySettingAreaHelpdesk         PolicySettingArea = "helpdesk"
 	PolicySettingAreaLeave            PolicySettingArea = "leave"
@@ -3810,6 +3811,8 @@ func (e PolicySettingArea) Valid() bool {
 	case PolicySettingAreaClaims:
 		return true
 	case PolicySettingAreaEmail:
+		return true
+	case PolicySettingAreaEmployeeRecords:
 		return true
 	case PolicySettingAreaExits:
 		return true
@@ -8018,7 +8021,7 @@ type Certification struct {
 	Issuer       string              `json:"issuer"`
 	Name         string              `json:"name"`
 
-	// Status Expired after its expiry date, expiring within 60 days of it (the design's "Renew soon"), otherwise valid.
+	// Status Expired after its expiry date, expiring within the reminder days before it (the design's "Renew soon"; reminderDays, 60 by default, Z-41c2), otherwise valid.
 	Status     string     `json:"status"`
 	VerifiedAt *time.Time `json:"verifiedAt"`
 
@@ -9271,6 +9274,26 @@ type EmployeePtExemption struct {
 // EmployeePtExemptionWrite defines model for EmployeePtExemptionWrite.
 type EmployeePtExemptionWrite struct {
 	Class *PtExemptionClass `json:"class"`
+}
+
+// EmployeeRecordSettings The employee records settings (Z-41c2, IMP-342), area employee_records: provisional defaults the company edits, versioned and lockable like every policy area (IMP-152).
+type EmployeeRecordSettings struct {
+	// CertificationReminderDays How many days before a certification expires the employee is reminded (60 by default, from the design).
+	CertificationReminderDays int `json:"certificationReminderDays"`
+
+	// EffectiveFrom The day the settings in force apply from; null for the default.
+	EffectiveFrom *openapi_types.Date `json:"effectiveFrom"`
+
+	// Source The source of the settings in force (the design's default, or a company setting).
+	Source string `json:"source"`
+
+	// Version The ETag value for If-Match.
+	Version string `json:"version"`
+}
+
+// EmployeeRecordSettingsPut defines model for EmployeeRecordSettingsPut.
+type EmployeeRecordSettingsPut struct {
+	CertificationReminderDays int `json:"certificationReminderDays"`
 }
 
 // EmployeeSalary defines model for EmployeeSalary.
@@ -16293,6 +16316,9 @@ type Skills struct {
 	Certifications []Certification    `json:"certifications"`
 	EmployeeId     openapi_types.UUID `json:"employeeId"`
 
+	// ReminderDays The employee records settings' reminder days (Z-41c2; 60 by default): the employee is reminded this many days before a certification expires, and it shows "Renew soon" from then.
+	ReminderDays int `json:"reminderDays"`
+
 	// Skills By category, then name.
 	Skills []Skill `json:"skills"`
 }
@@ -18646,6 +18672,12 @@ type UpdateEmailSendingParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// UpdateEmployeeRecordSettingsParams defines parameters for UpdateEmployeeRecordSettings.
+type UpdateEmployeeRecordSettingsParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // ListEmployeesParams defines parameters for ListEmployees.
 type ListEmployeesParams struct {
 	// Q Matches name or employee ID.
@@ -20140,6 +20172,9 @@ type UpdateDesignationJSONRequestBody = DesignationPatch
 // UpdateEmailSendingJSONRequestBody defines body for UpdateEmailSending for application/json ContentType.
 type UpdateEmailSendingJSONRequestBody = EmailSendingPut
 
+// UpdateEmployeeRecordSettingsJSONRequestBody defines body for UpdateEmployeeRecordSettings for application/json ContentType.
+type UpdateEmployeeRecordSettingsJSONRequestBody = EmployeeRecordSettingsPut
+
 // CreateEmployeeJSONRequestBody defines body for CreateEmployee for application/json ContentType.
 type CreateEmployeeJSONRequestBody = EmployeeCreate
 
@@ -21447,6 +21482,12 @@ type ServerInterface interface {
 	// SendEmailTest Send a test email
 	// (POST /email-sending/test)
 	SendEmailTest(w http.ResponseWriter, r *http.Request)
+	// GetEmployeeRecordSettings Employee records settings
+	// (GET /employee-record-settings)
+	GetEmployeeRecordSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateEmployeeRecordSettings Change the employee records settings
+	// (PUT /employee-record-settings)
+	UpdateEmployeeRecordSettings(w http.ResponseWriter, r *http.Request, params UpdateEmployeeRecordSettingsParams)
 	// ListEmployees Employee directory
 	// (GET /employees)
 	ListEmployees(w http.ResponseWriter, r *http.Request, params ListEmployeesParams)
@@ -23531,6 +23572,18 @@ func (_ Unimplemented) UpdateEmailSending(w http.ResponseWriter, r *http.Request
 // SendEmailTest Send a test email
 // (POST /email-sending/test)
 func (_ Unimplemented) SendEmailTest(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetEmployeeRecordSettings Employee records settings
+// (GET /employee-record-settings)
+func (_ Unimplemented) GetEmployeeRecordSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateEmployeeRecordSettings Change the employee records settings
+// (PUT /employee-record-settings)
+func (_ Unimplemented) UpdateEmployeeRecordSettings(w http.ResponseWriter, r *http.Request, params UpdateEmployeeRecordSettingsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29777,6 +29830,65 @@ func (siw *ServerInterfaceWrapper) SendEmailTest(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SendEmailTest(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEmployeeRecordSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetEmployeeRecordSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEmployeeRecordSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateEmployeeRecordSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateEmployeeRecordSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateEmployeeRecordSettingsParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateEmployeeRecordSettings(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -47280,6 +47392,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/aadhaar-settings", wrapper.UpdateAadhaarSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/employee-record-settings", wrapper.GetEmployeeRecordSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/employee-record-settings", wrapper.UpdateEmployeeRecordSettings)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/email-sending", wrapper.GetEmailSending)
@@ -67685,6 +67803,460 @@ type SendEmailTestdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SendEmailTestdefaultApplicationProblemPlusJSONResponse) VisitSendEmailTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeRecordSettingsRequestObject struct {
+}
+
+type GetEmployeeRecordSettingsResponseObject interface {
+	VisitGetEmployeeRecordSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetEmployeeRecordSettings200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type GetEmployeeRecordSettings200JSONResponse struct {
+	Body    EmployeeRecordSettings
+	Headers GetEmployeeRecordSettings200ResponseHeaders
+}
+
+func (response GetEmployeeRecordSettings200JSONResponse) VisitGetEmployeeRecordSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeRecordSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeeRecordSettings401ApplicationProblemPlusJSONResponse) VisitGetEmployeeRecordSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeRecordSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeeRecordSettings403ApplicationProblemPlusJSONResponse) VisitGetEmployeeRecordSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeRecordSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeeRecordSettings429ApplicationProblemPlusJSONResponse) VisitGetEmployeeRecordSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeRecordSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetEmployeeRecordSettingsdefaultApplicationProblemPlusJSONResponse) VisitGetEmployeeRecordSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeRecordSettingsRequestObject struct {
+	Params UpdateEmployeeRecordSettingsParams
+	Body   *UpdateEmployeeRecordSettingsJSONRequestBody
+}
+
+type UpdateEmployeeRecordSettingsResponseObject interface {
+	VisitUpdateEmployeeRecordSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateEmployeeRecordSettings200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type UpdateEmployeeRecordSettings200JSONResponse struct {
+	Body    EmployeeRecordSettings
+	Headers UpdateEmployeeRecordSettings200ResponseHeaders
+}
+
+func (response UpdateEmployeeRecordSettings200JSONResponse) VisitUpdateEmployeeRecordSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeRecordSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmployeeRecordSettings401ApplicationProblemPlusJSONResponse) VisitUpdateEmployeeRecordSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeRecordSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmployeeRecordSettings403ApplicationProblemPlusJSONResponse) VisitUpdateEmployeeRecordSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeRecordSettings409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmployeeRecordSettings409ApplicationProblemPlusJSONResponse) VisitUpdateEmployeeRecordSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeRecordSettings412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmployeeRecordSettings412ApplicationProblemPlusJSONResponse) VisitUpdateEmployeeRecordSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeRecordSettings422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmployeeRecordSettings422ApplicationProblemPlusJSONResponse) VisitUpdateEmployeeRecordSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeRecordSettings428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmployeeRecordSettings428ApplicationProblemPlusJSONResponse) VisitUpdateEmployeeRecordSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeRecordSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmployeeRecordSettings429ApplicationProblemPlusJSONResponse) VisitUpdateEmployeeRecordSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeRecordSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateEmployeeRecordSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateEmployeeRecordSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -174142,6 +174714,12 @@ type StrictServerInterface interface {
 	// SendEmailTest Send a test email
 	// (POST /email-sending/test)
 	SendEmailTest(ctx context.Context, request SendEmailTestRequestObject) (SendEmailTestResponseObject, error)
+	// GetEmployeeRecordSettings Employee records settings
+	// (GET /employee-record-settings)
+	GetEmployeeRecordSettings(ctx context.Context, request GetEmployeeRecordSettingsRequestObject) (GetEmployeeRecordSettingsResponseObject, error)
+	// UpdateEmployeeRecordSettings Change the employee records settings
+	// (PUT /employee-record-settings)
+	UpdateEmployeeRecordSettings(ctx context.Context, request UpdateEmployeeRecordSettingsRequestObject) (UpdateEmployeeRecordSettingsResponseObject, error)
 	// ListEmployees Employee directory
 	// (GET /employees)
 	ListEmployees(ctx context.Context, request ListEmployeesRequestObject) (ListEmployeesResponseObject, error)
@@ -178426,6 +179004,63 @@ func (sh *strictHandler) SendEmailTest(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SendEmailTestResponseObject); ok {
 		if err := validResponse.VisitSendEmailTestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetEmployeeRecordSettings operation middleware
+func (sh *strictHandler) GetEmployeeRecordSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetEmployeeRecordSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetEmployeeRecordSettings(ctx, request.(GetEmployeeRecordSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEmployeeRecordSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEmployeeRecordSettingsResponseObject); ok {
+		if err := validResponse.VisitGetEmployeeRecordSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateEmployeeRecordSettings operation middleware
+func (sh *strictHandler) UpdateEmployeeRecordSettings(w http.ResponseWriter, r *http.Request, params UpdateEmployeeRecordSettingsParams) {
+	var request UpdateEmployeeRecordSettingsRequestObject
+
+	request.Params = params
+
+	var body UpdateEmployeeRecordSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateEmployeeRecordSettings(ctx, request.(UpdateEmployeeRecordSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateEmployeeRecordSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateEmployeeRecordSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateEmployeeRecordSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

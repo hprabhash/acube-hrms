@@ -2323,7 +2323,8 @@
          ],
          "canEdit": true,
          "canEndorse": false,
-         "canVerify": false
+         "canVerify": false,
+         "reminderDays": 60
         }
        }
       }
@@ -2435,7 +2436,8 @@
          ],
          "canEdit": true,
          "canEndorse": false,
-         "canVerify": false
+         "canVerify": false,
+         "reminderDays": 60
         }
        }
       }
@@ -2561,7 +2563,8 @@
          ],
          "canEdit": true,
          "canEndorse": false,
-         "canVerify": false
+         "canVerify": false,
+         "reminderDays": 60
         }
        }
       }
@@ -2664,7 +2667,8 @@
          ],
          "canEdit": true,
          "canEndorse": false,
-         "canVerify": false
+         "canVerify": false,
+         "reminderDays": 60
         }
        }
       }
@@ -2784,7 +2788,8 @@
          ],
          "canEdit": true,
          "canEndorse": false,
-         "canVerify": false
+         "canVerify": false,
+         "reminderDays": 60
         }
        }
       }
@@ -2909,7 +2914,8 @@
          ],
          "canEdit": true,
          "canEndorse": false,
-         "canVerify": false
+         "canVerify": false,
+         "reminderDays": 60
         }
        }
       }
@@ -3009,7 +3015,8 @@
          ],
          "canEdit": true,
          "canEndorse": false,
-         "canVerify": false
+         "canVerify": false,
+         "reminderDays": 60
         }
        }
       }
@@ -11769,7 +11776,8 @@
          ],
          "canEdit": true,
          "canEndorse": false,
-         "canVerify": false
+         "canVerify": false,
+         "reminderDays": 60
         }
        }
       }
@@ -11896,7 +11904,8 @@
          ],
          "canEdit": true,
          "canEndorse": false,
-         "canVerify": false
+         "canVerify": false,
+         "reminderDays": 60
         }
        }
       }
@@ -12035,7 +12044,8 @@
          ],
          "canEdit": true,
          "canEndorse": false,
-         "canVerify": false
+         "canVerify": false,
+         "reminderDays": 60
         }
        }
       }
@@ -12142,7 +12152,8 @@
          ],
          "canEdit": true,
          "canEndorse": false,
-         "canVerify": false
+         "canVerify": false,
+         "reminderDays": 60
         }
        }
       }
@@ -12259,7 +12270,8 @@
          ],
          "canEdit": true,
          "canEndorse": false,
-         "canVerify": false
+         "canVerify": false,
+         "reminderDays": 60
         }
        }
       }
@@ -12351,7 +12363,8 @@
          ],
          "canEdit": true,
          "canEndorse": false,
-         "canVerify": false
+         "canVerify": false,
+         "reminderDays": 60
         }
        }
       }
@@ -12483,7 +12496,8 @@
          ],
          "canEdit": true,
          "canEndorse": false,
-         "canVerify": false
+         "canVerify": false,
+         "reminderDays": 60
         }
        }
       }
@@ -12621,7 +12635,8 @@
          ],
          "canEdit": true,
          "canEndorse": false,
-         "canVerify": false
+         "canVerify": false,
+         "reminderDays": 60
         }
        }
       }
@@ -12725,7 +12740,8 @@
          ],
          "canEdit": true,
          "canEndorse": false,
-         "canVerify": false
+         "canVerify": false,
+         "reminderDays": 60
         }
        }
       }
@@ -12843,7 +12859,8 @@
          ],
          "canEdit": true,
          "canEndorse": false,
-         "canVerify": false
+         "canVerify": false,
+         "reminderDays": 60
         }
        }
       }
@@ -32409,6 +32426,157 @@
          "noticeText": "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary. What we keep: only the last 4 digits.",
          "noticeVersion": 1,
          "source": "Owner decision 2026-12-16 (F6): the last 4 digits only, with consent; provisional default, legal adviser to confirm (BR-DATA-002)",
+         "effectiveFrom": null,
+         "version": "\"1765965600000000\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/employee-record-settings": {
+   "get": {
+    "operationId": "getEmployeeRecordSettings",
+    "tags": [
+     "People"
+    ],
+    "summary": "Employee records settings",
+    "description": "The certification reminder days (Z-41c2, IMP-342; 60 by default, from the design), with their version and source.",
+    "x-acube-authorization": {
+     "permission": "employees.records.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The company's settings; employees.records.manage also reads. Everyone sees the reminder days with their own certifications (getMySkills)."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The settings.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeRecordSettings"
+        },
+        "example": {
+         "certificationReminderDays": 60,
+         "source": "Design 2026-12-12 (Profile, \"Expiry reminders are sent 60 days ahead\"); provisional default (IMP-342)",
+         "effectiveFrom": null,
+         "version": "\"1765965600000000\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateEmployeeRecordSettings",
+    "tags": [
+     "People"
+    ],
+    "summary": "Change the employee records settings",
+    "description": "A new version of the employee_records area (IMP-152) from today. A locked area is 409 setting_locked. The reminder days run from 1 to 365 (422 /certificationReminderDays).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "employees.records.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "employee_records.settings_updated",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EmployeeRecordSettingsPut"
+       },
+       "example": {
+        "certificationReminderDays": 45
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The settings.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeRecordSettings"
+        },
+        "example": {
+         "certificationReminderDays": 60,
+         "source": "Design 2026-12-12 (Profile, \"Expiry reminders are sent 60 days ahead\"); provisional default (IMP-342)",
          "effectiveFrom": null,
          "version": "\"1765965600000000\""
         }
@@ -64594,7 +64762,7 @@
      "status": {
       "type": "string",
       "pattern": "^(valid|expiring|expired)$",
-      "description": "Expired after its expiry date, expiring within 60 days of it (the design's \"Renew soon\"), otherwise valid."
+      "description": "Expired after its expiry date, expiring within the reminder days before it (the design's \"Renew soon\"; reminderDays, 60 by default, Z-41c2), otherwise valid."
      },
      "verifiedBy": {
       "type": [
@@ -64623,7 +64791,8 @@
      "certifications",
      "canEdit",
      "canEndorse",
-     "canVerify"
+     "canVerify",
+     "reminderDays"
     ],
     "properties": {
      "employeeId": {
@@ -64655,6 +64824,12 @@
      "canVerify": {
       "type": "boolean",
       "description": "Whether the caller is HR managing the person's records and not the person, who verifies certifications."
+     },
+     "reminderDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365,
+      "description": "The employee records settings' reminder days (Z-41c2; 60 by default): the employee is reminded this many days before a certification expires, and it shows \"Renew soon\" from then."
      }
     }
    },
@@ -66434,7 +66609,8 @@
      "policies",
      "statutory_outputs",
      "appraisals",
-     "retention"
+     "retention",
+     "employee_records"
     ],
     "description": "A policy settings area; each is one existing settings store and the tables its lock covers."
    },
@@ -80856,6 +81032,54 @@
       "minLength": 40,
       "maxLength": 4000,
       "description": "The purpose notice; 40 to 4000 characters."
+     }
+    }
+   },
+   "EmployeeRecordSettings": {
+    "type": "object",
+    "description": "The employee records settings (Z-41c2, IMP-342), area employee_records: provisional defaults the company edits, versioned and lockable like every policy area (IMP-152).",
+    "required": [
+     "certificationReminderDays",
+     "source",
+     "effectiveFrom",
+     "version"
+    ],
+    "properties": {
+     "certificationReminderDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365,
+      "description": "How many days before a certification expires the employee is reminded (60 by default, from the design)."
+     },
+     "source": {
+      "type": "string",
+      "description": "The source of the settings in force (the design's default, or a company setting)."
+     },
+     "effectiveFrom": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date",
+      "description": "The day the settings in force apply from; null for the default."
+     },
+     "version": {
+      "type": "string",
+      "description": "The ETag value for If-Match."
+     }
+    }
+   },
+   "EmployeeRecordSettingsPut": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "certificationReminderDays"
+    ],
+    "properties": {
+     "certificationReminderDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365
      }
     }
    },
