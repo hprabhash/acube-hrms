@@ -2208,3 +2208,9 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
 - **No new figure.** The same movement report and rolling definition as the KPI, narrowed by branchId. The server applies the viewer's grants, so no branch beyond them is requested or shown.
 - **Requests.** One per branch row. The loader is keyed on the branch ids and the period, so it does not refetch on other renders. A failed branch shows a dash, not the whole card's error.
 - **TDD.** z51h-branch-attrition.test.tsx ran red (no column) before the change. The report tests (68), tsc, lint, and the people overview spec on desktop-light and mobile-light (27 passed, 3 skipped) all pass.
+
+## Z-51i: recent employee activity (self-review; Codex unavailable until 11 Jan 2027)
+
+- **Access.** The card renders, and the request is made, only with `audit.view`, which the API also enforces (all-branch grant, IMP-065). The second test pins that nothing is requested without it.
+- **No personal data beyond the audit log's.** It shows the actor's display name and the action, never the details payload.
+- **TDD.** z51i-recent-activity.test.tsx ran red (1 failed) before the card. The report and activity tests (77), tsc, lint and the people overview spec (2 passed) pass.

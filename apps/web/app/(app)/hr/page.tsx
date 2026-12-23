@@ -20,17 +20,19 @@ export default async function PeopleOverviewPage() {
       <PageMain>
         <PageHeader
           title="People overview"
-          description={`Headcount, joiners and leavers, attendance and leave as of ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${today}T00:00:00Z`))}. Open positions and recent employee activity are not built yet.`}
+          description={`Headcount, joiners and leavers, attendance and leave as of ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${today}T00:00:00Z`))}. Open positions are not built yet.`}
         />
         {allowed ? (
           <PeopleOverviewScreen
             csrfToken={session.csrfToken}
             today={today}
+            timeZone={session.organization.timezone}
             can={{
               leave: can("leave.view"),
               attendance: can("attendance.view"),
               approvals: can("approvals.decide"),
               bankChanges: can("employees.bank.view") || can("employees.bank.manage"),
+              audit: can("audit.view"),
             }}
           />
         ) : (

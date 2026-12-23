@@ -27,6 +27,7 @@ import {
   type Page,
 } from "@/features/leave/leave-client";
 import { groupTeamLeave } from "@/features/leave/team-leave-logic";
+import { listAuditEvents } from "@/features/activity/activity-client";
 import { listChangeRequests, type ChangeRequest } from "@/features/employees/profile-changes-client";
 import type { Result } from "@/lib/api-result";
 import { listBranches, type Branch } from "@/features/organization/org-client";
@@ -55,6 +56,8 @@ export type OverviewAccess = {
   approvals: boolean;
   /** employees.bank.view or .manage: the bank detail changes waiting in the viewer's branches (IMP-143). */
   bankChanges?: boolean;
+  /** audit.view: the recent employee activity from the audit log (Z-51i, IMP-367). */
+  audit?: boolean;
 };
 
 function Card({
@@ -144,10 +147,13 @@ const Bar = ({ pct }: { pct: number }) => (
 export function PeopleOverview({
   api,
   today,
+  timeZone = "UTC",
   can,
 }: {
   api: ApiClient;
   today: string;
+  /** The company's time zone, for the activity times. */
+  timeZone?: string;
   can: OverviewAccess;
 }) {
   const [branchId, setBranchId] = useState("");
@@ -242,7 +248,63 @@ export function PeopleOverview({
         changes={changes}
         retryChanges={retryChanges}
       />
+      {can.audit && <RecentActivity api={api} timeZone={timeZone} />}
     </div>
+  );
+}
+
+/** Z-51i (KL-98): a few clearer names; any other employee action reads from its code. */
+const ACTIVITY_WORDS: Record<string, string> = {
+  "employee.created": "Employee record created",
+  "employee.imported": "Employee imported",
+  "employee.updated": "Employee record updated",
+  "employee.contact_updated": "Contact details changed",
+};
+
+/** An employee audit action in words: "employee.bank_change_approved" reads "Bank change approved". */
+export function activityWords(action: string): string {
+  const known = ACTIVITY_WORDS[action];
+  if (known) return known;
+  const rest = action.split(".").slice(1).join(" ").replace(/_/g, " ");
+  return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : action;
+}
+
+const activityTime = (iso: string, timeZone: string) =>
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(iso));
+
+/**
+ * Z-51i (KL-98; IMP-367; HRDashboard.dc.html "Recent employee activity"): the latest six events on
+ * employee records from the audit log, for holders of audit.view (all branches; the audit log is
+ * the company's). The full log, with its filters and details, is on /audit.
+ */
+function RecentActivity({ api, timeZone }: { api: ApiClient; timeZone: string }) {
+  const [events, retry] = useLoad(() => listAuditEvents(api, { entityType: "employee", limit: 6 }), [api]);
+  return (
+    <Card
+      title="Recent employee activity"
+      note="Joiners, exits and record changes, newest first"
+      action={<MoreLink href="/audit">Audit log</MoreLink>}
+    >
+      <Body state={events} retry={retry} what="activity">
+        {(p) =>
+          p.data.length === 0 ? (
+            <p className="text-[13px] text-ac-muted">No changes to employee records yet.</p>
+          ) : (
+            <ul className="divide-y divide-ac-border">
+              {p.data.map((e) => (
+                <li key={e.id} className="grid gap-0.5 py-2.5">
+                  <span className="text-[13px] font-medium break-words text-ac-fg">{activityWords(e.action)}</span>
+                  <span className="text-[12px] text-ac-muted">
+                    {`${e.actor.user?.displayName ?? (e.actor.type === "platform" ? "Platform support" : "System")} · `}
+                    <time dateTime={e.occurredAt}>{activityTime(e.occurredAt, timeZone)}</time>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </Body>
+    </Card>
   );
 }
 

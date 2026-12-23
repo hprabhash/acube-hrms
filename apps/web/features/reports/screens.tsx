@@ -70,12 +70,14 @@ export function SavedReportScreen({
 export function PeopleOverviewScreen({
   csrfToken,
   today,
+  timeZone,
   can,
 }: {
   csrfToken: string;
   today: string;
+  timeZone: string;
   can: OverviewAccess;
 }) {
   const api = useApi(csrfToken);
-  return <PeopleOverview api={api} today={today} can={can} />;
+  return <PeopleOverview api={api} today={today} timeZone={timeZone} can={can} />;
 }

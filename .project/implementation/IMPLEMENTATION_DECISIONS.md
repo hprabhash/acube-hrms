@@ -8749,3 +8749,20 @@ Still open on KL-98:
 - open positions (no recruitment module);
 - recent employee activity;
 - comparisons with last month.
+
+## IMP-367: Z-51i, recent employee activity in the people overview (KL-98; HRDashboard.dc.html)
+
+A "Recent employee activity" card shows the latest six audit events on employee records (`GET /audit-events?entityType=employee&limit=6`), newest first. Each shows:
+- the action in words: a few clearer names, otherwise read from its code ("employee.bank_change_approved" reads "Bank change approved");
+- who did it, or "System";
+- when, in the company's time zone.
+
+"Audit log" opens the full log.
+
+**Provisional choice (mine).** The card is the audit log's, so it shows only to holders of `audit.view` (org admins by default) and is never requested without it. HR without audit access does not see it. Widening that is a role change for the owner in Users & roles, not a code change. It covers the whole company, like the audit log, so the branch filter does not narrow it.
+
+Still open on KL-98:
+- late arrivals and outside-office marks;
+- on duty;
+- open positions;
+- comparisons with last month.

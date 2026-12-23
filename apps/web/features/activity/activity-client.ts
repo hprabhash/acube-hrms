@@ -9,7 +9,7 @@ export type Page<T> = { data: T[]; nextCursor: string | null };
 const page = <T,>(r: Result<{ readonly data: readonly T[]; readonly page: { readonly nextCursor?: string | null } }>): Result<Page<T>> =>
   r.kind === "ok" ? { kind: "ok", data: { data: Array.from(r.data.data), nextCursor: r.data.page.nextCursor ?? null } } : r;
 
-export type AuditQuery = { from?: string; to?: string; action?: string; entityType?: string; cursor?: string };
+export type AuditQuery = { from?: string; to?: string; action?: string; entityType?: string; cursor?: string; limit?: number };
 export const listAuditEvents = async (api: ApiClient, q: AuditQuery = {}) =>
   page<AuditEvent>(await call(() => api.GET("/audit-events", { params: { query: { limit: 50, ...q } } })));
 
