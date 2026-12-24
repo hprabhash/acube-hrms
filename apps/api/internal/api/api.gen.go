@@ -1179,6 +1179,69 @@ func (e CompOffRequestDays) Valid() bool {
 	}
 }
 
+// Defines values for CompanySuspensionRequestReasonCode.
+const (
+	CompanySuspensionRequestReasonCodeHostileOrCompromisedAccount CompanySuspensionRequestReasonCode = "hostile_or_compromised_account"
+	CompanySuspensionRequestReasonCodeOther                       CompanySuspensionRequestReasonCode = "other"
+)
+
+// Valid indicates whether the value is a known member of the CompanySuspensionRequestReasonCode enum.
+func (e CompanySuspensionRequestReasonCode) Valid() bool {
+	switch e {
+	case CompanySuspensionRequestReasonCodeHostileOrCompromisedAccount:
+		return true
+	case CompanySuspensionRequestReasonCodeOther:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CompanySuspensionRequestStatus.
+const (
+	CompanySuspensionRequestStatusActioned         CompanySuspensionRequestStatus = "actioned"
+	CompanySuspensionRequestStatusCancelled        CompanySuspensionRequestStatus = "cancelled"
+	CompanySuspensionRequestStatusDismissed        CompanySuspensionRequestStatus = "dismissed"
+	CompanySuspensionRequestStatusNoLongerEligible CompanySuspensionRequestStatus = "no_longer_eligible"
+	CompanySuspensionRequestStatusOpen             CompanySuspensionRequestStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the CompanySuspensionRequestStatus enum.
+func (e CompanySuspensionRequestStatus) Valid() bool {
+	switch e {
+	case CompanySuspensionRequestStatusActioned:
+		return true
+	case CompanySuspensionRequestStatusCancelled:
+		return true
+	case CompanySuspensionRequestStatusDismissed:
+		return true
+	case CompanySuspensionRequestStatusNoLongerEligible:
+		return true
+	case CompanySuspensionRequestStatusOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CompanySuspensionRequestCreateReasonCode.
+const (
+	CompanySuspensionRequestCreateReasonCodeHostileOrCompromisedAccount CompanySuspensionRequestCreateReasonCode = "hostile_or_compromised_account"
+	CompanySuspensionRequestCreateReasonCodeOther                       CompanySuspensionRequestCreateReasonCode = "other"
+)
+
+// Valid indicates whether the value is a known member of the CompanySuspensionRequestCreateReasonCode enum.
+func (e CompanySuspensionRequestCreateReasonCode) Valid() bool {
+	switch e {
+	case CompanySuspensionRequestCreateReasonCodeHostileOrCompromisedAccount:
+		return true
+	case CompanySuspensionRequestCreateReasonCodeOther:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ComponentKind.
 const (
 	ComponentKindDeduction ComponentKind = "deduction"
@@ -5238,6 +5301,48 @@ func (e StatutoryWarningCode) Valid() bool {
 	}
 }
 
+// Defines values for SuspensionRequestSummaryReasonCode.
+const (
+	SuspensionRequestSummaryReasonCodeHostileOrCompromisedAccount SuspensionRequestSummaryReasonCode = "hostile_or_compromised_account"
+	SuspensionRequestSummaryReasonCodeOther                       SuspensionRequestSummaryReasonCode = "other"
+)
+
+// Valid indicates whether the value is a known member of the SuspensionRequestSummaryReasonCode enum.
+func (e SuspensionRequestSummaryReasonCode) Valid() bool {
+	switch e {
+	case SuspensionRequestSummaryReasonCodeHostileOrCompromisedAccount:
+		return true
+	case SuspensionRequestSummaryReasonCodeOther:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SuspensionRequestSummaryStatus.
+const (
+	SuspensionRequestSummaryStatusActioned  SuspensionRequestSummaryStatus = "actioned"
+	SuspensionRequestSummaryStatusCancelled SuspensionRequestSummaryStatus = "cancelled"
+	SuspensionRequestSummaryStatusDismissed SuspensionRequestSummaryStatus = "dismissed"
+	SuspensionRequestSummaryStatusOpen      SuspensionRequestSummaryStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the SuspensionRequestSummaryStatus enum.
+func (e SuspensionRequestSummaryStatus) Valid() bool {
+	switch e {
+	case SuspensionRequestSummaryStatusActioned:
+		return true
+	case SuspensionRequestSummaryStatusCancelled:
+		return true
+	case SuspensionRequestSummaryStatusDismissed:
+		return true
+	case SuspensionRequestSummaryStatusOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TaxDeclarationStatus.
 const (
 	TaxDeclarationStatusDraft      TaxDeclarationStatus = "draft"
@@ -8805,6 +8910,43 @@ type CompOffRequestCreditIfApproved string
 
 // CompOffRequestDays The credit, once approved.
 type CompOffRequestDays string
+
+// CompanySuspensionRequest defines model for CompanySuspensionRequest.
+type CompanySuspensionRequest struct {
+	DecidedAt   *time.Time                         `json:"decidedAt"`
+	Id          openapi_types.UUID                 `json:"id"`
+	ReasonCode  CompanySuspensionRequestReasonCode `json:"reasonCode"`
+	RequestedAt time.Time                          `json:"requestedAt"`
+
+	// Status actioned: the company was suspended. no_longer_eligible: dismissed by the system because the conditions changed.
+	Status CompanySuspensionRequestStatus `json:"status"`
+}
+
+// CompanySuspensionRequestReasonCode defines model for CompanySuspensionRequest.ReasonCode.
+type CompanySuspensionRequestReasonCode string
+
+// CompanySuspensionRequestStatus actioned: the company was suspended. no_longer_eligible: dismissed by the system because the conditions changed.
+type CompanySuspensionRequestStatus string
+
+// CompanySuspensionRequestCreate defines model for CompanySuspensionRequestCreate.
+type CompanySuspensionRequestCreate struct {
+	ReasonCode CompanySuspensionRequestCreateReasonCode `json:"reasonCode"`
+}
+
+// CompanySuspensionRequestCreateReasonCode defines model for CompanySuspensionRequestCreate.ReasonCode.
+type CompanySuspensionRequestCreateReasonCode string
+
+// CompanySuspensionState KL-116 (design 04-07). The same empty answer for anyone who may not see requests about the person.
+type CompanySuspensionState struct {
+	// Available The caller may file a request about the person now.
+	Available bool `json:"available"`
+
+	// OtherOpen Another request, about someone else, is open for the company (only one may be).
+	OtherOpen bool `json:"otherOpen"`
+
+	// Request The latest request about the person, or null.
+	Request *CompanySuspensionRequest `json:"request"`
+}
 
 // ComponentCode Unique in the company. BASIC is the line percent-of-basic lines refer to.
 type ComponentCode = string
@@ -17365,6 +17507,28 @@ type StructureLineWrite struct {
 	Value *string `json:"value"`
 }
 
+// SuspensionRequestPage defines model for SuspensionRequestPage.
+type SuspensionRequestPage struct {
+	Data []SuspensionRequestSummary `json:"data"`
+	Page PageInfo                   `json:"page"`
+}
+
+// SuspensionRequestSummary KL-116 (design 02-07). Never who filed it or whom it concerns.
+type SuspensionRequestSummary struct {
+	Id          openapi_types.UUID                 `json:"id"`
+	ReasonCode  SuspensionRequestSummaryReasonCode `json:"reasonCode"`
+	RequestedAt time.Time                          `json:"requestedAt"`
+	Status      SuspensionRequestSummaryStatus     `json:"status"`
+	TenantId    openapi_types.UUID                 `json:"tenantId"`
+	TenantName  string                             `json:"tenantName"`
+}
+
+// SuspensionRequestSummaryReasonCode defines model for SuspensionRequestSummary.ReasonCode.
+type SuspensionRequestSummaryReasonCode string
+
+// SuspensionRequestSummaryStatus defines model for SuspensionRequestSummary.Status.
+type SuspensionRequestSummaryStatus string
+
 // TaxDeclaration defines model for TaxDeclaration.
 type TaxDeclaration struct {
 	// Editable Whether the employee may change it today.
@@ -20665,6 +20829,15 @@ type ListSecondAdminRequestsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListSuspensionRequestsParams defines parameters for ListSuspensionRequests.
+type ListSuspensionRequestsParams struct {
+	// Cursor Opaque cursor from `page.nextCursor`.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Page size.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListTenantsParams defines parameters for ListTenants.
 type ListTenantsParams struct {
 	Status *ListTenantsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -21126,6 +21299,12 @@ type ListUsersParamsStatus string
 
 // GrantUserRoleParams defines parameters for GrantUserRole.
 type GrantUserRoleParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// RequestCompanySuspensionParams defines parameters for RequestCompanySuspension.
+type RequestCompanySuspensionParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
@@ -21945,6 +22124,9 @@ type RecoverUserAccountJSONRequestBody = AccountRecovery
 
 // GrantUserRoleJSONRequestBody defines body for GrantUserRole for application/json ContentType.
 type GrantUserRoleJSONRequestBody = UserRoleCreate
+
+// RequestCompanySuspensionJSONRequestBody defines body for RequestCompanySuspension for application/json ContentType.
+type RequestCompanySuspensionJSONRequestBody = CompanySuspensionRequestCreate
 
 // ImportYearToDateJSONRequestBody defines body for ImportYearToDate for application/json ContentType.
 type ImportYearToDateJSONRequestBody = YearToDateImport
@@ -23961,6 +24143,15 @@ type ServerInterface interface {
 	// FulfilSecondAdminRequest Fulfil a second-administrator request
 	// (POST /platform/second-admin-requests/{requestId}/fulfil)
 	FulfilSecondAdminRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
+	// ListSuspensionRequests Company suspension requests
+	// (GET /platform/suspension-requests)
+	ListSuspensionRequests(w http.ResponseWriter, r *http.Request, params ListSuspensionRequestsParams)
+	// ActionSuspensionRequest Suspend the company from a request
+	// (POST /platform/suspension-requests/{requestId}/action)
+	ActionSuspensionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
+	// DismissSuspensionRequest Dismiss a suspension request
+	// (POST /platform/suspension-requests/{requestId}/dismiss)
+	DismissSuspensionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
 	// ListTenants Organizations
 	// (GET /platform/tenants)
 	ListTenants(w http.ResponseWriter, r *http.Request, params ListTenantsParams)
@@ -24219,6 +24410,9 @@ type ServerInterface interface {
 	// UpdateShift Change a shift
 	// (PATCH /shifts/{shiftId})
 	UpdateShift(w http.ResponseWriter, r *http.Request, shiftId openapi_types.UUID, params UpdateShiftParams)
+	// CancelCompanySuspensionRequest Cancel a company suspension request
+	// (DELETE /suspension-requests/{requestId})
+	CancelCompanySuspensionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
 	// ListTeamAppraisals Appraisals I rate
 	// (GET /team/appraisals)
 	ListTeamAppraisals(w http.ResponseWriter, r *http.Request)
@@ -24330,6 +24524,12 @@ type ServerInterface interface {
 	// ListUserStatusChanges Sign-in status history
 	// (GET /users/{userId}/status-changes)
 	ListUserStatusChanges(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// GetCompanySuspensionRequest Company suspension requests about a person
+	// (GET /users/{userId}/suspension-request)
+	GetCompanySuspensionRequest(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// RequestCompanySuspension Ask the platform team to suspend the company
+	// (POST /users/{userId}/suspension-request)
+	RequestCompanySuspension(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID, params RequestCompanySuspensionParams)
 	// RevokeUserDevices Forget a user's trusted browsers
 	// (DELETE /users/{userId}/trusted-devices)
 	RevokeUserDevices(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
@@ -27515,6 +27715,24 @@ func (_ Unimplemented) FulfilSecondAdminRequest(w http.ResponseWriter, r *http.R
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListSuspensionRequests Company suspension requests
+// (GET /platform/suspension-requests)
+func (_ Unimplemented) ListSuspensionRequests(w http.ResponseWriter, r *http.Request, params ListSuspensionRequestsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ActionSuspensionRequest Suspend the company from a request
+// (POST /platform/suspension-requests/{requestId}/action)
+func (_ Unimplemented) ActionSuspensionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DismissSuspensionRequest Dismiss a suspension request
+// (POST /platform/suspension-requests/{requestId}/dismiss)
+func (_ Unimplemented) DismissSuspensionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListTenants Organizations
 // (GET /platform/tenants)
 func (_ Unimplemented) ListTenants(w http.ResponseWriter, r *http.Request, params ListTenantsParams) {
@@ -28031,6 +28249,12 @@ func (_ Unimplemented) UpdateShift(w http.ResponseWriter, r *http.Request, shift
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CancelCompanySuspensionRequest Cancel a company suspension request
+// (DELETE /suspension-requests/{requestId})
+func (_ Unimplemented) CancelCompanySuspensionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListTeamAppraisals Appraisals I rate
 // (GET /team/appraisals)
 func (_ Unimplemented) ListTeamAppraisals(w http.ResponseWriter, r *http.Request) {
@@ -28250,6 +28474,18 @@ func (_ Unimplemented) RevokeUserSessions(w http.ResponseWriter, r *http.Request
 // ListUserStatusChanges Sign-in status history
 // (GET /users/{userId}/status-changes)
 func (_ Unimplemented) ListUserStatusChanges(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCompanySuspensionRequest Company suspension requests about a person
+// (GET /users/{userId}/suspension-request)
+func (_ Unimplemented) GetCompanySuspensionRequest(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RequestCompanySuspension Ask the platform team to suspend the company
+// (POST /users/{userId}/suspension-request)
+func (_ Unimplemented) RequestCompanySuspension(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID, params RequestCompanySuspensionParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -45406,6 +45642,104 @@ func (siw *ServerInterfaceWrapper) FulfilSecondAdminRequest(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// ListSuspensionRequests operation middleware
+func (siw *ServerInterfaceWrapper) ListSuspensionRequests(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSuspensionRequestsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSuspensionRequests(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ActionSuspensionRequest operation middleware
+func (siw *ServerInterfaceWrapper) ActionSuspensionRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", chi.URLParam(r, "requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ActionSuspensionRequest(w, r, requestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DismissSuspensionRequest operation middleware
+func (siw *ServerInterfaceWrapper) DismissSuspensionRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", chi.URLParam(r, "requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DismissSuspensionRequest(w, r, requestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTenants operation middleware
 func (siw *ServerInterfaceWrapper) ListTenants(w http.ResponseWriter, r *http.Request) {
 
@@ -48740,6 +49074,32 @@ func (siw *ServerInterfaceWrapper) UpdateShift(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// CancelCompanySuspensionRequest operation middleware
+func (siw *ServerInterfaceWrapper) CancelCompanySuspensionRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", chi.URLParam(r, "requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelCompanySuspensionRequest(w, r, requestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTeamAppraisals operation middleware
 func (siw *ServerInterfaceWrapper) ListTeamAppraisals(w http.ResponseWriter, r *http.Request) {
 
@@ -49841,6 +50201,82 @@ func (siw *ServerInterfaceWrapper) ListUserStatusChanges(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// GetCompanySuspensionRequest operation middleware
+func (siw *ServerInterfaceWrapper) GetCompanySuspensionRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCompanySuspensionRequest(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestCompanySuspension operation middleware
+func (siw *ServerInterfaceWrapper) RequestCompanySuspension(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RequestCompanySuspensionParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestCompanySuspension(w, r, userId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RevokeUserDevices operation middleware
 func (siw *ServerInterfaceWrapper) RevokeUserDevices(w http.ResponseWriter, r *http.Request) {
 
@@ -50303,6 +50739,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/users/{userId}/recovery", wrapper.RecoverUserAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/users/{userId}/suspension-request", wrapper.GetCompanySuspensionRequest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/{userId}/suspension-request", wrapper.RequestCompanySuspension)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/suspension-requests/{requestId}", wrapper.CancelCompanySuspensionRequest)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/users/{userId}/roles", wrapper.ListUserRoles)
@@ -51956,6 +52401,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/platform/second-admin-requests/{requestId}/fulfil", wrapper.FulfilSecondAdminRequest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/platform/suspension-requests", wrapper.ListSuspensionRequests)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/platform/suspension-requests/{requestId}/action", wrapper.ActionSuspensionRequest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/platform/suspension-requests/{requestId}/dismiss", wrapper.DismissSuspensionRequest)
 	})
 
 	return r
@@ -162703,6 +163157,579 @@ func (response FulfilSecondAdminRequestdefaultApplicationProblemPlusJSONResponse
 	return err
 }
 
+type ListSuspensionRequestsRequestObject struct {
+	Params ListSuspensionRequestsParams
+}
+
+type ListSuspensionRequestsResponseObject interface {
+	VisitListSuspensionRequestsResponse(w http.ResponseWriter) error
+}
+
+type ListSuspensionRequests200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListSuspensionRequests200JSONResponse struct {
+	Body    SuspensionRequestPage
+	Headers ListSuspensionRequests200ResponseHeaders
+}
+
+func (response ListSuspensionRequests200JSONResponse) VisitListSuspensionRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSuspensionRequests401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListSuspensionRequests401ApplicationProblemPlusJSONResponse) VisitListSuspensionRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSuspensionRequests403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListSuspensionRequests403ApplicationProblemPlusJSONResponse) VisitListSuspensionRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSuspensionRequests429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListSuspensionRequests429ApplicationProblemPlusJSONResponse) VisitListSuspensionRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSuspensionRequestsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListSuspensionRequestsdefaultApplicationProblemPlusJSONResponse) VisitListSuspensionRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActionSuspensionRequestRequestObject struct {
+	RequestId openapi_types.UUID `json:"requestId"`
+}
+
+type ActionSuspensionRequestResponseObject interface {
+	VisitActionSuspensionRequestResponse(w http.ResponseWriter) error
+}
+
+type ActionSuspensionRequest204Response = NoContentResponse
+
+func (response ActionSuspensionRequest204Response) VisitActionSuspensionRequestResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type ActionSuspensionRequest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ActionSuspensionRequest401ApplicationProblemPlusJSONResponse) VisitActionSuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActionSuspensionRequest403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ActionSuspensionRequest403ApplicationProblemPlusJSONResponse) VisitActionSuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActionSuspensionRequest404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ActionSuspensionRequest404ApplicationProblemPlusJSONResponse) VisitActionSuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActionSuspensionRequest409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ActionSuspensionRequest409ApplicationProblemPlusJSONResponse) VisitActionSuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActionSuspensionRequest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ActionSuspensionRequest429ApplicationProblemPlusJSONResponse) VisitActionSuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActionSuspensionRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ActionSuspensionRequestdefaultApplicationProblemPlusJSONResponse) VisitActionSuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissSuspensionRequestRequestObject struct {
+	RequestId openapi_types.UUID `json:"requestId"`
+}
+
+type DismissSuspensionRequestResponseObject interface {
+	VisitDismissSuspensionRequestResponse(w http.ResponseWriter) error
+}
+
+type DismissSuspensionRequest204Response = NoContentResponse
+
+func (response DismissSuspensionRequest204Response) VisitDismissSuspensionRequestResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type DismissSuspensionRequest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DismissSuspensionRequest401ApplicationProblemPlusJSONResponse) VisitDismissSuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissSuspensionRequest403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DismissSuspensionRequest403ApplicationProblemPlusJSONResponse) VisitDismissSuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissSuspensionRequest404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DismissSuspensionRequest404ApplicationProblemPlusJSONResponse) VisitDismissSuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissSuspensionRequest409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DismissSuspensionRequest409ApplicationProblemPlusJSONResponse) VisitDismissSuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissSuspensionRequest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DismissSuspensionRequest429ApplicationProblemPlusJSONResponse) VisitDismissSuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissSuspensionRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response DismissSuspensionRequestdefaultApplicationProblemPlusJSONResponse) VisitDismissSuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListTenantsRequestObject struct {
 	Params ListTenantsParams
 }
@@ -181105,6 +182132,209 @@ func (response UpdateShiftdefaultApplicationProblemPlusJSONResponse) VisitUpdate
 	return err
 }
 
+type CancelCompanySuspensionRequestRequestObject struct {
+	RequestId openapi_types.UUID `json:"requestId"`
+}
+
+type CancelCompanySuspensionRequestResponseObject interface {
+	VisitCancelCompanySuspensionRequestResponse(w http.ResponseWriter) error
+}
+
+type CancelCompanySuspensionRequest204Response = NoContentResponse
+
+func (response CancelCompanySuspensionRequest204Response) VisitCancelCompanySuspensionRequestResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type CancelCompanySuspensionRequest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelCompanySuspensionRequest401ApplicationProblemPlusJSONResponse) VisitCancelCompanySuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelCompanySuspensionRequest403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CancelCompanySuspensionRequest403ApplicationProblemPlusJSONResponse) VisitCancelCompanySuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelCompanySuspensionRequest404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CancelCompanySuspensionRequest404ApplicationProblemPlusJSONResponse) VisitCancelCompanySuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelCompanySuspensionRequest409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CancelCompanySuspensionRequest409ApplicationProblemPlusJSONResponse) VisitCancelCompanySuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelCompanySuspensionRequest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CancelCompanySuspensionRequest429ApplicationProblemPlusJSONResponse) VisitCancelCompanySuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelCompanySuspensionRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CancelCompanySuspensionRequestdefaultApplicationProblemPlusJSONResponse) VisitCancelCompanySuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListTeamAppraisalsRequestObject struct {
 }
 
@@ -188796,6 +190026,442 @@ func (response ListUserStatusChangesdefaultApplicationProblemPlusJSONResponse) V
 	return err
 }
 
+type GetCompanySuspensionRequestRequestObject struct {
+	UserId openapi_types.UUID `json:"userId"`
+}
+
+type GetCompanySuspensionRequestResponseObject interface {
+	VisitGetCompanySuspensionRequestResponse(w http.ResponseWriter) error
+}
+
+type GetCompanySuspensionRequest200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetCompanySuspensionRequest200JSONResponse struct {
+	Body    CompanySuspensionState
+	Headers GetCompanySuspensionRequest200ResponseHeaders
+}
+
+func (response GetCompanySuspensionRequest200JSONResponse) VisitGetCompanySuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCompanySuspensionRequest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCompanySuspensionRequest401ApplicationProblemPlusJSONResponse) VisitGetCompanySuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCompanySuspensionRequest403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetCompanySuspensionRequest403ApplicationProblemPlusJSONResponse) VisitGetCompanySuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCompanySuspensionRequest404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCompanySuspensionRequest404ApplicationProblemPlusJSONResponse) VisitGetCompanySuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCompanySuspensionRequest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetCompanySuspensionRequest429ApplicationProblemPlusJSONResponse) VisitGetCompanySuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCompanySuspensionRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetCompanySuspensionRequestdefaultApplicationProblemPlusJSONResponse) VisitGetCompanySuspensionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCompanySuspensionRequestObject struct {
+	UserId openapi_types.UUID `json:"userId"`
+	Params RequestCompanySuspensionParams
+	Body   *RequestCompanySuspensionJSONRequestBody
+}
+
+type RequestCompanySuspensionResponseObject interface {
+	VisitRequestCompanySuspensionResponse(w http.ResponseWriter) error
+}
+
+type RequestCompanySuspension201ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RequestCompanySuspension201JSONResponse struct {
+	Body    CompanySuspensionState
+	Headers RequestCompanySuspension201ResponseHeaders
+}
+
+func (response RequestCompanySuspension201JSONResponse) VisitRequestCompanySuspensionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCompanySuspension401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RequestCompanySuspension401ApplicationProblemPlusJSONResponse) VisitRequestCompanySuspensionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCompanySuspension403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RequestCompanySuspension403ApplicationProblemPlusJSONResponse) VisitRequestCompanySuspensionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCompanySuspension404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RequestCompanySuspension404ApplicationProblemPlusJSONResponse) VisitRequestCompanySuspensionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCompanySuspension409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RequestCompanySuspension409ApplicationProblemPlusJSONResponse) VisitRequestCompanySuspensionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCompanySuspension422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RequestCompanySuspension422ApplicationProblemPlusJSONResponse) VisitRequestCompanySuspensionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCompanySuspension429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RequestCompanySuspension429ApplicationProblemPlusJSONResponse) VisitRequestCompanySuspensionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCompanySuspensiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RequestCompanySuspensiondefaultApplicationProblemPlusJSONResponse) VisitRequestCompanySuspensionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RevokeUserDevicesRequestObject struct {
 	UserId openapi_types.UUID `json:"userId"`
 }
@@ -190755,6 +192421,15 @@ type StrictServerInterface interface {
 	// FulfilSecondAdminRequest Fulfil a second-administrator request
 	// (POST /platform/second-admin-requests/{requestId}/fulfil)
 	FulfilSecondAdminRequest(ctx context.Context, request FulfilSecondAdminRequestRequestObject) (FulfilSecondAdminRequestResponseObject, error)
+	// ListSuspensionRequests Company suspension requests
+	// (GET /platform/suspension-requests)
+	ListSuspensionRequests(ctx context.Context, request ListSuspensionRequestsRequestObject) (ListSuspensionRequestsResponseObject, error)
+	// ActionSuspensionRequest Suspend the company from a request
+	// (POST /platform/suspension-requests/{requestId}/action)
+	ActionSuspensionRequest(ctx context.Context, request ActionSuspensionRequestRequestObject) (ActionSuspensionRequestResponseObject, error)
+	// DismissSuspensionRequest Dismiss a suspension request
+	// (POST /platform/suspension-requests/{requestId}/dismiss)
+	DismissSuspensionRequest(ctx context.Context, request DismissSuspensionRequestRequestObject) (DismissSuspensionRequestResponseObject, error)
 	// ListTenants Organizations
 	// (GET /platform/tenants)
 	ListTenants(ctx context.Context, request ListTenantsRequestObject) (ListTenantsResponseObject, error)
@@ -191013,6 +192688,9 @@ type StrictServerInterface interface {
 	// UpdateShift Change a shift
 	// (PATCH /shifts/{shiftId})
 	UpdateShift(ctx context.Context, request UpdateShiftRequestObject) (UpdateShiftResponseObject, error)
+	// CancelCompanySuspensionRequest Cancel a company suspension request
+	// (DELETE /suspension-requests/{requestId})
+	CancelCompanySuspensionRequest(ctx context.Context, request CancelCompanySuspensionRequestRequestObject) (CancelCompanySuspensionRequestResponseObject, error)
 	// ListTeamAppraisals Appraisals I rate
 	// (GET /team/appraisals)
 	ListTeamAppraisals(ctx context.Context, request ListTeamAppraisalsRequestObject) (ListTeamAppraisalsResponseObject, error)
@@ -191124,6 +192802,12 @@ type StrictServerInterface interface {
 	// ListUserStatusChanges Sign-in status history
 	// (GET /users/{userId}/status-changes)
 	ListUserStatusChanges(ctx context.Context, request ListUserStatusChangesRequestObject) (ListUserStatusChangesResponseObject, error)
+	// GetCompanySuspensionRequest Company suspension requests about a person
+	// (GET /users/{userId}/suspension-request)
+	GetCompanySuspensionRequest(ctx context.Context, request GetCompanySuspensionRequestRequestObject) (GetCompanySuspensionRequestResponseObject, error)
+	// RequestCompanySuspension Ask the platform team to suspend the company
+	// (POST /users/{userId}/suspension-request)
+	RequestCompanySuspension(ctx context.Context, request RequestCompanySuspensionRequestObject) (RequestCompanySuspensionResponseObject, error)
 	// RevokeUserDevices Forget a user's trusted browsers
 	// (DELETE /users/{userId}/trusted-devices)
 	RevokeUserDevices(ctx context.Context, request RevokeUserDevicesRequestObject) (RevokeUserDevicesResponseObject, error)
@@ -206357,6 +208041,84 @@ func (sh *strictHandler) FulfilSecondAdminRequest(w http.ResponseWriter, r *http
 	}
 }
 
+// ListSuspensionRequests operation middleware
+func (sh *strictHandler) ListSuspensionRequests(w http.ResponseWriter, r *http.Request, params ListSuspensionRequestsParams) {
+	var request ListSuspensionRequestsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListSuspensionRequests(ctx, request.(ListSuspensionRequestsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSuspensionRequests")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSuspensionRequestsResponseObject); ok {
+		if err := validResponse.VisitListSuspensionRequestsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ActionSuspensionRequest operation middleware
+func (sh *strictHandler) ActionSuspensionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	var request ActionSuspensionRequestRequestObject
+
+	request.RequestId = requestId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ActionSuspensionRequest(ctx, request.(ActionSuspensionRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ActionSuspensionRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ActionSuspensionRequestResponseObject); ok {
+		if err := validResponse.VisitActionSuspensionRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DismissSuspensionRequest operation middleware
+func (sh *strictHandler) DismissSuspensionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	var request DismissSuspensionRequestRequestObject
+
+	request.RequestId = requestId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DismissSuspensionRequest(ctx, request.(DismissSuspensionRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DismissSuspensionRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DismissSuspensionRequestResponseObject); ok {
+		if err := validResponse.VisitDismissSuspensionRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListTenants operation middleware
 func (sh *strictHandler) ListTenants(w http.ResponseWriter, r *http.Request, params ListTenantsParams) {
 	var request ListTenantsRequestObject
@@ -208814,6 +210576,32 @@ func (sh *strictHandler) UpdateShift(w http.ResponseWriter, r *http.Request, shi
 	}
 }
 
+// CancelCompanySuspensionRequest operation middleware
+func (sh *strictHandler) CancelCompanySuspensionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	var request CancelCompanySuspensionRequestRequestObject
+
+	request.RequestId = requestId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelCompanySuspensionRequest(ctx, request.(CancelCompanySuspensionRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelCompanySuspensionRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelCompanySuspensionRequestResponseObject); ok {
+		if err := validResponse.VisitCancelCompanySuspensionRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListTeamAppraisals operation middleware
 func (sh *strictHandler) ListTeamAppraisals(w http.ResponseWriter, r *http.Request) {
 	var request ListTeamAppraisalsRequestObject
@@ -209865,6 +211653,66 @@ func (sh *strictHandler) ListUserStatusChanges(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListUserStatusChangesResponseObject); ok {
 		if err := validResponse.VisitListUserStatusChangesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCompanySuspensionRequest operation middleware
+func (sh *strictHandler) GetCompanySuspensionRequest(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	var request GetCompanySuspensionRequestRequestObject
+
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCompanySuspensionRequest(ctx, request.(GetCompanySuspensionRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCompanySuspensionRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCompanySuspensionRequestResponseObject); ok {
+		if err := validResponse.VisitGetCompanySuspensionRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestCompanySuspension operation middleware
+func (sh *strictHandler) RequestCompanySuspension(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID, params RequestCompanySuspensionParams) {
+	var request RequestCompanySuspensionRequestObject
+
+	request.UserId = userId
+	request.Params = params
+
+	var body RequestCompanySuspensionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RequestCompanySuspension(ctx, request.(RequestCompanySuspensionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestCompanySuspension")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestCompanySuspensionResponseObject); ok {
+		if err := validResponse.VisitRequestCompanySuspensionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

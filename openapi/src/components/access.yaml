@@ -665,3 +665,43 @@ SecondAdminRequestCreate:
   properties:
     email: { type: string, maxLength: 320, description: The recipient's sign-in email. }
     displayName: { type: string, minLength: 1, maxLength: 200 }
+CompanySuspensionState:
+  type: object
+  additionalProperties: false
+  required: [available, otherOpen, request]
+  description: KL-116 (design 04-07). The same empty answer for anyone who may not see requests about the person.
+  properties:
+    available:
+      type: boolean
+      description: The caller may file a request about the person now.
+    otherOpen:
+      type: boolean
+      description: Another request, about someone else, is open for the company (only one may be).
+    request:
+      description: The latest request about the person, or null.
+      oneOf:
+        - $ref: "#/CompanySuspensionRequest"
+        - type: "null"
+CompanySuspensionRequest:
+  type: object
+  additionalProperties: false
+  required: [id, status, reasonCode, requestedAt, decidedAt]
+  properties:
+    id: { type: string, format: uuid }
+    status:
+      type: string
+      enum: [open, actioned, dismissed, no_longer_eligible, cancelled]
+      description: "actioned: the company was suspended. no_longer_eligible: dismissed by the system because the conditions changed."
+    reasonCode:
+      type: string
+      enum: [hostile_or_compromised_account, other]
+    requestedAt: { type: string, format: date-time }
+    decidedAt: { type: [string, "null"], format: date-time }
+CompanySuspensionRequestCreate:
+  type: object
+  additionalProperties: false
+  required: [reasonCode]
+  properties:
+    reasonCode:
+      type: string
+      enum: [hostile_or_compromised_account, other]

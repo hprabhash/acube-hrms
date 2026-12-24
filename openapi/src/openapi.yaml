@@ -231,6 +231,10 @@ paths:
     $ref: paths/access.yaml#/user-trusted-devices
   /users/{userId}/recovery:
     $ref: paths/access.yaml#/user-recovery
+  /users/{userId}/suspension-request:
+    $ref: paths/access.yaml#/user-suspension-request
+  /suspension-requests/{requestId}:
+    $ref: paths/access.yaml#/suspension-request
   /users/{userId}/roles:
     $ref: paths/access.yaml#/user-roles
   /users/{userId}/roles/{userRoleId}:
@@ -1109,6 +1113,12 @@ paths:
     $ref: paths/platform.yaml#/platform-second-admin-requests
   /platform/second-admin-requests/{requestId}/fulfil:
     $ref: paths/platform.yaml#/platform-second-admin-request-fulfil
+  /platform/suspension-requests:
+    $ref: paths/platform.yaml#/platform-suspension-requests
+  /platform/suspension-requests/{requestId}/action:
+    $ref: paths/platform.yaml#/platform-suspension-request-action
+  /platform/suspension-requests/{requestId}/dismiss:
+    $ref: paths/platform.yaml#/platform-suspension-request-dismiss
 components:
   securitySchemes:
     session:

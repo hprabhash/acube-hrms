@@ -56,3 +56,12 @@ func (x problem) VisitRequestSecondAdminResponse(w http.ResponseWriter) error   
 func (x problem) VisitCancelSecondAdminRequestResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
+func (x problem) VisitGetCompanySuspensionRequestResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitRequestCompanySuspensionResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitCancelCompanySuspensionRequestResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}

@@ -9305,6 +9305,231 @@
     }
    }
   },
+  "/users/{userId}/suspension-request": {
+   "parameters": [
+    {
+     "name": "userId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getCompanySuspensionRequest",
+    "tags": [
+     "Access"
+    ],
+    "summary": "Company suspension requests about a person",
+    "description": "KL-116 (design 04-07; v16 11.17; IMP-391). For an administrator in the person's restricted set (an open account recovery of theirs) or who filed a request about them: whether they may ask the platform team to suspend the company now (no other administrator can approve containment for the person, and no request is open), whether another request is open for the company, and the latest request about the person. For anyone else, the person included, the answer is the same: not available and no request. The person is never told. Never the filer's name.",
+    "x-acube-authorization": {
+     "permission": "users.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The user must be in the caller's organization; only the person's restricted set or the filer sees a request."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "What the caller may see.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CompanySuspensionState"
+        },
+        "example": {
+         "available": false,
+         "otherOpen": false,
+         "request": {
+          "id": "00000000-0000-7000-8000-0000000257a1",
+          "status": "open",
+          "reasonCode": "hostile_or_compromised_account",
+          "requestedAt": "2026-12-07T12:50:00Z",
+          "decidedAt": null
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "requestCompanySuspension",
+    "tags": [
+     "Access"
+    ],
+    "summary": "Ask the platform team to suspend the company",
+    "description": "KL-116 (design 04-07; v16 11.17). The exceptional containment route when no other administrator can approve containment for the person: the platform team decides, seeing only the company, the reason code, the time and the status, never who filed it or whom it concerns. The person is not told. Two reason codes only; no free text. Only an administrator in the person's restricted set, signed in with two-step, with no request open for the company; anything else is the one `409 suspension_request_not_available`.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "users.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The database checks every condition."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "company_suspension.requested",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CompanySuspensionRequestCreate"
+       },
+       "example": {
+        "reasonCode": "hostile_or_compromised_account"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "The request was filed; what the caller now sees.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CompanySuspensionState"
+        },
+        "example": {
+         "available": false,
+         "otherOpen": false,
+         "request": {
+          "id": "00000000-0000-7000-8000-0000000257a1",
+          "status": "open",
+          "reasonCode": "hostile_or_compromised_account",
+          "requestedAt": "2026-12-07T12:50:00Z",
+          "decidedAt": null
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/suspension-requests/{requestId}": {
+   "parameters": [
+    {
+     "name": "requestId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "delete": {
+    "operationId": "cancelCompanySuspensionRequest",
+    "tags": [
+     "Access"
+    ],
+    "summary": "Cancel a company suspension request",
+    "description": "KL-116 (design 04-07; v16 11.17). The filer, or another administrator restricted for the same person, cancels an open request; the person never can. Someone else, or an unknown request, is `404`; a request the platform team already decided is `409 already_decided`.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "users.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The database checks that the caller filed it or is restricted for the same person, and is not the person."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "company_suspension.cancelled",
+    "responses": {
+     "204": {
+      "$ref": "#/components/responses/NoContent"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/users/{userId}/roles": {
    "parameters": [
     {
@@ -68347,6 +68572,207 @@
      }
     }
    }
+  },
+  "/platform/suspension-requests": {
+   "get": {
+    "operationId": "listSuspensionRequests",
+    "tags": [
+     "Platform"
+    ],
+    "summary": "Company suspension requests",
+    "description": "KL-116 (design 02-07; v16 11.17; IMP-391). Every company's suspension requests, oldest first, with the company, the reason code, the time and the status only: never who filed a request or whom it concerns.",
+    "security": [
+     {
+      "platformSession": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "platform.tenants.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "Platform admins only."
+    },
+    "x-acube-two-step": "verified",
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Cursor"
+     },
+     {
+      "$ref": "#/components/parameters/Limit"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Requests.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SuspensionRequestPage"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-0000000257a1",
+           "tenantId": "00000000-0000-7000-8000-00000000000a",
+           "tenantName": "Tenant A Pvt Ltd",
+           "reasonCode": "hostile_or_compromised_account",
+           "requestedAt": "2026-12-07T12:50:00Z",
+           "status": "open"
+          }
+         ],
+         "page": {
+          "limit": 25,
+          "nextCursor": null
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/platform/suspension-requests/{requestId}/action": {
+   "parameters": [
+    {
+     "name": "requestId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "actionSuspensionRequest",
+    "tags": [
+     "Platform"
+    ],
+    "summary": "Suspend the company from a request",
+    "description": "KL-116 (design 02-07; v16 11.17). Re-checks under the company's lock that the request still applies (its filer is active and still restricted for the person, no administrator can approve containment, the company is active). If so, the company is suspended as by `suspendTenant`: everyone is signed out and can't sign in, pending recovery clearances are invalidated and recovery restrictions are kept. If not, the request is dismissed with the system outcome and the answer is `409 no_longer_eligible`. A request already decided is `409 already_decided`.",
+    "security": [
+     {
+      "platformSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "platform.tenants.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "Platform admins only; tenant users can never reach platform routes."
+    },
+    "x-acube-two-step": "verified",
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "platform.suspension_request_actioned",
+    "responses": {
+     "204": {
+      "$ref": "#/components/responses/NoContent"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/platform/suspension-requests/{requestId}/dismiss": {
+   "parameters": [
+    {
+     "name": "requestId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "dismissSuspensionRequest",
+    "tags": [
+     "Platform"
+    ],
+    "summary": "Dismiss a suspension request",
+    "description": "KL-116 (design 02-07; v16 11.17). Nothing is suspended; the platform admin is recorded. A request already decided is `409 already_decided`.",
+    "security": [
+     {
+      "platformSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "platform.tenants.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "Platform admins only; tenant users can never reach platform routes."
+    },
+    "x-acube-two-step": "verified",
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "platform.suspension_request_dismissed",
+    "responses": {
+     "204": {
+      "$ref": "#/components/responses/NoContent"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -73663,6 +74089,99 @@
       "format": "email",
       "minLength": 3,
       "maxLength": 320
+     }
+    }
+   },
+   "CompanySuspensionRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "status",
+     "reasonCode",
+     "requestedAt",
+     "decidedAt"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "open",
+       "actioned",
+       "dismissed",
+       "no_longer_eligible",
+       "cancelled"
+      ],
+      "description": "actioned: the company was suspended. no_longer_eligible: dismissed by the system because the conditions changed."
+     },
+     "reasonCode": {
+      "type": "string",
+      "enum": [
+       "hostile_or_compromised_account",
+       "other"
+      ]
+     },
+     "requestedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "decidedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     }
+    }
+   },
+   "CompanySuspensionState": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "available",
+     "otherOpen",
+     "request"
+    ],
+    "description": "KL-116 (design 04-07). The same empty answer for anyone who may not see requests about the person.",
+    "properties": {
+     "available": {
+      "type": "boolean",
+      "description": "The caller may file a request about the person now."
+     },
+     "otherOpen": {
+      "type": "boolean",
+      "description": "Another request, about someone else, is open for the company (only one may be)."
+     },
+     "request": {
+      "description": "The latest request about the person, or null.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/CompanySuspensionRequest"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "CompanySuspensionRequestCreate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "reasonCode"
+    ],
+    "properties": {
+     "reasonCode": {
+      "type": "string",
+      "enum": [
+       "hostile_or_compromised_account",
+       "other"
+      ]
      }
     }
    },
@@ -103502,6 +104021,70 @@
       "type": "array",
       "items": {
        "$ref": "#/components/schemas/SecondAdminRequestSummary"
+      }
+     },
+     "page": {
+      "$ref": "#/components/schemas/PageInfo"
+     }
+    }
+   },
+   "SuspensionRequestSummary": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "tenantId",
+     "tenantName",
+     "reasonCode",
+     "requestedAt",
+     "status"
+    ],
+    "description": "KL-116 (design 02-07). Never who filed it or whom it concerns.",
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "tenantId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "tenantName": {
+      "type": "string"
+     },
+     "reasonCode": {
+      "type": "string",
+      "enum": [
+       "hostile_or_compromised_account",
+       "other"
+      ]
+     },
+     "requestedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "open",
+       "actioned",
+       "dismissed",
+       "cancelled"
+      ]
+     }
+    }
+   },
+   "SuspensionRequestPage": {
+    "type": "object",
+    "required": [
+     "data",
+     "page"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SuspensionRequestSummary"
       }
      },
      "page": {

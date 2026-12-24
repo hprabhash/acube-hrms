@@ -57,6 +57,7 @@ import {
   type UserStatus,
 } from "./access-client";
 import { effectivePermissions, grantNeedsApproval, refusalMessage } from "./access-logic";
+import { SuspensionRequestCard } from "./suspension-request";
 
 const initials = (name: string) =>
   Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(name.trim()))
@@ -805,6 +806,8 @@ function PersonAccess({
       </div>
 
       {historyOn && <StatusHistory history={history} onRetry={reloadHistory} timeZone={timeZone} />}
+      {/* KL-116 part 2 (04-07): shown only to the person's restricted set; the server decides. */}
+      {canManage && !self && <SuspensionRequestCard api={api} userId={account.id} name={name} timeZone={timeZone} />}
 
       {grants.kind === "loading" ? (
         <div className="p-5">

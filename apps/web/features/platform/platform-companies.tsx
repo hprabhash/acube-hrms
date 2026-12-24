@@ -32,7 +32,7 @@ import {
 import { filterCompanies, prefixFromName, slugFromName, TIME_ZONES, validateCompany, type CompanyErrors, type CompanyForm, type StatusFilter } from "./platform-logic";
 import { dateOnly, dateTime, HealthPill, SignedOutState, usePlatformApi, usePlatformLoad } from "./platform-parts";
 import { TrialSeats, type LimitsActions } from "./platform-limits";
-import { SecondAdminRequestsView } from "./platform-requests";
+import { SecondAdminRequestsView, SuspensionRequestsView } from "./platform-requests";
 
 export interface CompaniesActions extends LimitsActions {
   create(form: CompanyForm): Promise<CreateResult>;
@@ -695,27 +695,30 @@ function StatusDialog({
 
 type PageData = { companies: Tenant[]; health: readonly CompanyHealth[] };
 
-// The Companies tabs (design 02-07): every company, and the second-administrator requests (KL-116).
+// The Companies tabs (design 02-07): every company, the second-administrator requests and the
+// company suspension requests (KL-116).
 const COMPANY_TABS = [
   { id: "all", label: "All companies", href: "/platform/companies" },
   { id: "second-admin", label: "Second-admin requests", href: "/platform/companies?tab=second-admin" },
+  { id: "suspension", label: "Suspension requests", href: "/platform/companies?tab=suspension" },
 ];
 
 export function PlatformCompaniesPage() {
   const params = useSearchParams();
-  if (params.get("tab") === "second-admin") return <SecondAdminRequestsPage />;
+  const tab = params.get("tab");
+  if (tab === "second-admin" || tab === "suspension") return <RequestsPage tab={tab} />;
   return <AllCompaniesPage />;
 }
 
-function SecondAdminRequestsPage() {
+function RequestsPage({ tab }: { tab: "second-admin" | "suspension" }) {
   const api = usePlatformApi();
   return (
     <PageMain>
       <div className={cn(cardClass, "grid gap-4 p-5")}>
         <PageHeader title="Companies" description="Companies on the platform and the requests that need you. The platform never opens a company's data." />
       </div>
-      <TabLinks label="Companies sections" current="second-admin" tabs={COMPANY_TABS} />
-      <SecondAdminRequestsView api={api} />
+      <TabLinks label="Companies sections" current={tab} tabs={COMPANY_TABS} />
+      {tab === "second-admin" ? <SecondAdminRequestsView api={api} /> : <SuspensionRequestsView api={api} />}
     </PageMain>
   );
 }

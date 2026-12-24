@@ -31,7 +31,7 @@ func TestSecondAdminRequest(t *testing.T) {
 	cs := e.SignIn("chitra@tenant-a.example")
 
 	type request struct {
-		ID, Status, RecipientName           string
+		ID, Status, RecipientName            string
 		RequestedByName, InvitationExpiresAt *string
 		FulfilledAt, ClosedAt                *string
 	}

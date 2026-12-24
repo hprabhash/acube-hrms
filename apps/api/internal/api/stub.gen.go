@@ -2124,6 +2124,18 @@ func (Unserved) FulfilSecondAdminRequest(context.Context, FulfilSecondAdminReque
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListSuspensionRequests(context.Context, ListSuspensionRequestsRequestObject) (ListSuspensionRequestsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ActionSuspensionRequest(context.Context, ActionSuspensionRequestRequestObject) (ActionSuspensionRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) DismissSuspensionRequest(context.Context, DismissSuspensionRequestRequestObject) (DismissSuspensionRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListTenants(context.Context, ListTenantsRequestObject) (ListTenantsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -2468,6 +2480,10 @@ func (Unserved) UpdateShift(context.Context, UpdateShiftRequestObject) (UpdateSh
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) CancelCompanySuspensionRequest(context.Context, CancelCompanySuspensionRequestRequestObject) (CancelCompanySuspensionRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListTeamAppraisals(context.Context, ListTeamAppraisalsRequestObject) (ListTeamAppraisalsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -2613,6 +2629,14 @@ func (Unserved) RevokeUserSessions(context.Context, RevokeUserSessionsRequestObj
 }
 
 func (Unserved) ListUserStatusChanges(context.Context, ListUserStatusChangesRequestObject) (ListUserStatusChangesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetCompanySuspensionRequest(context.Context, GetCompanySuspensionRequestRequestObject) (GetCompanySuspensionRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RequestCompanySuspension(context.Context, RequestCompanySuspensionRequestObject) (RequestCompanySuspensionResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

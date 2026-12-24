@@ -112,3 +112,18 @@ test("companies: second-admin requests", async ({ page }, info) => {
   await expect(page.getByRole("dialog")).toContainText("You won't see the address or the token.");
   await expectClean(page);
 });
+
+// KL-116 part 2 (IMP-391; design 02-07): the suspension requests and the Suspend company dialog.
+test("companies: suspension requests", async ({ page }, info) => {
+  await signInAsPlatform(page);
+  await page.goto("/platform/companies?tab=suspension");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("table", { name: "Suspension requests" })).toBeVisible({ timeout: 15_000 });
+  await expect(main).toContainText("The platform never sees who filed a request or whom it concerns");
+  expect(await page.evaluate(() => window.innerWidth), "layout width").toBe(page.viewportSize()!.width);
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-suspension-requests.png`, fullPage: true });
+  await main.getByRole("button", { name: /^Suspend company / }).first().click();
+  await expect(page.getByRole("dialog")).toContainText("Everyone in the company is signed out and can't sign in.");
+  await expectClean(page);
+});

@@ -9259,6 +9259,70 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/platform/suspension-requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Company suspension requests
+         * @description KL-116 (design 02-07; v16 11.17; IMP-391). Every company's suspension requests, oldest first, with the company, the reason code, the time and the status only: never who filed a request or whom it concerns.
+         */
+        readonly get: operations["listSuspensionRequests"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/platform/suspension-requests/{requestId}/action": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Suspend the company from a request
+         * @description KL-116 (design 02-07; v16 11.17). Re-checks under the company's lock that the request still applies (its filer is active and still restricted for the person, no administrator can approve containment, the company is active). If so, the company is suspended as by `suspendTenant`: everyone is signed out and can't sign in, pending recovery clearances are invalidated and recovery restrictions are kept. If not, the request is dismissed with the system outcome and the answer is `409 no_longer_eligible`. A request already decided is `409 already_decided`.
+         */
+        readonly post: operations["actionSuspensionRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/platform/suspension-requests/{requestId}/dismiss": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Dismiss a suspension request
+         * @description KL-116 (design 02-07; v16 11.17). Nothing is suspended; the platform admin is recorded. A request already decided is `409 already_decided`.
+         */
+        readonly post: operations["dismissSuspensionRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/platform/tenants": {
         readonly parameters: {
             readonly query?: never;
@@ -10762,6 +10826,28 @@ export type paths = {
         readonly patch: operations["updateShift"];
         readonly trace?: never;
     };
+    readonly "/suspension-requests/{requestId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        readonly post?: never;
+        /**
+         * Cancel a company suspension request
+         * @description KL-116 (design 04-07; v16 11.17). The filer, or another administrator restricted for the same person, cancels an open request; the person never can. Someone else, or an unknown request, is `404`; a request the platform team already decided is `409 already_decided`.
+         */
+        readonly delete: operations["cancelCompanySuspensionRequest"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/team/appraisals": {
         readonly parameters: {
             readonly query?: never;
@@ -11511,6 +11597,32 @@ export type paths = {
         readonly get: operations["listUserStatusChanges"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/users/{userId}/suspension-request": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly userId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * Company suspension requests about a person
+         * @description KL-116 (design 04-07; v16 11.17; IMP-391). For an administrator in the person's restricted set (an open account recovery of theirs) or who filed a request about them: whether they may ask the platform team to suspend the company now (no other administrator can approve containment for the person, and no request is open), whether another request is open for the company, and the latest request about the person. For anyone else, the person included, the answer is the same: not available and no request. The person is never told. Never the filer's name.
+         */
+        readonly get: operations["getCompanySuspensionRequest"];
+        readonly put?: never;
+        /**
+         * Ask the platform team to suspend the company
+         * @description KL-116 (design 04-07; v16 11.17). The exceptional containment route when no other administrator can approve containment for the person: the platform team decides, seeing only the company, the reason code, the time and the status, never who filed it or whom it concerns. The person is not told. Two reason codes only; no free text. Only an administrator in the person's restricted set, signed in with two-step, with no request open for the company; anything else is the one `409 suspension_request_not_available`.
+         */
+        readonly post: operations["requestCompanySuspension"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -13588,6 +13700,34 @@ export type components = {
         };
         /** @description A company time of day, HH:MM. */
         readonly ClockTime: string;
+        readonly CompanySuspensionRequest: {
+            /** Format: date-time */
+            readonly decidedAt: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            /** @enum {string} */
+            readonly reasonCode: "hostile_or_compromised_account" | "other";
+            /** Format: date-time */
+            readonly requestedAt: string;
+            /**
+             * @description actioned: the company was suspended. no_longer_eligible: dismissed by the system because the conditions changed.
+             * @enum {string}
+             */
+            readonly status: "open" | "actioned" | "dismissed" | "no_longer_eligible" | "cancelled";
+        };
+        readonly CompanySuspensionRequestCreate: {
+            /** @enum {string} */
+            readonly reasonCode: "hostile_or_compromised_account" | "other";
+        };
+        /** @description KL-116 (design 04-07). The same empty answer for anyone who may not see requests about the person. */
+        readonly CompanySuspensionState: {
+            /** @description The caller may file a request about the person now. */
+            readonly available: boolean;
+            /** @description Another request, about someone else, is open for the company (only one may be). */
+            readonly otherOpen: boolean;
+            /** @description The latest request about the person, or null. */
+            readonly request: components["schemas"]["CompanySuspensionRequest"] | null;
+        };
         readonly CompOffCreate: {
             readonly reason: string;
             /** Format: date */
@@ -20229,6 +20369,24 @@ export type components = {
             readonly componentId: string;
             /** @description Rupees for fixed, a percentage 0 to 100 for the percentages, null for balance. */
             readonly value: string | null;
+        };
+        readonly SuspensionRequestPage: {
+            readonly data: readonly components["schemas"]["SuspensionRequestSummary"][];
+            readonly page: components["schemas"]["PageInfo"];
+        };
+        /** @description KL-116 (design 02-07). Never who filed it or whom it concerns. */
+        readonly SuspensionRequestSummary: {
+            /** Format: uuid */
+            readonly id: string;
+            /** @enum {string} */
+            readonly reasonCode: "hostile_or_compromised_account" | "other";
+            /** Format: date-time */
+            readonly requestedAt: string;
+            /** @enum {string} */
+            readonly status: "open" | "actioned" | "dismissed" | "cancelled";
+            /** Format: uuid */
+            readonly tenantId: string;
+            readonly tenantName: string;
         };
         readonly TaxDeclaration: {
             /** @description Whether the employee may change it today. */
@@ -56841,6 +56999,94 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listSuspensionRequests: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description Opaque cursor from `page.nextCursor`. */
+                readonly cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                readonly limit?: components["parameters"]["Limit"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000257a1",
+                     *           "tenantId": "00000000-0000-7000-8000-00000000000a",
+                     *           "tenantName": "Tenant A Pvt Ltd",
+                     *           "reasonCode": "hostile_or_compromised_account",
+                     *           "requestedAt": "2026-12-07T12:50:00Z",
+                     *           "status": "open"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "limit": 25,
+                     *         "nextCursor": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SuspensionRequestPage"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly actionSuspensionRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly dismissSuspensionRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listTenants: {
         readonly parameters: {
             readonly query?: {
@@ -62048,6 +62294,26 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly cancelCompanySuspensionRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listTeamAppraisals: {
         readonly parameters: {
             readonly query?: never;
@@ -64995,6 +65261,102 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getCompanySuspensionRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly userId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description What the caller may see. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "available": false,
+                     *       "otherOpen": false,
+                     *       "request": {
+                     *         "id": "00000000-0000-7000-8000-0000000257a1",
+                     *         "status": "open",
+                     *         "reasonCode": "hostile_or_compromised_account",
+                     *         "requestedAt": "2026-12-07T12:50:00Z",
+                     *         "decidedAt": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["CompanySuspensionState"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly requestCompanySuspension: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                readonly userId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reasonCode": "hostile_or_compromised_account"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CompanySuspensionRequestCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description The request was filed; what the caller now sees. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "available": false,
+                     *       "otherOpen": false,
+                     *       "request": {
+                     *         "id": "00000000-0000-7000-8000-0000000257a1",
+                     *         "status": "open",
+                     *         "reasonCode": "hostile_or_compromised_account",
+                     *         "requestedAt": "2026-12-07T12:50:00Z",
+                     *         "decidedAt": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["CompanySuspensionState"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

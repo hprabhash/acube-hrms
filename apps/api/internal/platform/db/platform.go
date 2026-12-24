@@ -463,3 +463,48 @@ func (p *Platform) FulfilSecondAdmin(ctx context.Context, token, requestID strin
 	}
 	return nil
 }
+
+// SuspensionRequestRow is a company suspension request as the platform sees it (KL-116): never
+// who filed it or whom it concerns.
+type SuspensionRequestRow struct {
+	ID, TenantID, TenantName, ReasonCode, Status string
+	CreatedAt                                    time.Time
+}
+
+// ListSuspensionRequests reads requests after afterID (app.platform_list_suspension_requests).
+func (p *Platform) ListSuspensionRequests(ctx context.Context, token string, afterID *string, size int) ([]SuspensionRequestRow, error) {
+	rows, err := p.pool.Query(ctx, `SELECT request_id::text, tenant_id::text, tenant_name, reason_code, created_at, status
+		FROM app.platform_list_suspension_requests($1, $2::uuid, $3)`, token, afterID, size)
+	if err != nil {
+		return nil, fmt.Errorf("db: platform list suspension requests: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (SuspensionRequestRow, error) {
+		var x SuspensionRequestRow
+		err := r.Scan(&x.ID, &x.TenantID, &x.TenantName, &x.ReasonCode, &x.CreatedAt, &x.Status)
+		return x, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("db: platform list suspension requests: %w", err)
+	}
+	return out, nil
+}
+
+// DecideSuspension suspends the company from a request or dismisses it
+// (app.platform_action_suspension_request or app.platform_dismiss_suspension_request): the typed
+// outcome (done, or conflict already_decided or no_longer_eligible); ACB04 for an unknown request.
+func (p *Platform) DecideSuspension(ctx context.Context, token, requestID string, suspend bool) (outcome, code string, err error) {
+	fn := "app.platform_dismiss_suspension_request"
+	if suspend {
+		fn = "app.platform_action_suspension_request"
+	}
+	var rc *string
+	err = p.pool.QueryRow(ctx, `SELECT (o).outcome::text, (o).reason_code::text FROM (SELECT `+fn+`($1, $2::uuid) AS o OFFSET 0) AS r`,
+		token, requestID).Scan(&outcome, &rc)
+	if err != nil {
+		return "", "", fmt.Errorf("db: platform decide suspension: %w", err)
+	}
+	if rc != nil {
+		code = *rc
+	}
+	return outcome, code, nil
+}

@@ -115,3 +115,15 @@ export const getSecondAdmin = (api: ApiClient) => call<SecondAdminState>(() => a
 export const requestSecondAdmin = (api: ApiClient, body: Schemas["SecondAdminRequestCreate"]) =>
   call<SecondAdminState>(() => api.POST("/second-admin-request", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body }));
 export const cancelSecondAdmin = (api: ApiClient) => call<unknown>(() => api.DELETE("/second-admin-request"));
+
+// KL-116 part 2 (IMP-391; design 04-07): company suspension requests about a person.
+export type SuspensionState = Schemas["CompanySuspensionState"];
+export type SuspensionReason = Schemas["CompanySuspensionRequestCreate"]["reasonCode"];
+export const getSuspension = (api: ApiClient, userId: string) =>
+  call<SuspensionState>(() => api.GET("/users/{userId}/suspension-request", { params: { path: { userId } } }));
+export const requestSuspension = (api: ApiClient, userId: string, reasonCode: SuspensionReason) =>
+  call<SuspensionState>(() =>
+    api.POST("/users/{userId}/suspension-request", { params: { path: { userId }, header: { "Idempotency-Key": crypto.randomUUID() } }, body: { reasonCode } }),
+  );
+export const cancelSuspension = (api: ApiClient, requestId: string) =>
+  call<unknown>(() => api.DELETE("/suspension-requests/{requestId}", { params: { path: { requestId } } }));

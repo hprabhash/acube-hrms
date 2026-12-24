@@ -29,6 +29,8 @@ test("the people tab and a person's access", async ({ page }, info) => {
   await main.getByRole("button", { name: `Open ${LONG}` }).click();
   const panel = main.getByRole("region", { name: `${LONG}'s access` });
   await expect(panel.getByRole("table", { name: "Effective permissions" })).toContainText("Bengaluru Koramangala innovation and delivery centre");
+  // KL-116 part 2 (04-07): an open suspension request about them, shown to their restricted set.
+  await expect(panel.getByRole("region", { name: "Suspension request" })).toContainText("Hostile or compromised account");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-person.png`, fullPage: true });
 });

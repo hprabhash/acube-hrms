@@ -790,3 +790,98 @@ platform-second-admin-request-fulfil:
       "204": *r204
       "404": *r404
       "409": *r409
+
+platform-suspension-requests:
+  get:
+    operationId: listSuspensionRequests
+    tags: [Platform]
+    summary: Company suspension requests
+    description: >-
+      KL-116 (design 02-07; v16 11.17; IMP-391). Every company's suspension requests, oldest first,
+      with the company, the reason code, the time and the status only: never who filed a request or
+      whom it concerns.
+    security:
+      - platformSession: []
+    x-acube-authorization:
+      permission: platform.tenants.view
+      scopes: [all]
+      resourceCheck: Platform admins only.
+    x-acube-two-step: verified
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - *cursor
+      - *limit
+    responses:
+      <<: *guarded
+      "200":
+        description: Requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/platform.yaml#/SuspensionRequestPage"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000257a1
+                  tenantId: 00000000-0000-7000-8000-00000000000a
+                  tenantName: Tenant A Pvt Ltd
+                  reasonCode: hostile_or_compromised_account
+                  requestedAt: "2026-12-07T12:50:00Z"
+                  status: open
+              page: { limit: 25, nextCursor: null }
+
+_suspensionRequestParam: &suspensionRequestParam
+  - name: requestId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+
+platform-suspension-request-action:
+  parameters: *suspensionRequestParam
+  post:
+    operationId: actionSuspensionRequest
+    tags: [Platform]
+    summary: Suspend the company from a request
+    description: >-
+      KL-116 (design 02-07; v16 11.17). Re-checks under the company's lock that the request still
+      applies (its filer is active and still restricted for the person, no administrator can approve
+      containment, the company is active). If so, the company is suspended as by `suspendTenant`:
+      everyone is signed out and can't sign in, pending recovery clearances are invalidated and
+      recovery restrictions are kept. If not, the request is dismissed with the system outcome and the
+      answer is `409 no_longer_eligible`. A request already decided is `409 already_decided`.
+    security: *unsafe
+    x-acube-authorization: *tenantsManage
+    x-acube-two-step: verified
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: platform.suspension_request_actioned
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
+
+platform-suspension-request-dismiss:
+  parameters: *suspensionRequestParam
+  post:
+    operationId: dismissSuspensionRequest
+    tags: [Platform]
+    summary: Dismiss a suspension request
+    description: >-
+      KL-116 (design 02-07; v16 11.17). Nothing is suspended; the platform admin is recorded. A request
+      already decided is `409 already_decided`.
+    security: *unsafe
+    x-acube-authorization: *tenantsManage
+    x-acube-two-step: verified
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: platform.suspension_request_dismissed
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409

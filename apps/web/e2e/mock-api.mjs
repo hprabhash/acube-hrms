@@ -4771,3 +4771,45 @@ P_ANSWERS["/api/v1/platform/second-admin-requests"] = {
   })),
   page: { limit: 100, nextCursor: null },
 };
+
+// KL-116 part 2 (IMP-391; design 04-07 and 02-07): an open suspension request about the person with
+// the long name, and the platform team's list.
+LISTS[`/api/v1/users/${id(702)}/suspension-request`] = {
+  available: false,
+  otherOpen: false,
+  request: { id: id(9501), status: "open", reasonCode: "hostile_or_compromised_account", requestedAt: "2026-12-07T12:50:00Z", decidedAt: null },
+};
+P_ANSWERS["/api/v1/platform/suspension-requests"] = {
+  data: P_TENANT_LIST.slice(0, 2).map((t, i) => ({
+    id: `0193b7${i}0-0000-7000-8000-00000000950${i}`,
+    tenantId: t.id,
+    tenantName: t.name,
+    reasonCode: i === 0 ? "other" : "hostile_or_compromised_account",
+    requestedAt: i === 0 ? "2026-12-01T05:30:00Z" : "2026-12-07T12:50:00Z",
+    status: i === 0 ? "dismissed" : "open",
+  })),
+  page: { limit: 100, nextCursor: null },
+};
+// The sign-in history of the person with the long name (D-06), so their page shows a real one.
+LISTS[`/api/v1/users/${id(702)}/status-changes`] = {
+  data: [
+    {
+      id: id(9511),
+      status: "active",
+      reason: "issue_resolved",
+      note: "Laptop replaced after the phishing report; sign-in restored.",
+      changedBy: { id: id(701), displayName: "Karthik Raman" },
+      changedAt: "2026-12-04T06:15:00Z",
+      requestId: null,
+    },
+    {
+      id: id(9512),
+      status: "disabled",
+      reason: "suspected_compromise",
+      note: null,
+      changedBy: { id: id(701), displayName: "Karthik Raman" },
+      changedAt: "2026-12-03T09:40:00Z",
+      requestId: null,
+    },
+  ],
+};

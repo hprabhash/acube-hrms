@@ -251,3 +251,34 @@ export async function fulfilSecondAdminRequest(api: ApiClient, id: string): Prom
   if (r?.response.status === 401) return { kind: "signed_out" };
   return { kind: "error" };
 }
+
+// KL-116 part 2 (IMP-391; design 02-07): company suspension requests, without the people.
+export type SuspensionRequestSummary = Schemas["SuspensionRequestSummary"];
+
+export async function listSuspensionRequests(api: ApiClient): Promise<Load<SuspensionRequestSummary[]>> {
+  const all: SuspensionRequestSummary[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < 50; i++) {
+    const r: Answer | undefined = await attempt(() => api.GET("/platform/suspension-requests", { params: { query: { limit: 100, ...(cursor ? { cursor } : {}) } } }));
+    const page = load(r, (d) => d as { data: SuspensionRequestSummary[]; page: { nextCursor: string | null } });
+    if (page.kind !== "ok") return page;
+    all.push(...page.data.data);
+    if (!page.data.page.nextCursor) return { kind: "ok", data: all };
+    cursor = page.data.page.nextCursor;
+  }
+  return { kind: "error" };
+}
+
+export type DecisionResult = { kind: "ok" } | { kind: "no_longer_eligible" } | { kind: "already_decided" } | { kind: "not_found" } | { kind: "signed_out" } | { kind: "error" };
+
+export async function decideSuspensionRequest(api: ApiClient, id: string, decision: "action" | "dismiss"): Promise<DecisionResult> {
+  const params = { params: { path: { requestId: id } } };
+  const r = await attempt(() =>
+    decision === "action" ? api.POST("/platform/suspension-requests/{requestId}/action", params) : api.POST("/platform/suspension-requests/{requestId}/dismiss", params),
+  );
+  if (r?.response.status === 204) return { kind: "ok" };
+  if (r?.response.status === 409) return code(r) === "no_longer_eligible" ? { kind: "no_longer_eligible" } : { kind: "already_decided" };
+  if (r?.response.status === 404) return { kind: "not_found" };
+  if (r?.response.status === 401) return { kind: "signed_out" };
+  return { kind: "error" };
+}
