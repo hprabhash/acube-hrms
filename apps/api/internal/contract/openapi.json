@@ -31951,6 +31951,106 @@
     }
    }
   },
+  "/me/tax-statement": {
+   "get": {
+    "operationId": "getMyTaxStatement",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "My income tax statement",
+    "description": "PAY-012: the year's income tax computation under the caller's declared regime (the new regime when none is declared), step by step, by the engine's provisional rates, with the TDS deducted in disbursed payroll so far and the tax per month still to come. An estimate, not a certificate. No salary is 409 no_salary.",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own declaration."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "taxYear",
+      "in": "query",
+      "required": false,
+      "description": "The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.",
+      "schema": {
+       "type": "integer",
+       "minimum": 2000,
+       "maximum": 2100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The statement.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaxStatement"
+        },
+        "example": {
+         "taxYear": 2026,
+         "regime": "new",
+         "regimeDeclared": true,
+         "grossSalary": "1800000.00",
+         "otherIncome": "0.00",
+         "previousEmployment": {
+          "salary": "0.00",
+          "taxDeducted": "0.00"
+         },
+         "hraExempt": "0.00",
+         "professionalTax": "0.00",
+         "standardDeduction": "75000.00",
+         "chapterVIA": "0.00",
+         "homeLoanInterest": "0.00",
+         "taxable": "1725000.00",
+         "slabTax": "131250.00",
+         "rebate": "0.00",
+         "surcharge": "0.00",
+         "cess": "5250.00",
+         "netTax": "136500.00",
+         "taxDeducted": "91000.00",
+         "monthsLeft": 4,
+         "perMonth": "11375.00",
+         "taxDue": "45500.00",
+         "months": [
+          {
+           "period": "2026-04",
+           "tds": "11375.00",
+           "deducted": true
+          },
+          {
+           "period": "2027-03",
+           "tds": "11375.00",
+           "deducted": false
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/payroll/tax-declarations": {
    "get": {
     "operationId": "listTaxDeclarations",
@@ -84508,6 +84608,147 @@
        },
        "exempt": {
         "$ref": "#/components/schemas/Rupees"
+       }
+      }
+     }
+    }
+   },
+   "TaxStatement": {
+    "type": "object",
+    "description": "PAY-012 (IMP-385; Payslips.dc.html \"Tax statement\"): the year's income tax computation on the caller's salary in force (twelve months of it) and their declaration, under the regime they declared (the new regime when none is declared), by the engine's provisional rates, with the TDS deducted in disbursed payroll so far. An estimate, not a certificate: Form 16 is the record.",
+    "required": [
+     "taxYear",
+     "regime",
+     "regimeDeclared",
+     "grossSalary",
+     "otherIncome",
+     "previousEmployment",
+     "hraExempt",
+     "professionalTax",
+     "standardDeduction",
+     "chapterVIA",
+     "homeLoanInterest",
+     "taxable",
+     "slabTax",
+     "rebate",
+     "surcharge",
+     "cess",
+     "netTax",
+     "taxDeducted",
+     "monthsLeft",
+     "perMonth",
+     "taxDue",
+     "months"
+    ],
+    "properties": {
+     "taxYear": {
+      "type": "integer"
+     },
+     "regime": {
+      "$ref": "#/components/schemas/TaxRegime"
+     },
+     "regimeDeclared": {
+      "type": "boolean",
+      "description": "Whether the regime is the caller's saved declaration's; false means the new regime by default."
+     },
+     "grossSalary": {
+      "description": "A. Twelve months of the taxable salary in force at the year's end, with the previous employer's salary this year.",
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "otherIncome": {
+      "description": "Income declared outside salary.",
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "previousEmployment": {
+      "type": "object",
+      "required": [
+       "salary",
+       "taxDeducted"
+      ],
+      "properties": {
+       "salary": {
+        "$ref": "#/components/schemas/Rupees"
+       },
+       "taxDeducted": {
+        "$ref": "#/components/schemas/Rupees"
+       }
+      }
+     },
+     "hraExempt": {
+      "description": "B. The HRA exemption (old regime).",
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "professionalTax": {
+      "description": "C. Professional tax deducted from salary where the regime allows it.",
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "standardDeduction": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "chapterVIA": {
+      "description": "E. 80C, health insurance, NPS, 80DD, 80DDB, 80E, 80G and interest, after their caps (old regime).",
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "homeLoanInterest": {
+      "description": "F. Housing loan interest, capped (old regime).",
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "taxable": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "slabTax": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "rebate": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "surcharge": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "cess": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "netTax": {
+      "description": "M. The year's tax, rounded to the rupee.",
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "taxDeducted": {
+      "description": "TDS in this year's disbursed payroll here.",
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "monthsLeft": {
+      "type": "integer",
+      "description": "Months of the tax year still to be paid here, from the month after the last disbursed one (or this month)."
+     },
+     "perMonth": {
+      "description": "N. The tax still due spread over the months left, as payroll spreads it.",
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "taxDue": {
+      "description": "The net tax less the TDS here and the previous employer's.",
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "months": {
+      "type": "array",
+      "description": "April to March. Deducted months carry the TDS paid; the months left carry the projection.",
+      "items": {
+       "type": "object",
+       "required": [
+        "period",
+        "tds",
+        "deducted"
+       ],
+       "properties": {
+        "period": {
+         "type": "string",
+         "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+        },
+        "tds": {
+         "$ref": "#/components/schemas/Rupees"
+        },
+        "deducted": {
+         "type": "boolean"
+        }
        }
       }
      }

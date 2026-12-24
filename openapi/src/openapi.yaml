@@ -597,6 +597,8 @@ paths:
     $ref: paths/payroll.yaml#/me-tax-declaration-submit
   /me/tax-declaration/estimate:
     $ref: paths/payroll.yaml#/me-tax-estimate
+  /me/tax-statement:
+    $ref: paths/payroll.yaml#/me-tax-statement
   /payroll/tax-declarations:
     $ref: paths/payroll.yaml#/tax-declarations
   /payroll/tax-declarations/{employeeId}:

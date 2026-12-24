@@ -17948,6 +17948,81 @@ type TaxSlab struct {
 // TaxSlabs defines model for TaxSlabs.
 type TaxSlabs = []TaxSlab
 
+// TaxStatement PAY-012 (IMP-385; Payslips.dc.html "Tax statement"): the year's income tax computation on the caller's salary in force (twelve months of it) and their declaration, under the regime they declared (the new regime when none is declared), by the engine's provisional rates, with the TDS deducted in disbursed payroll so far. An estimate, not a certificate: Form 16 is the record.
+type TaxStatement struct {
+	// Cess Indian rupees as a decimal string, like "40000.00".
+	Cess Rupees `json:"cess"`
+
+	// ChapterVIA E. 80C, health insurance, NPS, 80DD, 80DDB, 80E, 80G and interest, after their caps (old regime).
+	ChapterVIA Rupees `json:"chapterVIA"`
+
+	// GrossSalary A. Twelve months of the taxable salary in force at the year's end, with the previous employer's salary this year.
+	GrossSalary Rupees `json:"grossSalary"`
+
+	// HomeLoanInterest F. Housing loan interest, capped (old regime).
+	HomeLoanInterest Rupees `json:"homeLoanInterest"`
+
+	// HraExempt B. The HRA exemption (old regime).
+	HraExempt Rupees `json:"hraExempt"`
+
+	// Months April to March. Deducted months carry the TDS paid; the months left carry the projection.
+	Months []struct {
+		Deducted bool   `json:"deducted"`
+		Period   string `json:"period"`
+
+		// Tds Indian rupees as a decimal string, like "40000.00".
+		Tds Rupees `json:"tds"`
+	} `json:"months"`
+
+	// MonthsLeft Months of the tax year still to be paid here, from the month after the last disbursed one (or this month).
+	MonthsLeft int `json:"monthsLeft"`
+
+	// NetTax M. The year's tax, rounded to the rupee.
+	NetTax Rupees `json:"netTax"`
+
+	// OtherIncome Income declared outside salary.
+	OtherIncome Rupees `json:"otherIncome"`
+
+	// PerMonth N. The tax still due spread over the months left, as payroll spreads it.
+	PerMonth           Rupees `json:"perMonth"`
+	PreviousEmployment struct {
+		// Salary Indian rupees as a decimal string, like "40000.00".
+		Salary Rupees `json:"salary"`
+
+		// TaxDeducted Indian rupees as a decimal string, like "40000.00".
+		TaxDeducted Rupees `json:"taxDeducted"`
+	} `json:"previousEmployment"`
+
+	// ProfessionalTax C. Professional tax deducted from salary where the regime allows it.
+	ProfessionalTax Rupees `json:"professionalTax"`
+
+	// Rebate Indian rupees as a decimal string, like "40000.00".
+	Rebate Rupees    `json:"rebate"`
+	Regime TaxRegime `json:"regime"`
+
+	// RegimeDeclared Whether the regime is the caller's saved declaration's; false means the new regime by default.
+	RegimeDeclared bool `json:"regimeDeclared"`
+
+	// SlabTax Indian rupees as a decimal string, like "40000.00".
+	SlabTax Rupees `json:"slabTax"`
+
+	// StandardDeduction Indian rupees as a decimal string, like "40000.00".
+	StandardDeduction Rupees `json:"standardDeduction"`
+
+	// Surcharge Indian rupees as a decimal string, like "40000.00".
+	Surcharge Rupees `json:"surcharge"`
+
+	// TaxDeducted TDS in this year's disbursed payroll here.
+	TaxDeducted Rupees `json:"taxDeducted"`
+
+	// TaxDue The net tax less the TDS here and the previous employer's.
+	TaxDue  Rupees `json:"taxDue"`
+	TaxYear int    `json:"taxYear"`
+
+	// Taxable Indian rupees as a decimal string, like "40000.00".
+	Taxable Rupees `json:"taxable"`
+}
+
 // TaxTreatment How a paid claim is taxed; old_regime is exempt under the old regime only (provisional, BR-CLM-001).
 type TaxTreatment string
 
@@ -20219,6 +20294,12 @@ type SubmitMyTaxProofParams struct {
 
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// GetMyTaxStatementParams defines parameters for GetMyTaxStatement.
+type GetMyTaxStatementParams struct {
+	// TaxYear The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.
+	TaxYear *int `form:"taxYear,omitempty" json:"taxYear,omitempty"`
 }
 
 // GetMyTeamAwayParams defines parameters for GetMyTeamAway.
@@ -23335,6 +23416,9 @@ type ServerInterface interface {
 	// SubmitMyTaxProof Submit a tax proof
 	// (POST /me/tax-proofs)
 	SubmitMyTaxProof(w http.ResponseWriter, r *http.Request, params SubmitMyTaxProofParams)
+	// GetMyTaxStatement My income tax statement
+	// (GET /me/tax-statement)
+	GetMyTaxStatement(w http.ResponseWriter, r *http.Request, params GetMyTaxStatementParams)
 	// GetMyTeamAway Who's away on my team
 	// (GET /me/team-away)
 	GetMyTeamAway(w http.ResponseWriter, r *http.Request, params GetMyTeamAwayParams)
@@ -26436,6 +26520,12 @@ func (_ Unimplemented) ListMyTaxProofs(w http.ResponseWriter, r *http.Request, p
 // SubmitMyTaxProof Submit a tax proof
 // (POST /me/tax-proofs)
 func (_ Unimplemented) SubmitMyTaxProof(w http.ResponseWriter, r *http.Request, params SubmitMyTaxProofParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyTaxStatement My income tax statement
+// (GET /me/tax-statement)
+func (_ Unimplemented) GetMyTaxStatement(w http.ResponseWriter, r *http.Request, params GetMyTaxStatementParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -41079,6 +41169,39 @@ func (siw *ServerInterfaceWrapper) SubmitMyTaxProof(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetMyTaxStatement operation middleware
+func (siw *ServerInterfaceWrapper) GetMyTaxStatement(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMyTaxStatementParams
+
+	// ------------- Optional query parameter "taxYear" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "taxYear", r.URL.Query(), &params.TaxYear, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "taxYear"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "taxYear", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyTaxStatement(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMyTeamAway operation middleware
 func (siw *ServerInterfaceWrapper) GetMyTeamAway(w http.ResponseWriter, r *http.Request) {
 
@@ -50565,6 +50688,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/tax-declaration/estimate", wrapper.GetMyTaxEstimate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/tax-statement", wrapper.GetMyTaxStatement)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/tax-declarations", wrapper.ListTaxDeclarations)
@@ -132580,6 +132706,173 @@ func (response SubmitMyTaxProofdefaultApplicationProblemPlusJSONResponse) VisitS
 	return err
 }
 
+type GetMyTaxStatementRequestObject struct {
+	Params GetMyTaxStatementParams
+}
+
+type GetMyTaxStatementResponseObject interface {
+	VisitGetMyTaxStatementResponse(w http.ResponseWriter) error
+}
+
+type GetMyTaxStatement200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetMyTaxStatement200JSONResponse struct {
+	Body    TaxStatement
+	Headers GetMyTaxStatement200ResponseHeaders
+}
+
+func (response GetMyTaxStatement200JSONResponse) VisitGetMyTaxStatementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyTaxStatement401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyTaxStatement401ApplicationProblemPlusJSONResponse) VisitGetMyTaxStatementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyTaxStatement409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyTaxStatement409ApplicationProblemPlusJSONResponse) VisitGetMyTaxStatementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyTaxStatement429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyTaxStatement429ApplicationProblemPlusJSONResponse) VisitGetMyTaxStatementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyTaxStatementdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetMyTaxStatementdefaultApplicationProblemPlusJSONResponse) VisitGetMyTaxStatementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMyTeamAwayRequestObject struct {
 	Params GetMyTeamAwayParams
 }
@@ -188785,6 +189078,9 @@ type StrictServerInterface interface {
 	// SubmitMyTaxProof Submit a tax proof
 	// (POST /me/tax-proofs)
 	SubmitMyTaxProof(ctx context.Context, request SubmitMyTaxProofRequestObject) (SubmitMyTaxProofResponseObject, error)
+	// GetMyTaxStatement My income tax statement
+	// (GET /me/tax-statement)
+	GetMyTaxStatement(ctx context.Context, request GetMyTaxStatementRequestObject) (GetMyTaxStatementResponseObject, error)
 	// GetMyTeamAway Who's away on my team
 	// (GET /me/team-away)
 	GetMyTeamAway(ctx context.Context, request GetMyTeamAwayRequestObject) (GetMyTeamAwayResponseObject, error)
@@ -200694,6 +200990,32 @@ func (sh *strictHandler) SubmitMyTaxProof(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SubmitMyTaxProofResponseObject); ok {
 		if err := validResponse.VisitSubmitMyTaxProofResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyTaxStatement operation middleware
+func (sh *strictHandler) GetMyTaxStatement(w http.ResponseWriter, r *http.Request, params GetMyTaxStatementParams) {
+	var request GetMyTaxStatementRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyTaxStatement(ctx, request.(GetMyTaxStatementRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyTaxStatement")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyTaxStatementResponseObject); ok {
+		if err := validResponse.VisitGetMyTaxStatementResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

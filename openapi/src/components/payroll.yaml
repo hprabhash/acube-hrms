@@ -1961,6 +1961,78 @@ TaxDeclaration:
       oneOf:
         - $ref: "#/Rupees"
         - type: "null"
+TaxStatement:
+  type: object
+  description: >-
+    PAY-012 (IMP-385; Payslips.dc.html "Tax statement"): the year's income tax computation on the
+    caller's salary in force (twelve months of it) and their declaration, under the regime they
+    declared (the new regime when none is declared), by the engine's provisional rates, with the TDS
+    deducted in disbursed payroll so far. An estimate, not a certificate: Form 16 is the record.
+  required: [taxYear, regime, regimeDeclared, grossSalary, otherIncome, previousEmployment, hraExempt, professionalTax, standardDeduction,
+    chapterVIA, homeLoanInterest, taxable, slabTax, rebate, surcharge, cess, netTax, taxDeducted, monthsLeft, perMonth, taxDue, months]
+  properties:
+    taxYear: { type: integer }
+    regime: { $ref: "#/TaxRegime" }
+    regimeDeclared:
+      type: boolean
+      description: Whether the regime is the caller's saved declaration's; false means the new regime by default.
+    grossSalary:
+      description: A. Twelve months of the taxable salary in force at the year's end, with the previous employer's salary this year.
+      $ref: "#/Rupees"
+    otherIncome:
+      description: Income declared outside salary.
+      $ref: "#/Rupees"
+    previousEmployment:
+      type: object
+      required: [salary, taxDeducted]
+      properties:
+        salary: { $ref: "#/Rupees" }
+        taxDeducted: { $ref: "#/Rupees" }
+    hraExempt:
+      description: B. The HRA exemption (old regime).
+      $ref: "#/Rupees"
+    professionalTax:
+      description: C. Professional tax deducted from salary where the regime allows it.
+      $ref: "#/Rupees"
+    standardDeduction: { $ref: "#/Rupees" }
+    chapterVIA:
+      description: E. 80C, health insurance, NPS, 80DD, 80DDB, 80E, 80G and interest, after their caps (old regime).
+      $ref: "#/Rupees"
+    homeLoanInterest:
+      description: F. Housing loan interest, capped (old regime).
+      $ref: "#/Rupees"
+    taxable: { $ref: "#/Rupees" }
+    slabTax: { $ref: "#/Rupees" }
+    rebate: { $ref: "#/Rupees" }
+    surcharge: { $ref: "#/Rupees" }
+    cess: { $ref: "#/Rupees" }
+    netTax:
+      description: M. The year's tax, rounded to the rupee.
+      $ref: "#/Rupees"
+    taxDeducted:
+      description: TDS in this year's disbursed payroll here.
+      $ref: "#/Rupees"
+    monthsLeft:
+      type: integer
+      description: Months of the tax year still to be paid here, from the month after the last disbursed one (or this month).
+    perMonth:
+      description: N. The tax still due spread over the months left, as payroll spreads it.
+      $ref: "#/Rupees"
+    taxDue:
+      description: The net tax less the TDS here and the previous employer's.
+      $ref: "#/Rupees"
+    months:
+      type: array
+      description: April to March. Deducted months carry the TDS paid; the months left carry the projection.
+      items:
+        type: object
+        required: [period, tds, deducted]
+        properties:
+          period:
+            type: string
+            pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+          tds: { $ref: "#/Rupees" }
+          deducted: { type: boolean }
 TaxRegimeEstimate:
   type: object
   required: [taxable, tax]

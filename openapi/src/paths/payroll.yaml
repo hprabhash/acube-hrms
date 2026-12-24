@@ -2015,6 +2015,58 @@ me-tax-declaration-submit:
             example: *declaration
       "409": *r409
 
+me-tax-statement:
+  get:
+    operationId: getMyTaxStatement
+    tags: [Payroll]
+    summary: My income tax statement
+    description: >-
+      PAY-012: the year's income tax computation under the caller's declared regime (the new regime
+      when none is declared), step by step, by the engine's provisional rates, with the TDS deducted in
+      disbursed payroll so far and the tax per month still to come. An estimate, not a certificate. No
+      salary is 409 no_salary.
+    x-acube-authorization: *declOwn
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    parameters:
+      - *taxYear
+    responses:
+      <<: *self
+      "200":
+        description: The statement.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/TaxStatement"
+            example:
+              taxYear: 2026
+              regime: new
+              regimeDeclared: true
+              grossSalary: "1800000.00"
+              otherIncome: "0.00"
+              previousEmployment: { salary: "0.00", taxDeducted: "0.00" }
+              hraExempt: "0.00"
+              professionalTax: "0.00"
+              standardDeduction: "75000.00"
+              chapterVIA: "0.00"
+              homeLoanInterest: "0.00"
+              taxable: "1725000.00"
+              slabTax: "131250.00"
+              rebate: "0.00"
+              surcharge: "0.00"
+              cess: "5250.00"
+              netTax: "136500.00"
+              taxDeducted: "91000.00"
+              monthsLeft: 4
+              perMonth: "11375.00"
+              taxDue: "45500.00"
+              months:
+                - { period: "2026-04", tds: "11375.00", deducted: true }
+                - { period: "2027-03", tds: "11375.00", deducted: false }
+      "409": *r409
+
 me-tax-estimate:
   get:
     operationId: getMyTaxEstimate

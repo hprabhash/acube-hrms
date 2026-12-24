@@ -6592,6 +6592,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/tax-statement": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My income tax statement
+         * @description PAY-012: the year's income tax computation under the caller's declared regime (the new regime when none is declared), step by step, by the engine's provisional rates, with the TDS deducted in disbursed payroll so far and the tax per month still to come. An estimate, not a certificate. No salary is 409 no_salary.
+         */
+        readonly get: operations["getMyTaxStatement"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/team-away": {
         readonly parameters: {
             readonly query?: never;
@@ -20488,6 +20508,51 @@ export type components = {
             readonly percent: components["schemas"]["Percent-2"];
         };
         readonly TaxSlabs: readonly components["schemas"]["TaxSlab"][];
+        /** @description PAY-012 (IMP-385; Payslips.dc.html "Tax statement"): the year's income tax computation on the caller's salary in force (twelve months of it) and their declaration, under the regime they declared (the new regime when none is declared), by the engine's provisional rates, with the TDS deducted in disbursed payroll so far. An estimate, not a certificate: Form 16 is the record. */
+        readonly TaxStatement: {
+            readonly cess: components["schemas"]["Rupees"];
+            /** @description E. 80C, health insurance, NPS, 80DD, 80DDB, 80E, 80G and interest, after their caps (old regime). */
+            readonly chapterVIA: components["schemas"]["Rupees"];
+            /** @description A. Twelve months of the taxable salary in force at the year's end, with the previous employer's salary this year. */
+            readonly grossSalary: components["schemas"]["Rupees"];
+            /** @description F. Housing loan interest, capped (old regime). */
+            readonly homeLoanInterest: components["schemas"]["Rupees"];
+            /** @description B. The HRA exemption (old regime). */
+            readonly hraExempt: components["schemas"]["Rupees"];
+            /** @description April to March. Deducted months carry the TDS paid; the months left carry the projection. */
+            readonly months: readonly {
+                readonly deducted: boolean;
+                readonly period: string;
+                readonly tds: components["schemas"]["Rupees"];
+            }[];
+            /** @description Months of the tax year still to be paid here, from the month after the last disbursed one (or this month). */
+            readonly monthsLeft: number;
+            /** @description M. The year's tax, rounded to the rupee. */
+            readonly netTax: components["schemas"]["Rupees"];
+            /** @description Income declared outside salary. */
+            readonly otherIncome: components["schemas"]["Rupees"];
+            /** @description N. The tax still due spread over the months left, as payroll spreads it. */
+            readonly perMonth: components["schemas"]["Rupees"];
+            readonly previousEmployment: {
+                readonly salary: components["schemas"]["Rupees"];
+                readonly taxDeducted: components["schemas"]["Rupees"];
+            };
+            /** @description C. Professional tax deducted from salary where the regime allows it. */
+            readonly professionalTax: components["schemas"]["Rupees"];
+            readonly rebate: components["schemas"]["Rupees"];
+            readonly regime: components["schemas"]["TaxRegime"];
+            /** @description Whether the regime is the caller's saved declaration's; false means the new regime by default. */
+            readonly regimeDeclared: boolean;
+            readonly slabTax: components["schemas"]["Rupees"];
+            readonly standardDeduction: components["schemas"]["Rupees"];
+            readonly surcharge: components["schemas"]["Rupees"];
+            readonly taxable: components["schemas"]["Rupees"];
+            /** @description TDS in this year's disbursed payroll here. */
+            readonly taxDeducted: components["schemas"]["Rupees"];
+            /** @description The net tax less the TDS here and the previous employer's. */
+            readonly taxDue: components["schemas"]["Rupees"];
+            readonly taxYear: number;
+        };
         /**
          * @description How a paid claim is taxed; old_regime is exempt under the old regime only (provisional, BR-CLM-001).
          * @enum {string}
@@ -46628,6 +46693,74 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyTaxStatement: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The year the tax year starts (2026 for 2026-27). The company's current tax year when absent. */
+                readonly taxYear?: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The statement. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "taxYear": 2026,
+                     *       "regime": "new",
+                     *       "regimeDeclared": true,
+                     *       "grossSalary": "1800000.00",
+                     *       "otherIncome": "0.00",
+                     *       "previousEmployment": {
+                     *         "salary": "0.00",
+                     *         "taxDeducted": "0.00"
+                     *       },
+                     *       "hraExempt": "0.00",
+                     *       "professionalTax": "0.00",
+                     *       "standardDeduction": "75000.00",
+                     *       "chapterVIA": "0.00",
+                     *       "homeLoanInterest": "0.00",
+                     *       "taxable": "1725000.00",
+                     *       "slabTax": "131250.00",
+                     *       "rebate": "0.00",
+                     *       "surcharge": "0.00",
+                     *       "cess": "5250.00",
+                     *       "netTax": "136500.00",
+                     *       "taxDeducted": "91000.00",
+                     *       "monthsLeft": 4,
+                     *       "perMonth": "11375.00",
+                     *       "taxDue": "45500.00",
+                     *       "months": [
+                     *         {
+                     *           "period": "2026-04",
+                     *           "tds": "11375.00",
+                     *           "deducted": true
+                     *         },
+                     *         {
+                     *           "period": "2027-03",
+                     *           "tds": "11375.00",
+                     *           "deducted": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxStatement"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

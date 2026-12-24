@@ -622,10 +622,66 @@ func (h *Handlers) GetMyTaxEstimate(ctx context.Context, req api.GetMyTaxEstimat
 		if err != nil {
 			return err
 		}
+		ti, err := myTaxInputs(ctx, tx, me, year)
+		if err != nil {
+			return err
+		}
+		in, rules, rule, v := ti.in, ti.rules, ti.rule, ti.decl.Values
+		annual, declared, pf, prevPF, basic, hraMonthly, rent, exempt := ti.annual, ti.declared, ti.pf, ti.prevPF, ti.basic, ti.hraMonthly, ti.rent, ti.exempt
+		results := map[statutory.Regime]*api.TaxRegimeEstimate{statutory.RegimeOld: &out.Old, statutory.RegimeNew: &out.New}
+		totals := map[statutory.Regime]statutory.Paise{}
+		for regime, dst := range results {
+			in.Regime = regime
+			r, err := rules.AnnualTax(in)
+			if err != nil {
+				return err
+			}
+			dst.Taxable, dst.Tax, totals[regime] = max(r.Taxable, 0).String(), r.Total.String(), r.Total
+		}
+		switch {
+		case totals[statutory.RegimeOld] < totals[statutory.RegimeNew]:
+			out.Lower = api.TaxEstimateLowerOld
+		case totals[statutory.RegimeNew] < totals[statutory.RegimeOld]:
+			out.Lower = api.TaxEstimateLowerNew
+		default:
+			out.Lower = api.TaxEstimateLowerSame
+		}
+		out.TaxYear, out.AnnualSalary = year, annual.String()
+		out.Section80C.Declared, out.Section80C.ProvidentFund = declared.String(), pf.String()
+		out.Section80C.Used, out.Section80C.Limit = min(declared+pf+prevPF, rule.Cap80C).String(), rule.Cap80C.String()
+		share := basic * 12 * 40 / 100
+		if v.Rent.Metro {
+			share = basic * 12 / 2
+		}
+		out.Hra.Received, out.Hra.RentLessTenthOfBasic = (hraMonthly * 12).String(), max(rent*12-basic*12/10, 0).String()
+		out.Hra.ShareOfBasic, out.Hra.Exempt = share.String(), exempt.String()
+		return nil
+	})
+	if pr, ok, err := declAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetMyTaxEstimate200JSONResponse{Body: out}, nil
+}
+
+// sum80C adds the declared 80C items.
+// taxInputs is what the estimate and the statement compute from: the year's tax input on the
+// salary in force at the year's end (twelve months of it) and the saved declaration (PAY-012).
+type taxInputs struct {
+	in                                                            statutory.TaxInput
+	rules                                                         *statutory.Rules
+	rule                                                          statutory.TaxRule
+	decl                                                          api.TaxDeclaration
+	annual, declared, pf, prevPF, basic, hraMonthly, rent, exempt statutory.Paise
+	prevSalary                                                    statutory.Paise
+}
+
+func myTaxInputs(ctx context.Context, tx db.Tx, me openapi_types.UUID, year int) (taxInputs, error) {
+	var ti taxInputs
+	err := func() error {
 		start := time.Date(year, 4, 1, 0, 0, 0, 0, time.UTC)
 		// The salary in force at the year's end, or the latest before it.
 		var taxable, wages, hra string
-		err = tx.QueryRow(ctx, `SELECT coalesce(sum(l.monthly_amount) FILTER (WHERE c.taxable), 0)::text,
+		err := tx.QueryRow(ctx, `SELECT coalesce(sum(l.monthly_amount) FILTER (WHERE c.taxable), 0)::text,
 			       coalesce(sum(l.monthly_amount) FILTER (WHERE c.wage_class = 'wages'), 0)::text,
 			       coalesce(sum(l.monthly_amount) FILTER (WHERE c.code = $3), 0)::text
 			FROM (SELECT s.id FROM employee_salaries s WHERE s.employee_id = $1 AND s.effective_from <= make_date($2 + 1, 3, 31)
@@ -683,42 +739,13 @@ func (h *Handlers) GetMyTaxEstimate(ctx context.Context, req api.GetMyTaxEstimat
 		if err := otherDeductions(&in.Deductions, v.OtherDeductions, in.Age >= 60, amounts[7], amounts[8]); err != nil {
 			return err
 		}
-		results := map[statutory.Regime]*api.TaxRegimeEstimate{statutory.RegimeOld: &out.Old, statutory.RegimeNew: &out.New}
-		totals := map[statutory.Regime]statutory.Paise{}
-		for regime, dst := range results {
-			in.Regime = regime
-			r, err := rules.AnnualTax(in)
-			if err != nil {
-				return err
-			}
-			dst.Taxable, dst.Tax, totals[regime] = max(r.Taxable, 0).String(), r.Total.String(), r.Total
-		}
-		switch {
-		case totals[statutory.RegimeOld] < totals[statutory.RegimeNew]:
-			out.Lower = api.TaxEstimateLowerOld
-		case totals[statutory.RegimeNew] < totals[statutory.RegimeOld]:
-			out.Lower = api.TaxEstimateLowerNew
-		default:
-			out.Lower = api.TaxEstimateLowerSame
-		}
-		out.TaxYear, out.AnnualSalary = year, annual.String()
-		out.Section80C.Declared, out.Section80C.ProvidentFund = declared.String(), pf.String()
-		out.Section80C.Used, out.Section80C.Limit = min(declared+pf+prevPF, rule.Cap80C).String(), rule.Cap80C.String()
-		share := basic * 12 * 40 / 100
-		if v.Rent.Metro {
-			share = basic * 12 / 2
-		}
-		out.Hra.Received, out.Hra.RentLessTenthOfBasic = (hraMonthly * 12).String(), max(rent*12-basic*12/10, 0).String()
-		out.Hra.ShareOfBasic, out.Hra.Exempt = share.String(), exempt.String()
+		ti = taxInputs{in: in, rules: rules, rule: rule, decl: d, annual: annual, declared: declared, pf: pf, prevPF: prevPF, basic: basic,
+			hraMonthly: hraMonthly, rent: rent, exempt: exempt, prevSalary: prevSalary}
 		return nil
-	})
-	if pr, ok, err := declAnswer(ctx, err); ok || err != nil {
-		return pr, err
-	}
-	return api.GetMyTaxEstimate200JSONResponse{Body: out}, nil
+	}()
+	return ti, err
 }
 
-// sum80C adds the declared 80C items.
 func sum80C(v api.TaxDeclarationValues) (statutory.Paise, error) {
 	c := v.Section80C
 	var total statutory.Paise
