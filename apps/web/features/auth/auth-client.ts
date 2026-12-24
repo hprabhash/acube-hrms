@@ -11,6 +11,8 @@ export type SignInOutcome =
   | { kind: "two_step"; methods: TwoStepMethod[]; expiresAt?: string }
   | { kind: "invalid" }
   | { kind: "limited"; minutes: number }
+  // D-52 (IMP-393): the credentials were right, but the company's IP allow-list refuses the address.
+  | { kind: "network" }
   | { kind: "error" };
 
 export type TwoStepOutcome = Exclude<SignInOutcome, { kind: "two_step" }>;
@@ -41,7 +43,7 @@ export async function attempt<T>(call: () => Promise<T>): Promise<T | undefined>
   }
 }
 
-type Answer = { response: Response; data?: unknown };
+type Answer = { response: Response; data?: unknown; error?: unknown };
 
 function sessionOutcome(r: Answer | undefined): TwoStepOutcome | { kind: "two_step"; methods: TwoStepMethod[]; expiresAt?: string } {
   if (!r) return { kind: "error" };
@@ -55,6 +57,7 @@ function sessionOutcome(r: Answer | undefined): TwoStepOutcome | { kind: "two_st
   }
   if (response.status === 401) return { kind: "invalid" };
   if (response.status === 429) return { kind: "limited", minutes: waitMinutes(response) };
+  if (response.status === 403 && (r.error as { code?: string } | undefined)?.code === "network_not_allowed") return { kind: "network" };
   return { kind: "error" };
 }
 

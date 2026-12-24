@@ -127,8 +127,18 @@ func (h *Handlers) SignIn(ctx context.Context, req api.SignInRequestObject) (api
 		h.rehash(ctx, *rehash, deref(req.Body.Password), reqID)
 	}
 
+	// D-52 (IMP-393): the right credentials from an address outside the company's IP allow-list
+	// are refused before a session or a two-step challenge exists, and recorded.
+	if allowed, err := h.Auth.IPAllowed(ctx, acct.UserID, client); err != nil {
+		return nil, err
+	} else if !allowed {
+		return h.networkRefused(ctx, r, acct.UserID, reqID)
+	}
 	keep := req.Body.KeepSignedIn != nil && *req.Body.KeepSignedIn
 	out, err := h.Auth.SignIn(ctx, assertion, keep, session.Token(r, session.TrustedDevice), client, r.UserAgent())
+	if db.SQLState(err) == db.StateNetworkRefused { // the list changed since the check
+		return h.networkRefused(ctx, r, acct.UserID, reqID)
+	}
 	if errors.Is(err, db.ErrSignInRefused) {
 		// The database's re-check refused (a change since the lookup, or "keep me signed in"
 		// for a privileged user). The password was right, so the account is not penalised.
@@ -244,6 +254,14 @@ func (h *Handlers) refuse(ctx context.Context, r *http.Request, addrScope string
 	}
 	httpx.HoldUntil(ctx, started.Add(h.RefusalFloor))
 	return problemResponse{r, httpx.InvalidCredentials()}, nil
+}
+
+// networkRefused records and answers a sign-in refused for its address (D-52).
+func (h *Handlers) networkRefused(ctx context.Context, r *http.Request, userID, reqID string) (api.SignInResponseObject, error) {
+	if err := h.Auth.RecordNetworkRefusal(ctx, userID, reqID); err != nil {
+		return nil, err
+	}
+	return problemResponse{r, httpx.NetworkNotAllowed()}, nil
 }
 
 // Limit counts one request under an extra rule, keyed by the caller's choice (for example the

@@ -111,6 +111,12 @@ const DATABASE_ONLY = new Set([
   "policy_setting.change_scheduled",
   "policy_setting.change_applied",
   "policy_setting.change_blocked",
+  // D-52 (00244, IMP-393): a sign-in refused for its address (recorded after the rollback by
+  // app.auth_record_unauthenticated_event; the operations answer 403 network_not_allowed).
+  "auth.sign_in_network_refused",
+  // D-52: updateIpAllowlist turning the list on from off files a request instead
+  // of saving, so the one operation writes either name.
+  "organization.ip_allowlist_requested",
 ]);
 
 const contractNames = new Set();

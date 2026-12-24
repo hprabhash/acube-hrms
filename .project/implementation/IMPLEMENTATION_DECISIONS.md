@@ -8996,3 +8996,25 @@ The same run found two more stale pinned lists, both updated with a comment:
   - It is used for the bank name in the bank-change drawer (`banks`), and for the visa's country (`countries`) and visa type (`visa_types`).
   - The passport form has no country field: "Place of issue" is a city, and the passport is the employee's own. So no passport field takes the country list.
 - **Evidence:** list-suggestions.test.tsx (2, axe included) and the z41d-travel test "suggests the company's countries and visa types". The module was written in the same step as its test, so `next build` never sees a missing import, which broke the owner's demo once. Its red state was therefore an assertion failure, not a missing module.
+
+## IMP-393: The IP allow-list for sign-in (D-52; ADM-004)
+
+- **Context:** ADM-004 lists an IP allow-list among the security settings; neither design draws it (candidate KNOWN-GAPS E11). The owner decided on 2026-12-24 (D-52): build it as an optional company setting, off by default; turning it on needs a second admin's approval; warn an admin before a change that would lock out their own address.
+- **Decision (provisional defaults, for the owner to confirm):**
+  - **Store (migration 00244):** `ip_allowlists`, one row per company, off by default, with at most 50 IPv4 or IPv6 CIDR blocks (a bare address is one host). It is written only by definer functions open to active org admins (`app.active_admins`), and is the policy area `ip_allowlist`: each applied change is a version (a transaction's end state), an org admin's lock refuses changes (ACB11), and each step is audited (`organization.ip_allowlist_*`).
+  - **Second approval:** turning the list on from off files a request in `ip_allowlist_requests` for another active org admin to approve within **72 hours** (a provisional default). The requester cannot approve their own request. There is one open request at a time, and any org admin may cancel it. A company with one org admin can't turn the list on; the screen links to the second-administrator request (IMP-389). Editing the ranges, narrowing them or turning the list off applies at once, because none of these needs a second approval under D-52.
+  - **Lockout warning:** the server compares the caller's address, as it sees it behind its trusted proxies, with the ranges. A change that leaves that address outside an enabled list answers `409 would_lock_you_out` until the caller confirms (`acceptSelfLockout`). The approver is warned the same way.
+  - **Enforcement:**
+    - New web sessions only. While the list is on, a `BEFORE INSERT` guard on `sessions` refuses one from an address outside every range, or from an unknown address (ACB15). Every sign-in path creates its session through `app.create_session`, so password, Google, two-step completion and invitation acceptance are all covered.
+    - The password and Google sign-ins also check right after the credentials verify (`app.auth_ip_allowed`, acube_auth), before any session or two-step challenge, and record `auth.sign_in_network_refused`.
+    - Sessions already signed in run to their normal end. Report delivery sessions and the platform zone are not affected.
+  - **The refusal is specific (`403 network_not_allowed`, "Your company allows sign-in only from its own network")** and is given only after the credentials verify. A wrong password still gets the generic 401. Telling an employee who works from home why sign-in fails was weighed against telling someone holding a stolen password that it is right. The attacker still cannot sign in from outside, and the refusal is recorded for the company. An invitation refused this way stays usable. Google redirects to `/sign-in?error=network`.
+- **Screens:** Settings › Network access (`/admin/settings/network`) shows on or off, the caller's address and whether the list covers it, the ranges (one per line), a waiting request with Approve, Reject and Cancel, and the confirmations. It is read-only with view only, and read-only under a lock.
+- **Evidence:**
+  - db/tests/258_ip_allowlist.sql (red before 00244);
+  - `TestIPAllowlist` (org), which covers parsing and masking, 422 with the line, 412, `no_second_admin`, `would_lock_you_out`, 202, `own_request`, approval, sign-in from inside and outside the list, the record, and turning it off;
+  - ip-allowlist.test.tsx (7, axe included), and the sign-in and invitation tests for the network message;
+  - browser checks on desktop and mobile.
+  - The pinned lists in db tests 14, 16 and 95 were updated with comments.
+  - The invitation-client and invitation-form network tests were written in the same step as their code, so `next build` never saw a missing type.
+- **Next (part 2, IMP-394):** a platform switch-off, so that a company whose org admins are all outside the list can recover through the platform team.

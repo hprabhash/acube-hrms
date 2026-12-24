@@ -7,6 +7,7 @@ import { HolidayCalendarEditor, MyHolidays } from "./holidays";
 import { OrgChart } from "./org-chart";
 import { SecuritySettingsForm } from "./settings-form";
 import { MasterDataPanel } from "./masterdata";
+import { IpAllowlistPanel } from "./ip-allowlist";
 import { BranchesPanel, DepartmentsPanel, DesignationsAndGrades, type StructureTab } from "./structure";
 
 function useApi(csrfToken: string) {
@@ -37,4 +38,9 @@ export function SecuritySettingsScreen({ csrfToken, canManage, timeZone }: { csr
 
 export function MyHolidaysScreen({ csrfToken, year, today }: { csrfToken: string; year: number; today: string }) {
   return <MyHolidays api={useApi(csrfToken)} year={year} today={today} />;
+}
+
+// D-52 (IMP-393): Settings › Network access, the IP allow-list for sign-in.
+export function IpAllowlistScreen({ csrfToken, canManage, timeZone }: { csrfToken: string; canManage: boolean; timeZone: string }) {
+  return <IpAllowlistPanel api={useApi(csrfToken)} canManage={canManage} timeZone={timeZone} />;
 }

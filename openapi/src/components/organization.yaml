@@ -525,3 +525,74 @@ OrganizationPlan:
     graceEndsOn: { type: [string, "null"], format: date }
     seatLimit: { type: [integer, "null"], minimum: 1 }
     seatsUsed: { type: integer, minimum: 0 }
+
+# D-52 (2026-12-24; ADM-004; IMP-393): the IP allow-list for sign-in.
+IpRange:
+  type: string
+  minLength: 2
+  maxLength: 49
+  description: An IPv4 or IPv6 address or CIDR block, such as 198.51.100.0/24 or 2001:db8::/32. A bare address is one host.
+IpAllowlist:
+  type: object
+  additionalProperties: false
+  required: [enabled, ranges, updatedAt, callerAddress, callerAllowed, secondAdminAvailable, request]
+  properties:
+    enabled:
+      type: boolean
+      description: While on, a new sign-in from an address outside every range is refused.
+    ranges:
+      type: array
+      maxItems: 50
+      items: { $ref: "#/IpRange" }
+    updatedAt: { type: string, format: date-time }
+    callerAddress:
+      type: [string, "null"]
+      description: The address this request came from, as the server sees it behind its trusted proxies.
+    callerAllowed:
+      type: boolean
+      description: Whether the ranges cover callerAddress (true for an empty list).
+    secondAdminAvailable:
+      type: boolean
+      description: Whether another active org admin exists to approve turning the list on.
+    request:
+      oneOf:
+        - $ref: "#/IpAllowlistRequest"
+        - type: "null"
+IpAllowlistRequest:
+  type: object
+  additionalProperties: false
+  required: [id, status, ranges, requestedBy, requestedByMe, requestedAt, expiresAt]
+  properties:
+    id: { type: string, format: uuid }
+    status:
+      type: string
+      enum: [open, approved, rejected, cancelled, expired]
+    ranges:
+      type: array
+      maxItems: 50
+      items: { $ref: "#/IpRange" }
+    requestedBy: { type: [string, "null"] }
+    requestedByMe: { type: boolean }
+    requestedAt: { type: string, format: date-time }
+    expiresAt: { type: string, format: date-time }
+IpAllowlistUpdate:
+  type: object
+  additionalProperties: false
+  required: [enabled, ranges]
+  properties:
+    enabled: { type: boolean }
+    ranges:
+      type: array
+      maxItems: 50
+      uniqueItems: true
+      items: { $ref: "#/IpRange" }
+    acceptSelfLockout:
+      type: boolean
+      description: Save even though the caller's own address would be outside the enabled list.
+IpAllowlistDecision:
+  type: object
+  additionalProperties: false
+  properties:
+    acceptSelfLockout:
+      type: boolean
+      description: Approve even though the approver's own address is outside the ranges.

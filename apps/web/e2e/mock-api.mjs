@@ -4813,3 +4813,22 @@ LISTS[`/api/v1/users/${id(702)}/status-changes`] = {
     },
   ],
 };
+
+// D-52 (IMP-393): Settings › Network access, off, with another org admin's request waiting.
+LISTS["/api/v1/organization/ip-allowlist"] = {
+  enabled: false,
+  ranges: ["198.51.100.0/24", "2001:db8:4c2a:91f0::/64"],
+  updatedAt: "2026-12-24T05:00:00Z",
+  callerAddress: "198.51.100.7",
+  callerAllowed: true,
+  secondAdminAvailable: true,
+  request: {
+    id: id(9601),
+    status: "open",
+    ranges: ["198.51.100.0/24", "2001:db8:4c2a:91f0::/64"],
+    requestedBy: "Meenakshi Sundaram Ramachandran Venkataraghavan",
+    requestedByMe: false,
+    requestedAt: "2026-12-24T05:00:00Z",
+    expiresAt: "2026-12-27T05:00:00Z",
+  },
+};

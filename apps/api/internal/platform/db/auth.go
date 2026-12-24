@@ -469,3 +469,23 @@ func (a *Auth) RecordReauthFailure(ctx context.Context, sessionToken, method, re
 	}
 	return locked, nil
 }
+
+// IPAllowed reports whether the user's company lets a web session start from ip (D-52, IMP-393;
+// app.auth_ip_allowed): true unless the company's IP allow-list is on and no range covers it.
+func (a *Auth) IPAllowed(ctx context.Context, userID string, ip netip.Addr) (bool, error) {
+	var ok bool
+	if err := a.pool.QueryRow(ctx, `SELECT app.auth_ip_allowed($1::uuid, $2::inet)`, userID, addr(ip)).Scan(&ok); err != nil {
+		return false, fmt.Errorf("db: ip allowed: %w", err)
+	}
+	return ok, nil
+}
+
+// RecordNetworkRefusal records a sign-in refused for its address (auth.sign_in_network_refused,
+// unauthenticated actor; D-52).
+func (a *Auth) RecordNetworkRefusal(ctx context.Context, userID, requestID string) error {
+	if _, err := a.pool.Exec(ctx, `SELECT app.auth_record_unauthenticated_event('auth.sign_in_network_refused', $1::uuid, $2::text)`,
+		userID, nullable(requestID)); err != nil {
+		return fmt.Errorf("db: record network refusal: %w", err)
+	}
+	return nil
+}

@@ -74,6 +74,10 @@ describe("acceptInvitation", () => {
     expect(await acceptInvitation(fake(200, { outcome: "two_step_required" }).api, "t".repeat(20), "x")).toEqual({ kind: "error" });
   });
 
+  it("says when the company's IP allow-list refuses the address (D-52)", async () => {
+    expect(await acceptInvitation(fake(403, { status: 403, code: "network_not_allowed" }).api, "t".repeat(20), "x")).toEqual({ kind: "network" });
+  });
+
   it("reports a limit", async () => {
     expect(await acceptInvitation(fake(429, { status: 429 }, { "retry-after": "30" }).api, "t".repeat(20), "x")).toEqual({ kind: "limited", minutes: 1 });
   });

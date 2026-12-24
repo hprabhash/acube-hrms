@@ -70,6 +70,12 @@ export function AcceptInvitationForm({
       case "limited":
         setBusy(false);
         return setProblem(limitedProblem(out.minutes));
+      case "network":
+        setBusy(false);
+        return setProblem({
+          title: "Activation isn't allowed from this network",
+          detail: "Your company allows sign-in only from its own network. Connect to it, for example in the office or over its VPN, and try again. Your invitation still works.",
+        });
       default:
         setBusy(false);
         return setProblem(FAILED);

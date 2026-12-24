@@ -105,6 +105,20 @@ describe("SignInForm", () => {
     expect(screen.getByRole("alert").textContent).toContain("Something went wrong");
   });
 
+  it("says sign-in isn't allowed from this network (D-52)", async () => {
+    const user = userEvent.setup();
+    render(<SignInForm actions={actions({ kind: "network" })} onSignedIn={() => {}} />);
+    await fill(user);
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("Sign-in isn't allowed from this network")).toBeTruthy();
+    expect(screen.getByText(/allows sign-in only from its own network/)).toBeTruthy();
+  });
+
+  it("shows the network refusal a Google sign-in returned with", () => {
+    render(<SignInForm actions={actions({ kind: "invalid" })} onSignedIn={() => {}} problem="network" />);
+    expect(screen.getByText("Sign-in isn't allowed from this network")).toBeTruthy();
+  });
+
   it("disables the form while signing in", async () => {
     const user = userEvent.setup();
     let release: (o: SignInOutcome) => void = () => {};

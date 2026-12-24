@@ -118,6 +118,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-0000000185a1` | An erasure request for Lata L's personal data (IMP-185) | asked by Hema HR, waiting for another HR person's approval |
 | `00000000-0000-7000-8000-0000000216a1` | Karthik Raman's live session (IMP-216) | signed in this morning, last active a minute ago |
 | `00000000-0000-7000-8000-0000000217a1` | A request to re-enable Karthik Raman's sign-in (IMP-217) | asked by Asha A, waiting for a second administrator |
+| `00000000-0000-7000-8000-0000000258a1` | A request to turn the IP allow-list on (IMP-393) | filed by an org admin with two ranges, waiting for a second org admin |
 | `00000000-0000-7000-8000-0000000257a1` | A company suspension request (IMP-391) | filed by an administrator restricted for a hostile account, waiting for the platform team |
 | `00000000-0000-7000-8000-0000000256a1` | A single-administrator company's request for a second administrator (IMP-389) | asked by Divya Natarajan for Arun Prakash; fulfilled by the platform team, waiting for Arun to accept |
 | `00000000-0000-7000-8000-0000000217a2` | A request to change Meera Iyer's sign-in email (D-03, Z-05) | asked by Asha A, waiting for a second administrator |

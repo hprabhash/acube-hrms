@@ -160,6 +160,21 @@ sign-in:
               status: 401
               code: invalid_credentials
               requestId: 01JEXAMPLE0000000000000010
+      "403":
+        description: >-
+          D-52 (IMP-393): the credentials are right, but the company allows sign-in only from the
+          ranges on its IP allow-list and this address is outside them (`network_not_allowed`).
+        headers: *requestId
+        content:
+          application/problem+json:
+            schema:
+              $ref: "../components/common.yaml#/schemas/Problem"
+            example:
+              type: /problems/network-not-allowed
+              title: Your company allows sign-in only from its own network
+              status: 403
+              code: network_not_allowed
+              requestId: 01JEXAMPLE0000000000000010
       "422": *r422
 
 sign-in-two-step:
@@ -205,6 +220,21 @@ sign-in-two-step:
             example:
               outcome: signed_in
               session: *exampleSession
+      "403":
+        description: >-
+          D-52 (IMP-393): the credentials are right, but the company allows sign-in only from the
+          ranges on its IP allow-list and this address is outside them (`network_not_allowed`).
+        headers: *requestId
+        content:
+          application/problem+json:
+            schema:
+              $ref: "../components/common.yaml#/schemas/Problem"
+            example:
+              type: /problems/network-not-allowed
+              title: Your company allows sign-in only from its own network
+              status: 403
+              code: network_not_allowed
+              requestId: 01JEXAMPLE0000000000000010
       "422": *r422
 
 sign-out:
@@ -317,7 +347,9 @@ oidc-google-callback:
       email, ignoring case. A link redirects to `/me/profile/security?google=linked` (or
       `?google=error`). An unknown Google account is never provisioned and a matching email or domain
       never links (BR-AUTH-003); every other failure redirects to `/sign-in?error=google`, with one
-      generic message, and is recorded without the email.
+      generic message, and is recorded without the email. D-52 (IMP-393): a sign-in or invitation
+      refused because the address is outside the company's IP allow-list redirects to
+      `/sign-in?error=network`.
     security: []
     x-acube-public:
       reason: Called by the browser on return from Google.
@@ -490,6 +522,21 @@ invitations-accept:
             example:
               outcome: signed_in
               session: *exampleSession
+      "403":
+        description: >-
+          D-52 (IMP-393): the credentials are right, but the company allows sign-in only from the
+          ranges on its IP allow-list and this address is outside them (`network_not_allowed`).
+        headers: *requestId
+        content:
+          application/problem+json:
+            schema:
+              $ref: "../components/common.yaml#/schemas/Problem"
+            example:
+              type: /problems/network-not-allowed
+              title: Your company allows sign-in only from its own network
+              status: 403
+              code: network_not_allowed
+              requestId: 01JEXAMPLE0000000000000010
       "404": *r404
       "422": *r422
 

@@ -6,6 +6,8 @@ export const SETTINGS_TABS = [
   // IMP-175: the company's legal details (Settings.dc.html "Company profile").
   { id: "organisation", label: "Organisation", href: "/admin/settings/organisation" },
   { id: "notifications", label: "Notifications", href: "/admin/settings/notifications" },
+  // D-52 (IMP-393): the IP allow-list for sign-in, off by default.
+  { id: "network", label: "Network access", href: "/admin/settings/network" },
   // IMP-186: how long each kind of record is kept; off by default (owner decision 2026-12-16 F7).
   { id: "retention", label: "Data retention", href: "/admin/settings/retention" },
   // Z-92f (D-48): the company's own Privacy and Acceptable use texts.

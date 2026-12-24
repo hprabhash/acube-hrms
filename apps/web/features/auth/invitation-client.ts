@@ -22,6 +22,8 @@ export type AcceptOutcome =
   | { kind: "link_unusable" }
   | { kind: "password_refused"; code: PasswordRuleCode }
   | { kind: "limited"; minutes: number }
+  // D-52 (IMP-393): the company's IP allow-list refuses the address; the invitation stays usable.
+  | { kind: "network" }
   | { kind: "error" };
 
 const RULE_CODES = new Set<string>(["too_short", "too_long", "invalid", "not_allowed"]);
@@ -45,6 +47,7 @@ export async function acceptInvitation(api: ApiClient, token: string, newPasswor
   if (response.status === 200) return data?.outcome === "signed_in" ? { kind: "done" } : { kind: "error" };
   if (response.status === 404) return { kind: "link_unusable" };
   if (response.status === 429) return { kind: "limited", minutes: waitMinutes(response) };
+  if (response.status === 403 && (error as { code?: string } | undefined)?.code === "network_not_allowed") return { kind: "network" };
   if (response.status === 422) {
     const errors = (error as { errors?: { pointer?: string; code?: string }[] } | undefined)?.errors ?? [];
     const pw = errors.find((e) => e.pointer === "/newPassword");

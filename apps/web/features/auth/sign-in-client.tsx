@@ -9,7 +9,7 @@ import { getSignInMethods } from "@/features/security/google-client";
 import { signIn, verifyTwoStep } from "./auth-client";
 import { SignInForm, type SignInActions } from "./sign-in-form";
 
-export function SignInClient({ problem, twoStepFirst = false }: { problem?: "google"; twoStepFirst?: boolean }) {
+export function SignInClient({ problem, twoStepFirst = false }: { problem?: "google" | "network"; twoStepFirst?: boolean }) {
   const api = useMemo(() => createApiClient(), []);
   const actions = useMemo<SignInActions>(
     () => ({ signIn: (i) => signIn(api, i), verifyTwoStep: (i) => verifyTwoStep(api, i) }),

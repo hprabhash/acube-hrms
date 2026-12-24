@@ -1676,6 +1676,26 @@ func (Unserved) UpdateEmployeeIdPrefix(context.Context, UpdateEmployeeIdPrefixRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetIpAllowlist(context.Context, GetIpAllowlistRequestObject) (GetIpAllowlistResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateIpAllowlist(context.Context, UpdateIpAllowlistRequestObject) (UpdateIpAllowlistResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelIpAllowlistRequest(context.Context, CancelIpAllowlistRequestRequestObject) (CancelIpAllowlistRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ApproveIpAllowlistRequest(context.Context, ApproveIpAllowlistRequestRequestObject) (ApproveIpAllowlistRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RejectIpAllowlistRequest(context.Context, RejectIpAllowlistRequestRequestObject) (RejectIpAllowlistRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetLegalDetails(context.Context, GetLegalDetailsRequestObject) (GetLegalDetailsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

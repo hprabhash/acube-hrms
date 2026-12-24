@@ -81,6 +81,13 @@ describe("signIn", () => {
     });
   });
 
+  it("says when the company's IP allow-list refuses the address (D-52)", async () => {
+    const { api } = fake(403, problem(403, "network_not_allowed"));
+    expect(await signIn(api, { identifier: "x@y.example", password: "pw", keepSignedIn: false })).toEqual({ kind: "network" });
+    expect(await verifyTwoStep(fake(403, problem(403, "network_not_allowed")).api, { method: "totp", code: "000000", trustDevice: false })).toEqual({ kind: "network" });
+    expect((await signIn(fake(403, problem(403, "forbidden")).api, { identifier: "x@y.example", password: "pw", keepSignedIn: false })).kind).toBe("error");
+  });
+
   it("reports a limit with the wait from Retry-After, rounded up to minutes", async () => {
     const { api } = fake(429, problem(429, "rate_limited"), { "retry-after": "61" });
     expect(await signIn(api, { identifier: "x@y.example", password: "pw", keepSignedIn: false })).toEqual({

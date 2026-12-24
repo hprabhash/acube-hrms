@@ -28,10 +28,18 @@ function problemFor(o: { kind: string; minutes?: number }, invalid: string): Pro
         title: "Too many attempts",
         detail: `Try again in ${o.minutes} ${o.minutes === 1 ? "minute" : "minutes"}.`,
       };
+    case "network":
+      return NETWORK_REFUSED;
     default:
       return { title: "Something went wrong", detail: "Check your connection and try again." };
   }
 }
+
+// D-52 (IMP-393): the company's IP allow-list refused the address after the credentials verified.
+const NETWORK_REFUSED: Problem = {
+  title: "Sign-in isn't allowed from this network",
+  detail: "Your company allows sign-in only from its own network. Connect to it, for example in the office or over its VPN, and try again.",
+};
 
 const GOOGLE_FAILED: Problem = {
   title: "Couldn't sign you in with Google",
@@ -51,7 +59,7 @@ export function SignInForm({
   /** The server offers Google sign-in. */
   google?: boolean;
   /** A failure carried back in the address, such as a Google sign-in that did not work. */
-  problem?: "google";
+  problem?: "google" | "network";
   /** Google signed in and two-step comes next. */
   twoStepFirst?: boolean;
 }) {
@@ -62,7 +70,7 @@ export function SignInForm({
     <Credentials
       actions={actions}
       google={google}
-      initialProblem={problem === "google" ? GOOGLE_FAILED : null}
+      initialProblem={problem === "google" ? GOOGLE_FAILED : problem === "network" ? NETWORK_REFUSED : null}
       onSignedIn={onSignedIn}
       onTwoStep={(methods, expiresAt) => setStep({ kind: "two_step", methods, expiresAt })}
     />

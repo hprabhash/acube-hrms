@@ -44,6 +44,12 @@ func Forbidden() Problem { return problem(403, "forbidden", "You do not have per
 // refusal, v16 D-6 and 11.17); code names the reason, shown to the actor only.
 func Refused(code, title string) Problem { return problem(403, code, title) }
 func NotFound() Problem                  { return problem(404, "not_found", "Not found") }
+
+// NetworkNotAllowed is the 403 for a sign-in whose credentials verified from an address outside
+// the company's enabled IP allow-list (D-52, IMP-393).
+func NetworkNotAllowed() Problem {
+	return problem(403, "network_not_allowed", "Your company allows sign-in only from its own network")
+}
 func PayloadTooLarge() Problem {
 	return problem(413, "payload_too_large", "The request body is too large")
 }

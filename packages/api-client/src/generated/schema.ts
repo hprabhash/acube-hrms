@@ -1142,7 +1142,7 @@ export type paths = {
         };
         /**
          * Google sign-in callback
-         * @description Validates the state cookie, the single-use flow, state, nonce, PKCE, issuer, audience, expiry and a verified email, then redirects into the application. `sign_in` signs in only an active user whose Google identity (issuer and subject) is already linked, in a company that allows Google sign-in, with the same two-step rule as a password sign-in (a challenge redirects to `/sign-in?step=two-step`). `accept_invitation` needs the Google email to be the invitation's email, ignoring case. A link redirects to `/me/profile/security?google=linked` (or `?google=error`). An unknown Google account is never provisioned and a matching email or domain never links (BR-AUTH-003); every other failure redirects to `/sign-in?error=google`, with one generic message, and is recorded without the email.
+         * @description Validates the state cookie, the single-use flow, state, nonce, PKCE, issuer, audience, expiry and a verified email, then redirects into the application. `sign_in` signs in only an active user whose Google identity (issuer and subject) is already linked, in a company that allows Google sign-in, with the same two-step rule as a password sign-in (a challenge redirects to `/sign-in?step=two-step`). `accept_invitation` needs the Google email to be the invitation's email, ignoring case. A link redirects to `/me/profile/security?google=linked` (or `?google=error`). An unknown Google account is never provisioned and a matching email or domain never links (BR-AUTH-003); every other failure redirects to `/sign-in?error=google`, with one generic message, and is recorded without the email. D-52 (IMP-393): a sign-in or invitation refused because the address is outside the company's IP allow-list redirects to `/sign-in?error=network`.
          */
         readonly get: operations["completeGoogleSignIn"];
         readonly put?: never;
@@ -7145,6 +7145,96 @@ export type paths = {
          */
         readonly put: operations["updateEmployeeIdPrefix"];
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/organization/ip-allowlist": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The IP allow-list for sign-in
+         * @description The company's IP allow-list (D-52): whether it is on, its ranges, the address this request came from and whether the list covers it, and the latest request to turn it on. Off by default.
+         */
+        readonly get: operations["getIpAllowlist"];
+        /**
+         * Change the IP allow-list
+         * @description Saves the ranges, or turns the list off, at once (200). Turning it on from off files a request that a second org admin approves within 72 hours (202); the requester cannot approve it. A change that leaves the caller's own address outside an enabled list answers 409 would_lock_you_out unless acceptSelfLockout is true. While on, new sign-ins from outside every range are refused; sessions already signed in run to their normal end.
+         */
+        readonly put: operations["updateIpAllowlist"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/organization/ip-allowlist/requests/{requestId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        readonly post?: never;
+        /**
+         * Cancel a request to turn the IP allow-list on
+         * @description Any org admin may cancel an open request. A decided or expired one answers 409 already_decided.
+         */
+        readonly delete: operations["cancelIpAllowlistRequest"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/organization/ip-allowlist/requests/{requestId}/approve": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve turning the IP allow-list on
+         * @description A second org admin turns the list on with the request's ranges. 409 own_request for the requester; 409 already_decided for a decided or expired request; 409 would_lock_you_out when the approver's address is outside the ranges, unless acceptSelfLockout is true.
+         */
+        readonly post: operations["approveIpAllowlistRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/organization/ip-allowlist/requests/{requestId}/reject": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Reject turning the IP allow-list on
+         * @description A second org admin rejects the request; the list stays off. Same conflicts as approval, without the address check.
+         */
+        readonly post: operations["rejectIpAllowlistRequest"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -15473,6 +15563,45 @@ export type components = {
             readonly methods: readonly ("password" | "google")[];
             readonly organizationName: string;
         };
+        readonly IpAllowlist: {
+            /** @description The address this request came from, as the server sees it behind its trusted proxies. */
+            readonly callerAddress: string | null;
+            /** @description Whether the ranges cover callerAddress (true for an empty list). */
+            readonly callerAllowed: boolean;
+            /** @description While on, a new sign-in from an address outside every range is refused. */
+            readonly enabled: boolean;
+            readonly ranges: readonly components["schemas"]["IpRange"][];
+            readonly request: components["schemas"]["IpAllowlistRequest"] | null;
+            /** @description Whether another active org admin exists to approve turning the list on. */
+            readonly secondAdminAvailable: boolean;
+            /** Format: date-time */
+            readonly updatedAt: string;
+        };
+        readonly IpAllowlistDecision: {
+            /** @description Approve even though the approver's own address is outside the ranges. */
+            readonly acceptSelfLockout?: boolean;
+        };
+        readonly IpAllowlistRequest: {
+            /** Format: date-time */
+            readonly expiresAt: string;
+            /** Format: uuid */
+            readonly id: string;
+            readonly ranges: readonly components["schemas"]["IpRange"][];
+            /** Format: date-time */
+            readonly requestedAt: string;
+            readonly requestedBy: string | null;
+            readonly requestedByMe: boolean;
+            /** @enum {string} */
+            readonly status: "open" | "approved" | "rejected" | "cancelled" | "expired";
+        };
+        readonly IpAllowlistUpdate: {
+            /** @description Save even though the caller's own address would be outside the enabled list. */
+            readonly acceptSelfLockout?: boolean;
+            readonly enabled: boolean;
+            readonly ranges: readonly components["schemas"]["IpRange"][];
+        };
+        /** @description An IPv4 or IPv6 address or CIDR block, such as 198.51.100.0/24 or 2001:db8::/32. A bare address is one host. */
+        readonly IpRange: string;
         /** @description At most `journeys` claims of the type in each block of `years` calendar years counted from `firstYear` (Z-26g; owner decision D-18 (8)): for leave travel, two journeys in the 2026 to 2029 block (Income-tax Act 2025 Schedule III, s.10(5) of the 1961 Act, Rule 2B; secondary sources). A claim beyond it is refused (422 /expenseDate block_used). Null, the default: no block, until the adviser configures it. On an update, leaving it out removes it. */
         readonly JourneyBlock: {
             readonly firstYear: number;
@@ -18272,7 +18401,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details" | "policies" | "statutory_outputs" | "appraisals" | "retention" | "employee_records" | "legal";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details" | "policies" | "statutory_outputs" | "appraisals" | "retention" | "employee_records" | "legal" | "ip_allowlist";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -25658,6 +25787,25 @@ export interface operations {
                     readonly "application/json": components["schemas"]["SignedIn"];
                 };
             };
+            /** @description D-52 (IMP-393): the credentials are right, but the company allows sign-in only from the ranges on its IP allow-list and this address is outside them (`network_not_allowed`). */
+            readonly 403: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "/problems/network-not-allowed",
+                     *       "title": "Your company allows sign-in only from its own network",
+                     *       "status": 403,
+                     *       "code": "network_not_allowed",
+                     *       "requestId": "01JEXAMPLE0000000000000010"
+                     *     }
+                     */
+                    readonly "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             readonly 404: components["responses"]["NotFound"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
@@ -25926,6 +26074,25 @@ export interface operations {
                     readonly "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description D-52 (IMP-393): the credentials are right, but the company allows sign-in only from the ranges on its IP allow-list and this address is outside them (`network_not_allowed`). */
+            readonly 403: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "/problems/network-not-allowed",
+                     *       "title": "Your company allows sign-in only from its own network",
+                     *       "status": 403,
+                     *       "code": "network_not_allowed",
+                     *       "requestId": "01JEXAMPLE0000000000000010"
+                     *     }
+                     */
+                    readonly "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
@@ -26030,6 +26197,25 @@ export interface operations {
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
+            /** @description D-52 (IMP-393): the credentials are right, but the company allows sign-in only from the ranges on its IP allow-list and this address is outside them (`network_not_allowed`). */
+            readonly 403: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "/problems/network-not-allowed",
+                     *       "title": "Your company allows sign-in only from its own network",
+                     *       "status": 403,
+                     *       "code": "network_not_allowed",
+                     *       "requestId": "01JEXAMPLE0000000000000010"
+                     *     }
+                     */
+                    readonly "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
@@ -48818,6 +49004,295 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getIpAllowlist: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The allow-list. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "enabled": false,
+                     *       "ranges": [
+                     *         "198.51.100.0/24"
+                     *       ],
+                     *       "updatedAt": "2026-12-24T05:00:00Z",
+                     *       "callerAddress": "198.51.100.7",
+                     *       "callerAllowed": true,
+                     *       "secondAdminAvailable": true,
+                     *       "request": {
+                     *         "id": "00000000-0000-7000-8000-0000000258a1",
+                     *         "status": "open",
+                     *         "ranges": [
+                     *           "198.51.100.0/24",
+                     *           "2001:db8::/32"
+                     *         ],
+                     *         "requestedBy": "Asha A",
+                     *         "requestedByMe": false,
+                     *         "requestedAt": "2026-12-24T05:00:00Z",
+                     *         "expiresAt": "2026-12-27T05:00:00Z"
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["IpAllowlist"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateIpAllowlist: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "enabled": true,
+                 *       "ranges": [
+                 *         "198.51.100.0/24"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["IpAllowlistUpdate"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "enabled": false,
+                     *       "ranges": [
+                     *         "198.51.100.0/24"
+                     *       ],
+                     *       "updatedAt": "2026-12-24T05:00:00Z",
+                     *       "callerAddress": "198.51.100.7",
+                     *       "callerAllowed": true,
+                     *       "secondAdminAvailable": true,
+                     *       "request": {
+                     *         "id": "00000000-0000-7000-8000-0000000258a1",
+                     *         "status": "open",
+                     *         "ranges": [
+                     *           "198.51.100.0/24",
+                     *           "2001:db8::/32"
+                     *         ],
+                     *         "requestedBy": "Asha A",
+                     *         "requestedByMe": false,
+                     *         "requestedAt": "2026-12-24T05:00:00Z",
+                     *         "expiresAt": "2026-12-27T05:00:00Z"
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["IpAllowlist"];
+                };
+            };
+            /** @description A request to turn the list on, waiting for a second org admin. */
+            readonly 202: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "enabled": false,
+                     *       "ranges": [
+                     *         "198.51.100.0/24"
+                     *       ],
+                     *       "updatedAt": "2026-12-24T05:00:00Z",
+                     *       "callerAddress": "198.51.100.7",
+                     *       "callerAllowed": true,
+                     *       "secondAdminAvailable": true,
+                     *       "request": {
+                     *         "id": "00000000-0000-7000-8000-0000000258a1",
+                     *         "status": "open",
+                     *         "ranges": [
+                     *           "198.51.100.0/24",
+                     *           "2001:db8::/32"
+                     *         ],
+                     *         "requestedBy": "Asha A",
+                     *         "requestedByMe": false,
+                     *         "requestedAt": "2026-12-24T05:00:00Z",
+                     *         "expiresAt": "2026-12-27T05:00:00Z"
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["IpAllowlist"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelIpAllowlistRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly approveIpAllowlistRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["IpAllowlistDecision"];
+            };
+        };
+        readonly responses: {
+            /** @description Approved; the list is on. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "enabled": false,
+                     *       "ranges": [
+                     *         "198.51.100.0/24"
+                     *       ],
+                     *       "updatedAt": "2026-12-24T05:00:00Z",
+                     *       "callerAddress": "198.51.100.7",
+                     *       "callerAllowed": true,
+                     *       "secondAdminAvailable": true,
+                     *       "request": {
+                     *         "id": "00000000-0000-7000-8000-0000000258a1",
+                     *         "status": "open",
+                     *         "ranges": [
+                     *           "198.51.100.0/24",
+                     *           "2001:db8::/32"
+                     *         ],
+                     *         "requestedBy": "Asha A",
+                     *         "requestedByMe": false,
+                     *         "requestedAt": "2026-12-24T05:00:00Z",
+                     *         "expiresAt": "2026-12-27T05:00:00Z"
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["IpAllowlist"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly rejectIpAllowlistRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Rejected. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "enabled": false,
+                     *       "ranges": [
+                     *         "198.51.100.0/24"
+                     *       ],
+                     *       "updatedAt": "2026-12-24T05:00:00Z",
+                     *       "callerAddress": "198.51.100.7",
+                     *       "callerAllowed": true,
+                     *       "secondAdminAvailable": true,
+                     *       "request": {
+                     *         "id": "00000000-0000-7000-8000-0000000258a1",
+                     *         "status": "open",
+                     *         "ranges": [
+                     *           "198.51.100.0/24",
+                     *           "2001:db8::/32"
+                     *         ],
+                     *         "requestedBy": "Asha A",
+                     *         "requestedByMe": false,
+                     *         "requestedAt": "2026-12-24T05:00:00Z",
+                     *         "expiresAt": "2026-12-27T05:00:00Z"
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["IpAllowlist"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

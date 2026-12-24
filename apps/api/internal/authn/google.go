@@ -31,6 +31,7 @@ const (
 	googleFlowSeconds       = 600 // the start is kept 10 minutes
 	invitationCookieSeconds = 1800
 	signInFailed            = "/sign-in?error=google"
+	signInNetwork           = "/sign-in?error=network" // D-52: refused by the company's IP allow-list
 	linkFailed              = "/me/profile/security?google=error"
 	linked                  = "/me/profile/security?google=linked"
 	twoStepNext             = "/sign-in?step=two-step"
@@ -327,7 +328,22 @@ func (h *Handlers) googleSignIn(ctx context.Context, w http.ResponseWriter, r *h
 		return nil, err
 	}
 	client := ratelimit.ClientAddr(r.RemoteAddr, r.Header.Values("X-Forwarded-For"), h.TrustedProxies)
-	out, err := h.Auth.SignIn(ctx, x, false, session.Token(r, session.TrustedDevice), client, r.UserAgent())
+	// D-52 (IMP-393): as for a password, the company's IP allow-list is checked before a session.
+	allowed, err := h.Auth.IPAllowed(ctx, acct.UserID, client)
+	if err != nil {
+		return nil, err
+	}
+	var out db.SignInOutcome
+	if allowed {
+		out, err = h.Auth.SignIn(ctx, x, false, session.Token(r, session.TrustedDevice), client, r.UserAgent())
+	}
+	if !allowed || db.SQLState(err) == db.StateNetworkRefused {
+		if err := h.Auth.RecordNetworkRefusal(ctx, acct.UserID, reqID); err != nil {
+			return nil, err
+		}
+		h.googleRefused(ctx, "callback", "network")
+		return callbackRedirect(signInNetwork), nil
+	}
 	if errors.Is(err, db.ErrSignInRefused) {
 		if err := h.Auth.RecordOIDCFailure(ctx, acct.UserID, reqID); err != nil {
 			return nil, err
@@ -380,6 +396,10 @@ func (h *Handlers) googleAccept(ctx context.Context, w http.ResponseWriter, r *h
 	}
 	client := ratelimit.ClientAddr(r.RemoteAddr, r.Header.Values("X-Forwarded-For"), h.TrustedProxies)
 	sessionToken, err := h.Auth.AcceptInvitationGoogle(ctx, tok, id.Issuer, id.Subject, id.Email, id.HostedDomain, x, client.String(), r.UserAgent())
+	if db.SQLState(err) == db.StateNetworkRefused {
+		h.googleRefused(ctx, "callback", "network")
+		return callbackRedirect(signInNetwork), nil
+	}
 	if err != nil {
 		return nil, err
 	}

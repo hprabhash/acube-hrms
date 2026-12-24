@@ -267,7 +267,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- 00177 (Z-32e): attendance_flag.reraised.
   'account_action.approved,account_action.cancelled,account_action.invalidated,account_action.rejected,account_action.requested,attendance.device_punches_received,attendance_flag.reopened,attendance_flag.reraised,'
   'auth.identity_linked,auth.identity_unlinked,auth.invitation_accepted,auth.oidc_sign_in_failed,auth.password_changed,auth.password_rehashed,auth.password_reset_completed,'
-  'auth.password_reset_requested,auth.reauth_failed,auth.reauth_locked,auth.recovery_code_used,auth.recovery_codes_regenerated,auth.session_ended_exited,auth.sign_in_failed,auth.sign_in_refused_exited,auth.totp_enabled,'
+  'auth.password_reset_requested,auth.reauth_failed,auth.reauth_locked,auth.recovery_code_used,auth.recovery_codes_regenerated,auth.session_ended_exited,auth.sign_in_failed,auth.sign_in_network_refused,auth.sign_in_refused_exited,auth.totp_enabled,'
   'auth.totp_removed,auth.two_step_failed,branch.created,branch.updated,clearance.cancelled,clearance.completed,clearance.email_requested,clearance.expired,clearance.invalidated,clearance.started,clearance.superseded,company_suspension.actioned,company_suspension.cancelled,company_suspension.dismissed,company_suspension.requested,email.test_requested,employee.aadhaar_purged,employee.contact_updated,employee.created,'
   -- 00009 D2 (r5 D.2, D.3 #22): user.role_revoked, user.disabled and user.enabled moved here;
   -- user.action_refused is database-only.
@@ -296,7 +296,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- 00189 (Z-35a, D-25 (3)): holiday.confirmed and holiday.moved, written by app.settle_tentative_holiday.
   -- 00191 (Z-36, D-26 (3), (4)): project.assignment_ended_on_exit and project.billing_rates_closed, written by the triggers.
   -- 00226 (Z-52a): policy_setting.change_applied, _blocked, _cancelled and _scheduled (missed in its own checks; found by cp22).
-  'first_admin.invitation_reissued,holiday.confirmed,holiday.moved,leave.recounted,notification.template_tested,policy_setting.change_applied,policy_setting.change_blocked,policy_setting.change_cancelled,policy_setting.change_scheduled,policy_setting.locked,policy_setting.unlocked,project.assignment_ended_on_exit,project.billing_rates_closed,report.schedule_file_sent,report.schedule_sent,retention.purged,'
+  'first_admin.invitation_reissued,holiday.confirmed,holiday.moved,leave.recounted,notification.template_tested,organization.ip_allowlist_approved,organization.ip_allowlist_cancelled,organization.ip_allowlist_rejected,organization.ip_allowlist_requested,organization.ip_allowlist_updated,policy_setting.change_applied,policy_setting.change_blocked,policy_setting.change_cancelled,policy_setting.change_scheduled,policy_setting.locked,policy_setting.unlocked,project.assignment_ended_on_exit,project.billing_rates_closed,report.schedule_file_sent,report.schedule_sent,retention.purged,'
   -- 00145 (Z-42, D-19): retention_terms.confirmed and retention_terms.updated (the adviser's lock and the
   -- terms' edits, written by the definer setters; missed in Z-42's own checks, caught by checkpoint cp3).
   'retention_terms.confirmed,retention_terms.updated,'

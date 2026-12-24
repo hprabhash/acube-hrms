@@ -54,6 +54,11 @@ func (h *Handlers) VerifyTwoStep(ctx context.Context, req api.VerifyTwoStepReque
 	default:
 		err = db.ErrSignInRefused
 	}
+	if db.SQLState(err) == db.StateNetworkRefused {
+		// D-52: the company's IP allow-list came into force, or the address changed, after the
+		// password step; the challenge stays usable from an allowed address.
+		return problemResponse{r, httpx.NetworkNotAllowed()}, nil
+	}
 	if errors.Is(err, db.ErrSignInRefused) {
 		if err := h.Limiter.Fail(ctx, ratelimit.TwoStepFailedPerAddress, addrScope); err != nil {
 			return nil, err

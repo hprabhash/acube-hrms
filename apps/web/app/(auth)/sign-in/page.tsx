@@ -16,5 +16,5 @@ export default async function SignInPage({
   const session = await currentSession().catch(() => null);
   if (session) redirect("/");
   const { error, step } = await searchParams;
-  return <SignInClient problem={error === "google" ? "google" : undefined} twoStepFirst={step === "two-step"} />;
+  return <SignInClient problem={error === "google" || error === "network" ? error : undefined} twoStepFirst={step === "two-step"} />;
 }

@@ -9,6 +9,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/session"
@@ -128,6 +129,10 @@ func (h *Handlers) AcceptInvitation(ctx context.Context, req api.AcceptInvitatio
 	}
 	client := ratelimit.ClientAddr(r.RemoteAddr, r.Header.Values("X-Forwarded-For"), h.TrustedProxies)
 	sessionToken, err := h.Auth.AcceptInvitation(ctx, tok, hash, client.String(), r.UserAgent())
+	if db.SQLState(err) == db.StateNetworkRefused {
+		// D-52: the acceptance rolls back with the session, so the invitation stays usable.
+		return problemResponse{r, httpx.NetworkNotAllowed()}, nil
+	}
 	if err != nil {
 		return nil, err
 	}

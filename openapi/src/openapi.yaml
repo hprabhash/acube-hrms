@@ -159,6 +159,14 @@ paths:
     $ref: paths/me.yaml#/me-notification-preferences
   /organization/settings:
     $ref: paths/organization.yaml#/settings
+  /organization/ip-allowlist:
+    $ref: paths/organization.yaml#/ip-allowlist
+  /organization/ip-allowlist/requests/{requestId}:
+    $ref: paths/organization.yaml#/ip-allowlist-request
+  /organization/ip-allowlist/requests/{requestId}/approve:
+    $ref: paths/organization.yaml#/ip-allowlist-request-approve
+  /organization/ip-allowlist/requests/{requestId}/reject:
+    $ref: paths/organization.yaml#/ip-allowlist-request-reject
   /organization/plan:
     $ref: paths/organization.yaml#/plan
   /organization/legal-details:

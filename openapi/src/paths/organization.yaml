@@ -1345,3 +1345,181 @@ policy-setting-scheduled-change:
         headers: *requestId
       "404": *r404
       "409": *r409
+
+# D-52 (owner decision 2026-12-24; ADM-004; IMP-393): the company's IP allow-list for sign-in.
+_ipRequestId: &ipRequestId
+  name: requestId
+  in: path
+  required: true
+  schema: { type: string, format: uuid }
+_ipAllowlistA: &ipAllowlistA
+  enabled: false
+  ranges: ["198.51.100.0/24"]
+  updatedAt: "2026-12-24T05:00:00Z"
+  callerAddress: 198.51.100.7
+  callerAllowed: true
+  secondAdminAvailable: true
+  request:
+    id: 00000000-0000-7000-8000-0000000258a1
+    status: open
+    ranges: ["198.51.100.0/24", "2001:db8::/32"]
+    requestedBy: Asha A
+    requestedByMe: false
+    requestedAt: "2026-12-24T05:00:00Z"
+    expiresAt: "2026-12-27T05:00:00Z"
+_ipManage: &ipManage
+  permission: organization.settings.manage
+  scopes: [all]
+  resourceCheck: The caller's organization only; the database allows active org admins only (D-52).
+
+ip-allowlist:
+  get:
+    operationId: getIpAllowlist
+    tags: [Organization]
+    summary: The IP allow-list for sign-in
+    description: >-
+      The company's IP allow-list (D-52): whether it is on, its ranges, the address this request
+      came from and whether the list covers it, and the latest request to turn it on. Off by default.
+    x-acube-authorization:
+      permission: organization.settings.view
+      scopes: [all]
+      resourceCheck: The caller's organization only.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The allow-list.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/organization.yaml#/IpAllowlist"
+            example: *ipAllowlistA
+  put:
+    operationId: updateIpAllowlist
+    tags: [Organization]
+    summary: Change the IP allow-list
+    description: >-
+      Saves the ranges, or turns the list off, at once (200). Turning it on from off files a request
+      that a second org admin approves within 72 hours (202); the requester cannot approve it. A
+      change that leaves the caller's own address outside an enabled list answers 409
+      would_lock_you_out unless acceptSelfLockout is true. While on, new sign-ins from outside
+      every range are refused; sessions already signed in run to their normal end.
+    security: *unsafe
+    x-acube-authorization: *ipManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: organization.ip_allowlist_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/organization.yaml#/IpAllowlistUpdate"
+          example:
+            enabled: true
+            ranges: ["198.51.100.0/24"]
+    responses:
+      <<: [*guarded, *patchResponses]
+      "200":
+        description: Saved.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/organization.yaml#/IpAllowlist"
+            example: *ipAllowlistA
+      "202":
+        description: A request to turn the list on, waiting for a second org admin.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/organization.yaml#/IpAllowlist"
+            example: *ipAllowlistA
+
+ip-allowlist-request:
+  parameters:
+    - *ipRequestId
+  delete:
+    operationId: cancelIpAllowlistRequest
+    tags: [Organization]
+    summary: Cancel a request to turn the IP allow-list on
+    description: Any org admin may cancel an open request. A decided or expired one answers 409 already_decided.
+    security: *unsafe
+    x-acube-authorization: *ipManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: organization.ip_allowlist_cancelled
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
+
+ip-allowlist-request-approve:
+  parameters:
+    - *ipRequestId
+  post:
+    operationId: approveIpAllowlistRequest
+    tags: [Organization]
+    summary: Approve turning the IP allow-list on
+    description: >-
+      A second org admin turns the list on with the request's ranges. 409 own_request for the
+      requester; 409 already_decided for a decided or expired request; 409 would_lock_you_out when
+      the approver's address is outside the ranges, unless acceptSelfLockout is true.
+    security: *unsafe
+    x-acube-authorization: *ipManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: organization.ip_allowlist_approved
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/organization.yaml#/IpAllowlistDecision"
+          example: {}
+    responses:
+      <<: *guarded
+      "200":
+        description: Approved; the list is on.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/organization.yaml#/IpAllowlist"
+            example: *ipAllowlistA
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+ip-allowlist-request-reject:
+  parameters:
+    - *ipRequestId
+  post:
+    operationId: rejectIpAllowlistRequest
+    tags: [Organization]
+    summary: Reject turning the IP allow-list on
+    description: A second org admin rejects the request; the list stays off. Same conflicts as approval, without the address check.
+    security: *unsafe
+    x-acube-authorization: *ipManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: organization.ip_allowlist_rejected
+    responses:
+      <<: *guarded
+      "200":
+        description: Rejected.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/organization.yaml#/IpAllowlist"
+            example: *ipAllowlistA
+      "404": *r404
+      "409": *r409

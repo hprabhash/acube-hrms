@@ -253,6 +253,28 @@
        }
       }
      },
+     "403": {
+      "description": "D-52 (IMP-393): the credentials are right, but the company allows sign-in only from the ranges on its IP allow-list and this address is outside them (`network_not_allowed`).",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        },
+        "example": {
+         "type": "/problems/network-not-allowed",
+         "title": "Your company allows sign-in only from its own network",
+         "status": 403,
+         "code": "network_not_allowed",
+         "requestId": "01JEXAMPLE0000000000000010"
+        }
+       }
+      }
+     },
      "422": {
       "$ref": "#/components/responses/UnprocessableContent"
      },
@@ -361,6 +383,28 @@
      },
      "401": {
       "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "description": "D-52 (IMP-393): the credentials are right, but the company allows sign-in only from the ranges on its IP allow-list and this address is outside them (`network_not_allowed`).",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        },
+        "example": {
+         "type": "/problems/network-not-allowed",
+         "title": "Your company allows sign-in only from its own network",
+         "status": 403,
+         "code": "network_not_allowed",
+         "requestId": "01JEXAMPLE0000000000000010"
+        }
+       }
+      }
      },
      "422": {
       "$ref": "#/components/responses/UnprocessableContent"
@@ -569,7 +613,7 @@
      "Authentication"
     ],
     "summary": "Google sign-in callback",
-    "description": "Validates the state cookie, the single-use flow, state, nonce, PKCE, issuer, audience, expiry and a verified email, then redirects into the application. `sign_in` signs in only an active user whose Google identity (issuer and subject) is already linked, in a company that allows Google sign-in, with the same two-step rule as a password sign-in (a challenge redirects to `/sign-in?step=two-step`). `accept_invitation` needs the Google email to be the invitation's email, ignoring case. A link redirects to `/me/profile/security?google=linked` (or `?google=error`). An unknown Google account is never provisioned and a matching email or domain never links (BR-AUTH-003); every other failure redirects to `/sign-in?error=google`, with one generic message, and is recorded without the email.",
+    "description": "Validates the state cookie, the single-use flow, state, nonce, PKCE, issuer, audience, expiry and a verified email, then redirects into the application. `sign_in` signs in only an active user whose Google identity (issuer and subject) is already linked, in a company that allows Google sign-in, with the same two-step rule as a password sign-in (a challenge redirects to `/sign-in?step=two-step`). `accept_invitation` needs the Google email to be the invitation's email, ignoring case. A link redirects to `/me/profile/security?google=linked` (or `?google=error`). An unknown Google account is never provisioned and a matching email or domain never links (BR-AUTH-003); every other failure redirects to `/sign-in?error=google`, with one generic message, and is recorded without the email. D-52 (IMP-393): a sign-in or invitation refused because the address is outside the company's IP allow-list redirects to `/sign-in?error=network`.",
     "security": [],
     "x-acube-public": {
      "reason": "Called by the browser on return from Google."
@@ -918,6 +962,28 @@
           "managesTeam": false,
           "twoStepRequired": false
          }
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "D-52 (IMP-393): the credentials are right, but the company allows sign-in only from the ranges on its IP allow-list and this address is outside them (`network_not_allowed`).",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        },
+        "example": {
+         "type": "/problems/network-not-allowed",
+         "title": "Your company allows sign-in only from its own network",
+         "status": 403,
+         "code": "network_not_allowed",
+         "requestId": "01JEXAMPLE0000000000000010"
         }
        }
       }
@@ -5142,6 +5208,502 @@
      },
      "428": {
       "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/organization/ip-allowlist": {
+   "get": {
+    "operationId": "getIpAllowlist",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "The IP allow-list for sign-in",
+    "description": "The company's IP allow-list (D-52): whether it is on, its ranges, the address this request came from and whether the list covers it, and the latest request to turn it on. Off by default.",
+    "x-acube-authorization": {
+     "permission": "organization.settings.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The allow-list.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IpAllowlist"
+        },
+        "example": {
+         "enabled": false,
+         "ranges": [
+          "198.51.100.0/24"
+         ],
+         "updatedAt": "2026-12-24T05:00:00Z",
+         "callerAddress": "198.51.100.7",
+         "callerAllowed": true,
+         "secondAdminAvailable": true,
+         "request": {
+          "id": "00000000-0000-7000-8000-0000000258a1",
+          "status": "open",
+          "ranges": [
+           "198.51.100.0/24",
+           "2001:db8::/32"
+          ],
+          "requestedBy": "Asha A",
+          "requestedByMe": false,
+          "requestedAt": "2026-12-24T05:00:00Z",
+          "expiresAt": "2026-12-27T05:00:00Z"
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateIpAllowlist",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Change the IP allow-list",
+    "description": "Saves the ranges, or turns the list off, at once (200). Turning it on from off files a request that a second org admin approves within 72 hours (202); the requester cannot approve it. A change that leaves the caller's own address outside an enabled list answers 409 would_lock_you_out unless acceptSelfLockout is true. While on, new sign-ins from outside every range are refused; sessions already signed in run to their normal end.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The caller's organization only; the database allows active org admins only (D-52)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "organization.ip_allowlist_updated",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IpAllowlistUpdate"
+       },
+       "example": {
+        "enabled": true,
+        "ranges": [
+         "198.51.100.0/24"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Saved.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IpAllowlist"
+        },
+        "example": {
+         "enabled": false,
+         "ranges": [
+          "198.51.100.0/24"
+         ],
+         "updatedAt": "2026-12-24T05:00:00Z",
+         "callerAddress": "198.51.100.7",
+         "callerAllowed": true,
+         "secondAdminAvailable": true,
+         "request": {
+          "id": "00000000-0000-7000-8000-0000000258a1",
+          "status": "open",
+          "ranges": [
+           "198.51.100.0/24",
+           "2001:db8::/32"
+          ],
+          "requestedBy": "Asha A",
+          "requestedByMe": false,
+          "requestedAt": "2026-12-24T05:00:00Z",
+          "expiresAt": "2026-12-27T05:00:00Z"
+         }
+        }
+       }
+      }
+     },
+     "202": {
+      "description": "A request to turn the list on, waiting for a second org admin.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IpAllowlist"
+        },
+        "example": {
+         "enabled": false,
+         "ranges": [
+          "198.51.100.0/24"
+         ],
+         "updatedAt": "2026-12-24T05:00:00Z",
+         "callerAddress": "198.51.100.7",
+         "callerAllowed": true,
+         "secondAdminAvailable": true,
+         "request": {
+          "id": "00000000-0000-7000-8000-0000000258a1",
+          "status": "open",
+          "ranges": [
+           "198.51.100.0/24",
+           "2001:db8::/32"
+          ],
+          "requestedBy": "Asha A",
+          "requestedByMe": false,
+          "requestedAt": "2026-12-24T05:00:00Z",
+          "expiresAt": "2026-12-27T05:00:00Z"
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/organization/ip-allowlist/requests/{requestId}": {
+   "parameters": [
+    {
+     "name": "requestId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "delete": {
+    "operationId": "cancelIpAllowlistRequest",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Cancel a request to turn the IP allow-list on",
+    "description": "Any org admin may cancel an open request. A decided or expired one answers 409 already_decided.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The caller's organization only; the database allows active org admins only (D-52)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "organization.ip_allowlist_cancelled",
+    "responses": {
+     "204": {
+      "$ref": "#/components/responses/NoContent"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/organization/ip-allowlist/requests/{requestId}/approve": {
+   "parameters": [
+    {
+     "name": "requestId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "approveIpAllowlistRequest",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Approve turning the IP allow-list on",
+    "description": "A second org admin turns the list on with the request's ranges. 409 own_request for the requester; 409 already_decided for a decided or expired request; 409 would_lock_you_out when the approver's address is outside the ranges, unless acceptSelfLockout is true.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The caller's organization only; the database allows active org admins only (D-52)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "organization.ip_allowlist_approved",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IpAllowlistDecision"
+       },
+       "example": {}
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Approved; the list is on.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IpAllowlist"
+        },
+        "example": {
+         "enabled": false,
+         "ranges": [
+          "198.51.100.0/24"
+         ],
+         "updatedAt": "2026-12-24T05:00:00Z",
+         "callerAddress": "198.51.100.7",
+         "callerAllowed": true,
+         "secondAdminAvailable": true,
+         "request": {
+          "id": "00000000-0000-7000-8000-0000000258a1",
+          "status": "open",
+          "ranges": [
+           "198.51.100.0/24",
+           "2001:db8::/32"
+          ],
+          "requestedBy": "Asha A",
+          "requestedByMe": false,
+          "requestedAt": "2026-12-24T05:00:00Z",
+          "expiresAt": "2026-12-27T05:00:00Z"
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/organization/ip-allowlist/requests/{requestId}/reject": {
+   "parameters": [
+    {
+     "name": "requestId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "rejectIpAllowlistRequest",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Reject turning the IP allow-list on",
+    "description": "A second org admin rejects the request; the list stays off. Same conflicts as approval, without the address check.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The caller's organization only; the database allows active org admins only (D-52)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "organization.ip_allowlist_rejected",
+    "responses": {
+     "200": {
+      "description": "Rejected.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IpAllowlist"
+        },
+        "example": {
+         "enabled": false,
+         "ranges": [
+          "198.51.100.0/24"
+         ],
+         "updatedAt": "2026-12-24T05:00:00Z",
+         "callerAddress": "198.51.100.7",
+         "callerAllowed": true,
+         "secondAdminAvailable": true,
+         "request": {
+          "id": "00000000-0000-7000-8000-0000000258a1",
+          "status": "open",
+          "ranges": [
+           "198.51.100.0/24",
+           "2001:db8::/32"
+          ],
+          "requestedBy": "Asha A",
+          "requestedByMe": false,
+          "requestedAt": "2026-12-24T05:00:00Z",
+          "expiresAt": "2026-12-27T05:00:00Z"
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
      },
      "429": {
       "$ref": "#/components/responses/TooManyRequests"
@@ -71819,6 +72381,155 @@
      }
     }
    },
+   "IpRange": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 49,
+    "description": "An IPv4 or IPv6 address or CIDR block, such as 198.51.100.0/24 or 2001:db8::/32. A bare address is one host."
+   },
+   "IpAllowlistRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "status",
+     "ranges",
+     "requestedBy",
+     "requestedByMe",
+     "requestedAt",
+     "expiresAt"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "open",
+       "approved",
+       "rejected",
+       "cancelled",
+       "expired"
+      ]
+     },
+     "ranges": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+       "$ref": "#/components/schemas/IpRange"
+      }
+     },
+     "requestedBy": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "requestedByMe": {
+      "type": "boolean"
+     },
+     "requestedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "expiresAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "IpAllowlist": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "enabled",
+     "ranges",
+     "updatedAt",
+     "callerAddress",
+     "callerAllowed",
+     "secondAdminAvailable",
+     "request"
+    ],
+    "properties": {
+     "enabled": {
+      "type": "boolean",
+      "description": "While on, a new sign-in from an address outside every range is refused."
+     },
+     "ranges": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+       "$ref": "#/components/schemas/IpRange"
+      }
+     },
+     "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "callerAddress": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The address this request came from, as the server sees it behind its trusted proxies."
+     },
+     "callerAllowed": {
+      "type": "boolean",
+      "description": "Whether the ranges cover callerAddress (true for an empty list)."
+     },
+     "secondAdminAvailable": {
+      "type": "boolean",
+      "description": "Whether another active org admin exists to approve turning the list on."
+     },
+     "request": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/IpAllowlistRequest"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "IpAllowlistUpdate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "enabled",
+     "ranges"
+    ],
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "ranges": {
+      "type": "array",
+      "maxItems": 50,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/components/schemas/IpRange"
+      }
+     },
+     "acceptSelfLockout": {
+      "type": "boolean",
+      "description": "Save even though the caller's own address would be outside the enabled list."
+     }
+    }
+   },
+   "IpAllowlistDecision": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "acceptSelfLockout": {
+      "type": "boolean",
+      "description": "Approve even though the approver's own address is outside the ranges."
+     }
+    }
+   },
    "TenantPlanState": {
     "type": "string",
     "enum": [
@@ -72800,7 +73511,8 @@
      "appraisals",
      "retention",
      "employee_records",
-     "legal"
+     "legal",
+     "ip_allowlist"
     ],
     "description": "A policy settings area; each is one existing settings store and the tables its lock covers."
    },

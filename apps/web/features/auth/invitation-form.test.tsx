@@ -79,6 +79,14 @@ describe("AcceptInvitationForm", () => {
     await user.click(screen.getByRole("button", { name: "Activate account" }));
     expect(screen.getByRole("alert").textContent).toContain("Something went wrong");
   });
+
+  it("says activation isn't allowed from this network (D-52)", async () => {
+    const { user } = setup(vi.fn(async (): Promise<AcceptOutcome> => ({ kind: "network" })));
+    await user.type(screen.getByLabelText("New password"), "Chitra-First-Password-3");
+    await user.type(screen.getByLabelText("Confirm password"), "Chitra-First-Password-3");
+    await user.click(screen.getByRole("button", { name: "Activate account" }));
+    expect(screen.getByRole("alert").textContent).toContain("allows sign-in only from its own network");
+  });
 });
 
 describe("AcceptInvitationForm without an invitation", () => {
