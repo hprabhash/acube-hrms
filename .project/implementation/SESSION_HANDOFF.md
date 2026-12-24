@@ -5,49 +5,96 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
 ## 1. Where the work is
 
 - **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
-- **HEAD (2026-12-23, evening; zero-open-items mandate, Z-90 handover):** `771e51f`. The last migration is **00230**; acube_test and the Go template are both at 230.
-  - **Units done on 2026-12-23:**
-    - Z-51f (welcome steps).
-    - Z-91a (stuck stored-file alert, 00227).
-    - Z-51g to Z-51j (dashboard location, attrition by branch, recent activity, last-month deltas).
-    - Z-91b (visa `valid_to`, 00228).
-    - The requirements matrix sweep and traceability report: 123 built and tested, 31 partly, 1 blocked, 11 out of scope.
-    - Owner acceptance guide section 21.
-    - Z-91c (My projects hours, `GET /me/project-hours`).
-    - Z-52c (Projects › Settings, 00229).
-    - Z-52e (lock shown before a save on the last four settings screens).
-    - Z-52d (Onboarding › Settings, 00230).
-    - Every policy area now has an editing screen that reads its lock first.
-  - **Checks on 2026-12-23:**
-    - Clean full database suite (cp22b): 254 files and the concurrency check passed.
-    - Full vitest (cp23): 241 files, 2,042 tests passed.
-    - Full Playwright cp23 (desktop-light and mobile-light, six batches): 447 passed, 13 skipped, 0 failed.
-    - Go vet clean; the Go suite passed in batches (authn and payroll with -timeout 45m).
-  - **Decisions of 2026-12-23:** D-40 (Option B: privileged recipients get the link only) and D-41 to D-49 are recorded in BUSINESS_RULE_DECISIONS; their units are Z-92a to Z-92f in the backlog. No formal decision is open.
-  - **Not finished, needing the owner or outside access:**
-    - The adviser locks for D-10 and D-19.
-    - A real biometric device (D-22, KL-181).
-    - AWS and production (D-35, KL-4, KL-5, KL-49).
-    - The Google OAuth client (KL-120).
-    - CI and the security scanners, which need a push or Docker (KL-26, KL-33).
-    - The Go race detector, which needs a C compiler (KL-29).
-    - typescript-eslint (KL-102).
-    - Penny-drop bank verification.
-    - Help desk on-call paging and inbound email (KL-109).
-    - The password-reset template held by the email provider (KL-57).
-  - **Not finished, buildable later:**
-    - KL-98: late arrivals and outside-office marks across the company. These need the per-person month computation made into a bulk one; on duty and open positions have no module.
-    - KL-122: the employee's encashment on demand under the OSH Code; the rule needs the owner.
-    - KL-137: HR reopening a week they did not approve, and Done % in reports.
-    - KL-87: planned hours, history-based flags, and holidays and part time in the planner month.
-    - KL-160: free-text recipient emails.
-    - KL-161: more schedule cadences.
-    - KL-100: single sign-on beyond Google, and the Privacy and Acceptable use content.
-    - KL-71: holiday types.
-    - Indirect reports in team views.
-    - The team leave journey against the real API.
-    - YTD report runs.
-  - **Provisional values:** every statutory and HR value the owner has not approved is a versioned, configurable default with its source. No compliance is claimed.
+- **HEAD (2026-12-25, 03:00; pre-demo):** `2cefc36c` plus the Z-90 records. The last migration is **00249**; the Go template is at 249. acube_test was reset by the full database suite; run `goose up` before single database tests.
+  - **Done on 2026-12-24 and 25:** the all-branch scope sweep (cf5403dc); D-57 to D-65 recorded; D-61 built: (a) and (b) 7c034d2a, (c) part time 930cc9aa (00248), (d) staffing requests de0abe08 (00249); KL-87 resolved.
+  - **Final checkpoint (2026-12-25):** every gate passed. See TEST_REPORT.md. The real-API journeys ran in three batches, with the payroll group together.
+  - **Open, needing outside access or owner authorization:** KL-4 and KL-5 (production), KL-26 (Docker for the scanners), KL-29 (a C compiler for `-race`), KL-33 (CI needs a push), KL-49 (key management on AWS), KL-120 (a Google OAuth client), KL-181 (a real biometric device), Form 11 (the official EPFO form), and the adviser sign-offs of the provisional statutory and policy defaults.
+- **HEAD (2026-12-23, evening; zero-open-items mandate, Z-90 handover):** `771e51f`. The last migration is **00230**; acube_test and the Go template are both at 230.
+
+  - **Units done on 2026-12-23:**
+
+    - Z-51f (welcome steps).
+
+    - Z-91a (stuck stored-file alert, 00227).
+
+    - Z-51g to Z-51j (dashboard location, attrition by branch, recent activity, last-month deltas).
+
+    - Z-91b (visa `valid_to`, 00228).
+
+    - The requirements matrix sweep and traceability report: 123 built and tested, 31 partly, 1 blocked, 11 out of scope.
+
+    - Owner acceptance guide section 21.
+
+    - Z-91c (My projects hours, `GET /me/project-hours`).
+
+    - Z-52c (Projects › Settings, 00229).
+
+    - Z-52e (lock shown before a save on the last four settings screens).
+
+    - Z-52d (Onboarding › Settings, 00230).
+
+    - Every policy area now has an editing screen that reads its lock first.
+
+  - **Checks on 2026-12-23:**
+
+    - Clean full database suite (cp22b): 254 files and the concurrency check passed.
+
+    - Full vitest (cp23): 241 files, 2,042 tests passed.
+
+    - Full Playwright cp23 (desktop-light and mobile-light, six batches): 447 passed, 13 skipped, 0 failed.
+
+    - Go vet clean; the Go suite passed in batches (authn and payroll with -timeout 45m).
+
+  - **Decisions of 2026-12-23:** D-40 (Option B: privileged recipients get the link only) and D-41 to D-49 are recorded in BUSINESS_RULE_DECISIONS; their units are Z-92a to Z-92f in the backlog. No formal decision is open.
+
+  - **Not finished, needing the owner or outside access:**
+
+    - The adviser locks for D-10 and D-19.
+
+    - A real biometric device (D-22, KL-181).
+
+    - AWS and production (D-35, KL-4, KL-5, KL-49).
+
+    - The Google OAuth client (KL-120).
+
+    - CI and the security scanners, which need a push or Docker (KL-26, KL-33).
+
+    - The Go race detector, which needs a C compiler (KL-29).
+
+    - typescript-eslint (KL-102).
+
+    - Penny-drop bank verification.
+
+    - Help desk on-call paging and inbound email (KL-109).
+
+    - The password-reset template held by the email provider (KL-57).
+
+  - **Not finished, buildable later:**
+
+    - KL-98: late arrivals and outside-office marks across the company. These need the per-person month computation made into a bulk one; on duty and open positions have no module.
+
+    - KL-122: the employee's encashment on demand under the OSH Code; the rule needs the owner.
+
+    - KL-137: HR reopening a week they did not approve, and Done % in reports.
+
+    - KL-87: planned hours, history-based flags, and holidays and part time in the planner month.
+
+    - KL-160: free-text recipient emails.
+
+    - KL-161: more schedule cadences.
+
+    - KL-100: single sign-on beyond Google, and the Privacy and Acceptable use content.
+
+    - KL-71: holiday types.
+
+    - Indirect reports in team views.
+
+    - The team leave journey against the real API.
+
+    - YTD report runs.
+
+  - **Provisional values:** every statutory and HR value the owner has not approved is a versioned, configurable default with its source. No compliance is claimed.
+
 - **HEAD (2026-12-20, zero-open-items mandate):** Phase 1 (owner decisions D-01 to D-39) is complete; Phase 2 works through `.project/implementation/ZERO_OPEN_BACKLOG.md` in order, one local commit per unit.
   - **Done:**
     - Z-01 (`cb4d4b6`, D-39, KL-55).
@@ -212,8 +259,10 @@ From PowerShell, Git Bash by full path: `& "C:\Program Files\Git\bin\bash.exe" -
 
 The catalogue fingerprint in `db/tests/10_platform_catalog.sql` changes with every new `app` function. Do not drop `acube_test_go_*` databases.
 
-## 4. Next actions, in order
-
+## 4. Next actions, in order
+
+
+
 **Current (2026-12-23):** the "Not finished" lists in the 2026-12-23 entry of section 1 replace the older items below, which are kept as history.
 
 1. Work order (owner, 2026-12-15; /goal active: the whole product to manual-acceptance readiness, no stops between units): IMP-115 announcements API (committed) → IMP-121/122 onboarding (committed; IMP-128 next: item scope by role, KL-110 High, after IMP-117 lands; held real-API specs: announcements and onboarding, waiting for the SeedBrowser users the IMP-117 agent adds) → IMP-116 announcement screens → IMP-117/118 help desk → IMP-124/125/126 exits and final settlement (HR-011 on the provisional defaults of BR-EXT-001, from `.project/research/EXIT_SETTLEMENT_RESEARCH_2026-12-15.md`) → IMP-119/120 uploads and documents → IMP-123 shared idempotency store (KL-70) → tax proofs → notifications and email delivery (KL-108) → IMP-129/130 platform administration → IMP-131/132 PM dashboard → IMP-133/134 client directory → shifts and absence rules (BR-ATT-001) → Google sign-in → the performance review and final reports. Specs for 115 to 134 are in IMPLEMENTATION_DECISIONS. Specs for all of these are in IMPLEMENTATION_DECISIONS.

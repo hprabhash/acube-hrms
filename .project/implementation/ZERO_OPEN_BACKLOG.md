@@ -115,7 +115,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-92e | Resource planner capacity leaves out branch holidays and weekly offs (D-47) (KL-87) | owner 2026-12-23 | open |
 | Z-92f | Privacy and Acceptable use pages, per-company text (D-48) (KL-100) | owner 2026-12-23 | open |
 | Z-52e | Lock notice before a save on the organization, notifications, help desk and exits settings screens (KL-121; IMP-372) | sweep | done |
-| Z-90 | Final verification, reports and handover | all | todo |
+| Z-90 | Final verification, reports and handover | all | done for the in-reach scope (2cefc36c, 2026-12-25: every gate passed; TEST_REPORT checkpoint 2026-12-25; DEMO_GUIDE projects and staffing). Items needing outside access or owner authorization stay open in KNOWN_LIMITATIONS: KL-4, KL-5, KL-26, KL-29, KL-33, KL-49, KL-120, KL-181, and the adviser sign-offs |
 
 **External steps:** none of these can be completed here. They are recorded as waiting on the named party, not claimed as done.
 - The payroll adviser's confirm-and-lock (D-10).
