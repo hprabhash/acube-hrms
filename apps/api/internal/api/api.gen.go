@@ -17978,6 +17978,31 @@ type TeamAttendanceRow struct {
 	WorkedMinutes int `json:"workedMinutes"`
 }
 
+// TeamAway defines model for TeamAway.
+type TeamAway struct {
+	// Entries By start date, then name.
+	Entries []TeamAwayEntry    `json:"entries"`
+	From    openapi_types.Date `json:"from"`
+	To      openapi_types.Date `json:"to"`
+}
+
+// TeamAwayEntry defines model for TeamAwayEntry.
+type TeamAwayEntry struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+	EndDate    openapi_types.Date `json:"endDate"`
+
+	// Kind On leave, or working from home. The leave type is never told.
+	Kind string `json:"kind"`
+	Name string `json:"name"`
+
+	// Relation The caller themselves, their manager, a colleague under the same manager, or their direct report.
+	Relation  string             `json:"relation"`
+	StartDate openapi_types.Date `json:"startDate"`
+
+	// Status Approved; pending only for the caller's own requests ("waiting for approval").
+	Status string `json:"status"`
+}
+
 // TeamMember A direct report in the manager's limited view (owner decision D-01). No pay, bank, tax or statutory number, Aadhaar, personal contact, document or family field exists here.
 type TeamMember struct {
 	Branch       string             `json:"branch"`
@@ -20194,6 +20219,14 @@ type SubmitMyTaxProofParams struct {
 
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// GetMyTeamAwayParams defines parameters for GetMyTeamAway.
+type GetMyTeamAwayParams struct {
+	From openapi_types.Date `form:"from" json:"from"`
+
+	// To On or after from, at most 13 days later (422 /to).
+	To openapi_types.Date `form:"to" json:"to"`
 }
 
 // CreateTicketParams defines parameters for CreateTicket.
@@ -23302,6 +23335,9 @@ type ServerInterface interface {
 	// SubmitMyTaxProof Submit a tax proof
 	// (POST /me/tax-proofs)
 	SubmitMyTaxProof(w http.ResponseWriter, r *http.Request, params SubmitMyTaxProofParams)
+	// GetMyTeamAway Who's away on my team
+	// (GET /me/team-away)
+	GetMyTeamAway(w http.ResponseWriter, r *http.Request, params GetMyTeamAwayParams)
 	// ListMyTickets My tickets
 	// (GET /me/tickets)
 	ListMyTickets(w http.ResponseWriter, r *http.Request)
@@ -26400,6 +26436,12 @@ func (_ Unimplemented) ListMyTaxProofs(w http.ResponseWriter, r *http.Request, p
 // SubmitMyTaxProof Submit a tax proof
 // (POST /me/tax-proofs)
 func (_ Unimplemented) SubmitMyTaxProof(w http.ResponseWriter, r *http.Request, params SubmitMyTaxProofParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyTeamAway Who's away on my team
+// (GET /me/team-away)
+func (_ Unimplemented) GetMyTeamAway(w http.ResponseWriter, r *http.Request, params GetMyTeamAwayParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -41037,6 +41079,52 @@ func (siw *ServerInterfaceWrapper) SubmitMyTaxProof(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetMyTeamAway operation middleware
+func (siw *ServerInterfaceWrapper) GetMyTeamAway(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMyTeamAwayParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyTeamAway(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMyTickets operation middleware
 func (siw *ServerInterfaceWrapper) ListMyTickets(w http.ResponseWriter, r *http.Request) {
 
@@ -50093,6 +50181,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/leave/year-closings", wrapper.CloseLeaveYear)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/team-away", wrapper.GetMyTeamAway)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/work-from-home", wrapper.ListMyWorkFromHome)
@@ -132489,6 +132580,173 @@ func (response SubmitMyTaxProofdefaultApplicationProblemPlusJSONResponse) VisitS
 	return err
 }
 
+type GetMyTeamAwayRequestObject struct {
+	Params GetMyTeamAwayParams
+}
+
+type GetMyTeamAwayResponseObject interface {
+	VisitGetMyTeamAwayResponse(w http.ResponseWriter) error
+}
+
+type GetMyTeamAway200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetMyTeamAway200JSONResponse struct {
+	Body    TeamAway
+	Headers GetMyTeamAway200ResponseHeaders
+}
+
+func (response GetMyTeamAway200JSONResponse) VisitGetMyTeamAwayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyTeamAway401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyTeamAway401ApplicationProblemPlusJSONResponse) VisitGetMyTeamAwayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyTeamAway422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyTeamAway422ApplicationProblemPlusJSONResponse) VisitGetMyTeamAwayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyTeamAway429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyTeamAway429ApplicationProblemPlusJSONResponse) VisitGetMyTeamAwayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyTeamAwaydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetMyTeamAwaydefaultApplicationProblemPlusJSONResponse) VisitGetMyTeamAwayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMyTicketsRequestObject struct {
 }
 
@@ -188527,6 +188785,9 @@ type StrictServerInterface interface {
 	// SubmitMyTaxProof Submit a tax proof
 	// (POST /me/tax-proofs)
 	SubmitMyTaxProof(ctx context.Context, request SubmitMyTaxProofRequestObject) (SubmitMyTaxProofResponseObject, error)
+	// GetMyTeamAway Who's away on my team
+	// (GET /me/team-away)
+	GetMyTeamAway(ctx context.Context, request GetMyTeamAwayRequestObject) (GetMyTeamAwayResponseObject, error)
 	// ListMyTickets My tickets
 	// (GET /me/tickets)
 	ListMyTickets(ctx context.Context, request ListMyTicketsRequestObject) (ListMyTicketsResponseObject, error)
@@ -200433,6 +200694,32 @@ func (sh *strictHandler) SubmitMyTaxProof(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SubmitMyTaxProofResponseObject); ok {
 		if err := validResponse.VisitSubmitMyTaxProofResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyTeamAway operation middleware
+func (sh *strictHandler) GetMyTeamAway(w http.ResponseWriter, r *http.Request, params GetMyTeamAwayParams) {
+	var request GetMyTeamAwayRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyTeamAway(ctx, request.(GetMyTeamAwayRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyTeamAway")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyTeamAwayResponseObject); ok {
+		if err := validResponse.VisitGetMyTeamAwayResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1,0 +1,74 @@
+# Who's away this week (LVE-006; IMP-384; Leave.dc.html "Who's away this week · Your team"). Any
+# employee, for their own team; read-only, not audited (a list of dates with no reason or type).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+
+_own: &own
+  permission: self
+  scopes: [own]
+  resourceCheck: >-
+    Only the caller's own team: their reporting manager today, the colleagues under that manager and
+    their own direct reports. A caller with no employee record gets an empty list.
+
+_awayEx: &awayEx
+  from: "2026-11-30"
+  to: "2026-12-06"
+  entries:
+    - employeeId: 00000000-0000-7000-8000-0000000000a5
+      name: Asha A
+      relation: self
+      kind: wfh
+      status: pending
+      startDate: "2026-12-04"
+      endDate: "2026-12-04"
+
+me-team-away:
+  get:
+    operationId: getMyTeamAway
+    tags: [My account]
+    summary: Who's away on my team
+    description: >-
+      Who on the caller's team is on leave or working from home between two dates (at most 14 days,
+      422 otherwise): approved requests, and the caller's own pending ones. Only the kind and the dates,
+      never the leave type or reason.
+    parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: true
+        description: On or after from, at most 13 days later (422 /to).
+        schema:
+          type: string
+          format: date
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      "200":
+        description: The team's absences in the window.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/team-away.yaml#/TeamAway"
+            example: *awayEx
+      "401": *r401
+      "422": *r422
+      "429": *r429
+      default: *rDefault

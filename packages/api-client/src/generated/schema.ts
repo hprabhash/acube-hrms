@@ -6592,6 +6592,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/team-away": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Who's away on my team
+         * @description Who on the caller's team is on leave or working from home between two dates (at most 14 days, 422 otherwise): approved requests, and the caller's own pending ones. Only the kind and the dates, never the leave type or reason.
+         */
+        readonly get: operations["getMyTeamAway"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/tickets": {
         readonly parameters: {
             readonly query?: never;
@@ -20491,6 +20511,29 @@ export type components = {
             readonly workedDays: number;
             readonly workedMinutes: number;
             readonly workFromHomeDays: number;
+        };
+        readonly TeamAway: {
+            /** @description By start date, then name. */
+            readonly entries: readonly components["schemas"]["TeamAwayEntry"][];
+            /** Format: date */
+            readonly from: string;
+            /** Format: date */
+            readonly to: string;
+        };
+        readonly TeamAwayEntry: {
+            /** Format: uuid */
+            readonly employeeId: string;
+            /** Format: date */
+            readonly endDate: string;
+            /** @description On leave, or working from home. The leave type is never told. */
+            readonly kind: string;
+            readonly name: string;
+            /** @description The caller themselves, their manager, a colleague under the same manager, or their direct report. */
+            readonly relation: string;
+            /** Format: date */
+            readonly startDate: string;
+            /** @description Approved; pending only for the caller's own requests ("waiting for approval"). */
+            readonly status: string;
         };
         /** @description A direct report in the manager's limited view (owner decision D-01). No pay, bank, tax or statutory number, Aadhaar, personal contact, document or family field exists here. */
         readonly TeamMember: {
@@ -46584,6 +46627,52 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyTeamAway: {
+        readonly parameters: {
+            readonly query: {
+                readonly from: string;
+                /** @description On or after from, at most 13 days later (422 /to). */
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The team's absences in the window. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "from": "2026-11-30",
+                     *       "to": "2026-12-06",
+                     *       "entries": [
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *           "name": "Asha A",
+                     *           "relation": "self",
+                     *           "kind": "wfh",
+                     *           "status": "pending",
+                     *           "startDate": "2026-12-04",
+                     *           "endDate": "2026-12-04"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TeamAway"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];

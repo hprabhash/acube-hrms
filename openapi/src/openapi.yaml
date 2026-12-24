@@ -381,6 +381,8 @@ paths:
     $ref: paths/leave.yaml#/leave-policy
   /leave/year-closings:
     $ref: paths/leave.yaml#/leave-year-closings
+  /me/team-away:
+    $ref: paths/team-away.yaml#/me-team-away
   /me/work-from-home:
     $ref: paths/leave.yaml#/me-work-from-home
   /me/maternity-benefits:

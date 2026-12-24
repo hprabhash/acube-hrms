@@ -1,0 +1,45 @@
+# Who's away this week (LVE-006; IMP-384; Leave.dc.html "Who's away this week · Your team").
+# Provisional defaults: the caller's team is their reporting manager, the colleagues under that
+# manager and their own direct reports. Never the leave type or reason.
+TeamAwayEntry:
+  type: object
+  required: [employeeId, name, relation, kind, status, startDate, endDate]
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+    name:
+      type: string
+    relation:
+      type: string
+      pattern: "^(self|manager|peer|report)$"
+      description: The caller themselves, their manager, a colleague under the same manager, or their direct report.
+    kind:
+      type: string
+      pattern: "^(leave|wfh)$"
+      description: On leave, or working from home. The leave type is never told.
+    status:
+      type: string
+      pattern: "^(approved|pending)$"
+      description: Approved; pending only for the caller's own requests ("waiting for approval").
+    startDate:
+      type: string
+      format: date
+    endDate:
+      type: string
+      format: date
+TeamAway:
+  type: object
+  required: [from, to, entries]
+  properties:
+    from:
+      type: string
+      format: date
+    to:
+      type: string
+      format: date
+    entries:
+      type: array
+      description: By start date, then name.
+      items:
+        $ref: "#/TeamAwayEntry"

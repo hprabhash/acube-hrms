@@ -1548,6 +1548,10 @@ func (Unserved) SubmitMyTaxProof(context.Context, SubmitMyTaxProofRequestObject)
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetMyTeamAway(context.Context, GetMyTeamAwayRequestObject) (GetMyTeamAwayResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListMyTickets(context.Context, ListMyTicketsRequestObject) (ListMyTicketsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
