@@ -480,6 +480,34 @@ func (Unserved) VerifyEmployeeDocument(context.Context, VerifyEmployeeDocumentRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetEmployeeEducation(context.Context, GetEmployeeEducationRequestObject) (GetEmployeeEducationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddEmployeePreviousEmployment(context.Context, AddEmployeePreviousEmploymentRequestObject) (AddEmployeePreviousEmploymentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemoveEmployeePreviousEmployment(context.Context, RemoveEmployeePreviousEmploymentRequestObject) (RemoveEmployeePreviousEmploymentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateEmployeePreviousEmployment(context.Context, UpdateEmployeePreviousEmploymentRequestObject) (UpdateEmployeePreviousEmploymentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddEmployeeQualification(context.Context, AddEmployeeQualificationRequestObject) (AddEmployeeQualificationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemoveEmployeeQualification(context.Context, RemoveEmployeeQualificationRequestObject) (RemoveEmployeeQualificationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateEmployeeQualification(context.Context, UpdateEmployeeQualificationRequestObject) (UpdateEmployeeQualificationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetEmployeeFamily(context.Context, GetEmployeeFamilyRequestObject) (GetEmployeeFamilyResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1233,6 +1261,10 @@ func (Unserved) ListMyDocuments(context.Context, ListMyDocumentsRequestObject) (
 }
 
 func (Unserved) AttachMyDocument(context.Context, AttachMyDocumentRequestObject) (AttachMyDocumentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMyEducation(context.Context, GetMyEducationRequestObject) (GetMyEducationResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

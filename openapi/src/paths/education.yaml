@@ -1,0 +1,354 @@
+# Education and previous employment (HR-016; IMP-383; Profile.dc.html "Education"). HR-owned
+# (IMP-142): HR managing the employee's records writes; the employee and records viewers read. Every
+# change answers the whole Education view. Audited by name only, never a value.
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  employeeParam: &employeeParam
+    name: employeeId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  qualParam: &qualParam
+    name: qualificationId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  jobParam: &jobParam
+    name: employmentId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+
+_own: &own
+  permission: self
+  scopes: [own]
+  resourceCheck: Only the caller's own employee record; without one, 404.
+_view: &view
+  permission: employees.records.view
+  scopes: [branch, all]
+  resourceCheck: >-
+    The employee must be within the caller's branch scope; employees.records.manage also reads (otherwise
+    404). The reporting manager does not.
+_manage: &manage
+  permission: employees.records.manage
+  scopes: [branch, all]
+  resourceCheck: The employee must be within the caller's branch scope.
+
+_qualEx: &qualEx
+  id: 00000000-0000-7000-8000-000000038301
+  qualification: B.E. Computer Science
+  institution: College of Engineering, Guindy
+  place: Chennai
+  yearCompleted: 2015
+  version: 1
+_jobEx: &jobEx
+  id: 00000000-0000-7000-8000-000000038311
+  designation: Software Engineer
+  employer: Zentrix Systems
+  city: Chennai
+  address: Ascendas IT Park, Taramani, Chennai 600113
+  startedOn: "2015-06-01"
+  endedOn: "2021-06-30"
+  duty: Built and maintained billing services
+  reasonForLeaving: Career growth
+  version: 1
+_education: &education
+  employeeId: 00000000-0000-7000-8000-0000000000a5
+  qualifications: [*qualEx]
+  previousEmployment: [*jobEx]
+  previousExperienceMonths: 72
+  totalExperienceMonths: 83
+  canEdit: true
+_qualWrite: &qualWrite
+  qualification: B.E. Computer Science
+  institution: College of Engineering, Guindy
+  place: Chennai
+  yearCompleted: 2015
+_jobWrite: &jobWrite
+  designation: Software Engineer
+  employer: Zentrix Systems
+  city: Chennai
+  address: Ascendas IT Park, Taramani, Chennai 600113
+  startedOn: "2015-06-01"
+  endedOn: "2021-06-30"
+  duty: Built and maintained billing services
+  reasonForLeaving: Career growth
+
+me-education:
+  get:
+    operationId: getMyEducation
+    tags: [My account]
+    summary: Education and previous employment
+    description: >-
+      The caller's education and previous employment, kept by HR (ask HR to change them).
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The education and previous employment.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/education.yaml#/Education"
+            example: *education
+      "404": *r404
+employee-education:
+  parameters: [*employeeParam]
+  get:
+    operationId: getEmployeeEducation
+    tags: [People]
+    summary: An employee's education and previous employment
+    description: >-
+      The employee's education and previous employment, with whether the caller may change them.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The education and previous employment.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/education.yaml#/Education"
+            example: *education
+      "404": *r404
+employee-qualification-list:
+  parameters: [*employeeParam]
+  post:
+    operationId: addEmployeeQualification
+    tags: [People]
+    summary: Add a qualification
+    description: >-
+      Adds a qualification to the employee's education (HR managing their records).
+    security: *unsafe
+    parameters: [*idempotencyKey]
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: employee.qualification_added
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/education.yaml#/QualificationWrite"
+          example: *qualWrite
+    responses:
+      <<: *guarded
+      "201":
+        description: The education and previous employment.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/education.yaml#/Education"
+            example: *education
+      "404": *r404
+      "422": *r422
+employee-qualification:
+  parameters: [*employeeParam, *qualParam]
+  put:
+    operationId: updateEmployeeQualification
+    tags: [People]
+    summary: Change a qualification
+    description: >-
+      Replaces the qualification with the version read (If-Match; 412 when stale).
+    security: *unsafe
+    parameters: [*ifMatch]
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: employee.qualification_updated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/education.yaml#/QualificationWrite"
+          example: *qualWrite
+    responses:
+      <<: *guarded
+      "200":
+        description: The education and previous employment.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/education.yaml#/Education"
+            example: *education
+      "404": *r404
+      "412": *r412
+      "422": *r422
+      "428": *r428
+  delete:
+    operationId: removeEmployeeQualification
+    tags: [People]
+    summary: Remove a qualification
+    description: >-
+      Removes the qualification, with the version read (If-Match).
+    security: *unsafe
+    parameters: [*ifMatch]
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: employee.qualification_removed
+    responses:
+      <<: *guarded
+      "200":
+        description: The education and previous employment.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/education.yaml#/Education"
+            example: *education
+      "404": *r404
+      "412": *r412
+      "428": *r428
+employee-previous-employment-list:
+  parameters: [*employeeParam]
+  post:
+    operationId: addEmployeePreviousEmployment
+    tags: [People]
+    summary: Add a previous employment
+    description: >-
+      Adds a previous employment to the employee's record (HR managing their records).
+    security: *unsafe
+    parameters: [*idempotencyKey]
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: employee.previous_employment_added
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/education.yaml#/PreviousEmploymentWrite"
+          example: *jobWrite
+    responses:
+      <<: *guarded
+      "201":
+        description: The education and previous employment.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/education.yaml#/Education"
+            example: *education
+      "404": *r404
+      "422": *r422
+employee-previous-employment:
+  parameters: [*employeeParam, *jobParam]
+  put:
+    operationId: updateEmployeePreviousEmployment
+    tags: [People]
+    summary: Change a previous employment
+    description: >-
+      Replaces the previous employment with the version read (If-Match; 412 when stale).
+    security: *unsafe
+    parameters: [*ifMatch]
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: employee.previous_employment_updated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/education.yaml#/PreviousEmploymentWrite"
+          example: *jobWrite
+    responses:
+      <<: *guarded
+      "200":
+        description: The education and previous employment.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/education.yaml#/Education"
+            example: *education
+      "404": *r404
+      "412": *r412
+      "422": *r422
+      "428": *r428
+  delete:
+    operationId: removeEmployeePreviousEmployment
+    tags: [People]
+    summary: Remove a previous employment
+    description: >-
+      Removes the previous employment, with the version read (If-Match).
+    security: *unsafe
+    parameters: [*ifMatch]
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: employee.previous_employment_removed
+    responses:
+      <<: *guarded
+      "200":
+        description: The education and previous employment.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/education.yaml#/Education"
+            example: *education
+      "404": *r404
+      "412": *r412
+      "428": *r428

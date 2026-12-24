@@ -117,6 +117,8 @@ paths:
     $ref: paths/aadhaar.yaml#/me-aadhaar
   /me/family:
     $ref: paths/family.yaml#/me-family
+  /me/education:
+    $ref: paths/education.yaml#/me-education
   /me/skills:
     $ref: paths/skills.yaml#/me-skills
   /me/skills/skills:
@@ -293,6 +295,16 @@ paths:
     $ref: paths/aadhaar.yaml#/employee-aadhaar
   /employees/{employeeId}/family:
     $ref: paths/family.yaml#/employee-family
+  /employees/{employeeId}/education:
+    $ref: paths/education.yaml#/employee-education
+  /employees/{employeeId}/education/qualifications:
+    $ref: paths/education.yaml#/employee-qualification-list
+  /employees/{employeeId}/education/qualifications/{qualificationId}:
+    $ref: paths/education.yaml#/employee-qualification
+  /employees/{employeeId}/education/previous-employment:
+    $ref: paths/education.yaml#/employee-previous-employment-list
+  /employees/{employeeId}/education/previous-employment/{employmentId}:
+    $ref: paths/education.yaml#/employee-previous-employment
   /employees/{employeeId}/skills:
     $ref: paths/skills.yaml#/employee-skills
   /employees/{employeeId}/skills/skills:

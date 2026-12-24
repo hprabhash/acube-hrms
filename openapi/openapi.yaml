@@ -1533,6 +1533,62 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/education:
+    get:
+      operationId: getMyEducation
+      tags:
+        - My account
+      summary: Education and previous employment
+      description: The caller's education and previous employment, kept by HR (ask HR to change them).
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own employee record; without one, 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The education and previous employment.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Education"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                qualifications:
+                  - id: 00000000-0000-7000-8000-000000038301
+                    qualification: B.E. Computer Science
+                    institution: College of Engineering, Guindy
+                    place: Chennai
+                    yearCompleted: 2015
+                    version: 1
+                previousEmployment:
+                  - id: 00000000-0000-7000-8000-000000038311
+                    designation: Software Engineer
+                    employer: Zentrix Systems
+                    city: Chennai
+                    address: Ascendas IT Park, Taramani, Chennai 600113
+                    startedOn: "2015-06-01"
+                    endedOn: "2021-06-30"
+                    duty: Built and maintained billing services
+                    reasonForLeaving: Career growth
+                    version: 1
+                previousExperienceMonths: 72
+                totalExperienceMonths: 83
+                canEdit: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /me/skills:
     get:
       operationId: getMySkills
@@ -8761,6 +8817,574 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/education:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getEmployeeEducation
+      tags:
+        - People
+      summary: An employee's education and previous employment
+      description: The employee's education and previous employment, with whether the caller may change them.
+      x-acube-authorization:
+        permission: employees.records.view
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope; employees.records.manage also reads (otherwise 404). The reporting manager does not.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The education and previous employment.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Education"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                qualifications:
+                  - id: 00000000-0000-7000-8000-000000038301
+                    qualification: B.E. Computer Science
+                    institution: College of Engineering, Guindy
+                    place: Chennai
+                    yearCompleted: 2015
+                    version: 1
+                previousEmployment:
+                  - id: 00000000-0000-7000-8000-000000038311
+                    designation: Software Engineer
+                    employer: Zentrix Systems
+                    city: Chennai
+                    address: Ascendas IT Park, Taramani, Chennai 600113
+                    startedOn: "2015-06-01"
+                    endedOn: "2021-06-30"
+                    duty: Built and maintained billing services
+                    reasonForLeaving: Career growth
+                    version: 1
+                previousExperienceMonths: 72
+                totalExperienceMonths: 83
+                canEdit: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/education/qualifications:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: addEmployeeQualification
+      tags:
+        - People
+      summary: Add a qualification
+      description: Adds a qualification to the employee's education (HR managing their records).
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-acube-authorization:
+        permission: employees.records.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.qualification_added
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QualificationWrite"
+            example:
+              qualification: B.E. Computer Science
+              institution: College of Engineering, Guindy
+              place: Chennai
+              yearCompleted: 2015
+      responses:
+        "201":
+          description: The education and previous employment.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Education"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                qualifications:
+                  - id: 00000000-0000-7000-8000-000000038301
+                    qualification: B.E. Computer Science
+                    institution: College of Engineering, Guindy
+                    place: Chennai
+                    yearCompleted: 2015
+                    version: 1
+                previousEmployment:
+                  - id: 00000000-0000-7000-8000-000000038311
+                    designation: Software Engineer
+                    employer: Zentrix Systems
+                    city: Chennai
+                    address: Ascendas IT Park, Taramani, Chennai 600113
+                    startedOn: "2015-06-01"
+                    endedOn: "2021-06-30"
+                    duty: Built and maintained billing services
+                    reasonForLeaving: Career growth
+                    version: 1
+                previousExperienceMonths: 72
+                totalExperienceMonths: 83
+                canEdit: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/education/qualifications/{qualificationId}:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: qualificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: updateEmployeeQualification
+      tags:
+        - People
+      summary: Change a qualification
+      description: Replaces the qualification with the version read (If-Match; 412 when stale).
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      x-acube-authorization:
+        permission: employees.records.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.qualification_updated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QualificationWrite"
+            example:
+              qualification: B.E. Computer Science
+              institution: College of Engineering, Guindy
+              place: Chennai
+              yearCompleted: 2015
+      responses:
+        "200":
+          description: The education and previous employment.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Education"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                qualifications:
+                  - id: 00000000-0000-7000-8000-000000038301
+                    qualification: B.E. Computer Science
+                    institution: College of Engineering, Guindy
+                    place: Chennai
+                    yearCompleted: 2015
+                    version: 1
+                previousEmployment:
+                  - id: 00000000-0000-7000-8000-000000038311
+                    designation: Software Engineer
+                    employer: Zentrix Systems
+                    city: Chennai
+                    address: Ascendas IT Park, Taramani, Chennai 600113
+                    startedOn: "2015-06-01"
+                    endedOn: "2021-06-30"
+                    duty: Built and maintained billing services
+                    reasonForLeaving: Career growth
+                    version: 1
+                previousExperienceMonths: 72
+                totalExperienceMonths: 83
+                canEdit: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: removeEmployeeQualification
+      tags:
+        - People
+      summary: Remove a qualification
+      description: Removes the qualification, with the version read (If-Match).
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      x-acube-authorization:
+        permission: employees.records.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.qualification_removed
+      responses:
+        "200":
+          description: The education and previous employment.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Education"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                qualifications:
+                  - id: 00000000-0000-7000-8000-000000038301
+                    qualification: B.E. Computer Science
+                    institution: College of Engineering, Guindy
+                    place: Chennai
+                    yearCompleted: 2015
+                    version: 1
+                previousEmployment:
+                  - id: 00000000-0000-7000-8000-000000038311
+                    designation: Software Engineer
+                    employer: Zentrix Systems
+                    city: Chennai
+                    address: Ascendas IT Park, Taramani, Chennai 600113
+                    startedOn: "2015-06-01"
+                    endedOn: "2021-06-30"
+                    duty: Built and maintained billing services
+                    reasonForLeaving: Career growth
+                    version: 1
+                previousExperienceMonths: 72
+                totalExperienceMonths: 83
+                canEdit: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/education/previous-employment:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: addEmployeePreviousEmployment
+      tags:
+        - People
+      summary: Add a previous employment
+      description: Adds a previous employment to the employee's record (HR managing their records).
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-acube-authorization:
+        permission: employees.records.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.previous_employment_added
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviousEmploymentWrite"
+            example:
+              designation: Software Engineer
+              employer: Zentrix Systems
+              city: Chennai
+              address: Ascendas IT Park, Taramani, Chennai 600113
+              startedOn: "2015-06-01"
+              endedOn: "2021-06-30"
+              duty: Built and maintained billing services
+              reasonForLeaving: Career growth
+      responses:
+        "201":
+          description: The education and previous employment.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Education"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                qualifications:
+                  - id: 00000000-0000-7000-8000-000000038301
+                    qualification: B.E. Computer Science
+                    institution: College of Engineering, Guindy
+                    place: Chennai
+                    yearCompleted: 2015
+                    version: 1
+                previousEmployment:
+                  - id: 00000000-0000-7000-8000-000000038311
+                    designation: Software Engineer
+                    employer: Zentrix Systems
+                    city: Chennai
+                    address: Ascendas IT Park, Taramani, Chennai 600113
+                    startedOn: "2015-06-01"
+                    endedOn: "2021-06-30"
+                    duty: Built and maintained billing services
+                    reasonForLeaving: Career growth
+                    version: 1
+                previousExperienceMonths: 72
+                totalExperienceMonths: 83
+                canEdit: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/education/previous-employment/{employmentId}:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: employmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: updateEmployeePreviousEmployment
+      tags:
+        - People
+      summary: Change a previous employment
+      description: Replaces the previous employment with the version read (If-Match; 412 when stale).
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      x-acube-authorization:
+        permission: employees.records.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.previous_employment_updated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviousEmploymentWrite"
+            example:
+              designation: Software Engineer
+              employer: Zentrix Systems
+              city: Chennai
+              address: Ascendas IT Park, Taramani, Chennai 600113
+              startedOn: "2015-06-01"
+              endedOn: "2021-06-30"
+              duty: Built and maintained billing services
+              reasonForLeaving: Career growth
+      responses:
+        "200":
+          description: The education and previous employment.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Education"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                qualifications:
+                  - id: 00000000-0000-7000-8000-000000038301
+                    qualification: B.E. Computer Science
+                    institution: College of Engineering, Guindy
+                    place: Chennai
+                    yearCompleted: 2015
+                    version: 1
+                previousEmployment:
+                  - id: 00000000-0000-7000-8000-000000038311
+                    designation: Software Engineer
+                    employer: Zentrix Systems
+                    city: Chennai
+                    address: Ascendas IT Park, Taramani, Chennai 600113
+                    startedOn: "2015-06-01"
+                    endedOn: "2021-06-30"
+                    duty: Built and maintained billing services
+                    reasonForLeaving: Career growth
+                    version: 1
+                previousExperienceMonths: 72
+                totalExperienceMonths: 83
+                canEdit: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: removeEmployeePreviousEmployment
+      tags:
+        - People
+      summary: Remove a previous employment
+      description: Removes the previous employment, with the version read (If-Match).
+      security:
+        - session: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      x-acube-authorization:
+        permission: employees.records.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.previous_employment_removed
+      responses:
+        "200":
+          description: The education and previous employment.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Education"
+              example:
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                qualifications:
+                  - id: 00000000-0000-7000-8000-000000038301
+                    qualification: B.E. Computer Science
+                    institution: College of Engineering, Guindy
+                    place: Chennai
+                    yearCompleted: 2015
+                    version: 1
+                previousEmployment:
+                  - id: 00000000-0000-7000-8000-000000038311
+                    designation: Software Engineer
+                    employer: Zentrix Systems
+                    city: Chennai
+                    address: Ascendas IT Park, Taramani, Chennai 600113
+                    startedOn: "2015-06-01"
+                    endedOn: "2021-06-30"
+                    duty: Built and maintained billing services
+                    reasonForLeaving: Career growth
+                    version: 1
+                previousExperienceMonths: 72
+                totalExperienceMonths: 83
+                canEdit: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -48004,6 +48628,112 @@ components:
         canVerify:
           type: boolean
           description: The caller may verify the nominations (HR managing the records; never the employee).
+    Qualification:
+      type: object
+      required:
+        - id
+        - qualification
+        - institution
+        - place
+        - yearCompleted
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        qualification:
+          type: string
+        institution:
+          type: string
+        place:
+          type:
+            - string
+            - "null"
+        yearCompleted:
+          type:
+            - integer
+            - "null"
+        version:
+          type: integer
+          description: For If-Match on a change or removal.
+    PreviousEmployment:
+      type: object
+      required:
+        - id
+        - designation
+        - employer
+        - city
+        - address
+        - startedOn
+        - endedOn
+        - duty
+        - reasonForLeaving
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        designation:
+          type: string
+        employer:
+          type: string
+        city:
+          type:
+            - string
+            - "null"
+        address:
+          type:
+            - string
+            - "null"
+        startedOn:
+          type: string
+          format: date
+        endedOn:
+          type: string
+          format: date
+        duty:
+          type:
+            - string
+            - "null"
+        reasonForLeaving:
+          type:
+            - string
+            - "null"
+        version:
+          type: integer
+          description: For If-Match on a change or removal.
+    Education:
+      type: object
+      required:
+        - employeeId
+        - qualifications
+        - previousEmployment
+        - previousExperienceMonths
+        - totalExperienceMonths
+        - canEdit
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+        qualifications:
+          type: array
+          description: Latest year first; those with no year last.
+          items:
+            $ref: "#/components/schemas/Qualification"
+        previousEmployment:
+          type: array
+          description: Latest first.
+          items:
+            $ref: "#/components/schemas/PreviousEmployment"
+        previousExperienceMonths:
+          type: integer
+          description: Whole months covered by the previous employment, overlapping periods counted once (a month is a twelfth of 365.25 days).
+        totalExperienceMonths:
+          type: integer
+          description: The previous employment and the service here since the joining date, overlaps counted once.
+        canEdit:
+          type: boolean
+          description: Whether the caller is HR managing the employee's records.
     SkillCategory:
       type: string
       pattern: ^(languages_frameworks|cloud_devops|data|spoken_languages|other)$
@@ -51794,6 +52524,80 @@ components:
         pan:
           type: string
           maxLength: 10
+    QualificationWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - qualification
+        - institution
+      properties:
+        qualification:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: The degree, diploma or schooling, like "B.E. Computer Science".
+        institution:
+          type: string
+          minLength: 1
+          maxLength: 150
+        place:
+          type:
+            - string
+            - "null"
+          maxLength: 80
+        yearCompleted:
+          type:
+            - integer
+            - "null"
+          minimum: 1950
+          maximum: 2100
+          description: Not after the company's current year (422 /yearCompleted).
+    PreviousEmploymentWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - designation
+        - employer
+        - startedOn
+        - endedOn
+      properties:
+        designation:
+          type: string
+          minLength: 1
+          maxLength: 120
+        employer:
+          type: string
+          minLength: 1
+          maxLength: 150
+        city:
+          type:
+            - string
+            - "null"
+          maxLength: 80
+        address:
+          type:
+            - string
+            - "null"
+          maxLength: 300
+          description: The employer's address.
+        startedOn:
+          type: string
+          format: date
+        endedOn:
+          type: string
+          format: date
+          description: On or after the start (422 /endedOn), and not after the company's today.
+        duty:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+          description: The nature of duty.
+        reasonForLeaving:
+          type:
+            - string
+            - "null"
+          maxLength: 300
     PassportRevealRequest:
       type: object
       additionalProperties: false

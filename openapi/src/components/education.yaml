@@ -1,0 +1,133 @@
+# Education and previous employment (HR-016; IMP-383; Profile.dc.html "Education"). HR-owned
+# (IMP-142): HR managing the employee's records keeps them; the employee and records viewers read
+# them; the reporting manager does not. Provisional defaults.
+QualificationWrite:
+  type: object
+  additionalProperties: false
+  required: [qualification, institution]
+  properties:
+    qualification:
+      type: string
+      minLength: 1
+      maxLength: 120
+      description: The degree, diploma or schooling, like "B.E. Computer Science".
+    institution:
+      type: string
+      minLength: 1
+      maxLength: 150
+    place:
+      type: [string, "null"]
+      maxLength: 80
+    yearCompleted:
+      type: [integer, "null"]
+      minimum: 1950
+      maximum: 2100
+      description: Not after the company's current year (422 /yearCompleted).
+Qualification:
+  type: object
+  required: [id, qualification, institution, place, yearCompleted, version]
+  properties:
+    id:
+      type: string
+      format: uuid
+    qualification:
+      type: string
+    institution:
+      type: string
+    place:
+      type: [string, "null"]
+    yearCompleted:
+      type: [integer, "null"]
+    version:
+      type: integer
+      description: For If-Match on a change or removal.
+PreviousEmploymentWrite:
+  type: object
+  additionalProperties: false
+  required: [designation, employer, startedOn, endedOn]
+  properties:
+    designation:
+      type: string
+      minLength: 1
+      maxLength: 120
+    employer:
+      type: string
+      minLength: 1
+      maxLength: 150
+    city:
+      type: [string, "null"]
+      maxLength: 80
+    address:
+      type: [string, "null"]
+      maxLength: 300
+      description: The employer's address.
+    startedOn:
+      type: string
+      format: date
+    endedOn:
+      type: string
+      format: date
+      description: On or after the start (422 /endedOn), and not after the company's today.
+    duty:
+      type: [string, "null"]
+      maxLength: 500
+      description: The nature of duty.
+    reasonForLeaving:
+      type: [string, "null"]
+      maxLength: 300
+PreviousEmployment:
+  type: object
+  required: [id, designation, employer, city, address, startedOn, endedOn, duty, reasonForLeaving, version]
+  properties:
+    id:
+      type: string
+      format: uuid
+    designation:
+      type: string
+    employer:
+      type: string
+    city:
+      type: [string, "null"]
+    address:
+      type: [string, "null"]
+    startedOn:
+      type: string
+      format: date
+    endedOn:
+      type: string
+      format: date
+    duty:
+      type: [string, "null"]
+    reasonForLeaving:
+      type: [string, "null"]
+    version:
+      type: integer
+      description: For If-Match on a change or removal.
+Education:
+  type: object
+  required: [employeeId, qualifications, previousEmployment, previousExperienceMonths, totalExperienceMonths, canEdit]
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+    qualifications:
+      type: array
+      description: Latest year first; those with no year last.
+      items:
+        $ref: "#/Qualification"
+    previousEmployment:
+      type: array
+      description: Latest first.
+      items:
+        $ref: "#/PreviousEmployment"
+    previousExperienceMonths:
+      type: integer
+      description: >-
+        Whole months covered by the previous employment, overlapping periods counted once (a month is
+        a twelfth of 365.25 days).
+    totalExperienceMonths:
+      type: integer
+      description: The previous employment and the service here since the joining date, overlaps counted once.
+    canEdit:
+      type: boolean
+      description: Whether the caller is HR managing the employee's records.

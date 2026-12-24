@@ -780,7 +780,9 @@ SELECT pg_temp.assert_eq(
   -- 00237 (Z-92a2, D-40): +4 definers, claim_report_delivery and report_delivery_link_only (acube_worker),
   --   bind_report_delivery and queue_report_file (acube_app); bind_session, list_live_sessions and
   --   report_schedules_run replaced with the same signatures; 749 to 753.
-  '753 a2e587d21ba8d4d2c79f800edbe8dea6', 'app function catalogue fingerprint');
+  -- 00238 (HR-016, IMP-383): +2 trigger functions, qualification_guard and previous_employment_guard
+  --   (no grant); 753 to 755.
+  '755 793d8cd749ade6b889d508f41f6b430a', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

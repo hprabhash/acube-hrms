@@ -126,6 +126,8 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-0000000411c1` | Asha A's skill Kubernetes, advanced (Z-41c1) | endorsed by her manager Mohan M |
 | `00000000-0000-7000-8000-0000000413a1` | Asha A's United States B1/B2 business visa (Z-41d) | valid to 13 Aug 2035, multiple entry |
 | `00000000-0000-7000-8000-0000000411d1` | Asha A's certification Certified Kubernetes Application Developer (Z-41c1) | verified by Hema HR |
+| `00000000-0000-7000-8000-000000038301` | Asha A's qualification B.E. Computer Science, 2015 (HR-016) | kept by HR |
+| `00000000-0000-7000-8000-000000038311` | Asha A's previous employment at Zentrix Systems, 2015 to 2021 (HR-016) | kept by HR |
 | `00000000-0000-7000-8000-0000000052a1` | A change of the reimbursement settings dated ahead (Z-52a) | bill threshold 5000 from 1 Jan 2027, pending |
 | `00000000-0000-7000-8000-0000000000e9` | Asha A's request to encash earned leave (Z-92c, D-43) | 5 days of 2026, pending |
 

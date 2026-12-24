@@ -2070,6 +2070,126 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employees/{employeeId}/education": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An employee's education and previous employment
+         * @description The employee's education and previous employment, with whether the caller may change them.
+         */
+        readonly get: operations["getEmployeeEducation"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/education/previous-employment": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a previous employment
+         * @description Adds a previous employment to the employee's record (HR managing their records).
+         */
+        readonly post: operations["addEmployeePreviousEmployment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/education/previous-employment/{employmentId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly employmentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change a previous employment
+         * @description Replaces the previous employment with the version read (If-Match; 412 when stale).
+         */
+        readonly put: operations["updateEmployeePreviousEmployment"];
+        readonly post?: never;
+        /**
+         * Remove a previous employment
+         * @description Removes the previous employment, with the version read (If-Match).
+         */
+        readonly delete: operations["removeEmployeePreviousEmployment"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/education/qualifications": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a qualification
+         * @description Adds a qualification to the employee's education (HR managing their records).
+         */
+        readonly post: operations["addEmployeeQualification"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/education/qualifications/{qualificationId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly qualificationId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change a qualification
+         * @description Replaces the qualification with the version read (If-Match; 412 when stale).
+         */
+        readonly put: operations["updateEmployeeQualification"];
+        readonly post?: never;
+        /**
+         * Remove a qualification
+         * @description Removes the qualification, with the version read (If-Match).
+         */
+        readonly delete: operations["removeEmployeeQualification"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employees/{employeeId}/family": {
         readonly parameters: {
             readonly query?: never;
@@ -5236,6 +5356,26 @@ export type paths = {
          * @description Attaches the caller's completed upload (purpose `employee_document`) to their own record, pending review by HR (a project addition implied by the design's "Pending review").
          */
         readonly post: operations["attachMyDocument"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/education": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Education and previous employment
+         * @description The caller's education and previous employment, kept by HR (ask HR to change them).
+         */
+        readonly get: operations["getMyEducation"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -13703,6 +13843,20 @@ export type components = {
          * @enum {string}
          */
         readonly EcrArrears: "in_month" | "separate";
+        readonly Education: {
+            /** @description Whether the caller is HR managing the employee's records. */
+            readonly canEdit: boolean;
+            /** Format: uuid */
+            readonly employeeId: string;
+            /** @description Latest first. */
+            readonly previousEmployment: readonly components["schemas"]["PreviousEmployment"][];
+            /** @description Whole months covered by the previous employment, overlapping periods counted once (a month is a twelfth of 365.25 days). */
+            readonly previousExperienceMonths: number;
+            /** @description Latest year first; those with no year last. */
+            readonly qualifications: readonly components["schemas"]["Qualification"][];
+            /** @description The previous employment and the service here since the joining date, overlaps counted once. */
+            readonly totalExperienceMonths: number;
+        };
         readonly EmailIntegration: {
             /** @description The window of the delivery counts, in days (7). */
             readonly days: number;
@@ -18025,6 +18179,39 @@ export type components = {
             }[];
             readonly email?: readonly components["schemas"]["EmailPreference"][];
         };
+        readonly PreviousEmployment: {
+            readonly address: string | null;
+            readonly city: string | null;
+            readonly designation: string;
+            readonly duty: string | null;
+            readonly employer: string;
+            /** Format: date */
+            readonly endedOn: string;
+            /** Format: uuid */
+            readonly id: string;
+            readonly reasonForLeaving: string | null;
+            /** Format: date */
+            readonly startedOn: string;
+            /** @description For If-Match on a change or removal. */
+            readonly version: number;
+        };
+        readonly PreviousEmploymentWrite: {
+            /** @description The employer's address. */
+            readonly address?: string | null;
+            readonly city?: string | null;
+            readonly designation: string;
+            /** @description The nature of duty. */
+            readonly duty?: string | null;
+            readonly employer: string;
+            /**
+             * Format: date
+             * @description On or after the start (422 /endedOn), and not after the company's today.
+             */
+            readonly endedOn: string;
+            readonly reasonForLeaving?: string | null;
+            /** Format: date */
+            readonly startedOn: string;
+        };
         /** @description RFC 9457 problem details, extended with a stable machine code and the request ID. */
         readonly Problem: {
             /** @description Stable machine-readable code, for example `validation_failed`. */
@@ -18295,6 +18482,24 @@ export type components = {
             /** @enum {string} */
             readonly direction: "in" | "out";
             readonly position?: components["schemas"]["GeoPosition"];
+        };
+        readonly Qualification: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly institution: string;
+            readonly place: string | null;
+            readonly qualification: string;
+            /** @description For If-Match on a change or removal. */
+            readonly version: number;
+            readonly yearCompleted: number | null;
+        };
+        readonly QualificationWrite: {
+            readonly institution: string;
+            readonly place?: string | null;
+            /** @description The degree, diploma or schooling, like "B.E. Computer Science". */
+            readonly qualification: string;
+            /** @description Not after the company's current year (422 /yearCompleted). */
+            readonly yearCompleted?: number | null;
         };
         /** @description How many km, nights or days, to two decimals. */
         readonly Quantity: string;
@@ -27912,6 +28117,518 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getEmployeeEducation: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The education and previous employment. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "qualifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000038301",
+                     *           "qualification": "B.E. Computer Science",
+                     *           "institution": "College of Engineering, Guindy",
+                     *           "place": "Chennai",
+                     *           "yearCompleted": 2015,
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "previousEmployment": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000038311",
+                     *           "designation": "Software Engineer",
+                     *           "employer": "Zentrix Systems",
+                     *           "city": "Chennai",
+                     *           "address": "Ascendas IT Park, Taramani, Chennai 600113",
+                     *           "startedOn": "2015-06-01",
+                     *           "endedOn": "2021-06-30",
+                     *           "duty": "Built and maintained billing services",
+                     *           "reasonForLeaving": "Career growth",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "previousExperienceMonths": 72,
+                     *       "totalExperienceMonths": 83,
+                     *       "canEdit": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Education"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addEmployeePreviousEmployment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "designation": "Software Engineer",
+                 *       "employer": "Zentrix Systems",
+                 *       "city": "Chennai",
+                 *       "address": "Ascendas IT Park, Taramani, Chennai 600113",
+                 *       "startedOn": "2015-06-01",
+                 *       "endedOn": "2021-06-30",
+                 *       "duty": "Built and maintained billing services",
+                 *       "reasonForLeaving": "Career growth"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PreviousEmploymentWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The education and previous employment. */
+            readonly 201: {
+                headers: {
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "qualifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000038301",
+                     *           "qualification": "B.E. Computer Science",
+                     *           "institution": "College of Engineering, Guindy",
+                     *           "place": "Chennai",
+                     *           "yearCompleted": 2015,
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "previousEmployment": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000038311",
+                     *           "designation": "Software Engineer",
+                     *           "employer": "Zentrix Systems",
+                     *           "city": "Chennai",
+                     *           "address": "Ascendas IT Park, Taramani, Chennai 600113",
+                     *           "startedOn": "2015-06-01",
+                     *           "endedOn": "2021-06-30",
+                     *           "duty": "Built and maintained billing services",
+                     *           "reasonForLeaving": "Career growth",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "previousExperienceMonths": 72,
+                     *       "totalExperienceMonths": 83,
+                     *       "canEdit": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Education"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateEmployeePreviousEmployment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+                readonly employmentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "designation": "Software Engineer",
+                 *       "employer": "Zentrix Systems",
+                 *       "city": "Chennai",
+                 *       "address": "Ascendas IT Park, Taramani, Chennai 600113",
+                 *       "startedOn": "2015-06-01",
+                 *       "endedOn": "2021-06-30",
+                 *       "duty": "Built and maintained billing services",
+                 *       "reasonForLeaving": "Career growth"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PreviousEmploymentWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The education and previous employment. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "qualifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000038301",
+                     *           "qualification": "B.E. Computer Science",
+                     *           "institution": "College of Engineering, Guindy",
+                     *           "place": "Chennai",
+                     *           "yearCompleted": 2015,
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "previousEmployment": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000038311",
+                     *           "designation": "Software Engineer",
+                     *           "employer": "Zentrix Systems",
+                     *           "city": "Chennai",
+                     *           "address": "Ascendas IT Park, Taramani, Chennai 600113",
+                     *           "startedOn": "2015-06-01",
+                     *           "endedOn": "2021-06-30",
+                     *           "duty": "Built and maintained billing services",
+                     *           "reasonForLeaving": "Career growth",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "previousExperienceMonths": 72,
+                     *       "totalExperienceMonths": 83,
+                     *       "canEdit": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Education"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeEmployeePreviousEmployment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+                readonly employmentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The education and previous employment. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "qualifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000038301",
+                     *           "qualification": "B.E. Computer Science",
+                     *           "institution": "College of Engineering, Guindy",
+                     *           "place": "Chennai",
+                     *           "yearCompleted": 2015,
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "previousEmployment": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000038311",
+                     *           "designation": "Software Engineer",
+                     *           "employer": "Zentrix Systems",
+                     *           "city": "Chennai",
+                     *           "address": "Ascendas IT Park, Taramani, Chennai 600113",
+                     *           "startedOn": "2015-06-01",
+                     *           "endedOn": "2021-06-30",
+                     *           "duty": "Built and maintained billing services",
+                     *           "reasonForLeaving": "Career growth",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "previousExperienceMonths": 72,
+                     *       "totalExperienceMonths": 83,
+                     *       "canEdit": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Education"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addEmployeeQualification: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "qualification": "B.E. Computer Science",
+                 *       "institution": "College of Engineering, Guindy",
+                 *       "place": "Chennai",
+                 *       "yearCompleted": 2015
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["QualificationWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The education and previous employment. */
+            readonly 201: {
+                headers: {
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "qualifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000038301",
+                     *           "qualification": "B.E. Computer Science",
+                     *           "institution": "College of Engineering, Guindy",
+                     *           "place": "Chennai",
+                     *           "yearCompleted": 2015,
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "previousEmployment": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000038311",
+                     *           "designation": "Software Engineer",
+                     *           "employer": "Zentrix Systems",
+                     *           "city": "Chennai",
+                     *           "address": "Ascendas IT Park, Taramani, Chennai 600113",
+                     *           "startedOn": "2015-06-01",
+                     *           "endedOn": "2021-06-30",
+                     *           "duty": "Built and maintained billing services",
+                     *           "reasonForLeaving": "Career growth",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "previousExperienceMonths": 72,
+                     *       "totalExperienceMonths": 83,
+                     *       "canEdit": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Education"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateEmployeeQualification: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+                readonly qualificationId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "qualification": "B.E. Computer Science",
+                 *       "institution": "College of Engineering, Guindy",
+                 *       "place": "Chennai",
+                 *       "yearCompleted": 2015
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["QualificationWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description The education and previous employment. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "qualifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000038301",
+                     *           "qualification": "B.E. Computer Science",
+                     *           "institution": "College of Engineering, Guindy",
+                     *           "place": "Chennai",
+                     *           "yearCompleted": 2015,
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "previousEmployment": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000038311",
+                     *           "designation": "Software Engineer",
+                     *           "employer": "Zentrix Systems",
+                     *           "city": "Chennai",
+                     *           "address": "Ascendas IT Park, Taramani, Chennai 600113",
+                     *           "startedOn": "2015-06-01",
+                     *           "endedOn": "2021-06-30",
+                     *           "duty": "Built and maintained billing services",
+                     *           "reasonForLeaving": "Career growth",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "previousExperienceMonths": 72,
+                     *       "totalExperienceMonths": 83,
+                     *       "canEdit": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Education"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeEmployeeQualification: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+                readonly qualificationId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The education and previous employment. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "qualifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000038301",
+                     *           "qualification": "B.E. Computer Science",
+                     *           "institution": "College of Engineering, Guindy",
+                     *           "place": "Chennai",
+                     *           "yearCompleted": 2015,
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "previousEmployment": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000038311",
+                     *           "designation": "Software Engineer",
+                     *           "employer": "Zentrix Systems",
+                     *           "city": "Chennai",
+                     *           "address": "Ascendas IT Park, Taramani, Chennai 600113",
+                     *           "startedOn": "2015-06-01",
+                     *           "endedOn": "2021-06-30",
+                     *           "duty": "Built and maintained billing services",
+                     *           "reasonForLeaving": "Career growth",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "previousExperienceMonths": 72,
+                     *       "totalExperienceMonths": 83,
+                     *       "canEdit": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Education"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -40899,6 +41616,63 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyEducation: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The education and previous employment. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "qualifications": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000038301",
+                     *           "qualification": "B.E. Computer Science",
+                     *           "institution": "College of Engineering, Guindy",
+                     *           "place": "Chennai",
+                     *           "yearCompleted": 2015,
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "previousEmployment": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000038311",
+                     *           "designation": "Software Engineer",
+                     *           "employer": "Zentrix Systems",
+                     *           "city": "Chennai",
+                     *           "address": "Ascendas IT Park, Taramani, Chennai 600113",
+                     *           "startedOn": "2015-06-01",
+                     *           "endedOn": "2021-06-30",
+                     *           "duty": "Built and maintained billing services",
+                     *           "reasonForLeaving": "Career growth",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "previousExperienceMonths": 72,
+                     *       "totalExperienceMonths": 83,
+                     *       "canEdit": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Education"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
