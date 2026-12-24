@@ -115,14 +115,24 @@ type TaxInput struct {
 
 // TaxResult shows each step of the computation.
 type TaxResult struct {
-	Taxable       Paise
-	SlabTax       Paise
-	Rebate        Paise // the rebate, including marginal relief above the limit
-	SurchargeRate BP
-	Surcharge     Paise // after marginal relief
-	Cess          Paise
-	Total         Paise // rounded to the rupee
-	Version       Version
+	// PAY-012 (IMP-385): what came off before the slabs, for the tax statement. StandardDeduction
+	// and ProfessionalTax are what the salary allowed of them; HRAExempt, HomeLoanInterest (capped)
+	// and ChapterVIA (every other deduction after its cap, 80G included) only where the regime
+	// allows deductions. Gross salary and other income less these is the taxable income, before it
+	// is floored at zero.
+	StandardDeduction Paise
+	ProfessionalTax   Paise
+	HRAExempt         Paise
+	HomeLoanInterest  Paise
+	ChapterVIA        Paise
+	Taxable           Paise
+	SlabTax           Paise
+	Rebate            Paise // the rebate, including marginal relief above the limit
+	SurchargeRate     BP
+	Surcharge         Paise // after marginal relief
+	Cess              Paise
+	Total             Paise // rounded to the rupee
+	Version           Version
 }
 
 func slabTax(slabs []Slab, income Paise) Paise {
@@ -202,6 +212,10 @@ func (r *Rules) AnnualTax(in TaxInput) (TaxResult, error) {
 		fromSalary += max(in.ProfessionalTax, 0)
 	}
 	taxable := max(in.GrossSalary-fromSalary, 0) + in.OtherIncome
+	// What the salary allowed of the standard deduction, then of professional tax (PAY-012).
+	applied := min(fromSalary, max(in.GrossSalary, 0))
+	steps := TaxResult{StandardDeduction: min(g.StandardDeduction, applied)}
+	steps.ProfessionalTax = applied - steps.StandardDeduction
 	if g.AllowsDeductions {
 		d := in.Deductions
 		cap80D := func(senior bool) Paise {
@@ -221,21 +235,25 @@ func (r *Rules) AnnualTax(in TaxInput) (TaxResult, error) {
 		if in.Age >= 60 {
 			interest = min(max(d.SavingsInterest, 0)+max(d.DepositInterest, 0), rule.CapSeniorInterest)
 		}
-		taxable -= min(d.Section80C, rule.Cap80C) +
+		steps.HomeLoanInterest, steps.HRAExempt = min(d.HomeLoanInterest, rule.CapHomeLoan), d.HRAExempt
+		steps.ChapterVIA = min(d.Section80C, rule.Cap80C) +
 			min(d.Section80DSelf, cap80D(d.SelfSenior)) +
 			min(d.Section80DParents, cap80D(d.ParentsSenior)) +
-			min(d.HomeLoanInterest, rule.CapHomeLoan) +
-			d.HRAExempt + d.Other +
+			d.Other +
 			min(max(d.Section80DD, 0), cap80DD) + min(max(d.Section80DDB, 0), cap80DDB) + max(d.Section80E, 0) +
 			min(max(d.NPS, 0), rule.CapNPS) + interest
+		taxable -= steps.HomeLoanInterest + steps.HRAExempt + steps.ChapterVIA
 		// s.133: donations at most the share of the income left after the other deductions (DEFAULT:
 		// every donation within the qualifying limit, the lower reading).
-		taxable -= min(max(d.Section80G, 0), pct(max(taxable, 0), rule.Cap80GPercent))
+		donation := min(max(d.Section80G, 0), pct(max(taxable, 0), rule.Cap80GPercent))
+		taxable -= donation
+		steps.ChapterVIA += donation
 	}
 	taxable = max(taxable, 0)
 	slabs := g.slabsFor(in.Age)
 	tax, rebate := g.afterRebate(slabs, taxable)
-	res := TaxResult{Taxable: taxable, SlabTax: tax, Rebate: rebate, Version: rule.Version}
+	res := steps
+	res.Taxable, res.SlabTax, res.Rebate, res.Version = taxable, tax, rebate, rule.Version
 	net := tax - rebate
 
 	rate, above, prev := rule.surchargeRate(taxable, g.SurchargeCap)
