@@ -21,7 +21,7 @@ const TABS = [
 ] as const;
 
 export default async function AttendanceAdminPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { session, can } = await pageSession();
+  const { session, can, canAll } = await pageSession();
   const { tab: raw } = await searchParams;
   // Flags are decided with attendance.manage only.
   const tabs = TABS.filter((t) => (t.id !== "flags" || can("attendance.manage")) && (t.id !== "export" || can("attendance.export")));
@@ -44,7 +44,7 @@ export default async function AttendanceAdminPage({ searchParams }: { searchPara
             ) : tab === "export" ? (
               <AttendanceExportScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />
             ) : tab === "shifts" ? (
-              <ShiftsScreen csrfToken={session.csrfToken} canManage={can("attendance.manage")} canSeeBranches={can("organization.structure.view")} />
+              <ShiftsScreen csrfToken={session.csrfToken} canManage={canAll("attendance.manage")} canSeeBranches={can("organization.structure.view")} />
             ) : (
               <CorrectionsScreen csrfToken={session.csrfToken} />
             )}

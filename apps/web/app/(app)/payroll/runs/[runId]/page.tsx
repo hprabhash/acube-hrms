@@ -9,18 +9,18 @@ import { pageSession } from "@/lib/page-access";
 export const metadata: Metadata = { title: "Payroll run" };
 
 export default async function PayrollRunRoute({ params }: { params: Promise<{ runId: string }> }) {
-  const { session, can } = await pageSession();
+  const { session, can, canAll } = await pageSession();
   const { runId } = await params;
   return (
     <>
       <AppHeader title="Payroll run" />
       <PageMain>
-        {can("payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve") ? (
+        {canAll("payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve") ? (
           <PayrollRunScreen
             csrfToken={session.csrfToken}
             runId={runId}
-            canManage={can("payroll.runs.manage")}
-            canApprove={can("payroll.runs.approve")}
+            canManage={canAll("payroll.runs.manage")}
+            canApprove={canAll("payroll.runs.approve")}
             canExportBankAdvice={holdsForAllBranches(session.permissions, "payroll.bank_advice.export")}
             canExportReports={can("payroll.reports.export")}
           />

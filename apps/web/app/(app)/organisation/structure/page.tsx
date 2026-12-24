@@ -6,7 +6,6 @@ import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
 import { OrgChartScreen, StructureScreen } from "@/features/organization/screens";
 import type { StructureTab } from "@/features/organization/structure";
-import { holdsForAllBranches } from "@/lib/grant-scope";
 import { pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Organisation" };
@@ -23,7 +22,7 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 export default async function StructurePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { session, can } = await pageSession();
+  const { session, can, canAll } = await pageSession();
   const { tab: raw } = await searchParams;
   const withChart = can("employees.directory.view");
   const tabs = TABS.filter((t) => t.id !== "chart" || withChart);
@@ -39,7 +38,7 @@ export default async function StructurePage({ searchParams }: { searchParams: Pr
             {tab === "chart" ? (
               <OrgChartScreen csrfToken={session.csrfToken} canOpenProfiles={can("employees.records.view")} />
             ) : (
-              <StructureScreen key={tab} csrfToken={session.csrfToken} tab={tab} canManage={can("organization.structure.manage")} canManageAll={holdsForAllBranches(session.permissions, "organization.structure.manage")} canSetShift={can("attendance.manage")} />
+              <StructureScreen key={tab} csrfToken={session.csrfToken} tab={tab} canManage={can("organization.structure.manage")} canManageAll={canAll("organization.structure.manage")} canSetShift={canAll("attendance.manage")} />
             )}
           </>
         ) : (

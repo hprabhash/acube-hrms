@@ -12,7 +12,7 @@ import { businessDate, pageSession } from "@/lib/page-access";
 export const metadata: Metadata = { title: "Settlements" };
 
 export default async function PayrollSettlementsPage() {
-  const { session, can } = await pageSession();
+  const { session, canAll } = await pageSession();
   return (
     <>
       <AppHeader title="Payroll runs" />
@@ -21,12 +21,12 @@ export default async function PayrollSettlementsPage() {
           title="Payroll runs"
           description="Full-and-final settlements of leavers: start one once the last working day has passed, have someone else approve it, then pay it with the bank advice. The rules are provisional defaults until the owner approves them."
         />
-        {can("payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve") ? (
+        {canAll("payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve") ? (
           <>
             <RunsTabs current="settlements" />
             <PayrollSettlementsScreen
               csrfToken={session.csrfToken}
-              canManage={can("payroll.runs.manage")}
+              canManage={canAll("payroll.runs.manage")}
               today={businessDate(session.organization.timezone)}
             />
           </>

@@ -9,12 +9,12 @@ import { pageSession } from "@/lib/page-access";
 export const metadata: Metadata = { title: "Announcements" };
 
 export default async function HrAnnouncementsPage() {
-  const { session, can } = await pageSession();
+  const { session, canAll } = await pageSession();
   return (
     <>
       <AppHeader title="Announcements" />
       <PageMain>
-        {can("announcements.manage") ? (
+        {canAll("announcements.manage") ? (
           <HrAnnouncementsScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} />
         ) : (
           <>

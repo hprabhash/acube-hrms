@@ -10,17 +10,17 @@ import { pageSession } from "@/lib/page-access";
 export const metadata: Metadata = { title: "Reimbursements" };
 
 export default async function PayrollReimbursementsPage() {
-  const { session, can } = await pageSession();
+  const { session, canAll } = await pageSession();
   return (
     <>
       <AppHeader title="Reimbursements" />
       <PageMain>
-        {can("payroll.salary.view", "payroll.salary.manage", "payroll.runs.manage") ? (
+        {canAll("payroll.salary.view", "payroll.salary.manage", "payroll.runs.manage") ? (
           <PayrollReimbursementsScreen
             csrfToken={session.csrfToken}
-            canManage={can("payroll.salary.manage")}
-            canSettings={can("payroll.settings.manage")}
-            canReadTypes={can("payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage")}
+            canManage={canAll("payroll.salary.manage")}
+            canSettings={canAll("payroll.settings.manage")}
+            canReadTypes={canAll("payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage")}
             selfId={session.employee?.id ?? null}
           />
         ) : (

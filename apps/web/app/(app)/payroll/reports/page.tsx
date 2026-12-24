@@ -9,10 +9,10 @@ import { businessDate, pageSession } from "@/lib/page-access";
 export const metadata: Metadata = { title: "Payroll reports" };
 
 export default async function PayrollReportsPage() {
-  const { session, can } = await pageSession();
-  const canRuns = can("payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve");
+  const { session, can, canAll } = await pageSession();
+  const canRuns = canAll("payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve");
   // Salaries are readable with the salary codes only (employee_salaries policy).
-  const canSalary = can("payroll.salary.view", "payroll.salary.manage");
+  const canSalary = canAll("payroll.salary.view", "payroll.salary.manage");
   return (
     <>
       <AppHeader title="Payroll reports" />

@@ -98,6 +98,31 @@ describe("buildMenu", () => {
     expect(ALL_ROUTES.has("/timesheets/settings")).toBe(true);
     expect(buildMenu([branchHr], ALL_ROUTES).flatMap((s) => s.items.map((i) => i.id))).not.toContain("timesheet-settings");
   });
+  // The scope sweep of 2026-12-24: these pages' reads and writes need the code for every branch
+  // (payroll needAll, announcements needManage, accessories, help desk settings), so a
+  // branch-limited holder is not offered them; branch-scoped asset pages stay.
+  it("offers all-branch pages only to all-branch holders", () => {
+    const ids = (code: string, scope: "all" | "branch") =>
+      buildMenu([{ code, scope, branchIds: scope === "branch" ? ["b1"] : [] } as Grant], ALL_ROUTES).flatMap((s) => s.items.map((i) => i.id));
+    const pages: [string, string[]][] = [
+      ["payroll.runs.view", ["payroll-runs", "payroll-reports"]],
+      ["payroll.runs.manage", ["payroll-runs", "tax-declarations", "payroll-reimbursements", "payroll-reports"]],
+      ["payroll.salary.view", ["salary-structures", "tax-declarations", "proof-verification", "payroll-loans", "payroll-reimbursements", "payroll-reports", "payroll-settings"]],
+      ["payroll.settings.manage", ["payroll-settings"]],
+      ["payroll.statutory.confirm", ["payroll-settings"]],
+      ["announcements.manage", ["hr-announcements"]],
+      ["organization.settings.manage", ["helpdesk-settings"]],
+      ["assets.manage", ["asset-accessories"]],
+      ["assets.view", ["asset-accessories"]],
+    ];
+    for (const [code, want] of pages) {
+      for (const id of want) {
+        expect(ids(code, "all"), `${code} all`).toContain(id);
+        expect(ids(code, "branch"), `${code} branch`).not.toContain(id);
+      }
+    }
+    for (const id of ["asset-inventory", "asset-requests", "asset-licences"]) expect(ids("assets.manage", "branch")).toContain(id);
+  });
   it("adds a section only when the user may use one of its items", () => {
     expect(shape(["approvals.decide"]).map(([id]) => id)).toEqual([
       "my-workspace",

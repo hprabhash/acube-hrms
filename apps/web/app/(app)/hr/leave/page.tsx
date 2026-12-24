@@ -10,7 +10,7 @@ import { LEAVE_POLICY_TABS } from "@/features/leave/leave-policy-tabs";
 export const metadata: Metadata = { title: "Leave policy" };
 
 export default async function LeavePolicyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { session, can } = await pageSession();
+  const { session, can, canAll } = await pageSession();
   const { tab: raw } = await searchParams;
   const tab = raw === "policy" ? "policy" : "types";
   const allowed = can("leave.view") || can("leave.manage");
@@ -36,11 +36,11 @@ export default async function LeavePolicyPage({ searchParams }: { searchParams: 
             {tab === "policy" ? (
               <LeavePolicySettingsScreen
                 csrfToken={session.csrfToken}
-                canManage={can("leave.manage")}
+                canManage={canAll("leave.manage")}
                 thisYear={Number(businessDate(session.organization.timezone).slice(0, 4))}
               />
             ) : (
-              <LeavePolicyScreen csrfToken={session.csrfToken} canManage={can("leave.manage")} />
+              <LeavePolicyScreen csrfToken={session.csrfToken} canManage={canAll("leave.manage")} />
             )}
           </>
         ) : (

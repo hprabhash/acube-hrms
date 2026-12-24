@@ -8,7 +8,7 @@ import { pageSession } from "@/lib/page-access";
 export const metadata: Metadata = { title: "Salary structures" };
 
 export default async function SalaryStructuresPage() {
-  const { session, can } = await pageSession();
+  const { session, canAll } = await pageSession();
   return (
     <>
       <AppHeader title="Salary structures" />
@@ -18,15 +18,15 @@ export default async function SalaryStructuresPage() {
           description="Templates that split a CTC into components, and each employee's salary from a date. Nobody records their own salary."
         />
         {/* Z-43c (IMP-354): salaries from a CSV file, for those who record them. */}
-        {can("payroll.salary.manage") && (
+        {canAll("payroll.salary.manage") && (
           <p className="text-[13px]">
             <a href="/payroll/salary/import" className="text-ac-link hover:underline">
               Import salaries
             </a>
           </p>
         )}
-        {can("payroll.salary.view", "payroll.salary.manage") ? (
-          <SalaryStructuresScreen csrfToken={session.csrfToken} canManage={can("payroll.salary.manage")} />
+        {canAll("payroll.salary.view", "payroll.salary.manage") ? (
+          <SalaryStructuresScreen csrfToken={session.csrfToken} canManage={canAll("payroll.salary.manage")} />
         ) : (
           <NoAccess what="salary structures" />
         )}

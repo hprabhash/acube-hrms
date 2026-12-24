@@ -10,7 +10,7 @@ import { pageSession } from "@/lib/page-access";
 export const metadata: Metadata = { title: "Import year-to-date figures" };
 
 export default async function YearToDateImportPage() {
-  const { session, can } = await pageSession();
+  const { session, canAll } = await pageSession();
   return (
     <>
       <AppHeader title="Import year-to-date figures" />
@@ -19,7 +19,7 @@ export default async function YearToDateImportPage() {
           title="Import year-to-date figures"
           description="Bring in this tax year's pay and tax from the system you used before, so later runs deduct the right TDS."
         />
-        {can("payroll.runs.manage") ? <YearToDateImportScreen csrfToken={session.csrfToken} /> : <NoAccess what="the year-to-date import" />}
+        {canAll("payroll.runs.manage") ? <YearToDateImportScreen csrfToken={session.csrfToken} /> : <NoAccess what="the year-to-date import" />}
       </PageMain>
     </>
   );

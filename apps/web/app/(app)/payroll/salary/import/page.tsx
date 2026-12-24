@@ -10,13 +10,13 @@ import { pageSession } from "@/lib/page-access";
 export const metadata: Metadata = { title: "Import salaries" };
 
 export default async function SalaryImportPage() {
-  const { session, can } = await pageSession();
+  const { session, canAll } = await pageSession();
   return (
     <>
       <AppHeader title="Import salaries" />
       <PageMain>
         <PageHeader title="Import salaries" description="Record many people's salaries at once from a spreadsheet saved as CSV, such as when moving from another system." />
-        {can("payroll.salary.manage") ? <SalaryImportScreen csrfToken={session.csrfToken} /> : <NoAccess what="the salary import" />}
+        {canAll("payroll.salary.manage") ? <SalaryImportScreen csrfToken={session.csrfToken} /> : <NoAccess what="the salary import" />}
       </PageMain>
     </>
   );

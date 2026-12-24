@@ -3,11 +3,12 @@
 // API checks every call (RBAC-004).
 import { signedInSession } from "@/features/session/session";
 import type { Session } from "@/features/session/read-session";
+import { sessionChecks } from "@/lib/grant-scope";
 
-export async function pageSession(): Promise<{ session: Session; can: (...codes: string[]) => boolean }> {
+/** `can`: the code in any scope; `canAll`: for every branch, which some writes need. */
+export async function pageSession(): Promise<{ session: Session; can: (...codes: string[]) => boolean; canAll: (...codes: string[]) => boolean }> {
   const session = await signedInSession();
-  const codes = new Set(session.permissions.map((p) => p.code));
-  return { session, can: (...c) => c.some((x) => codes.has(x)) };
+  return { session, ...sessionChecks(session.permissions) };
 }
 
 /** Today as YYYY-MM-DD in a time zone. */

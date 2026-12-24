@@ -10,8 +10,8 @@ import { pageSession } from "@/lib/page-access";
 export const metadata: Metadata = { title: "Tax declarations" };
 
 export default async function TaxDeclarationsPage() {
-  const { session, can } = await pageSession();
-  const canRead = can(
+  const { session, canAll } = await pageSession();
+  const canRead = canAll(
     "payroll.salary.view",
     "payroll.salary.manage",
     "payroll.runs.manage",
@@ -23,8 +23,8 @@ export default async function TaxDeclarationsPage() {
         {canRead ? (
           <TaxDeclarationsScreen
             csrfToken={session.csrfToken}
-            canChange={can("payroll.salary.manage")}
-            canWindow={can("payroll.settings.manage")}
+            canChange={canAll("payroll.salary.manage")}
+            canWindow={canAll("payroll.settings.manage")}
             selfId={session.employee?.id ?? null}
           />
         ) : (

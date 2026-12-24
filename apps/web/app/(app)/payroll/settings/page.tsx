@@ -10,7 +10,7 @@ import { pageSession } from "@/lib/page-access";
 export const metadata: Metadata = { title: "Payroll settings" };
 
 export default async function PayrollSettingsPage() {
-  const { session, can } = await pageSession();
+  const { session, canAll } = await pageSession();
   return (
     <>
       <AppHeader title="Payroll settings" />
@@ -19,14 +19,14 @@ export default async function PayrollSettingsPage() {
           title="Payroll settings"
           description="Pay schedule, statutory deductions, the default tax regime and salary components. Changes apply from the next computed run. Statutory values are the owner-approved researched defaults, awaiting the payroll adviser's confirmation."
           actions={
-            can("payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage", "payroll.statutory.confirm") ? (
+            canAll("payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage", "payroll.statutory.confirm") ? (
               <>
-                {can("payroll.settings.manage", "payroll.statutory.confirm") && (
+                {canAll("payroll.settings.manage", "payroll.statutory.confirm") && (
                   <Link className={buttonClass} href="/payroll/settings/statutory-rules">
                     Statutory rules
                   </Link>
                 )}
-                {can("payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage") && (
+                {canAll("payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage") && (
                   <>
                     <Link className={buttonClass} href="/payroll/settings/loans">
                       Loans and advances
@@ -36,7 +36,7 @@ export default async function PayrollSettingsPage() {
                     </Link>
                   </>
                 )}
-                {can("payroll.settings.manage") && (
+                {canAll("payroll.settings.manage") && (
                   <Link className={buttonClass} href="/payroll/settings/statutory-outputs">
                     Statutory outputs
                   </Link>
@@ -45,9 +45,9 @@ export default async function PayrollSettingsPage() {
             ) : undefined
           }
         />
-        {can("payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage") ? (
-          <PayrollSettingsScreen csrfToken={session.csrfToken} canManage={can("payroll.settings.manage")} />
-        ) : can("payroll.statutory.confirm") ? (
+        {canAll("payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage") ? (
+          <PayrollSettingsScreen csrfToken={session.csrfToken} canManage={canAll("payroll.settings.manage")} />
+        ) : canAll("payroll.statutory.confirm") ? (
           <EmptyState
             title="Statutory rules"
             action={

@@ -248,6 +248,8 @@ export const MENU: MenuSection[] = [
         href: "/helpdesk/settings",
         icon: "SlidersHorizontal",
         anyOf: ["organization.settings.manage"],
+        // Scope sweep 2026-12-24: the API needs the code for every branch.
+        allBranches: true,
       },
       {
         // Everyone's appraisal (Appraisals.dc.html; IMP-183; owner decision 2026-12-16 item 23): their own
@@ -455,6 +457,8 @@ export const MENU: MenuSection[] = [
         href: "/hr/announcements",
         icon: "Megaphone",
         anyOf: ["announcements.manage"],
+        // Scope sweep 2026-12-24: the API needs the code for every branch.
+        allBranches: true,
       },
       {
         // HR's policies (Handbook.dc.html, "Employee handbook" under Organisation; IMP-177): publish versions, who has
@@ -478,6 +482,8 @@ export const MENU: MenuSection[] = [
         href: "/payroll",
         icon: "IndianRupee",
         anyOf: ["payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve"],
+        // Scope sweep 2026-12-24: the API needs the code for every branch.
+        allBranches: true,
       },
       {
         id: "salary-structures",
@@ -486,6 +492,8 @@ export const MENU: MenuSection[] = [
         icon: "Layers",
         // Not settings alone: salaries are readable with salary codes only (employee_salaries policy).
         anyOf: ["payroll.salary.view", "payroll.salary.manage"],
+        // Scope sweep 2026-12-24: the API needs the code for every branch.
+        allBranches: true,
       },
       {
         id: "tax-declarations",
@@ -494,6 +502,8 @@ export const MENU: MenuSection[] = [
         icon: "ReceiptText",
         // Salary readers, and run managers, whose computing reads submissions (00046).
         anyOf: ["payroll.salary.view", "payroll.salary.manage", "payroll.runs.manage"],
+        // Scope sweep 2026-12-24: the API needs the code for every branch.
+        allBranches: true,
       },
       {
         // ProofVerification.dc.html (sidebar "Proof verification", checksq; IMP-138). Salary
@@ -503,6 +513,8 @@ export const MENU: MenuSection[] = [
         href: "/payroll/proofs",
         icon: "SquareCheck",
         anyOf: ["payroll.salary.view", "payroll.salary.manage"],
+        // Scope sweep 2026-12-24: the API needs the code for every branch.
+        allBranches: true,
       },
       {
         id: "payroll-loans",
@@ -512,6 +524,8 @@ export const MENU: MenuSection[] = [
         icon: "HandCoins",
         // Salary readers read them; salary managers decide (IMP-108).
         anyOf: ["payroll.salary.view", "payroll.salary.manage"],
+        // Scope sweep 2026-12-24: the API needs the code for every branch.
+        allBranches: true,
       },
       {
         id: "payroll-reimbursements",
@@ -521,6 +535,8 @@ export const MENU: MenuSection[] = [
         icon: "ReceiptIndianRupee",
         // Salary readers and run managers read the claims; salary managers verify (IMP-111).
         anyOf: ["payroll.salary.view", "payroll.salary.manage", "payroll.runs.manage"],
+        // Scope sweep 2026-12-24: the API needs the code for every branch.
+        allBranches: true,
       },
       {
         id: "payroll-reports",
@@ -528,6 +544,8 @@ export const MENU: MenuSection[] = [
         href: "/payroll/reports",
         icon: "TrendingUp",
         anyOf: ["payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve", "payroll.salary.view", "payroll.salary.manage"],
+        // Scope sweep 2026-12-24: the API needs the code for every branch.
+        allBranches: true,
       },
       {
         // Statutory.dc.html ("Statutory filings"; IMP-179): the ECR, ESI and PT registers and the Form
@@ -546,6 +564,8 @@ export const MENU: MenuSection[] = [
         icon: "Scale",
         // Z-20 (D-10): a payroll adviser reaches the statutory rules from here.
         anyOf: ["payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage", "payroll.statutory.confirm"],
+        // Scope sweep 2026-12-24: the API needs the code for every branch.
+        allBranches: true,
       },
     ],
   },
@@ -574,6 +594,8 @@ export const MENU: MenuSection[] = [
         href: "/assets/accessories",
         icon: "Mouse",
         anyOf: ["assets.view", "assets.manage"],
+        // Scope sweep 2026-12-24: the API needs the code for every branch.
+        allBranches: true,
       },
       {
         // Z-37b (D-27 (6)): software licences with seats and an expiry warning.

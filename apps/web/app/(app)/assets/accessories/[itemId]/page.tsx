@@ -12,17 +12,17 @@ export default async function AccessoryItemPage({
 }: {
   params: Promise<{ itemId: string }>;
 }) {
-  const { session, can } = await pageSession();
+  const { session, canAll } = await pageSession();
   const { itemId } = await params;
   return (
     <>
       <AppHeader title="Accessory" />
       <PageMain>
-        {can("assets.view", "assets.manage") ? (
+        {canAll("assets.view", "assets.manage") ? (
           <AccessoryScreen
             csrfToken={session.csrfToken}
             itemId={itemId}
-            canManage={can("assets.manage")}
+            canManage={canAll("assets.manage")}
             today={businessDate(session.organization.timezone)}
           />
         ) : (

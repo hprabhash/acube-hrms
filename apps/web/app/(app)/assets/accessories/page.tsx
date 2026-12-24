@@ -10,7 +10,7 @@ import { pageSession } from "@/lib/page-access";
 export const metadata: Metadata = { title: "Accessories" };
 
 export default async function AccessoriesPage() {
-  const { session, can } = await pageSession();
+  const { session, canAll } = await pageSession();
   return (
     <>
       <AppHeader title="Accessories" />
@@ -19,10 +19,10 @@ export default async function AccessoriesPage() {
           title="Accessories"
           description="Mice, headsets, chargers and the like, counted in stock and issued to people. Loss or damage is recorded with a note and handled by HR case by case; nothing is deducted from pay."
         />
-        {can("assets.view", "assets.manage") ? (
+        {canAll("assets.view", "assets.manage") ? (
           <AccessoryStockScreen
             csrfToken={session.csrfToken}
-            canManage={can("assets.manage")}
+            canManage={canAll("assets.manage")}
           />
         ) : (
           <NoAccess what="accessories" />

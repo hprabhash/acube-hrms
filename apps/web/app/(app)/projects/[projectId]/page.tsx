@@ -9,7 +9,7 @@ import { businessDate, pageSession } from "@/lib/page-access";
 export const metadata: Metadata = { title: "Project" };
 
 export default async function ProjectPage({ params }: { params: Promise<{ projectId: string }> }) {
-  const { session, can } = await pageSession();
+  const { session, can, canAll } = await pageSession();
   const { projectId } = await params;
   return (
     <>
@@ -22,8 +22,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ projec
             today={businessDate(session.organization.timezone)}
             canManage={can("projects.master.manage")}
             canAssign={can("projects.assignments.manage")}
-            canViewRates={can("projects.billing.view")}
-            canSetRates={can("projects.billing.manage")}
+            canViewRates={canAll("projects.billing.view")}
+            canSetRates={canAll("projects.billing.manage")}
             canExportHours={can("timesheets.export")}
           />
         ) : (

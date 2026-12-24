@@ -12,16 +12,16 @@ import { businessDate, pageSession } from "@/lib/page-access";
 export const metadata: Metadata = { title: "Proof verification" };
 
 export default async function ProofVerificationPage() {
-  const { session, can } = await pageSession();
+  const { session, canAll } = await pageSession();
   return (
     <>
       <AppHeader title="Proof verification" />
       <PageMain>
-        {can("payroll.salary.view", "payroll.salary.manage") ? (
+        {canAll("payroll.salary.view", "payroll.salary.manage") ? (
           <TaxProofVerificationScreen
             csrfToken={session.csrfToken}
-            canDecide={can("payroll.salary.manage")}
-            canPush={can("payroll.salary.manage") && can("payroll.runs.manage")}
+            canDecide={canAll("payroll.salary.manage")}
+            canPush={canAll("payroll.salary.manage") && canAll("payroll.runs.manage")}
             selfId={session.employee?.id ?? null}
             today={businessDate(session.organization.timezone)}
           />

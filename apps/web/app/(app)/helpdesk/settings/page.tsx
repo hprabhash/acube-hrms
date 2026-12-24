@@ -12,13 +12,13 @@ export const metadata: Metadata = { title: "Help desk settings" };
 const HANDLERS = ["helpdesk.it.handle", "helpdesk.hr.handle", "helpdesk.payroll.handle", "helpdesk.facilities.handle"];
 
 export default async function HelpdeskSettingsPage() {
-  const { session, can } = await pageSession();
+  const { session, can, canAll } = await pageSession();
   return (
     <>
       <AppHeader title="Help desk settings" />
       <PageMain>
         {can("organization.settings.manage", ...HANDLERS) ? (
-          <HelpdeskSettingsScreen csrfToken={session.csrfToken} manages={can("organization.settings.manage")} />
+          <HelpdeskSettingsScreen csrfToken={session.csrfToken} manages={canAll("organization.settings.manage")} />
         ) : (
           <>
             <PageHeader title="Help desk settings" />
