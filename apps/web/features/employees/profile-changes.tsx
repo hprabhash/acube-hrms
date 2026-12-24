@@ -56,6 +56,7 @@ import {
   type ChangeRequest,
   type ProfileField,
 } from "./profile-changes-client";
+import { SuggestField } from "@/features/organization/list-suggestions";
 import {
   DETAIL_LABEL,
   FIELD_LABEL,
@@ -705,7 +706,10 @@ export function BankChangeDrawer({
       formRef={formRef}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
+        {/* D-56: the company's bank list as suggestions; free text still allowed. */}
+        <SuggestField
+          api={api}
+          listKey="banks"
           label="Bank name"
           name="bankName"
           value={f.bankName}

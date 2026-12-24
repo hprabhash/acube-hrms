@@ -1,6 +1,6 @@
 // Z-41d (IMP-343; KL-117): passport and visas. The person keeps their own; HR verifies the
 // passport and reveals the number for a reason; the number is shown masked. Fictional data only.
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call } from "@/lib/fake-api";
@@ -84,6 +84,22 @@ describe("Passport and visas (Z-41d)", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Add visa" }));
     expect(within(dialog).getByText("The visa ends on or after the day it starts.")).toBeTruthy();
     expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("suggests the company's countries and visa types (D-56)", async () => {
+    const values = (labels: string[]) => [200, { data: labels.map((label, i) => ({ id: `v${i}`, code: null, label, active: true, sortOrder: i, usedBy: 0, version: 1 })), suggested: [] }] as [number, unknown];
+    const { api } = travelApi({}, (c) =>
+      c.url === "/master-lists/countries/values" ? values(["Germany", "Japan"]) : c.url === "/master-lists/visa_types/values" ? values(["Business"]) : undefined,
+    );
+    render(<TravelPanel api={api} scope={{ kind: "me" }} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add visa" }));
+    const dialog = screen.getByRole("dialog", { name: "Add a visa" });
+    const country = within(dialog).getByLabelText("Country");
+    await waitFor(() => expect(country.getAttribute("list")).toBeTruthy());
+    const offered = (el: HTMLElement) => Array.from(document.getElementById(el.getAttribute("list")!)!.querySelectorAll("option")).map((o) => o.value);
+    expect(offered(country)).toEqual(["Germany", "Japan"]);
+    await waitFor(() => expect(within(dialog).getByLabelText("Visa type").getAttribute("list")).toBeTruthy());
+    expect(offered(within(dialog).getByLabelText("Visa type"))).toEqual(["Business"]);
   });
 
   it("lets HR verify the passport and reveal the number for a reason", async () => {

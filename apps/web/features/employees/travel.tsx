@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { Plus, Trash2 } from "lucide-react";
 import { ErrorState, FormDialog, LoadingRows, SelectField, TextField, buttonClass, cardClass } from "@/components/app/kit";
+import { SuggestField } from "@/features/organization/list-suggestions";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -411,8 +412,18 @@ function VisaDialog({
       problem={problem}
       onSubmit={submit}
     >
-      <TextField label="Country" value={country} error={errors.country} maxLength={80} onChange={(e) => setCountry(e.target.value)} />
-      <TextField label="Visa type" value={kind} error={errors.kind} maxLength={80} placeholder="e.g. B1/B2" onChange={(e) => setKind(e.target.value)} />
+      {/* D-56: the company's country and visa type lists as suggestions; free text still allowed. */}
+      <SuggestField api={api} listKey="countries" label="Country" value={country} error={errors.country} maxLength={80} onChange={(e) => setCountry(e.target.value)} />
+      <SuggestField
+        api={api}
+        listKey="visa_types"
+        label="Visa type"
+        value={kind}
+        error={errors.kind}
+        maxLength={80}
+        placeholder="e.g. B1/B2"
+        onChange={(e) => setKind(e.target.value)}
+      />
       <TextField label="Valid from" type="date" value={from} error={errors.from} onChange={(e) => setFrom(e.target.value)} />
       <TextField label="Valid until" type="date" value={until} error={errors.until} onChange={(e) => setUntil(e.target.value)} />
       <SelectField label="Entries" value={entries} onChange={(e) => setEntries(e.target.value)} options={ENTRIES} />
