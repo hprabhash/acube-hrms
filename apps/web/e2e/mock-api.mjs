@@ -1803,6 +1803,13 @@ Object.assign(LISTS, {
       ],
     };
   })(),
+  // D-61 (d): HR's queue of staffing requests, one open (a worst-case profile) and one closed.
+  "/api/v1/staffing-requests": {
+    data: [
+      { id: id(991), project: { id: id(971), code: "KRT-POS", name: "POS Modernisation" }, requestedBy: "Karthik Raman", profile: "React engineer with payments-gateway and offline-first point-of-sale experience", percent: 100, fromMonth: "2027-01", note: "For the checkout rebuild", status: "open", decidedBy: null, decidedAt: null, decisionNote: null, createdAt: "2026-12-20T10:00:00Z" },
+      { id: id(992), project: { id: id(972), code: "MH-CLAIMS", name: "Claims Portal" }, requestedBy: "Priya Venkatesh", profile: "QA lead", percent: 50, fromMonth: "2026-12", note: null, status: "declined", decidedBy: "Meena Subramaniam", decidedAt: "2026-12-18T09:00:00Z", decisionNote: "No budget this quarter", createdAt: "2026-12-15T10:00:00Z" },
+    ],
+  },
   // The project manager dashboard (IMP-132; PMDashboard.dc.html): the design's week with fictional
   // people, one worst-case name, every flag kind and a queue.
   "/api/v1/pm/dashboard": (() => {
@@ -1834,8 +1841,8 @@ Object.assign(LISTS, {
       ],
       trend: [wk("2026-10-19", "216.00", "212.00", "4.00"), wk("2026-10-26", "234.00", "230.00", "4.00"), wk("2026-11-02", "230.00", "224.00", "6.00"), wk("2026-11-09", "240.00", "238.00", "2.00"), wk("2026-11-16", "228.00", "226.00", "2.00"), wk("2026-11-23", "228.50", "84.50", "144.00")],
       projects: [
-        { id: id(971), code: "KRT-POS", name: "POS Modernisation", client: { id: id(975), code: "KAVERI", name: "Kaveri Retail" }, status: "active", approvedHours: "3120.00", estimatedHours: "4800.00", usedPercent: 65, warnAtPercent: 80, atWarn: false, endDate: "2027-03-31", monthApprovedHours: "812.00" },
-        { id: id(972), code: "MH-CLAIMS", name: "Claims Portal", client: { id: id(976), code: "MERIDIAN", name: "Meridian Health" }, status: "active", approvedHours: "1410.00", estimatedHours: "1600.00", usedPercent: 88, warnAtPercent: 85, atWarn: true, endDate: "2027-01-15", monthApprovedHours: "286.00" },
+        { id: id(971), code: "KRT-POS", name: "POS Modernisation", client: { id: id(975), code: "KAVERI", name: "Kaveri Retail" }, status: "active", approvedHours: "3120.00", estimatedHours: "4800.00", usedPercent: 65, warnAtPercent: 80, atWarn: false, endDate: "2027-03-31", monthApprovedHours: "812.00", managedByMe: true },
+        { id: id(972), code: "MH-CLAIMS", name: "Claims Portal", client: { id: id(976), code: "MERIDIAN", name: "Meridian Health" }, status: "active", approvedHours: "1410.00", estimatedHours: "1600.00", usedPercent: 88, warnAtPercent: 85, atWarn: true, endDate: "2027-01-15", monthApprovedHours: "286.00", managedByMe: false },
       ],
       month: { start: "2026-11-01", approvedHours: "1098.00", billableHours: "1098.00" },
       queue: [

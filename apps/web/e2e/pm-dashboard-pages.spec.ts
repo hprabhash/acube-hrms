@@ -21,6 +21,13 @@ test("the project dashboard", async ({ page }, info) => {
   // D-61: a work-from-home row in the queue; a flag held a second week says so.
   await expect(main.getByRole("table", { name: "Waiting for your approval" }).getByRole("row", { name: /Work from home/ })).toContainText("Fri 4 Dec");
   await expect(main.getByRole("region", { name: "Needs your attention" })).toContainText("Second week in a row · Above the");
+  // D-61 (d): "Request a person", for the projects the caller manages only.
+  await main.getByRole("button", { name: "Request a person" }).click();
+  const ask = page.getByRole("dialog", { name: "Request a person" });
+  await expect(ask.getByLabel("Project")).toContainText("POS Modernisation (KRT-POS)");
+  await expect(ask.getByLabel("Project")).not.toContainText("Claims Portal");
+  await expectClean(page);
+  await ask.getByRole("button", { name: "Cancel" }).click();
   // The sidebar shows on desktop; smaller sizes fold it into a menu.
   if (info.project.name.startsWith("desktop"))
     await expect(page.getByRole("navigation").getByRole("link", { name: "Project dashboard" }).first()).toHaveAttribute("aria-current", "page");

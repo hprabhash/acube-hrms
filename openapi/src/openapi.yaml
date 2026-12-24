@@ -1009,6 +1009,12 @@ paths:
     $ref: paths/projects.yaml#/project-hours
   /pm/dashboard:
     $ref: paths/projects.yaml#/pm-dashboard
+  /pm/staffing-requests:
+    $ref: paths/projects.yaml#/pm-staffing-requests
+  /staffing-requests:
+    $ref: paths/projects.yaml#/staffing-requests
+  /staffing-requests/{requestId}/decision:
+    $ref: paths/projects.yaml#/staffing-request-decision
   /project-settings:
     $ref: paths/projects.yaml#/project-settings
   /resource-planner:

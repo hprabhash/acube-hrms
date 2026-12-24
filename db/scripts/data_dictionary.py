@@ -31,7 +31,7 @@ GROUPS = [
     ("Tax declarations", "tax_declaration_windows tax_declarations tax_declaration_submissions tax_declaration_changes tax_proofs tax_proof_files tax_proof_events tax_proof_reminders"),
     ("Loans and advances", "loan_settings employee_loans loan_perquisite_terms payroll_run_loan_recoveries"),
     ("Reimbursements", "claim_settings claim_types reimbursement_claims reimbursement_claim_files payroll_run_claim_payments"),
-    ("Approvals and projects", "approval_requests approval_steps approval_settings approval_delegations approval_step_events clients projects project_assignments project_assignment_rates project_settings"),
+    ("Approvals and projects", "approval_requests approval_steps approval_settings approval_delegations approval_step_events clients projects project_assignments staffing_requests project_assignment_rates project_settings"),
     ("Announcements and policies", "announcements announcement_reads announcement_notices policy_settings policy_documents policy_document_versions policy_acknowledgements policy_reminders policy_reminder_runs"),
     ("Onboarding", "onboardings onboarding_offers onboarding_checklist_templates onboarding_items onboarding_settings"),
     ("Help desk", "helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_sequences helpdesk_settings helpdesk_ticket_ratings helpdesk_ticket_files"),
@@ -57,7 +57,7 @@ _PERSONAL = (
     "email_verification_tokens two_step_challenges authentication_events oidc_sign_in_flows account_action_requests "
     "recovery_restrictions clearance_attempts user_status_changes second_admin_requests role_change_requests role_grant_requests "
     "attendance_punches attendance_corrections attendance_flags attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_queries timesheet_reminders leave_requests leave_adjustments comp_off_requests "
-    "leave_refusals leave_year_closing_lines work_from_home_requests leave_encashment_requests asset_requests asset_custody accessory_assignments accessory_part_returns licence_seats approval_requests approval_steps approval_delegations approval_step_events project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
+    "leave_refusals leave_year_closing_lines work_from_home_requests leave_encashment_requests staffing_requests asset_requests asset_custody accessory_assignments accessory_part_returns licence_seats approval_requests approval_steps approval_delegations approval_step_events project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
     "announcement_reads onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_ratings helpdesk_ticket_files exit_cases exit_clearance_items former_employee_access "
     "organization_legal_details policy_acknowledgements policy_reminders policy_reminder_runs appraisal_reminder_runs appraisal_nudges tax_proof_reminders employee_family_members employee_nominations employee_skills employee_certifications employee_visas employee_nomination_filings employee_qualifications employee_previous_employment"
 )

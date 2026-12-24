@@ -33,6 +33,7 @@ import {
   type PmDashboardData,
 } from "./pm-logic";
 import { getPmDashboard } from "./projects-client";
+import { RequestPerson } from "./staffing";
 
 const APPROVALS = "/team/approvals";
 const SPLIT = ["bg-ac-c2", "bg-ac-c4", "bg-ac-c6", "bg-ac-c1", "bg-ac-c3", "bg-ac-c5"];
@@ -60,6 +61,8 @@ export function PmDashboard({ api, today, initialWeek }: { api: ApiClient; today
         today={today}
         nav={
           <>
+            {/* D-61 (d): "Request a person", for the projects the caller manages. */}
+            <RequestPerson api={api} today={today} projects={d.projects.filter((p) => p.managedByMe).map((p) => ({ id: p.id, code: p.code, name: p.name }))} />
             <button type="button" aria-label="Previous week" className={cn(buttonClass, "w-9 px-0")} disabled={shown <= oldest} onClick={() => setWeek(shiftWeek(shown, -1))}>
               <ChevronLeft aria-hidden="true" className="size-4" />
             </button>

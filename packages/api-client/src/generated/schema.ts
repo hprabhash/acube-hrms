@@ -9593,6 +9593,30 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/pm/staffing-requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My staffing requests
+         * @description The caller's own requests for a person (D-61 (d)), newest first, the last 50.
+         */
+        readonly get: operations["listMyStaffingRequests"];
+        readonly put?: never;
+        /**
+         * Request a person
+         * @description A project's manager asks HR for a person (D-61 (d), design Resources "Request a person"): a profile, a share and a start month, for a project they manage (422 /projectId otherwise). HR who manage assignments on it are told (staffing.requested).
+         */
+        readonly post: operations["createStaffingRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/policies": {
         readonly parameters: {
             readonly query?: never;
@@ -10936,6 +10960,48 @@ export type paths = {
          * @description Changes the times, weekdays or name, or makes it inactive (it stays on assignments and branches but is not assigned anew). The same spread-over and daily-cap checks apply. Shifts are never deleted.
          */
         readonly patch: operations["updateShift"];
+        readonly trace?: never;
+    };
+    readonly "/staffing-requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Staffing requests
+         * @description Requests for a person on the projects the caller manages assignments for (D-61 (d)): the open ones oldest first, then the last 50 closed ones, newest first.
+         */
+        readonly get: operations["listStaffingRequests"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/staffing-requests/{requestId}/decision": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Close a staffing request
+         * @description Fulfilled or declined, once, with an optional note (409 when already closed). The requester is told (staffing.closed).
+         */
+        readonly post: operations["decideStaffingRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
         readonly trace?: never;
     };
     readonly "/suspension-requests/{requestId}": {
@@ -18271,6 +18337,8 @@ export type components = {
             readonly estimatedHours: components["schemas"]["Hours"] | null;
             /** Format: uuid */
             readonly id: string;
+            /** @description D-61 (d): the caller is the project's manager, so may request a person for it. */
+            readonly managedByMe: boolean;
             readonly monthApprovedHours: components["schemas"]["Hours"];
             readonly name: string;
             readonly status: components["schemas"]["ProjectStatus"];
@@ -20280,6 +20348,53 @@ export type components = {
             readonly proficiency: number;
             readonly years?: number | null;
         };
+        /** @description D-61 (d) (KL-87): a project manager's request to HR for a person on one of their projects. HR closes it once as fulfilled or declined; the person is then assigned on the project as usual. */
+        readonly StaffingRequest: {
+            /** Format: date-time */
+            readonly createdAt: string;
+            /** Format: date-time */
+            readonly decidedAt: string | null;
+            readonly decidedBy: string | null;
+            readonly decisionNote: string | null;
+            readonly fromMonth: string;
+            /** Format: uuid */
+            readonly id: string;
+            readonly note: string | null;
+            readonly percent: number;
+            /** @description The person wanted, in the manager's words (for example, React engineer). */
+            readonly profile: string;
+            readonly project: {
+                readonly code: string;
+                /** Format: uuid */
+                readonly id: string;
+                readonly name: string;
+            };
+            /** @description The requester's display name. */
+            readonly requestedBy: string;
+            readonly status: components["schemas"]["StaffingRequestStatus"];
+        };
+        readonly StaffingRequestCreate: {
+            /** @description This month or later. */
+            readonly fromMonth: string;
+            readonly note?: string | null;
+            readonly percent: number;
+            readonly profile: string;
+            /**
+             * Format: uuid
+             * @description A project the caller manages (422 otherwise).
+             */
+            readonly projectId: string;
+        };
+        readonly StaffingRequestDecision: {
+            readonly note?: string | null;
+            /** @enum {string} */
+            readonly outcome: "fulfilled" | "declined";
+        };
+        readonly StaffingRequestList: {
+            readonly data: readonly components["schemas"]["StaffingRequest"][];
+        };
+        /** @enum {string} */
+        readonly StaffingRequestStatus: "open" | "fulfilled" | "declined";
         /**
          * @description `second_half`: the first day starts after the midday break.
          * @enum {string}
@@ -58113,7 +58228,8 @@ export interface operations {
                      *           "usedPercent": 88,
                      *           "atWarn": true,
                      *           "endDate": null,
-                     *           "monthApprovedHours": "286.00"
+                     *           "monthApprovedHours": "286.00",
+                     *           "managedByMe": true
                      *         }
                      *       ],
                      *       "month": {
@@ -58150,6 +58266,117 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["PmDashboard"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyStaffingRequests: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000c1",
+                     *           "project": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a8",
+                     *             "code": "P1",
+                     *             "name": "P"
+                     *           },
+                     *           "requestedBy": "Asha A",
+                     *           "profile": "React engineer",
+                     *           "percent": 100,
+                     *           "fromMonth": "2027-01",
+                     *           "note": "For the checkout rebuild",
+                     *           "status": "open",
+                     *           "decidedBy": null,
+                     *           "decidedAt": null,
+                     *           "decisionNote": null,
+                     *           "createdAt": "2026-12-24T10:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StaffingRequestList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createStaffingRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "projectId": "00000000-0000-7000-8000-0000000000a8",
+                 *       "profile": "React engineer",
+                 *       "percent": 100,
+                 *       "fromMonth": "2027-01",
+                 *       "note": "For the checkout rebuild"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StaffingRequestCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Sent to HR. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000c1",
+                     *       "project": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a8",
+                     *         "code": "P1",
+                     *         "name": "P"
+                     *       },
+                     *       "requestedBy": "Asha A",
+                     *       "profile": "React engineer",
+                     *       "percent": 100,
+                     *       "fromMonth": "2027-01",
+                     *       "note": "For the checkout rebuild",
+                     *       "status": "open",
+                     *       "decidedBy": null,
+                     *       "decidedAt": null,
+                     *       "decisionNote": null,
+                     *       "createdAt": "2026-12-24T10:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StaffingRequest"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
@@ -62871,6 +63098,115 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listStaffingRequests: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000c1",
+                     *           "project": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a8",
+                     *             "code": "P1",
+                     *             "name": "P"
+                     *           },
+                     *           "requestedBy": "Asha A",
+                     *           "profile": "React engineer",
+                     *           "percent": 100,
+                     *           "fromMonth": "2027-01",
+                     *           "note": "For the checkout rebuild",
+                     *           "status": "open",
+                     *           "decidedBy": null,
+                     *           "decidedAt": null,
+                     *           "decisionNote": null,
+                     *           "createdAt": "2026-12-24T10:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StaffingRequestList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly decideStaffingRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "outcome": "fulfilled",
+                 *       "note": "Kavya joins on 4 January"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StaffingRequestDecision"];
+            };
+        };
+        readonly responses: {
+            /** @description Closed. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000c1",
+                     *       "project": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a8",
+                     *         "code": "P1",
+                     *         "name": "P"
+                     *       },
+                     *       "requestedBy": "Asha A",
+                     *       "profile": "React engineer",
+                     *       "percent": 100,
+                     *       "fromMonth": "2027-01",
+                     *       "note": "For the checkout rebuild",
+                     *       "status": "fulfilled",
+                     *       "decidedBy": "HR Admin",
+                     *       "decidedAt": "2026-12-24T12:00:00Z",
+                     *       "decisionNote": "Kavya joins on 4 January",
+                     *       "createdAt": "2026-12-24T10:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StaffingRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

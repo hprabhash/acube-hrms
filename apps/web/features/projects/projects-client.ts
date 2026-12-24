@@ -140,3 +140,12 @@ export const getPmDashboard = (api: ApiClient, week?: string) =>
 // The resource planner (IMP-140, IMP-141): a month's allocation by person.
 export const getResourcePlanner = (api: ApiClient, month?: string) =>
   call<Schemas["ResourcePlanner"]>(() => api.GET("/resource-planner", { params: { query: month ? { month } : {} } }));
+
+// D-61 (d): "Request a person". A project's manager asks HR; HR closes the request once.
+export type StaffingRequest = Schemas["StaffingRequest"];
+export const listMyStaffingRequests = (api: ApiClient) => call<Schemas["StaffingRequestList"]>(() => api.GET("/pm/staffing-requests"));
+export const createStaffingRequest = (api: ApiClient, body: Schemas["StaffingRequestCreate"]) =>
+  call<StaffingRequest>(() => api.POST("/pm/staffing-requests", { params: { header: key() }, body }));
+export const listStaffingRequests = (api: ApiClient) => call<Schemas["StaffingRequestList"]>(() => api.GET("/staffing-requests"));
+export const decideStaffingRequest = (api: ApiClient, requestId: string, body: Schemas["StaffingRequestDecision"]) =>
+  call<StaffingRequest>(() => api.POST("/staffing-requests/{requestId}/decision", { params: { path: { requestId } }, body }));

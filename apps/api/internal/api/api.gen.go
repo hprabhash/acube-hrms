@@ -5097,6 +5097,45 @@ func (e SignedInOutcome) Valid() bool {
 	}
 }
 
+// Defines values for StaffingRequestDecisionOutcome.
+const (
+	StaffingRequestDecisionOutcomeDeclined  StaffingRequestDecisionOutcome = "declined"
+	StaffingRequestDecisionOutcomeFulfilled StaffingRequestDecisionOutcome = "fulfilled"
+)
+
+// Valid indicates whether the value is a known member of the StaffingRequestDecisionOutcome enum.
+func (e StaffingRequestDecisionOutcome) Valid() bool {
+	switch e {
+	case StaffingRequestDecisionOutcomeDeclined:
+		return true
+	case StaffingRequestDecisionOutcomeFulfilled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StaffingRequestStatus.
+const (
+	StaffingRequestStatusDeclined  StaffingRequestStatus = "declined"
+	StaffingRequestStatusFulfilled StaffingRequestStatus = "fulfilled"
+	StaffingRequestStatusOpen      StaffingRequestStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the StaffingRequestStatus enum.
+func (e StaffingRequestStatus) Valid() bool {
+	switch e {
+	case StaffingRequestStatusDeclined:
+		return true
+	case StaffingRequestStatusFulfilled:
+		return true
+	case StaffingRequestStatusOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StartHalf.
 const (
 	StartHalfFull       StartHalf = "full"
@@ -14770,6 +14809,9 @@ type PmProject struct {
 	EstimatedHours *Hours              `json:"estimatedHours"`
 	Id             openapi_types.UUID  `json:"id"`
 
+	// ManagedByMe D-61 (d): the caller is the project's manager, so may request a person for it.
+	ManagedByMe bool `json:"managedByMe"`
+
 	// MonthApprovedHours Decimal hours as a string.
 	MonthApprovedHours Hours  `json:"monthApprovedHours"`
 	Name               string `json:"name"`
@@ -17288,6 +17330,59 @@ type Skills struct {
 	// Skills By category, then name.
 	Skills []Skill `json:"skills"`
 }
+
+// StaffingRequest D-61 (d) (KL-87): a project manager's request to HR for a person on one of their projects. HR closes it once as fulfilled or declined; the person is then assigned on the project as usual.
+type StaffingRequest struct {
+	CreatedAt    time.Time          `json:"createdAt"`
+	DecidedAt    *time.Time         `json:"decidedAt"`
+	DecidedBy    *string            `json:"decidedBy"`
+	DecisionNote *string            `json:"decisionNote"`
+	FromMonth    string             `json:"fromMonth"`
+	Id           openapi_types.UUID `json:"id"`
+	Note         *string            `json:"note"`
+	Percent      int                `json:"percent"`
+
+	// Profile The person wanted, in the manager's words (for example, React engineer).
+	Profile string `json:"profile"`
+	Project struct {
+		Code string             `json:"code"`
+		Id   openapi_types.UUID `json:"id"`
+		Name string             `json:"name"`
+	} `json:"project"`
+
+	// RequestedBy The requester's display name.
+	RequestedBy string                `json:"requestedBy"`
+	Status      StaffingRequestStatus `json:"status"`
+}
+
+// StaffingRequestCreate defines model for StaffingRequestCreate.
+type StaffingRequestCreate struct {
+	// FromMonth This month or later.
+	FromMonth string  `json:"fromMonth"`
+	Note      *string `json:"note"`
+	Percent   int     `json:"percent"`
+	Profile   string  `json:"profile"`
+
+	// ProjectId A project the caller manages (422 otherwise).
+	ProjectId openapi_types.UUID `json:"projectId"`
+}
+
+// StaffingRequestDecision defines model for StaffingRequestDecision.
+type StaffingRequestDecision struct {
+	Note    *string                        `json:"note"`
+	Outcome StaffingRequestDecisionOutcome `json:"outcome"`
+}
+
+// StaffingRequestDecisionOutcome defines model for StaffingRequestDecision.Outcome.
+type StaffingRequestDecisionOutcome string
+
+// StaffingRequestList defines model for StaffingRequestList.
+type StaffingRequestList struct {
+	Data []StaffingRequest `json:"data"`
+}
+
+// StaffingRequestStatus defines model for StaffingRequestStatus.
+type StaffingRequestStatus string
 
 // StartHalf `second_half`: the first day starts after the midday break.
 type StartHalf string
@@ -21008,6 +21103,12 @@ type GetPmDashboardParams struct {
 	Week *string `form:"week,omitempty" json:"week,omitempty"`
 }
 
+// CreateStaffingRequestParams defines parameters for CreateStaffingRequest.
+type CreateStaffingRequestParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // UpdatePolicySettingsParams defines parameters for UpdatePolicySettings.
 type UpdatePolicySettingsParams struct {
 	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
@@ -22143,6 +22244,9 @@ type ReactivateTenantJSONRequestBody = TenantStatusChange
 // SuspendTenantJSONRequestBody defines body for SuspendTenant for application/json ContentType.
 type SuspendTenantJSONRequestBody = TenantStatusChange
 
+// CreateStaffingRequestJSONRequestBody defines body for CreateStaffingRequest for application/json ContentType.
+type CreateStaffingRequestJSONRequestBody = StaffingRequestCreate
+
 // AcknowledgePolicyJSONRequestBody defines body for AcknowledgePolicy for application/json ContentType.
 type AcknowledgePolicyJSONRequestBody = PolicyAcknowledgementInput
 
@@ -22232,6 +22336,9 @@ type CreateShiftJSONRequestBody = ShiftCreate
 
 // UpdateShiftJSONRequestBody defines body for UpdateShift for application/json ContentType.
 type UpdateShiftJSONRequestBody = ShiftPatch
+
+// DecideStaffingRequestJSONRequestBody defines body for DecideStaffingRequest for application/json ContentType.
+type DecideStaffingRequestJSONRequestBody = StaffingRequestDecision
 
 // RateAppraisalJSONRequestBody defines body for RateAppraisal for application/json ContentType.
 type RateAppraisalJSONRequestBody = AppraisalRatingInput
@@ -24350,6 +24457,12 @@ type ServerInterface interface {
 	// GetPmDashboard Project manager dashboard
 	// (GET /pm/dashboard)
 	GetPmDashboard(w http.ResponseWriter, r *http.Request, params GetPmDashboardParams)
+	// ListMyStaffingRequests My staffing requests
+	// (GET /pm/staffing-requests)
+	ListMyStaffingRequests(w http.ResponseWriter, r *http.Request)
+	// CreateStaffingRequest Request a person
+	// (POST /pm/staffing-requests)
+	CreateStaffingRequest(w http.ResponseWriter, r *http.Request, params CreateStaffingRequestParams)
 	// ListMyPolicies The company's policies
 	// (GET /policies)
 	ListMyPolicies(w http.ResponseWriter, r *http.Request)
@@ -24581,6 +24694,12 @@ type ServerInterface interface {
 	// UpdateShift Change a shift
 	// (PATCH /shifts/{shiftId})
 	UpdateShift(w http.ResponseWriter, r *http.Request, shiftId openapi_types.UUID, params UpdateShiftParams)
+	// ListStaffingRequests Staffing requests
+	// (GET /staffing-requests)
+	ListStaffingRequests(w http.ResponseWriter, r *http.Request)
+	// DecideStaffingRequest Close a staffing request
+	// (POST /staffing-requests/{requestId}/decision)
+	DecideStaffingRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
 	// CancelCompanySuspensionRequest Cancel a company suspension request
 	// (DELETE /suspension-requests/{requestId})
 	CancelCompanySuspensionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
@@ -27994,6 +28113,18 @@ func (_ Unimplemented) GetPmDashboard(w http.ResponseWriter, r *http.Request, pa
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListMyStaffingRequests My staffing requests
+// (GET /pm/staffing-requests)
+func (_ Unimplemented) ListMyStaffingRequests(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateStaffingRequest Request a person
+// (POST /pm/staffing-requests)
+func (_ Unimplemented) CreateStaffingRequest(w http.ResponseWriter, r *http.Request, params CreateStaffingRequestParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListMyPolicies The company's policies
 // (GET /policies)
 func (_ Unimplemented) ListMyPolicies(w http.ResponseWriter, r *http.Request) {
@@ -28453,6 +28584,18 @@ func (_ Unimplemented) CreateShift(w http.ResponseWriter, r *http.Request, param
 // UpdateShift Change a shift
 // (PATCH /shifts/{shiftId})
 func (_ Unimplemented) UpdateShift(w http.ResponseWriter, r *http.Request, shiftId openapi_types.UUID, params UpdateShiftParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListStaffingRequests Staffing requests
+// (GET /staffing-requests)
+func (_ Unimplemented) ListStaffingRequests(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DecideStaffingRequest Close a staffing request
+// (POST /staffing-requests/{requestId}/decision)
+func (_ Unimplemented) DecideStaffingRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -46399,6 +46542,61 @@ func (siw *ServerInterfaceWrapper) GetPmDashboard(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyStaffingRequests operation middleware
+func (siw *ServerInterfaceWrapper) ListMyStaffingRequests(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyStaffingRequests(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateStaffingRequest operation middleware
+func (siw *ServerInterfaceWrapper) CreateStaffingRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateStaffingRequestParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateStaffingRequest(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMyPolicies operation middleware
 func (siw *ServerInterfaceWrapper) ListMyPolicies(w http.ResponseWriter, r *http.Request) {
 
@@ -49435,6 +49633,46 @@ func (siw *ServerInterfaceWrapper) UpdateShift(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateShift(w, r, shiftId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListStaffingRequests operation middleware
+func (siw *ServerInterfaceWrapper) ListStaffingRequests(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListStaffingRequests(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideStaffingRequest operation middleware
+func (siw *ServerInterfaceWrapper) DecideStaffingRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", chi.URLParam(r, "requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideStaffingRequest(w, r, requestId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -52567,6 +52805,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/pm/dashboard", wrapper.GetPmDashboard)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/pm/staffing-requests", wrapper.ListMyStaffingRequests)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/pm/staffing-requests", wrapper.CreateStaffingRequest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/staffing-requests", wrapper.ListStaffingRequests)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/staffing-requests/{requestId}/decision", wrapper.DecideStaffingRequest)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/project-settings", wrapper.GetProjectSettings)
@@ -167527,6 +167777,365 @@ func (response GetPmDashboarddefaultApplicationProblemPlusJSONResponse) VisitGet
 	return err
 }
 
+type ListMyStaffingRequestsRequestObject struct {
+}
+
+type ListMyStaffingRequestsResponseObject interface {
+	VisitListMyStaffingRequestsResponse(w http.ResponseWriter) error
+}
+
+type ListMyStaffingRequests200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListMyStaffingRequests200JSONResponse struct {
+	Body    StaffingRequestList
+	Headers ListMyStaffingRequests200ResponseHeaders
+}
+
+func (response ListMyStaffingRequests200JSONResponse) VisitListMyStaffingRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyStaffingRequests401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyStaffingRequests401ApplicationProblemPlusJSONResponse) VisitListMyStaffingRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyStaffingRequests403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyStaffingRequests403ApplicationProblemPlusJSONResponse) VisitListMyStaffingRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyStaffingRequests429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyStaffingRequests429ApplicationProblemPlusJSONResponse) VisitListMyStaffingRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyStaffingRequestsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListMyStaffingRequestsdefaultApplicationProblemPlusJSONResponse) VisitListMyStaffingRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStaffingRequestRequestObject struct {
+	Params CreateStaffingRequestParams
+	Body   *CreateStaffingRequestJSONRequestBody
+}
+
+type CreateStaffingRequestResponseObject interface {
+	VisitCreateStaffingRequestResponse(w http.ResponseWriter) error
+}
+
+type CreateStaffingRequest201ResponseHeaders struct {
+	XRequestId *string
+}
+
+type CreateStaffingRequest201JSONResponse struct {
+	Body    StaffingRequest
+	Headers CreateStaffingRequest201ResponseHeaders
+}
+
+func (response CreateStaffingRequest201JSONResponse) VisitCreateStaffingRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStaffingRequest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStaffingRequest401ApplicationProblemPlusJSONResponse) VisitCreateStaffingRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStaffingRequest403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStaffingRequest403ApplicationProblemPlusJSONResponse) VisitCreateStaffingRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStaffingRequest422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStaffingRequest422ApplicationProblemPlusJSONResponse) VisitCreateStaffingRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStaffingRequest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStaffingRequest429ApplicationProblemPlusJSONResponse) VisitCreateStaffingRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStaffingRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CreateStaffingRequestdefaultApplicationProblemPlusJSONResponse) VisitCreateStaffingRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMyPoliciesRequestObject struct {
 }
 
@@ -184041,6 +184650,415 @@ func (response UpdateShiftdefaultApplicationProblemPlusJSONResponse) VisitUpdate
 	return err
 }
 
+type ListStaffingRequestsRequestObject struct {
+}
+
+type ListStaffingRequestsResponseObject interface {
+	VisitListStaffingRequestsResponse(w http.ResponseWriter) error
+}
+
+type ListStaffingRequests200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListStaffingRequests200JSONResponse struct {
+	Body    StaffingRequestList
+	Headers ListStaffingRequests200ResponseHeaders
+}
+
+func (response ListStaffingRequests200JSONResponse) VisitListStaffingRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStaffingRequests401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListStaffingRequests401ApplicationProblemPlusJSONResponse) VisitListStaffingRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStaffingRequests403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListStaffingRequests403ApplicationProblemPlusJSONResponse) VisitListStaffingRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStaffingRequests429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListStaffingRequests429ApplicationProblemPlusJSONResponse) VisitListStaffingRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStaffingRequestsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListStaffingRequestsdefaultApplicationProblemPlusJSONResponse) VisitListStaffingRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideStaffingRequestRequestObject struct {
+	RequestId openapi_types.UUID `json:"requestId"`
+	Body      *DecideStaffingRequestJSONRequestBody
+}
+
+type DecideStaffingRequestResponseObject interface {
+	VisitDecideStaffingRequestResponse(w http.ResponseWriter) error
+}
+
+type DecideStaffingRequest200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type DecideStaffingRequest200JSONResponse struct {
+	Body    StaffingRequest
+	Headers DecideStaffingRequest200ResponseHeaders
+}
+
+func (response DecideStaffingRequest200JSONResponse) VisitDecideStaffingRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideStaffingRequest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DecideStaffingRequest401ApplicationProblemPlusJSONResponse) VisitDecideStaffingRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideStaffingRequest403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DecideStaffingRequest403ApplicationProblemPlusJSONResponse) VisitDecideStaffingRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideStaffingRequest404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DecideStaffingRequest404ApplicationProblemPlusJSONResponse) VisitDecideStaffingRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideStaffingRequest409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DecideStaffingRequest409ApplicationProblemPlusJSONResponse) VisitDecideStaffingRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideStaffingRequest422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response DecideStaffingRequest422ApplicationProblemPlusJSONResponse) VisitDecideStaffingRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideStaffingRequest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DecideStaffingRequest429ApplicationProblemPlusJSONResponse) VisitDecideStaffingRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideStaffingRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response DecideStaffingRequestdefaultApplicationProblemPlusJSONResponse) VisitDecideStaffingRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CancelCompanySuspensionRequestRequestObject struct {
 	RequestId openapi_types.UUID `json:"requestId"`
 }
@@ -194384,6 +195402,12 @@ type StrictServerInterface interface {
 	// GetPmDashboard Project manager dashboard
 	// (GET /pm/dashboard)
 	GetPmDashboard(ctx context.Context, request GetPmDashboardRequestObject) (GetPmDashboardResponseObject, error)
+	// ListMyStaffingRequests My staffing requests
+	// (GET /pm/staffing-requests)
+	ListMyStaffingRequests(ctx context.Context, request ListMyStaffingRequestsRequestObject) (ListMyStaffingRequestsResponseObject, error)
+	// CreateStaffingRequest Request a person
+	// (POST /pm/staffing-requests)
+	CreateStaffingRequest(ctx context.Context, request CreateStaffingRequestRequestObject) (CreateStaffingRequestResponseObject, error)
 	// ListMyPolicies The company's policies
 	// (GET /policies)
 	ListMyPolicies(ctx context.Context, request ListMyPoliciesRequestObject) (ListMyPoliciesResponseObject, error)
@@ -194615,6 +195639,12 @@ type StrictServerInterface interface {
 	// UpdateShift Change a shift
 	// (PATCH /shifts/{shiftId})
 	UpdateShift(ctx context.Context, request UpdateShiftRequestObject) (UpdateShiftResponseObject, error)
+	// ListStaffingRequests Staffing requests
+	// (GET /staffing-requests)
+	ListStaffingRequests(ctx context.Context, request ListStaffingRequestsRequestObject) (ListStaffingRequestsResponseObject, error)
+	// DecideStaffingRequest Close a staffing request
+	// (POST /staffing-requests/{requestId}/decision)
+	DecideStaffingRequest(ctx context.Context, request DecideStaffingRequestRequestObject) (DecideStaffingRequestResponseObject, error)
 	// CancelCompanySuspensionRequest Cancel a company suspension request
 	// (DELETE /suspension-requests/{requestId})
 	CancelCompanySuspensionRequest(ctx context.Context, request CancelCompanySuspensionRequestRequestObject) (CancelCompanySuspensionRequestResponseObject, error)
@@ -210483,6 +211513,63 @@ func (sh *strictHandler) GetPmDashboard(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// ListMyStaffingRequests operation middleware
+func (sh *strictHandler) ListMyStaffingRequests(w http.ResponseWriter, r *http.Request) {
+	var request ListMyStaffingRequestsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyStaffingRequests(ctx, request.(ListMyStaffingRequestsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyStaffingRequests")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyStaffingRequestsResponseObject); ok {
+		if err := validResponse.VisitListMyStaffingRequestsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateStaffingRequest operation middleware
+func (sh *strictHandler) CreateStaffingRequest(w http.ResponseWriter, r *http.Request, params CreateStaffingRequestParams) {
+	var request CreateStaffingRequestRequestObject
+
+	request.Params = params
+
+	var body CreateStaffingRequestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateStaffingRequest(ctx, request.(CreateStaffingRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateStaffingRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateStaffingRequestResponseObject); ok {
+		if err := validResponse.VisitCreateStaffingRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListMyPolicies operation middleware
 func (sh *strictHandler) ListMyPolicies(w http.ResponseWriter, r *http.Request) {
 	var request ListMyPoliciesRequestObject
@@ -212671,6 +213758,63 @@ func (sh *strictHandler) UpdateShift(w http.ResponseWriter, r *http.Request, shi
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateShiftResponseObject); ok {
 		if err := validResponse.VisitUpdateShiftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListStaffingRequests operation middleware
+func (sh *strictHandler) ListStaffingRequests(w http.ResponseWriter, r *http.Request) {
+	var request ListStaffingRequestsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListStaffingRequests(ctx, request.(ListStaffingRequestsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListStaffingRequests")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListStaffingRequestsResponseObject); ok {
+		if err := validResponse.VisitListStaffingRequestsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideStaffingRequest operation middleware
+func (sh *strictHandler) DecideStaffingRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	var request DecideStaffingRequestRequestObject
+
+	request.RequestId = requestId
+
+	var body DecideStaffingRequestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DecideStaffingRequest(ctx, request.(DecideStaffingRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideStaffingRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideStaffingRequestResponseObject); ok {
+		if err := validResponse.VisitDecideStaffingRequestResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

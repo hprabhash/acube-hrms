@@ -2196,6 +2196,14 @@ func (Unserved) GetPmDashboard(context.Context, GetPmDashboardRequestObject) (Ge
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListMyStaffingRequests(context.Context, ListMyStaffingRequestsRequestObject) (ListMyStaffingRequestsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateStaffingRequest(context.Context, CreateStaffingRequestRequestObject) (CreateStaffingRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListMyPolicies(context.Context, ListMyPoliciesRequestObject) (ListMyPoliciesResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -2501,6 +2509,14 @@ func (Unserved) CreateShift(context.Context, CreateShiftRequestObject) (CreateSh
 }
 
 func (Unserved) UpdateShift(context.Context, UpdateShiftRequestObject) (UpdateShiftResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListStaffingRequests(context.Context, ListStaffingRequestsRequestObject) (ListStaffingRequestsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) DecideStaffingRequest(context.Context, DecideStaffingRequestRequestObject) (DecideStaffingRequestResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

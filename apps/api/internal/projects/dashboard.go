@@ -333,7 +333,7 @@ func projectsWeek(ctx context.Context, tx db.Tx, out *api.PmDashboard, w time.Ti
 	}
 	out.Month.ApprovedHours, out.Month.BillableHours = hours(approved), hours(billable)
 	rows, err := tx.Query(ctx, `SELECT p.id, p.code, p.name, c.id, c.code, c.name, p.status, coalesce(t.approved_hours, 0)::float8, p.estimated_hours::float8,
-		p.warn_at_percent, p.end_date, coalesce(m.approved_hours, 0)::float8
+		p.warn_at_percent, p.end_date, coalesce(m.approved_hours, 0)::float8, p.id IN (SELECT app.bound_user_managed_projects())
 		FROM projects p JOIN clients c ON c.tenant_id = p.tenant_id AND c.id = p.client_id
 		LEFT JOIN app.project_hour_totals() t ON t.project_id = p.id
 		LEFT JOIN app.project_hours_between($1, $2) m ON m.project_id = p.id
@@ -350,7 +350,7 @@ func projectsWeek(ctx context.Context, tx db.Tx, out *api.PmDashboard, w time.Ti
 		var approvedHours, month float64
 		var estimate *float64
 		var end *time.Time
-		if err := rows.Scan(&r.Id, &r.Code, &r.Name, &r.Client.Id, &r.Client.Code, &r.Client.Name, &status, &approvedHours, &estimate, &r.WarnAtPercent, &end, &month); err != nil {
+		if err := rows.Scan(&r.Id, &r.Code, &r.Name, &r.Client.Id, &r.Client.Code, &r.Client.Name, &status, &approvedHours, &estimate, &r.WarnAtPercent, &end, &month, &r.ManagedByMe); err != nil {
 			return err
 		}
 		r.Status, r.ApprovedHours, r.MonthApprovedHours, r.EndDate = api.ProjectStatus(status), hours(approvedHours), hours(month), apiDate(end)

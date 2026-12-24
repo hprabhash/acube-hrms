@@ -55,6 +55,7 @@ export type IconName =
   | "ReceiptText"
   | "Scale"
   | "UserPlus"
+  | "UserSearch"
   | "ListTodo"
   | "LifeBuoy"
   | "Inbox"
@@ -341,6 +342,15 @@ export const MENU: MenuSection[] = [
         icon: "SlidersVertical",
         anyOf: ["projects.assignments.view"],
         allOf: ["projects.master.view"],
+      },
+      {
+        // D-61 (d) (KL-87): project managers' "Request a person", answered by HR who manage
+        // project assignments. The design draws only the request; the queue follows its cards.
+        id: "staffing-requests",
+        label: "Staffing requests",
+        href: "/projects/staffing-requests",
+        icon: "UserSearch",
+        anyOf: ["projects.assignments.manage"],
       },
       {
         id: "projects",
@@ -728,6 +738,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/pm",
   "/pm/utilisation",
   "/team/resources",
+  "/projects/staffing-requests",
   "/audit",
   "/leave",
   "/team/approvals",

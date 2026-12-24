@@ -642,8 +642,9 @@ PmFlag:
     days: { type: [integer, "null"] }
 PmProject:
   type: object
-  required: [id, code, name, client, status, approvedHours, estimatedHours, warnAtPercent, usedPercent, atWarn, endDate, monthApprovedHours]
+  required: [id, code, name, client, status, approvedHours, estimatedHours, warnAtPercent, usedPercent, atWarn, endDate, monthApprovedHours, managedByMe]
   properties:
+    managedByMe: { type: boolean, description: "D-61 (d): the caller is the project's manager, so may request a person for it." }
     id: { type: string, format: uuid }
     code: { type: string }
     name: { type: string }
@@ -679,3 +680,53 @@ PmApproval:
     days: { type: [integer, "null"], description: A work-from-home request's working days. }
     submittedAt: { type: string, format: date-time }
     waitingDays: { type: integer, description: Whole days since it was submitted. }
+StaffingRequestStatus:
+  type: string
+  enum: [open, fulfilled, declined]
+StaffingRequest:
+  type: object
+  description: >-
+    D-61 (d) (KL-87): a project manager's request to HR for a person on one of their projects. HR
+    closes it once as fulfilled or declined; the person is then assigned on the project as usual.
+  required: [id, project, requestedBy, profile, percent, fromMonth, note, status, decidedBy, decidedAt, decisionNote, createdAt]
+  properties:
+    id: { type: string, format: uuid }
+    project:
+      type: object
+      required: [id, code, name]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+    requestedBy: { type: string, description: The requester's display name. }
+    profile: { type: string, description: "The person wanted, in the manager's words (for example, React engineer)." }
+    percent: { type: integer, minimum: 5, maximum: 100, multipleOf: 5 }
+    fromMonth: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
+    note: { type: [string, "null"] }
+    status: { $ref: "#/StaffingRequestStatus" }
+    decidedBy: { type: [string, "null"] }
+    decidedAt: { type: [string, "null"], format: date-time }
+    decisionNote: { type: [string, "null"] }
+    createdAt: { type: string, format: date-time }
+StaffingRequestList:
+  type: object
+  required: [data]
+  properties:
+    data: { type: array, items: { $ref: "#/StaffingRequest" } }
+StaffingRequestCreate:
+  type: object
+  additionalProperties: false
+  required: [projectId, profile, percent, fromMonth]
+  properties:
+    projectId: { type: string, format: uuid, description: A project the caller manages (422 otherwise). }
+    profile: { type: string, minLength: 1, maxLength: 200 }
+    percent: { type: integer, minimum: 5, maximum: 100, multipleOf: 5 }
+    fromMonth: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$', description: This month or later. }
+    note: { type: [string, "null"], maxLength: 1000 }
+StaffingRequestDecision:
+  type: object
+  additionalProperties: false
+  required: [outcome]
+  properties:
+    outcome: { type: string, enum: [fulfilled, declined] }
+    note: { type: [string, "null"], maxLength: 1000 }

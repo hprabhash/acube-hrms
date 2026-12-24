@@ -62378,7 +62378,8 @@
            "usedPercent": 88,
            "atWarn": true,
            "endDate": null,
-           "monthApprovedHours": "286.00"
+           "monthApprovedHours": "286.00",
+           "managedByMe": true
           }
          ],
          "month": {
@@ -62421,6 +62422,355 @@
      },
      "403": {
       "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/pm/staffing-requests": {
+   "get": {
+    "operationId": "listMyStaffingRequests",
+    "tags": [
+     "Projects"
+    ],
+    "summary": "My staffing requests",
+    "description": "The caller's own requests for a person (D-61 (d)), newest first, the last 50.",
+    "x-acube-authorization": {
+     "permission": "projects.master.view",
+     "scopes": [
+      "project",
+      "all"
+     ],
+     "resourceCheck": "Projects of the caller's organization; with project scope, only projects the caller manages."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "Requests.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StaffingRequestList"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-0000000000c1",
+           "project": {
+            "id": "00000000-0000-7000-8000-0000000000a8",
+            "code": "P1",
+            "name": "P"
+           },
+           "requestedBy": "Asha A",
+           "profile": "React engineer",
+           "percent": 100,
+           "fromMonth": "2027-01",
+           "note": "For the checkout rebuild",
+           "status": "open",
+           "decidedBy": null,
+           "decidedAt": null,
+           "decisionNote": null,
+           "createdAt": "2026-12-24T10:00:00Z"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createStaffingRequest",
+    "tags": [
+     "Projects"
+    ],
+    "summary": "Request a person",
+    "description": "A project's manager asks HR for a person (D-61 (d), design Resources \"Request a person\"): a profile, a share and a start month, for a project they manage (422 /projectId otherwise). HR who manage assignments on it are told (staffing.requested).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "projects.master.view",
+     "scopes": [
+      "project",
+      "all"
+     ],
+     "resourceCheck": "Projects of the caller's organization; with project scope, only projects the caller manages."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "staffing.requested",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StaffingRequestCreate"
+       },
+       "example": {
+        "projectId": "00000000-0000-7000-8000-0000000000a8",
+        "profile": "React engineer",
+        "percent": 100,
+        "fromMonth": "2027-01",
+        "note": "For the checkout rebuild"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Sent to HR.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StaffingRequest"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-0000000000c1",
+         "project": {
+          "id": "00000000-0000-7000-8000-0000000000a8",
+          "code": "P1",
+          "name": "P"
+         },
+         "requestedBy": "Asha A",
+         "profile": "React engineer",
+         "percent": 100,
+         "fromMonth": "2027-01",
+         "note": "For the checkout rebuild",
+         "status": "open",
+         "decidedBy": null,
+         "decidedAt": null,
+         "decisionNote": null,
+         "createdAt": "2026-12-24T10:00:00Z"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/staffing-requests": {
+   "get": {
+    "operationId": "listStaffingRequests",
+    "tags": [
+     "Projects"
+    ],
+    "summary": "Staffing requests",
+    "description": "Requests for a person on the projects the caller manages assignments for (D-61 (d)): the open ones oldest first, then the last 50 closed ones, newest first.",
+    "x-acube-authorization": {
+     "permission": "projects.assignments.manage",
+     "scopes": [
+      "project",
+      "all"
+     ],
+     "resourceCheck": "The project must be managed by the caller (project) or any (all); the employee must be in the same organization."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "Requests.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StaffingRequestList"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-0000000000c1",
+           "project": {
+            "id": "00000000-0000-7000-8000-0000000000a8",
+            "code": "P1",
+            "name": "P"
+           },
+           "requestedBy": "Asha A",
+           "profile": "React engineer",
+           "percent": 100,
+           "fromMonth": "2027-01",
+           "note": "For the checkout rebuild",
+           "status": "open",
+           "decidedBy": null,
+           "decidedAt": null,
+           "decisionNote": null,
+           "createdAt": "2026-12-24T10:00:00Z"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/staffing-requests/{requestId}/decision": {
+   "parameters": [
+    {
+     "name": "requestId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "decideStaffingRequest",
+    "tags": [
+     "Projects"
+    ],
+    "summary": "Close a staffing request",
+    "description": "Fulfilled or declined, once, with an optional note (409 when already closed). The requester is told (staffing.closed).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "projects.assignments.manage",
+     "scopes": [
+      "project",
+      "all"
+     ],
+     "resourceCheck": "The project must be managed by the caller (project) or any (all); the employee must be in the same organization."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "staffing.fulfilled / staffing.declined",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StaffingRequestDecision"
+       },
+       "example": {
+        "outcome": "fulfilled",
+        "note": "Kavya joins on 4 January"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Closed.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StaffingRequest"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-0000000000c1",
+         "project": {
+          "id": "00000000-0000-7000-8000-0000000000a8",
+          "code": "P1",
+          "name": "P"
+         },
+         "requestedBy": "Asha A",
+         "profile": "React engineer",
+         "percent": 100,
+         "fromMonth": "2027-01",
+         "note": "For the checkout rebuild",
+         "status": "fulfilled",
+         "decidedBy": "HR Admin",
+         "decidedAt": "2026-12-24T12:00:00Z",
+         "decisionNote": "Kavya joins on 4 January",
+         "createdAt": "2026-12-24T10:00:00Z"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
      },
      "422": {
       "$ref": "#/components/responses/UnprocessableContent"
@@ -100869,9 +101219,14 @@
      "usedPercent",
      "atWarn",
      "endDate",
-     "monthApprovedHours"
+     "monthApprovedHours",
+     "managedByMe"
     ],
     "properties": {
+     "managedByMe": {
+      "type": "boolean",
+      "description": "D-61 (d): the caller is the project's manager, so may request a person for it."
+     },
      "id": {
       "type": "string",
       "format": "uuid"
@@ -101197,6 +101552,185 @@
       "items": {
        "$ref": "#/components/schemas/PmApproval"
       }
+     }
+    }
+   },
+   "StaffingRequestStatus": {
+    "type": "string",
+    "enum": [
+     "open",
+     "fulfilled",
+     "declined"
+    ]
+   },
+   "StaffingRequest": {
+    "type": "object",
+    "description": "D-61 (d) (KL-87): a project manager's request to HR for a person on one of their projects. HR closes it once as fulfilled or declined; the person is then assigned on the project as usual.",
+    "required": [
+     "id",
+     "project",
+     "requestedBy",
+     "profile",
+     "percent",
+     "fromMonth",
+     "note",
+     "status",
+     "decidedBy",
+     "decidedAt",
+     "decisionNote",
+     "createdAt"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "project": {
+      "type": "object",
+      "required": [
+       "id",
+       "code",
+       "name"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "code": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "requestedBy": {
+      "type": "string",
+      "description": "The requester's display name."
+     },
+     "profile": {
+      "type": "string",
+      "description": "The person wanted, in the manager's words (for example, React engineer)."
+     },
+     "percent": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 100,
+      "multipleOf": 5
+     },
+     "fromMonth": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "status": {
+      "$ref": "#/components/schemas/StaffingRequestStatus"
+     },
+     "decidedBy": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "decidedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "decisionNote": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "createdAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "StaffingRequestList": {
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/StaffingRequest"
+      }
+     }
+    }
+   },
+   "StaffingRequestCreate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "projectId",
+     "profile",
+     "percent",
+     "fromMonth"
+    ],
+    "properties": {
+     "projectId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "A project the caller manages (422 otherwise)."
+     },
+     "profile": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "percent": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 100,
+      "multipleOf": 5
+     },
+     "fromMonth": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+      "description": "This month or later."
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 1000
+     }
+    }
+   },
+   "StaffingRequestDecision": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "outcome"
+    ],
+    "properties": {
+     "outcome": {
+      "type": "string",
+      "enum": [
+       "fulfilled",
+       "declined"
+      ]
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 1000
      }
     }
    },

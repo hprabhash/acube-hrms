@@ -7,6 +7,7 @@ import { ClientsProjects, type DirectoryCan, type DirectoryTab } from "./directo
 import { MyProjects } from "./my-projects";
 import { PmDashboard } from "./pm-dashboard";
 import { ResourcePlanner } from "./planner";
+import { StaffingQueue } from "./staffing";
 import { IncomeView } from "./income";
 import { ProjectDetail } from "./project-detail";
 import { ProjectSettingsView } from "./project-settings";
@@ -54,4 +55,9 @@ export function ResourcePlannerScreen({ csrfToken, today, month, canEdit }: { cs
 // Z-36 (D-26 (8)): the company's project income.
 export function IncomeScreen({ csrfToken, today, canExport }: { csrfToken: string; today: string; canExport: boolean }) {
   return <IncomeView api={useApi(csrfToken)} today={today} canExport={canExport} />;
+}
+
+// D-61 (d): HR's queue of project managers' staffing requests.
+export function StaffingQueueScreen({ csrfToken }: { csrfToken: string }) {
+  return <StaffingQueue api={useApi(csrfToken)} />;
 }

@@ -717,6 +717,7 @@ pm-dashboard:
                   atWarn: true
                   endDate: null
                   monthApprovedHours: "286.00"
+                  managedByMe: true
               month: { start: "2026-11-01", approvedHours: "286.00", billableHours: "286.00" }
               queue:
                 - { requestId: 00000000-0000-7000-8000-0000000000b1, kind: timesheet_week, requestedBy: Asha A, weekStart: "2026-11-23", hours: "41.50", startDate: null, endDate: null, days: null, submittedAt: "2026-11-30T09:00:00Z", waitingDays: 2 }
@@ -921,3 +922,140 @@ resource-planner-settings:
       "412": *r412
       "422": *r422
       "428": *r428
+
+_staffingA: &staffingA
+  id: 00000000-0000-7000-8000-0000000000c1
+  project: { id: 00000000-0000-7000-8000-0000000000a8, code: P1, name: P }
+  requestedBy: Asha A
+  profile: React engineer
+  percent: 100
+  fromMonth: 2027-01
+  note: For the checkout rebuild
+  status: open
+  decidedBy: null
+  decidedAt: null
+  decisionNote: null
+  createdAt: "2026-12-24T10:00:00Z"
+
+pm-staffing-requests:
+  get:
+    operationId: listMyStaffingRequests
+    tags: [Projects]
+    summary: My staffing requests
+    description: The caller's own requests for a person (D-61 (d)), newest first, the last 50.
+    x-acube-authorization: *masterView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/StaffingRequestList"
+            example: { data: [*staffingA] }
+  post:
+    operationId: createStaffingRequest
+    tags: [Projects]
+    summary: Request a person
+    description: >-
+      A project's manager asks HR for a person (D-61 (d), design Resources "Request a person"): a
+      profile, a share and a start month, for a project they manage (422 /projectId otherwise).
+      HR who manage assignments on it are told (staffing.requested).
+    security: *unsafe
+    x-acube-authorization: *masterView
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: staffing.requested
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/projects.yaml#/StaffingRequestCreate"
+          example:
+            projectId: 00000000-0000-7000-8000-0000000000a8
+            profile: React engineer
+            percent: 100
+            fromMonth: 2027-01
+            note: For the checkout rebuild
+    responses:
+      <<: *guarded
+      "201":
+        description: Sent to HR.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/StaffingRequest"
+            example: *staffingA
+      "422": *r422
+
+staffing-requests:
+  get:
+    operationId: listStaffingRequests
+    tags: [Projects]
+    summary: Staffing requests
+    description: >-
+      Requests for a person on the projects the caller manages assignments for (D-61 (d)): the open
+      ones oldest first, then the last 50 closed ones, newest first.
+    x-acube-authorization: *assignManage
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/StaffingRequestList"
+            example: { data: [*staffingA] }
+
+staffing-request-decision:
+  parameters:
+    - name: requestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: decideStaffingRequest
+    tags: [Projects]
+    summary: Close a staffing request
+    description: >-
+      Fulfilled or declined, once, with an optional note (409 when already closed). The requester is
+      told (staffing.closed).
+    security: *unsafe
+    x-acube-authorization: *assignManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: staffing.fulfilled / staffing.declined
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/projects.yaml#/StaffingRequestDecision"
+          example: { outcome: fulfilled, note: Kavya joins on 4 January }
+    responses:
+      <<: *guarded
+      "200":
+        description: Closed.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/StaffingRequest"
+            example: { <<: *staffingA, status: fulfilled, decidedBy: HR Admin, decidedAt: "2026-12-24T12:00:00Z", decisionNote: Kavya joins on 4 January }
+      "404": *r404
+      "409": *r409
+      "422": *r422

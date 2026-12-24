@@ -31,3 +31,9 @@ func (p problem) VisitUpdateProjectSettingsResponse(w http.ResponseWriter) error
 func (p problem) VisitGetResourcePlannerResponse(w http.ResponseWriter) error    { return p.Write(w) }
 func (p problem) VisitGetPlannerSettingsResponse(w http.ResponseWriter) error    { return p.Write(w) }
 func (p problem) VisitUpdatePlannerSettingsResponse(w http.ResponseWriter) error { return p.Write(w) }
+
+// D-61 (d): staffing requests.
+func (p problem) VisitListMyStaffingRequestsResponse(w http.ResponseWriter) error { return p.Write(w) }
+func (p problem) VisitCreateStaffingRequestResponse(w http.ResponseWriter) error  { return p.Write(w) }
+func (p problem) VisitListStaffingRequestsResponse(w http.ResponseWriter) error   { return p.Write(w) }
+func (p problem) VisitDecideStaffingRequestResponse(w http.ResponseWriter) error  { return p.Write(w) }

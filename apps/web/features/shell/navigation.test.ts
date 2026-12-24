@@ -201,6 +201,11 @@ describe("buildMenu", () => {
     expect(shape(["projects.master.view", "projects.assignments.view"])).toContainEqual(["team", ["pm-dashboard", "project-utilisation", "resource-planner", "projects"]]);
     expect(shape(["projects.assignments.view"])).not.toContainEqual(["team", ["resource-planner"]]);
     expect(MENU.flatMap((s) => s.items).find((i) => i.id === "resource-planner")).toMatchObject({ label: "Resource planner", href: "/team/resources", icon: "SlidersVertical" });
+    // D-61 (d): HR who manage assignments answer project managers' staffing requests.
+    expect(MENU.flatMap((s) => s.items).find((i) => i.id === "staffing-requests")).toMatchObject({ label: "Staffing requests", href: "/projects/staffing-requests", icon: "UserSearch" });
+    expect(shape(["projects.assignments.manage"]).flatMap(([, ids]) => ids)).toContain("staffing-requests");
+    expect(shape(["projects.master.view"]).flatMap(([, ids]) => ids)).not.toContain("staffing-requests");
+    expect(BUILT_ROUTES).toContain("/projects/staffing-requests");
     // Announcements (IMP-116): HR writes them under Organisation with announcements.manage.
     expect(shape(["announcements.manage"])).toContainEqual(["organisation", ["hr-announcements"]]);
     expect(shape(["organization.structure.view", "holidays.calendar.manage", "announcements.manage"])).toContainEqual([
