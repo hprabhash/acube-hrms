@@ -2213,6 +2213,39 @@ Object.assign(LISTS, {
     ],
     canVerify: true,
   },
+  // HR-016 (IMP-383): education and previous employment, kept by HR; a long employer name.
+  "/api/v1/me/education": {
+    employeeId: id(1),
+    qualifications: [
+      { id: id(3831), qualification: "B.E. Computer Science", institution: "College of Engineering, Guindy", place: "Chennai", yearCompleted: 2015, version: 1 },
+      { id: id(3832), qualification: "Higher secondary", institution: "State board", place: null, yearCompleted: null, version: 1 },
+    ],
+    previousEmployment: [
+      {
+        id: id(3833),
+        designation: "Software Engineer",
+        employer: "Zentrix Systems and Telecommunication Billing Services Private Limited",
+        city: "Chennai",
+        address: "Ascendas IT Park, Taramani, Chennai 600113",
+        startedOn: "2015-06-01",
+        endedOn: "2021-06-30",
+        duty: "Built and maintained Java billing services for telecom clients; on-call for production",
+        reasonForLeaving: "Career growth",
+        version: 1,
+      },
+    ],
+    previousExperienceMonths: 73,
+    totalExperienceMonths: 137,
+    canEdit: false,
+  },
+  [`/api/v1/employees/${id(802)}/education`]: {
+    employeeId: id(802),
+    qualifications: [{ id: id(3834), qualification: "MCA", institution: "Anna University", place: "Chennai", yearCompleted: 2012, version: 1 }],
+    previousEmployment: [],
+    previousExperienceMonths: 0,
+    totalExperienceMonths: 70,
+    canEdit: true,
+  },
   // Z-41c1 (IMP-341): skills and certifications, with a long name, an endorsement and an expiring one.
   "/api/v1/me/skills": {
     employeeId: id(1),

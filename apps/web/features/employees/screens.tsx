@@ -12,6 +12,7 @@ import { HeldAssets } from "@/features/assets/held-assets";
 import { EmployeeDirectory, EmployeeProfile } from "./employees";
 import { AadhaarCard } from "./aadhaar";
 import { FamilyPanel } from "./family";
+import { EducationPanel } from "./education";
 import { SkillsPanel } from "./skills";
 import { TravelPanel } from "./travel";
 import { MyBankAccounts, MyOverview } from "./my-profile";
@@ -80,6 +81,7 @@ export function ProfileScreen({
       separation={canManageExits ? (p) => <EmployeeSeparation api={api} employeeId={p.id} name={p.name} manages /> : undefined}
       aadhaar={(p) => <AadhaarCard key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} timeZone={timeZone} />}
       family={(p) => <FamilyPanel key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} timeZone={timeZone} canManage={rights.canManage} />}
+      education={(p) => <EducationPanel key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} />}
       skills={(p) => <SkillsPanel key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} />}
       travel={(p) => <TravelPanel key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} />}
     />
@@ -99,6 +101,10 @@ export function MyBankScreen({ csrfToken, timeZone }: { csrfToken: string; timeZ
       <TravelPanel api={api} scope={{ kind: "me" }} />
     </div>
   );
+}
+
+export function MyEducationScreen({ csrfToken }: { csrfToken: string }) {
+  return <EducationPanel api={useApi(csrfToken)} scope={{ kind: "me" }} />;
 }
 
 export function MySkillsScreen({ csrfToken }: { csrfToken: string }) {

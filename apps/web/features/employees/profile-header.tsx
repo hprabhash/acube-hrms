@@ -1,10 +1,11 @@
 // The My profile frame (01-11-c1): title, the person and company, and the section tabs
-// shared by Overview, Bank & IDs, Family (Z-22c), Skills (Z-41c1), Documents, Separation (IMP-126), Notifications (IMP-136) and Security. `min-w-0` keeps the
+// shared by Overview, Bank & IDs, Family (Z-22c), Education (HR-016), Skills (Z-41c1), Documents, Separation (IMP-126), Notifications (IMP-136) and Security. `min-w-0` keeps the
 // tab row from widening the page on a phone: it scrolls sideways instead.
 const SECTIONS = [
   { id: "overview", label: "Overview", href: "/me/profile" },
   { id: "bank", label: "Bank & IDs", href: "/me/profile/bank" },
   { id: "family", label: "Family", href: "/me/profile/family" },
+  { id: "education", label: "Education", href: "/me/profile/education" },
   { id: "skills", label: "Skills", href: "/me/profile/skills" },
   { id: "documents", label: "Documents", href: "/me/profile/documents" },
   { id: "separation", label: "Separation", href: "/me/profile/separation" },
