@@ -32,7 +32,7 @@ export const DASHBOARD = {
     teamUtilisationPercent: 70,
     loggedHours: "56.00",
     availableHours: "80.00",
-    pendingApprovals: 1,
+    pendingApprovals: 2,
     projectsAtWarn: 1,
   },
   people: [
@@ -41,10 +41,12 @@ export const DASHBOARD = {
     { employee: person("e3", "ATS-000311", "Ravi Shankar"), timesheetStatus: "draft", loggedHours: null, availableHours: "32.00", leaveDays: 1, utilisationPercent: null },
   ],
   flags: [
-    { kind: "missing_timesheet", name: "Ravi Shankar", employeeId: "e3", projectId: null, requestId: null, percent: null, days: null },
-    { kind: "over_utilised", name: "Asha A", employeeId: "e1", projectId: null, requestId: null, percent: 115, days: null },
-    { kind: "budget", name: "POS Modernisation", employeeId: null, projectId: "p1", requestId: null, percent: 83, days: null },
-    { kind: "approval_waiting", name: "Asha A", employeeId: null, projectId: null, requestId: "r1", percent: null, days: 3 },
+    { kind: "missing_timesheet", name: "Ravi Shankar", employeeId: "e3", projectId: null, requestId: null, percent: null, days: null, weeksInARow: null },
+    // D-61 (a): over for a second week in a row.
+    { kind: "over_utilised", name: "Asha A", employeeId: "e1", projectId: null, requestId: null, percent: 115, days: null, weeksInARow: 2 },
+    { kind: "budget", name: "POS Modernisation", employeeId: null, projectId: "p1", requestId: null, percent: 83, days: null, weeksInARow: null },
+    { kind: "approval_waiting", name: "Asha A", employeeId: null, projectId: null, requestId: "r1", percent: null, days: 3, weeksInARow: null },
+    { kind: "approval_waiting", name: "Divya Natarajan", employeeId: null, projectId: null, requestId: "r2", percent: null, days: 3, weeksInARow: null },
   ],
   trend: [
     week("2026-10-19", "0.00", "0.00", "0.00"),
@@ -85,7 +87,11 @@ export const DASHBOARD = {
     },
   ],
   month: { start: "2026-11-01", approvedHours: "58.00", billableHours: "50.00" },
-  queue: [{ requestId: "r1", requestedBy: "Asha A", weekStart: "2026-11-23", hours: "46.00", submittedAt: "2026-11-28T10:00:00Z", waitingDays: 3 }],
+  queue: [
+    { requestId: "r1", kind: "timesheet_week", requestedBy: "Asha A", weekStart: "2026-11-23", hours: "46.00", startDate: null, endDate: null, days: null, submittedAt: "2026-11-28T10:00:00Z", waitingDays: 3 },
+    // D-61 (b): a work-from-home request in the same queue.
+    { requestId: "r2", kind: "work_from_home", requestedBy: "Divya Natarajan", weekStart: null, hours: null, startDate: "2026-12-04", endDate: "2026-12-04", days: 1, submittedAt: "2026-11-28T11:00:00Z", waitingDays: 3 },
+  ],
 };
 
 const EMPTY = {
@@ -111,7 +117,7 @@ describe("PmDashboard", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Team timesheets" })).toBeTruthy();
     expect(screen.getByText("Tuesday, 1 December 2026")).toBeTruthy();
     expect(screen.getByText("3 people on Kaveri Retail · POS Modernisation and Meridian Health · Warehouse app")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Review 1 timesheet" }).getAttribute("href")).toBe("/team/approvals");
+    expect(screen.getByRole("link", { name: "Review 2 requests" }).getAttribute("href")).toBe("/team/approvals");
 
     // Codex IMP-132 (Medium): the figures and flags name the week shown, not "this week".
     const kpis = screen.getByRole("region", { name: "Figures for 23 – 29 Nov" });
@@ -138,9 +144,10 @@ describe("PmDashboard", () => {
     expect(within(flags).getByText("From 23 – 29 Nov: timesheets, budgets and approvals")).toBeTruthy();
     expect(within(flags).getAllByRole("listitem").map((r) => r.textContent)).toEqual([
       "Ravi Shankar has not submitted a timesheetFor 23 – 29 Nov, which has ended",
-      "Asha A logged 115% of available hoursAbove the 110% band",
+      "Asha A logged 115% of available hoursSecond week in a row · Above the 110% band",
       "POS Modernisation is at 83% of budgeted hoursProject ends 15 Jan 2027 · 10 h left",
       "Asha A's timesheet has waited 3 daysLonger than 2 days",
+      "Divya Natarajan's work-from-home request has waited 3 daysLonger than 2 days",
     ]);
 
     const trend = screen.getByRole("region", { name: "Approval trend · last 6 weeks" });
@@ -162,6 +169,9 @@ describe("PmDashboard", () => {
     const cells = within(queue).getAllByRole("row")[1]!;
     expect(within(cells).getByRole("rowheader").textContent).toBe("Asha A");
     expect(Array.from(cells.querySelectorAll("td")).map((c) => c.textContent)).toEqual(["Timesheet", "23 – 29 Nov", "46 h", "3 days"]);
+    const wfh = within(queue).getAllByRole("row")[2]!;
+    expect(within(wfh).getByRole("rowheader").textContent).toBe("Divya Natarajan");
+    expect(Array.from(wfh.querySelectorAll("td")).map((c) => c.textContent)).toEqual(["Work from home", "Fri 4 Dec", "1 day", "3 days"]);
     expect(screen.getByRole("link", { name: "Open approvals" }).getAttribute("href")).toBe("/team/approvals");
     expect(await axeViolations(container)).toEqual([]);
   });

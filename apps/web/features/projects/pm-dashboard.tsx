@@ -24,6 +24,7 @@ import {
   longDate,
   monthName,
   monthShort,
+  queueRow,
   reviewLabel,
   shiftWeek,
   subtitle,
@@ -201,7 +202,8 @@ function Attention({ d }: { d: PmDashboardData }) {
           {d.flags.map((f, i) => {
             const p = f.projectId ? d.projects.find((x) => x.id === f.projectId) : undefined;
             const left = p?.estimatedHours != null ? String(Number(p.estimatedHours) - Number(p.approvedHours)) : null;
-            const w = flagText(f, d.settings, week, p ? { endDate: p.endDate, left } : undefined);
+            const request = f.requestId ? d.queue.find((q) => q.requestId === f.requestId)?.kind : undefined;
+            const w = flagText(f, d.settings, week, p ? { endDate: p.endDate, left } : undefined, request);
             const Icon = w.tone === "warning" ? TriangleAlert : Info;
             return (
               <li key={`${f.kind}-${f.employeeId ?? f.projectId ?? f.requestId ?? i}`} className="flex gap-3 border-t border-ac-border px-5 py-3">
@@ -380,21 +382,24 @@ function Queue({ d }: { d: PmDashboardData }) {
               </tr>
             </thead>
             <tbody>
-              {d.queue.map((q) => (
+              {d.queue.map((q) => {
+                const row = queueRow(q);
+                return (
                 <tr key={q.requestId} className="border-t border-ac-border">
                   <th scope="row" className="px-5 py-2.5 text-left font-medium text-ac-fg">
                     {q.requestedBy}
                   </th>
                   <td className="px-3 py-2.5">
-                    <span className="inline-flex h-[22px] items-center rounded px-2 text-[12px] font-medium text-ac-fg-2 bg-ac-surface-2">Timesheet</span>
+                    <span className="inline-flex h-[22px] items-center rounded px-2 text-[12px] font-medium text-ac-fg-2 bg-ac-surface-2">{row.type}</span>
                   </td>
-                  <td className="px-3 py-2.5 text-ac-fg-2 tabular-nums">{q.weekStart ? weekRange(q.weekStart, addDays(q.weekStart, 6)) : "—"}</td>
-                  <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{q.hours === null ? "—" : `${hoursText(q.hours)} h`}</td>
+                  <td className="px-3 py-2.5 text-ac-fg-2 tabular-nums">{row.period}</td>
+                  <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{row.amount}</td>
                   <td className={cn("px-5 py-2.5 text-right tabular-nums", q.waitingDays > d.settings.approvalWaitDays ? "text-ac-warning" : "text-ac-fg-2")}>
                     {`${q.waitingDays} ${q.waitingDays === 1 ? "day" : "days"}`}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </ScrollRegion>

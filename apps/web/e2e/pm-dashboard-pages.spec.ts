@@ -13,10 +13,14 @@ test("the project dashboard", async ({ page }, info) => {
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1, name: "Team timesheets" })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByText("8 people on Kaveri Retail · POS Modernisation and Meridian Health · Claims Portal")).toBeVisible();
-  await expect(main.getByRole("link", { name: "Review 4 timesheets" })).toHaveAttribute("href", "/team/approvals");
+  // D-61 (b): the count includes work-from-home requests (was "Review 4 timesheets").
+  await expect(main.getByRole("link", { name: "Review 5 requests" })).toHaveAttribute("href", "/team/approvals");
   await expect(main.getByRole("region", { name: /Weekly team utilisation/ })).toContainText("Venkatanarasimharajuvaripeta");
   await expect(main.getByRole("region", { name: "Needs your attention" })).toContainText("Claims Portal is at 88% of budgeted hours");
   await expect(main.getByRole("table", { name: "Waiting for your approval" })).toContainText("Sneha Pillai");
+  // D-61: a work-from-home row in the queue; a flag held a second week says so.
+  await expect(main.getByRole("table", { name: "Waiting for your approval" }).getByRole("row", { name: /Work from home/ })).toContainText("Fri 4 Dec");
+  await expect(main.getByRole("region", { name: "Needs your attention" })).toContainText("Second week in a row · Above the");
   // The sidebar shows on desktop; smaller sizes fold it into a menu.
   if (info.project.name.startsWith("desktop"))
     await expect(page.getByRole("navigation").getByRole("link", { name: "Project dashboard" }).first()).toHaveAttribute("aria-current", "page");

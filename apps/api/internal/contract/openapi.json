@@ -62345,7 +62345,8 @@
            "projectId": "00000000-0000-7000-8000-0000000000a8",
            "requestId": null,
            "percent": 88,
-           "days": null
+           "days": null,
+           "weeksInARow": null
           }
          ],
          "trend": [
@@ -62384,11 +62385,27 @@
          "queue": [
           {
            "requestId": "00000000-0000-7000-8000-0000000000b1",
+           "kind": "timesheet_week",
            "requestedBy": "Asha A",
            "weekStart": "2026-11-23",
            "hours": "41.50",
+           "startDate": null,
+           "endDate": null,
+           "days": null,
            "submittedAt": "2026-11-30T09:00:00Z",
            "waitingDays": 2
+          },
+          {
+           "requestId": "00000000-0000-7000-8000-0000000000b2",
+           "kind": "work_from_home",
+           "requestedBy": "Divya Natarajan",
+           "weekStart": null,
+           "hours": null,
+           "startDate": "2026-12-04",
+           "endDate": "2026-12-04",
+           "days": 1,
+           "submittedAt": "2026-12-01T09:00:00Z",
+           "waitingDays": 1
           }
          ]
         }
@@ -100753,7 +100770,8 @@
      "projectId",
      "requestId",
      "percent",
-     "days"
+     "days",
+     "weeksInARow"
     ],
     "properties": {
      "kind": {
@@ -100765,6 +100783,14 @@
        "budget",
        "approval_waiting"
       ]
+     },
+     "weeksInARow": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 2,
+      "description": "For a person's flag, the weeks in a row it has held, this one included, when more than one (up to 4; D-61); null otherwise."
      },
      "name": {
       "type": "string",
@@ -100897,9 +100923,13 @@
     "type": "object",
     "required": [
      "requestId",
+     "kind",
      "requestedBy",
      "weekStart",
      "hours",
+     "startDate",
+     "endDate",
+     "days",
      "submittedAt",
      "waitingDays"
     ],
@@ -100907,6 +100937,14 @@
      "requestId": {
       "type": "string",
       "format": "uuid"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "timesheet_week",
+       "work_from_home"
+      ],
+      "description": "A timesheet week, or a work-from-home request (D-61)."
      },
      "requestedBy": {
       "type": "string",
@@ -100917,7 +100955,8 @@
        "string",
        "null"
       ],
-      "format": "date"
+      "format": "date",
+      "description": "A timesheet's week when the caller may read it."
      },
      "hours": {
       "oneOf": [
@@ -100928,6 +100967,28 @@
         "type": "null"
        }
       ]
+     },
+     "startDate": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date",
+      "description": "A work-from-home request's first day when the caller may read it."
+     },
+     "endDate": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "days": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "A work-from-home request's working days."
      },
      "submittedAt": {
       "type": "string",

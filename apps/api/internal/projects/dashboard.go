@@ -36,6 +36,9 @@ const (
 	weeksBack     = 52
 	queueLimit    = 20
 	timesheetType = "timesheet.week"
+	wfhType       = "wfh.request" // D-61 (b): work-from-home requests share the queue
+	// repeatWeeks: how far back a person's flag is followed to count its weeks in a row (D-61 (a)).
+	repeatWeeks = 4
 )
 
 // policy is the company's settings or the provisional defaults (version 0).
@@ -240,7 +243,11 @@ func (h *Handlers) GetPmDashboard(ctx context.Context, req api.GetPmDashboardReq
 		if err := approvalQueue(ctx, tx, &out, b, today); err != nil {
 			return err
 		}
-		flags(&out, p)
+		run, err := repeats(ctx, tx, &out, p, w)
+		if err != nil {
+			return err
+		}
+		flags(&out, p, run)
 		return nil
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
@@ -379,37 +386,45 @@ func trend(ctx context.Context, tx db.Tx, out *api.PmDashboard, w time.Time) err
 	return nil
 }
 
-// approvalQueue fills the caller's pending timesheet steps (named, delegated or escalated to them,
-// KL-129), oldest first, read under the
-// caller's own row security (as the approvals inbox): the week and its hours when the caller may
-// read the week, else null.
+// approvalQueue fills the caller's pending timesheet and work-from-home steps (named, delegated
+// or escalated to them, KL-129; D-61 (b)), oldest first, read under the caller's own row security
+// (as the approvals inbox): a week and its hours, or a request's days, when the caller may read
+// them, else null.
 func approvalQueue(ctx context.Context, tx db.Tx, out *api.PmDashboard, b db.Binding, today time.Time) error {
+	types := []string{timesheetType, wfhType}
 	if err := tx.QueryRow(ctx, `SELECT count(*) FROM approval_requests r
-		WHERE r.status = 'pending' AND r.request_type = $2 AND EXISTS (SELECT 1 FROM approval_steps s WHERE s.approval_request_id = r.id
-		      AND (s.approver_user_id = $1 OR app.approval_step_role(s.id) IN ('escalated', 'delegate')) AND s.status = 'pending')`, b.UserID, timesheetType).Scan(&out.Kpis.PendingApprovals); err != nil {
+		WHERE r.status = 'pending' AND r.request_type = ANY ($2) AND EXISTS (SELECT 1 FROM approval_steps s WHERE s.approval_request_id = r.id
+		      AND (s.approver_user_id = $1 OR app.approval_step_role(s.id) IN ('escalated', 'delegate')) AND s.status = 'pending')`, b.UserID, types).Scan(&out.Kpis.PendingApprovals); err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, `SELECT r.id, u.display_name, w.week_start,
-		  (SELECT sum(e.actual_hours) FROM timesheet_entries e WHERE e.tenant_id = w.tenant_id AND e.week_id = w.id)::float8, r.submitted_at,
+	rows, err := tx.Query(ctx, `SELECT r.id, r.request_type, u.display_name, w.week_start,
+		  (SELECT sum(e.actual_hours) FROM timesheet_entries e WHERE e.tenant_id = w.tenant_id AND e.week_id = w.id)::float8,
+		  f.start_date, f.end_date, f.days::int, r.submitted_at,
 		  floor(extract(epoch FROM now() - r.submitted_at) / 86400)::int
 		FROM approval_requests r
 		JOIN users u ON u.tenant_id = r.tenant_id AND u.id = r.requested_by_user_id
-		LEFT JOIN timesheet_weeks w ON w.tenant_id = r.tenant_id AND w.id = r.subject_id
-		WHERE r.status = 'pending' AND r.request_type = $2 AND EXISTS (SELECT 1 FROM approval_steps s WHERE s.approval_request_id = r.id
+		LEFT JOIN timesheet_weeks w ON r.request_type = '`+timesheetType+`' AND w.tenant_id = r.tenant_id AND w.id = r.subject_id
+		LEFT JOIN work_from_home_requests f ON r.request_type = '`+wfhType+`' AND f.tenant_id = r.tenant_id AND f.id = r.subject_id
+		WHERE r.status = 'pending' AND r.request_type = ANY ($2::text[]) AND EXISTS (SELECT 1 FROM approval_steps s WHERE s.approval_request_id = r.id
 		      AND (s.approver_user_id = $1 OR app.approval_step_role(s.id) IN ('escalated', 'delegate')) AND s.status = 'pending')
-		ORDER BY r.submitted_at, r.id LIMIT $3`, b.UserID, timesheetType, queueLimit)
+		ORDER BY r.submitted_at, r.id LIMIT $3`, b.UserID, types, queueLimit)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var r api.PmApproval
-		var week *time.Time
+		var kind string
+		var week, from, to *time.Time
 		var hrs *float64
-		if err := rows.Scan(&r.RequestId, &r.RequestedBy, &week, &hrs, &r.SubmittedAt, &r.WaitingDays); err != nil {
+		if err := rows.Scan(&r.RequestId, &kind, &r.RequestedBy, &week, &hrs, &from, &to, &r.Days, &r.SubmittedAt, &r.WaitingDays); err != nil {
 			return err
 		}
-		r.WeekStart = apiDate(week)
+		r.Kind = api.PmApprovalKindTimesheetWeek
+		if kind == wfhType {
+			r.Kind = api.PmApprovalKindWorkFromHome
+		}
+		r.WeekStart, r.StartDate, r.EndDate = apiDate(week), apiDate(from), apiDate(to)
 		if hrs != nil {
 			r.Hours = module.Ptr(hours(*hrs))
 		}
@@ -418,25 +433,75 @@ func approvalQueue(ctx context.Context, tx db.Tx, out *api.PmDashboard, b db.Bin
 	return rows.Err()
 }
 
+// personKind is the person flag a week gives: a missing timesheet once the week is over (with
+// hours available), else utilisation outside the bands; "" for none.
+func personKind(r api.PmPerson, ended bool, p policy) api.PmFlagKind {
+	switch {
+	case r.LoggedHours == nil:
+		if ended && r.AvailableHours != hours(0) {
+			return "missing_timesheet"
+		}
+	case r.UtilisationPercent != nil && *r.UtilisationPercent > p.over:
+		return "over_utilised"
+	case r.UtilisationPercent != nil && *r.UtilisationPercent < p.under:
+		return "under_utilised"
+	}
+	return ""
+}
+
+// repeats counts, for each person flagged in week w, the weeks in a row the same flag held,
+// reading up to repeatWeeks-1 earlier (ended) weeks with the same team rules (D-61 (a)).
+func repeats(ctx context.Context, tx db.Tx, out *api.PmDashboard, p policy, w time.Time) (map[openapi_types.UUID]int, error) {
+	run := map[openapi_types.UUID]int{}
+	want := map[openapi_types.UUID]api.PmFlagKind{}
+	for _, r := range out.People {
+		if k := personKind(r, out.Week.Ended, p); k != "" {
+			run[r.Employee.Id], want[r.Employee.Id] = 1, k
+		}
+	}
+	for back := 1; back < repeatWeeks && len(want) > 0; back++ {
+		var prev api.PmDashboard
+		if err := teamWeek(ctx, tx, &prev, p, w.AddDate(0, 0, -7*back)); err != nil {
+			return nil, err
+		}
+		held := map[openapi_types.UUID]bool{}
+		for _, r := range prev.People {
+			if k, ok := want[r.Employee.Id]; ok && personKind(r, true, p) == k {
+				held[r.Employee.Id] = true
+			}
+		}
+		for id := range want {
+			if held[id] {
+				run[id]++
+			} else {
+				delete(want, id)
+			}
+		}
+	}
+	return run, nil
+}
+
 var flagOrder = map[api.PmFlagKind]int{"missing_timesheet": 0, "over_utilised": 1, "under_utilised": 2, "budget": 3, "approval_waiting": 4}
 
 // flags derives the "needs your attention" list from the week: a timesheet not submitted once
 // the week is over (for someone with hours available), utilisation outside the bands, a project
 // at its warn level, and an approval waiting longer than the settings allow. Sorted by kind,
 // then by name.
-func flags(out *api.PmDashboard, p policy) {
+func flags(out *api.PmDashboard, p policy, run map[openapi_types.UUID]int) {
 	for _, r := range out.People {
 		id := r.Employee.Id
-		switch {
-		case r.LoggedHours == nil:
-			if out.Week.Ended && r.AvailableHours != hours(0) {
-				out.Flags = append(out.Flags, api.PmFlag{Kind: "missing_timesheet", Name: r.Employee.DisplayName, EmployeeId: &id})
-			}
-		case r.UtilisationPercent != nil && *r.UtilisationPercent > p.over:
-			out.Flags = append(out.Flags, api.PmFlag{Kind: "over_utilised", Name: r.Employee.DisplayName, EmployeeId: &id, Percent: r.UtilisationPercent})
-		case r.UtilisationPercent != nil && *r.UtilisationPercent < p.under:
-			out.Flags = append(out.Flags, api.PmFlag{Kind: "under_utilised", Name: r.Employee.DisplayName, EmployeeId: &id, Percent: r.UtilisationPercent})
+		k := personKind(r, out.Week.Ended, p)
+		if k == "" {
+			continue
 		}
+		f := api.PmFlag{Kind: k, Name: r.Employee.DisplayName, EmployeeId: &id}
+		if k != "missing_timesheet" {
+			f.Percent = r.UtilisationPercent
+		}
+		if n := run[id]; n > 1 {
+			f.WeeksInARow = module.Ptr(n)
+		}
+		out.Flags = append(out.Flags, f)
 	}
 	for _, pr := range out.Projects {
 		if pr.AtWarn {

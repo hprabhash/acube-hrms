@@ -18136,16 +18136,33 @@ export type components = {
             readonly recoveryCode?: string;
         };
         readonly PmApproval: {
+            /** @description A work-from-home request's working days. */
+            readonly days: number | null;
+            /** Format: date */
+            readonly endDate: string | null;
             readonly hours: components["schemas"]["Hours"] | null;
+            /**
+             * @description A timesheet week, or a work-from-home request (D-61).
+             * @enum {string}
+             */
+            readonly kind: "timesheet_week" | "work_from_home";
             /** @description The display name of who submitted it. */
             readonly requestedBy: string;
             /** Format: uuid */
             readonly requestId: string;
+            /**
+             * Format: date
+             * @description A work-from-home request's first day when the caller may read it.
+             */
+            readonly startDate: string | null;
             /** Format: date-time */
             readonly submittedAt: string;
             /** @description Whole days since it was submitted. */
             readonly waitingDays: number;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description A timesheet's week when the caller may read it.
+             */
             readonly weekStart: string | null;
         };
         /** @description A week on the projects the caller covers (IMP-131, PRJ-005): their people's utilisation, the flags derived from it, a six-week approval trend, hours against budget and the caller's own timesheet approvals. Hours, statuses and dates only: never an entry, a leave type or a reason. */
@@ -18219,6 +18236,8 @@ export type components = {
             readonly projectId: string | null;
             /** Format: uuid */
             readonly requestId: string | null;
+            /** @description For a person's flag, the weeks in a row it has held, this one included, when more than one (up to 4; D-61); null otherwise. */
+            readonly weeksInARow: number | null;
         };
         readonly PmPerson: {
             readonly availableHours: components["schemas"]["Hours"];
@@ -58052,7 +58071,8 @@ export interface operations {
                      *           "projectId": "00000000-0000-7000-8000-0000000000a8",
                      *           "requestId": null,
                      *           "percent": 88,
-                     *           "days": null
+                     *           "days": null,
+                     *           "weeksInARow": null
                      *         }
                      *       ],
                      *       "trend": [
@@ -58091,11 +58111,27 @@ export interface operations {
                      *       "queue": [
                      *         {
                      *           "requestId": "00000000-0000-7000-8000-0000000000b1",
+                     *           "kind": "timesheet_week",
                      *           "requestedBy": "Asha A",
                      *           "weekStart": "2026-11-23",
                      *           "hours": "41.50",
+                     *           "startDate": null,
+                     *           "endDate": null,
+                     *           "days": null,
                      *           "submittedAt": "2026-11-30T09:00:00Z",
                      *           "waitingDays": 2
+                     *         },
+                     *         {
+                     *           "requestId": "00000000-0000-7000-8000-0000000000b2",
+                     *           "kind": "work_from_home",
+                     *           "requestedBy": "Divya Natarajan",
+                     *           "weekStart": null,
+                     *           "hours": null,
+                     *           "startDate": "2026-12-04",
+                     *           "endDate": "2026-12-04",
+                     *           "days": 1,
+                     *           "submittedAt": "2026-12-01T09:00:00Z",
+                     *           "waitingDays": 1
                      *         }
                      *       ]
                      *     }

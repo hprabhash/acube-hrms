@@ -622,11 +622,15 @@ PmPerson:
     utilisationPercent: { type: [integer, "null"] }
 PmFlag:
   type: object
-  required: [kind, name, employeeId, projectId, requestId, percent, days]
+  required: [kind, name, employeeId, projectId, requestId, percent, days, weeksInARow]
   properties:
     kind:
       type: string
       enum: [missing_timesheet, under_utilised, over_utilised, budget, approval_waiting]
+    weeksInARow:
+      type: [integer, "null"]
+      minimum: 2
+      description: For a person's flag, the weeks in a row it has held, this one included, when more than one (up to 4; D-61); null otherwise.
     name: { type: string, description: The person's or the project's name. }
     employeeId: { type: [string, "null"], format: uuid }
     projectId: { type: [string, "null"], format: uuid }
@@ -657,11 +661,18 @@ PmProject:
     monthApprovedHours: { $ref: "./common.yaml#/schemas/Hours" }
 PmApproval:
   type: object
-  required: [requestId, requestedBy, weekStart, hours, submittedAt, waitingDays]
+  required: [requestId, kind, requestedBy, weekStart, hours, startDate, endDate, days, submittedAt, waitingDays]
   properties:
     requestId: { type: string, format: uuid }
+    kind:
+      type: string
+      enum: [timesheet_week, work_from_home]
+      description: A timesheet week, or a work-from-home request (D-61).
     requestedBy: { type: string, description: The display name of who submitted it. }
-    weekStart: { type: [string, "null"], format: date }
+    weekStart: { type: [string, "null"], format: date, description: A timesheet's week when the caller may read it. }
     hours: { oneOf: [{ $ref: "./common.yaml#/schemas/Hours" }, { type: "null" }] }
+    startDate: { type: [string, "null"], format: date, description: A work-from-home request's first day when the caller may read it. }
+    endDate: { type: [string, "null"], format: date }
+    days: { type: [integer, "null"], description: A work-from-home request's working days. }
     submittedAt: { type: string, format: date-time }
     waitingDays: { type: integer, description: Whole days since it was submitted. }

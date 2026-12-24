@@ -1806,12 +1806,12 @@ Object.assign(LISTS, {
   "/api/v1/pm/dashboard": (() => {
     const p = (n, code, name) => ({ id: id(n), employeeCode: code, displayName: name });
     const row = (person, status, logged, available, leaveDays, pct) => ({ employee: person, timesheetStatus: status, loggedHours: logged, availableHours: available, leaveDays, utilisationPercent: pct });
-    const flag = (kind, name, extra) => ({ kind, name, employeeId: null, projectId: null, requestId: null, percent: null, days: null, ...extra });
+    const flag = (kind, name, extra) => ({ kind, name, employeeId: null, projectId: null, requestId: null, percent: null, days: null, weeksInARow: null, ...extra });
     const wk = (weekStart, s, a, pend) => ({ weekStart, submittedHours: s, approvedHours: a, pendingHours: pend });
     return {
       week: { isoWeek: "2026-W48", start: "2026-11-23", end: "2026-11-29", ended: true },
       settings: { weeklyHours: 40, leaveDayHours: 8, underUtilisationPercent: 60, overUtilisationPercent: 110, approvalWaitDays: 2, isDefault: true, source: "Provisional default (IMP-131, owner directive 2026-12-13)", version: '"0"' },
-      kpis: { teamSize: 8, projectCount: 2, submittedCount: 6, notSubmittedCount: 2, teamUtilisationPercent: 102, loggedHours: "228.50", availableHours: "224.00", pendingApprovals: 4, projectsAtWarn: 1 },
+      kpis: { teamSize: 8, projectCount: 2, submittedCount: 6, notSubmittedCount: 2, teamUtilisationPercent: 102, loggedHours: "228.50", availableHours: "224.00", pendingApprovals: 5, projectsAtWarn: 1 },
       people: [
         row(p(961, "ATS-000102", "Divya Natarajan"), "submitted", "41.50", "40.00", 0, 104),
         row(p(962, "ATS-000103", "Arjun Subramanian"), "submitted", "40.00", "40.00", 0, 100),
@@ -1825,7 +1825,8 @@ Object.assign(LISTS, {
       flags: [
         flag("missing_timesheet", "Karan Mehta", { employeeId: id(968) }),
         flag("missing_timesheet", "Ravi Shankar", { employeeId: id(967) }),
-        flag("over_utilised", "Vignesh Murugan", { employeeId: id(964), percent: 111 }),
+        // D-61 (a): the design's "Second week in a row".
+        flag("over_utilised", "Vignesh Murugan", { employeeId: id(964), percent: 111, weeksInARow: 2 }),
         flag("budget", "Claims Portal", { projectId: id(972), percent: 88 }),
         flag("approval_waiting", "Sneha Pillai", { requestId: id(981), days: 4 }),
       ],
@@ -1836,10 +1837,12 @@ Object.assign(LISTS, {
       ],
       month: { start: "2026-11-01", approvedHours: "1098.00", billableHours: "1098.00" },
       queue: [
-        { requestId: id(981), requestedBy: "Sneha Pillai", weekStart: "2026-11-23", hours: "24.00", submittedAt: "2026-11-30T09:00:00Z", waitingDays: 4 },
-        { requestId: id(982), requestedBy: "Arjun Subramanian", weekStart: "2026-11-23", hours: "40.00", submittedAt: "2026-11-30T10:00:00Z", waitingDays: 2 },
-        { requestId: id(983), requestedBy: "Meena Krishnan", weekStart: "2026-11-23", hours: "38.50", submittedAt: "2026-12-01T09:00:00Z", waitingDays: 1 },
-        { requestId: id(984), requestedBy: "Divya Natarajan", weekStart: "2026-11-23", hours: "41.50", submittedAt: "2026-12-01T11:00:00Z", waitingDays: 1 },
+        { requestId: id(981), kind: "timesheet_week", requestedBy: "Sneha Pillai", weekStart: "2026-11-23", hours: "24.00", startDate: null, endDate: null, days: null, submittedAt: "2026-11-30T09:00:00Z", waitingDays: 4 },
+        { requestId: id(982), kind: "timesheet_week", requestedBy: "Arjun Subramanian", weekStart: "2026-11-23", hours: "40.00", startDate: null, endDate: null, days: null, submittedAt: "2026-11-30T10:00:00Z", waitingDays: 2 },
+        { requestId: id(983), kind: "timesheet_week", requestedBy: "Meena Krishnan", weekStart: "2026-11-23", hours: "38.50", startDate: null, endDate: null, days: null, submittedAt: "2026-12-01T09:00:00Z", waitingDays: 1 },
+        // D-61 (b): a work-from-home request, as the design's queue shows.
+        { requestId: id(985), kind: "work_from_home", requestedBy: "Divya Natarajan", weekStart: null, hours: null, startDate: "2026-12-04", endDate: "2026-12-04", days: 1, submittedAt: "2026-12-01T10:30:00Z", waitingDays: 1 },
+        { requestId: id(984), kind: "timesheet_week", requestedBy: "Divya Natarajan", weekStart: "2026-11-23", hours: "41.50", startDate: null, endDate: null, days: null, submittedAt: "2026-12-01T11:00:00Z", waitingDays: 1 },
       ],
     };
   })(),

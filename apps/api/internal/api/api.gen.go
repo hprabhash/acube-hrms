@@ -3852,6 +3852,24 @@ func (e PlatformTwoStepRequestMethod) Valid() bool {
 	}
 }
 
+// Defines values for PmApprovalKind.
+const (
+	PmApprovalKindTimesheetWeek PmApprovalKind = "timesheet_week"
+	PmApprovalKindWorkFromHome  PmApprovalKind = "work_from_home"
+)
+
+// Valid indicates whether the value is a known member of the PmApprovalKind enum.
+func (e PmApprovalKind) Valid() bool {
+	switch e {
+	case PmApprovalKindTimesheetWeek:
+		return true
+	case PmApprovalKindWorkFromHome:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PmFlagKind.
 const (
 	ApprovalWaiting  PmFlagKind = "approval_waiting"
@@ -14589,17 +14607,31 @@ type PlatformTwoStepRequestMethod string
 
 // PmApproval defines model for PmApproval.
 type PmApproval struct {
-	Hours     *Hours             `json:"hours"`
+	// Days A work-from-home request's working days.
+	Days    *int                `json:"days"`
+	EndDate *openapi_types.Date `json:"endDate"`
+	Hours   *Hours              `json:"hours"`
+
+	// Kind A timesheet week, or a work-from-home request (D-61).
+	Kind      PmApprovalKind     `json:"kind"`
 	RequestId openapi_types.UUID `json:"requestId"`
 
 	// RequestedBy The display name of who submitted it.
-	RequestedBy string    `json:"requestedBy"`
-	SubmittedAt time.Time `json:"submittedAt"`
+	RequestedBy string `json:"requestedBy"`
+
+	// StartDate A work-from-home request's first day when the caller may read it.
+	StartDate   *openapi_types.Date `json:"startDate"`
+	SubmittedAt time.Time           `json:"submittedAt"`
 
 	// WaitingDays Whole days since it was submitted.
-	WaitingDays int                 `json:"waitingDays"`
-	WeekStart   *openapi_types.Date `json:"weekStart"`
+	WaitingDays int `json:"waitingDays"`
+
+	// WeekStart A timesheet's week when the caller may read it.
+	WeekStart *openapi_types.Date `json:"weekStart"`
 }
+
+// PmApprovalKind A timesheet week, or a work-from-home request (D-61).
+type PmApprovalKind string
 
 // PmDashboard A week on the projects the caller covers (IMP-131, PRJ-005): their people's utilisation, the flags derived from it, a six-week approval trend, hours against budget and the caller's own timesheet approvals. Hours, statuses and dates only: never an entry, a leave type or a reason.
 type PmDashboard struct {
@@ -14687,6 +14719,9 @@ type PmFlag struct {
 	Percent   *int                `json:"percent"`
 	ProjectId *openapi_types.UUID `json:"projectId"`
 	RequestId *openapi_types.UUID `json:"requestId"`
+
+	// WeeksInARow For a person's flag, the weeks in a row it has held, this one included, when more than one (up to 4; D-61); null otherwise.
+	WeeksInARow *int `json:"weeksInARow"`
 }
 
 // PmFlagKind defines model for PmFlag.Kind.

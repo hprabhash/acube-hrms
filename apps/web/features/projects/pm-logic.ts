@@ -5,6 +5,7 @@ import type { Schemas } from "@acube/api-client";
 
 export type PmDashboardData = Schemas["PmDashboard"];
 export type PmFlag = Schemas["PmFlag"];
+export type PmApproval = Schemas["PmApproval"];
 type Settings = Pick<Schemas["ProjectSettings"], "underUtilisationPercent" | "overUtilisationPercent" | "approvalWaitDays">;
 
 const DAY = 86_400_000;
@@ -54,23 +55,49 @@ type Wording = { tone: "warning" | "info"; title: string; sub: string };
 
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
-/** A flag's words. A budget flag also takes its project's end date and hours left. */
-export function flagText(f: Omit<PmFlag, "kind"> & { kind: PmFlag["kind"] }, s: Settings, week: string, project?: { endDate: string | null; left: string | null }): Wording {
+const ORDINAL = ["", "", "Second", "Third"];
+/** D-61 (a): "Second week in a row · " for a person flag held more weeks; the API counts up to 4. */
+const inARow = (n: number | null) => (n == null || n < 2 ? "" : n >= 4 ? "4 weeks or more in a row · " : `${ORDINAL[n]} week in a row · `);
+
+/** A flag's words. A budget flag also takes its project's end date and hours left; a waiting
+ * approval, the kind of request (D-61 (b)). */
+export function flagText(
+  f: Omit<PmFlag, "kind"> & { kind: PmFlag["kind"] },
+  s: Settings,
+  week: string,
+  project?: { endDate: string | null; left: string | null },
+  request: PmApproval["kind"] = "timesheet_week",
+): Wording {
+  const run = inARow(f.weeksInARow);
   switch (f.kind) {
     case "missing_timesheet":
-      return { tone: "warning", title: `${f.name} has not submitted a timesheet`, sub: `For ${week}, which has ended` };
+      return { tone: "warning", title: `${f.name} has not submitted a timesheet`, sub: `${run}For ${week}, which has ended` };
     case "over_utilised":
-      return { tone: "warning", title: `${f.name} logged ${f.percent}% of available hours`, sub: `Above the ${s.overUtilisationPercent}% band` };
+      return { tone: "warning", title: `${f.name} logged ${f.percent}% of available hours`, sub: `${run}Above the ${s.overUtilisationPercent}% band` };
     case "under_utilised":
-      return { tone: "info", title: `${f.name} logged ${f.percent}% of available hours`, sub: `Below the ${s.underUtilisationPercent}% band` };
+      return { tone: "info", title: `${f.name} logged ${f.percent}% of available hours`, sub: `${run}Below the ${s.underUtilisationPercent}% band` };
     case "budget": {
       const ends = project?.endDate ? `Project ends ${longDate(project.endDate)}` : "No end date";
       const left = project?.left == null ? "" : Number(project.left) >= 0 ? ` · ${hoursText(project.left)} h left` : ` · ${hoursText(-Number(project.left))} h over`;
       return { tone: "warning", title: `${f.name} is at ${f.percent}% of budgeted hours`, sub: ends + left };
     }
     case "approval_waiting":
-      return { tone: "warning", title: `${f.name}'s timesheet has waited ${days(f.days ?? 0)}`, sub: `Longer than ${days(s.approvalWaitDays)}` };
+      return {
+        tone: "warning",
+        title: `${f.name}'s ${request === "work_from_home" ? "work-from-home request" : "timesheet"} has waited ${days(f.days ?? 0)}`,
+        sub: `Longer than ${days(s.approvalWaitDays)}`,
+      };
   }
+}
+
+/** A queued request's type, period and amount (D-61 (b); the design's queue rows): "—" where the
+ * caller may not read the week or the request. */
+export function queueRow(q: PmApproval): { type: string; period: string; amount: string } {
+  if (q.kind === "work_from_home") {
+    const period = !q.startDate || !q.endDate ? "—" : q.startDate === q.endDate ? fmt(q.startDate, { weekday: "short", day: "numeric", month: "short" }) : weekRange(q.startDate, q.endDate);
+    return { type: "Work from home", period, amount: q.days == null ? "—" : days(q.days) };
+  }
+  return { type: "Timesheet", period: q.weekStart ? weekRange(q.weekStart, iso(utc(q.weekStart) + 6 * DAY)) : "—", amount: q.hours === null ? "—" : `${hoursText(q.hours)} h` };
 }
 
 export type TrendBar = { week: string; submitted: number; approved: number; pending: number; sPx: number; aPx: number; gap: string };
@@ -97,4 +124,5 @@ export function subtitle(teamSize: number, projects: readonly { client: { name: 
   return `${who} ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]}`;
 }
 
-export const reviewLabel = (n: number) => (n === 0 ? "Open approvals" : `Review ${n} ${n === 1 ? "timesheet" : "timesheets"}`);
+// D-61 (b): the count includes work-from-home requests.
+export const reviewLabel = (n: number) => (n === 0 ? "Open approvals" : `Review ${n} ${n === 1 ? "request" : "requests"}`);
