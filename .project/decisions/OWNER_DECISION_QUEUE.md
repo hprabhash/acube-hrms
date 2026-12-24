@@ -74,3 +74,15 @@ Tags: **L** legal compliance, **S** security, **F** financial correctness, **A**
 - **Option C.** Drop scheduled attachments for this release (link only for everyone). On-demand exports stay (D-30 (5)).
 
 Until answered, schedules send the link only (built in Z-40e1), and KL-159 stays open.
+
+**Asked 2026-12-24, one at a time with a recommended default; all answered with the recommendation.** Details in BUSINESS_RULE_DECISIONS D-50 to D-56.
+
+| # | Decision | Items | Status | Answer (date) |
+| --- | --- | --- | --- | --- |
+| D-50 | People overview: open positions and on duty (KL-98) | KL-98, HR-014 | Answered | Drop both (2026-12-24) |
+| D-51 | PF Form 11 (HR-007) | HR-007 | Answered | Wait for official form (2026-12-24) |
+| D-52 | IP allow-list (ADM-004) | ADM-004 | Answered | Build, optional (2026-12-24) |
+| D-53 | Time zones (NFR-006) | NFR-006 | Answered | Company zone only (2026-12-24) |
+| D-54 | Interface language (NFR-008) | NFR-008 | Answered | English only (2026-12-24) |
+| D-55 | Company formats (ORG-003) | ORG-003 | Answered | Fixed Indian formats (2026-12-24) |
+| D-56 | Editable lists in forms (KL-118) | KL-118 | Answered | Suggest in forms (2026-12-24) |
