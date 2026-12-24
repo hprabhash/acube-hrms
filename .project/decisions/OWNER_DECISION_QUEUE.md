@@ -86,3 +86,4 @@ Until answered, schedules send the link only (built in Z-40e1), and KL-159 stays
 | D-54 | Interface language (NFR-008) | NFR-008 | Answered | English only (2026-12-24) |
 | D-55 | Company formats (ORG-003) | ORG-003 | Answered | Fixed Indian formats (2026-12-24) |
 | D-56 | Editable lists in forms (KL-118) | KL-118 | Answered | Suggest in forms (2026-12-24) |
+| D-57 | Company-wide in-app notification switch (KL-108) | KL-108 | Answered | Don't build it (2026-12-24) |

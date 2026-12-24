@@ -250,6 +250,7 @@ Apart from the branch-status rule G1R-F6, which governs where employees may be p
 | D-54 Interface language (NFR-008) | English only for this release; names in any script display and sort correctly. Screen text is not externalised until a second language is planned. | Project owner | 2026-12-24 | Owner chose "English only" (asked 2026-12-24). |
 | D-55 Company formats (ORG-003) | Fixed for every company: the financial year April to March, dates like "24 Dec 2026", amounts in the Indian grouping (₹1,66,140). Not configurable. | Project owner | 2026-12-24 | Owner chose "Fixed Indian formats" (asked 2026-12-24). |
 | D-56 Editable lists in forms (KL-118) | Bank name, passport and visa country and visa type offer the company's active list values as suggestions; free text stays allowed and existing records are unchanged. | Project owner | 2026-12-24 | Owner chose "Suggest in forms" (asked 2026-12-24). |
+| D-57 Company-wide in-app notification switch (KL-108) | Not built. In-app notifications are always on, so approval requests, security alerts and exit notices always reach the inbox; email stays switchable per category and template. The design's "In-app notifications" toggle (Settings.dc.html, Notifications) is an intentional difference. | Project owner | 2026-12-24 | Owner chose "Don't build it" (asked 2026-12-24, recommended). |
 
 ## Provisional defaults under the autonomy directive (not approvals)
 
