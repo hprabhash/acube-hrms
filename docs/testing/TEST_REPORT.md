@@ -2,6 +2,20 @@
 
 Final verification before owner-led acceptance testing, run on 2026-12-19 and 2026-12-20 on the development laptop (Windows 11, PostgreSQL 19 on port 54329). Branch `security/threat-model`, at or after commit `956c8b1`. Every result below is from a run in this session; nothing is assumed.
 
+## Checkpoint 2026-12-24 (after D-52, IMP-387 and 00247; migrations through 00247)
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database tests | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED: 260 files plus the 100-way concurrency check |
+| Go: unit and integration | `go test -tags integration -count=1 -p 1 -timeout 180m ./...` (in `apps/api`), one run | 72 of 73 packages passed. `activity` failed on a stale pin: the policy-area list missed D-52's `ip_allowlist`. Updated with a comment (d3ed730a), it passes |
+| Go: vet and format | `go vet ./...`, `gofmt -l .` | Clean |
+| Web: unit and component | `npx vitest run --maxWorkers=2` (in `apps/web`) | 256 files, 2,118 tests passed |
+| Browser tests, mock API | `npx playwright test --project=desktop-light --project=mobile-light --workers=1`, one run | 471 passed, 13 skipped by design, 0 failed (29.8 min) |
+| Contract and catalogue | `bash openapi/scripts/check.sh`; `check-audit-actions`, `check-queries`, `check-permission-codes`, `check-down-guards`, `check-sqlc`; the data dictionary test | All passed |
+| Performance | `TestOperationalReportPerformance` (tag `perf`) | See PERFORMANCE_REPORT.md: within 300 ms except year ranges and the all-branch utilisation month (KL-180) |
+
+The real-API journeys were not rerun in this checkpoint.
+
 ## Checkpoint 2026-12-23 (cp22b and cp23, after Z-91c, Z-52c, Z-52e and Z-52d; migrations through 00230)
 
 | Gate | Command | Result |
