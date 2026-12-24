@@ -72,6 +72,7 @@ describe("OverviewView", () => {
 function actions(over: Partial<CompaniesActions> = {}): CompaniesActions {
   return {
     create: vi.fn(async () => ({ kind: "ok" as const, tenant: t("9", "Northstar Labs", "active", "NSL") })),
+    disableNetwork: vi.fn(async () => ({ kind: "ok" as const })),
     changeStatus: vi.fn(async (_id: string, to: "suspend" | "reactivate") => ({
       kind: "ok" as const,
       tenant: { ...COMPANIES[0]!, status: to === "suspend" ? ("suspended" as const) : ("active" as const), suspendedAt: to === "suspend" ? "2026-12-16T05:00:00Z" : null },

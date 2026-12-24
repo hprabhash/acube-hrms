@@ -200,6 +200,26 @@ export async function reissueInvitation(api: ApiClient, id: string): Promise<Rei
   return { kind: "error" };
 }
 
+// D-52 part 2 (IMP-394): turn a company's IP allow-list off, with a reason.
+export type NetworkOffResult = { kind: "ok" } | { kind: "not_enabled" } | { kind: "invalid" } | { kind: "not_found" } | { kind: "signed_out" } | { kind: "error" };
+
+export async function disableIpAllowlist(api: ApiClient, id: string, reason: string): Promise<NetworkOffResult> {
+  const r = await attempt(() => api.POST("/platform/tenants/{tenantId}/ip-allowlist/disable", { params: { path: { tenantId: id } }, body: { reason } }));
+  switch (r?.response.status) {
+    case 204:
+      return { kind: "ok" };
+    case 409:
+      return { kind: "not_enabled" };
+    case 422:
+      return { kind: "invalid" };
+    case 404:
+      return { kind: "not_found" };
+    case 401:
+      return { kind: "signed_out" };
+  }
+  return { kind: "error" };
+}
+
 // Z-50a (D-33; IMP-359): a company's trial and seats, read and set by hand with a reason.
 export type TenantLimits = Schemas["TenantLimits"];
 export type LimitsInput = { trialEndsOn: string | null; seatLimit: number | null; reason: string };

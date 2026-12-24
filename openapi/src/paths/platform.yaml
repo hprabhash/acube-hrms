@@ -885,3 +885,36 @@ platform-suspension-request-dismiss:
       "204": *r204
       "404": *r404
       "409": *r409
+
+# D-52 part 2 (IMP-394): the platform team turns a company's IP allow-list off.
+platform-tenant-ip-allowlist-disable:
+  parameters: *tenantParam
+  post:
+    operationId: disableTenantIpAllowlist
+    tags: [Platform]
+    summary: Turn a company's IP allow-list off
+    description: >-
+      The recovery for a company whose org admins can no longer sign in from any listed address
+      (D-52). The ranges are kept; the company's audit log records the switch-off with the reason,
+      and so does the platform log. An org admin's lock does not stop it. 409 not_enabled when the
+      list is already off.
+    security: *unsafe
+    x-acube-authorization: *tenantsManage
+    x-acube-two-step: verified
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: platform.ip_allowlist_disabled
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/platform.yaml#/IpAllowlistDisable"
+          example:
+            reason: "The company's admins moved office and cannot reach a listed address."
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
+      "422": *r422

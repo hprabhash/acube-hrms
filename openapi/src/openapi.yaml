@@ -1117,6 +1117,8 @@ paths:
     $ref: paths/platform.yaml#/platform-overview
   /platform/tenants/{tenantId}/first-admin-invitation/reissue:
     $ref: paths/platform.yaml#/platform-tenant-first-admin-reissue
+  /platform/tenants/{tenantId}/ip-allowlist/disable:
+    $ref: paths/platform.yaml#/platform-tenant-ip-allowlist-disable
   /platform/second-admin-requests:
     $ref: paths/platform.yaml#/platform-second-admin-requests
   /platform/second-admin-requests/{requestId}/fulfil:

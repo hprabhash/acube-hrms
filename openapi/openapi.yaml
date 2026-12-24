@@ -48293,6 +48293,57 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /platform/tenants/{tenantId}/ip-allowlist/disable:
+    parameters:
+      - name: tenantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: disableTenantIpAllowlist
+      tags:
+        - Platform
+      summary: Turn a company's IP allow-list off
+      description: The recovery for a company whose org admins can no longer sign in from any listed address (D-52). The ranges are kept; the company's audit log records the switch-off with the reason, and so does the platform log. An org admin's lock does not stop it. 409 not_enabled when the list is already off.
+      security:
+        - platformSession: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: platform.tenants.manage
+        scopes:
+          - all
+        resourceCheck: Platform admins only; tenant users can never reach platform routes.
+      x-acube-two-step: verified
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: platform.ip_allowlist_disabled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IpAllowlistDisable"
+            example:
+              reason: The company's admins moved office and cannot reach a listed address.
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /platform/second-admin-requests:
     get:
       operationId: listSecondAdminRequests
@@ -74137,6 +74188,17 @@ components:
           description: The latest platform audit events, newest first.
           items:
             $ref: "#/components/schemas/PlatformAuditEvent"
+    IpAllowlistDisable:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: Recorded in the company's audit log and the platform log.
     SecondAdminRequestSummary:
       type: object
       additionalProperties: false

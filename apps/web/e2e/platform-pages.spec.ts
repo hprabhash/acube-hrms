@@ -82,6 +82,11 @@ test("companies: table, cards, the add drawer and a company's sheet", async ({ p
   await expect(sheet.getByRole("region", { name: "Trial and seats" })).toContainText("0 of 25 seats used");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-company-sheet.png` });
+  // D-52 part 2 (IMP-394): the network access recovery, its reason form open.
+  await sheet.getByRole("button", { name: "Turn off IP allow-list" }).click();
+  await expect(sheet.getByRole("button", { name: "Turn off for Kestrel Labs" })).toBeDisabled();
+  await expectClean(page);
+  await sheet.getByRole("button", { name: "Cancel" }).click();
   await sheet.getByRole("button", { name: "Suspend company" }).click();
   const confirm = page.getByRole("dialog", { name: "Suspend Kestrel Labs?" });
   await expect(confirm.getByLabel("Reason")).toBeVisible();

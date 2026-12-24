@@ -11142,6 +11142,12 @@ type IpAllowlistDecision struct {
 	AcceptSelfLockout *bool `json:"acceptSelfLockout,omitempty"`
 }
 
+// IpAllowlistDisable defines model for IpAllowlistDisable.
+type IpAllowlistDisable struct {
+	// Reason Recorded in the company's audit log and the platform log.
+	Reason string `json:"reason"`
+}
+
 // IpAllowlistRequest defines model for IpAllowlistRequest.
 type IpAllowlistRequest struct {
 	ExpiresAt     time.Time                `json:"expiresAt"`
@@ -22072,6 +22078,9 @@ type ConfirmPlatformTotpEnrolmentJSONRequestBody = TotpConfirmRequest
 // CreateTenantJSONRequestBody defines body for CreateTenant for application/json ContentType.
 type CreateTenantJSONRequestBody = TenantCreate
 
+// DisableTenantIpAllowlistJSONRequestBody defines body for DisableTenantIpAllowlist for application/json ContentType.
+type DisableTenantIpAllowlistJSONRequestBody = IpAllowlistDisable
+
 // SetTenantLimitsJSONRequestBody defines body for SetTenantLimits for application/json ContentType.
 type SetTenantLimitsJSONRequestBody = TenantLimitsInput
 
@@ -24270,6 +24279,9 @@ type ServerInterface interface {
 	// ReissueFirstAdminInvitation Re-issue the first admin's invitation
 	// (POST /platform/tenants/{tenantId}/first-admin-invitation/reissue)
 	ReissueFirstAdminInvitation(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID)
+	// DisableTenantIpAllowlist Turn a company's IP allow-list off
+	// (POST /platform/tenants/{tenantId}/ip-allowlist/disable)
+	DisableTenantIpAllowlist(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID)
 	// GetTenantLimits An organization's trial and seats
 	// (GET /platform/tenants/{tenantId}/limits)
 	GetTenantLimits(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID)
@@ -27890,6 +27902,12 @@ func (_ Unimplemented) GetTenant(w http.ResponseWriter, r *http.Request, tenantI
 // ReissueFirstAdminInvitation Re-issue the first admin's invitation
 // (POST /platform/tenants/{tenantId}/first-admin-invitation/reissue)
 func (_ Unimplemented) ReissueFirstAdminInvitation(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DisableTenantIpAllowlist Turn a company's IP allow-list off
+// (POST /platform/tenants/{tenantId}/ip-allowlist/disable)
+func (_ Unimplemented) DisableTenantIpAllowlist(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -46165,6 +46183,32 @@ func (siw *ServerInterfaceWrapper) ReissueFirstAdminInvitation(w http.ResponseWr
 	handler.ServeHTTP(w, r)
 }
 
+// DisableTenantIpAllowlist operation middleware
+func (siw *ServerInterfaceWrapper) DisableTenantIpAllowlist(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", chi.URLParam(r, "tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tenantId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisableTenantIpAllowlist(w, r, tenantId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTenantLimits operation middleware
 func (siw *ServerInterfaceWrapper) GetTenantLimits(w http.ResponseWriter, r *http.Request) {
 
@@ -52683,6 +52727,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/platform/tenants/{tenantId}/first-admin-invitation/reissue", wrapper.ReissueFirstAdminInvitation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/platform/tenants/{tenantId}/ip-allowlist/disable", wrapper.DisableTenantIpAllowlist)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/platform/second-admin-requests", wrapper.ListSecondAdminRequests)
@@ -166110,6 +166157,235 @@ func (response ReissueFirstAdminInvitationdefaultApplicationProblemPlusJSONRespo
 	return err
 }
 
+type DisableTenantIpAllowlistRequestObject struct {
+	TenantId openapi_types.UUID `json:"tenantId"`
+	Body     *DisableTenantIpAllowlistJSONRequestBody
+}
+
+type DisableTenantIpAllowlistResponseObject interface {
+	VisitDisableTenantIpAllowlistResponse(w http.ResponseWriter) error
+}
+
+type DisableTenantIpAllowlist204Response = NoContentResponse
+
+func (response DisableTenantIpAllowlist204Response) VisitDisableTenantIpAllowlistResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type DisableTenantIpAllowlist401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DisableTenantIpAllowlist401ApplicationProblemPlusJSONResponse) VisitDisableTenantIpAllowlistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableTenantIpAllowlist403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DisableTenantIpAllowlist403ApplicationProblemPlusJSONResponse) VisitDisableTenantIpAllowlistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableTenantIpAllowlist404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DisableTenantIpAllowlist404ApplicationProblemPlusJSONResponse) VisitDisableTenantIpAllowlistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableTenantIpAllowlist409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DisableTenantIpAllowlist409ApplicationProblemPlusJSONResponse) VisitDisableTenantIpAllowlistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableTenantIpAllowlist422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response DisableTenantIpAllowlist422ApplicationProblemPlusJSONResponse) VisitDisableTenantIpAllowlistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableTenantIpAllowlist429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DisableTenantIpAllowlist429ApplicationProblemPlusJSONResponse) VisitDisableTenantIpAllowlistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableTenantIpAllowlistdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response DisableTenantIpAllowlistdefaultApplicationProblemPlusJSONResponse) VisitDisableTenantIpAllowlistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTenantLimitsRequestObject struct {
 	TenantId openapi_types.UUID `json:"tenantId"`
 }
@@ -194037,6 +194313,9 @@ type StrictServerInterface interface {
 	// ReissueFirstAdminInvitation Re-issue the first admin's invitation
 	// (POST /platform/tenants/{tenantId}/first-admin-invitation/reissue)
 	ReissueFirstAdminInvitation(ctx context.Context, request ReissueFirstAdminInvitationRequestObject) (ReissueFirstAdminInvitationResponseObject, error)
+	// DisableTenantIpAllowlist Turn a company's IP allow-list off
+	// (POST /platform/tenants/{tenantId}/ip-allowlist/disable)
+	DisableTenantIpAllowlist(ctx context.Context, request DisableTenantIpAllowlistRequestObject) (DisableTenantIpAllowlistResponseObject, error)
 	// GetTenantLimits An organization's trial and seats
 	// (GET /platform/tenants/{tenantId}/limits)
 	GetTenantLimits(ctx context.Context, request GetTenantLimitsRequestObject) (GetTenantLimitsResponseObject, error)
@@ -209960,6 +210239,39 @@ func (sh *strictHandler) ReissueFirstAdminInvitation(w http.ResponseWriter, r *h
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReissueFirstAdminInvitationResponseObject); ok {
 		if err := validResponse.VisitReissueFirstAdminInvitationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisableTenantIpAllowlist operation middleware
+func (sh *strictHandler) DisableTenantIpAllowlist(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID) {
+	var request DisableTenantIpAllowlistRequestObject
+
+	request.TenantId = tenantId
+
+	var body DisableTenantIpAllowlistJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DisableTenantIpAllowlist(ctx, request.(DisableTenantIpAllowlistRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisableTenantIpAllowlist")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisableTenantIpAllowlistResponseObject); ok {
+		if err := validResponse.VisitDisableTenantIpAllowlistResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

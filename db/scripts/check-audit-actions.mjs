@@ -117,6 +117,9 @@ const DATABASE_ONLY = new Set([
   // D-52: updateIpAllowlist turning the list on from off files a request instead
   // of saving, so the one operation writes either name.
   "organization.ip_allowlist_requested",
+  // D-52 part 2 (00245, IMP-394): the company's record of disableTenantIpAllowlist (the platform
+  // operation's own name is platform.ip_allowlist_disabled).
+  "organization.ip_allowlist_disabled_by_platform",
 ]);
 
 const contractNames = new Set();

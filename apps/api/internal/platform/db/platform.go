@@ -508,3 +508,19 @@ func (p *Platform) DecideSuspension(ctx context.Context, token, requestID string
 	}
 	return outcome, code, nil
 }
+
+// DisableIPAllowlist turns a company's IP allow-list off (D-52 part 2, IMP-394;
+// app.platform_disable_ip_allowlist): the typed outcome, done or conflict not_enabled; ACB04 for an
+// unknown company or session; 22023 for a reason outside 3 to 500 characters.
+func (p *Platform) DisableIPAllowlist(ctx context.Context, token, tenantID, reason string) (outcome, code string, err error) {
+	var rc *string
+	err = p.pool.QueryRow(ctx, `SELECT (o).outcome::text, (o).reason_code::text FROM (SELECT app.platform_disable_ip_allowlist($1, $2::uuid, $3) AS o OFFSET 0) AS r`,
+		token, tenantID, reason).Scan(&outcome, &rc)
+	if err != nil {
+		return "", "", fmt.Errorf("db: platform disable ip allow-list: %w", err)
+	}
+	if rc != nil {
+		code = *rc
+	}
+	return outcome, code, nil
+}

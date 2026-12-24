@@ -9018,3 +9018,20 @@ The same run found two more stale pinned lists, both updated with a comment:
   - The pinned lists in db tests 14, 16 and 95 were updated with comments.
   - The invitation-client and invitation-form network tests were written in the same step as their code, so `next build` never saw a missing type.
 - **Next (part 2, IMP-394):** a platform switch-off, so that a company whose org admins are all outside the list can recover through the platform team.
+
+## IMP-394: The platform team turns a company's IP allow-list off (D-52 part 2)
+
+- **Context:** IMP-393 left one gap. A company whose org admins can all no longer sign in from a listed address had no way back in.
+- **Decision (provisional):**
+  - `disableTenantIpAllowlist` (`POST /platform/tenants/{tenantId}/ip-allowlist/disable`; migration 00245, `app.platform_disable_ip_allowlist`). It needs a platform admin with two-step verified and a reason of 3 to 500 characters.
+  - It only turns the list off; the platform cannot turn it on or see or change the ranges, which are kept.
+  - An org admin's lock does not stop it, since this is the way back in.
+  - The company's audit log records `organization.ip_allowlist_disabled_by_platform` with the reason, and the platform log records `platform.ip_allowlist_disabled`. A new policy version records the change.
+  - `409 not_enabled` when the list is already off. That is all the platform learns about the list.
+- **Screen:** the company sheet's overview has "Network access recovery": Turn off IP allow-list, a reason, and Turn off for the company.
+- **Evidence:**
+  - db/tests/259 (red before 00245);
+  - `TestPlatformTurnsIPAllowlistOff` (org): 422, 404, 204, 409, sign-in works again, and both records;
+  - platform-network.test.tsx (3, axe included);
+  - platform-pages.spec on desktop and mobile;
+  - pinned audit lists 14 and 16 updated with comments.

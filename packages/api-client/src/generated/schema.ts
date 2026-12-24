@@ -9481,6 +9481,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/platform/tenants/{tenantId}/ip-allowlist/disable": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly tenantId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Turn a company's IP allow-list off
+         * @description The recovery for a company whose org admins can no longer sign in from any listed address (D-52). The ranges are kept; the company's audit log records the switch-off with the reason, and so does the platform log. An org admin's lock does not stop it. 409 not_enabled when the list is already off.
+         */
+        readonly post: operations["disableTenantIpAllowlist"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/platform/tenants/{tenantId}/limits": {
         readonly parameters: {
             readonly query?: never;
@@ -15580,6 +15602,10 @@ export type components = {
         readonly IpAllowlistDecision: {
             /** @description Approve even though the approver's own address is outside the ranges. */
             readonly acceptSelfLockout?: boolean;
+        };
+        readonly IpAllowlistDisable: {
+            /** @description Recorded in the company's audit log and the platform log. */
+            readonly reason: string;
         };
         readonly IpAllowlistRequest: {
             /** Format: date-time */
@@ -57732,6 +57758,36 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly disableTenantIpAllowlist: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly tenantId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "The company's admins moved office and cannot reach a listed address."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["IpAllowlistDisable"];
+            };
+        };
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

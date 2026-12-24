@@ -119,3 +119,29 @@ func wantCode(t *testing.T, w *httptest.ResponseRecorder, status int, code strin
 		t.Fatalf("code %q, want %q", p.Code, code)
 	}
 }
+
+// D-52 part 2 (IMP-394): the platform team turns a company's list off with a reason, the recovery
+// for a company whose org admins can no longer sign in from a listed address; sign-in works again.
+func TestPlatformTurnsIPAllowlistOff(t *testing.T) {
+	e := apitest.New(t)
+	e.DefaultRoles(apitest.TenantA)
+	e.Exec(`UPDATE ip_allowlists SET enabled = true, ranges = '{203.0.113.0/24}' WHERE tenant_id = $1`, apitest.TenantA)
+	wantCode(t, e.Do(http.MethodPost, "/api/v1/auth/sign-in", apitest.Session{}, map[string]any{"identifier": "asha@tenant-a.example", "password": apitest.Password}),
+		http.StatusForbidden, "network_not_allowed")
+
+	pa := e.NewPlatformAdmin("nila@platform.example", "Nila Platform")
+	v, _, _ := e.PlatformEnrolled(pa)
+	path := "/api/v1/platform/tenants/" + apitest.TenantA + "/ip-allowlist/disable"
+	apitest.Status(t, e.P(http.MethodPost, path, v, map[string]any{"reason": "no"}), http.StatusUnprocessableEntity, "a reason of 3 characters at least")
+	apitest.Status(t, e.P(http.MethodPost, "/api/v1/platform/tenants/00000000-0000-7000-8000-00000000dead/ip-allowlist/disable", v,
+		map[string]any{"reason": "Admins locked out"}), http.StatusNotFound, "an unknown company")
+	apitest.Status(t, e.P(http.MethodPost, path, v, map[string]any{"reason": "Admins locked out after an office move"}), http.StatusNoContent, "turned off")
+	wantCode(t, e.P(http.MethodPost, path, v, map[string]any{"reason": "Admins locked out after an office move"}), http.StatusConflict, "not_enabled")
+	e.SignIn("asha@tenant-a.example")
+	if n := e.Count(`SELECT count(*) FROM audit_events WHERE tenant_id = $1 AND action = 'organization.ip_allowlist_disabled_by_platform'`, apitest.TenantA); n != 1 {
+		t.Fatalf("%d company records", n)
+	}
+	if n := e.Count(`SELECT count(*) FROM platform_audit_events WHERE action = 'platform.ip_allowlist_disabled'`); n != 1 {
+		t.Fatalf("%d platform records", n)
+	}
+}

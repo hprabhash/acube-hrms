@@ -2323,3 +2323,23 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
     - an `sr-only` span inside a scroll region made the region wider than its parent.
 - **D-56:** the suggestion lists come from a read every default role holds. A refused read degrades to no suggestions, and nothing is stored as a value ID.
 - **Not reviewed by a second model;** recorded here as the review gap.
+
+## Self-review: D-52 IP allow-list (IMP-393, IMP-394), 2026-12-24
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review.
+
+- **Tenancy:**
+  - Every read and write goes through definer functions keyed by the bound session's company (`app.admin_*`) or by a verified platform session (`app.platform_*`). The tables have no direct grants.
+  - The sessions guard reads the company of the user being signed in, never a caller-supplied company.
+- **Bypass paths:** enforcement sits on `sessions` INSERT for `purpose = 'web'`, so password, Google, two-step completion and invitation acceptance all pass the check. Report delivery sessions are exempt by design. Existing sessions are not cut off (IMP-393), which the screen says.
+- **Address source:** the Go layer reads the caller's address with `ratelimit.ClientAddr` behind the trusted proxies only. An unknown address is refused while the list is on, so a missing header fails closed.
+- **Enumeration:** the specific 403 is given only after the password verifies. A wrong password still gets the generic 401, so the refusal does not reveal accounts.
+- **Lockout:**
+  - Self-lockout is a 409 until confirmed, for both the saver and the approver.
+  - A single-admin company can't turn the list on.
+  - The platform switch-off (IMP-394) is the last resort.
+  - The platform learns only whether the list was on.
+- **Audit:**
+  - Every change, request, decision and refusal is recorded.
+  - Invitation and two-step refusals are not audited, because no session exists yet. The password sign-in check comes first in both flows and records the refusal.
+- **Findings:** none open. One gap was found during the unit and closed in part 2: there was no recovery path.

@@ -17,6 +17,7 @@ import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import {
   changeStatus,
   createCompany,
+  disableIpAllowlist,
   getLimits,
   getOverview,
   listAllCompanies,
@@ -25,6 +26,7 @@ import {
   type CompanyHealth,
   type CreateResult,
   type Load,
+  type NetworkOffResult,
   type ReissueResult,
   type StatusResult,
   type Tenant,
@@ -32,12 +34,15 @@ import {
 import { filterCompanies, prefixFromName, slugFromName, TIME_ZONES, validateCompany, type CompanyErrors, type CompanyForm, type StatusFilter } from "./platform-logic";
 import { dateOnly, dateTime, HealthPill, SignedOutState, usePlatformApi, usePlatformLoad } from "./platform-parts";
 import { TrialSeats, type LimitsActions } from "./platform-limits";
+import { NetworkRecovery } from "./platform-network";
 import { SecondAdminRequestsView, SuspensionRequestsView } from "./platform-requests";
 
 export interface CompaniesActions extends LimitsActions {
   create(form: CompanyForm): Promise<CreateResult>;
   changeStatus(id: string, to: "suspend" | "reactivate", reason: string): Promise<StatusResult>;
   reissue(id: string): Promise<ReissueResult>;
+  // D-52 part 2 (IMP-394).
+  disableNetwork(id: string, reason: string): Promise<NetworkOffResult>;
 }
 
 const EMPTY: CompanyForm = { name: "", legalName: "", slug: "", employeeIdPrefix: "", timezone: "Asia/Kolkata", adminName: "", adminEmail: "" };
@@ -543,6 +548,7 @@ function CompanySheet({
                   </div>
                 </div>
               )}
+              <NetworkRecovery companyName={c.name} run={(reason) => actions.disableNetwork(c.id, reason)} />
               {suspended && (
                 <p className="rounded-lg border border-ac-border bg-ac-surface-2 px-3 py-2 text-[12px] text-ac-fg-2">
                   Reactivation restores sign-in only. Recovery restrictions stay, and people who were clearing recovery start again.
@@ -737,6 +743,7 @@ function AllCompaniesPage() {
       create: (f) => createCompany(api, f),
       changeStatus: (id, to, reason) => changeStatus(api, id, to, reason),
       reissue: (id) => reissueInvitation(api, id),
+      disableNetwork: (id, reason) => disableIpAllowlist(api, id, reason),
       getLimits: (id) => getLimits(api, id),
       setLimits: (id, input) => setLimits(api, id, input),
     }),

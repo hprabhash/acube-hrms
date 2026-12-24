@@ -397,3 +397,15 @@ SuspensionRequestPage:
         $ref: "#/SuspensionRequestSummary"
     page:
       $ref: "./common.yaml#/schemas/PageInfo"
+
+# D-52 part 2 (IMP-394).
+IpAllowlistDisable:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason:
+      type: string
+      minLength: 3
+      maxLength: 500
+      description: Recorded in the company's audit log and the platform log.
