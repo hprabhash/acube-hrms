@@ -54,6 +54,7 @@ import { CompOffSection } from "./comp-off";
 import { MyEncashment } from "./encashment";
 import { AttachCertificate, LeaveDocumentLinks } from "./leave-documents";
 import { MaternityBenefits } from "./maternity-benefits";
+import { TeamAwayCard } from "./team-away";
 
 const STATUS_LABEL: Record<LeaveRequest["status"], string> = {
   pending: "Pending",
@@ -350,6 +351,8 @@ export function MyLeave({
       </section>
 
       <WorkFromHomeSection state={wfh} today={today} cancelling={cancelling} onCancel={(r) => void doCancelWfh(r)} onRetry={reloadWfh} />
+      {/* LVE-006 (IMP-384): the design's "Who's away this week · Your team", for every employee. */}
+      <TeamAwayCard api={api} today={today} />
       <CompOffSection api={api} today={today} />
       <MyEncashment api={api} />
       <MaternityBenefits api={api} />

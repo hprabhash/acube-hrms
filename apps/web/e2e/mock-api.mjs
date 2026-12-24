@@ -2545,6 +2545,16 @@ Object.assign(LISTS, {
         workedMinutes: 300, creditIfApproved: null, days: "0.5", creditedOn: "2026-12-08", expiresOn: "2027-03-08", createdAt: "2026-12-07T04:00:00Z" },
     ],
   },
+  // LVE-006 (IMP-384): who on the employee's team is away this week; a long name; never a leave type.
+  "/api/v1/me/team-away": {
+    from: "2026-12-21",
+    to: "2026-12-27",
+    entries: [
+      { employeeId: id(802), name: "Karthik Raman", relation: "manager", kind: "leave", status: "approved", startDate: "2026-12-22", endDate: "2026-12-23" },
+      { employeeId: id(803), name: "Meenakshi Sundaram Ramachandran Venkataraghavan", relation: "peer", kind: "wfh", status: "approved", startDate: "2026-12-24", endDate: "2026-12-24" },
+      { employeeId: id(1), name: "Divya Natarajan", relation: "self", kind: "leave", status: "pending", startDate: "2026-12-26", endDate: "2026-12-26" },
+    ],
+  },
   "/api/v1/me/work-from-home": {
     monthlyCap: 6,
     data: [

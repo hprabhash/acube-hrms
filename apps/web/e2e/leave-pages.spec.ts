@@ -31,6 +31,10 @@ test("my leave", async ({ page }, info) => {
   const enc = main.getByRole("region", { name: "Encash leave" });
   await expect(enc.getByRole("table", { name: "Leave you may encash" })).toContainText("Earned leave");
   await expect(enc.getByRole("button", { name: "Cancel the request for 3 days of Earned leave" })).toBeVisible();
+  // LVE-006 (IMP-384): who on the team is away, with a Leave or WFH pill and no leave type.
+  const away = main.getByRole("region", { name: /^Who's away (this|next) week$/ });
+  await expect(away).toContainText("Meenakshi Sundaram Ramachandran Venkataraghavan");
+  await expect(away).toContainText("waiting for approval");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-leave.png`, fullPage: true });
 });
