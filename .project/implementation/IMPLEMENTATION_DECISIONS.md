@@ -8838,3 +8838,129 @@ The same run found two more stale pinned lists, both updated with a comment:
 - **Access:** reading and changing the settings both need onboarding.manage for all branches (the API's `settings` rule). The page is for those holders only, and the pipeline's header links to it for them. An org admin's lock shows as the note and the cards turn read-only.
 - **Migration 00230:** the onboarding area's screen path moves from `/hr/onboarding` to `/hr/onboarding/settings`, so Admin › Policy settings links to the editor. Db test 244 covers it.
 - **Tests:** db test 244 (red, then green); `z52d-onboarding-settings.test.tsx` (6: key making, rules, one save with all three cards, removal and refusal before sending, the lock, read-only); the onboarding-pages spec on desktop-light and mobile-light.
+
+## IMP-374: Z-92a, report schedules may run on the last day of the month or quarter (owner decision D-42; migration 00231)
+
+- **What:** a monthly or quarterly schedule takes day 29, 30 or 31, where 31 means the last day of the month (or of the quarter's last month). Days 1 to 28 are unchanged.
+- **Tests:** db tests 245 (red, then green) and 110 (the 29-day refusal became 32, with a comment); `saved_integration_test.go`; `z92a-last-day.test.tsx`.
+
+## IMP-375: Z-92b, HR may reopen an approved timesheet week; a project's entries show Done % as entered (owner decisions D-44, D-45; migrations 00232, 00233)
+
+- **Reopen (D-44):** HR holding the timesheet settings permission for all branches may reopen an approved week, with a reason, and the week's approver is told. Db test 246; `z92b_hr_reopen_integration_test.go`.
+- **Done % (D-45):** a project's entries list and the hours export show each entry's Done % as the person entered it, never averaged. Db test 247; `z92b_done_percent_integration_test.go`; `z92b-done-percent.test.tsx`.
+
+## IMP-376: Z-92e, the resource planner weighs each share by the person's working days (owner decision D-47; migration 00234)
+
+- **What:** a share of a month counts only the person's working days, leaving out their weekly offs and their branch's published holidays. Db test 248; `z92e_planner_holidays_integration_test.go`; the planner-logic and planner tests.
+
+## IMP-377: Z-92f, Privacy and Acceptable use pages with each company's own text (owner decision D-48; migration 00235)
+
+- **What:** the org admin edits each page's text. It is versioned and lockable like every policy area (`add_legal_texts`; audit `organization.legal_texts_updated`), and the pages are shown inside the portal and on the signed-out frame. Tests: `z92f_legal_texts_integration_test.go`; `z92f-legal-texts.test.tsx`; db test 10.
+
+## IMP-378: Z-92d and Z-92c, late arrivals today and leave encashment on request (owner decisions D-46, D-43; migration 00236)
+
+- **Z-92d (D-46):** `GET /attendance/today` counts today's check-ins, late arrivals (against the person's shift and its grace, as the day view marks them) and outside-office check-ins for the people overview. Tests: `z92d_today_integration_test.go`; `z92d-overview-late.test.tsx`; the people-overview spec.
+- **Z-92c (D-43, KL-122):** in December an employee may ask to encash regular paid leave that does not lapse, up to the company's limit. The limit is `leave_policy_settings.encash_request_limit`, editable in the leave policy; when empty, it is the days above the carry-forward cap.
+  - HR covering the employee approves or rejects once, and an approval makes a negative leave adjustment.
+  - The next monthly payroll run from December pays it as its own line.
+  - The employee may cancel while the request is pending, and is told the decision.
+  - Provisional default: the limit is empty, meaning the days above the cap.
+  - Tests: db test 250; `z92c_encashment_integration_test.go`; `z92c_encashment_request_pay_integration_test.go`; `z92c-encashment.test.tsx`; the leave-pages spec.
+
+## IMP-379: Z-92a2, a scheduled report's file for recipients who need no two-step verification (owner decision D-40, option B; KL-159; ADR-014; migration 00237)
+
+- **What:** as ADR-014 describes. `app.report_schedules_run` queues a delivery for each recipient of an aggregate report's schedule with a file, while the company allows files, who needs no two-step verification. Everyone else gets the link at once.
+  - Only acube_worker mints the recipient's one-use, 10-minute delivery session.
+  - The worker binds it over an optional `acube_app` connection (`ACUBE_DB_APP_URL`). The binding checks again that the recipient is active, their access has not ended, they need no two-step verification, and they still see the report.
+  - The worker builds the file with the export code under the recipient's binding; this needs `reports.export`.
+  - `app.queue_report_file` encrypts the file into a notification outbox row (at most 5 MiB), ends the session, and audits `report.schedule_file_sent` (a database-only name).
+  - A delivery that cannot carry its file goes as the link, with the reason recorded.
+  - The SMTP adapter sends the file as a MIME attachment, on the `report_file` template only.
+- **Provisional defaults (routine engineering):**
+  - a delivery session lasts 10 minutes;
+  - a stale claim may be taken again after 15 minutes, and after three claims the link goes;
+  - at most 500 deliveries are sent per run;
+  - the worker's `acube_app` pool holds at most two connections.
+- **Residual risk R-RPT-1** (THREAT_MODEL.md): a compromised worker holding both connections could read what a non-privileged recipient may read. Leaving `ACUBE_DB_APP_URL` unset on the worker removes the risk.
+- **Tests:** db test 251 (red at 236, then green); `TestScheduledReportFiles`; `z92a2_report_file_test.go`; `TestAReportFileIsAttached`; `TestReportFileAttachment` and the invalid attachment cases; `z92a2_worker_app_url_test.go`; the schedule form's hint in `z40e1-schedule-attach.test.tsx`; pins 10, 14, 16 and 110 updated with comments.
+
+## IMP-380: NFR-009, a background job carries the ID of the request that queued it
+
+- **What:**
+  - When a job is queued, its metadata takes the request's ID as `acube_request_id`, kept only if it has the server's 26-character ULID shape.
+  - The worker hands that ID to the job's handler in its context, so the audits the handler writes carry it.
+  - The worker's failure and panic logs name it as `request_id`.
+  - A malformed ID is dropped and never logged.
+- **Still open under NFR-009:** metrics and traces, which wait for the hosting decision (D-35).
+- **Tests:** `TestARequestIDTravelsWithItsJob` (red first: `httpx.WithRequestID` did not exist); the jobs unit and integration tests.
+
+## IMP-381: SEC-005, the identity and bank flows are checked to log no number
+
+- **What:** TestBankAccounts, TestEmployeePAN, TestAadhaarLast4 and TestPassportAndVisas now end by scanning the API's logs. No account number, PAN (in either case), full Aadhaar number (even a refused one) or passport number appears. The salary, payroll, contact and privacy flows already had such checks. SEC-005's remaining gap is closed.
+
+## IMP-382: PAY-010, the declarations report's "Proofs verified" figure
+
+- **What:**
+  - The tax declarations report counts the tax year's investment proofs (`counts.proofs`) and the verified ones (`counts.proofsVerified`).
+  - Its fourth figure follows the design's "Proofs verified": the share verified, with "N of M proofs" ("—" when there are none). It replaces "Submitted"; the submitted count stays in the API.
+  - The design has no per-employee proof columns, so none were added.
+- **Still open under PAY-010:** the actuarial valuation, which is a statutory and owner matter (not built).
+- **Tests:** TestTaxDeclarationsReport (red first: the counts were 0). The payroll-reports vitest. payroll-pages.spec on desktop and mobile (16 passed).
+
+## IMP-383: HR-016, education and previous employment (migration 00238)
+
+- **What:** the design's Profile "Education" tab, with two sections.
+  - **Education:** qualification, institution, optional place and year completed.
+  - **Previous employment:** designation, employer, optional city and company address, dates joined and left, optional nature of duty and reason for leaving.
+- **Ownership:** HR-owned, as IMP-142 recorded.
+  - HR managing the person's records (employees.records.manage covering them) adds, changes and removes entries, with If-Match versions.
+  - Records viewers and the employee read them. On My profile the employee gets "Ask HR to change", which files a help desk ticket naming the section and no values.
+- **Provisional default:** the reporting manager does not read them, because a reason for leaving is personal. Skills and certifications, by contrast, are shown to the manager.
+- **Total experience:** the design's "Total experience" covers previous employment plus service here since the joining date.
+  - Overlapping periods count once, and a month is a twelfth of 365.25 days.
+  - "Previous experience" is shown beside it.
+  - This is a display figure; no rule uses it.
+- **Audit:** six action names (employee.qualification_*, employee.previous_employment_*), by name only. The tests check that no value reaches the audit details or the logs.
+- **Tests:**
+  - db 252, red first (no tables at 237);
+  - TestEducationAndPreviousEmployment, red first (404);
+  - hr016-education vitest, red first (no module);
+  - education.spec on desktop and mobile (4 passed).
+- **Pins updated:** db 10 (fingerprint 753 to 755, two trigger functions), db 16 (six names), the contract idempotent count (74 to 76), EXAMPLES.md (two example IDs), the data dictionary.
+
+## IMP-384: LVE-006, who's away this week for every employee (migration 00239)
+
+- **What:** the PRD's "Employees and managers see who is away this week, limited to their team", drawn as the design's "Who's away this week · Your team" card on My leave. It has a Monday-to-Friday strip with a dot for each person away, and a list with a Leave or WFH pill and the dates ("Today, Tue 1 Dec", "Wed 2 – Thu 3 Dec", "… · waiting for approval"). On a Saturday or Sunday it shows the coming week.
+- **Provisional defaults:**
+  - **The team:** the reporting manager today, the colleagues under that manager, and one's own direct reports. Exited people are left out.
+  - **What shows:** others' approved leave and work from home, and one's own pending requests too. Never the leave type, the reason or a comment, so a colleague's sick leave is not told apart.
+  - **The window:** 1 to 14 days.
+  - **Security:** app.team_away (SECURITY DEFINER, acube_app only) answers just those columns; row-level security still hides colleagues' requests.
+- **Not audited:** it is a list of dates with no type or reason, like the team leave lists.
+- **Tests:**
+  - db 253, red first (no function);
+  - TestWhosAwayOnMyTeam, red first (404). It checks that no type, reason or outsider reaches the body;
+  - lve006-team-away vitest, red first;
+  - leave-pages.spec on desktop and mobile (16 passed).
+- **Pins:** db 10 (the acube_app function list gains team_away; fingerprint 755 to 756).
+
+## IMP-385: The tax statement (PAY-012)
+
+- **Date:** 2026-12-24. **Status:** provisional default (engineering), built.
+- **Decision:** `GET /me/tax-statement?taxYear` gives the year's income tax computation on the salary in force (twelve months of it, the same inputs as the estimate) under the regime the employee declared, or the new regime by default (`regimeDeclared: false`), by the engine's configured provisional rates. It returns each step (`statutory.TaxResult` now carries StandardDeduction, ProfessionalTax, HRAExempt, HomeLoanInterest and ChapterVIA, with 80G inside ChapterVIA; the totals did not change), the TDS in this year's disbursed payroll by month, the months left (from the later of this month and the month after the last disbursed one), the tax per month as payroll spreads it (`statutory.MonthlyTDS`, net of TDS here and the previous employer's), and the tax due. It is labelled a provisional estimate; Form 16 is the record.
+- **Design deviations (IMP-074):** there is no slab-by-slab table (the API gives the slab tax as one figure) and no Print button (Form 16 is the printed record). Section G (loss of pay) is left out, because the statement projects a full year. Surcharge gets its own line when there is any. Section D shows the previous employer's figures, with a note that they are included in A.
+- **Evidence:** TestTheStepsAddUpToTheTaxableIncome; TestTaxStatement (the default regime, the declared regime matching the estimate, a disbursed April); pay012-tax-statement.test.tsx (3 tests, axe); e2e/tax-statement.spec.ts (desktop and mobile).
+
+## IMP-386: People's names sort by the ICU root collation (NFR-008)
+
+- **Date:** 2026-12-24. **Status:** engineering default, built.
+- **Finding:** the name columns used the database's default collation, which depends on where the database was created. On the local cluster that meant byte order: "Arun | Zara | arjun | Éva". A managed database would sort by its server's locale, so lists differed between environments.
+- **Decision:** migration 00240 gives these columns the ICU root collation "und-x-icu": employees.first_name, middle_name, last_name and preferred_name; users.display_name; and employee_family_members.full_name. Lists now sort "arjun | Arun | Éva | Zara", with Tamil names after the Latin ones in Tamil alphabet order. The collation is deterministic, so equality, uniqueness, LIKE and the trigram search behave as before. employees_name_idx is rebuilt, and no table is rewritten. Other names (branches, departments, shifts) keep the default for now. Mixing them with person names in one comparison would need an explicit COLLATE; the full database and Go suites found no such query.
+- **Evidence:** db/tests/254_name_order.sql (red before 00240), plus the full database and Go suites after the change.
+
+## IMP-388: The correction window is a company setting (KL-119, D-22b (3))
+
+- **Date:** 2026-12-24. **Status:** built under owner decision D-22b (3).
+- **Finding:** the 60-day window was a constant, both in the API (`correctionDays`) and in My attendance (`CORRECTION_DAYS`), so the company could not edit it. That breaks the rule that every policy value is editable, versioned, audited and lockable.
+- **Decision:** migration 00241 adds `attendance_settings.correction_days`. It defaults to 60, the owner's rule, and accepts 1 to 60, so a company may shorten the window but not widen it past the rule. Like every attendance value, it is versioned in `policy_setting_versions` and refused while the area is locked. Shifts & rules › Attendance rules has a "Correction window" row with its own dialog. The employee's month (`AttendanceMonth.correctionDays`) carries the window, so My attendance offers a correction only within it and sets the date field's minimum from it. The API refuses older days with the configured number. Never into an approved payroll month still holds.
+- **Evidence:** db/tests/255_correction_days.sql (red before 00241); the integration test for the window; shifts.test.tsx and attendance.test.tsx (one new test each).

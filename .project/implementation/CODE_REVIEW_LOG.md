@@ -2271,3 +2271,35 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
 ### cp23 checkpoint (2026-12-23)
 
 - vitest 241 files and 2,042 tests passed; Playwright 447 passed and 13 skipped in six batches, after a full run was stopped by low memory; Go vet clean, and every Go package passed in batches. Details are in TEST_REPORT.md under "Checkpoint 2026-12-23".
+
+## Z-92a to Z-92f and Z-92a2: the owner's answers of 2026-12-23 (self-review; Codex unavailable until 11 Jan 2027)
+
+- **Tenancy:** every new table has the tenant policy, and no runtime role reads `report_deliveries`. Each new definer checks its binding or its caller's role; the delivery functions are split between acube_worker (claim, link) and acube_app (bind, queue).
+- **Security, Z-92a2:**
+  - the delivery token never leaves the worker, `bind_session` refuses it, and it binds once;
+  - the two-step need, the user's status and access, and report visibility are checked again when the session binds;
+  - the file is built under row security;
+  - `app.queue_report_file` checks the type, the extension and the size;
+  - the mailer attaches a file only for a `report_file` payload in a notification row, so the company's switches and the recipient's email choice still apply.
+- **Findings fixed during the work:**
+  - acube_app lacked SELECT on `sessions.purpose`, which made `/me/sessions` answer 500; it is now granted;
+  - an IF condition holding a CASE broke the PL/pgSQL parse;
+  - the audit name moved from the application allowlist to the database, because no API operation sends it;
+  - test 16 lacked the 00235 and 00236 names; fixed in f36c77a3, found by checkpoint cp25.
+- **Not reviewed by a second model;** recorded here as the review gap.
+
+## NFR-009, SEC-005, PAY-010, HR-016, LVE-006, PAY-012, NFR-008 and NFR-004 (2026-12-24; self-review, Codex unavailable until 11 Jan 2027)
+
+- **Tenancy and access:**
+  - HR-016's two tables have the tenant policy, with reads by self, records.view or records.manage and writes by records.manage only. Without either permission a caller gets 403; outside their scope, 404.
+  - `app.team_away` is SECURITY DEFINER for acube_app only. It shows no leave type or reason and caps the window at 14 days.
+  - `/me/tax-statement` reads only the caller's own employee record, through `leave.OwnEmployee`, as the estimate does.
+- **Correctness:**
+  - PAY-012's step amounts are computed from the same values the engine subtracts, and the statutory tests still pass with the totals unchanged.
+  - The statement reuses the estimate's inputs through one shared function (`myTaxInputs`), so the two cannot drift apart. The estimate's integration tests passed after the refactor.
+  - The months left start from the later of this month and the month after the last disbursed one.
+- **NFR-008, migration 00240:**
+  - Changing the column collation could make SQL that sorts or compares these names against other-collation text ambiguous (42P22).
+  - A scan found no UNION or CASE mixing them, and the full suites ran after the change.
+- **NFR-004 seed:** it switches off two per-row guards on synthetic rows only, inside the test database, and switches them back on before timing.
+- **Not reviewed by a second model;** recorded here as the review gap.
