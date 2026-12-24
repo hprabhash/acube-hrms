@@ -21,7 +21,9 @@ func two(f float64) float32 { return float32(math.Round(f*100) / 100) }
 // hours are the project settings' weekly hours over the days a person was employed in the period, a
 // seventh of the week a day, less approved leave days inside the period (app.report_leave_days) at a
 // leave day's hours; never below zero. Billable hours are approved hours on a project the person was
-// assigned to as billable on the work date, as the project dashboard counts them (00064).
+// assigned to as billable on the work date, as the project dashboard counts them (00064). The hours come
+// from app.report_timesheet_lines (00246, NFR-004): what the timesheet row policies let the caller read,
+// checked once a person rather than once an entry, narrowed to the report's people.
 func utilisationOf(ctx context.Context, tx db.Tx, b db.Binding, from, to openapi_types.Date, s scope) (api.UtilisationReport, error) {
 	out := api.UtilisationReport{From: from, To: to, People: []api.UtilisationPerson{}, Projects: []api.UtilisationProject{}}
 	var weekly, leaveDay float64
@@ -37,15 +39,10 @@ func utilisationOf(ctx context.Context, tx db.Tx, b db.Binding, from, to openapi
 	      FROM people pp
 	     WHERE pp.joining_date <= $1 AND (pp.exit_date IS NULL OR pp.exit_date >= $2)),
 	  hrs AS (
-	    SELECT te.employee_id, sum(te.actual_hours) AS approved, coalesce(sum(te.actual_hours) FILTER (WHERE a.billable), 0) AS billable
-	      FROM timesheet_entries te
-	      JOIN timesheet_weeks w ON w.id = te.week_id AND w.status = 'approved'
-	      JOIN emp ON emp.id = te.employee_id
-	      LEFT JOIN LATERAL (SELECT bool_or(pa.billable) AS billable FROM project_assignments pa
-	                          WHERE pa.project_id = te.project_id AND pa.employee_id = te.employee_id
-	                            AND pa.start_date <= te.work_date AND (pa.end_date IS NULL OR pa.end_date >= te.work_date)) a ON true
-	     WHERE te.work_date BETWEEN $2 AND $1
-	     GROUP BY te.employee_id),
+	    SELECT l.employee_id, sum(l.hours) AS approved, sum(l.billable_hours) AS billable
+	      FROM app.report_timesheet_lines($2, $1, (SELECT array_agg(emp.id) FROM emp)) l
+	     WHERE l.status = 'approved'
+	     GROUP BY l.employee_id),
 	  lv AS (SELECT employee_id, days FROM app.report_leave_days($2, $1))
 	  SELECT e.id, e.employee_code, e.first_name || ' ' || e.last_name, br.id, br.name, d.id, d.name, emp.days,
 	         coalesce(h.approved, 0)::float8, coalesce(h.billable, 0)::float8, coalesce(lv.days, 0)::float8
@@ -89,18 +86,11 @@ func utilisationOf(ctx context.Context, tx db.Tx, b db.Binding, from, to openapi
 	args = []any{to.Time, from.Time}
 	prow, err := tx.Query(ctx, `WITH `+people(s, &args)+`
 	  SELECT c.id, c.code, c.name, pr.id, pr.code, pr.name,
-	         sum(te.actual_hours)::float8,
-	         coalesce(sum(te.actual_hours) FILTER (WHERE a.billable), 0)::float8,
-	         count(DISTINCT te.employee_id)::int
-	    FROM timesheet_entries te
-	    JOIN timesheet_weeks w ON w.id = te.week_id AND w.status = 'approved'
-	    JOIN people pp ON pp.id = te.employee_id
-	    JOIN projects pr ON pr.id = te.project_id
+	         sum(l.hours)::float8, sum(l.billable_hours)::float8, count(DISTINCT l.employee_id)::int
+	    FROM app.report_timesheet_lines($2, $1, (SELECT array_agg(people.id) FROM people)) l
+	    JOIN projects pr ON pr.id = l.project_id
 	    JOIN clients c ON c.id = pr.client_id
-	    LEFT JOIN LATERAL (SELECT bool_or(pa.billable) AS billable FROM project_assignments pa
-	                        WHERE pa.project_id = te.project_id AND pa.employee_id = te.employee_id
-	                          AND pa.start_date <= te.work_date AND (pa.end_date IS NULL OR pa.end_date >= te.work_date)) a ON true
-	   WHERE te.work_date BETWEEN $2 AND $1
+	   WHERE l.status = 'approved'
 	   GROUP BY c.id, c.code, c.name, pr.id, pr.code, pr.name
 	   ORDER BY c.name, pr.name`, args...)
 	if err != nil {

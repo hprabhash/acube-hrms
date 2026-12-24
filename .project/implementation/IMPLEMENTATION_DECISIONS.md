@@ -9035,3 +9035,31 @@ The same run found two more stale pinned lists, both updated with a comment:
   - platform-network.test.tsx (3, axe included);
   - platform-pages.spec on desktop and mobile;
   - pinned audit lists 14 and 16 updated with comments.
+
+## IMP-387: Operational reports at volume (NFR-004; owner decision D-24 (9))
+
+- **Context:** `TestOperationalReportPerformance` (internal/perf) measures the reports Z-40a did not, with 2,000 people, a year of attendance (about 1,000,000 punches) and timesheets (about 420,000 entries), for an all-branch and a one-branch reader. The target is 300 ms at p95. The first run never finished: utilisation over a year took 25 s, and timesheet hours 12 s.
+- **Causes found (EXPLAIN with auto_explain over the seeded database):**
+  1. **Generic plans.** After five runs of a prepared statement, Postgres switched the report queries to a generic plan that was about ten times slower (1.3 s to 14 s).
+  2. **Per-entry policy checks.** The timesheet row policies checked each entry; for readers without all-scope access the approver branch ran once an entry.
+  3. **Per-entry index probes.** The billable-assignment lookup probed the GiST index once an entry (about 1 s for a month).
+  4. **Per-employee function calls.** The reports' people scope called two definer functions, `joiner_never_joined` and `bound_user_covers_branch`, once an employee; such functions are never inlined.
+- **Decision:**
+  1. Report reads plan each statement for its own parameters (`SET LOCAL plan_cache_mode = force_custom_plan`), both in `reports.Handlers.Read` and at the start of `run`, which covers export and the scheduled file.
+  2. A new definer function, `app.report_timesheet_lines` (migration 00246), returns the hours by person, project and week status. It answers exactly what the timesheet row policies allow, checking once a person, and once a week for approvers. db test 260 compares its answer with a direct read under the policies, for four kinds of reader.
+  3. The billable assignments of the report's people are read once and hashed.
+  4. The scope uses set versions of the two checks, `app.never_joined_employees` and `app.bound_user_covered_branches`, which test 260 checks against the row functions for every employee and branch.
+- **Measured after the change (development laptop, p95):** see the table in KL-180.
+  - Utilisation over a year, all branches: 25.6 s to 2.3 s.
+  - Timesheet hours over a year: 12.7 s to 1.1 s.
+  - Assets: 0.73 s to 0.10 s.
+  - A month of attendance or timesheet hours for an all-branch reader is now within 300 ms.
+- **Not yet within target:** year ranges, every one-branch reading, and the utilisation month. Two causes:
+  - `bound_user_covered_employees` costs about 140 ms a call at 2,000 people, and a branch report calls it about three times;
+  - a year aggregates about 420,000 entries.
+  The next steps are a set-based rewrite of the covered-employee check and, if a year must be within 300 ms, a maintained weekly summary of hours (KL-180).
+- **Test changes:**
+  - The perf test reads Claims and advances as a payroll reader, because that report needs all-branch `payroll.salary.view` (D-24 (6)) and the test had used a reader without it.
+  - It logs each row as it is measured.
+  - `ACUBE_PERF_HOLD` keeps the seeded database for profiling.
+  - Test 10's catalogue pins were brought up to date for 00242 to 00246.

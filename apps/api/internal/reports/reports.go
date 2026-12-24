@@ -33,6 +33,25 @@ type Handlers struct {
 
 type problem struct{ module.Problem }
 
+// Read is module.Base.Read with custom plans (NFR-004; IMP-387). A report's statements run again and
+// again with periods from a week to a year. After five runs Postgres may switch a prepared statement
+// to a generic plan, and for the timesheet reports that plan was some ten times slower (1.3 s to 14 s
+// over a year at 2,000 people). Planning each run for its own period costs a few milliseconds.
+func (h *Handlers) Read(ctx context.Context, fn func(context.Context, db.Tx, db.Binding) error) error {
+	return h.Base.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := customPlans(ctx, tx); err != nil {
+			return err
+		}
+		return fn(ctx, tx, b)
+	})
+}
+
+// customPlans makes the transaction plan each statement for its own parameters.
+func customPlans(ctx context.Context, tx db.Tx) error {
+	_, err := tx.Exec(ctx, `SET LOCAL plan_cache_mode = force_custom_plan`)
+	return err
+}
+
 func answer(ctx context.Context, err error) (problem, bool, error) {
 	p, ok, err := module.Respond(ctx, err)
 	return problem{p}, ok, err
@@ -112,6 +131,10 @@ func period(from, to openapi_types.Date) error {
 // (CL-S14-1 #1), optionally in one branch or department. The cover is tested once per statement
 // as a set (IMP-225's functions), not per person (Z-40a, D-24 (9)); an all-branch holder covers
 // every branch, and a person with no position goes through the per-branch check as before.
+//
+// NFR-004 (IMP-387): the joiner and branch checks are the set versions (00246) of
+// app.joiner_never_joined and app.bound_user_covers_branch, computed once a report rather than once
+// an employee.
 func people(s scope, args *[]any) string {
 	branch, department := s.Branch, s.Department
 	if s.Team {
@@ -123,7 +146,7 @@ func people(s scope, args *[]any) string {
 	    LEFT JOIN LATERAL (SELECT p.branch_id, p.department_id FROM employee_positions p
 	                        WHERE p.employee_id = e.id AND p.effective_from <= $1
 	                        ORDER BY p.effective_from DESC LIMIT 1) pos ON true
-	   WHERE e.id IN (SELECT app.bound_user_reports()) AND NOT app.joiner_never_joined(e.id))`
+	   WHERE e.id IN (SELECT app.bound_user_reports()) AND e.id NOT IN (SELECT app.never_joined_employees()))`
 	}
 	q := `people AS (
 	  SELECT e.id, e.joining_date, e.exit_date, pos.branch_id, pos.department_id
@@ -132,9 +155,10 @@ func people(s scope, args *[]any) string {
 	                        WHERE p.employee_id = e.id AND p.effective_from <= $1
 	                        ORDER BY p.effective_from DESC LIMIT 1) pos ON true
 	   WHERE ((SELECT app.bound_user_all_scope('reports.view')) OR e.id IN (SELECT app.bound_user_covered_employees('reports.view')))
-	     AND NOT app.joiner_never_joined(e.id) -- IMP-121: a joiner counts once HR confirms the joining
+	     AND e.id NOT IN (SELECT app.never_joined_employees()) -- IMP-121: a joiner counts once HR confirms the joining
 	     AND CASE WHEN (SELECT app.bound_user_all_scope('reports.view')) AND pos.branch_id IS NOT NULL THEN true
-	              ELSE app.bound_user_covers_branch('reports.view', pos.branch_id) END`
+	              ELSE (SELECT app.bound_user_covers_branch('reports.view', NULL))
+	                   OR pos.branch_id IN (SELECT app.bound_user_covered_branches('reports.view')) END`
 	if branch != nil {
 		*args = append(*args, uuid.UUID(*branch))
 		q += fmt.Sprintf(" AND pos.branch_id = $%d", len(*args))
@@ -399,21 +423,20 @@ func (h *Handlers) GetAttendanceReport(ctx context.Context, req api.GetAttendanc
 	return api.GetAttendanceReport200JSONResponse{Body: out}, nil
 }
 
-// timesheetsOf is timesheet hours by project over a checked period, under the caller's binding.
+// timesheetsOf is timesheet hours by project over a checked period, under the caller's binding: the
+// hours the timesheet row policies let the caller read (app.report_timesheet_lines, 00246, NFR-004),
+// narrowed to the report's people.
 func timesheetsOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope) (api.TimesheetReport, error) {
 	out := api.TimesheetReport{From: from, To: to, Rows: []api.TimesheetReportRow{}}
 	args := []any{to.Time, from.Time}
 	rows, err := tx.Query(ctx, `WITH `+people(s, &args)+`
 	  SELECT c.id, c.code, c.name, pr.id, pr.code, pr.name,
-	         coalesce(sum(te.actual_hours) FILTER (WHERE w.status = 'approved'), 0)::float8,
-	         coalesce(sum(te.actual_hours) FILTER (WHERE w.status = 'submitted'), 0)::float8,
-	         count(DISTINCT te.employee_id)::int
-	    FROM timesheet_entries te
-	    JOIN timesheet_weeks w ON w.id = te.week_id
-	    JOIN people pp ON pp.id = te.employee_id
-	    JOIN projects pr ON pr.id = te.project_id
+	         coalesce(sum(l.hours) FILTER (WHERE l.status = 'approved'), 0)::float8,
+	         coalesce(sum(l.hours) FILTER (WHERE l.status = 'submitted'), 0)::float8,
+	         count(DISTINCT l.employee_id)::int
+	    FROM app.report_timesheet_lines($2, $1, (SELECT array_agg(people.id) FROM people)) l
+	    JOIN projects pr ON pr.id = l.project_id
 	    JOIN clients c ON c.id = pr.client_id
-	   WHERE te.work_date BETWEEN $2 AND $1 AND w.status IN ('approved', 'submitted')
 	   GROUP BY c.id, c.code, c.name, pr.id, pr.code, pr.name
 	   ORDER BY c.name, pr.name`, args...)
 	if err != nil {

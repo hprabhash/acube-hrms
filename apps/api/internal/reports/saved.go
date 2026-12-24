@@ -601,6 +601,10 @@ func (h *Handlers) DeleteSavedReport(ctx context.Context, req api.DeleteSavedRep
 // run runs the saved report now, under the caller's binding: 404 when they may not open it, 403
 // without the report's codes.
 func run(ctx context.Context, tx db.Tx, b db.Binding, id openapi_types.UUID) (api.SavedReportRun, error) {
+	// NFR-004 (IMP-387): every caller (run, export, scheduled file) plans each statement for its period.
+	if err := customPlans(ctx, tx); err != nil {
+		return api.SavedReportRun{}, err
+	}
 	var out api.SavedReportRun
 	if err := module.Need(ctx, tx, "reports.view"); err != nil {
 		return out, err
