@@ -65,7 +65,8 @@ func TestPolicySettingsList(t *testing.T) {
 	// IMP-178 adds statutory_outputs (the ECR's NCP rounding and the output formats; screen Payroll › Settings › Statutory outputs).
 	// IMP-182 adds appraisals (the rating scale and the stages; screen HR › Appraisals › Settings).
 	// Z-92f (D-48, 2026-12-23): legal (the Privacy and Acceptable use texts) is the 24th area.
-	want := []string{"organization", "notifications", "attendance", "leave", "payroll", "exits", "onboarding", "helpdesk", "projects", "leave_policy", "approvals", "timesheets", "loans", "claims", "assets", "aadhaar", "email", "legal_details", "policies", "statutory_outputs", "appraisals", "retention", "employee_records", "legal"}
+	// D-52 (IMP-393, migration 00244): ip_allowlist (the sign-in IP allow-list; screen Admin › Settings › Network) is the 25th.
+	want := []string{"organization", "notifications", "attendance", "leave", "payroll", "exits", "onboarding", "helpdesk", "projects", "leave_policy", "approvals", "timesheets", "loans", "claims", "assets", "aadhaar", "email", "legal_details", "policies", "statutory_outputs", "appraisals", "retention", "employee_records", "legal", "ip_allowlist"}
 	if len(all) != len(want) {
 		t.Fatalf("an org admin sees %d areas, want %d: %+v", len(all), len(want), all)
 	}
