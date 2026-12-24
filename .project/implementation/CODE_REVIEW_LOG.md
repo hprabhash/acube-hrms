@@ -2343,3 +2343,18 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
   - Every change, request, decision and refusal is recorded.
   - Invitation and two-step refusals are not audited, because no session exists yet. The password sign-in check comes first in both flows and records the refusal.
 - **Findings:** none open. One gap was found during the unit and closed in part 2: there was no recovery path.
+
+## Self-review: NFR-004 report performance (IMP-387, migrations 00246 and 00247), 2026-12-24
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review.
+
+- **Access is unchanged:**
+  - `app.report_timesheet_lines` repeats the timesheet row policy's tests (all-scope view, own, reports, branch cover, approver of a submitted week). Test 260 proves it returns the same lines as the direct read under the policy, for four kinds of caller.
+  - `app.bound_user_covered_employees` (00247) keeps its signature and grants. Test 124 still proves it equals the row check for every employee.
+  - The new helpers are granted to acube_app only (test 10 pins this).
+- **Tenancy:** every helper reads the bound session's company. None takes a company argument.
+- **Planning:** `plan_cache_mode = force_custom_plan` is `SET LOCAL` inside the report's own transaction, so it can't leak to other requests on the pooled connection.
+- **Equivalence assumption:** the set form of the covered-employee check relies on at most one current position per employee. The exclusion constraint on `employee_positions` guarantees that, and the old `LIMIT 1` relied on it too.
+- **Gates:** the full Go suite ran after 00247. One stale pin was found, unrelated to this change: the policy area count missed D-52's `ip_allowlist`. It's fixed in d3ed730a.
+- **Open:** year ranges and the all-branch utilisation month are over 300 ms (KL-180). They are measured only on the development laptop.
+- **Not reviewed by a second model;** recorded here as the review gap.
