@@ -84,8 +84,34 @@ The placeholders now take the tile's own box, and on a phone the role line holds
 
 With three test workers sharing the laptop's CPU, the desktop theme switch measured up to 216 ms INP. With one worker it measures 64 ms, so that reading was contention rather than the page.
 
+## Operational reports (NFR-004, IMP-387), 2026-12-24
+
+Measured by `go test -tags "integration perf" ./internal/perf/ -run TestOperationalReportPerformance`, after migrations 00246 and 00247, on the development laptop. The company has 2,000 people and a year of punches and timesheets. "One branch" is a reader whose grant covers a single branch.
+
+| Report | Request | p50 ms | p95 ms | Verdict (300 ms) |
+| --- | --- | --- | --- | --- |
+| Attendance, a year, all branches | `/reports/attendance?from=2026-01-01&to=2026-12-31` | 1934 | 2001 | OVER |
+| Attendance, a month, all branches | `/reports/attendance?from=2026-03-01&to=2026-03-31` | 246 | 320 | OVER |
+| Timesheet hours, a year, all branches | `/reports/timesheet-hours?from=2026-01-01&to=2026-12-31` | 1092 | 1210 | OVER |
+| Timesheet hours, a month, all branches | `/reports/timesheet-hours?from=2026-03-01&to=2026-03-31` | 253 | 303 | OVER |
+| Utilisation, a year, all branches | `/reports/utilisation?from=2026-01-01&to=2026-12-31` | 2215 | 2501 | OVER |
+| Utilisation, a month, all branches | `/reports/utilisation?from=2026-03-01&to=2026-03-31` | 584 | 612 | OVER |
+| Attendance, a year, one branch | `/reports/attendance?from=2026-01-01&to=2026-12-31` | 721 | 780 | OVER |
+| Attendance, a month, one branch | `/reports/attendance?from=2026-03-01&to=2026-03-31` | 117 | 125 | within |
+| Timesheet hours, a year, one branch | `/reports/timesheet-hours?from=2026-01-01&to=2026-12-31` | 379 | 421 | OVER |
+| Timesheet hours, a month, one branch | `/reports/timesheet-hours?from=2026-03-01&to=2026-03-31` | 82 | 89 | within |
+| Utilisation, a year, one branch | `/reports/utilisation?from=2026-01-01&to=2026-12-31` | 747 | 840 | OVER |
+| Utilisation, a month, one branch | `/reports/utilisation?from=2026-03-01&to=2026-03-31` | 206 | 237 | within |
+| Billable expenses, a year, all branches | `/reports/billable-expenses?from=2026-01-01&to=2026-12-31` | 28 | 31 | within |
+| Assets, a year, all branches | `/reports/assets?from=2026-01-01&to=2026-12-31` | 92 | 99 | within |
+| Help desk, a year, all branches | `/reports/helpdesk?from=2026-01-01&to=2026-12-31` | 22 | 25 | within |
+| Claims and advances, a year, all branches | `/reports/claims-advances?from=2026-01-01&to=2026-12-31` | 52 | 63 | within |
+| Access review, all branches | `/reports/access-review` | 15 | 20 | within |
+
+Before this work, a year of utilisation took 25.6 s, a year of timesheet hours 12.7 s and assets 0.73 s. A year aggregates about 420,000 timesheet entries and a million punches. Getting it under 300 ms needs a maintained weekly summary (KL-180).
+
 ## Open
 
 - **NFR-04d:** reports and exports as background jobs.
 - **NFR-04e:** the owner's expected scale.
-- **KL-180:** the leave report takes about 0.75 s.
+- **KL-180:** the leave report takes about 0.75 s. Year ranges of the attendance, timesheet-hours and utilisation reports take 0.42 to 2.5 s, and the all-branch utilisation month 0.61 s (above).
