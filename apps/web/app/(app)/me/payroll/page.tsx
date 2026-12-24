@@ -1,6 +1,6 @@
 // My payroll (PAY-008, PAY-012, X-28; Payslips.dc.html): my payslips once a month is marked
 // paid, my income-tax declaration (TAX-001, IMP-106: ?tab=decl) and my investment proofs
-// (TAX-002, IMP-138: ?tab=proofs, between Declaration and the not yet built Tax statement, L2548).
+// (TAX-002, IMP-138: ?tab=proofs) and the tax statement (IMP-385: ?tab=stmt, after Proofs, L2548).
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { PageHeader, PageMain, TabLinks } from "@/components/app/kit";
@@ -8,12 +8,13 @@ import {
   MyDeclarationScreen,
   MyPayrollScreen,
   MyTaxProofsScreen,
+  MyTaxStatementScreen,
 } from "@/features/payroll/screens";
 import { businessDate, pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Payroll" };
 
-const TABS = ["payslips", "decl", "proofs"] as const;
+const TABS = ["payslips", "decl", "proofs", "stmt"] as const;
 
 export default async function MyPayrollPage({
   searchParams,
@@ -40,10 +41,13 @@ export default async function MyPayrollPage({
             { id: "payslips", label: "Payslips", href: "/me/payroll" },
             { id: "decl", label: "Declaration", href: "/me/payroll?tab=decl" },
             ...(former ? [] : [{ id: "proofs", label: "Proofs", href: "/me/payroll?tab=proofs" }]),
+            { id: "stmt", label: "Tax statement", href: "/me/payroll?tab=stmt" },
           ]}
         />
         {tab === "decl" ? (
           <MyDeclarationScreen csrfToken={session.csrfToken} />
+        ) : tab === "stmt" ? (
+          <MyTaxStatementScreen csrfToken={session.csrfToken} />
         ) : tab === "proofs" ? (
           <MyTaxProofsScreen
             csrfToken={session.csrfToken}

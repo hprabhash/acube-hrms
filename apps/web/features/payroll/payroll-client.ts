@@ -302,6 +302,9 @@ export const myDeclaration = (api: ApiClient, taxYear?: number) => call<TaxDecla
 export const saveMyDeclaration = (api: ApiClient, taxYear: number, body: TaxDeclarationValues) =>
   call<TaxDeclaration>(() => api.PUT("/me/tax-declaration", { ...year(taxYear), body }));
 export const submitMyDeclaration = (api: ApiClient, taxYear: number) => call<TaxDeclaration>(() => api.POST("/me/tax-declaration/submit", year(taxYear)));
+export type TaxStatement = Schemas["TaxStatement"];
+/** PAY-012: the year's tax computation under the declared regime; the current tax year when none is given. */
+export const myTaxStatement = (api: ApiClient, taxYear?: number) => call<TaxStatement>(() => api.GET("/me/tax-statement", year(taxYear)));
 export const myTaxEstimate = (api: ApiClient, taxYear: number) => call<TaxEstimate>(() => api.GET("/me/tax-declaration/estimate", year(taxYear)));
 export const listDeclarations = (api: ApiClient, taxYear?: number) =>
   call<Schemas["TaxDeclarationList"]>(() => api.GET("/payroll/tax-declarations", year(taxYear)));

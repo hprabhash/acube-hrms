@@ -3154,6 +3154,16 @@ Object.assign(LISTS, {
     employee: PAY_PEOPLE[0], taxYear: 2026, status: "draft", updatedAt: "2026-11-30T05:30:00Z", submittedAt: null,
     values: DECL_VALUES, window: { opensOn: "2026-04-01", closesOn: "2027-01-31", proofsDue: "2027-02-15" }, editable: true, landlordPanAbove: "100000.00",
   },
+  // PAY-012 (IMP-385): the tax statement, old regime, eight months deducted, crore-free figures.
+  "/api/v1/me/tax-statement": {
+    taxYear: 2026, regime: "old", regimeDeclared: true, grossSalary: "1080000.00", otherIncome: "0.00",
+    previousEmployment: { salary: "0.00", taxDeducted: "0.00" }, hraExempt: "180000.00", professionalTax: "2500.00",
+    standardDeduction: "50000.00", chapterVIA: "150000.00", homeLoanInterest: "2900.00", taxable: "694600.00",
+    slabTax: "51420.00", rebate: "0.00", surcharge: "0.00", cess: "2057.00", netTax: "53477.00", taxDeducted: "35648.00",
+    monthsLeft: 4, perMonth: "4457.00", taxDue: "17829.00",
+    months: ["2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03"]
+      .map((period, i) => ({ period, tds: "4456.00", deducted: i < 8 })),
+  },
   "/api/v1/me/tax-declaration/estimate": {
     taxYear: 2026, annualSalary: "1080000.00",
     old: { taxable: "694600.00", tax: "41542.00" }, new: { taxable: "1005000.00", tax: "26000.00" }, lower: "new",

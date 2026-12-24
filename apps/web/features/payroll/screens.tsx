@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
 import { MyDeclaration } from "./declaration";
 import { MyTaxProofs } from "./my-tax-proofs";
+import { MyTaxStatement } from "./tax-statement";
 import { TaxProofVerification } from "./tax-proof-verification";
 import { MyLoans } from "./loans";
 import { PayrollLoans } from "./payroll-loans";
@@ -165,6 +166,11 @@ export function PayrollReimbursementsScreen({
 /** The employee's Proofs tab (TAX-002; IMP-138). */
 export function MyTaxProofsScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
   return <MyTaxProofs api={useApi(csrfToken)} today={today} />;
+}
+
+/** The employee's tax statement (PAY-012; IMP-385). */
+export function MyTaxStatementScreen({ csrfToken }: { csrfToken: string }) {
+  return <MyTaxStatement api={useApi(csrfToken)} />;
 }
 
 /** Payroll's proof verification (TAX-002; IMP-138). */
