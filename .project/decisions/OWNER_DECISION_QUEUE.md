@@ -87,3 +87,11 @@ Until answered, schedules send the link only (built in Z-40e1), and KL-159 stays
 | D-55 | Company formats (ORG-003) | ORG-003 | Answered | Fixed Indian formats (2026-12-24) |
 | D-56 | Editable lists in forms (KL-118) | KL-118 | Answered | Suggest in forms (2026-12-24) |
 | D-57 | Company-wide in-app notification switch (KL-108) | KL-108 | Answered | Don't build it (2026-12-24) |
+| D-58 | Year-range operational reports (KL-180, NFR-004) | KL-180 | Answered | Accept for now (2026-12-25) |
+| D-59 | Saved report recipients (KL-160) | KL-160 | Answered | Portal people only (2026-12-25) |
+| D-60 | Saved report schedules (KL-161) | KL-161 | Answered | Keep as built (2026-12-25) |
+| D-61 | Project screen extras (KL-87) | KL-87 | Answered | Build all four (2026-12-25) |
+| D-62 | Joiner emails before sign-in (KL-108) | KL-108 | Answered | Keep invitation only (2026-12-25) |
+| D-63 | Default role set (KL-11) | KL-11 | Answered | Accept as built (2026-12-25) |
+| D-64 | Retention cut-offs (KL-175) | KL-175 | Answered | Accept, provisional (2026-12-25) |
+| D-65 | Demo shutdown on Ctrl+C (KL-61) | KL-61 | Answered | Yes, it stops cleanly (2026-12-25) |
