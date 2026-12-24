@@ -9058,6 +9058,7 @@ The same run found two more stale pinned lists, both updated with a comment:
   - `bound_user_covered_employees` costs about 140 ms a call at 2,000 people, and a branch report calls it about three times;
   - a year aggregates about 420,000 entries.
   The next steps are a set-based rewrite of the covered-employee check and, if a year must be within 300 ms, a maintained weekly summary of hours (KL-180).
+- **Step 2 (migration 00247):** `app.bound_user_covered_employees` became one set query: all of the company for an all-branch grant, else the employees whose current position is in a named branch. It went from 75 ms to 3 ms at 2,000 people. Test 124 still proves it equals the row check. Every one-branch month is now within target. KL-180 has the measured table.
 - **Test changes:**
   - The perf test reads Claims and advances as a payroll reader, because that report needs all-branch `payroll.salary.view` (D-24 (6)) and the test had used a reader without it.
   - It logs each row as it is measured.
