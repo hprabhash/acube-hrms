@@ -15427,6 +15427,7 @@ paths:
               example:
                 month: 2026-12
                 lateDays: 0
+                correctionDays: 60
                 data:
                   - date: "2026-12-11"
                     kind: worked
@@ -16338,6 +16339,7 @@ paths:
               example:
                 month: 2026-12
                 lateDays: 0
+                correctionDays: 60
                 data:
                   - date: "2026-12-11"
                     kind: worked
@@ -45855,6 +45857,7 @@ paths:
                 absentFlagEnabled: true
                 earlyLeaveMinutes: 15
                 missedCheckOutFlagDays: 3
+                correctionDays: 60
                 flagReviewDay: 1
                 overtimeWeeklyMinutes: 2880
                 overtimeRatePercent: 200
@@ -45934,6 +45937,7 @@ paths:
                 absentFlagEnabled: true
                 earlyLeaveMinutes: 15
                 missedCheckOutFlagDays: 3
+                correctionDays: 60
                 flagReviewDay: 1
                 overtimeWeeklyMinutes: 2880
                 overtimeRatePercent: 200
@@ -46025,6 +46029,7 @@ paths:
                 absentFlagEnabled: true
                 earlyLeaveMinutes: 15
                 missedCheckOutFlagDays: 3
+                correctionDays: 60
                 flagReviewDay: 1
                 overtimeWeeklyMinutes: 2880
                 overtimeRatePercent: 200
@@ -55192,7 +55197,13 @@ components:
         - month
         - data
         - lateDays
+        - correctionDays
       properties:
+        correctionDays:
+          type: integer
+          minimum: 1
+          maximum: 60
+          description: "KL-119 (D-22b (3); IMP-388): how many days back a correction may be asked for, the company's attendance setting; a day in a month whose payroll is approved is never correctable."
         lateDays:
           type: integer
           minimum: 0
@@ -72028,6 +72039,7 @@ components:
         - absentFlagEnabled
         - earlyLeaveMinutes
         - missedCheckOutFlagDays
+        - correctionDays
         - flagReviewDay
         - overtimeWeeklyMinutes
         - overtimeRatePercent
@@ -72039,6 +72051,11 @@ components:
         - rules
         - version
       properties:
+        correctionDays:
+          type: integer
+          minimum: 1
+          maximum: 60
+          description: "KL-119 (owner decision D-22b (3); IMP-388): an employee may ask to correct a day at most this many days back, and never in a month whose payroll is approved. Default 60, the owner's rule; 1 to 60."
         devicesEnabled:
           type: boolean
           description: "Z-33b (owner decision D-22): whether biometric devices may push punches. Off by default; while off, every device's push is refused."
@@ -72130,6 +72147,11 @@ components:
           minimum: 1
           maximum: 30
           description: Left out, unchanged (Z-32a).
+        correctionDays:
+          type: integer
+          minimum: 1
+          maximum: 60
+          description: Left out, unchanged (KL-119).
         flagReviewDay:
           type: integer
           minimum: 0

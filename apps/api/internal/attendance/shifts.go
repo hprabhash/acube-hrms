@@ -649,14 +649,14 @@ func readSettings(ctx context.Context, tx db.Tx) (api.AttendanceSettings, time.T
 	var v time.Time
 	var items []string
 	// The source is the latest version's (IMP-152), else the area's default.
-	err := tx.QueryRow(ctx, `SELECT a.grace_minutes, a.half_day_minutes, a.absent_flag_enabled, a.early_leave_minutes, a.missed_checkout_flag_days, a.flag_review_day, a.overtime_weekly_minutes,
+	err := tx.QueryRow(ctx, `SELECT a.grace_minutes, a.half_day_minutes, a.absent_flag_enabled, a.early_leave_minutes, a.missed_checkout_flag_days, a.correction_days, a.flag_review_day, a.overtime_weekly_minutes,
 		a.overtime_rate_percent, a.overtime_day_divisor, a.overtime_daily_minutes, a.devices_enabled,
 		a.safeguards, a.safeguards_confirmed_at,
 		(SELECT u.display_name FROM users u WHERE u.id = a.safeguards_confirmed_by), a.updated_at,
 		coalesce((SELECT v.source FROM policy_setting_versions v WHERE v.area = 'attendance' ORDER BY v.version DESC LIMIT 1),
 			(SELECT p.default_source FROM app.policy_setting_areas p WHERE p.key = 'attendance'))
 		FROM attendance_settings a WHERE a.tenant_id = app.current_tenant_id()`).Scan(&s.GraceMinutes, &s.HalfDayMinutes, &s.AbsentFlagEnabled,
-		&s.EarlyLeaveMinutes, &s.MissedCheckOutFlagDays, &s.FlagReviewDay, &s.OvertimeWeeklyMinutes,
+		&s.EarlyLeaveMinutes, &s.MissedCheckOutFlagDays, &s.CorrectionDays, &s.FlagReviewDay, &s.OvertimeWeeklyMinutes,
 		&s.OvertimeRatePercent, &s.OvertimeDayDivisor, &s.OvertimeDailyMinutes, &s.DevicesEnabled, &items, &s.Safeguards.ConfirmedAt, &s.Safeguards.ConfirmedBy, &v, &s.Source)
 	if err != nil {
 		return s, v, err
@@ -726,6 +726,11 @@ func (h *Handlers) UpdateAttendanceSettings(ctx context.Context, req api.UpdateA
 		if missed != nil && (*missed < 1 || *missed > 30) {
 			return module.Invalid("/missedCheckOutFlagDays", "out_of_range", "Give 1 to 30 working days.")
 		}
+		// KL-119 (D-22b (3); IMP-388): how far back a correction may go, 1 to 60 days; left out, unchanged.
+		window := req.Body.CorrectionDays
+		if window != nil && (*window < 1 || *window > 60) {
+			return module.Invalid("/correctionDays", "out_of_range", "Give 1 to 60 days.")
+		}
 		// Z-32e (KL-126): the day of the month HR is reminded of last month's flags; 0 turns it off.
 		review := req.Body.FlagReviewDay
 		if review != nil && (*review < 0 || *review > 28) {
@@ -752,8 +757,8 @@ func (h *Handlers) UpdateAttendanceSettings(ctx context.Context, req api.UpdateA
 			missed_checkout_flag_days = coalesce($6, missed_checkout_flag_days), flag_review_day = coalesce($7, flag_review_day),
 			overtime_weekly_minutes = coalesce($8, overtime_weekly_minutes), overtime_rate_percent = coalesce($9, overtime_rate_percent),
 			overtime_day_divisor = coalesce($10, overtime_day_divisor), overtime_daily_minutes = coalesce($11, overtime_daily_minutes),
-			devices_enabled = coalesce($12, devices_enabled)
-			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, g, half, absent, early, missed, review, weekly, rate, divisor, daily, req.Body.DevicesEnabled)
+			devices_enabled = coalesce($12, devices_enabled), correction_days = coalesce($13, correction_days)
+			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, g, half, absent, early, missed, review, weekly, rate, divisor, daily, req.Body.DevicesEnabled, window)
 		if err != nil {
 			return err
 		}
@@ -775,6 +780,9 @@ func (h *Handlers) UpdateAttendanceSettings(ctx context.Context, req api.UpdateA
 		}
 		if missed != nil {
 			details["missedCheckOutFlagDays"] = fmt.Sprint(*missed)
+		}
+		if window != nil {
+			details["correctionDays"] = fmt.Sprint(*window)
 		}
 		if review != nil {
 			details["flagReviewDay"] = fmt.Sprint(*review)

@@ -828,6 +828,7 @@ const ATT_SETTINGS = {
   absentFlagEnabled: true,
   earlyLeaveMinutes: 15,
   missedCheckOutFlagDays: 3,
+  correctionDays: 60,
   flagReviewDay: 1,
   overtimeWeeklyMinutes: 2880,
   overtimeRatePercent: 200,
@@ -3596,11 +3597,12 @@ Object.assign(LISTS, {
   },
   // Attendance (S9).
   "/api/v1/me/attendance/today": ATT_TODAY,
-  "/api/v1/me/attendance/days": { month: "2026-12", data: ATT_DAYS, lateDays: 2 },
+  "/api/v1/me/attendance/days": { month: "2026-12", data: ATT_DAYS, lateDays: 2, correctionDays: 60 },
   [`/api/v1/employees/${id(802)}/attendance/days`]: {
     month: "2026-12",
     data: ATT_DAYS,
     lateDays: 2,
+    correctionDays: 60,
   },
   // Shifts and attendance policy (IMP-147).
   "/api/v1/shifts": { data: SHIFTS, rules: STATE_RULES },

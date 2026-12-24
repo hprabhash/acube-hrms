@@ -38,8 +38,9 @@ export function CorrectionStatusPill({ status, secondStep }: { status: Correctio
   );
 }
 
-/** How far back a correction may go (IMP-067 DEFAULT; the API refuses older days). */
-const CORRECTION_DAYS = 60;
+/** How far back a correction may go until the month is read (KL-119, IMP-388: the company's
+ * attendance setting comes with the month; the API refuses older days). */
+const DEFAULT_CORRECTION_DAYS = 60;
 
 export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: string; timeZone: string }) {
   const [month, setMonth] = useState(today.slice(0, 7));
@@ -88,7 +89,8 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
   const t = now.kind === "ok" ? now.data : null;
   const last = t?.punches.at(-1);
   const day = days.kind === "ok" ? (days.data.data.find((d) => d.date === selected) ?? null) : null;
-  const correctable = (d: string) => d <= today && d >= daysBefore(today, CORRECTION_DAYS);
+  const windowDays = days.kind === "ok" ? days.data.correctionDays : DEFAULT_CORRECTION_DAYS;
+  const correctable = (d: string) => d <= today && d >= daysBefore(today, windowDays);
 
   return (
     <div className="grid gap-6">
@@ -262,6 +264,7 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
         <CorrectionDialog
           api={api}
           today={today}
+          windowDays={windowDays}
           date={correcting}
           onClose={() => setCorrecting(null)}
           onDone={(c) => {
@@ -279,12 +282,15 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
 function CorrectionDialog({
   api,
   today,
+  windowDays,
   date,
   onClose,
   onDone,
 }: {
   api: ApiClient;
   today: string;
+  /** How many days back a correction may go (the company's setting). */
+  windowDays: number;
   date: string;
   onClose: () => void;
   onDone: (c: Correction) => void;
@@ -298,11 +304,11 @@ function CorrectionDialog({
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<"workDate" | "checkIn" | "checkOut" | "reason", string>>>({});
   const [problem, setProblem] = useState<string | null>(null);
-  const min = daysBefore(today, CORRECTION_DAYS);
+  const min = daysBefore(today, windowDays);
 
   async function submit() {
     const e: typeof errors = {};
-    if (!workDate || workDate > today || workDate < min) e.workDate = `Choose today or a day in the last ${CORRECTION_DAYS} days.`;
+    if (!workDate || workDate > today || workDate < min) e.workDate = `Choose today or a day in the last ${windowDays} days.`;
     if (!/^\d{2}:(00|15|30|45)$/.test(checkIn)) e.checkIn = "Use a time in 15-minute steps, before check-out.";
     if (!/^\d{2}:(00|15|30|45)$/.test(checkOut)) e.checkOut = "Use a time in 15-minute steps, after check-in.";
     else if (!e.checkIn && !nextDay && checkOut <= checkIn)

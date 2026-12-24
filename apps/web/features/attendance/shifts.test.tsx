@@ -39,6 +39,7 @@ const settings = (items: string[] = [], confirmedBy: string | null = null) => ({
   absentFlagEnabled: true,
   earlyLeaveMinutes: 15,
   missedCheckOutFlagDays: 3,
+  correctionDays: 60,
   flagReviewDay: 1,
   overtimeWeeklyMinutes: 2880,
   overtimeRatePercent: 200,
@@ -275,6 +276,31 @@ describe("ShiftsAndRules", () => {
     await user.type(within(days).getByLabelText("Flag for HR after (working days)"), "5");
     await user.click(within(days).getByRole("button", { name: "Save" }));
     await screen.findByText(/flagged for HR after 5 working days/);
+  });
+
+  // KL-119 (owner decision D-22b (3); IMP-388): how far back a correction may go, 1 to 60 days.
+  it("shows and changes how far back a correction may go", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server();
+    render(<ShiftsAndRules api={api} canManage />);
+    const rulesCard = await screen.findByRole("region", { name: "Attendance rules" });
+    expect(within(rulesCard).getByText("Correction window")).toBeTruthy();
+    expect(within(rulesCard).getByText("An employee may ask to correct a day up to 60 days back · never in a month whose payroll is approved")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Change correction window" }));
+    const dialog = await screen.findByRole("dialog", { name: "Change the correction window" });
+    const field = within(dialog).getByLabelText("Corrections go back at most (days)");
+    await user.clear(field);
+    await user.type(field, "90");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByText("Give 1 to 60 days.")).toBeTruthy();
+    await user.clear(field);
+    await user.type(field, "30");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await screen.findByText(/up to 30 days back/);
+    expect(calls.find((c) => c.method === "PUT" && c.url === "/attendance-settings" && (c.body as { correctionDays?: number }).correctionDays !== undefined)?.body).toEqual({
+      graceMinutes: 15,
+      correctionDays: 30,
+    });
   });
 
   it("shows and changes the monthly flag review reminder (Z-32e)", async () => {

@@ -127,6 +127,7 @@ _settings: &settings
   absentFlagEnabled: true
   earlyLeaveMinutes: 15
   missedCheckOutFlagDays: 3
+  correctionDays: 60
   flagReviewDay: 1
   overtimeWeeklyMinutes: 2880
   overtimeRatePercent: 200

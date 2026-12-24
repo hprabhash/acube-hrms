@@ -33,9 +33,6 @@ import (
 const (
 	// RequestType is the approval request type of an attendance correction.
 	RequestType = "attendance.correction"
-
-	// correctionDays is how far back a correction may go (IMP-067 DEFAULT).
-	correctionDays = 60
 )
 
 // readCodes read others' attendance: attendance.view, or attendance.manage.
@@ -220,12 +217,26 @@ func readMonth(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 	return out, nil
 }
 
+// correctionWindow is how many days back a correction may go: the company's attendance setting
+// (KL-119; owner decision D-22b (3); IMP-388), 60 days by default.
+func correctionWindow(ctx context.Context, tx db.Tx) (int, error) {
+	var days int
+	err := tx.QueryRow(ctx, `SELECT correction_days FROM attendance_settings WHERE tenant_id = app.current_tenant_id()`).Scan(&days)
+	return days, err
+}
+
 // monthDays is a month of days, and the days the rules flag for HR (IMP-156): past working days
 // of the shift while employed, not holidays, weekly offs, leave (a half day too) or work from
 // home, and without a correction waiting: no punches and no approved correction is "Absent?"
 // (when on); fewer minutes worked than the threshold in force that day is a half day (unless 0).
 func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first time.Time, withLimit bool) (api.AttendanceMonth, map[string]flagWant, error) {
 	out := api.AttendanceMonth{Month: first.Format("2006-01"), Data: []api.AttendanceDay{}}
+	// KL-119 (D-22b (3); IMP-388): the company's correction window, for the month's correctable days.
+	window, err := correctionWindow(ctx, tx)
+	if err != nil {
+		return out, nil, err
+	}
+	out.CorrectionDays = window
 	wants := map[string]flagWant{}
 	last := first.AddDate(0, 1, -1)
 	cal, err := leave.ReadCalendar(ctx, tx, employee, first, last)
@@ -715,8 +726,12 @@ func (h *Handlers) RequestAttendanceCorrection(ctx context.Context, req api.Requ
 		if d.After(today) {
 			return module.Invalid("/workDate", "invalid", "A correction is for today or an earlier day.")
 		}
-		if d.Before(today.AddDate(0, 0, -correctionDays)) {
-			return module.Invalid("/workDate", "invalid", fmt.Sprintf("A correction goes back at most %d days.", correctionDays))
+		window, err := correctionWindow(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if d.Before(today.AddDate(0, 0, -window)) {
+			return module.Invalid("/workDate", "invalid", fmt.Sprintf("A correction goes back at most %d days.", window))
 		}
 		var joined time.Time
 		if err := tx.QueryRow(ctx, `SELECT joining_date FROM employees WHERE id = $1`, me).Scan(&joined); err != nil {

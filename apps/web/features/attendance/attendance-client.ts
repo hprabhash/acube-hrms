@@ -108,7 +108,7 @@ export function daysBefore(d: string, days: number): string {
 
 type Field = "workDate" | "checkIn" | "checkOut" | "reason";
 const FIELD_TEXT: Record<Field, string> = {
-  workDate: "Choose today or a day in the last 60 days.",
+  workDate: "Choose today or an earlier day within the company's correction window.",
   checkIn: "Use a time in 15-minute steps, before check-out.",
   checkOut: "Use a time in 15-minute steps, after check-in.",
   reason: "Give a reason of up to 500 characters.",

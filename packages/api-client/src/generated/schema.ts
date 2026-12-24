@@ -12761,6 +12761,8 @@ export type components = {
          */
         readonly AttendanceFlagStatus: "open" | "confirmed_lop" | "dismissed";
         readonly AttendanceMonth: {
+            /** @description KL-119 (D-22b (3); IMP-388): how many days back a correction may be asked for, the company's attendance setting; a day in a month whose payroll is approved is never correctable. */
+            readonly correctionDays: number;
             readonly data: readonly components["schemas"]["AttendanceDay"][];
             /** @description Days of the month marked late (IMP-146). Recorded only; never leave or loss of pay. */
             readonly lateDays: number;
@@ -12786,6 +12788,8 @@ export type components = {
         readonly AttendanceSettings: {
             /** @description A working day with no punches and no leave is flagged "Absent?" for HR to confirm as loss of pay (IMP-156). Provisional default on; never automatic. */
             readonly absentFlagEnabled: boolean;
+            /** @description KL-119 (owner decision D-22b (3); IMP-388): an employee may ask to correct a day at most this many days back, and never in a month whose payroll is approved. Default 60, the owner's rule; 1 to 60. */
+            readonly correctionDays: number;
             /** @description Z-33b (owner decision D-22): whether biometric devices may push punches. Off by default; while off, every device's push is refused. */
             readonly devicesEnabled: boolean;
             /** @description Z-32a (owner decision D-22b (1)): a check-out more than this many minutes before the shift ends marks the day early leave, recorded only, never leave or pay. Default 15; 0 turns it off. */
@@ -12815,6 +12819,8 @@ export type components = {
         readonly AttendanceSettingsPut: {
             /** @description Left out, unchanged. */
             readonly absentFlagEnabled?: boolean;
+            /** @description Left out, unchanged (KL-119). */
+            readonly correctionDays?: number;
             /** @description Z-33b (D-22): biometric devices on or off. Left out, unchanged. */
             readonly devicesEnabled?: boolean;
             /** @description Left out, unchanged (Z-32a). */
@@ -24085,6 +24091,7 @@ export interface operations {
                      *       "absentFlagEnabled": true,
                      *       "earlyLeaveMinutes": 15,
                      *       "missedCheckOutFlagDays": 3,
+                     *       "correctionDays": 60,
                      *       "flagReviewDay": 1,
                      *       "overtimeWeeklyMinutes": 2880,
                      *       "overtimeRatePercent": 200,
@@ -24164,6 +24171,7 @@ export interface operations {
                      *       "absentFlagEnabled": true,
                      *       "earlyLeaveMinutes": 15,
                      *       "missedCheckOutFlagDays": 3,
+                     *       "correctionDays": 60,
                      *       "flagReviewDay": 1,
                      *       "overtimeWeeklyMinutes": 2880,
                      *       "overtimeRatePercent": 200,
@@ -24249,6 +24257,7 @@ export interface operations {
                      *       "absentFlagEnabled": true,
                      *       "earlyLeaveMinutes": 15,
                      *       "missedCheckOutFlagDays": 3,
+                     *       "correctionDays": 60,
                      *       "flagReviewDay": 1,
                      *       "overtimeWeeklyMinutes": 2880,
                      *       "overtimeRatePercent": 200,
@@ -27753,6 +27762,7 @@ export interface operations {
                      * @example {
                      *       "month": "2026-12",
                      *       "lateDays": 0,
+                     *       "correctionDays": 60,
                      *       "data": [
                      *         {
                      *           "date": "2026-12-11",
@@ -41102,6 +41112,7 @@ export interface operations {
                      * @example {
                      *       "month": "2026-12",
                      *       "lateDays": 0,
+                     *       "correctionDays": 60,
                      *       "data": [
                      *         {
                      *           "date": "2026-12-11",

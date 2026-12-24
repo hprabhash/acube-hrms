@@ -7753,7 +7753,9 @@ type AttendanceFlagStatus string
 
 // AttendanceMonth defines model for AttendanceMonth.
 type AttendanceMonth struct {
-	Data []AttendanceDay `json:"data"`
+	// CorrectionDays KL-119 (D-22b (3); IMP-388): how many days back a correction may be asked for, the company's attendance setting; a day in a month whose payroll is approved is never correctable.
+	CorrectionDays int             `json:"correctionDays"`
+	Data           []AttendanceDay `json:"data"`
 
 	// LateDays Days of the month marked late (IMP-146). Recorded only; never leave or loss of pay.
 	LateDays int    `json:"lateDays"`
@@ -7786,6 +7788,9 @@ type AttendanceReportRow struct {
 type AttendanceSettings struct {
 	// AbsentFlagEnabled A working day with no punches and no leave is flagged "Absent?" for HR to confirm as loss of pay (IMP-156). Provisional default on; never automatic.
 	AbsentFlagEnabled bool `json:"absentFlagEnabled"`
+
+	// CorrectionDays KL-119 (owner decision D-22b (3); IMP-388): an employee may ask to correct a day at most this many days back, and never in a month whose payroll is approved. Default 60, the owner's rule; 1 to 60.
+	CorrectionDays int `json:"correctionDays"`
 
 	// DevicesEnabled Z-33b (owner decision D-22): whether biometric devices may push punches. Off by default; while off, every device's push is refused.
 	DevicesEnabled bool `json:"devicesEnabled"`
@@ -7830,6 +7835,9 @@ type AttendanceSettings struct {
 type AttendanceSettingsPut struct {
 	// AbsentFlagEnabled Left out, unchanged.
 	AbsentFlagEnabled *bool `json:"absentFlagEnabled,omitempty"`
+
+	// CorrectionDays Left out, unchanged (KL-119).
+	CorrectionDays *int `json:"correctionDays,omitempty"`
 
 	// DevicesEnabled Z-33b (D-22): biometric devices on or off. Left out, unchanged.
 	DevicesEnabled *bool `json:"devicesEnabled,omitempty"`

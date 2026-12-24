@@ -72,7 +72,7 @@ function attendanceApi(over: (c: Call) => [number, unknown?] | null = () => null
     if (o) return o;
     if (c.url === "/me/attendance/today")
       return [200, { date: "2026-12-10", checkedIn, punches: checkedIn ? [punch("t1", "2026-12-10T03:45:00Z", "in")] : [] }];
-    if (c.url === "/me/attendance/days") return [200, { month: "2026-12", data: december() }];
+    if (c.url === "/me/attendance/days") return [200, { month: "2026-12", lateDays: 0, correctionDays: 60, data: december() }];
     if (c.url === "/me/attendance/corrections" && c.method === "GET") return [200, page([correction("c1"), correction("c2", { workDate: "2026-11-20", status: "rejected", decisionComment: "You were on leave" })])];
     return [500];
   });
@@ -121,7 +121,7 @@ describe("MyAttendance", () => {
         return [201, punch("n1", "2026-12-10T03:47:00Z", "in")];
       }
       if (c.url === "/me/attendance/today") return [200, { date: "2026-12-10", checkedIn: inNow, punches: inNow ? [punch("n1", "2026-12-10T03:47:00Z", "in")] : [] }];
-      if (c.url === "/me/attendance/days") return [200, { month: "2026-12", data: december() }];
+      if (c.url === "/me/attendance/days") return [200, { month: "2026-12", lateDays: 0, correctionDays: 60, data: december() }];
       if (c.url === "/me/attendance/corrections") return [200, page([])];
       return [500];
     });
@@ -209,6 +209,22 @@ describe("MyAttendance", () => {
       checkOutNextDay: true,
       reason: "Night shift, phone died",
     });
+  });
+
+  // KL-119 (owner decision D-22b (3); IMP-388): the company's correction window, not a fixed 60 days.
+  it("offers a correction only within the company's window", async () => {
+    const { api } = attendanceApi((c) => (c.url === "/me/attendance/days" ? [200, { month: "2026-12", lateDays: 0, correctionDays: 5, data: december() }] : null));
+    const user = userEvent.setup();
+    render(<MyAttendance api={api} today="2026-12-10" timeZone={TZ} />);
+    const days = await screen.findByRole("list", { name: "Days of December 2026" });
+    await user.click(within(days).getByRole("button", { name: /Wednesday, 2 December/ }));
+    const old = screen.getByRole("region", { name: "Wednesday, 2 December" });
+    expect(within(old).queryByRole("button", { name: "Request correction" })).toBeNull();
+    await user.click(within(days).getByRole("button", { name: /Tuesday, 8 December/ }));
+    await user.click(within(screen.getByRole("region", { name: "Tuesday, 8 December" })).getByRole("button", { name: "Request correction" }));
+    const dialog = await screen.findByRole("dialog", { name: "Request correction" });
+    const date = within(dialog).getByLabelText(/^Day/);
+    expect(date.getAttribute("min")).toBe("2026-12-05");
   });
 
   it("lists my corrections and cancels a pending one", async () => {

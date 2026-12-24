@@ -103,7 +103,7 @@ export function ShiftsAndRules({
   const [settings, reloadSettings] = useLoad(() => getAttendanceSettings(api), [api]);
   const [editing, setEditing] = useState<{ mode: "add" } | { mode: "edit"; shift: Shift } | null>(null);
   const [policy] = useLoad(() => listPolicySettings(api), [api]);
-  const [rule, setRule] = useState<"grace" | "half" | "absent" | "early" | "missed" | "review" | "overtime" | "otpay" | null>(null);
+  const [rule, setRule] = useState<"grace" | "half" | "absent" | "early" | "missed" | "window" | "review" | "overtime" | "otpay" | null>(null);
   if (shifts.kind === "loading" || settings.kind === "loading") return <LoadingRows label="Loading shifts and rules" />;
   if (shifts.kind !== "ok") return <ErrorState message={failMessage(shifts)} onRetry={reloadShifts} />;
   if (settings.kind !== "ok") return <ErrorState message={failMessage(settings)} onRetry={reloadSettings} />;
@@ -289,6 +289,21 @@ export function ShiftsAndRules({
               {editRules && (
                 <button type="button" className={smallButton} onClick={() => setRule("missed")}>
                   Change missed check-out
+                </button>
+              )}
+            </li>
+            {/* KL-119 (D-22b (3); IMP-388): how far back an employee may ask for a correction. */}
+            <li className={rowClass}>
+              <span className="grid flex-1 gap-0.5">
+                <span className="font-semibold text-ac-fg">Correction window</span>
+                <span className="text-[12px] text-ac-muted">
+                  {`An employee may ask to correct a day up to ${st.correctionDays} ${st.correctionDays === 1 ? "day" : "days"} back · never in a month whose payroll is approved`}
+                </span>
+              </span>
+              <span className="font-semibold text-ac-fg">{`${st.correctionDays} d`}</span>
+              {editRules && (
+                <button type="button" className={smallButton} onClick={() => setRule("window")}>
+                  Change correction window
                 </button>
               )}
             </li>
@@ -508,6 +523,32 @@ export function ShiftsAndRules({
         })}
         invalidMessages={{ missedCheckOutFlagDays: { out_of_range: "Give 1 to 30 working days." } }}
         save={(v, from) => rulesFrom(from)({ graceMinutes: st.graceMinutes, missedCheckOutFlagDays: Number(v.missedCheckOutFlagDays) })}
+        conflictMessages={RULE_CONFLICTS}
+        dated={datedRules}
+        onSaved={rulesSaved}
+      />
+      <RecordEditor<Schemas["AttendanceSettings"]>
+        open={rule === "window"}
+        onOpenChange={(o) => !o && setRule(null)}
+        title="Change the correction window"
+        submitLabel="Save"
+        fields={[
+          {
+            name: "correctionDays",
+            label: "Corrections go back at most (days)",
+            required: true,
+            inputType: "number",
+            hint: "An employee may ask to correct a day at most this many days back, and never in a month whose payroll is approved. 1 to 60. Default 60 (owner decision D-22b).",
+          },
+        ]}
+        initial={{ correctionDays: String(st.correctionDays) }}
+        editing
+        conflictField="correctionDays"
+        check={(v) => ({
+          correctionDays: /^\d+$/.test(v.correctionDays ?? "") && Number(v.correctionDays) >= 1 && Number(v.correctionDays) <= 60 ? undefined : "Give 1 to 60 days.",
+        })}
+        invalidMessages={{ correctionDays: { out_of_range: "Give 1 to 60 days." } }}
+        save={(v, from) => rulesFrom(from)({ graceMinutes: st.graceMinutes, correctionDays: Number(v.correctionDays) })}
         conflictMessages={RULE_CONFLICTS}
         dated={datedRules}
         onSaved={rulesSaved}

@@ -405,8 +405,15 @@ TeamAttendance:
         $ref: "#/TeamAttendanceRow"
 AttendanceMonth:
   type: object
-  required: [month, data, lateDays]
+  required: [month, data, lateDays, correctionDays]
   properties:
+    correctionDays:
+      type: integer
+      minimum: 1
+      maximum: 60
+      description: >-
+        KL-119 (D-22b (3); IMP-388): how many days back a correction may be asked for, the company's
+        attendance setting; a day in a month whose payroll is approved is never correctable.
     lateDays:
       type: integer
       minimum: 0
