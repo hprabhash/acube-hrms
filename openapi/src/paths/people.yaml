@@ -97,6 +97,7 @@ _employeeA: &employeeA
   exitDate: null
   employmentType: full_time
   contractEnds: null
+  workPercent: 100
   status: active
   hasSignIn: true
   signInStatus: active

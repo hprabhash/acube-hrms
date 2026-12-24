@@ -81,3 +81,59 @@ func TestPmDashboardRepeatFlagsAndWorkFromHome(t *testing.T) {
 		t.Fatalf("Divya's work from home: %+v", wfh)
 	}
 }
+
+// D-61 (c): a part-time person's work percent scales their available hours on the dashboard and
+// judges their planner allocation against their own capacity (migration 00248).
+func TestPartTimeCapacity(t *testing.T) {
+	e := apitest.New(t)
+	e.Exec(`UPDATE tenants SET timezone = 'Asia/Kolkata' WHERE id = $1`, apitest.TenantA)
+	s := admin(e)
+	w, _, _, _ := pmFixture(t, e, s)
+	// Divya works a quarter of a full-time week: her approved 10 h are her whole 10 h available.
+	e.Exec(`UPDATE employees SET work_percent = 25 WHERE id = $1`, divyaEmployee)
+	pm := e.SignIn("pm@tenant-a.example")
+
+	type person struct {
+		Employee           struct{ DisplayName string }
+		AvailableHours     string
+		UtilisationPercent *int
+		WorkPercent        int
+	}
+	d := apitest.JSON[struct {
+		People []person
+		Flags  []struct{ Kind, Name string }
+	}](t, e.Do(http.MethodGet, "/api/v1/pm/dashboard?week="+isoWeek(w), pm, nil), 200)
+	by := map[string]person{}
+	for _, p := range d.People {
+		by[p.Employee.DisplayName] = p
+	}
+	if p := by["Divya Natarajan"]; p.WorkPercent != 25 || p.AvailableHours != "10.00" || p.UtilisationPercent == nil || *p.UtilisationPercent != 100 {
+		t.Fatalf("Divya's quarter week: %+v", p)
+	}
+	if p := by["Asha A"]; p.WorkPercent != 100 || p.AvailableHours != "40.00" {
+		t.Fatalf("Asha full time: %+v", p)
+	}
+	for _, f := range d.Flags {
+		if f.Name == "Divya Natarajan" {
+			t.Fatalf("Divya is not under-utilised at a quarter week: %+v", d.Flags)
+		}
+	}
+
+	type row struct {
+		Employee                  struct{ DisplayName string }
+		WorkPercent, TotalPercent int
+		OverAllocated, Bench      bool
+	}
+	pl := apitest.JSON[struct{ Rows []row }](t, e.Do(http.MethodGet, "/api/v1/resource-planner", pm, nil), 200)
+	got := map[string]row{}
+	for _, r := range pl.Rows {
+		got[r.Employee.DisplayName] = r
+	}
+	// Both are assigned 100 % of a full-time month; for Divya that is four times her capacity.
+	if r := got["Divya Natarajan"]; r.WorkPercent != 25 || r.TotalPercent != 100 || !r.OverAllocated || r.Bench {
+		t.Fatalf("Divya over her capacity: %+v", r)
+	}
+	if r := got["Asha A"]; r.WorkPercent != 100 || r.TotalPercent != 100 || r.OverAllocated {
+		t.Fatalf("Asha at her capacity: %+v", r)
+	}
+}

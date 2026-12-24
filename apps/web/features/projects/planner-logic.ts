@@ -59,6 +59,8 @@ export function subLine(r: PlannerRow, month: string, monthDays?: number): strin
   if (r.joiningDate.startsWith(month)) parts.push(`Joins ${fmt(r.joiningDate, { day: "numeric", month: "short" })}`);
   if (r.exitDate?.startsWith(month)) parts.push(`Leaves ${fmt(r.exitDate, { day: "numeric", month: "short" })}`);
   if (monthDays !== undefined && r.workingDays !== monthDays) parts.push(`${r.workingDays} working day${r.workingDays === 1 ? "" : "s"}`);
+  // D-61 (c): a part-time person, whose allocation is judged against this share.
+  if (r.workPercent < 100) parts.push(`Part time ${r.workPercent}%`);
   return parts.length ? parts.join(" · ") : "No designation";
 }
 

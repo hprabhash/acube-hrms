@@ -12243,6 +12243,7 @@
          "exitDate": null,
          "employmentType": "full_time",
          "contractEnds": null,
+         "workPercent": 100,
          "status": "active",
          "hasSignIn": false,
          "signInStatus": "none",
@@ -12517,6 +12518,7 @@
          "exitDate": null,
          "employmentType": "full_time",
          "contractEnds": null,
+         "workPercent": 100,
          "status": "active",
          "hasSignIn": true,
          "signInStatus": "active",
@@ -12630,6 +12632,7 @@
          "exitDate": null,
          "employmentType": "full_time",
          "contractEnds": null,
+         "workPercent": 100,
          "status": "active",
          "hasSignIn": true,
          "signInStatus": "active",
@@ -62334,7 +62337,8 @@
            "loggedHours": "41.50",
            "availableHours": "40.00",
            "leaveDays": 0,
-           "utilisationPercent": 104
+           "utilisationPercent": 104,
+           "workPercent": 100
           }
          ],
          "flags": [
@@ -62684,6 +62688,7 @@
            "designation": "Engineer",
            "joiningDate": "2026-01-05",
            "workingDays": 22,
+           "workPercent": 100,
            "exitDate": null,
            "segments": [
             {
@@ -76091,6 +76096,13 @@
      }
     }
    },
+   "WorkPercent": {
+    "type": "integer",
+    "minimum": 10,
+    "maximum": 100,
+    "multipleOf": 5,
+    "description": "The working share of a full-time week, for part-time staff; 100 is full time (D-61). A planning input for the project dashboard and resource planner only, not a pay or leave rule."
+   },
    "EmployeeSignInStatus": {
     "type": "string",
     "enum": [
@@ -76120,6 +76132,7 @@
      "exitDate",
      "employmentType",
      "contractEnds",
+     "workPercent",
      "status",
      "hasSignIn",
      "signInStatus",
@@ -76208,6 +76221,9 @@
       ],
       "format": "date",
       "description": "The end of a fixed-term contract; null otherwise."
+     },
+     "workPercent": {
+      "$ref": "#/components/schemas/WorkPercent"
      },
      "status": {
       "$ref": "#/components/schemas/EmployeeStatus"
@@ -76399,6 +76415,9 @@
       ],
       "format": "date",
       "description": "Required on a fixed term, after the joining date; null otherwise."
+     },
+     "workPercent": {
+      "$ref": "#/components/schemas/WorkPercent"
      },
      "personalEmail": {
       "type": [
@@ -100725,11 +100744,15 @@
      "loggedHours",
      "availableHours",
      "leaveDays",
-     "utilisationPercent"
+     "utilisationPercent",
+     "workPercent"
     ],
     "properties": {
      "employee": {
       "$ref": "#/components/schemas/PersonRef"
+     },
+     "workPercent": {
+      "$ref": "#/components/schemas/WorkPercent"
      },
      "timesheetStatus": {
       "$ref": "#/components/schemas/TimesheetWeekStatus"
@@ -100746,7 +100769,8 @@
       "description": "The week's hours on every project once submitted or approved; null otherwise."
      },
      "availableHours": {
-      "$ref": "#/components/schemas/Hours"
+      "$ref": "#/components/schemas/Hours",
+      "description": "The working week less approved leave, scaled by the person's work percent (D-61 (c))."
      },
      "leaveDays": {
       "type": "number",
@@ -101300,6 +101324,7 @@
      "joiningDate",
      "exitDate",
      "workingDays",
+     "workPercent",
      "segments",
      "totalPercent",
      "overAllocated",
@@ -101332,6 +101357,9 @@
       "type": "integer",
       "description": "Z-92e (D-47): the person's working days of the month, weekly offs and their branch's published holidays left out; each share is weighted by these."
      },
+     "workPercent": {
+      "$ref": "#/components/schemas/WorkPercent"
+     },
      "segments": {
       "type": "array",
       "items": {
@@ -101340,13 +101368,15 @@
      },
      "totalPercent": {
       "type": "integer",
-      "description": "The rounded sum of the segments."
+      "description": "The rounded sum of the segments, as shares of a full-time month."
      },
      "overAllocated": {
-      "type": "boolean"
+      "type": "boolean",
+      "description": "D-61 (c): above the threshold of the person's own capacity (their work percent)."
      },
      "bench": {
-      "type": "boolean"
+      "type": "boolean",
+      "description": "Below the bench threshold of the person's own capacity."
      }
     }
    },

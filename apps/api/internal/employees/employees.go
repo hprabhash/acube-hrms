@@ -251,7 +251,7 @@ func (h *Handlers) ListEmployees(ctx context.Context, req api.ListEmployeesReque
 
 const employeeCols = `e.id, e.employee_code, e.first_name, e.middle_name, e.last_name, e.preferred_name, ` + displayName + `,
   e.work_email, e.mobile_phone, e.birth_date, e.joining_date, e.exit_date, e.status, e.user_id IS NOT NULL, e.updated_at, e.gender,
-  e.employment_type, e.contract_ends, COALESCE((SELECT u.status FROM users u WHERE u.tenant_id = e.tenant_id AND u.id = e.user_id), 'none'), ` + contactCols + `, ` + positionCols
+  e.employment_type, e.contract_ends, e.work_percent, COALESCE((SELECT u.status FROM users u WHERE u.tenant_id = e.tenant_id AND u.id = e.user_id), 'none'), ` + contactCols + `, ` + positionCols
 
 func loadEmployee(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Employee, time.Time, error) {
 	var x api.Employee
@@ -263,7 +263,7 @@ func loadEmployee(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Emp
 	var pr positionRow
 	var c api.EmployeeContact
 	dest := append(append([]any{&x.Id, &x.EmployeeCode, &x.FirstName, &x.MiddleName, &x.LastName, &x.PreferredName, &x.DisplayName,
-		&work, &x.MobilePhone, &birth, &joining, &exit, &status, &x.HasSignIn, &updated, &x.Gender, &employment, &ends, &x.SignInStatus}, contactDest(&c)...), pr.dest()...)
+		&work, &x.MobilePhone, &birth, &joining, &exit, &status, &x.HasSignIn, &updated, &x.Gender, &employment, &ends, &x.WorkPercent, &x.SignInStatus}, contactDest(&c)...), pr.dest()...)
 	err := tx.QueryRow(ctx, `SELECT `+employeeCols+` FROM employees e`+positionJoin+` WHERE e.id = $1`, id).Scan(dest...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return x, updated, module.NotFound()
@@ -555,6 +555,15 @@ func (h *Handlers) UpdateEmployee(ctx context.Context, req api.UpdateEmployeeReq
 			return err
 		}
 		employmentChanged := employment != cur.EmploymentType || !sameDate(ends, curEnds)
+		// The working share (D-61 (c)): 10 to 100 in steps of 5, its own function and audit.
+		share := cur.WorkPercent
+		if in.WorkPercent != nil {
+			share = *in.WorkPercent
+		}
+		if share < 10 || share > 100 || share%5 != 0 {
+			return module.Invalid("/workPercent", "range", "Choose from 10 to 100 %, in steps of 5.")
+		}
+		shareChanged := share != cur.WorkPercent
 		recordChanged := first != cur.FirstName || last != cur.LastName || !joining.Equal(cur.JoiningDate.Time) || !sameText(middle, cur.MiddleName) ||
 			!sameText(preferred, cur.PreferredName) || !sameText(mobile, cur.MobilePhone) || !sameText(work, curWork) || !sameDate(birth, curBirth)
 		// The contact fields (IMP-142), checked before anything is written.
@@ -562,7 +571,7 @@ func (h *Handlers) UpdateEmployee(ctx context.Context, req api.UpdateEmployeeReq
 		if err != nil {
 			return err
 		}
-		if !recordChanged && !genderChanged && !employmentChanged && len(contact) == 0 {
+		if !recordChanged && !genderChanged && !employmentChanged && !shareChanged && len(contact) == 0 {
 			x, v = cur, curV
 			return nil
 		}
@@ -589,6 +598,11 @@ func (h *Handlers) UpdateEmployee(ctx context.Context, req api.UpdateEmployeeReq
 		}
 		if !employmentFirst {
 			if err := setEmployment(); err != nil {
+				return err
+			}
+		}
+		if shareChanged {
+			if err := tx.QueryRow(ctx, `SELECT app.app_set_employee_work_percent($1, $2, $3)`, req.EmployeeId, updated, share).Scan(&updated); err != nil {
 				return err
 			}
 		}

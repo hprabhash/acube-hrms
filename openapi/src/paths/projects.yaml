@@ -699,6 +699,7 @@ pm-dashboard:
                   availableHours: "40.00"
                   leaveDays: 0
                   utilisationPercent: 104
+                  workPercent: 100
               flags:
                 - { kind: budget, name: P, employeeId: null, projectId: 00000000-0000-7000-8000-0000000000a8, requestId: null, percent: 88, days: null, weeksInARow: null }
               trend:
@@ -850,6 +851,7 @@ resource-planner:
                   designation: Engineer
                   joiningDate: "2026-01-05"
                   workingDays: 22
+                  workPercent: 100
                   exitDate: null
                   segments:
                     - { projectId: 00000000-0000-7000-8000-0000000000a8, projectCode: P1, projectName: P, clientName: Client one, billable: true, percent: 80 }

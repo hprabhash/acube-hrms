@@ -9565,6 +9565,9 @@ type Employee struct {
 	// Status onboarding is a new joiner before their joining day (IMP-121); onboarding moves them to the company's joining status (probation by default) or, if withdrawn, to exited. Other status changes arrive with the exit slice.
 	Status    EmployeeStatus       `json:"status"`
 	WorkEmail *openapi_types.Email `json:"workEmail"`
+
+	// WorkPercent The working share of a full-time week, for part-time staff; 100 is full time (D-61). A planning input for the project dashboard and resource planner only, not a pay or leave rule.
+	WorkPercent WorkPercent `json:"workPercent"`
 }
 
 // EmployeeAadhaar The last 4 digits of the employee's Aadhaar number, masked as XXXX XXXX 1234, with the consent they were recorded with and the notice in force (IMP-170). Never the full number.
@@ -9785,6 +9788,9 @@ type EmployeePatch struct {
 	PersonalEmail    *openapi_types.Email `json:"personalEmail"`
 	PreferredName    *string              `json:"preferredName"`
 	WorkEmail        *openapi_types.Email `json:"workEmail"`
+
+	// WorkPercent The working share of a full-time week, for part-time staff; 100 is full time (D-61). A planning input for the project dashboard and resource planner only, not a pay or leave rule.
+	WorkPercent *WorkPercent `json:"workPercent,omitempty"`
 }
 
 // EmployeePtExemption The professional-tax exemption class recorded for the employee (IMP-099), or null. A class exempts only where the state's law lists it: armed forces (Maharashtra), a benchmark disability of 40% or more (Maharashtra, Telangana), a parent or guardian of a child with one (Maharashtra). Age 65 or over is read from the date of birth, not recorded here. Sensitive: it may reveal a disability.
@@ -14729,7 +14735,7 @@ type PmFlagKind string
 
 // PmPerson defines model for PmPerson.
 type PmPerson struct {
-	// AvailableHours Decimal hours as a string.
+	// AvailableHours The working week less approved leave, scaled by the person's work percent (D-61 (c)).
 	AvailableHours Hours `json:"availableHours"`
 
 	// Employee A reference to an employee, with display fields only.
@@ -14744,6 +14750,9 @@ type PmPerson struct {
 	// TimesheetStatus The person's timesheet for the week; none when they have not started one.
 	TimesheetStatus    TimesheetWeekStatus `json:"timesheetStatus"`
 	UtilisationPercent *int                `json:"utilisationPercent"`
+
+	// WorkPercent The working share of a full-time week, for part-time staff; 100 is full time (D-61). A planning input for the project dashboard and resource planner only, not a pay or leave rule.
+	WorkPercent WorkPercent `json:"workPercent"`
 }
 
 // PmProject defines model for PmProject.
@@ -15738,6 +15747,7 @@ type ResourcePlannerScope string
 
 // ResourcePlannerRow defines model for ResourcePlannerRow.
 type ResourcePlannerRow struct {
+	// Bench Below the bench threshold of the person's own capacity.
 	Bench bool `json:"bench"`
 
 	// Designation The position in force at the month's end, or the person's last day.
@@ -15747,13 +15757,18 @@ type ResourcePlannerRow struct {
 	Employee PersonRef `json:"employee"`
 
 	// ExitDate The last working day, when one is set.
-	ExitDate      *openapi_types.Date      `json:"exitDate"`
-	JoiningDate   openapi_types.Date       `json:"joiningDate"`
+	ExitDate    *openapi_types.Date `json:"exitDate"`
+	JoiningDate openapi_types.Date  `json:"joiningDate"`
+
+	// OverAllocated D-61 (c): above the threshold of the person's own capacity (their work percent).
 	OverAllocated bool                     `json:"overAllocated"`
 	Segments      []ResourcePlannerSegment `json:"segments"`
 
-	// TotalPercent The rounded sum of the segments.
+	// TotalPercent The rounded sum of the segments, as shares of a full-time month.
 	TotalPercent int `json:"totalPercent"`
+
+	// WorkPercent The working share of a full-time week, for part-time staff; 100 is full time (D-61). A planning input for the project dashboard and resource planner only, not a pay or leave rule.
+	WorkPercent WorkPercent `json:"workPercent"`
 
 	// WorkingDays Z-92e (D-47): the person's working days of the month, weekly offs and their branch's published holidays left out; each share is weighted by these.
 	WorkingDays int `json:"workingDays"`
@@ -19491,6 +19506,9 @@ type WorkFromHomeRequest struct {
 	StartDate  openapi_types.Date `json:"startDate"`
 	Status     LeaveRequestStatus `json:"status"`
 }
+
+// WorkPercent The working share of a full-time week, for part-time staff; 100 is full time (D-61). A planning input for the project dashboard and resource planner only, not a pay or leave rule.
+type WorkPercent = int
 
 // YearToDateImport defines model for YearToDateImport.
 type YearToDateImport struct {

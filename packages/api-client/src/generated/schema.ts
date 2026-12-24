@@ -14328,6 +14328,7 @@ export type components = {
             readonly status: components["schemas"]["EmployeeStatus"];
             /** Format: email */
             readonly workEmail: string | null;
+            readonly workPercent: components["schemas"]["WorkPercent"];
         };
         /** @description The last 4 digits of the employee's Aadhaar number, masked as XXXX XXXX 1234, with the consent they were recorded with and the notice in force (IMP-170). Never the full number. */
         readonly EmployeeAadhaar: {
@@ -14507,6 +14508,7 @@ export type components = {
             readonly preferredName?: string | null;
             /** Format: email */
             readonly workEmail?: string | null;
+            readonly workPercent?: components["schemas"]["WorkPercent"];
         };
         /** @description The professional-tax exemption class recorded for the employee (IMP-099), or null. A class exempts only where the state's law lists it: armed forces (Maharashtra), a benchmark disability of 40% or more (Maharashtra, Telangana), a parent or guardian of a child with one (Maharashtra). Age 65 or over is read from the date of birth, not recorded here. Sensitive: it may reveal a disability. */
         readonly EmployeePtExemption: {
@@ -18240,6 +18242,7 @@ export type components = {
             readonly weeksInARow: number | null;
         };
         readonly PmPerson: {
+            /** @description The working week less approved leave, scaled by the person's work percent (D-61 (c)). */
             readonly availableHours: components["schemas"]["Hours"];
             readonly employee: components["schemas"]["PersonRef"];
             /**
@@ -18251,6 +18254,7 @@ export type components = {
             readonly loggedHours: components["schemas"]["Hours"] | null;
             readonly timesheetStatus: components["schemas"]["TimesheetWeekStatus"];
             readonly utilisationPercent: number | null;
+            readonly workPercent: components["schemas"]["WorkPercent"];
         };
         readonly PmProject: {
             readonly approvedHours: components["schemas"]["Hours"];
@@ -19092,6 +19096,7 @@ export type components = {
             readonly settings: components["schemas"]["PlannerSettings"];
         };
         readonly ResourcePlannerRow: {
+            /** @description Below the bench threshold of the person's own capacity. */
             readonly bench: boolean;
             /** @description The position in force at the month's end, or the person's last day. */
             readonly designation: string | null;
@@ -19103,12 +19108,14 @@ export type components = {
             readonly exitDate: string | null;
             /** Format: date */
             readonly joiningDate: string;
+            /** @description D-61 (c): above the threshold of the person's own capacity (their work percent). */
             readonly overAllocated: boolean;
             readonly segments: readonly components["schemas"]["ResourcePlannerSegment"][];
-            /** @description The rounded sum of the segments. */
+            /** @description The rounded sum of the segments, as shares of a full-time month. */
             readonly totalPercent: number;
             /** @description Z-92e (D-47): the person's working days of the month, weekly offs and their branch's published holidays left out; each share is weighted by these. */
             readonly workingDays: number;
+            readonly workPercent: components["schemas"]["WorkPercent"];
         };
         /** @description A person's allocation on one project in the month, weighted by the working days it covers. With project scope, the person's projects the caller does not manage are one segment with no project. */
         readonly ResourcePlannerSegment: {
@@ -21928,6 +21935,8 @@ export type components = {
             readonly startDate: string;
             readonly status: components["schemas"]["LeaveRequestStatus"];
         };
+        /** @description The working share of a full-time week, for part-time staff; 100 is full time (D-61). A planning input for the project dashboard and resource planner only, not a pay or leave rule. */
+        readonly WorkPercent: number;
         readonly YearToDateImport: {
             /** @description UTF-8 CSV (Z-43e; D-37) with a header row naming the columns employee_code, tax_year (the year it starts in: 2026 is 2026-27), paid_through (YYYY-MM, the last month paid outside ACUBE), months_paid (months with a regular salary), gross, taxable, tds, and optionally employee_pf, professional_tax, hra, basic and half_year_gross (the gross in the professional-tax half-year holding paid_through), in any order. Amounts in rupees, up to two decimal places. Up to 1,000 rows. */
             readonly csv: string;
@@ -27892,6 +27901,7 @@ export interface operations {
                      *       "exitDate": null,
                      *       "employmentType": "full_time",
                      *       "contractEnds": null,
+                     *       "workPercent": 100,
                      *       "status": "active",
                      *       "hasSignIn": false,
                      *       "signInStatus": "none",
@@ -27959,6 +27969,7 @@ export interface operations {
                      *       "exitDate": null,
                      *       "employmentType": "full_time",
                      *       "contractEnds": null,
+                     *       "workPercent": 100,
                      *       "status": "active",
                      *       "hasSignIn": true,
                      *       "signInStatus": "active",
@@ -28037,6 +28048,7 @@ export interface operations {
                      *       "exitDate": null,
                      *       "employmentType": "full_time",
                      *       "contractEnds": null,
+                     *       "workPercent": 100,
                      *       "status": "active",
                      *       "hasSignIn": true,
                      *       "signInStatus": "active",
@@ -58060,7 +58072,8 @@ export interface operations {
                      *           "loggedHours": "41.50",
                      *           "availableHours": "40.00",
                      *           "leaveDays": 0,
-                     *           "utilisationPercent": 104
+                     *           "utilisationPercent": 104,
+                     *           "workPercent": 100
                      *         }
                      *       ],
                      *       "flags": [
@@ -61166,6 +61179,7 @@ export interface operations {
                      *           "designation": "Engineer",
                      *           "joiningDate": "2026-01-05",
                      *           "workingDays": 22,
+                     *           "workPercent": 100,
                      *           "exitDate": null,
                      *           "segments": [
                      *             {

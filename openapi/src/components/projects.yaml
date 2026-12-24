@@ -503,7 +503,7 @@ ResourcePlannerSegment:
     percent: { type: number, format: double, description: "The weighted percent, to two decimals." }
 ResourcePlannerRow:
   type: object
-  required: [employee, designation, joiningDate, exitDate, workingDays, segments, totalPercent, overAllocated, bench]
+  required: [employee, designation, joiningDate, exitDate, workingDays, workPercent, segments, totalPercent, overAllocated, bench]
   properties:
     employee: { $ref: "./common.yaml#/schemas/PersonRef" }
     designation: { type: [string, "null"], description: "The position in force at the month's end, or the person's last day." }
@@ -514,10 +514,12 @@ ResourcePlannerRow:
       description: >-
         Z-92e (D-47): the person's working days of the month, weekly offs and their branch's published
         holidays left out; each share is weighted by these.
+    workPercent:
+      $ref: "./people.yaml#/WorkPercent"
     segments: { type: array, items: { $ref: "#/ResourcePlannerSegment" } }
-    totalPercent: { type: integer, description: The rounded sum of the segments. }
-    overAllocated: { type: boolean }
-    bench: { type: boolean }
+    totalPercent: { type: integer, description: "The rounded sum of the segments, as shares of a full-time month." }
+    overAllocated: { type: boolean, description: "D-61 (c): above the threshold of the person's own capacity (their work percent)." }
+    bench: { type: boolean, description: "Below the bench threshold of the person's own capacity." }
 ResourcePlanner:
   type: object
   description: >-
@@ -612,12 +614,13 @@ PmDashboard:
       items: { $ref: "#/PmApproval" }
 PmPerson:
   type: object
-  required: [employee, timesheetStatus, loggedHours, availableHours, leaveDays, utilisationPercent]
+  required: [employee, timesheetStatus, loggedHours, availableHours, leaveDays, utilisationPercent, workPercent]
   properties:
     employee: { $ref: "./common.yaml#/schemas/PersonRef" }
+    workPercent: { $ref: "./people.yaml#/WorkPercent" }
     timesheetStatus: { $ref: "#/TimesheetWeekStatus" }
     loggedHours: { oneOf: [{ $ref: "./common.yaml#/schemas/Hours" }, { type: "null" }], description: The week's hours on every project once submitted or approved; null otherwise. }
-    availableHours: { $ref: "./common.yaml#/schemas/Hours" }
+    availableHours: { $ref: "./common.yaml#/schemas/Hours", description: "The working week less approved leave, scaled by the person's work percent (D-61 (c))." }
     leaveDays: { type: number, format: double, description: Approved leave on working days that week. }
     utilisationPercent: { type: [integer, "null"] }
 PmFlag:

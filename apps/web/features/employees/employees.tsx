@@ -498,6 +498,10 @@ const EMPLOYMENT_OPTIONS = (Object.keys(EMPLOYMENT_WORDS) as EmploymentType[]).m
 const CONTRACT_ENDS_MISSING = "Enter the date the contract ends, after the joining date.";
 
 /** "Contract (fixed-term), ends 11 Jul 2027", or the type's word. */
+// D-61 (c): the working share of a full-time week, for part-time staff (10 to 100 in steps of 5).
+const WORK_PERCENT_OPTIONS = Array.from({ length: 19 }, (_, i) => 100 - i * 5).map((n) => ({ value: String(n), label: n === 100 ? "Full time (100%)" : `Part time, ${n}%` }));
+const workWords = (n: number) => (n >= 100 ? "Full time" : `Part time, ${n}% of a full-time week`);
+
 function employmentWords(x: Pick<Employee, "employmentType" | "contractEnds">): string {
   const words = EMPLOYMENT_WORDS[x.employmentType];
   return x.employmentType === "fixed_term" && x.contractEnds ? `${words}, ends ${formatDate(x.contractEnds)}` : words;
@@ -928,6 +932,7 @@ function Overview({ x }: { x: Employee }) {
     ["Gender", x.gender ? GENDER_WORDS[x.gender] : "—"],
     ["Joining date", formatDate(x.joiningDate)],
     ["Employment type", employmentWords(x)],
+    ["Working time", workWords(x.workPercent)],
     ["Exit date", formatDate(x.exitDate)],
     [
       "Sign-in account",
@@ -1951,6 +1956,7 @@ type EditForm = {
   joiningDate: string;
   employmentType: string;
   contractEnds: string;
+  workPercent: string;
 } & Record<(typeof HR_CONTACT)[number]["key"], string>;
 
 /** The contact fields HR sets on the record (IMP-142): all but the preferred name and mobile, above. */
@@ -1992,6 +1998,7 @@ function EditDialog({
     joiningDate: employee.joiningDate,
     employmentType: employee.employmentType,
     contractEnds: employee.contractEnds ?? "",
+    workPercent: String(employee.workPercent),
     ...(Object.fromEntries(HR_CONTACT.map((f) => [f.key, employee.contact?.[f.key] ?? ""])) as Record<(typeof HR_CONTACT)[number]["key"], string>),
   };
   const [f, setF] = useState<EditForm>(start);
@@ -2011,6 +2018,7 @@ function EditDialog({
     joiningDate: "Joining date",
     employmentType: "Employment type",
     contractEnds: "Contract ends",
+    workPercent: "Working time",
     ...(Object.fromEntries(HR_CONTACT.map((c) => [c.key, c.label])) as Record<(typeof HR_CONTACT)[number]["key"], string>),
   };
 
@@ -2030,13 +2038,14 @@ function EditDialog({
     // Only what changed; an emptied optional field is sent as null, which clears it. The contract's
     // end goes only with a fixed term, so leaving one clears it.
     const now = { ...f, contractEnds: fixed ? f.contractEnds : "" };
-    const body: Record<string, string | null> = {};
+    const body: Record<string, string | number | null> = {};
     for (const k of Object.keys(start) as (keyof EditForm)[]) {
       const v = now[k].trim();
       if (v === start[k]) continue;
       body[k] = v === "" && k !== "firstName" && k !== "lastName" && k !== "joiningDate" ? null : v;
     }
     if (fixed && "employmentType" in body) body.contractEnds = f.contractEnds;
+    if ("workPercent" in body) body.workPercent = Number(f.workPercent);
     if (Object.keys(body).length === 0) return onClose();
     setBusy(true);
     setProblem(null);
@@ -2071,6 +2080,7 @@ function EditDialog({
         {f.employmentType === "fixed_term" && (
           <TextField label="Contract ends" type="date" value={f.contractEnds} onChange={set("contractEnds")} error={errors.contractEnds} />
         )}
+        <SelectField label="Working time" value={f.workPercent} onChange={set("workPercent")} error={errors.workPercent} options={WORK_PERCENT_OPTIONS} />
         {HR_CONTACT.map((c) => (
           <TextField
             key={c.key}

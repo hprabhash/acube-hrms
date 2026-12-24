@@ -52,6 +52,7 @@ const record = {
   joiningDate: "2021-07-12",
   exitDate: null,
   employmentType: "full_time",
+  workPercent: 100,
   contractEnds: null,
   hasSignIn: true,
   signInStatus: "active",
@@ -1049,6 +1050,33 @@ describe("EmployeeProfile", () => {
     const next = await screen.findByRole("region", { name: "Statutory IDs" });
     expect(await within(next).findByText("•••••7777M")).toBeTruthy();
     expect(screen.queryByText("ABCPN3412K")).toBeNull();
+  });
+
+  // D-61 (c): HR sets a part-time share; the profile shows it.
+  it("sets and shows a part-time share of the week (D-61)", async () => {
+    const user = userEvent.setup();
+    let sent: unknown;
+    const { api } = profileServer((c) => {
+      if (c.url === "/employees/e-d" && c.method === "GET") return [200, { ...record, workPercent: 100 }, { etag: '"v1"' }];
+      if (c.method === "PATCH") {
+        sent = c.body;
+        return [200, { ...record, workPercent: 50 }, { etag: '"v2"' }];
+      }
+      return undefined;
+    });
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage />);
+    const details = await screen.findByRole("region", { name: "Personal details" });
+    expect(within(details).getByText("Working time").nextSibling?.textContent).toBe("Full time");
+    await user.click(screen.getByRole("button", { name: "Edit details" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit details" });
+    const share = within(dialog).getByLabelText("Working time") as HTMLSelectElement;
+    expect(share.value).toBe("100");
+    expect(Array.from(share.options).map((o) => o.textContent).slice(0, 3)).toEqual(["Full time (100%)", "Part time, 95%", "Part time, 90%"]);
+    expect(share.options.length).toBe(19);
+    await user.selectOptions(share, "50");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(sent).toEqual({ workPercent: 50 }));
+    expect(within(await screen.findByRole("region", { name: "Personal details" })).getByText("Working time").nextSibling?.textContent).toBe("Part time, 50% of a full-time week");
   });
 
   it("shows the employment type, with a fixed term's end (Z-22a)", async () => {

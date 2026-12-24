@@ -18,6 +18,7 @@ const row = (over: Partial<PlannerRow> = {}): PlannerRow => ({
   joiningDate: "2024-01-01",
   exitDate: null,
   workingDays: 23, // Z-92e (D-47): rows carry the person's working days.
+  workPercent: 100,
   segments: [seg("POS Modernisation", 80), seg(null, 40)],
   totalPercent: 120,
   overAllocated: true,
@@ -56,6 +57,9 @@ describe("planner logic", () => {
     expect(subLine(row({ joiningDate: "2026-12-07" }), "2026-12")).toBe("Software Engineer · Joins 7 Dec");
     expect(subLine(row({ exitDate: "2026-12-19", designation: null }), "2026-12")).toBe("Leaves 19 Dec");
     expect(subLine(row({ designation: null }), "2026-12")).toBe("No designation");
+    // D-61 (c): a part-time person's share is named.
+    expect(subLine(row({ workPercent: 50 }), "2026-12")).toBe("Software Engineer · Part time 50%");
+    expect(subLine(row({ workPercent: 60, designation: null }), "2026-12")).toBe("Part time 60%");
   });
 
   it("builds the legend from the projects present, other projects last", () => {

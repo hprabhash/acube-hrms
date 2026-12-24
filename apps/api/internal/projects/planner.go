@@ -185,7 +185,22 @@ func plannerRows(ctx context.Context, tx db.Tx, out *api.ResourcePlanner, m time
 			out.Rows[i].Segments = append(out.Rows[i].Segments, g)
 		}
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	ids := make([]openapi_types.UUID, len(out.Rows))
+	for i := range out.Rows {
+		ids[i] = out.Rows[i].Employee.Id
+	}
+	shares, err := workPercents(ctx, tx, ids)
+	if err != nil {
+		return err
+	}
+	for i := range out.Rows {
+		out.Rows[i].WorkPercent = shares[out.Rows[i].Employee.Id]
+	}
+	return nil
 }
 
 // plannerFlags totals each row, flags it against the thresholds and fills the KPIs: planned
@@ -199,14 +214,21 @@ func plannerFlags(out *api.ResourcePlanner, p plannerPolicy) {
 			total += g.Percent
 		}
 		r.TotalPercent = int(math.Round(total))
-		r.OverAllocated, r.Bench = r.TotalPercent > p.over, r.TotalPercent < p.bench
+		// D-61 (c): judged against the person's own capacity; 100 % of a half-time person is 50 %
+		// of a full-time month.
+		share := r.WorkPercent
+		if share <= 0 {
+			share = 100
+		}
+		own := int(math.Round(total * 100 / float64(share)))
+		r.OverAllocated, r.Bench = own > p.over, own < p.bench
 		if r.OverAllocated {
 			out.Kpis.OverAllocatedCount++
 		}
 		if r.Bench {
 			out.Kpis.BenchCount++
 		}
-		sum += min(100, r.TotalPercent)
+		sum += min(100, own)
 	}
 	out.Kpis.People = len(out.Rows)
 	if len(out.Rows) > 0 {

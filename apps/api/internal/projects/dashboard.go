@@ -266,16 +266,38 @@ func teamWeek(ctx context.Context, tx db.Tx, out *api.PmDashboard, p policy, w t
 		return err
 	}
 	defer rows.Close()
-	var logged, available float64
+	type raw struct {
+		r   api.PmPerson
+		hrs *float64
+	}
+	var read []raw
 	for rows.Next() {
-		var r api.PmPerson
+		var x raw
 		var status string
-		var hrs *float64
-		if err := rows.Scan(&r.Employee.Id, &r.Employee.EmployeeCode, &r.Employee.DisplayName, &status, &hrs, &r.LeaveDays); err != nil {
+		if err := rows.Scan(&x.r.Employee.Id, &x.r.Employee.EmployeeCode, &x.r.Employee.DisplayName, &status, &x.hrs, &x.r.LeaveDays); err != nil {
 			return err
 		}
-		r.TimesheetStatus = api.TimesheetWeekStatus(status)
-		avail := math.Max(0, p.weekly-r.LeaveDays*p.leaveDay)
+		x.r.TimesheetStatus = api.TimesheetWeekStatus(status)
+		read = append(read, x)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	ids := make([]openapi_types.UUID, len(read))
+	for i, x := range read {
+		ids[i] = x.r.Employee.Id
+	}
+	shares, err := workPercents(ctx, tx, ids)
+	if err != nil {
+		return err
+	}
+	var logged, available float64
+	for _, x := range read {
+		r, hrs := x.r, x.hrs
+		r.WorkPercent = shares[r.Employee.Id]
+		// D-61 (c): a part-time week is the share of the full one.
+		avail := math.Max(0, (p.weekly-r.LeaveDays*p.leaveDay)*float64(r.WorkPercent)/100)
 		r.AvailableHours = hours(avail)
 		if hrs != nil {
 			r.LoggedHours = module.Ptr(hours(*hrs))
@@ -289,9 +311,6 @@ func teamWeek(ctx context.Context, tx db.Tx, out *api.PmDashboard, p policy, w t
 			out.Kpis.NotSubmittedCount++
 		}
 		out.People = append(out.People, r)
-	}
-	if err := rows.Err(); err != nil {
-		return err
 	}
 	out.Kpis.TeamSize = len(out.People)
 	out.Kpis.LoggedHours, out.Kpis.AvailableHours = hours(logged), hours(available)
@@ -431,6 +450,32 @@ func approvalQueue(ctx context.Context, tx db.Tx, out *api.PmDashboard, b db.Bin
 		out.Queue = append(out.Queue, r)
 	}
 	return rows.Err()
+}
+
+// workPercents reads the employees' working shares (D-61 (c); migration 00248), 100 for anyone
+// not answered.
+func workPercents(ctx context.Context, tx db.Tx, ids []openapi_types.UUID) (map[openapi_types.UUID]int, error) {
+	out := make(map[openapi_types.UUID]int, len(ids))
+	for _, id := range ids {
+		out[id] = 100
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := tx.Query(ctx, `SELECT employee_id, work_percent FROM app.employee_work_percents($1)`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id openapi_types.UUID
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
 }
 
 // personKind is the person flag a week gives: a missing timesheet once the week is over (with

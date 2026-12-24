@@ -1764,6 +1764,7 @@ Object.assign(LISTS, {
     exitDate: null,
     employmentType: "full_time",
     contractEnds: null,
+    workPercent: 100,
     hasSignIn: true,
     signInStatus: "active",
   },
@@ -1779,6 +1780,7 @@ Object.assign(LISTS, {
       joiningDate: "2024-04-01",
       exitDate: null,
       workingDays: 23,
+      workPercent: 100,
       segments,
       totalPercent: total,
       overAllocated: total > 100,
@@ -1805,7 +1807,7 @@ Object.assign(LISTS, {
   // people, one worst-case name, every flag kind and a queue.
   "/api/v1/pm/dashboard": (() => {
     const p = (n, code, name) => ({ id: id(n), employeeCode: code, displayName: name });
-    const row = (person, status, logged, available, leaveDays, pct) => ({ employee: person, timesheetStatus: status, loggedHours: logged, availableHours: available, leaveDays, utilisationPercent: pct });
+    const row = (person, status, logged, available, leaveDays, pct) => ({ employee: person, timesheetStatus: status, loggedHours: logged, availableHours: available, leaveDays, utilisationPercent: pct, workPercent: 100 });
     const flag = (kind, name, extra) => ({ kind, name, employeeId: null, projectId: null, requestId: null, percent: null, days: null, weeksInARow: null, ...extra });
     const wk = (weekStart, s, a, pend) => ({ weekStart, submittedHours: s, approvedHours: a, pendingHours: pend });
     return {

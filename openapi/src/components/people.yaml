@@ -84,6 +84,7 @@ Employee:
       exitDate,
       employmentType,
       contractEnds,
+      workPercent,
       status,
       hasSignIn,
       signInStatus,
@@ -132,6 +133,8 @@ Employee:
       type: [string, "null"]
       format: date
       description: The end of a fixed-term contract; null otherwise.
+    workPercent:
+      $ref: "#/WorkPercent"
     status:
       $ref: "#/EmployeeStatus"
     hasSignIn:
@@ -146,6 +149,12 @@ Employee:
     contact:
       $ref: "./profile-changes.yaml#/EmployeeContact"
       x-acube-restricted: employees.records.view at branch or all scope
+WorkPercent:
+  type: integer
+  minimum: 10
+  maximum: 100
+  multipleOf: 5
+  description: The working share of a full-time week, for part-time staff; 100 is full time (D-61). A planning input for the project dashboard and resource planner only, not a pay or leave rule.
 EmploymentType:
   type: string
   enum: [full_time, fixed_term, intern]
@@ -246,6 +255,8 @@ EmployeePatch:
       type: [string, "null"]
       format: date
       description: Required on a fixed term, after the joining date; null otherwise.
+    workPercent:
+      $ref: "#/WorkPercent"
     personalEmail:
       type: [string, "null"]
       format: email
