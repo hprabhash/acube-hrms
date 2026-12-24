@@ -2303,3 +2303,23 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
   - A scan found no UNION or CASE mixing them, and the full suites ran after the change.
 - **NFR-004 seed:** it switches off two per-row guards on synthetic rows only, inside the test database, and switches them back on before timing.
 - **Not reviewed by a second model;** recorded here as the review gap.
+
+## KL-116 parts 1 and 2, IMP-390 and D-56 (2026-12-24; self-review, Codex unavailable until 11 Jan 2027)
+
+- **Tenancy and disclosure:**
+  - **The status reads** (`app.admin_second_admin_status`, `app.admin_company_suspension_status`) are SECURITY DEFINER for acube_app only. They are revoked from PUBLIC and acube_platform, and read the caller's tenant from the bound session.
+  - **Who sees the suspension read:** only the person's restricted set, or whoever filed the request. Everyone else gets the same empty row, and the card renders nothing, so the read can't be used to learn whether a person is under recovery. The person is excluded explicitly.
+  - **The platform lists** carry the company, the reason code, the time and the status only. TestCompanySuspensionRequest asserts that neither name appears in the body.
+- **Authorization:**
+  - The company operations require all-branch `access.roles.assign` (second admin) or `users.manage` (suspension) before any database call. The database functions check eligibility again, so a caller who passes the API gate but fails the rule gets a single 409, not a leak.
+  - Cancelling refuses an unknown request, the target, or a caller outside the set with the same 404.
+- **Races:**
+  - Suspending re-checks eligibility under the company lock in the existing 00009 function, and answers `409 no_longer_eligible` when it dismisses instead.
+  - A decision on an already-decided request is `409 already_decided`. Both are tested.
+- **UI:**
+  - Axe caught a button whose name lacked its visible words, and it was fixed.
+  - Two width problems were found and fixed:
+    - IMP-390: every app page was 8 px too wide on phones;
+    - an `sr-only` span inside a scroll region made the region wider than its parent.
+- **D-56:** the suggestion lists come from a read every default role holds. A refused read degrades to no suggestions, and nothing is stored as a value ID.
+- **Not reviewed by a second model;** recorded here as the review gap.
