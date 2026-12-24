@@ -2,6 +2,21 @@
 
 Final verification before owner-led acceptance testing, run on 2026-12-19 and 2026-12-20 on the development laptop (Windows 11, PostgreSQL 19 on port 54329). Branch `security/threat-model`, at or after commit `956c8b1`. Every result below is from a run in this session; nothing is assumed.
 
+## Checkpoint 2026-12-25 (final pre-demo, after D-61 and the all-branch scope sweep; migrations through 00249)
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database tests | `bash db/scripts/test.sh` | 262 files plus the 100-way concurrency check. One failure: test 16's audit allowlist pin missed 00249's `staffing.*` actions. Updated with a comment (0730886c); it passes alone |
+| Go: unit and integration | `go test -tags integration -count=1 -p 1 ./...` (in `apps/api`), one run | 69 packages passed, 2 failed on test faults. `contract`: the idempotent-operation pin missed `createStaffingRequest`. `leave`: `TestLeaveNoticeAndDocuments` picked Monday on a Friday, three days out and so not short notice. Both fixed (d7526bdb); both packages pass |
+| Go: vet and format | `go vet`, `gofmt -l` | Clean |
+| Web: unit and component | `npx vitest run --maxWorkers=2` (in `apps/web`) | 257 files, 2,128 tests passed |
+| Web: types and lint | `npx tsc --noEmit -p .`, `npx eslint .` | Clean (ESLint checks only JavaScript files, KL-102) |
+| Browser tests, mock API | `npx playwright test --project=desktop-light --project=mobile-light --workers=1` | The single run was stopped by low memory after 170 passes (not a product failure). Rerun in six batches: 473 passed, 13 skipped by design, 0 failed |
+| Contract and catalogue | `bash openapi/scripts/check.sh`; `check-audit-actions`, `check-queries`, `check-permission-codes`, `check-down-guards`, `check-sqlc`; the data dictionary test | All passed |
+| Browser tests, real API | `npx playwright test -c playwright.real-api.config.ts` in three batches (the payroll specs with the three that depend on them), desktop-light and mobile-dark | First run: 106 passed, 18 failed. The 18 were nine journeys, each failing on both browsers. All were stale expectations of deliberate changes since their last run on 20 Dec, not product faults: labels that now match a second, newer field (exact matches fix them), the welcome page after an invitation (Z-51f), grade pay bands kept by payroll (Z-41b), locked settings shown read-only (Z-52e), attrition by branch (Z-51h) and the arrear ECR format. Updated so each stays as strict as before; the nine reran: 32 passed, 0 failed |
+
+The full Go suite ran before one late change: Asha manages the internal demo project (5819d4bd). The two packages that use it, `projects` and `apitest`, were rerun afterwards and passed.
+
 ## Checkpoint 2026-12-24 (after D-52, IMP-387 and 00247; migrations through 00247)
 
 | Gate | Command | Result |
