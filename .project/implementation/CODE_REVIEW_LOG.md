@@ -2358,3 +2358,20 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
 - **Gates:** the full Go suite ran after 00247. One stale pin was found, unrelated to this change: the policy area count missed D-52's `ip_allowlist`. It's fixed in d3ed730a.
 - **Open:** year ranges and the all-branch utilisation month are over 300 ms (KL-180). They are measured only on the development laptop.
 - **Not reviewed by a second model;** recorded here as the review gap.
+
+## Self-review: D-61 project extras and the all-branch scope sweep (migrations 00248 and 00249), 2026-12-25
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review.
+
+- **All-branch scope sweep (cf5403dc):** pages whose API refuses a branch-limited grant now offer their controls only to all-branch holders (`canAll`), and the menu hides them (`allBranches`). The API still enforces it; the web change only removes controls that would always fail.
+- **Work percent (00248):**
+  - HR sets it through `app.app_set_employee_work_percent`, with the same record checks, version and field-name audit as the employment type. It is a planning input only; no pay or leave rule reads it.
+  - `app.employee_work_percents` answers project readers only (ACB04 otherwise) and filters by the bound company. Test 262 covers both.
+- **Staffing requests (00249):**
+  - Row security: the requester and holders of `projects.assignments.manage` covering the project read a request. Only the project's manager inserts one, in their own name. Only assignment managers close it, once, as the bound user (the trigger). Test 263 covers each refusal and another company.
+  - A project-scope holder of `projects.assignments.manage` who manages the project may close their own request. They could assign the person anyway, so this grants nothing new.
+  - The notice to HR goes to all-branch holders of `projects.assignments.manage`.
+- **Two findings, fixed before the commit:**
+  - The queue relied on a `UNION ALL` keeping the order of its two halves; it is now two queries.
+  - An empty queue answered `"data": null`; it now answers an empty list, pinned in TestStaffingRequests.
+- **Not reviewed by a second model;** recorded here as the review gap.
