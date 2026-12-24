@@ -719,3 +719,74 @@ platform-tenant-limits:
             example: { state: trial, trialEndsOn: "2027-01-05", graceEndsOn: "2027-01-19", seatLimit: 50, seatsUsed: 42 }
       "404": *r404
       "422": *r422
+
+platform-second-admin-requests:
+  get:
+    operationId: listSecondAdminRequests
+    tags: [Platform]
+    summary: Open second-administrator requests
+    description: >-
+      KL-116 (design 02-07; v16 11.12 G; IMP-389). Open, unexpired requests from single-administrator
+      companies, oldest first. Only the request, the company and the times: never the recipient's
+      email or name, nor anything else of the company's data.
+    security:
+      - platformSession: []
+    x-acube-authorization:
+      permission: platform.tenants.view
+      scopes: [all]
+      resourceCheck: Platform admins only.
+    x-acube-two-step: verified
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - *cursor
+      - *limit
+    responses:
+      <<: *guarded
+      "200":
+        description: Open requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/platform.yaml#/SecondAdminRequestPage"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000256a1
+                  tenantId: 00000000-0000-7000-8000-00000000000a
+                  tenantName: Tenant A Pvt Ltd
+                  requestedAt: "2026-12-05T04:00:00Z"
+                  expiresAt: "2026-12-12T04:00:00Z"
+              page: { limit: 25, nextCursor: null }
+
+platform-second-admin-request-fulfil:
+  parameters:
+    - name: requestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: fulfilSecondAdminRequest
+    tags: [Platform]
+    summary: Fulfil a second-administrator request
+    description: >-
+      KL-116 (design 02-07; v16 11.11). Grants the company's default org admin role to the recipient
+      and emails them an invitation through the outbox; the platform never sees the address or the
+      token. Every condition is checked again under the company's lock: the request is open and
+      unexpired, the company is active (or was suspended after the request was filed), the requester
+      is still its only administrator, and the platform admin's email is neither the requester's nor
+      the recipient's. Any of them not met is the one `409 second_admin_not_fulfillable`.
+    security: *unsafe
+    x-acube-authorization: *tenantsManage
+    x-acube-two-step: verified
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: platform.second_admin_fulfilled
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409

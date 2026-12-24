@@ -628,3 +628,40 @@ RoleUpdate:
     requiresTwoStep:
       type: boolean
 
+SecondAdminRequestState:
+  type: object
+  additionalProperties: false
+  required: [available, request]
+  description: KL-116 (design 04-06). Never the recipient's email.
+  properties:
+    available:
+      type: boolean
+      description: The caller may file a request now.
+    request:
+      description: The company's latest request, or null when it never filed one.
+      oneOf:
+        - $ref: "#/SecondAdminRequest"
+        - type: "null"
+SecondAdminRequest:
+  type: object
+  additionalProperties: false
+  required: [id, status, requestedAt, expiresAt, fulfilledAt, invitationExpiresAt, closedAt, recipientName, requestedByName]
+  properties:
+    id: { type: string, format: uuid }
+    status:
+      type: string
+      enum: [open, expired, cancelled, fulfilled, completed, invitation_expired, checks_failed]
+    requestedAt: { type: string, format: date-time }
+    expiresAt: { type: string, format: date-time, description: When an unfulfilled request expires. }
+    fulfilledAt: { type: [string, "null"], format: date-time }
+    invitationExpiresAt: { type: [string, "null"], format: date-time, description: "When the recipient's invitation expires, once fulfilled." }
+    closedAt: { type: [string, "null"], format: date-time }
+    recipientName: { type: string, description: The display name the requester gave. }
+    requestedByName: { type: [string, "null"] }
+SecondAdminRequestCreate:
+  type: object
+  additionalProperties: false
+  required: [email, displayName]
+  properties:
+    email: { type: string, maxLength: 320, description: The recipient's sign-in email. }
+    displayName: { type: string, minLength: 1, maxLength: 200 }

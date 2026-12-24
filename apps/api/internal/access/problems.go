@@ -51,3 +51,8 @@ func (x problem) VisitSignOutEveryoneResponse(w http.ResponseWriter) error      
 func (x problem) VisitRecoverUserAccountResponse(w http.ResponseWriter) error    { return x.Write(w) }
 func (x problem) VisitRevokeUserDevicesResponse(w http.ResponseWriter) error     { return x.Write(w) }
 func (x problem) VisitListUserStatusChangesResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitGetSecondAdminRequestResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitRequestSecondAdminResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitCancelSecondAdminRequestResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}

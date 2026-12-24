@@ -8,7 +8,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import { useSearchParams } from "next/navigation";
 import { Building2, CircleAlert, LayoutGrid, Plus, Rows3, Search, ShieldOff, ShieldCheck, Send } from "lucide-react";
 import { RadioGroup } from "@/components/app/radio-group";
-import { buttonClass, Busy, cardClass, dangerClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, PageMain, primaryClass, SelectField, TextField } from "@/components/app/kit";
+import { buttonClass, Busy, cardClass, dangerClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, PageMain, primaryClass, SelectField, TabLinks, TextField } from "@/components/app/kit";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -32,6 +32,7 @@ import {
 import { filterCompanies, prefixFromName, slugFromName, TIME_ZONES, validateCompany, type CompanyErrors, type CompanyForm, type StatusFilter } from "./platform-logic";
 import { dateOnly, dateTime, HealthPill, SignedOutState, usePlatformApi, usePlatformLoad } from "./platform-parts";
 import { TrialSeats, type LimitsActions } from "./platform-limits";
+import { SecondAdminRequestsView } from "./platform-requests";
 
 export interface CompaniesActions extends LimitsActions {
   create(form: CompanyForm): Promise<CreateResult>;
@@ -694,7 +695,32 @@ function StatusDialog({
 
 type PageData = { companies: Tenant[]; health: readonly CompanyHealth[] };
 
+// The Companies tabs (design 02-07): every company, and the second-administrator requests (KL-116).
+const COMPANY_TABS = [
+  { id: "all", label: "All companies", href: "/platform/companies" },
+  { id: "second-admin", label: "Second-admin requests", href: "/platform/companies?tab=second-admin" },
+];
+
 export function PlatformCompaniesPage() {
+  const params = useSearchParams();
+  if (params.get("tab") === "second-admin") return <SecondAdminRequestsPage />;
+  return <AllCompaniesPage />;
+}
+
+function SecondAdminRequestsPage() {
+  const api = usePlatformApi();
+  return (
+    <PageMain>
+      <div className={cn(cardClass, "grid gap-4 p-5")}>
+        <PageHeader title="Companies" description="Companies on the platform and the requests that need you. The platform never opens a company's data." />
+      </div>
+      <TabLinks label="Companies sections" current="second-admin" tabs={COMPANY_TABS} />
+      <SecondAdminRequestsView api={api} />
+    </PageMain>
+  );
+}
+
+function AllCompaniesPage() {
   const api = usePlatformApi();
   const params = useSearchParams();
   const load = useCallback(async (): Promise<Load<PageData>> => {
@@ -715,6 +741,7 @@ export function PlatformCompaniesPage() {
   );
   return (
     <PageMain>
+      <TabLinks label="Companies sections" current="all" tabs={COMPANY_TABS} />
       {state.kind === "loading" && (
         <>
           <PageHeader title="Companies" />

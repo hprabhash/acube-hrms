@@ -107,3 +107,11 @@ export const rejectChangeRequest = (api: ApiClient, requestId: string, reason: s
   call<undefined>(() => api.POST("/role-change-requests/{requestId}/reject", { params: { path: { requestId } }, body: { reason } }));
 export const cancelChangeRequest = (api: ApiClient, requestId: string) =>
   call<undefined>(() => api.POST("/role-change-requests/{requestId}/cancel", { params: { path: { requestId } } }));
+
+// KL-116 (IMP-389; design 04-06): the company's second-administrator request.
+export type SecondAdminState = Schemas["SecondAdminRequestState"];
+export type SecondAdminRequest = Schemas["SecondAdminRequest"];
+export const getSecondAdmin = (api: ApiClient) => call<SecondAdminState>(() => api.GET("/second-admin-request"));
+export const requestSecondAdmin = (api: ApiClient, body: Schemas["SecondAdminRequestCreate"]) =>
+  call<SecondAdminState>(() => api.POST("/second-admin-request", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body }));
+export const cancelSecondAdmin = (api: ApiClient) => call<unknown>(() => api.DELETE("/second-admin-request"));

@@ -429,3 +429,37 @@ func (p *Platform) SetTenantLimits(ctx context.Context, token, id string, trialE
 	}
 	return nil
 }
+
+// SecondAdminRequestRow is an open second-admin request as the platform sees it (KL-116): never
+// the recipient's email or name.
+type SecondAdminRequestRow struct {
+	ID, TenantID, TenantName string
+	CreatedAt, ExpiresAt     time.Time
+}
+
+// ListSecondAdminRequests reads open, unexpired requests after afterID (app.platform_list_second_admin_requests).
+func (p *Platform) ListSecondAdminRequests(ctx context.Context, token string, afterID *string, size int) ([]SecondAdminRequestRow, error) {
+	rows, err := p.pool.Query(ctx, `SELECT request_id::text, tenant_id::text, tenant_name, created_at, expires_at
+		FROM app.platform_list_second_admin_requests($1, $2::uuid, $3)`, token, afterID, size)
+	if err != nil {
+		return nil, fmt.Errorf("db: platform list second-admin requests: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (SecondAdminRequestRow, error) {
+		var x SecondAdminRequestRow
+		err := r.Scan(&x.ID, &x.TenantID, &x.TenantName, &x.CreatedAt, &x.ExpiresAt)
+		return x, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("db: platform list second-admin requests: %w", err)
+	}
+	return out, nil
+}
+
+// FulfilSecondAdmin fulfils a request (app.platform_fulfil_second_admin_request): ACB04 when any
+// condition is not met, ACB02 when a lifetime or the mailer key is not configured.
+func (p *Platform) FulfilSecondAdmin(ctx context.Context, token, requestID string) error {
+	if _, err := p.pool.Exec(ctx, `SELECT app.platform_fulfil_second_admin_request($1, $2::uuid)`, token, requestID); err != nil {
+		return fmt.Errorf("db: platform fulfil second admin: %w", err)
+	}
+	return nil
+}

@@ -1303,3 +1303,120 @@ role-change-request-cancel:
       "204": *r204
       "404": *r404
       "409": *r409
+
+second-admin-request:
+  get:
+    operationId: getSecondAdminRequest
+    tags: [Access]
+    summary: The company's second-administrator request
+    description: >-
+      KL-116 (design 04-06; v16 11.11; IMP-389). Whether the caller may ask the platform team for a
+      second administrator now (the company is active, the caller is its only active administrator
+      and no request is open or fulfilled), and the company's latest request with its state:
+      `open`, `expired` (the platform team did not fulfil it within its lifetime), `cancelled`,
+      `fulfilled` (the invitation was sent; waiting for the recipient), `completed`,
+      `invitation_expired` or `checks_failed` (the recipient accepted but something had changed, so
+      the administrator role became an ordinary request needing approval). Only the company's active
+      administrators may read it (`403` otherwise). The recipient's email is never returned.
+    x-acube-authorization:
+      permission: access.roles.assign
+      scopes: [all]
+      resourceCheck: The caller must be an active administrator of the organization; only its own request.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The request's state.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/SecondAdminRequestState"
+            example:
+              available: false
+              request:
+                id: 00000000-0000-7000-8000-0000000256a1
+                status: fulfilled
+                requestedAt: "2026-12-02T04:30:00Z"
+                expiresAt: "2026-12-09T04:30:00Z"
+                fulfilledAt: "2026-12-03T08:30:00Z"
+                invitationExpiresAt: "2026-12-06T08:30:00Z"
+                closedAt: null
+                recipientName: Arun Prakash
+                requestedByName: Divya Natarajan
+  post:
+    operationId: requestSecondAdmin
+    tags: [Access]
+    summary: Ask the platform team for a second administrator
+    description: >-
+      KL-116 (design 04-06; v16 11.11). Files the request with the recipient's email and display
+      name; the platform team fulfils it without seeing either. The request expires after
+      second_admin_request_seconds (7 days) if not fulfilled; once fulfilled, the invitation lasts
+      second_admin_invitation_seconds (72 hours) and is neither extended nor re-sent. Only the only
+      active administrator of an active company, signed in with two-step, with no request open or
+      fulfilled; anything else is the one `409 second_admin_not_available`.
+    security: *unsafe
+    x-acube-authorization:
+      permission: access.roles.assign
+      scopes: [all]
+      resourceCheck: The caller must be the organization's only active administrator; the database checks every condition.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: second_admin.requested
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/access.yaml#/SecondAdminRequestCreate"
+          example:
+            email: arun.prakash@tenant-a.example
+            displayName: Arun Prakash
+    responses:
+      <<: *guarded
+      "201":
+        description: The request was filed; its state.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/SecondAdminRequestState"
+            example:
+              available: false
+              request:
+                id: 00000000-0000-7000-8000-0000000256a1
+                status: open
+                requestedAt: "2026-12-02T04:30:00Z"
+                expiresAt: "2026-12-09T04:30:00Z"
+                fulfilledAt: null
+                invitationExpiresAt: null
+                closedAt: null
+                recipientName: Arun Prakash
+                requestedByName: Divya Natarajan
+      "409": *r409
+      "422": *r422
+  delete:
+    operationId: cancelSecondAdminRequest
+    tags: [Access]
+    summary: Cancel the open second-administrator request
+    description: >-
+      KL-116 (design 04-06; v16 11.11). Cancels the company's open request, or a fulfilled one whose
+      invitation is not yet accepted (owner decision D-07 (5)): the invitation is revoked and the
+      prepared administrator role withdrawn. A new request may follow. The caller meets the same
+      conditions as for filing; anything else is `409 second_admin_not_available`.
+    security: *unsafe
+    x-acube-authorization:
+      permission: access.roles.assign
+      scopes: [all]
+      resourceCheck: The caller must be the organization's only active administrator.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: second_admin.cancelled
+    responses:
+      <<: *guarded
+      "204": *r204
+      "409": *r409

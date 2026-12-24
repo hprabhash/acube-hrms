@@ -97,3 +97,18 @@ test("the platform audit log", async ({ page }, info) => {
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-audit.png`, fullPage: true });
 });
+
+// KL-116 (IMP-389; design 02-07): the open second-administrator requests and the Fulfil dialog.
+test("companies: second-admin requests", async ({ page }, info) => {
+  await signInAsPlatform(page);
+  await page.goto("/platform/companies?tab=second-admin");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("table", { name: "Second-administrator requests" })).toBeVisible({ timeout: 15_000 });
+  await expect(main).toContainText("recipients are never shown");
+  expect(await page.evaluate(() => window.innerWidth), "layout width").toBe(page.viewportSize()!.width);
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-second-admin-requests.png`, fullPage: true });
+  await main.getByRole("button", { name: /^Fulfil the request for / }).first().click();
+  await expect(page.getByRole("dialog")).toContainText("You won't see the address or the token.");
+  await expectClean(page);
+});

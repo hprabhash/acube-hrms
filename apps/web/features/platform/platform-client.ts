@@ -224,3 +224,30 @@ export async function setLimits(api: ApiClient, id: string, input: LimitsInput):
     ),
   );
 }
+
+// KL-116 (IMP-389; design 02-07): open second-administrator requests, without the recipient.
+export type SecondAdminRequestSummary = Schemas["SecondAdminRequestSummary"];
+
+export async function listSecondAdminRequests(api: ApiClient): Promise<Load<SecondAdminRequestSummary[]>> {
+  const all: SecondAdminRequestSummary[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < 50; i++) {
+    const r: Answer | undefined = await attempt(() => api.GET("/platform/second-admin-requests", { params: { query: { limit: 100, ...(cursor ? { cursor } : {}) } } }));
+    const page = load(r, (d) => d as { data: SecondAdminRequestSummary[]; page: { nextCursor: string | null } });
+    if (page.kind !== "ok") return page;
+    all.push(...page.data.data);
+    if (!page.data.page.nextCursor) return { kind: "ok", data: all };
+    cursor = page.data.page.nextCursor;
+  }
+  return { kind: "error" };
+}
+
+export type FulfilResult = { kind: "ok" } | { kind: "not_fulfillable" } | { kind: "signed_out" } | { kind: "error" };
+
+export async function fulfilSecondAdminRequest(api: ApiClient, id: string): Promise<FulfilResult> {
+  const r = await attempt(() => api.POST("/platform/second-admin-requests/{requestId}/fulfil", { params: { path: { requestId: id } } }));
+  if (r?.response.status === 204) return { kind: "ok" };
+  if (r?.response.status === 409 || r?.response.status === 404) return { kind: "not_fulfillable" };
+  if (r?.response.status === 401) return { kind: "signed_out" };
+  return { kind: "error" };
+}

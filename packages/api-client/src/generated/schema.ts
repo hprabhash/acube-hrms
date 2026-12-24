@@ -9217,6 +9217,48 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/platform/second-admin-requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Open second-administrator requests
+         * @description KL-116 (design 02-07; v16 11.12 G; IMP-389). Open, unexpired requests from single-administrator companies, oldest first. Only the request, the company and the times: never the recipient's email or name, nor anything else of the company's data.
+         */
+        readonly get: operations["listSecondAdminRequests"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/platform/second-admin-requests/{requestId}/fulfil": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Fulfil a second-administrator request
+         * @description KL-116 (design 02-07; v16 11.11). Grants the company's default org admin role to the recipient and emails them an invitation through the outbox; the platform never sees the address or the token. Every condition is checked again under the company's lock: the request is open and unexpired, the company is active (or was suspended after the request was filed), the requester is still its only administrator, and the platform admin's email is neither the requester's nor the recipient's. Any of them not met is the one `409 second_admin_not_fulfillable`.
+         */
+        readonly post: operations["fulfilSecondAdminRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/platform/tenants": {
         readonly parameters: {
             readonly query?: never;
@@ -10641,6 +10683,34 @@ export type paths = {
          */
         readonly post: operations["importSalaries"];
         readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/second-admin-request": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The company's second-administrator request
+         * @description KL-116 (design 04-06; v16 11.11; IMP-389). Whether the caller may ask the platform team for a second administrator now (the company is active, the caller is its only active administrator and no request is open or fulfilled), and the company's latest request with its state: `open`, `expired` (the platform team did not fulfil it within its lifetime), `cancelled`, `fulfilled` (the invitation was sent; waiting for the recipient), `completed`, `invitation_expired` or `checks_failed` (the recipient accepted but something had changed, so the administrator role became an ordinary request needing approval). Only the company's active administrators may read it (`403` otherwise). The recipient's email is never returned.
+         */
+        readonly get: operations["getSecondAdminRequest"];
+        readonly put?: never;
+        /**
+         * Ask the platform team for a second administrator
+         * @description KL-116 (design 04-06; v16 11.11). Files the request with the recipient's email and display name; the platform team fulfils it without seeing either. The request expires after second_admin_request_seconds (7 days) if not fulfilled; once fulfilled, the invitation lasts second_admin_invitation_seconds (72 hours) and is neither extended nor re-sent. Only the only active administrator of an active company, signed in with two-step, with no request open or fulfilled; anything else is the one `409 second_admin_not_available`.
+         */
+        readonly post: operations["requestSecondAdmin"];
+        /**
+         * Cancel the open second-administrator request
+         * @description KL-116 (design 04-06; v16 11.11). Cancels the company's open request, or a fulfilled one whose invitation is not yet accepted (owner decision D-07 (5)): the invitation is revoked and the prepared administrator role withdrawn. A new request may follow. The caller meets the same conditions as for filing; anything else is `409 second_admin_not_available`.
+         */
+        readonly delete: operations["cancelSecondAdminRequest"];
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -19430,6 +19500,59 @@ export type components = {
         };
         /** @enum {string} */
         readonly Scope: "own" | "team" | "project" | "branch" | "all";
+        readonly SecondAdminRequest: {
+            /** Format: date-time */
+            readonly closedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When an unfulfilled request expires.
+             */
+            readonly expiresAt: string;
+            /** Format: date-time */
+            readonly fulfilledAt: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            /**
+             * Format: date-time
+             * @description When the recipient's invitation expires, once fulfilled.
+             */
+            readonly invitationExpiresAt: string | null;
+            /** @description The display name the requester gave. */
+            readonly recipientName: string;
+            /** Format: date-time */
+            readonly requestedAt: string;
+            readonly requestedByName: string | null;
+            /** @enum {string} */
+            readonly status: "open" | "expired" | "cancelled" | "fulfilled" | "completed" | "invitation_expired" | "checks_failed";
+        };
+        readonly SecondAdminRequestCreate: {
+            readonly displayName: string;
+            /** @description The recipient's sign-in email. */
+            readonly email: string;
+        };
+        readonly SecondAdminRequestPage: {
+            readonly data: readonly components["schemas"]["SecondAdminRequestSummary"][];
+            readonly page: components["schemas"]["PageInfo"];
+        };
+        /** @description KL-116 (design 04-06). Never the recipient's email. */
+        readonly SecondAdminRequestState: {
+            /** @description The caller may file a request now. */
+            readonly available: boolean;
+            /** @description The company's latest request, or null when it never filed one. */
+            readonly request: components["schemas"]["SecondAdminRequest"] | null;
+        };
+        /** @description KL-116 (design 02-07). Never the recipient's email or name. */
+        readonly SecondAdminRequestSummary: {
+            /** Format: date-time */
+            readonly expiresAt: string;
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            readonly requestedAt: string;
+            /** Format: uuid */
+            readonly tenantId: string;
+            readonly tenantName: string;
+        };
         /** @description The employee's draft of their self-review (Z-39c), read by them alone. */
         readonly SelfReviewDraft: {
             /** Format: date-time */
@@ -56651,6 +56774,73 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listSecondAdminRequests: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description Opaque cursor from `page.nextCursor`. */
+                readonly cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                readonly limit?: components["parameters"]["Limit"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Open requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000256a1",
+                     *           "tenantId": "00000000-0000-7000-8000-00000000000a",
+                     *           "tenantName": "Tenant A Pvt Ltd",
+                     *           "requestedAt": "2026-12-05T04:00:00Z",
+                     *           "expiresAt": "2026-12-12T04:00:00Z"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "limit": 25,
+                     *         "nextCursor": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SecondAdminRequestPage"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly fulfilSecondAdminRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listTenants: {
         readonly parameters: {
             readonly query?: {
@@ -61514,6 +61704,120 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getSecondAdminRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The request's state. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "available": false,
+                     *       "request": {
+                     *         "id": "00000000-0000-7000-8000-0000000256a1",
+                     *         "status": "fulfilled",
+                     *         "requestedAt": "2026-12-02T04:30:00Z",
+                     *         "expiresAt": "2026-12-09T04:30:00Z",
+                     *         "fulfilledAt": "2026-12-03T08:30:00Z",
+                     *         "invitationExpiresAt": "2026-12-06T08:30:00Z",
+                     *         "closedAt": null,
+                     *         "recipientName": "Arun Prakash",
+                     *         "requestedByName": "Divya Natarajan"
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SecondAdminRequestState"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly requestSecondAdmin: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "email": "arun.prakash@tenant-a.example",
+                 *       "displayName": "Arun Prakash"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SecondAdminRequestCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description The request was filed; its state. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "available": false,
+                     *       "request": {
+                     *         "id": "00000000-0000-7000-8000-0000000256a1",
+                     *         "status": "open",
+                     *         "requestedAt": "2026-12-02T04:30:00Z",
+                     *         "expiresAt": "2026-12-09T04:30:00Z",
+                     *         "fulfilledAt": null,
+                     *         "invitationExpiresAt": null,
+                     *         "closedAt": null,
+                     *         "recipientName": "Arun Prakash",
+                     *         "requestedByName": "Divya Natarajan"
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SecondAdminRequestState"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelSecondAdminRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

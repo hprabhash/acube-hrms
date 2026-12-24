@@ -100,3 +100,16 @@ test("custom roles in the roles tab", async ({ page }, info) => {
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-new-role.png`, fullPage: true });
 });
+
+// KL-116 (IMP-389; design 04-06): a fulfilled second-administrator request, waiting for the person.
+test("the second administrator tab (KL-116)", async ({ page }, info) => {
+  await signInAs(page, "e2e-admin");
+  await page.goto("/admin/users?tab=second-admin");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Request status" })).toBeVisible({ timeout: 15_000 });
+  await expect(main).toContainText("Fulfilled by the platform team");
+  await expect(main).toContainText("Invitation expires 6 Dec 2026");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), "no sideways scroll").toBeLessThanOrEqual(page.viewportSize()!.width);
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-second-admin.png`, fullPage: true });
+});

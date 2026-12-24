@@ -6579,6 +6579,143 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /second-admin-request:
+    get:
+      operationId: getSecondAdminRequest
+      tags:
+        - Access
+      summary: The company's second-administrator request
+      description: "KL-116 (design 04-06; v16 11.11; IMP-389). Whether the caller may ask the platform team for a second administrator now (the company is active, the caller is its only active administrator and no request is open or fulfilled), and the company's latest request with its state: `open`, `expired` (the platform team did not fulfil it within its lifetime), `cancelled`, `fulfilled` (the invitation was sent; waiting for the recipient), `completed`, `invitation_expired` or `checks_failed` (the recipient accepted but something had changed, so the administrator role became an ordinary request needing approval). Only the company's active administrators may read it (`403` otherwise). The recipient's email is never returned."
+      x-acube-authorization:
+        permission: access.roles.assign
+        scopes:
+          - all
+        resourceCheck: The caller must be an active administrator of the organization; only its own request.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The request's state.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecondAdminRequestState"
+              example:
+                available: false
+                request:
+                  id: 00000000-0000-7000-8000-0000000256a1
+                  status: fulfilled
+                  requestedAt: "2026-12-02T04:30:00Z"
+                  expiresAt: "2026-12-09T04:30:00Z"
+                  fulfilledAt: "2026-12-03T08:30:00Z"
+                  invitationExpiresAt: "2026-12-06T08:30:00Z"
+                  closedAt: null
+                  recipientName: Arun Prakash
+                  requestedByName: Divya Natarajan
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: requestSecondAdmin
+      tags:
+        - Access
+      summary: Ask the platform team for a second administrator
+      description: KL-116 (design 04-06; v16 11.11). Files the request with the recipient's email and display name; the platform team fulfils it without seeing either. The request expires after second_admin_request_seconds (7 days) if not fulfilled; once fulfilled, the invitation lasts second_admin_invitation_seconds (72 hours) and is neither extended nor re-sent. Only the only active administrator of an active company, signed in with two-step, with no request open or fulfilled; anything else is the one `409 second_admin_not_available`.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: access.roles.assign
+        scopes:
+          - all
+        resourceCheck: The caller must be the organization's only active administrator; the database checks every condition.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: second_admin.requested
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SecondAdminRequestCreate"
+            example:
+              email: arun.prakash@tenant-a.example
+              displayName: Arun Prakash
+      responses:
+        "201":
+          description: The request was filed; its state.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecondAdminRequestState"
+              example:
+                available: false
+                request:
+                  id: 00000000-0000-7000-8000-0000000256a1
+                  status: open
+                  requestedAt: "2026-12-02T04:30:00Z"
+                  expiresAt: "2026-12-09T04:30:00Z"
+                  fulfilledAt: null
+                  invitationExpiresAt: null
+                  closedAt: null
+                  recipientName: Arun Prakash
+                  requestedByName: Divya Natarajan
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: cancelSecondAdminRequest
+      tags:
+        - Access
+      summary: Cancel the open second-administrator request
+      description: "KL-116 (design 04-06; v16 11.11). Cancels the company's open request, or a fulfilled one whose invitation is not yet accepted (owner decision D-07 (5)): the invitation is revoked and the prepared administrator role withdrawn. A new request may follow. The caller meets the same conditions as for filing; anything else is `409 second_admin_not_available`."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: access.roles.assign
+        scopes:
+          - all
+        resourceCheck: The caller must be the organization's only active administrator.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: second_admin.cancelled
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /live-sessions/sign-out-all:
     post:
       operationId: signOutEveryone
@@ -47618,6 +47755,96 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /platform/second-admin-requests:
+    get:
+      operationId: listSecondAdminRequests
+      tags:
+        - Platform
+      summary: Open second-administrator requests
+      description: "KL-116 (design 02-07; v16 11.12 G; IMP-389). Open, unexpired requests from single-administrator companies, oldest first. Only the request, the company and the times: never the recipient's email or name, nor anything else of the company's data."
+      security:
+        - platformSession: []
+      x-acube-authorization:
+        permission: platform.tenants.view
+        scopes:
+          - all
+        resourceCheck: Platform admins only.
+      x-acube-two-step: verified
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Open requests.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecondAdminRequestPage"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000256a1
+                    tenantId: 00000000-0000-7000-8000-00000000000a
+                    tenantName: Tenant A Pvt Ltd
+                    requestedAt: "2026-12-05T04:00:00Z"
+                    expiresAt: "2026-12-12T04:00:00Z"
+                page:
+                  limit: 25
+                  nextCursor: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /platform/second-admin-requests/{requestId}/fulfil:
+    parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: fulfilSecondAdminRequest
+      tags:
+        - Platform
+      summary: Fulfil a second-administrator request
+      description: "KL-116 (design 02-07; v16 11.11). Grants the company's default org admin role to the recipient and emails them an invitation through the outbox; the platform never sees the address or the token. Every condition is checked again under the company's lock: the request is open and unexpired, the company is active (or was suspended after the request was filed), the requester is still its only administrator, and the platform admin's email is neither the requester's nor the recipient's. Any of them not met is the one `409 second_admin_not_fulfillable`."
+      security:
+        - platformSession: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: platform.tenants.manage
+        scopes:
+          - all
+        resourceCheck: Platform admins only; tenant users can never reach platform routes.
+      x-acube-two-step: verified
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: platform.second_admin_fulfilled
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
 components:
   securitySchemes:
     session:
@@ -51636,6 +51863,94 @@ components:
           type: integer
           minimum: 0
           description: Every live session in the caller's scope; data holds the 200 most recently active.
+    SecondAdminRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - status
+        - requestedAt
+        - expiresAt
+        - fulfilledAt
+        - invitationExpiresAt
+        - closedAt
+        - recipientName
+        - requestedByName
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - open
+            - expired
+            - cancelled
+            - fulfilled
+            - completed
+            - invitation_expired
+            - checks_failed
+        requestedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: When an unfulfilled request expires.
+        fulfilledAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        invitationExpiresAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When the recipient's invitation expires, once fulfilled.
+        closedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        recipientName:
+          type: string
+          description: The display name the requester gave.
+        requestedByName:
+          type:
+            - string
+            - "null"
+    SecondAdminRequestState:
+      type: object
+      additionalProperties: false
+      required:
+        - available
+        - request
+      description: KL-116 (design 04-06). Never the recipient's email.
+      properties:
+        available:
+          type: boolean
+          description: The caller may file a request now.
+        request:
+          description: The company's latest request, or null when it never filed one.
+          oneOf:
+            - $ref: "#/components/schemas/SecondAdminRequest"
+            - type: "null"
+    SecondAdminRequestCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - displayName
+      properties:
+        email:
+          type: string
+          maxLength: 320
+          description: The recipient's sign-in email.
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 200
     SignOutEveryoneResult:
       type: object
       additionalProperties: false
@@ -72977,6 +73292,43 @@ components:
           description: The latest platform audit events, newest first.
           items:
             $ref: "#/components/schemas/PlatformAuditEvent"
+    SecondAdminRequestSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - tenantId
+        - tenantName
+        - requestedAt
+        - expiresAt
+      description: KL-116 (design 02-07). Never the recipient's email or name.
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        tenantName:
+          type: string
+        requestedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+    SecondAdminRequestPage:
+      type: object
+      required:
+        - data
+        - page
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecondAdminRequestSummary"
+        page:
+          $ref: "#/components/schemas/PageInfo"
   headers:
     RequestId:
       description: Server-generated correlation ID, also in problem bodies and audit events. Client-supplied values are not accepted.

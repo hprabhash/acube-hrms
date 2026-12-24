@@ -1,10 +1,11 @@
 // Users & roles (04-01 roles and permissions, 04-02 a person's access, 04-03 grant a role;
 // AUTH-013, RBAC-001 to RBAC-006; role editing IMP-218), 04-04 Security requests for role grants
-// (IMP-199), role changes (IMP-218) and account actions (IMP-217), and Signed in now (IMP-216).
+// (IMP-199), role changes (IMP-218) and account actions (IMP-217), Signed in now (IMP-216), and
+// 04-06 Second administrator (KL-116, IMP-389) for all-branch role assigners.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
-import { LiveSessionsScreen, PeopleScreen, RolesScreen, SecurityRequestsScreen } from "@/features/access/screens";
+import { LiveSessionsScreen, PeopleScreen, RolesScreen, SecondAdminScreen, SecurityRequestsScreen } from "@/features/access/screens";
 import { pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Users & roles" };
@@ -12,15 +13,16 @@ export const metadata: Metadata = { title: "Users & roles" };
 export default async function UsersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { session, can } = await pageSession();
   const { tab: raw, user: rawUser } = await searchParams;
+  // The caller's own assignment scope, as the session reports access.roles.assign (KL-77).
+  const assign = session.permissions.find((p) => p.code === "access.roles.assign");
   const tabs = [
     ...(can("access.roles.view") ? [{ id: "roles", label: "Roles & permissions" }] : []),
     ...(can("users.view") ? [{ id: "people", label: "People" }] : []),
     ...(can("access.roles.assign") || can("users.manage") ? [{ id: "requests", label: "Security requests" }] : []),
     ...(can("users.view") ? [{ id: "sessions", label: "Signed in now" }] : []),
+    ...(assign?.scope === "all" ? [{ id: "second-admin", label: "Second administrator" }] : []),
   ];
   const tab = tabs.find((t) => t.id === raw)?.id ?? tabs[0]?.id;
-  // The caller's own assignment scope, as the session reports access.roles.assign (KL-77).
-  const assign = session.permissions.find((p) => p.code === "access.roles.assign");
   const assignScope = { all: assign?.scope === "all", branchIds: assign?.branchIds ?? [] };
   // A person to open from a link (KL-76); anything but an id is ignored.
   const initialUserId = typeof rawUser === "string" && /^[0-9a-f-]{36}$/i.test(rawUser) ? rawUser : undefined;
@@ -44,6 +46,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                 grants={can("access.roles.assign")}
                 actions={can("users.manage")}
               />
+            ) : tab === "second-admin" ? (
+              <SecondAdminScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} />
             ) : tab === "sessions" ? (
               <LiveSessionsScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} canManage={can("users.manage")}
                 canSignOutAll={session.permissions.some((p) => p.code === "users.manage" && p.scope === "all")}

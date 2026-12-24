@@ -350,3 +350,24 @@ TenantLimitsInput:
       description: The trial's last day (null for none, which converts a trial); at most ten years ahead. The page suggests 30 days from today.
     seatLimit: { type: [integer, "null"], minimum: 1, maximum: 1000000, description: Null for no limit. }
     reason: { type: string, minLength: 1, maxLength: 500, description: Recorded in the platform audit log. }
+SecondAdminRequestSummary:
+  type: object
+  additionalProperties: false
+  required: [id, tenantId, tenantName, requestedAt, expiresAt]
+  description: KL-116 (design 02-07). Never the recipient's email or name.
+  properties:
+    id: { type: string, format: uuid }
+    tenantId: { type: string, format: uuid }
+    tenantName: { type: string }
+    requestedAt: { type: string, format: date-time }
+    expiresAt: { type: string, format: date-time }
+SecondAdminRequestPage:
+  type: object
+  required: [data, page]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/SecondAdminRequestSummary"
+    page:
+      $ref: "./common.yaml#/schemas/PageInfo"

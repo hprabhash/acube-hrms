@@ -6,6 +6,7 @@ import { createApiClient } from "@acube/api-client";
 import { PeoplePanel, RolesPanel, type AssignScope } from "./users-roles";
 import { SecurityRequestsPanel } from "./security-requests";
 import { LiveSessionsPanel } from "./live-sessions";
+import { SecondAdminPanel } from "./second-admin";
 
 function useApi(csrfToken: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
@@ -48,6 +49,10 @@ export function PeopleScreen({
 export function SecurityRequestsScreen({ csrfToken, timeZone, grants, actions }: { csrfToken: string; timeZone: string; grants: boolean; actions: boolean }) {
   // Role changes are decided by the same holders as role grants (access.roles.assign).
   return <SecurityRequestsPanel api={useApi(csrfToken)} timeZone={timeZone} grants={grants} actions={actions} changes={grants} />;
+}
+
+export function SecondAdminScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {
+  return <SecondAdminPanel api={useApi(csrfToken)} timeZone={timeZone} />;
 }
 
 export function LiveSessionsScreen({ csrfToken, timeZone, canManage, canSignOutAll }: { csrfToken: string; timeZone: string; canManage: boolean; canSignOutAll: boolean }) {

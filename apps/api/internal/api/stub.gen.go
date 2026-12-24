@@ -2116,6 +2116,14 @@ func (Unserved) GetPlatformOverview(context.Context, GetPlatformOverviewRequestO
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListSecondAdminRequests(context.Context, ListSecondAdminRequestsRequestObject) (ListSecondAdminRequestsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) FulfilSecondAdminRequest(context.Context, FulfilSecondAdminRequestRequestObject) (FulfilSecondAdminRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListTenants(context.Context, ListTenantsRequestObject) (ListTenantsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -2433,6 +2441,18 @@ func (Unserved) RetireRole(context.Context, RetireRoleRequestObject) (RetireRole
 }
 
 func (Unserved) ImportSalaries(context.Context, ImportSalariesRequestObject) (ImportSalariesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelSecondAdminRequest(context.Context, CancelSecondAdminRequestRequestObject) (CancelSecondAdminRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetSecondAdminRequest(context.Context, GetSecondAdminRequestRequestObject) (GetSecondAdminRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RequestSecondAdmin(context.Context, RequestSecondAdminRequestObject) (RequestSecondAdminResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

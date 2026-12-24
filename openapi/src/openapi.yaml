@@ -237,6 +237,8 @@ paths:
     $ref: paths/access.yaml#/user-role
   /live-sessions:
     $ref: paths/access.yaml#/live-sessions
+  /second-admin-request:
+    $ref: paths/access.yaml#/second-admin-request
   /live-sessions/sign-out-all:
     $ref: paths/access.yaml#/live-sessions-sign-out-all
   /account-action-requests:
@@ -1103,6 +1105,10 @@ paths:
     $ref: paths/platform.yaml#/platform-overview
   /platform/tenants/{tenantId}/first-admin-invitation/reissue:
     $ref: paths/platform.yaml#/platform-tenant-first-admin-reissue
+  /platform/second-admin-requests:
+    $ref: paths/platform.yaml#/platform-second-admin-requests
+  /platform/second-admin-requests/{requestId}/fulfil:
+    $ref: paths/platform.yaml#/platform-second-admin-request-fulfil
 components:
   securitySchemes:
     session:

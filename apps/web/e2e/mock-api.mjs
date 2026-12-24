@@ -4744,3 +4744,30 @@ LISTS["/api/v1/live-sessions"] = {
   ],
   total: 3,
 };
+
+// KL-116 (IMP-389; design 04-06 and 02-07): a fulfilled second-administrator request, with a long
+// recipient name, and the platform team's open requests (the longest company name included).
+LISTS["/api/v1/second-admin-request"] = {
+  available: false,
+  request: {
+    id: id(9401),
+    status: "fulfilled",
+    requestedAt: "2026-12-02T04:30:00Z",
+    expiresAt: "2026-12-09T04:30:00Z",
+    fulfilledAt: "2026-12-03T08:30:00Z",
+    invitationExpiresAt: "2026-12-06T08:30:00Z",
+    closedAt: null,
+    recipientName: "Venkatanarasimharajuvaripeta Subramaniam Arunachalam",
+    requestedByName: "Asha A",
+  },
+};
+P_ANSWERS["/api/v1/platform/second-admin-requests"] = {
+  data: P_TENANT_LIST.slice(0, 2).map((t, i) => ({
+    id: `0193a7${i}0-0000-7000-8000-00000000940${i}`,
+    tenantId: t.id,
+    tenantName: t.name,
+    requestedAt: "2026-12-05T04:00:00Z",
+    expiresAt: "2026-12-12T04:00:00Z",
+  })),
+  page: { limit: 100, nextCursor: null },
+};

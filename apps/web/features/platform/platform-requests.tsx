@@ -1,0 +1,124 @@
+"use client";
+// Companies › Second-admin requests (design 02-07; KL-116, IMP-389; v16 11.11, 11.12 G). Open
+// requests from single-administrator companies: the request, the company and the times. The
+// recipient's address and name are never sent here. Fulfil grants the company's default org admin
+// role and emails the invitation through the outbox; the database re-checks every condition, and a
+// refusal is one generic message.
+import { useCallback, useState } from "react";
+import type { ApiClient } from "@acube/api-client";
+import { EmptyState, ErrorState, FormDialog, LoadingRows, cardClass, primaryClass } from "@/components/app/kit";
+import { cn } from "@/lib/utils";
+import { fulfilSecondAdminRequest, listSecondAdminRequests, type SecondAdminRequestSummary } from "./platform-client";
+import { SignedOutState, dateTime, usePlatformLoad } from "./platform-parts";
+
+const shortId = (id: string) => `req-${id.replace(/-/g, "").slice(0, 6)}`;
+
+export function SecondAdminRequestsView({ api }: { api: ApiClient }) {
+  const load = useCallback(() => listSecondAdminRequests(api), [api]);
+  const { state, reload } = usePlatformLoad(load);
+  const [open, setOpen] = useState<SecondAdminRequestSummary | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+
+  async function fulfil(r: SecondAdminRequestSummary) {
+    setBusy(true);
+    setProblem(null);
+    const out = await fulfilSecondAdminRequest(api, r.id);
+    setBusy(false);
+    if (out.kind === "ok") {
+      setOpen(null);
+      setMessage(`The request for ${r.tenantName} was fulfilled. The invitation is on its way.`);
+      reload();
+      return;
+    }
+    setProblem(
+      out.kind === "not_fulfillable"
+        ? "This request can't be fulfilled. It may have expired, the company's administrators may have changed, or you may not be eligible to fulfil it."
+        : out.kind === "signed_out"
+          ? "Your session ended. Sign in again."
+          : "Something went wrong. Try again.",
+    );
+  }
+
+  return (
+    <section aria-labelledby="sa-requests-h" className="grid min-w-0 gap-3">
+      <h2 id="sa-requests-h" className="text-[16px] font-semibold text-ac-fg">
+        Second-administrator requests
+      </h2>
+      <p role="status" className={cn("text-[13px] text-ac-fg", message && "rounded-lg bg-ac-success-soft px-4 py-3")}>
+        {message}
+      </p>
+      {state.kind === "loading" ? (
+        <LoadingRows label="Loading requests" />
+      ) : state.kind === "signed_out" ? (
+        <SignedOutState />
+      ) : state.kind === "error" ? (
+        <ErrorState message="The requests couldn't be loaded." onRetry={reload} />
+      ) : state.data.length === 0 ? (
+        <EmptyState title="No open requests." />
+      ) : (
+        <div className={cn(cardClass, "overflow-hidden")}>
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+          <div role="region" aria-label="Second-administrator requests, scrollable" tabIndex={0} className="relative overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
+            <table aria-label="Second-administrator requests" className="w-full min-w-[640px] text-left text-[13px]">
+              <thead className="border-b border-ac-border bg-ac-hover/40">
+                <tr>
+                  {["Request", "Company", "Requested", "Expires"].map((h) => (
+                    <th key={h} scope="col" className="px-4 py-2.5 text-[12px] font-semibold tracking-wide text-ac-muted uppercase">
+                      {h}
+                    </th>
+                  ))}
+                  <th scope="col" className="px-4 py-2.5">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {state.data.map((r) => (
+                  <tr key={r.id} className="border-b border-ac-border last:border-0">
+                    <td className="px-4 py-2.5 font-mono text-[12px] whitespace-nowrap text-ac-fg-2">{shortId(r.id)}</td>
+                    <td className="px-4 py-2.5 font-semibold break-words text-ac-fg">{r.tenantName}</td>
+                    <td className="px-4 py-2.5 whitespace-nowrap text-ac-fg-2">{dateTime(r.requestedAt)}</td>
+                    <td className="px-4 py-2.5 whitespace-nowrap text-ac-fg-2">{dateTime(r.expiresAt)}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      <button
+                        type="button"
+                        className={cn(primaryClass, "h-7 px-2.5 text-[12px]")}
+                        aria-label={`Fulfil the request for ${r.tenantName}`}
+                        onClick={() => {
+                          setMessage("");
+                          setProblem(null);
+                          setOpen(r);
+                        }}
+                      >
+                        Fulfil
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="border-t border-ac-border px-4 py-2.5 text-[12px] text-ac-muted">
+            Showing {state.data.length} open {state.data.length === 1 ? "request" : "requests"} · recipients are never shown
+          </p>
+        </div>
+      )}
+      {open && (
+        <FormDialog
+          open
+          onOpenChange={(o) => !o && setOpen(null)}
+          title={`Fulfil the request for ${open.tenantName}?`}
+          description="The company's single administrator asked for a second one. The default org admin role is granted and an invitation, valid for 72 hours, is emailed to the recipient. You won't see the address or the token."
+          submitLabel="Fulfil request"
+          busy={busy}
+          problem={problem}
+          onSubmit={() => void fulfil(open)}
+        >
+          {null}
+        </FormDialog>
+      )}
+    </section>
+  );
+}
