@@ -457,7 +457,7 @@ describe("DesignationsAndGrades", () => {
   it("offers a grade added on the same page and refreshes the grades after a designation changes", async () => {
     const user = userEvent.setup();
     const { api, calls } = gradeServer();
-    render(<DesignationsAndGrades api={api} canManage />);
+    render(<DesignationsAndGrades api={api} canManage canManageAll />);
     await user.click(await screen.findByRole("button", { name: "Add grade" }));
     const add = screen.getByRole("dialog", { name: "Add grade" });
     await user.type(within(add).getByLabelText(/Grade code/), "G3");
@@ -474,5 +474,15 @@ describe("DesignationsAndGrades", () => {
       expect(patch).toBeGreaterThan(-1);
       expect(calls.slice(patch + 1).some((c) => c.method === "GET" && c.url === "/grades")).toBe(true);
     });
+  });
+  // KL-118: grades need organization.structure.manage for every branch (00067's write policy);
+  // designations take any scope (00017). A branch-limited manager isn't offered what the API refuses.
+  it("offers a branch-limited manager designations but not grades", async () => {
+    const { api } = gradeServer();
+    render(<DesignationsAndGrades api={api} canManage canManageAll={false} />);
+    expect(await screen.findByRole("button", { name: "Add designation" })).toBeTruthy();
+    await screen.findByRole("rowheader", { name: /G1 Associate/ });
+    expect(screen.queryByRole("button", { name: "Add grade" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Edit G1/ })).toBeNull();
   });
 });

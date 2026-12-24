@@ -569,13 +569,14 @@ function RecordTable({
 
 /** "Designations & grades" (IMP-145): both panels, each refreshed when the other saves, so a new
  * grade is offered to designations at once and a grade shows its newly linked designations. */
-export function DesignationsAndGrades({ api, canManage }: { api: ApiClient; canManage: boolean }) {
+export function DesignationsAndGrades({ api, canManage, canManageAll }: { api: ApiClient; canManage: boolean; canManageAll: boolean }) {
   const [desigSaved, setDesigSaved] = useState(0);
   const [gradeSaved, setGradeSaved] = useState(0);
   return (
     <div className="grid gap-8">
       <DesignationsPanel api={api} canManage={canManage} refresh={gradeSaved} onChanged={() => setDesigSaved((n) => n + 1)} />
-      <GradesPanel api={api} canManage={canManage} refresh={desigSaved} onChanged={() => setGradeSaved((n) => n + 1)} />
+      {/* KL-118: grades need the permission for every branch (00067); designations take any scope (00017). */}
+      <GradesPanel api={api} canManage={canManageAll} refresh={desigSaved} onChanged={() => setGradeSaved((n) => n + 1)} />
     </div>
   );
 }

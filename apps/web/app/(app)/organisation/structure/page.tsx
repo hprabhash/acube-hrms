@@ -6,6 +6,7 @@ import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
 import { OrgChartScreen, StructureScreen } from "@/features/organization/screens";
 import type { StructureTab } from "@/features/organization/structure";
+import { holdsForAllBranches } from "@/lib/grant-scope";
 import { pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Organisation" };
@@ -38,7 +39,7 @@ export default async function StructurePage({ searchParams }: { searchParams: Pr
             {tab === "chart" ? (
               <OrgChartScreen csrfToken={session.csrfToken} canOpenProfiles={can("employees.records.view")} />
             ) : (
-              <StructureScreen key={tab} csrfToken={session.csrfToken} tab={tab} canManage={can("organization.structure.manage")} canSetShift={can("attendance.manage")} />
+              <StructureScreen key={tab} csrfToken={session.csrfToken} tab={tab} canManage={can("organization.structure.manage")} canManageAll={holdsForAllBranches(session.permissions, "organization.structure.manage")} canSetShift={can("attendance.manage")} />
             )}
           </>
         ) : (
