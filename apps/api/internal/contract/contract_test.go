@@ -248,9 +248,10 @@ func TestIdempotentOperationsComeFromTheContract(t *testing.T) {
 	// Z-92c (IMP-378, owner decision D-43): requestLeaveEncashment, a creating POST (raised from 73).
 	// HR-016 (IMP-383): addEmployeeQualification and addEmployeePreviousEmployment (raised from 74).
 	// KL-116 (IMP-389): requestSecondAdmin, a creating POST (raised from 76). KL-116 part 2 (IMP-391):
-	// requestCompanySuspension (raised from 77).
-	if len(c.idempotent) != 78 {
-		t.Fatalf("%d operations declare Idempotency-Key, want 78 (77 tenant creates, requestSecondAdmin and requestCompanySuspension since KL-116, the two education adds since HR-016, requestLeaveEncashment since Z-92c, the two visa adds since Z-41d, the four skill and certification adds since Z-41c1, with createRole since IMP-239, the statutory rule version, rule confirmation and format confirmation since Z-20, the two family member adds since Z-22c, the CTC review's confirmation since Z-24, requestCompOff since Z-30b and registerAttendanceDevice since Z-33b, copyHolidayCalendar since Z-35a, createLicence since Z-37b, and createTenant)", len(c.idempotent))
+	// requestCompanySuspension (raised from 77). D-61 (d): createStaffingRequest, a creating POST
+	// (raised from 78).
+	if len(c.idempotent) != 79 {
+		t.Fatalf("%d operations declare Idempotency-Key, want 79 (createStaffingRequest since D-61 (d), 77 tenant creates, requestSecondAdmin and requestCompanySuspension since KL-116, the two education adds since HR-016, requestLeaveEncashment since Z-92c, the two visa adds since Z-41d, the four skill and certification adds since Z-41c1, with createRole since IMP-239, the statutory rule version, rule confirmation and format confirmation since Z-20, the two family member adds since Z-22c, the CTC review's confirmation since Z-24, requestCompOff since Z-30b and registerAttendanceDevice since Z-33b, copyHolidayCalendar since Z-35a, createLicence since Z-37b, and createTenant)", len(c.idempotent))
 	}
 	r := chi.NewRouter()
 	var got string

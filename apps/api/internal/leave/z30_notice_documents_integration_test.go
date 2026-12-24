@@ -61,6 +61,11 @@ func TestLeaveNoticeAndDocuments(t *testing.T) {
 			map[string]any{"leaveTypeId": typeID, "startDate": from.Format(time.DateOnly), "endDate": to.Format(time.DateOnly)}), 201)
 	}
 	soon := weekday(1)
+	// On a Friday the next weekday is Monday, three days away, which is not short notice; today
+	// itself is then the weekday inside the notice (found failing on Friday 2026-12-25).
+	if soon.Sub(today) >= 3*24*time.Hour {
+		soon = weekday(0)
+	}
 	first := apply(el.ID, soon, soon)
 	r := first
 	if !r.ShortNotice || r.CertificateMissing {
