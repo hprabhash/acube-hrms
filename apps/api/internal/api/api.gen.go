@@ -17423,7 +17423,13 @@ type TaxDeclarationsReport struct {
 		Employees int `json:"employees"`
 		NewRegime int `json:"newRegime"`
 		OldRegime int `json:"oldRegime"`
-		Submitted int `json:"submitted"`
+
+		// Proofs The tax year's investment proofs, one for each section or 80C item an employee proved, in any state (PAY-010).
+		Proofs int `json:"proofs"`
+
+		// ProofsVerified Of those, the proofs payroll verified.
+		ProofsVerified int `json:"proofsVerified"`
+		Submitted      int `json:"submitted"`
 	} `json:"counts"`
 	Rows    []TaxDeclarationsReportRow `json:"rows"`
 	TaxYear int                        `json:"taxYear"`

@@ -12,7 +12,7 @@ import (
 type declReport struct {
 	TaxYear int
 	Cap80C  string
-	Counts  struct{ Employees, Submitted, OldRegime, NewRegime int }
+	Counts  struct{ Employees, Submitted, OldRegime, NewRegime, Proofs, ProofsVerified int }
 	Totals  struct{ Declared, Average80C string }
 	Rows    []struct {
 		Employee                                                            runPeople
@@ -65,6 +65,22 @@ func TestTaxDeclarationsReport(t *testing.T) {
 	if r.Totals.Declared != "200000.00" || r.Totals.Average80C != "120000.00" {
 		t.Fatalf("totals: %+v", r.Totals)
 	}
+	// PAY-010 (the design's "Proofs verified"): the year's proofs, and how many payroll verified.
+	if r.Counts.Proofs != 0 || r.Counts.ProofsVerified != 0 {
+		t.Fatalf("no proofs yet: %+v", r.Counts)
+	}
+	reviewer := `(SELECT id FROM users WHERE lower(email) = 'hr@tenant-a.example')`
+	e.Exec(`INSERT INTO tax_proofs (tenant_id, employee_id, tax_year, section, item, claimed_amount, status, verified_amount, reviewed_by, reviewed_at)
+		SELECT tenant_id, id, 2026, s, i, 20000, st, CASE st WHEN 'verified' THEN 20000 END,
+		       CASE st WHEN 'verified' THEN `+reviewer+` END, CASE st WHEN 'verified' THEN now() END
+		  FROM employees, (VALUES ('c80', 'life_insurance', 'verified'), ('d80e', '', 'submitted'), ('c80', 'ppf', 'submitted')) v (s, i, st)
+		 WHERE employee_code = 'ATS-000001' AND tenant_id = $1`, apitest.TenantA)
+	e.Exec(`INSERT INTO tax_proofs (tenant_id, employee_id, tax_year, section, item, claimed_amount, status, verified_amount, reviewed_by, reviewed_at)
+		SELECT tenant_id, id, 2025, 'd80e', '', 1000, 'verified', 1000, `+reviewer+`, now() FROM employees WHERE employee_code = 'ATS-000001' AND tenant_id = $1`, apitest.TenantA)
+	r = apitest.JSON[declReport](t, e.Do(http.MethodGet, report, hr, nil), 200)
+	if r.Counts.Proofs != 3 || r.Counts.ProofsVerified != 1 {
+		t.Fatalf("this year's proofs: %+v", r.Counts)
+	}
 	l := apitest.JSON[declList](t, e.Do(http.MethodGet, "/api/v1/payroll/tax-declarations?taxYear=2026", pay, nil), 200)
 	if r.Counts.Employees != l.Counts.Employees {
 		t.Fatalf("employees %d, the list has %d", r.Counts.Employees, l.Counts.Employees)
@@ -79,7 +95,8 @@ func TestTaxDeclarationsReport(t *testing.T) {
 	if len(other.Rows) != 0 || other.Counts.Submitted != 0 {
 		t.Fatalf("another company: %+v", other)
 	}
-	if n := e.Count(`SELECT count(*) FROM audit_events WHERE action = 'payroll_report.tax_declarations_viewed'`); n != 3 {
-		t.Fatalf("audited reads: %d, want 3", n)
+	// 4 since PAY-010's proof counts added a read after the proofs (was 3).
+	if n := e.Count(`SELECT count(*) FROM audit_events WHERE action = 'payroll_report.tax_declarations_viewed'`); n != 4 {
+		t.Fatalf("audited reads: %d, want 4", n)
 	}
 }

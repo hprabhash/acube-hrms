@@ -2888,7 +2888,7 @@ Object.assign(LISTS, {
   // Tax declarations report (IMP-107): the long name's old-regime submission.
   "/api/v1/payroll/reports/tax-declarations": {
     taxYear: 2026, cap80C: "150000.00",
-    counts: { employees: 3, submitted: 2, oldRegime: 1, newRegime: 1 },
+    counts: { employees: 3, submitted: 2, oldRegime: 1, newRegime: 1, proofs: 2, proofsVerified: 1 },
     totals: { declared: "335000.00", average80C: "135000.00" },
     rows: [{ employee: PAY_PEOPLE[0], submittedAt: "2026-11-29T05:30:00Z", section80C: "135000.00", rentYearly: "216000.00", d80dd: "0.00", d80ddb: "0.00",
       d80e: "40000.00", d80g: "0.00", d80dSelf: "25000.00", d80dParents: "0.00", nps: "0.00", homeLoanInterest: "160000.00", declared: "360000.00" }],

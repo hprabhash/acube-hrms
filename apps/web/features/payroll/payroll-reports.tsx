@@ -560,7 +560,12 @@ function DeclarationsReport({ api, today }: { api: ApiClient; today: string }) {
               <Kpi label="Old-regime employees" value={r.counts.oldRegime} detail={`${r.counts.newRegime} chose the new regime`} />
               <Kpi label="Deductions declared" value={num(r.totals.declared)} detail="80C, Chapter VI-A and home loan" />
               <Kpi label="Average 80C" value={num(r.totals.average80C)} detail={`Limit ${money(r.cap80C)}`} />
-              <Kpi label="Submitted" value={r.counts.submitted} detail={`${r.counts.submitted} of ${r.counts.employees} employees`} />
+              {/* PAY-010: the design's "Proofs verified", the share of the year's proofs payroll verified. */}
+              <Kpi
+                label="Proofs verified"
+                value={r.counts.proofs > 0 ? `${Math.round((r.counts.proofsVerified / r.counts.proofs) * 100)}%` : "—"}
+                detail={r.counts.proofs > 0 ? `${r.counts.proofsVerified} of ${r.counts.proofs} proofs` : "No proofs submitted yet"}
+              />
             </Kpis>
             {r.rows.length === 0 ? (
               <EmptyState title="No old-regime declarations submitted">Rows appear when employees on the old regime submit their declaration.</EmptyState>

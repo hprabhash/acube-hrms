@@ -2199,7 +2199,7 @@ report-tax-declarations:
             example:
               taxYear: 2026
               cap80C: "150000.00"
-              counts: { employees: 2, submitted: 2, oldRegime: 1, newRegime: 1 }
+              counts: { employees: 2, submitted: 2, oldRegime: 1, newRegime: 1, proofs: 3, proofsVerified: 1 }
               totals: { declared: "75000.00", average80C: "75000.00" }
               rows:
                 - employee: *people

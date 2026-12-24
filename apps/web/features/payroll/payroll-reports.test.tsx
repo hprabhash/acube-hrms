@@ -65,7 +65,7 @@ const gratuity = {
 const declarations = {
   taxYear: 2026,
   cap80C: "150000.00",
-  counts: { employees: 5, submitted: 2, oldRegime: 1, newRegime: 1 },
+  counts: { employees: 5, submitted: 2, oldRegime: 1, newRegime: 1, proofs: 8, proofsVerified: 5 },
   totals: { declared: "200000.00", average80C: "120000.00" },
   rows: [
     { employee: asha, submittedAt: "2026-11-29T05:30:00Z", section80C: "120000.00", rentYearly: "300000.00", d80dd: "0.00", d80ddb: "0.00",
@@ -254,7 +254,9 @@ describe("PayrollReports", () => {
     expect(screen.getByText("Old-regime employees").closest("div")!.textContent).toContain("1 chose the new regime");
     expect(screen.getByText("Deductions declared").closest("div")!.textContent).toContain("₹2,00,000");
     expect(screen.getByText("Average 80C").closest("div")!.textContent).toContain("Limit ₹1,50,000");
-    expect(screen.getByText("Submitted").closest("div")!.textContent).toContain("2 of 5 employees");
+    // PAY-010: the design's fourth figure is the share of proofs verified (was "Submitted", 2 of 5 employees).
+    expect(screen.getByText("Proofs verified").closest("div")!.textContent).toContain("63%");
+    expect(screen.getByText("Proofs verified").closest("div")!.textContent).toContain("5 of 8 proofs");
     const row = screen.getByRole("rowheader", { name: /Asha A/ }).closest("tr")!;
     expect(row.textContent).toContain("₹1,20,000");
     expect(row.textContent).toContain("₹3,00,000");
@@ -273,7 +275,7 @@ describe("PayrollReports", () => {
   });
 
   it("says when no old-regime declaration is submitted", async () => {
-    const none = { ...declarations, counts: { employees: 5, submitted: 1, oldRegime: 0, newRegime: 1 }, totals: { declared: "0.00", average80C: "0.00" }, rows: [] };
+    const none = { ...declarations, counts: { employees: 5, submitted: 1, oldRegime: 0, newRegime: 1, proofs: 0, proofsVerified: 0 }, totals: { declared: "0.00", average80C: "0.00" }, rows: [] };
     render(<PayrollReports canExport openUrl={() => {}} api={api((c) => (c.url === "/payroll/reports/tax-declarations" ? [200, none] : undefined)).api} canRuns={false} canSalary today="2026-12-15" />);
     await userEvent.click(screen.getByRole("tab", { name: "Tax declarations" }));
     expect(await screen.findByText("No old-regime declarations submitted")).toBeTruthy();

@@ -51,6 +51,11 @@ func taxDeclarationsOf(ctx context.Context, tx db.Tx, b db.Binding, taxYear *int
 			return err
 		}
 		out.TaxYear, out.Cap80C = year, rule.Cap80C.String()
+		// PAY-010 (the design's "Proofs verified"): the year's proofs and the verified ones.
+		if err := tx.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE status = 'verified') FROM tax_proofs WHERE tax_year = $1`, year).
+			Scan(&out.Counts.Proofs, &out.Counts.ProofsVerified); err != nil {
+			return err
+		}
 
 		rows, err := tx.Query(ctx, `WITH latest AS (
 			  SELECT DISTINCT ON (employee_id) tenant_id, employee_id, regime, submitted_at, `+c80Sum+` AS c80,

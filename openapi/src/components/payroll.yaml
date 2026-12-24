@@ -2038,12 +2038,14 @@ TaxDeclarationsReport:
       $ref: "#/Rupees"
     counts:
       type: object
-      required: [employees, submitted, oldRegime, newRegime]
+      required: [employees, submitted, oldRegime, newRegime, proofs, proofsVerified]
       properties:
         employees: { type: integer, description: Employed in the tax year. }
         submitted: { type: integer }
         oldRegime: { type: integer }
         newRegime: { type: integer }
+        proofs: { type: integer, description: "The tax year's investment proofs, one for each section or 80C item an employee proved, in any state (PAY-010)." }
+        proofsVerified: { type: integer, description: "Of those, the proofs payroll verified." }
     totals:
       type: object
       required: [declared, average80C]

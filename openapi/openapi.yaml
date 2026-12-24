@@ -20745,6 +20745,8 @@ paths:
                   submitted: 2
                   oldRegime: 1
                   newRegime: 1
+                  proofs: 3
+                  proofsVerified: 1
                 totals:
                   declared: "75000.00"
                   average80C: "75000.00"
@@ -58225,6 +58227,8 @@ components:
             - submitted
             - oldRegime
             - newRegime
+            - proofs
+            - proofsVerified
           properties:
             employees:
               type: integer
@@ -58235,6 +58239,12 @@ components:
               type: integer
             newRegime:
               type: integer
+            proofs:
+              type: integer
+              description: The tax year's investment proofs, one for each section or 80C item an employee proved, in any state (PAY-010).
+            proofsVerified:
+              type: integer
+              description: Of those, the proofs payroll verified.
         totals:
           type: object
           required:

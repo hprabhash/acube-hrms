@@ -19911,6 +19911,10 @@ export type components = {
                 readonly employees: number;
                 readonly newRegime: number;
                 readonly oldRegime: number;
+                /** @description The tax year's investment proofs, one for each section or 80C item an employee proved, in any state (PAY-010). */
+                readonly proofs: number;
+                /** @description Of those, the proofs payroll verified. */
+                readonly proofsVerified: number;
                 readonly submitted: number;
             };
             readonly rows: readonly components["schemas"]["TaxDeclarationsReportRow"][];
@@ -50023,7 +50027,9 @@ export interface operations {
                      *         "employees": 2,
                      *         "submitted": 2,
                      *         "oldRegime": 1,
-                     *         "newRegime": 1
+                     *         "newRegime": 1,
+                     *         "proofs": 3,
+                     *         "proofsVerified": 1
                      *       },
                      *       "totals": {
                      *         "declared": "75000.00",
