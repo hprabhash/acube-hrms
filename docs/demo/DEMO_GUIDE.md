@@ -91,6 +91,13 @@ Unless a person is named, sign in as Asha.
 - **Timesheets:** Asha's week is a draft and last week is approved. Arjun's week is waiting for Asha, and Meena's was returned with a reason.
 - **Timesheet settings:** a note is now asked above 10 hours a day. The change applies from next Monday, and the screen shows that date. Past weeks keep the old rule.
 
+### Projects and staffing
+
+- **Projects** and **Project dashboard** (Asha): Asha manages the *Internal HR system* project in the demo, so the dashboard offers **Request a person**. Choose the project, describe the person (for example "React engineer"), a share of their time and a start month, and send it. You should see "Request sent to HR" with the details.
+- **Staffing requests** (Asha, who also manages project assignments; the menu's Projects section): the request waits under Open requests. **Close** it as fulfilled or declined with a note; it moves to Closed requests, and the requester is notified.
+- **Part time** (Asha; Employees, open a person, Edit details): set **Working time** to, say, *Part time, 50%*. The profile shows "Part time, 50% of a full-time week". On the project dashboard their available hours halve, and the **Resource planner** marks "Part time 50%" and judges their allocation against half a month.
+- **Dashboard flags:** a flag that holds for consecutive weeks says so ("Second week in a row"), and the approval queue lists work-from-home requests beside timesheets.
+
 ### Payroll
 
 - **Payroll runs:**

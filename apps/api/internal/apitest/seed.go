@@ -350,7 +350,8 @@ func seedDemoNotificationSpread(e *Env) {
 
 // seedDemoProjects adds fictional clients, projects, assignments and billing rates (S11), so
 // Projects, My projects and billing have something to show. Karthik Raman (ATS-000101)
-// manages two projects. Rates are illustrative demo numbers, not real prices.
+// manages two projects; Asha A manages the internal one, so the demo's signed-in admin sees the
+// project dashboard's "Request a person" (D-61 (d)). Rates are illustrative demo numbers, not real prices.
 func seedDemoProjects(e *Env) {
 	e.T.Helper()
 	// IMP-133: each client's industry, city, fictional primary contact (example.com addresses and
@@ -364,7 +365,7 @@ func seedDemoProjects(e *Env) {
 	e.Exec(`INSERT INTO projects (id, tenant_id, client_id, code, name, description, manager_employee_id, billable, estimated_hours, start_date, end_date, status) VALUES
 	    ('00000000-0000-7000-8000-0000000e0101', $1, '00000000-0000-7000-8000-0000000e0001', 'NW-PORTAL', 'Customer portal rebuild', 'Rebuild of the self-service portal.', '00000000-0000-7000-8000-0000000d0101', true, 2400, '2026-04-01', NULL, 'active'),
 	    ('00000000-0000-7000-8000-0000000e0102', $1, '00000000-0000-7000-8000-0000000e0002', 'BP-TRACK', 'Fleet tracking app', NULL, '00000000-0000-7000-8000-0000000d0101', true, 1200, '2026-07-01', '2027-03-31', 'active'),
-	    ('00000000-0000-7000-8000-0000000e0103', $1, '00000000-0000-7000-8000-0000000e0003', 'INT-HRMS', 'Internal HR system', NULL, NULL, false, NULL, '2026-01-05', NULL, 'on_hold')`, TenantA)
+	    ('00000000-0000-7000-8000-0000000e0103', $1, '00000000-0000-7000-8000-0000000e0003', 'INT-HRMS', 'Internal HR system', NULL, '00000000-0000-7000-8000-0000000000a5', false, NULL, '2026-01-05', NULL, 'on_hold')`, TenantA)
 	e.Exec(`UPDATE projects SET external_key = k.key FROM (VALUES ('NW-PORTAL', 'NWP'), ('BP-TRACK', 'BPT'), ('INT-HRMS', 'HRMS')) k (code, key)
 	    WHERE projects.tenant_id = $1 AND projects.code = k.code`, TenantA)
 	e.Exec(`INSERT INTO project_assignments (id, tenant_id, project_id, employee_id, start_date, end_date, allocation_percent, billable, role_on_project) VALUES
