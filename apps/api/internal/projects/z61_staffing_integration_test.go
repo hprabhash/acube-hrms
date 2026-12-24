@@ -28,6 +28,10 @@ func TestStaffingRequests(t *testing.T) {
 		Project                                     struct{ Code string }
 		DecidedBy, DecisionNote                     *string
 	}
+	// An empty queue is an empty list, not null.
+	if b := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/staffing-requests", s, nil), 200, "empty"); !strings.Contains(b, `"data":[]`) {
+		t.Fatalf("empty queue: %s", b)
+	}
 	body := map[string]any{"projectId": p1.ID, "profile": "React engineer", "percent": 100, "fromMonth": month, "note": "For the checkout rebuild"}
 	r := apitest.JSON[request](t, e.Do(http.MethodPost, "/api/v1/pm/staffing-requests", pm, body), 201)
 	if r.Status != "open" || r.Project.Code != "POS" || r.RequestedBy != "Karthik Raman" || r.Percent != 100 || r.FromMonth != month {

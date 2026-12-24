@@ -161,13 +161,23 @@ func (h *Handlers) ListStaffingRequests(ctx context.Context, _ api.ListStaffingR
 			return err
 		}
 		covers := ` AND app.bound_user_covers_project('` + assignManage + `', p.manager_employee_id)`
-		rows, err := tx.Query(ctx, `(SELECT `+staffingCols+staffingFrom+` WHERE r.status = 'open'`+covers+` ORDER BY r.created_at)
-			UNION ALL (SELECT `+staffingCols+staffingFrom+` WHERE r.status <> 'open'`+covers+` ORDER BY r.decided_at DESC LIMIT 50)`)
-		if err != nil {
-			return err
+		// Two queries, so each keeps its own order (a UNION does not promise one).
+		out = []api.StaffingRequest{}
+		for _, q := range []string{
+			` WHERE r.status = 'open'` + covers + ` ORDER BY r.created_at`,
+			` WHERE r.status <> 'open'` + covers + ` ORDER BY r.decided_at DESC LIMIT 50`,
+		} {
+			rows, err := tx.Query(ctx, `SELECT `+staffingCols+staffingFrom+q)
+			if err != nil {
+				return err
+			}
+			part, err := scanStaffing(rows)
+			if err != nil {
+				return err
+			}
+			out = append(out, part...)
 		}
-		out, err = scanStaffing(rows)
-		return err
+		return nil
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err
