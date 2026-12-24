@@ -163,6 +163,9 @@
   @media (max-width: 899.98px) {
     .acube-panel {
       margin: 8px;
+      /* The inset is w-full: without this cap its 8px margins widen every page by 8px on a phone,
+         which then scrolls sideways (KL-116 browser check, 2026-12-24). */
+      max-width: calc(100% - 16px);
       min-height: calc(100svh - 16px);
     }
   }
