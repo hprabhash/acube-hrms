@@ -53,7 +53,7 @@ test("an administrator finds a change in the audit log and reads their notificat
 
   // Z-09a (D-08): the client.created events export to CSV in the background; the file is theirs to
   // download.
-  await main.getByLabel("Action").fill("client.created");
+  await main.getByLabel("Action", { exact: true }).fill("client.created");
   await main.getByRole("button", { name: "Apply" }).click();
   await expect(first).toContainText("client.created", { timeout: 15_000 });
   await main.getByRole("button", { name: "Export CSV" }).click();

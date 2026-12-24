@@ -67,7 +67,7 @@ test("a structure manager adds, renames and hides a bank, and grades a designati
   await expect(form).toBeHidden();
   const grades = main.getByRole("table", { name: "Grades" });
   await expect(grades.getByRole("rowheader", { name: `${c.code} Field survey` })).toBeVisible();
-  await expect(grades.getByRole("row").filter({ hasText: `${c.code} Field survey` })).toContainText("Not set · waits for BR-PAY-002");
+  await expect(grades.getByRole("row").filter({ hasText: `${c.code} Field survey` })).toContainText("Pay data · set in Payroll settings"); // since Z-41b the band is payroll's
 
   const title = `Surveyor ${c.code}`;
   await main.getByRole("button", { name: "Add designation" }).click();

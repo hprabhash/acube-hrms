@@ -67,7 +67,8 @@ test("links Google from Profile after the password, and a Google account nobody 
   await main.getByLabel("New password").fill(password);
   await main.getByLabel("Confirm password").fill(password);
   await main.getByRole("button", { name: "Activate account" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  // Since Z-51f (IMP-363) a new account lands on "Get ready for day one", not the dashboard.
+  await expect(page).toHaveURL(/\/welcome$/);
 
   await page.goto("/me/profile/security");
   const card = page.getByRole("main").getByRole("region", { name: "Google account" });

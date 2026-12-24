@@ -32,7 +32,8 @@ test("accepts an invitation, signs in, and the link then stops working", async (
   await main.getByLabel("New password").fill("Divya-First-Password-5");
   await main.getByLabel("Confirm password").fill("Divya-First-Password-5");
   await main.getByRole("button", { name: "Activate account" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  // Since Z-51f (IMP-363) a new account lands on "Get ready for day one", not the dashboard.
+  await expect(page).toHaveURL(/\/welcome$/);
   // Signed in as the new account: the profile shows its name at every width.
   await page.goto("/me/profile/security");
   await expect(page.getByRole("main")).toContainText("Divya D");

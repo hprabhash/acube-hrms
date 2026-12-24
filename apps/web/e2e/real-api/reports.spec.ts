@@ -64,7 +64,8 @@ test("HR reads and exports the reports, then the people overview", async ({ page
   await expect(
     main.getByRole("table", { name: "Joiners and leavers by month" }),
   ).toBeVisible({ timeout: 15_000 });
-  await expect(main.getByText("Attrition", { exact: true })).toBeVisible();
+  // The attrition figure and, since Z-51h, the attrition-by-branch column share the word.
+  await expect(main.getByText("Attrition", { exact: true }).first()).toBeVisible();
   await main.getByRole("button", { name: "Leave", exact: true }).click();
   await expect(main.getByRole("region", { name: "Leave by type" })).toBeVisible(
     { timeout: 15_000 },

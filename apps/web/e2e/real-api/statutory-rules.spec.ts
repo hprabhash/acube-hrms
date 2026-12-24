@@ -67,7 +67,7 @@ test("payroll adds a statutory rule version and the payroll adviser confirms and
   await format.getByRole("button", { name: "Confirm the format" }).click();
   await expect(format).toBeHidden({ timeout: 15_000 });
   await expect(panel.getByRole("listitem").filter({ hasText: "ESI contribution register" })).toContainText("Confirmed by Arun Adviser on");
-  await expect(panel.getByRole("listitem").filter({ hasText: "EPFO ECR 2.0" })).toContainText("Owner-approved; awaiting adviser confirmation");
+  await expect(panel.getByRole("listitem").filter({ hasText: "EPFO ECR 2.0, regular return" })).toContainText("Owner-approved; awaiting adviser confirmation");
 
   // Locked: Pooja may no longer add a version of the bonus.
   await pay.reload();

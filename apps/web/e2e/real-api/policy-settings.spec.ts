@@ -39,11 +39,13 @@ test("the administrator locks an area with a reason, sees its owners refused, an
   await expect(helpdesk).toContainText("Locked by", { timeout: 15_000 });
   await expect(helpdesk).toContainText("Year-end review of the targets");
 
-  // The owning screen refuses the change while the area is locked, and says why.
+  // The owning screen is read-only while the area is locked, and says why (Z-52e: the lock shows
+  // before a save, so no change can be attempted; the API still refuses one).
   await page.goto("/helpdesk/settings");
-  await expect(page.getByRole("spinbutton", { name: "Urgent" })).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page.getByRole("main")).toContainText("An org admin has locked this setting. Ask an org admin to unlock it on Policy settings.", { timeout: 15_000 });
+  await expect(page.getByRole("main")).toContainText("Locked by", { timeout: 15_000 });
+  await expect(page.getByRole("main")).toContainText("Year-end review of the targets");
+  await expect(page.getByRole("spinbutton", { name: "Urgent" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save settings" })).toHaveCount(0);
   await page.goto("/admin/policy-settings");
   await expect(helpdesk).toContainText("Locked by", { timeout: 15_000 });
   await helpdesk.getByRole("button", { name: "Unlock" }).click();
