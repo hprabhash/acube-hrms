@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 // Cards carry the design's resting shadow (Main.dc.html --shadow; R4, UX-B-007, UX-C-049).
-export const cardClass = "rounded-xl border border-ac-border bg-ac-card shadow-(--ac-shadow)";
+export const cardClass = "rounded-[10px] border border-ac-border bg-ac-card shadow-(--ac-shadow)";
 // Buttons (R4; UX-B-006, UX-C-048): 32px, the design's 4px radius (DesignSystem/Main .btn; the
 // candidate's 32px default size agrees), colour and lift transitions on the motion scale, a press
 // scale, and a 44px hit area on touch screens below 900px (candidate accessibility.md, ac-hit).
@@ -114,7 +114,7 @@ export function StatusPill({ status, label: text }: { status: string; /** Words 
           ? "bg-ac-error-soft text-ac-error"
           : "bg-ac-hover text-ac-fg-2";
   return (
-    <span className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold whitespace-nowrap", tone)}>
+    <span className={cn("inline-flex h-[22px] items-center gap-1.5 rounded-[4px] px-2 text-[12px] font-medium whitespace-nowrap", tone)}>
       <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
       {label}
     </span>
@@ -360,6 +360,8 @@ export function NoAccess({ what }: { what: string }) {
 }
 
 /** The standard page frame: header bar, then a centred column. */
+/** The page container (UX-A-006; Main.dc.html .ac-page): 1280px, 24px top, 28px sides, 56px bottom,
+ * 20px between blocks; 16px on phones. */
 export function PageMain({ children }: { children: ReactNode }) {
-  return <main className="mx-auto grid w-full max-w-[1280px] content-start gap-6 p-6 max-md:p-4">{children}</main>;
+  return <main className="mx-auto grid w-full max-w-[1280px] content-start gap-5 px-7 pt-6 pb-14 max-md:px-4 max-md:pt-4 max-md:pb-10">{children}</main>;
 }
