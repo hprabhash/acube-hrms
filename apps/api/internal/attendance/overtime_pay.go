@@ -125,6 +125,14 @@ func overtimeOf(ctx context.Context, tx db.Tx, month *string, who string) (api.O
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
+	// Everyone's days, read at once for the loop below (prefetch.go).
+	ids := make([]openapi_types.UUID, len(people))
+	for i, p := range people {
+		ids[i] = p.Id
+	}
+	if err := prefetch(ctx, tx, ids, overtimeMonths(first), false, time.Time{}, time.Time{}); err != nil {
+		return out, err
+	}
 	for _, p := range people {
 		row, ok, err := overtimeRow(ctx, tx, p, first, rules)
 		if err != nil {

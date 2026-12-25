@@ -16,6 +16,11 @@ type memo struct {
 	window *int
 	zone   *time.Location
 	rules  *rulesOn
+	// today is leave.BusinessDate, offs the company's weekly off days, and batch the
+	// per-employee inputs of the list being built (prefetch.go).
+	today *time.Time
+	offs  map[time.Weekday]bool
+	batch *batch
 }
 
 type memoKey struct{}

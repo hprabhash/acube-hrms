@@ -116,9 +116,18 @@ func syncFlags(ctx context.Context, tx db.Tx, b db.Binding, from, to time.Time, 
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	var months []time.Time
+	for m := time.Date(from.Year(), from.Month(), 1, 0, 0, 0, 0, time.UTC); !m.After(to); m = m.AddDate(0, 1, 0) {
+		months = append(months, m)
+	}
+	// Everyone's days and flags, read at once for the loop below (prefetch.go); the loop writes
+	// only attendance_flags, and only the flags of the employee it is on.
+	if err := prefetch(ctx, tx, people, months, true, from, to); err != nil {
+		return err
+	}
 	for _, emp := range people {
 		wants := map[string]flagWant{}
-		for m := time.Date(from.Year(), from.Month(), 1, 0, 0, 0, 0, time.UTC); !m.After(to); m = m.AddDate(0, 1, 0) {
+		for _, m := range months {
 			_, w, err := monthDays(ctx, tx, emp, m, false)
 			if err != nil {
 				return err
@@ -127,7 +136,7 @@ func syncFlags(ctx context.Context, tx db.Tx, b db.Binding, from, to time.Time, 
 				wants[k] = v
 			}
 		}
-		stored, err := storedFlags(ctx, tx, emp, from, to)
+		stored, err := readStoredFlags(ctx, tx, emp, from, to)
 		if err != nil {
 			return err
 		}

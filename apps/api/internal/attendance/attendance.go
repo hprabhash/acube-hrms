@@ -65,6 +65,10 @@ func lock(ctx context.Context, tx db.Tx, employee openapi_types.UUID) error {
 // ---- Punches ----
 
 func readPunches(ctx context.Context, tx db.Tx, employee openapi_types.UUID, from, to time.Time) (map[string][]api.Punch, error) {
+	if b := batchOf(ctx); b.has(employee, from, to) {
+		// Every punch of the batch's dates; monthDays reads only the month's days.
+		return b.punches[employee], nil
+	}
 	rows, err := tx.Query(ctx, `SELECT id, work_date, punched_at, direction, source, location, distance_metres FROM attendance_punches
 		WHERE employee_id = $1 AND work_date BETWEEN $2 AND $3 ORDER BY punched_at, id`, employee, from, to)
 	if err != nil {
@@ -246,7 +250,8 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 	out.CorrectionDays = window
 	wants := map[string]flagWant{}
 	last := first.AddDate(0, 1, -1)
-	cal, err := leave.ReadCalendar(ctx, tx, employee, first, last)
+	// The flag and overtime lists read these for all their employees at once (prefetch.go).
+	cal, err := calendarOf(ctx, tx, employee, first, last)
 	if err != nil {
 		return out, nil, err
 	}
@@ -266,92 +271,55 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 	if err != nil {
 		return out, nil, err
 	}
-	var joined time.Time
-	var exited *time.Time
-	if err := tx.QueryRow(ctx, `SELECT joining_date, exit_date FROM employees WHERE id = $1`, employee).Scan(&joined, &exited); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return out, nil, module.NotFound()
-		}
+	work, err := employmentOf(ctx, tx, employee)
+	if err != nil {
 		return out, nil, err
 	}
+	joined, exited := work.joined, work.exited
 	type fix struct {
 		in, out time.Time
 		pending bool
 		ok      bool
 	}
 	fixes := map[string]*fix{}
-	// Z-32b (D-22b (7)): a night shift's check-out may fall the next day; the day stays the start date.
-	rows, err := tx.Query(ctx, `SELECT c.work_date, c.status, (c.work_date + c.check_in) AT TIME ZONE t.timezone,
-		(c.work_date + c.check_out + CASE WHEN c.check_out_next_day THEN interval '1 day' ELSE interval '0' END) AT TIME ZONE t.timezone
-		FROM attendance_corrections c JOIN tenants t ON t.id = c.tenant_id
-		WHERE c.employee_id = $1 AND c.work_date BETWEEN $2 AND $3 AND c.status IN ('pending', 'approved') ORDER BY c.created_at`, employee, first, last)
+	corrections, err := readCorrections(ctx, tx, employee, first, last)
 	if err != nil {
 		return out, nil, err
 	}
-	for rows.Next() {
-		var d, in, o time.Time
-		var status string
-		if err := rows.Scan(&d, &status, &in, &o); err != nil {
-			rows.Close()
-			return out, nil, err
-		}
-		k := d.Format(time.DateOnly)
+	for _, c := range corrections {
+		k := c.day.Format(time.DateOnly)
 		if fixes[k] == nil {
 			fixes[k] = &fix{}
 		}
-		if status == "approved" {
-			fixes[k].in, fixes[k].out, fixes[k].ok = in, o, true
+		if c.status == "approved" {
+			fixes[k].in, fixes[k].out, fixes[k].ok = c.in, c.out, true
 		} else {
 			fixes[k].pending = true
 		}
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return out, nil, err
-	}
 	leaves := map[string]leaveDay{}
-	// Through a definer reader, so attendance readers without a leave code see leave days too.
-	rows, err = tx.Query(ctx, `SELECT start_date, end_date, start_half, end_half, name FROM app.attendance_leave_days($1, $2, $3)`, employee, first, last)
+	leaveRows, err := readLeaveDays(ctx, tx, employee, first, last)
 	if err != nil {
 		return out, nil, err
 	}
-	for rows.Next() {
-		var s, e time.Time
-		var sh, eh, name string
-		if err := rows.Scan(&s, &e, &sh, &eh, &name); err != nil {
-			rows.Close()
-			return out, nil, err
+	for _, l := range leaveRows {
+		for d := l.start; !d.After(l.end); d = d.AddDate(0, 0, 1) {
+			half := (d.Equal(l.start) && l.startHalf == "second_half") || (d.Equal(l.end) && l.endHalf == "first_half")
+			leaves[d.Format(time.DateOnly)] = leaveDay{name: l.name, full: !half}
 		}
-		for d := s; !d.After(e); d = d.AddDate(0, 0, 1) {
-			half := (d.Equal(s) && sh == "second_half") || (d.Equal(e) && eh == "first_half")
-			leaves[d.Format(time.DateOnly)] = leaveDay{name: name, full: !half}
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return out, nil, err
 	}
 	// Approved work from home (IMP-154, item 21): a working day counts as present.
 	wfh := map[string]bool{}
-	rows, err = tx.Query(ctx, `SELECT start_date, end_date FROM app.attendance_wfh_days($1, $2, $3)`, employee, first, last)
+	wfhRows, err := readWFHDays(ctx, tx, employee, first, last)
 	if err != nil {
 		return out, nil, err
 	}
-	for rows.Next() {
-		var s, e time.Time
-		if err := rows.Scan(&s, &e); err != nil {
-			rows.Close()
-			return out, nil, err
-		}
-		for d := s; !d.After(e); d = d.AddDate(0, 0, 1) {
+	for _, r := range wfhRows {
+		for d := r[0]; !d.After(r[1]); d = d.AddDate(0, 0, 1) {
 			wfh[d.Format(time.DateOnly)] = true
 		}
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return out, nil, err
-	}
-	today, err := leave.BusinessDate(ctx, tx)
+	today, err := businessDay(ctx, tx)
 	if err != nil {
 		return out, nil, err
 	}
@@ -455,7 +423,7 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 			// the working days set, it is flagged like "Absent?", never as a half day.
 			case missed && worked:
 				if since == nil {
-					c, err := leave.ReadCalendar(ctx, tx, employee, d, today)
+					c, err := calendarOf(ctx, tx, employee, d, today)
 					if err != nil {
 						return out, nil, err
 					}
@@ -530,6 +498,9 @@ func (h *Handlers) ListEmployeeAttendanceDays(ctx context.Context, req api.ListE
 			return err
 		}
 		out, err = readMonth(ctx, tx, req.EmployeeId, first, true)
+		if err == nil && monthsCompared != nil {
+			err = monthsCompared(ctx, tx, req.EmployeeId, first)
+		}
 		return err
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {

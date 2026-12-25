@@ -56,6 +56,15 @@ func (s *dayShift) works(d time.Time) bool {
 // readShiftDays is each day's shift from the assignment or the branch default; days without
 // one are absent.
 func readShiftDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, from, to time.Time) (map[string]*dayShift, error) {
+	if b := batchOf(ctx); b.has(employee, from, to) {
+		out := map[string]*dayShift{}
+		for k, r := range b.shifts[empMonth{employee, from}] {
+			if r.shift != nil {
+				out[k] = r.shift
+			}
+		}
+		return out, nil
+	}
 	rows, err := tx.Query(ctx, `SELECT work_date, shift_id, name, kind, (extract(epoch FROM start_time) / 60)::int, (extract(epoch FROM end_time) / 60)::int,
 		break_minutes, weekdays::int[], (extract(epoch FROM core_start) / 60)::int, net_minutes, from_assignment, daily_cap_minutes, cap_source
 		FROM app.employee_shift_days($1, $2, $3) WHERE shift_id IS NOT NULL`, employee, from, to)
