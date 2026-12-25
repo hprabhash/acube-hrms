@@ -16,8 +16,11 @@ test("my timesheet", async ({ page }, info) => {
     "split Wednesday's twelve hours",
     { timeout: 15_000 },
   );
+  // From 900px the day strip; below it the day tablist (UX-C-015).
   await expect(
-    main.getByRole("list", { name: "Days of 30 Nov – 6 Dec 2026" }),
+    main
+      .getByRole("list", { name: "Days of 30 Nov – 6 Dec 2026" })
+      .or(main.getByRole("tablist", { name: "Day" })),
   ).toBeVisible();
   await expect(
     main.getByRole("region", { name: "Week summary" }),
@@ -31,7 +34,7 @@ test("my timesheet", async ({ page }, info) => {
     path: `${EVIDENCE}/${info.project.name}-my-timesheet.png`,
     fullPage: true,
   });
-  await main.getByRole("button", { name: "Add entry on Mon 30 Nov" }).click();
+  await main.getByRole("button", { name: "Add entry for Mon 30 Nov" }).click();
   const dialog = page.getByRole("dialog", { name: "Add entry" });
   await dialog
     .getByLabel("Client")
@@ -44,7 +47,7 @@ test("my timesheet", async ({ page }, info) => {
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await main.getByRole("button", { name: "Submit week" }).click();
   await expect(
-    page.getByRole("dialog", {
+    page.getByRole("alertdialog", {
       name: "Submit timesheet for 30 Nov – 6 Dec 2026?",
     }),
   ).toContainText("Fri 4 Dec has zero hours");

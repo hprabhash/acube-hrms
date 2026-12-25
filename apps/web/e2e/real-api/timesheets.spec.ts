@@ -136,12 +136,16 @@ test("an employee logs and submits a week, and the administrator approves it", a
   for (let k = 0, s = Math.floor(Date.now() / 60000) % 46; k < 46; k++) {
     const w = plus("2026-01-05", ((s + k) % 46) * 7);
     await emp.goto(`/timesheets?week=${w}`);
-    await expect(main.getByRole("list", { name: /^Days of / })).toBeVisible({
+    await expect(
+      main
+        .getByRole("list", { name: /^Days of / })
+        .or(main.getByRole("tablist", { name: "Day" })),
+    ).toBeVisible({
       timeout: 15_000,
     });
     if (
       await main
-        .getByRole("button", { name: `Add entry on ${short(w)}` })
+        .getByRole("button", { name: `Add entry for ${short(w)}` })
         .isVisible()
     ) {
       week = w;
@@ -152,68 +156,69 @@ test("an employee logs and submits a week, and the administrator approves it", a
   const monday = short(week);
 
   // An entry over the daily limit is refused before sending; a good one is saved.
-  await main.getByRole("button", { name: `Add entry on ${monday}` }).click();
+  await main.getByRole("button", { name: `Add entry for ${monday}` }).click();
   const dialog = emp.getByRole("dialog", { name: "Add entry" });
   await dialog
     .getByLabel("Client")
     .selectOption({ label: `Timesheet client ${run}` });
   await dialog.getByLabel("Project").selectOption({ label: `Ledger ${run}` });
-  await dialog.getByLabel("Jira reference (optional)").fill("ledg-42");
-  await dialog.getByLabel("Title").fill(`Reconcile ledger ${run}`);
+  await dialog.getByLabel("Jira ticket reference (optional)").fill("ledg-42");
+  await dialog.getByLabel("Task description").fill(`Reconcile ledger ${run}`);
   await dialog.getByLabel("Estimated hours").fill("2");
   await dialog.getByLabel("Actual hours").fill("13");
-  await dialog.getByRole("button", { name: "Add" }).click();
+  await dialog.getByRole("button", { name: "Save entry" }).click();
   await expect(dialog).toContainText("A day holds at most 12 hours");
   await dialog.getByLabel("Actual hours").fill("2.5");
-  await dialog.getByRole("button", { name: "Add" }).click();
+  await dialog.getByRole("button", { name: "Save entry" }).click();
   await expect(
     main
       .getByRole("status")
       .filter({ hasText: `Added “Reconcile ledger ${run}”` }),
   ).toBeVisible();
   await expect(
-    main.getByRole("list", { name: `Entries on ${monday}` }),
+    main
+      .getByRole("rowgroup", { name: `Entries on ${monday}` })
+      .or(main.getByRole("list", { name: `Entries on ${monday}` })),
   ).toContainText("LEDG-42");
 
   // IMP-161: a day over 9 hours needs a note before the week goes; the note is added on the entry.
   const tuesday = short(plus(week, 1));
-  // On narrow screens only the selected day's entries show: choose Tuesday first.
-  await main
-    .getByRole("list", { name: /^Days of / })
-    .getByRole("button", { name: new RegExp(tuesday) })
-    .click();
-  await main.getByRole("button", { name: `Add entry on ${tuesday}` }).click();
+  // Below 900px only the selected day's entries show: choose Tuesday's tab first (UX-C-015).
+  const dayTabs = main.getByRole("tablist", { name: "Day" });
+  if (await dayTabs.isVisible())
+    await dayTabs.getByRole("tab", { name: new RegExp(`^${tuesday}`) }).click();
+  await main.getByRole("button", { name: `Add entry for ${tuesday}` }).click();
   const long = emp.getByRole("dialog", { name: "Add entry" });
   await long
     .getByLabel("Client")
     .selectOption({ label: `Timesheet client ${run}` });
   await long.getByLabel("Project").selectOption({ label: `Ledger ${run}` });
-  await long.getByLabel("Title").fill(`Close ledger ${run}`);
+  await long.getByLabel("Task description").fill(`Close ledger ${run}`);
   await long.getByLabel("Estimated hours").fill("8");
   await long.getByLabel("Actual hours").fill("9.5");
-  await long.getByRole("button", { name: "Add" }).click();
+  await long.getByRole("button", { name: "Save entry" }).click();
   await expect(
     main.getByRole("status").filter({ hasText: `Close ledger ${run}` }),
   ).toBeVisible();
   await main.getByRole("button", { name: "Submit week" }).click();
-  const early = emp.getByRole("dialog", { name: /^Submit timesheet for / });
-  await early.getByRole("button", { name: "Submit week" }).click();
+  const early = emp.getByRole("alertdialog", { name: /^Submit timesheet for / });
+  await early.getByRole("button", { name: "Submit for approval" }).click();
   await expect(early.getByRole("alert")).toContainText(
     `Add a note to an entry on ${tuesday}`,
   );
-  await early.getByRole("button", { name: "Cancel" }).click();
+  await early.getByRole("button", { name: "Keep editing" }).click();
   await main
     .getByRole("button", { name: `Edit “Close ledger ${run}” on ${tuesday}` })
     .click();
   const noting = emp.getByRole("dialog", { name: "Edit entry" });
   await noting.getByLabel("Note (optional)").fill("Month-end close ran late");
-  await noting.getByRole("button", { name: "Save" }).click();
+  await noting.getByRole("button", { name: "Save entry" }).click();
   await expect(main.getByText("Month-end close ran late")).toBeVisible();
 
   // Submit the week; it is past its deadline, so it is marked late, not refused.
   await main.getByRole("button", { name: "Submit week" }).click();
-  const confirm = emp.getByRole("dialog", { name: /^Submit timesheet for / });
-  await confirm.getByRole("button", { name: "Submit week" }).click();
+  const confirm = emp.getByRole("alertdialog", { name: /^Submit timesheet for / });
+  await confirm.getByRole("button", { name: "Submit for approval" }).click();
   await expect(
     main.getByRole("status").filter({ hasText: "for approval" }),
   ).toBeVisible();
@@ -301,7 +306,7 @@ test("an employee logs and submits a week, and the administrator approves it", a
   );
   await expect(main.getByText("Submitted late").first()).toBeVisible();
   await expect(
-    main.getByRole("button", { name: `Add entry on ${monday}` }),
+    main.getByRole("button", { name: `Add entry for ${monday}` }),
   ).toBeVisible();
   await signOut(emp, c.name);
 });

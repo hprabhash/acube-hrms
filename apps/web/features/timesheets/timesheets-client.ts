@@ -276,6 +276,23 @@ export function hrs(h: number): string {
   return `${Number.isInteger(h) ? h : Number(h.toFixed(2))} h`;
 }
 
+/** A number of hours without the unit, never rounded: "8.0", "4.5", "4.25" (the design's day tiles). */
+export function hoursShort(h: number): string {
+  return Number.isInteger(h) ? h.toFixed(1) : String(Number(h.toFixed(2)));
+}
+
+/** The sum of the entries' actual or estimated hours. */
+export const sumHours = (
+  xs: readonly TimesheetEntry[],
+  k: "actualHours" | "estimatedHours",
+) => xs.reduce((n, e) => n + e[k], 0);
+
+/** Saturday or Sunday. */
+export const isWeekend = (d: string) => {
+  const w = new Date(`${d}T00:00:00Z`).getUTCDay();
+  return w === 0 || w === 6;
+};
+
 /** Hours in quarter hours, 0 to 24. */
 export const isQuarter = (h: number) =>
   Number.isFinite(h) &&

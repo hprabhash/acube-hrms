@@ -135,16 +135,20 @@ describe("MyTimesheet", () => {
     const strip = screen.getByRole("list", {
       name: "Days of 30 Nov – 6 Dec 2026",
     });
-    expect(
-      within(strip).getByRole("button", { name: /4\.5 h on Mon 30 Nov/ }),
-    ).toBeTruthy();
+    // UX-C-008: the day tiles are links to each day's band; today is marked.
     expect(
       within(strip)
-        .getByRole("button", { name: /Tue 1 Dec/ })
-        .getAttribute("aria-pressed"),
-    ).toBe("true");
+        .getByRole("link", { name: /4\.5 h on Mon 30 Nov/ })
+        .getAttribute("href"),
+    ).toBe("#day-2026-11-30");
     expect(
-      screen.getByRole("list", { name: "Entries on Mon 30 Nov" }).textContent,
+      within(strip)
+        .getByRole("link", { name: /Tue 1 Dec/ })
+        .getAttribute("aria-current"),
+    ).toBe("date");
+    expect(
+      screen.getByRole("rowgroup", { name: "Entries on Mon 30 Nov" })
+        .textContent,
     ).toContain("KRT-1042");
     const summary = screen.getByRole("region", { name: "Week summary" });
     expect(summary.textContent).toContain("8 h");
@@ -172,7 +176,7 @@ describe("MyTimesheet", () => {
     const user = userEvent.setup();
     render(<MyTimesheet api={api} today="2026-12-01" timeZone={TZ} />);
     await user.click(
-      await screen.findByRole("button", { name: "Add entry on Wed 2 Dec" }),
+      await screen.findByRole("button", { name: "Add entry for Wed 2 Dec" }),
     );
     const dialog = screen.getByRole("dialog", { name: "Add entry" });
     expect(
@@ -191,13 +195,13 @@ describe("MyTimesheet", () => {
     ]);
     await user.selectOptions(project, "POS Modernisation");
     await user.type(
-      within(dialog).getByLabelText("Jira reference (optional)"),
+      within(dialog).getByLabelText("Jira ticket reference (optional)"),
       "krt-1051",
     );
-    await user.type(within(dialog).getByLabelText("Title"), "Fix GST rounding");
+    await user.type(within(dialog).getByLabelText("Task description"), "Fix GST rounding");
     await user.type(within(dialog).getByLabelText("Estimated hours"), "3");
     await user.type(within(dialog).getByLabelText("Actual hours"), "3.5");
-    await user.click(within(dialog).getByRole("button", { name: "Add" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save entry" }));
     expect((await screen.findByRole("status")).textContent).toBe(
       "Added “Fix GST rounding” on Wed 2 Dec.",
     );
@@ -230,7 +234,7 @@ describe("MyTimesheet", () => {
     const actual = within(dialog).getByLabelText("Actual hours");
     await user.clear(actual);
     await user.type(actual, "12.25");
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save entry" }));
     expect(
       within(dialog).getByText(
         "A day holds at most 12 hours; Mon 30 Nov already has 0 h.",
@@ -238,7 +242,7 @@ describe("MyTimesheet", () => {
     ).toBeTruthy();
     await user.clear(actual);
     await user.type(actual, "6");
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save entry" }));
     expect(
       await within(dialog).findByText(
         "You aren't assigned to this project on that day.",
@@ -263,7 +267,7 @@ describe("MyTimesheet", () => {
     await user.click(
       await screen.findByRole("button", { name: "Submit week" }),
     );
-    const dialog = screen.getByRole("dialog", {
+    const dialog = screen.getByRole("alertdialog", {
       name: "Submit timesheet for 30 Nov – 6 Dec 2026?",
     });
     expect(
@@ -275,7 +279,7 @@ describe("MyTimesheet", () => {
       ),
     ).toBeTruthy();
     await user.click(
-      within(dialog).getByRole("button", { name: "Submit week" }),
+      within(dialog).getByRole("button", { name: "Submit for approval" }),
     );
     expect((await screen.findByRole("status")).textContent).toBe(
       "Submitted 30 Nov – 6 Dec 2026 for approval to Karthik Raman.",
