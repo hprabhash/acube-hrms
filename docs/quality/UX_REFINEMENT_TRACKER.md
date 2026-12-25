@@ -26,12 +26,19 @@ Each audit traced most of its findings to a few shared components. Fixing these 
 
 | Unit | What it fixes | Findings (examples) | Status |
 | --- | --- | --- | --- |
-| R1 Motion system | Overlay animations that never ran (no utilities defined), the reduced-motion rule, one duration and easing scale | UX-F-001 to UX-F-016 | In progress: `app/motion.css`; dialogs, sheets, menus and tooltips are on it |
-| R2 Shared tabs with icons | The tab strip had no icon slot, a plain-text count and a full-width square underline; 18 hand-built strips copied it | UX-A-001, UX-B-001, UX-C-017, UX-D-014, UX-E-102, UX-F-017 to UX-F-029 | Open |
-| R3 Busy pattern with zero layout shift | Busy buttons swapped "Saving…" labels (width changes), `disabled` dropped focus, there was no shared double-submit guard, and three busy helpers were copies of each other | UX-F-030 to UX-F-048 | Open |
-| R4 Page header card and kit metrics | Header title weight (700 instead of 600), header cards, page container padding, card shadow, button size and radius | UX-A-006, UX-B-005 to UX-B-009, UX-C-046 to UX-C-051, UX-E-215 | Open (button size: check against the candidate first) |
-| R5 Dialog scrim and drawers | Dark scrim instead of the light blurred scrim; long forms open as dialogs where the design uses side drawers | UX-A-015, UX-C-047 | Open |
-| R6 Skeletons in the final shape | 221 `LoadingRows` are 56px pulsing bars, whatever the shape they stand in for | UX-F-043 to UX-F-048 | Open |
+| R1 Motion system | Overlay animations that never ran (no utilities defined), the reduced-motion rule, one duration and easing scale | UX-F-001 to UX-F-016 | Done (40bdf1ed, 87267594): `app/motion.css`, documented in [MOTION_SYSTEM.md](MOTION_SYSTEM.md) |
+| R2 Shared tabs with icons | The tab strip had no icon slot, a plain-text count and a full-width square underline; 18 hand-built strips copied it | UX-A-001, UX-B-001, UX-C-017, UX-D-014, UX-E-102, UX-F-017 to UX-F-029 | Done (87267594): every link tab must name an icon (type-checked); 13 hand-built strips moved onto the kit; `kit-tabs.test.tsx`. Segmented filters keep their own style, as in the design |
+| R3 Busy pattern with zero layout shift | Busy buttons swapped "Saving…" labels (width changes), `disabled` dropped focus, there was no shared double-submit guard, and three busy helpers were copies of each other | UX-F-030 to UX-F-048 | Done for the shared parts (87267594): one `Busy`; FormDialog (133 dialogs) guarded and keeps focus; 15 inline label swaps replaced; `busy.test.tsx`. Open: messages that push the layout (UX-F-047, UX-F-048) |
+| R4 Page header card and kit metrics | Header title weight (700 instead of 600), header cards, page container padding, card shadow, button size and radius | UX-A-006, UX-B-005 to UX-B-009, UX-C-046 to UX-C-051, UX-E-215 | Done for the kit (87267594): header card with a tabs slot (20 pages moved their tabs in), 600 title, card shadow, 32px buttons with the design's 4px radius (the candidate agrees on 32px; its 8px radius conflicts and the design wins on look, IMP-074). Open: page container padding (UX-A-006) |
+| R5 Dialog scrim and drawers | Dark scrim instead of the light blurred scrim; long forms open as dialogs where the design uses side drawers | UX-A-015, UX-C-047 | Scrim done (87267594). Drawers: per module |
+| R6 Skeletons in the final shape | 221 `LoadingRows` are 56px pulsing bars, whatever the shape they stand in for | UX-F-043 to UX-F-048 | Done for the shared parts (87267594): shimmer, row-shaped placeholders |
+
+## Found during the refinement (outside the audit)
+
+| Item | Finding | Status |
+| --- | --- | --- |
+| Q-1 Web lint gate | `pnpm lint` (ESLint 10) lints no TypeScript file. The shared config `packages/eslint-config/base.js` names no `.ts` or `.tsx` files, and ESLint 10 lints only JavaScript unless told otherwise. Naming them makes the Babel parser fail on `.tsx` (2026-12-25 trial: 602 parse errors). A proper fix adds typescript-eslint, a new development dependency, so it was not done in this refinement. Type checking (`tsc --noEmit`) is unaffected and remains the gate | Open: needs a decision on the dependency |
+| Q-2 Sidebar icons | Five export icons are already taken by another item, and the menu keeps one icon per item. Team (UsersRound), Team reports (ChartColumnBig), Holiday calendar (CalendarDays), Loans & advances (HandCoins) and Audit log (ScrollText) keep theirs | Recorded |
 
 ## Owner decisions taken for this refinement
 
@@ -52,3 +59,4 @@ See [performance/BASELINE_2026-12-25.md](performance/BASELINE_2026-12-25.md). Th
 ## Progress log
 
 - 2026-12-25: audit done (344 findings); motion system R1 started; attendance memo committed.
+- 2026-12-25: the R1 to R6 shared foundations committed (87267594); the handbook database layer (00250) and its tests pass; the timesheet and the handbook API are in progress.
