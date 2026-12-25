@@ -49,7 +49,16 @@ const STATUS_TONE: Record<string, string> = {
 type Dialog = { kind: "skill"; skill: Skill | null } | { kind: "cert"; cert: Certification | null } | null;
 
 /** The Skills tab: skills and certifications, with the changes the caller may make. */
-export function SkillsPanel({ api, scope }: { api: ApiClient; scope: SkillsScope }) {
+export function SkillsPanel({
+  api,
+  scope,
+  onChanged,
+}: {
+  api: ApiClient;
+  scope: SkillsScope;
+  /** Told the list a change answered with, so the profile's Skills count and Overview stay current (UX-B-018). */
+  onChanged?: (next: SkillsView) => void;
+}) {
   const key = scope.kind === "me" ? "me" : scope.employeeId;
   const [state, reload] = useLoad(() => getSkills(api, scope), [api, key]);
   const [fresh, setFresh] = useState<SkillsView | null>(null);
@@ -61,6 +70,7 @@ export function SkillsPanel({ api, scope }: { api: ApiClient; scope: SkillsScope
     setDialog(null);
     toasts.success({ title, description: text });
     setFresh(next);
+    onChanged?.(next);
   };
   async function act(run: () => ReturnType<typeof getSkills>, title: string, text: string, conflict: string) {
     const r = await run();

@@ -21,7 +21,7 @@ export default async function SecurityPage({
     <>
       <AppHeader title="Security" />
       <main className="mx-auto grid w-full max-w-[1280px] gap-6 p-6 max-md:p-4">
-        <MyProfileHeader current="security" name={session.user.displayName} company={session.organization.name} />
+        <MyProfileHeader current="security" name={session.employee?.displayName ?? session.user.displayName} company={session.organization.name} csrfToken={session.csrfToken} />
         <SecurityPageClient
           csrfToken={session.csrfToken}
           timeZone={session.organization.timezone}

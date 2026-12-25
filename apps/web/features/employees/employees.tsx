@@ -5,19 +5,22 @@
 // the record's version and position changes from a date. The server decides and answers;
 // nothing here is optimistic.
 import { dropParam, onQuickAction } from "@/features/shell/header-logic";
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { BadgeCheck, CalendarDays, IdCard, Mail, Pencil, Phone, Plus, Undo2, UserRound, Save, ArrowUpDown, Building2, Search, Users, X } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { BadgeCheck, CalendarDays, IdCard, LayoutGrid, Mail, Pencil, Phone, Plus, TableProperties, Undo2, UserRound, Save, ArrowUpDown, Building2, Search, Users, X } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, PageHeader, SelectField, StatusPill, TabIcon, TextField, buttonClass, cardClass, primaryClass, tabClass, tabStripClass, IconTip, inputClass } from "@/components/app/kit";
+import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, PageHeader, SelectField, StatusPill, TabCount, TabIcon, TextField, buttonClass, cardClass, primaryClass, tabClass, tabStripClass, IconTip, inputClass } from "@/components/app/kit";
 import { FormDrawer } from "@/components/app/form-drawer";
 import { FilterMenu, type FilterValue } from "@/components/app/filter-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { TabIconName } from "@/components/app/tab-icons";
-import { fieldMessage, goToSignIn, useLoad } from "@/components/app/use-load";
+import { fieldMessage, goToSignIn, useLoad, type Loaded } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
-import { failMessage, type Fail } from "@/lib/api-result";
+import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listBranches, listDepartments, listDesignations } from "@/features/organization/org-client";
+import { employeeMonth, type AttendanceMonth } from "@/features/attendance/attendance-client";
+import { employeeBalances, type LeaveBalance } from "@/features/leave/leave-client";
 import {
   addBankAccount,
   changeBankAccount,
@@ -50,12 +53,17 @@ import {
   type EmploymentType,
   type EmployeePatch,
   type EmployeeStatus,
+  type EmployeePage,
   type EmployeeSummary,
   type Position,
 } from "./employees-client";
 import { BankStatus } from "./bank-status";
 import { PersonPicker } from "./person-picker";
 import { addressLine, dash, validateContact } from "./profile-changes-logic";
+import { CopyButton, ProfileHero, heroButtonClass, heroPrimaryClass } from "./profile-hero";
+import { joinedOn, tenure, tenureWords } from "./profile-logic";
+import { ProfileOverview, panelActionClass, shiftToday } from "./profile-overview";
+import { getSkills, type SkillsView } from "./skills-client";
 
 // ---- Shared ----
 
@@ -103,7 +111,7 @@ export function formatDate(d: string | null | undefined): string {
 }
 
 /** Today in the browser's calendar, as YYYY-MM-DD. */
-const todayISO = () => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+export const todayISO = () => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
 const initials = (name: string) =>
   name
@@ -114,14 +122,15 @@ const initials = (name: string) =>
     .join("")
     .toUpperCase();
 
-/** sm is the design's 30px table avatar (Employees.dc.html L2232; UX-B-013). */
-export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" }) {
+/** sm is the design's 30px table avatar (Employees.dc.html L2232; UX-B-013); card is the 40px
+ * avatar of the card view (`.ecard`; UX-B-014). */
+export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" | "card" }) {
   return (
     <span
       aria-hidden="true"
       className={cn(
         "grid shrink-0 place-items-center rounded-full bg-ac-primary-soft font-semibold text-ac-primary-soft-fg",
-        size === "lg" ? "size-16 text-[20px]" : size === "sm" ? "size-[30px] text-[11px]" : "size-9 text-[12px]",
+        size === "lg" ? "size-16 text-[20px]" : size === "sm" ? "size-[30px] text-[11px]" : size === "card" ? "size-10 text-[13px]" : "size-9 text-[12px]",
       )}
     >
       {initials(name)}
@@ -177,6 +186,102 @@ function useChoices(api: ApiClient) {
 
 type Query = { q?: string; status?: EmployeeStatus; branchId?: string; departmentId?: string; sort?: DirectorySort };
 
+// The directory's two views (Employees.dc.html `.tview`, `.tcards`; UX-B-014). The choice is
+// remembered as the export remembers it (store("acube.view." + key)); until one is made, a screen
+// under 720px shows the cards, so a phone does not scroll the table sideways. Only one view is
+// rendered, so each name and link exists once.
+type DirectoryView = "table" | "cards";
+const VIEW_KEY = "acube.view.employees";
+const PHONE = "(max-width: 719.98px)";
+
+function rememberedView(): DirectoryView | null {
+  try {
+    const v = window.localStorage.getItem(VIEW_KEY);
+    return v === "cards" || v === "table" ? v : null;
+  } catch {
+    return null;
+  }
+}
+// What is remembered changes only through the switch below, which re-renders by itself.
+const noChange = () => () => {};
+
+function watchPhone(onChange: () => void) {
+  if (typeof window.matchMedia !== "function") return () => {};
+  const m = window.matchMedia(PHONE);
+  m.addEventListener?.("change", onChange);
+  return () => m.removeEventListener?.("change", onChange);
+}
+const isPhone = () => typeof window.matchMedia === "function" && window.matchMedia(PHONE).matches;
+
+function useDirectoryView(): [DirectoryView, (v: DirectoryView) => void] {
+  // The table on the server and while hydrating, then what is remembered or what fits the screen.
+  const remembered = useSyncExternalStore(noChange, rememberedView, () => null);
+  const phone = useSyncExternalStore(watchPhone, isPhone, () => false);
+  // A choice made here wins, so the switch works even where it cannot be remembered.
+  const [chosen, setChosen] = useState<DirectoryView | null>(null);
+  return [
+    chosen ?? remembered ?? (phone ? "cards" : "table"),
+    (v: DirectoryView) => {
+      setChosen(v);
+      try {
+        window.localStorage.setItem(VIEW_KEY, v);
+      } catch {
+        // Not remembered, but still switched.
+      }
+    },
+  ];
+}
+
+/** One person as a card (Employees.dc.html `.ecard`): the same facts as their table row. */
+function EmployeeCard({ x, canViewRecords, today }: { x: EmployeeSummary; canViewRecords: boolean; today: string }) {
+  const p = x.position;
+  // The directory gives the joining date only to those who may read the record; without one the
+  // row is left out. Time served is counted to today, so it is left off for someone who has left:
+  // the directory has no exit date.
+  const since = joinedOn(x);
+  const months = x.status === "exited" ? null : tenure(since, today);
+  const facts: [string, string][] = [
+    ["Department", p?.department.name ?? "—"],
+    ["Branch", p?.branch.name ?? "—"],
+    ["Reports to", p?.reportingManager?.displayName ?? "—"],
+    ...(since ? [["Joined", [formatDate(since), months != null ? tenureWords(months) : null].filter(Boolean).join(" · ")] as [string, string]] : []),
+  ];
+  return (
+    <article aria-label={x.displayName} className="flex h-full min-w-0 flex-col rounded-[10px] border border-ac-border bg-ac-card">
+      <div className="flex min-w-0 items-center gap-3 px-4 pt-4">
+        <Avatar name={x.displayName} size="card" />
+        <div className="grid min-w-0">
+          {canViewRecords ? (
+            <Link href={`/hr/employees/${x.id}`} className="text-[14px] font-semibold break-words text-ac-link hover:underline">
+              {x.displayName}
+            </Link>
+          ) : (
+            <span className="text-[14px] font-semibold break-words text-ac-fg">{x.displayName}</span>
+          )}
+          <span className="text-[12px] break-words text-ac-muted">{p ? p.designation.name : "No position today"}</span>
+        </div>
+      </div>
+      <dl className="grid flex-1 content-start gap-1.5 px-4 py-3 text-[12.5px]">
+        {facts.map(([k, v]) => (
+          <div key={k} className="grid grid-cols-[88px_minmax(0,1fr)] gap-2">
+            <dt className="text-ac-muted">{k}</dt>
+            <dd className="break-words text-ac-fg">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-ac-border px-4 py-2.5">
+        <EmployeeStatusPill status={x.status} />
+        <span className="font-mono text-[12px] break-all text-ac-muted">{x.employeeCode}</span>
+        {canViewRecords && (
+          <Link href={`/hr/employees/${x.id}`} aria-label={`View ${x.displayName}`} className={cn(buttonClass, "ml-auto h-7 border-transparent bg-transparent px-2.5 text-[12px]")}>
+            View
+          </Link>
+        )}
+      </div>
+    </article>
+  );
+}
+
 export function EmployeeDirectory({
   api,
   canViewRecords,
@@ -209,6 +314,7 @@ export function EmployeeDirectory({
   const choices = useChoices(api);
   const generation = useRef(0);
   const toolbarId = useId();
+  const [view, setView] = useDirectoryView();
 
   const key = JSON.stringify(query);
   // The query the rows on screen answer; until the current one's answer arrives, the old
@@ -389,6 +495,30 @@ export function EmployeeDirectory({
               );
             })}
           </div>
+          {/* The view switch (.tview): the table, or the same people as cards. */}
+          <div role="group" aria-label="View" className="flex gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5">
+            {(
+              [
+                ["table", "Table view", TableProperties],
+                ["cards", "Card view", LayoutGrid],
+              ] as const
+            ).map(([v, label, Icon]) => (
+              <IconTip key={v} tip={label}>
+                <button
+                  type="button"
+                  aria-pressed={view === v}
+                  aria-label={label}
+                  onClick={() => setView(v)}
+                  className={cn(
+                    "grid size-[26px] place-items-center rounded-[7px] outline-none ac-hit transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                    view === v ? "bg-ac-card text-ac-fg shadow-(--ac-shadow)" : "text-ac-muted hover:text-ac-fg",
+                  )}
+                >
+                  <Icon aria-hidden="true" className="size-[15px]" />
+                </button>
+              </IconTip>
+            ))}
+          </div>
         </div>
         {(branch || department) && choices && (
           <ul aria-label="Applied filters" className="flex flex-wrap gap-1.5">
@@ -432,6 +562,24 @@ export function EmployeeDirectory({
         </div>
       ) : (
         <>
+          {view === "cards" ? (
+            rows.length === 0 ? (
+              // The same words as the table's empty row (UX-B-049).
+              <div className="px-4 py-10 text-center">
+                <p className="text-[13px] font-semibold text-ac-fg">No one matches</p>
+                <p className="mt-1 text-[12px] text-ac-muted">Try another name, status or branch.</p>
+              </div>
+            ) : (
+              // Three columns, two under 1100px, one under 640px (Employees.dc.html `.tcards`).
+              <ul aria-label="Employees" className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
+                {rows.map((x) => (
+                  <li key={x.id} className="min-w-0">
+                    <EmployeeCard x={x} canViewRecords={canViewRecords} today={todayISO()} />
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : (
           <ScrollRegion label="Employees, scrollable">
             <table aria-label="Employees" className="w-full min-w-[900px] border-collapse text-[13px]">
               <thead className="bg-ac-surface-2">
@@ -502,6 +650,7 @@ export function EmployeeDirectory({
               </tbody>
             </table>
           </ScrollRegion>
+          )}
           {settled && (more.next || more.fail) && (
             <div className="flex items-center gap-3 border-t border-ac-border px-5 py-3">
               {more.fail && <p className="text-[13px] text-ac-error">{failMessage(more.fail)}</p>}
@@ -734,7 +883,8 @@ function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; 
 
 // ---- 01-02 A person's profile ----
 
-type Tab = "overview" | "employment" | "bank" | "family" | "education" | "skills" | "travel" | "leave" | "attendance" | "documents" | "assets" | "separation";
+type Tab = "overview" | "personal" | "employment" | "bank" | "family" | "education" | "skills" | "travel" | "leave" | "attendance" | "documents" | "assets" | "separation";
+type Person = { id: string; name: string };
 
 /** The employee's sign-in account as HR sees it (KL-84). An invitation is offered only before acceptance. */
 const SIGN_IN_TEXT: Record<Employee["signInStatus"], string> = {
@@ -744,6 +894,25 @@ const SIGN_IN_TEXT: Record<Employee["signInStatus"], string> = {
   disabled: "Sign-in disabled",
 };
 
+/** The answer of a read the viewer has no right to: nothing is asked of the API. */
+function notAsked<T>(): Promise<Result<T>> {
+  return Promise.resolve({ kind: "forbidden" });
+}
+
+/**
+ * A read made about one thing (a person, a department), named by `made`. Its answer counts only
+ * while `shown` names the same thing: when the profile moves to another person the earlier answer
+ * is still loading, so one person's figures never sit under another's name.
+ */
+function useReadFor<T>(made: string, shown: string | undefined, load: () => Promise<Result<T>>, deps: readonly unknown[]): [Loaded<T>, () => void] {
+  const [state, reload] = useLoad<{ of: string; value: T }>(async () => {
+    const r = await load();
+    return r.kind === "ok" ? { kind: "ok", data: { of: made, value: r.data } } : r;
+  }, deps);
+  if (state.kind !== "ok") return [state, reload];
+  return [state.data.of === shown ? { kind: "ok", data: state.data.value } : { kind: "loading" }, reload];
+}
+
 export function EmployeeProfile({
   api,
   employeeId,
@@ -751,6 +920,8 @@ export function EmployeeProfile({
   canInvite = false,
   canViewBank = false,
   canManageBank = false,
+  canViewDirectory = false,
+  today,
   leave,
   attendance,
   documents,
@@ -768,38 +939,66 @@ export function EmployeeProfile({
   canInvite?: boolean;
   canViewBank?: boolean;
   canManageBank?: boolean;
+  /** employees.directory.view: the Overview's Team panel reads the person's department from the directory (UX-B-019). */
+  canViewDirectory?: boolean;
+  /** The company's business date (YYYY-MM-DD); the browser's date where the page gives none. */
+  today?: string;
   /** The Leave tab's content (S10), for those who may see the person's leave. */
-  leave?: (person: { id: string; name: string }) => ReactNode;
+  leave?: (person: Person) => ReactNode;
   /** The Attendance tab's content (S9), for those who may see the person's attendance. */
-  attendance?: (person: { id: string; name: string }) => ReactNode;
+  attendance?: (person: Person) => ReactNode;
   /** The Documents tab's content (IMP-120), for those who may see the person's documents. */
-  documents?: (person: { id: string; name: string }) => ReactNode;
+  documents?: (person: Person) => ReactNode;
   /** The Assets tab's content (Z-37a, D-27 (5)): the devices the person holds, for asset holders. */
-  assets?: (person: { id: string; name: string }) => ReactNode;
+  assets?: (person: Person) => ReactNode;
   /** The Separation tab's content (IMP-126), for exit managers. */
-  separation?: (person: { id: string; name: string }) => ReactNode;
-  /** The Aadhaar last 4 digits on the Overview (IMP-171), for employee records holders. */
-  aadhaar?: (person: { id: string; name: string }) => ReactNode;
+  separation?: (person: Person) => ReactNode;
+  /** The Aadhaar last 4 digits on the Personal tab (IMP-171), for employee records holders. */
+  aadhaar?: (person: Person) => ReactNode;
   /** The Family tab (Z-22c, IMP-251): members and nominations, for employee records holders. */
-  family?: (person: { id: string; name: string }) => ReactNode;
+  family?: (person: Person) => ReactNode;
   /** The Education tab (HR-016, IMP-383): education and previous employment, for employee records holders. */
-  education?: (person: { id: string; name: string }) => ReactNode;
-  /** The Skills tab (Z-41c1, IMP-341): skills and certifications, for employee records holders. */
-  skills?: (person: { id: string; name: string }) => ReactNode;
+  education?: (person: Person) => ReactNode;
+  /** The Skills tab (Z-41c1, IMP-341): skills and certifications, for employee records holders. It
+   * reports each change, so the tab's count and the Overview stay current. */
+  skills?: (person: Person, onChanged: (next: SkillsView) => void) => ReactNode;
   /** The Passport & visas tab (Z-41d, IMP-343), for employee records holders; never the manager. */
-  travel?: (person: { id: string; name: string }) => ReactNode;
+  travel?: (person: Person) => ReactNode;
 }) {
   const [state, reloadRecord] = useLoad(() => getEmployee(api, employeeId), [api, employeeId]);
   const [tab, setTab] = useState<Tab>("overview");
   const [editing, setEditing] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [record, setRecord] = useState<{ x: Employee; etag?: string } | null>(null);
-  const tabs: { id: Tab; label: string; icon: TabIconName }[] = [
+  const current = state.kind !== "ok" ? null : record && record.x.id === state.data.id ? record : { x: state.data, etag: state.etag };
+
+  // The Overview's reads (UX-B-019). Each is made only where the viewer already has the right to
+  // it: the same rights that give the Attendance, Leave and Skills tabs, and the directory. They
+  // sit here, not in the panel, because the Skills tab's count and the Employment tab's shift
+  // read them too.
+  const day = today ?? todayISO();
+  const canMonth = Boolean(attendance);
+  const canLeave = Boolean(leave);
+  const canSkills = Boolean(skills);
+  // The person on screen: the earlier one, until the record asked for has arrived.
+  const shownId = current?.x.id;
+  const departmentId = canViewDirectory ? current?.x.position?.department.id : undefined;
+  const [monthState, reloadMonth] = useReadFor<AttendanceMonth>(employeeId, shownId, () => (canMonth ? employeeMonth(api, employeeId, day.slice(0, 7)) : notAsked<AttendanceMonth>()), [api, employeeId, day, canMonth]);
+  const [balances, reloadBalances] = useReadFor<LeaveBalance[]>(employeeId, shownId, () => (canLeave ? employeeBalances(api, employeeId, Number(day.slice(0, 4))) : notAsked<LeaveBalance[]>()), [api, employeeId, day, canLeave]);
+  const [skillsLoad, reloadSkills] = useReadFor<SkillsView>(employeeId, shownId, () => (canSkills ? getSkills(api, { kind: "employee", employeeId, name: "" }) : notAsked<SkillsView>()), [api, employeeId, canSkills]);
+  const [team, reloadTeam] = useReadFor<EmployeePage>(departmentId ?? "", departmentId, () => (departmentId ? listEmployees(api, { departmentId }) : notAsked<EmployeePage>()), [api, departmentId]);
+  // What the Skills tab answered with after a change there, until the profile reads them again.
+  const [changedSkills, setChangedSkills] = useState<{ id: string; view: SkillsView } | null>(null);
+  const skillsState: typeof skillsLoad = changedSkills && changedSkills.id === shownId ? { kind: "ok", data: changedSkills.view } : skillsLoad;
+
+  const tabs: { id: Tab; label: string; icon: TabIconName; count?: number }[] = [
     { id: "overview", label: "Overview", icon: "gauge" },
-    // The design's order (Profile.dc.html L2598-2601: Overview, Employment, Skills, Bank & IDs,
-    // Family, Education, Documents, Separation); the app's own tabs follow Documents (UX-B-018).
+    // The design's order (Profile.dc.html L2598-2601: Overview, Personal, Employment, Skills, Bank &
+    // IDs, Family, Education, Documents, Separation); the app's own tabs follow Documents (UX-B-018).
+    { id: "personal", label: "Personal", icon: "ucircle" },
     { id: "employment", label: "Employment", icon: "brief" },
-    ...(skills ? [{ id: "skills" as const, label: "Skills", icon: "target" as const }] : []),
+    // The export counts the certifications on Skills; shown once the profile has read them.
+    ...(skills ? [{ id: "skills" as const, label: "Skills", icon: "target" as const, count: skillsState.kind === "ok" ? skillsState.data.certifications.length : undefined }] : []),
     ...(canViewBank || canManageBank ? [{ id: "bank" as const, label: "Bank & IDs", icon: "lock" as const }] : []),
     ...(family ? [{ id: "family" as const, label: "Family", icon: "heart" as const }] : []),
     ...(education ? [{ id: "education" as const, label: "Education", icon: "book" as const }] : []),
@@ -819,16 +1018,17 @@ export function EmployeeProfile({
   };
 
   if (state.kind === "loading") return <LoadingRows rows={5} label="Loading the profile" />;
-  if (state.kind !== "ok")
+  if (!current)
     return (
       <ErrorState
-        message={state.kind === "not_found" ? "This employee can't be found, or is outside your branches." : failMessage(state)}
+        message={state.kind === "not_found" ? "This employee can't be found, or is outside your branches." : failMessage(state as Fail)}
         onRetry={state.kind === "not_found" ? undefined : reload}
       />
     );
-  const current = record && record.x.id === state.data.id ? record : { x: state.data, etag: state.etag };
   const x = current.x;
   const position = x.position;
+  const manager = position?.reportingManager;
+  const person = { id: x.id, name: x.displayName };
 
   async function sendInvitation() {
     setInviting(true);
@@ -843,127 +1043,179 @@ export function EmployeeProfile({
     toasts.error({ title: "Couldn't send the invitation", description: invitationProblem(r) });
   }
 
+  function openTab(next: Tab, focus = false) {
+    // Leave and attendance change on their own tabs; the Overview's figures are read again after them.
+    if (tab === "leave" || tab === "attendance") {
+      if (canMonth) reloadMonth();
+      if (canLeave) reloadBalances();
+    }
+    setTab(next);
+    if (focus) refs.current[next]?.focus();
+  }
+
   function keyTabs(e: KeyboardEvent) {
     const i = tabs.findIndex((t) => t.id === tab);
     const next = e.key === "ArrowRight" ? tabs[(i + 1) % tabs.length] : e.key === "ArrowLeft" ? tabs[(i + tabs.length - 1) % tabs.length] : null;
     if (next) {
       e.preventDefault();
-      setTab(next.id);
-      refs.current[next.id]?.focus();
+      openTab(next.id, true);
     }
   }
 
+  const offerInvitation = canInvite && (x.signInStatus === "none" || x.signInStatus === "invited");
+  const month = monthState.kind === "ok" ? monthState.data : null;
+  const shift = canMonth && month ? shiftToday(month, day) : null;
+  const label = tabs.find((t) => t.id === tab)?.label ?? "";
+
   return (
-    <div className="grid min-w-0 gap-6">
-      <section aria-labelledby="person-h" className={cn(cardClass, "min-w-0")}>
-        <div className="flex flex-wrap items-start gap-4 px-5 py-5">
-          <Avatar name={x.displayName} size="lg" />
-          <div className="grid min-w-0 flex-1 gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 id="person-h" className="text-[20px] font-bold break-words text-ac-fg">
-                {x.displayName}
-              </h2>
-              <EmployeeStatusPill status={x.status} />
-            </div>
-            {position ? (
-              <>
-                <p className="text-[14px] text-ac-fg">{position.designation.name}</p>
-                <p className="text-[13px] text-ac-muted">{`${position.department.name} · ${position.branch.name}`}</p>
-              </>
-            ) : (
-              <p className="text-[13px] text-ac-muted">No position in effect today</p>
-            )}
-            <p className="text-[13px] text-ac-muted">{SIGN_IN_TEXT[x.signInStatus]}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {canInvite && (x.signInStatus === "none" || x.signInStatus === "invited") && (
-              <button type="button" className={canManage ? buttonClass : x.signInStatus === "invited" ? buttonClass : primaryClass} disabled={inviting} onClick={sendInvitation}>
-                <Busy busy={inviting} label="Sending…" icon={Mail}>
-                  {x.signInStatus === "invited" ? "Resend invitation" : "Send invitation"}
-                </Busy>
-              </button>
-            )}
-            {/* Profile.dc.html L2605: Initiate exit (undo) for exit managers, opening the Separation tab. */}
-            {separation && (
+    <div className="grid min-w-0 gap-5">
+      {/* The export's hero (Profile.dc.html L1076-1113; UX-B-016): the actions on the band, the name
+          as the page's h1, the facts, and the tabs along the card's bottom edge. */}
+      <ProfileHero
+        headingId="person-h"
+        name={x.displayName}
+        pill={<EmployeeStatusPill status={x.status} />}
+        title={position?.designation.name}
+        sub={position ? `${position.department.name} · ${position.branch.name}` : "No position in effect today"}
+        note={SIGN_IN_TEXT[x.signInStatus]}
+        actions={
+          offerInvitation || separation || canManage ? (
+            <>
+              {offerInvitation && (
+                <button type="button" className={canManage || x.signInStatus === "invited" ? heroButtonClass : heroPrimaryClass} disabled={inviting} onClick={sendInvitation}>
+                  <Busy busy={inviting} label="Sending…" icon={Mail}>
+                    {x.signInStatus === "invited" ? "Resend invitation" : "Send invitation"}
+                  </Busy>
+                </button>
+              )}
+              {/* Profile.dc.html L2605: Initiate exit (undo) for exit managers, opening the Separation tab. */}
+              {separation && (
+                <button type="button" className={heroButtonClass} onClick={() => openTab("separation", true)}>
+                  <Undo2 aria-hidden="true" className="size-4" />
+                  Initiate exit
+                </button>
+              )}
+              {canManage && (
+                <button type="button" className={heroPrimaryClass} onClick={() => setEditing(true)}>
+                  <Pencil aria-hidden="true" className="size-4" />
+                  Edit profile
+                </button>
+              )}
+            </>
+          ) : undefined
+        }
+        facts={[
+          { icon: Mail, label: "Work email", value: x.workEmail ?? "—" },
+          { icon: Phone, label: "Mobile", value: x.mobilePhone ?? "—" },
+          manager
+            ? {
+                icon: UserRound,
+                label: "Reports to",
+                person: manager.displayName,
+                value: (
+                  <Link href={`/hr/employees/${manager.id}`} className="text-ac-link hover:underline">
+                    {manager.displayName}
+                  </Link>
+                ),
+              }
+            : { icon: UserRound, label: "Reports to", value: "—" },
+          { icon: IdCard, label: "Employee ID", value: <span className="font-mono">{x.employeeCode}</span>, after: <CopyButton value={x.employeeCode} label="Copy employee ID" /> },
+          { icon: CalendarDays, label: "Joined", value: formatDate(x.joiningDate) },
+        ]}
+        tabs={
+          <div role="tablist" aria-label="Profile sections" onKeyDown={keyTabs} className={cn(tabStripClass, "mx-0 border-b-0 px-0")}>
+            {tabs.map((t) => (
               <button
-                type="button"
-                className={buttonClass}
-                onClick={() => {
-                  setTab("separation");
-                  refs.current.separation?.focus();
+                key={t.id}
+                ref={(el) => {
+                  refs.current[t.id] = el;
                 }}
-              >
-                <Undo2 aria-hidden="true" className="size-4" />
-                Initiate exit
-              </button>
-            )}
-            {canManage && (
-              <button
                 type="button"
-                className={primaryClass}
-                onClick={() => setEditing(true)}
+                role="tab"
+                id={`tab-${t.id}`}
+                aria-selected={tab === t.id}
+                aria-controls={`panel-${t.id}`}
+                tabIndex={tab === t.id ? 0 : -1}
+                onClick={() => openTab(t.id)}
+                // The row scrolls sideways when the tabs outgrow a narrow screen.
+                className={tabClass(tab === t.id)}
               >
-                <Pencil aria-hidden="true" className="size-4" />
-                Edit profile
+                <TabIcon icon={t.icon} />
+                {t.label}
+                {t.count !== undefined && <TabCount n={t.count} />}
               </button>
-            )}
+            ))}
           </div>
-        </div>
-        <ul aria-label="Key facts" className="grid gap-4 border-t border-ac-border px-5 py-4 sm:grid-cols-2 lg:grid-cols-5">
-          <Fact icon={Mail} label="Work email" value={x.workEmail ?? "—"} />
-          <Fact icon={Phone} label="Mobile" value={x.mobilePhone ?? "—"} />
-          <Fact icon={UserRound} label="Reports to" value={position?.reportingManager?.displayName ?? "—"} />
-          <Fact icon={IdCard} label="Employee ID" value={x.employeeCode} />
-          <Fact icon={CalendarDays} label="Joined" value={formatDate(x.joiningDate)} />
-        </ul>
-        <div role="tablist" aria-label="Profile sections" onKeyDown={keyTabs} className={cn(tabStripClass, "mx-0 border-t border-b-0 px-3")}>
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              ref={(el) => {
-                refs.current[t.id] = el;
-              }}
-              type="button"
-              role="tab"
-              id={`tab-${t.id}`}
-              aria-selected={tab === t.id}
-              aria-controls={`panel-${t.id}`}
-              tabIndex={tab === t.id ? 0 : -1}
-              onClick={() => setTab(t.id)}
-              // The row scrolls sideways when the tabs outgrow a narrow screen.
-              className={tabClass(tab === t.id)}
-            >
-              <TabIcon icon={t.icon} />
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </section>
+        }
+      />
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="min-w-0">
+        {/* The section's heading, for the outline: the name above is the h1 and the cards below are h3. */}
+        <h2 className="sr-only">{label}</h2>
         {tab === "overview" ? (
+          <ProfileOverview
+            person={{
+              id: x.id,
+              joiningDate: x.joiningDate,
+              exitDate: x.exitDate,
+              department: position?.department.name,
+              branch: position?.branch.name,
+              manager,
+              employment: employmentWords(x),
+              birthDate: x.birthDate,
+            }}
+            today={day}
+            year={Number(day.slice(0, 4))}
+            reads={{
+              month: canMonth ? { state: monthState, retry: reloadMonth } : undefined,
+              balances: canLeave ? { state: balances, retry: reloadBalances } : undefined,
+              skills: canSkills ? { state: skillsState, retry: reloadSkills } : undefined,
+              team: departmentId ? { state: team, retry: reloadTeam } : undefined,
+            }}
+            monthAction={
+              <button type="button" className={panelActionClass} onClick={() => openTab("attendance", true)}>
+                Attendance
+              </button>
+            }
+            skillsAction={
+              <button type="button" className={panelActionClass} onClick={() => openTab("skills", true)}>
+                View all
+              </button>
+            }
+            leaveAction={
+              <button type="button" className={panelActionClass} onClick={() => openTab("leave", true)}>
+                Leave
+              </button>
+            }
+            teamLink={(count) => (
+              <Link href="/hr/employees" className="text-ac-link hover:underline">
+                {count != null ? `See all ${count} in the directory` : "See everyone in the directory"}
+              </Link>
+            )}
+          />
+        ) : tab === "personal" ? (
           <div className="grid min-w-0 gap-4">
-            <Overview x={x} />
-            {aadhaar?.({ id: x.id, name: x.displayName })}
+            <Personal x={x} />
+            {aadhaar?.(person)}
           </div>
         ) : tab === "family" && family ? (
-          family({ id: x.id, name: x.displayName })
+          family(person)
         ) : tab === "education" && education ? (
-          education({ id: x.id, name: x.displayName })
+          education(person)
         ) : tab === "skills" && skills ? (
-          skills({ id: x.id, name: x.displayName })
+          skills(person, (view) => setChangedSkills({ id: x.id, view }))
         ) : tab === "travel" && travel ? (
-          travel({ id: x.id, name: x.displayName })
+          travel(person)
         ) : tab === "leave" && leave ? (
-          leave({ id: x.id, name: x.displayName })
+          leave(person)
         ) : tab === "attendance" && attendance ? (
-          attendance({ id: x.id, name: x.displayName })
+          attendance(person)
         ) : tab === "documents" && documents ? (
-          documents({ id: x.id, name: x.displayName })
+          documents(person)
         ) : tab === "assets" && assets ? (
-          assets({ id: x.id, name: x.displayName })
+          assets(person)
         ) : tab === "separation" && separation ? (
-          separation({ id: x.id, name: x.displayName })
+          separation(person)
         ) : tab === "bank" ? (
           <div className="grid min-w-0 gap-4">
             <BankAccounts
@@ -981,15 +1233,18 @@ export function EmployeeProfile({
             />
           </div>
         ) : (
-          <Employment
-            api={api}
-            employee={x}
-            canManage={canManage}
-            onChanged={(text) => {
-              toasts.success({ title: "Position changed", description: text });
-              reload();
-            }}
-          />
+          <div className="grid min-w-0 gap-4">
+            <Role x={x} shift={shift} />
+            <Employment
+              api={api}
+              employee={x}
+              canManage={canManage}
+              onChanged={(text) => {
+                toasts.success({ title: "Position changed", description: text });
+                reload();
+              }}
+            />
+          </div>
         )}
       </div>
 
@@ -1022,71 +1277,94 @@ export function Fact({ icon: Icon, label, value }: { icon: typeof Mail; label: s
   );
 }
 
-function Overview({ x }: { x: Employee }) {
+// Bordered key/value cells (Profile.dc.html L1133-1148, UX-B-023): auto-fit 200px columns, each
+// cell ruled right and below; the negative margins tuck the outer rules under the card's edge.
+export function KeyValues({ id, title, items }: { id: string; title: string; items: [string, ReactNode][] }) {
+  return (
+    <section aria-labelledby={id} className={cardClass}>
+      <div className="border-b border-ac-border px-5 py-3.5">
+        <h3 id={id} className="text-[14px] font-semibold text-ac-fg">
+          {title}
+        </h3>
+      </div>
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] overflow-hidden rounded-b-[10px]">
+        {items.map(([k, v]) => (
+          <div key={k} className="-mr-px -mb-px grid min-w-0 grid-cols-1 gap-0.5 border-r border-b border-ac-border px-5 py-3">
+            <dt className="text-[12px] text-ac-muted">{k}</dt>
+            <dd className="text-[13px] font-medium break-words text-ac-fg">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/** The Personal tab (Profile.dc.html L2610-2613; UX-B-018): who the person is and how to reach them. */
+function Personal({ x }: { x: Employee }) {
   const c = x.contact;
   const emergency = [c?.emergencyContactName, c?.emergencyContactRelation ? `(${c.emergencyContactRelation})` : null].filter(Boolean).join(" ");
-  const rows: [string, ReactNode][] = [
-    ["First name", x.firstName],
-    ["Middle name", x.middleName ?? "—"],
-    ["Last name", x.lastName],
-    ["Preferred name", x.preferredName ?? "—"],
-    ["Date of birth", formatDate(x.birthDate)],
-    ["Gender", x.gender ? GENDER_WORDS[x.gender] : "—"],
-    ["Joining date", formatDate(x.joiningDate)],
-    ["Employment type", employmentWords(x)],
-    ["Working time", workWords(x.workPercent)],
-    ["Exit date", formatDate(x.exitDate)],
-    [
-      "Sign-in account",
-      x.hasSignIn ? (
-        <span className="inline-flex items-center gap-1.5">
-          <BadgeCheck aria-hidden="true" className="size-4 text-ac-success" />
-          Yes
-        </span>
-      ) : (
-        "Not yet: send an invitation to sign in"
-      ),
-    ],
-  ];
-  // Contact details (IMP-142, IMP-143): HR edits all but the preferred name and mobile here.
-  const contact: [string, ReactNode][] = [
-    ["Personal email", dash(c?.personalEmail)],
-    ["Current address", addressLine(c?.currentAddress, c?.currentCity, c?.currentPin)],
-    ["Permanent address", addressLine(c?.permanentAddress, c?.permanentCity, c?.permanentPin)],
-    ["Emergency contact", dash([emergency, c?.emergencyContactPhone].filter(Boolean).join(" · "))],
-  ];
-  // Bordered key/value cells (Profile.dc.html L1133-1148, UX-B-023): auto-fit 200px columns, each
-  // cell ruled right and below; the negative margins tuck the outer rules under the card's edge.
-  const list = (items: [string, ReactNode][]) => (
-    <dl className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] overflow-hidden rounded-b-[10px]">
-      {items.map(([k, v]) => (
-        <div key={k} className="-mr-px -mb-px grid min-w-0 grid-cols-1 gap-0.5 border-r border-b border-ac-border px-5 py-3">
-          <dt className="text-[12px] text-ac-muted">{k}</dt>
-          <dd className="text-[13px] font-medium break-words text-ac-fg">{v}</dd>
-        </div>
-      ))}
-    </dl>
-  );
   return (
     <div className="grid min-w-0 gap-4">
-      <section aria-labelledby="about-h" className={cardClass}>
-        <div className="border-b border-ac-border px-5 py-3.5">
-          <h3 id="about-h" className="text-[14px] font-semibold text-ac-fg">
-            Personal details
-          </h3>
-        </div>
-        {list(rows)}
-      </section>
+      <KeyValues
+        id="about-h"
+        title="Personal details"
+        items={[
+          ["First name", x.firstName],
+          ["Middle name", x.middleName ?? "—"],
+          ["Last name", x.lastName],
+          ["Preferred name", x.preferredName ?? "—"],
+          ["Date of birth", formatDate(x.birthDate)],
+          ["Gender", x.gender ? GENDER_WORDS[x.gender] : "—"],
+        ]}
+      />
+      {/* Contact details (IMP-142, IMP-143): HR edits all but the preferred name and mobile here. */}
       {c && (
-        <section aria-labelledby="contact-h" className={cardClass}>
-          <div className="border-b border-ac-border px-5 py-3.5">
-            <h3 id="contact-h" className="text-[14px] font-semibold text-ac-fg">
-              Contact details
-            </h3>
-          </div>
-          {list(contact)}
-        </section>
+        <KeyValues
+          id="contact-h"
+          title="Contact details"
+          items={[
+            ["Personal email", dash(c.personalEmail)],
+            ["Current address", addressLine(c.currentAddress, c.currentCity, c.currentPin)],
+            ["Permanent address", addressLine(c.permanentAddress, c.permanentCity, c.permanentPin)],
+            ["Emergency contact", dash([emergency, c.emergencyContactPhone].filter(Boolean).join(" · "))],
+          ]}
+        />
       )}
+    </div>
+  );
+}
+
+/** The Employment tab's lists (Profile.dc.html L2614-2615; UX-B-018): the role and the work location. */
+function Role({ x, shift }: { x: Employee; shift: string | null }) {
+  const p = x.position;
+  return (
+    <div className="grid min-w-0 gap-4">
+      <KeyValues
+        id="role-h"
+        title="Role"
+        items={[
+          ["Designation", p?.designation.name ?? "—"],
+          ["Department", p?.department.name ?? "—"],
+          ["Reporting manager", p?.reportingManager?.displayName ?? "—"],
+          ["Employment type", employmentWords(x)],
+          ["Working time", workWords(x.workPercent)],
+          ["Joining date", formatDate(x.joiningDate)],
+          ["Exit date", formatDate(x.exitDate)],
+          [
+            "Sign-in account",
+            x.hasSignIn ? (
+              <span className="inline-flex items-center gap-1.5">
+                <BadgeCheck aria-hidden="true" className="size-4 text-ac-success" />
+                Yes
+              </span>
+            ) : (
+              "Not yet: send an invitation to sign in"
+            ),
+          ],
+        ]}
+      />
+      {/* The shift is today's, from the attendance month the viewer already reads; left out otherwise. */}
+      <KeyValues id="place-h" title="Work location" items={[["Branch", p?.branch.name ?? "—"], ...(shift ? [["Shift", shift] as [string, ReactNode]] : [])]} />
     </div>
   );
 }

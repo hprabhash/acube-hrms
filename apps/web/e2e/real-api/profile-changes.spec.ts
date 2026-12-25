@@ -35,7 +35,8 @@ test("an employee's bank change is approved in the inbox and becomes their prima
 
   // Uma edits her own contact details: saved at once.
   const uma = await as(browser, `uma@${t}.example`);
-  await uma.goto("/me/profile");
+  // The contact details and what HR holds are on the Personal view (UX-B-021).
+  await uma.goto("/me/profile/personal");
   const contact = uma.getByRole("main").getByRole("region", { name: "Contact details" });
   await contact.getByRole("button", { name: "Edit contact details" }).click({ timeout: 15_000 });
   const edit = uma.getByRole("dialog", { name: "Edit contact details" });

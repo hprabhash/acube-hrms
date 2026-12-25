@@ -57,7 +57,8 @@ test("Devi adds a family member and nominates them; HR sees the nomination", asy
   await hr.goto("/hr/employees");
   await hm.getByLabel("Search employees").fill("Devi");
   await hm.getByLabel("Search employees").press("Enter");
-  await hm.getByRole("table", { name: "Employees" }).getByRole("link", { name: "Devi D" }).click({ timeout: 15_000 });
+  // The table, or the cards under 720px (UX-B-014): both are named Employees. Exact, so "View Devi D" is not matched.
+  await hm.getByLabel("Employees", { exact: true }).getByRole("link", { name: "Devi D", exact: true }).click({ timeout: 15_000 });
   await hm.getByRole("tab", { name: "Family" }).click({ timeout: 15_000 });
   await expect(hm.getByRole("region", { name: "Family members" })).toContainText(`${name} · Sibling`, { timeout: 15_000 });
   await expect(hm.getByRole("region", { name: "Nominations" })).toContainText(`Group insurance · ${name}`);

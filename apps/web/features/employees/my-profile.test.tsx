@@ -5,7 +5,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { routedApi } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
-import { MyBankAccounts, MyOverview } from "./my-profile";
+import { MyBankAccounts, MyProfileView } from "./my-profile";
 
 const ref = (id: string, name: string) => ({ id, name });
 const profile = {
@@ -32,12 +32,15 @@ const profile = {
   changeRequest: ["bankAccount", "pan"],
 };
 
-describe("MyOverview", () => {
+const view = { name: "Divya N", company: "ACUBE" };
+
+describe("MyProfileView", () => {
   it("shows the person's own record and how to change it", async () => {
     const { api } = routedApi((c) => (c.url === "/me/profile" ? [200, profile] : [500]));
-    const { container } = render(<MyOverview api={api} />);
-    expect(await screen.findByRole("heading", { level: 2, name: "Divya N" })).toBeTruthy();
-    const facts = screen.getByRole("list", { name: "Key facts" });
+    const { container } = render(<MyProfileView api={api} section="personal" {...view} />);
+    // The name is the page's h1, in the hero (UX-B-020).
+    const facts = await screen.findByRole("list", { name: "Key facts" });
+    expect(screen.getByRole("heading", { level: 1, name: "Divya N" })).toBeTruthy();
     expect(facts.textContent).toMatch(/ATS-000418/);
     expect(facts.textContent).toMatch(/Karthik Raman/);
     // In the header and again under "Held by HR" (position).
@@ -51,15 +54,16 @@ describe("MyOverview", () => {
     const { api } = routedApi((c) =>
       c.url === "/me/profile" ? [200, profile] : c.url === "/me/attendance/days" && c.search === "?month=2026-12" ? [200, { data: [day], lateDays: 0 }] : [500],
     );
-    render(<MyOverview api={api} today="2026-12-16" />);
-    const facts = await screen.findByRole("list", { name: "Key facts" });
-    expect(await within(facts).findByText("General · 09:00–18:00")).toBeTruthy();
-    expect(within(facts).getByText("Chennai head office")).toBeTruthy();
+    // The work location and the shift are on the Employment view (UX-B-021).
+    render(<MyProfileView api={api} section="employment" today="2026-12-16" {...view} />);
+    const place = await screen.findByRole("region", { name: "Work location" });
+    expect(await within(place).findByText("General · 09:00–18:00")).toBeTruthy();
+    expect(within(place).getByText("Chennai head office")).toBeTruthy();
   });
 
   it("says so when no employee record is linked", async () => {
     const { api } = routedApi(() => [200, { ...profile, employee: null }]);
-    render(<MyOverview api={api} />);
+    render(<MyProfileView api={api} section="overview" {...view} />);
     expect(await screen.findByText(/not linked to an employee record/)).toBeTruthy();
   });
 });

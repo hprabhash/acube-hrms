@@ -10,7 +10,8 @@ const LONG = "Meenakshi Sundaram Ramachandran Venkataraghavan";
 test("my contact details, what HR holds, and their dialogs", async ({ page }, info) => {
   test.setTimeout(60_000);
   await signInAs(page, "e2e-employee");
-  await page.goto("/me/profile");
+  // The contact details and what HR holds are on the Personal view (UX-B-021).
+  await page.goto("/me/profile/personal");
   const main = page.getByRole("main");
   const contact = main.getByRole("region", { name: "Contact details" });
   await expect(contact).toContainText("Venkatanarasimharajuvaripeta Extension", { timeout: 15_000 });
@@ -119,6 +120,8 @@ test("HR: the bank detail changes card and the record's contact details", async 
   const main = page.getByRole("main");
   await expect(main.getByRole("region", { name: "Bank detail changes" })).toContainText("2", { timeout: 15_000 });
   await page.goto("/hr/employees/0190a0a0-0000-7000-8000-000000000802");
+  // The record's contact details are on the Personal tab (UX-B-018).
+  await main.getByRole("tab", { name: "Personal" }).click({ timeout: 15_000 });
   await expect(main.getByRole("region", { name: "Contact details" })).toContainText("Kumbakonam", { timeout: 15_000 });
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-hr-record.png`, fullPage: true });

@@ -12,9 +12,31 @@ test("the employee directory", async ({ page }, info) => {
   test.setTimeout(60_000);
   await signInAs(page, "e2e-admin");
   await page.goto("/hr/employees");
-  await expect(page.getByRole("main").getByRole("table", { name: "Employees" })).toContainText("சுப்பிரமணியம்", { timeout: 15_000 });
+  // The table, or the cards under 720px (UX-B-014): both are named Employees.
+  const main = page.getByRole("main");
+  await expect(main.getByLabel("Employees", { exact: true })).toContainText("சுப்பிரமணியம்", { timeout: 15_000 });
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-directory.png`, fullPage: true });
+});
+
+// UX-B-014: the view switch. A phone opens on the cards; either view is one click away.
+test("the directory's card view and its switch", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/hr/employees");
+  const main = page.getByRole("main");
+  const phone = (page.viewportSize()?.width ?? 0) < 720;
+  await expect(main.getByRole("button", { name: phone ? "Card view" : "Table view" })).toHaveAttribute("aria-pressed", "true", { timeout: 15_000 });
+  await main.getByRole("button", { name: "Card view" }).click();
+  const cards = main.getByRole("list", { name: "Employees" });
+  await expect(cards.getByRole("article").first()).toContainText("Reports to", { timeout: 15_000 });
+  await expect(main.getByRole("table", { name: "Employees" })).toHaveCount(0);
+  // The cards never widen the page.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-directory-cards.png`, fullPage: true });
+  await main.getByRole("button", { name: "Table view" }).click();
+  await expect(main.getByRole("table", { name: "Employees" })).toBeVisible();
 });
 
 test("the add-employee dialog fits", async ({ page }, info) => {
@@ -31,10 +53,18 @@ test("a profile and its position history", async ({ page }, info) => {
   await signInAs(page, "e2e-admin");
   await page.goto(`/hr/employees/${ID}`);
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 2, name: LONG })).toBeVisible({ timeout: 15_000 });
+  // The name is the page's h1, in the hero (UX-B-016).
+  await expect(main.getByRole("heading", { level: 1, name: LONG })).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("region", { name: "About" })).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-profile.png`, fullPage: true });
+  // UX-B-018: the personal and contact lists are on Personal.
+  await main.getByRole("tab", { name: "Personal" }).click();
+  await expect(main.getByRole("region", { name: "Personal details" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-profile-personal.png`, fullPage: true });
   await main.getByRole("tab", { name: "Employment" }).click();
+  await expect(main.getByRole("region", { name: "Role" })).toBeVisible();
   await expect(main.getByRole("table", { name: "Position history" })).toContainText("Scheduled");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-positions.png`, fullPage: true });
@@ -70,9 +100,16 @@ test("my profile: overview and bank accounts", async ({ page }, info) => {
   await signInAs(page, "e2e-employee");
   await page.goto("/me/profile");
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 2, name: LONG })).toBeVisible({ timeout: 15_000 });
+  // The name is the page's h1, in the hero with the tabs (UX-B-020).
+  await expect(main.getByRole("heading", { level: 1, name: LONG })).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("region", { name: "About" })).toBeVisible({ timeout: 15_000 });
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-profile.png`, fullPage: true });
+  // UX-B-021: the Employment view.
+  await main.getByRole("navigation", { name: "Profile sections" }).getByRole("link", { name: "Employment" }).click();
+  await expect(main.getByRole("region", { name: "Work location" })).toBeVisible({ timeout: 15_000 });
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-employment.png`, fullPage: true });
   await main.getByRole("navigation", { name: "Profile sections" }).getByRole("link", { name: "Bank & IDs" }).click();
   await expect(main.getByRole("table", { name: "My bank accounts" })).toContainText("6789", { timeout: 15_000 });
   await expectClean(page);

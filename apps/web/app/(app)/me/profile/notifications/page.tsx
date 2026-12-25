@@ -15,7 +15,7 @@ export default async function MyNotificationPreferencesPage() {
     <>
       <AppHeader title="Notifications" />
       <PageMain>
-        <MyProfileHeader current="notifications" name={session.user.displayName} company={session.organization.name} />
+        <MyProfileHeader current="notifications" name={session.employee?.displayName ?? session.user.displayName} company={session.organization.name} csrfToken={session.csrfToken} />
         <NotificationPreferencesScreen csrfToken={session.csrfToken} />
       </PageMain>
     </>

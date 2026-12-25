@@ -30,6 +30,8 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
 
   await page.goto("/hr/employees");
   const main = page.getByRole("main");
+  // These steps read the table; under 720px the directory opens as cards (UX-B-014).
+  await main.getByRole("button", { name: "Table view" }).click({ timeout: 15_000 });
   await expect(main.getByRole("table", { name: "Employees" })).toBeVisible({ timeout: 15_000 });
 
   // Add: the server issues the next ID in this company's series.
@@ -53,22 +55,22 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   const row = main.getByRole("table", { name: "Employees" }).getByRole("row", { name: new RegExp(last) });
   await expect(row).toContainText(c.branch);
   await expect(row).toContainText("Probation");
-  await row.getByRole("link", { name: `Lata ${last}` }).click();
+  await row.getByRole("link", { name: `Lata ${last}`, exact: true }).click();
 
   // Profile, then edit with the record's version.
-  await expect(main.getByRole("heading", { level: 2, name: `Lata ${last}` })).toBeVisible();
+  await expect(main.getByRole("heading", { level: 1, name: `Lata ${last}` })).toBeVisible();
   await main.getByRole("button", { name: "Edit profile" }).click();
   const edit = page.getByRole("dialog", { name: "Edit profile" });
   await edit.getByLabel(/Preferred name/).fill("Lata J");
   await edit.getByLabel(/Mobile/).fill("+91 90000 12345");
   await edit.getByRole("button", { name: "Save" }).click();
-  await expect(main.getByRole("heading", { level: 2, name: "Lata J" })).toBeVisible();
+  await expect(main.getByRole("heading", { level: 1, name: "Lata J" })).toBeVisible();
   await expect(main.getByRole("list", { name: "Key facts" })).toContainText("+91 90000 12345");
   // A second edit uses the new version, so it is accepted too.
   await main.getByRole("button", { name: "Edit profile" }).click();
   await page.getByRole("dialog", { name: "Edit profile" }).getByLabel(/Preferred name/).fill("");
   await page.getByRole("dialog", { name: "Edit profile" }).getByRole("button", { name: "Save" }).click();
-  await expect(main.getByRole("heading", { level: 2, name: `Lata ${last}` })).toBeVisible();
+  await expect(main.getByRole("heading", { level: 1, name: `Lata ${last}` })).toBeVisible();
 
   // Position: a date before the current one is refused; a later one is scheduled.
   await main.getByRole("tab", { name: "Employment" }).click();
@@ -151,7 +153,8 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   await page.getByRole("dialog", { name: "Edit profile" }).getByLabel("Gender").selectOption("female");
   await page.getByRole("dialog", { name: "Edit profile" }).getByRole("button", { name: "Save" }).click();
   await expect(main.getByRole("list", { name: "Key facts" })).toContainText(email);
-  await main.getByRole("tab", { name: "Overview" }).click();
+  // The personal details are on the Personal tab (UX-B-018).
+  await main.getByRole("tab", { name: "Personal" }).click();
   await expect(main.getByRole("region", { name: "Personal details" })).toContainText("Female");
   await main.getByRole("button", { name: "Send invitation" }).click();
   await expect(page.getByRole("status").filter({ hasText: `Invitation sent to ${email}` })).toBeVisible();

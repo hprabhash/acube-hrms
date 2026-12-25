@@ -46,7 +46,8 @@ test("HR adds and assigns a shift; a late check-in is marked, recorded only", as
   await hr.goto("/hr/employees");
   await main.getByLabel("Search employees").fill("Ishaan");
   await main.getByLabel("Search employees").press("Enter");
-  await main.getByRole("table", { name: "Employees" }).getByRole("link", { name: "Ishaan I" }).click();
+  // The table, or the cards under 720px (UX-B-014): both are named Employees. Exact, so "View Ishaan I" is not matched.
+  await main.getByLabel("Employees", { exact: true }).getByRole("link", { name: "Ishaan I", exact: true }).click();
   await hr.getByRole("tab", { name: "Attendance" }).click({ timeout: 15_000 });
   const card = main.getByRole("region", { name: "Shift", exact: true });
   await card.getByRole("button", { name: "Change shift" }).click({ timeout: 15_000 });
@@ -81,9 +82,9 @@ test("HR adds and assigns a shift; a late check-in is marked, recorded only", as
     info.annotations.push({ type: "skipped-check", description: "Checked in before 00:46 company time: not late, by the rule." });
   }
 
-  // Her profile shows the shift under the work location.
-  await emp.goto("/me/profile");
-  await expect(emp.getByRole("list", { name: "Key facts" })).toContainText(`${name} · 00:30–08:30`, { timeout: 15_000 });
+  // Her profile shows the shift with the work location, on the Employment view (UX-B-021).
+  await emp.goto("/me/profile/employment");
+  await expect(emp.getByRole("region", { name: "Work location" })).toContainText(`${name} · 00:30–08:30`, { timeout: 15_000 });
 
   // Leave things as found: check out.
   await emp.goto("/attendance");

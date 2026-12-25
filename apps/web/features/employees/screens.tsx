@@ -15,7 +15,8 @@ import { FamilyPanel } from "./family";
 import { EducationPanel } from "./education";
 import { SkillsPanel } from "./skills";
 import { TravelPanel } from "./travel";
-import { MyBankAccounts, MyOverview } from "./my-profile";
+import { MyBankAccounts, MyProfileView, type MyRecordSection } from "./my-profile";
+import type { SkillsView } from "./skills-client";
 
 function useApi(csrfToken: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
@@ -47,6 +48,7 @@ export function ProfileScreen({
   canManageDocuments = false,
   canManageExits = false,
   canViewAssets = false,
+  canViewDirectory = false,
   year,
   today,
   timeZone,
@@ -69,6 +71,8 @@ export function ProfileScreen({
   canManageExits?: boolean;
   /** assets.view or assets.manage: the Assets tab, the devices the person holds now (Z-37a, D-27 (5)). */
   canViewAssets?: boolean;
+  /** employees.directory.view: the Overview's Team panel reads the person's department (UX-B-019). */
+  canViewDirectory?: boolean;
   year: number;
   today: string;
   timeZone: string;
@@ -78,6 +82,8 @@ export function ProfileScreen({
     <EmployeeProfile
       api={api}
       {...rights}
+      canViewDirectory={canViewDirectory}
+      today={today}
       leave={
         canViewLeave
           ? (p) => <EmployeeLeave api={api} employeeId={p.id} name={p.name} year={year} canManage={canManageLeave} />
@@ -94,14 +100,30 @@ export function ProfileScreen({
       aadhaar={(p) => <AadhaarCard key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} timeZone={timeZone} />}
       family={(p) => <FamilyPanel key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} timeZone={timeZone} canManage={rights.canManage} />}
       education={(p) => <EducationPanel key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} />}
-      skills={(p) => <SkillsPanel key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} />}
+      skills={(p, onChanged: (next: SkillsView) => void) => <SkillsPanel key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} onChanged={onChanged} />}
       travel={(p) => <TravelPanel key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} />}
     />
   );
 }
 
-export function MyOverviewScreen({ csrfToken, today }: { csrfToken: string; today?: string }) {
-  return <MyOverview api={useApi(csrfToken)} today={today} />;
+/** My profile's Overview, Personal and Employment: the hero and the section, from one read. */
+export function MyProfileScreen({
+  csrfToken,
+  section,
+  name,
+  company,
+  today,
+  canViewDirectory,
+}: {
+  csrfToken: string;
+  section: MyRecordSection;
+  name: string;
+  company: string;
+  today: string;
+  /** employees.directory.view: the Overview's Team panel. */
+  canViewDirectory?: boolean;
+}) {
+  return <MyProfileView api={useApi(csrfToken)} section={section} name={name} company={company} today={today} canViewDirectory={canViewDirectory} />;
 }
 
 export function MyBankScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {

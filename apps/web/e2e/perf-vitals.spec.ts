@@ -63,7 +63,8 @@ const PAGES: { name: string; who: string; path: string; ready: (p: Page) => Prom
     name: "directory",
     who: "e2e-admin",
     path: "/hr/employees",
-    ready: (p) => expect(p.getByRole("main").getByRole("table", { name: "Employees" })).toBeVisible({ timeout: 20_000 }),
+    // The table, or the cards under 720px (UX-B-014): both are named Employees.
+    ready: (p) => expect(p.getByRole("main").getByLabel("Employees", { exact: true })).toBeVisible({ timeout: 20_000 }),
     interact: (p) => p.getByRole("main").getByLabel("Search employees").pressSequentially("Mee"),
   },
   {

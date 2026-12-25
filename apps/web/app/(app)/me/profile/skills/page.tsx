@@ -15,7 +15,7 @@ export default async function MySkillsPage() {
     <>
       <AppHeader title="Skills" />
       <PageMain>
-        <MyProfileHeader current="skills" name={session.user.displayName} company={session.organization.name} />
+        <MyProfileHeader current="skills" name={session.employee?.displayName ?? session.user.displayName} company={session.organization.name} csrfToken={session.csrfToken} />
         <MySkillsScreen csrfToken={session.csrfToken} />
       </PageMain>
     </>

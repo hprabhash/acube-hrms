@@ -52,7 +52,8 @@ test("Devi uploads her address proof, HR verifies it and she downloads it", asyn
   await hr.goto("/hr/employees");
   await hm.getByLabel("Search employees").fill("Devi");
   await hm.getByLabel("Search employees").press("Enter");
-  await hm.getByRole("table", { name: "Employees" }).getByRole("link", { name: "Devi D" }).click({ timeout: 15_000 });
+  // The table, or the cards under 720px (UX-B-014): both are named Employees. Exact, so "View Devi D" is not matched.
+  await hm.getByLabel("Employees", { exact: true }).getByRole("link", { name: "Devi D", exact: true }).click({ timeout: 15_000 });
   await hm.getByRole("tab", { name: "Documents" }).click({ timeout: 15_000 });
   const theirs = hm.getByRole("table", { name: "Documents" }).getByRole("row").filter({ hasText: name });
   await theirs.getByRole("button", { name: "Verify Address proof" }).click({ timeout: 15_000 });

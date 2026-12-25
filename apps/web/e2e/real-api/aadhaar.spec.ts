@@ -51,7 +51,10 @@ test("Devi gives her last 4 Aadhaar digits with consent, and HR sees them masked
   await hr.goto("/hr/employees");
   await hm.getByLabel("Search employees").fill("Devi");
   await hm.getByLabel("Search employees").press("Enter");
-  await hm.getByRole("table", { name: "Employees" }).getByRole("link", { name: "Devi D" }).click({ timeout: 15_000 });
+  // The table, or the cards under 720px (UX-B-014): both are named Employees. Exact, so "View Devi D" is not matched.
+  await hm.getByLabel("Employees", { exact: true }).getByRole("link", { name: "Devi D", exact: true }).click({ timeout: 15_000 });
+  // The Aadhaar card is on the Personal tab (UX-B-018).
+  await hm.getByRole("tab", { name: "Personal" }).click({ timeout: 15_000 });
   const theirs = hm.getByRole("region", { name: "Aadhaar" });
   await expect(theirs).toContainText(`XXXX XXXX ${last4}`, { timeout: 15_000 });
   await expect(theirs).toContainText("The employee gave consent");

@@ -392,7 +392,9 @@ export function HrOwnedCard({
   );
 }
 
-function AskHrDialog({
+/** Asking HR to change a field HR holds. The Held by HR card and the hero's "Request a change"
+ * (UX-B-022) both open it. */
+export function AskHrDialog({
   api,
   fields,
   onClose,

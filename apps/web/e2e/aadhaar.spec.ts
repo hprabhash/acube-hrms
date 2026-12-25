@@ -13,6 +13,8 @@ test("HR sees the last 4 digits masked on the profile", async ({ page }, info) =
   test.setTimeout(60_000);
   await signInAs(page, "e2e-admin");
   await page.goto(`/hr/employees/${ID}`);
+  // The Aadhaar card is on the Personal tab, with the personal details (UX-B-018).
+  await page.getByRole("tab", { name: "Personal" }).click({ timeout: 15_000 });
   const card = page.getByRole("region", { name: "Aadhaar" });
   await expect(card.getByText("XXXX XXXX 4821")).toBeVisible({ timeout: 15_000 });
   await expect(card).toContainText("Consent recorded by HR");

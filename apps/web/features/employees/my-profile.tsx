@@ -1,9 +1,10 @@
 "use client";
-// My profile (01-02 own view; PORT-002, HR-008, HR-009): the signed-in person's own record and
-// bank accounts, masked. They edit their own contact details at once, ask HR to change what HR
-// holds, and send bank account and PAN changes for approval (IMP-143; profile-changes.tsx).
+// My profile (01-02 own view; PORT-002, HR-008, HR-009; Profile.dc.html self view): the signed-in
+// person's own record and bank accounts, masked. The hero names them; Overview, Personal and
+// Employment show their record. They edit their own contact details at once, ask HR to change what
+// HR holds, and send bank account and PAN changes for approval (IMP-143; profile-changes.tsx).
+import Link from "next/link";
 import { useState } from "react";
-import { Building2, Clock3, IdCard, Mail, UserRound } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import {
   EmptyState,
@@ -12,24 +13,29 @@ import {
   buttonClass,
   cardClass,
 } from "@/components/app/kit";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
-import { failMessage } from "@/lib/api-result";
+import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import {
   getMyProfile,
+  listEmployees,
   listMyBankAccounts,
+  type EmployeePage,
   type MyProfile,
 } from "./employees-client";
 import {
-  Avatar,
-  EmployeeStatusPill,
-  Fact,
+  KeyValues,
   ScrollRegion,
   tdClass,
   thClass,
+  todayISO,
 } from "./employees";
 import { myMonth } from "@/features/attendance/attendance-client";
+import { upcomingHolidays } from "@/features/dashboard/dashboard-logic";
+import { myBalances } from "@/features/leave/leave-client";
+import { listMyHolidays, type Holiday } from "@/features/organization/org-client";
 import { BankStatus } from "./bank-status";
 import { listMyChangeRequests } from "./profile-changes-client";
 import {
@@ -40,94 +46,173 @@ import {
   PendingRequests,
   RequestHistory,
 } from "./profile-changes";
+import { MyHero, RequestChange, sectionLabel } from "./profile-header";
+import { joinedOn } from "./profile-logic";
+import { ProfileOverview, panelActionClass, shiftToday } from "./profile-overview";
+import { getSkills } from "./skills-client";
 
+/** The three My profile pages that read the person's own record (Profile.dc.html self view). */
+export type MyRecordSection = "overview" | "personal" | "employment";
 
-/** Today's shift (IMP-147), from the person's own attendance month; "—" when none or out of reach. */
-function useTodayShift(api: ApiClient, today: string | undefined): string {
-  const [month] = useLoad(async () => (today ? myMonth(api, today.slice(0, 7)) : { kind: "not_found" as const }), [api, today]);
-  if (month.kind !== "ok") return "—";
-  const s = month.data.data.find((d) => d.date === today)?.shift;
-  return s ? `${s.name} · ${s.startTime}–${s.endTime}` : "No shift";
+/**
+ * My profile's Overview, Personal and Employment (UX-B-019, UX-B-020, UX-B-021): the hero, then the
+ * section. The profile is read once for both. Personal and Employment only re-arrange what the
+ * person already sees of their own record; nothing here is a new field.
+ */
+export function MyProfileView({
+  api,
+  section,
+  name,
+  company,
+  today,
+  canViewDirectory = false,
+}: {
+  api: ApiClient;
+  section: MyRecordSection;
+  /** The signed-in person's name and company, from the session. */
+  name: string;
+  company: string;
+  /** The company's business date (YYYY-MM-DD); the browser's date where the page gives none. */
+  today?: string;
+  /** employees.directory.view: the Overview's Team panel reads the person's department from the directory. */
+  canViewDirectory?: boolean;
+}) {
+  const [state, reload] = useLoad(() => getMyProfile(api), [api]);
+  // The profile a contact edit answered with, with its new version, until the page reloads.
+  const [saved, setSaved] = useState<{ data: MyProfile; etag?: string } | null>(null);
+  const current = state.kind === "ok" ? (saved ?? { data: state.data, etag: state.etag }) : null;
+  const x = current?.data.employee ?? null;
+  const day = today ?? todayISO();
+  return (
+    <>
+      <MyHero api={api} current={section} name={name} company={company} profile={current?.data ?? null} loading={state.kind === "loading"} />
+      {state.kind === "loading" ? (
+        <LoadingRows rows={4} label="Loading your profile" />
+      ) : !current ? (
+        <ErrorState message={failMessage(state as Fail)} onRetry={reload} />
+      ) : !x ? (
+        <EmptyState title="No employee record">
+          Your account ({current.data.user.email}) is not linked to an employee record. HR links it when they invite you from your record.
+        </EmptyState>
+      ) : (
+        <div className="grid min-w-0 gap-5">
+          {/* The section's heading, for the outline: the name above is the h1 and the cards below are h3. */}
+          <h2 className="sr-only">{sectionLabel(section)}</h2>
+          {section === "overview" ? (
+            <MyOverviewPanel api={api} profile={current.data} today={day} canViewDirectory={canViewDirectory} />
+          ) : section === "personal" ? (
+            <>
+              <ContactCard
+                api={api}
+                profile={current.data}
+                etag={current.etag}
+                onSaved={(data, etag) => {
+                  setSaved({ data, etag });
+                  toasts.success({ title: "Contact details saved", description: "Contact details saved and recorded in the audit log." });
+                }}
+              />
+              {(current.data.hrOwned ?? []).length > 0 && (
+                <HrOwnedCard api={api} profile={current.data} onSent={(text) => toasts.success({ title: "Request sent to HR", description: text })} />
+              )}
+            </>
+          ) : (
+            <MyEmploymentPanel api={api} profile={current.data} today={day} />
+          )}
+        </div>
+      )}
+    </>
+  );
 }
 
-export function MyOverview({ api, today }: { api: ApiClient; today?: string }) {
-  const [state, reload] = useLoad(() => getMyProfile(api), [api]);
-  const shift = useTodayShift(api, today);
-  // The profile a contact edit answered with, with its new version, until the page reloads.
-  const [saved, setSaved] = useState<{ data: MyProfile; etag?: string } | null>(
-    null,
-  );
-  if (state.kind === "loading")
-    return <LoadingRows rows={4} label="Loading your profile" />;
-  if (state.kind !== "ok")
-    return <ErrorState message={failMessage(state)} onRetry={reload} />;
-  const current = saved ?? { data: state.data, etag: state.etag };
-  const x = current.data.employee;
-  if (!x)
-    return (
-      <EmptyState title="No employee record">
-        Your account ({state.data.user.email}) is not linked to an employee
-        record. HR links it when they invite you from your record.
-      </EmptyState>
-    );
+/** The answer of a read the person has no right to: nothing is asked of the API. */
+function notAsked<T>(): Promise<Result<T>> {
+  return Promise.resolve({ kind: "forbidden" });
+}
+
+// The Overview's panels (UX-B-019), each from a read the person already makes elsewhere: their
+// attendance month (Attendance), leave balances (Leave), skills (the Skills tab) and holidays (the
+// dashboard). The Team panel reads the directory, so it is drawn only for someone who may.
+function MyOverviewPanel({ api, profile, today, canViewDirectory }: { api: ApiClient; profile: MyProfile; today: string; canViewDirectory: boolean }) {
+  const x = profile.employee!;
   const position = x.position;
+  const year = Number(today.slice(0, 4));
+  const departmentId = canViewDirectory ? position?.department.id : undefined;
+  const [month, reloadMonth] = useLoad(() => myMonth(api, today.slice(0, 7)), [api, today]);
+  const [balances, reloadBalances] = useLoad(() => myBalances(api, year), [api, year]);
+  const [skills, reloadSkills] = useLoad(() => getSkills(api, { kind: "me" }), [api]);
+  const [holidays, reloadHolidays] = useLoad(async (): Promise<Result<Holiday[]>> => {
+    const [a, b] = await Promise.all([listMyHolidays(api, year), listMyHolidays(api, year + 1)]);
+    if (a.kind !== "ok") return a;
+    const list = upcomingHolidays(today, a.data, b.kind === "ok" ? b.data : [], 4);
+    // Next year's list failing matters only when this year's has nothing left (as the dashboard, CL-DASH-1 #7).
+    if (b.kind !== "ok" && list.length === 0) return b;
+    return { kind: "ok", data: list };
+  }, [api, today, year]);
+  const [team, reloadTeam] = useLoad<EmployeePage>(() => (departmentId ? listEmployees(api, { departmentId }) : notAsked<EmployeePage>()), [api, departmentId]);
   return (
-    <div className="grid min-w-0 gap-6">
-      <section aria-labelledby="me-h" className={cn(cardClass, "min-w-0")}>
-        <div className="flex flex-wrap items-start gap-4 px-5 py-5">
-          <Avatar name={x.displayName} size="lg" />
-          <div className="grid min-w-0 flex-1 gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2
-                id="me-h"
-                className="text-[20px] font-bold break-words text-ac-fg"
-              >
-                {x.displayName}
-              </h2>
-              <EmployeeStatusPill status={x.status} />
-            </div>
-            {position ? (
-              <>
-                <p className="text-[14px] text-ac-fg">
-                  {position.designation.name}
-                </p>
-                <p className="text-[13px] text-ac-muted">{`${position.department.name} · ${position.branch.name}`}</p>
-              </>
-            ) : (
-              <p className="text-[13px] text-ac-muted">
-                No position in effect today
-              </p>
-            )}
-          </div>
-        </div>
-        <ul
-          aria-label="Key facts"
-          className="grid gap-4 border-t border-ac-border px-5 py-4 sm:grid-cols-3 lg:grid-cols-5"
-        >
-          <Fact icon={Mail} label="Work email" value={x.workEmail ?? "—"} />
-          <Fact
-            icon={UserRound}
-            label="Reports to"
-            value={position?.reportingManager?.displayName ?? "—"}
-          />
-          <Fact icon={IdCard} label="Employee ID" value={x.employeeCode} />
-          <Fact icon={Building2} label="Work location" value={position?.branch.name ?? "—"} />
-          {today && <Fact icon={Clock3} label="Shift" value={shift} />}
-        </ul>
-      </section>
-      <ContactCard
-        api={api}
-        profile={current.data}
-        etag={current.etag}
-        onSaved={(data, etag) => {
-          setSaved({ data, etag });
-          toasts.success({ title: "Contact details saved", description: "Contact details saved and recorded in the audit log." });
-        }}
-      />
-      {(current.data.hrOwned ?? []).length > 0 && (
-        <HrOwnedCard api={api} profile={current.data} onSent={(text) => toasts.success({ title: "Request sent to HR", description: text })} />
+    <ProfileOverview
+      person={{ id: x.id, joiningDate: joinedOn(x), department: position?.department.name, branch: position?.branch.name, manager: position?.reportingManager }}
+      today={today}
+      year={year}
+      reads={{
+        month: { state: month, retry: reloadMonth },
+        balances: { state: balances, retry: reloadBalances },
+        skills: { state: skills, retry: reloadSkills },
+        holidays: { state: holidays, retry: reloadHolidays },
+        team: departmentId ? { state: team, retry: reloadTeam } : undefined,
+      }}
+      aboutAction={<RequestChange api={api} profile={profile} className={panelActionClass} />}
+      monthAction={
+        <Link href="/attendance" className={panelActionClass}>
+          Attendance
+        </Link>
+      }
+      skillsAction={
+        <Link href="/me/profile/skills" className={panelActionClass}>
+          View all
+        </Link>
+      }
+      leaveAction={
+        <Link href="/leave?apply=1" className={panelActionClass}>
+          Apply
+        </Link>
+      }
+      teamLink={(count) => (
+        <Link href="/hr/employees" className="text-ac-link hover:underline">
+          {count != null ? `See all ${count} in the directory` : "See everyone in the directory"}
+        </Link>
       )}
-    </div>
+    />
+  );
+}
+
+// The Employment view (Profile.dc.html L2614-2615, self view; UX-B-021): the role and the work
+// location, read-only. A change goes through "Request a change" in the hero.
+function MyEmploymentPanel({ api, profile, today }: { api: ApiClient; profile: MyProfile; today: string }) {
+  const p = profile.employee?.position;
+  // Today's shift (IMP-147), from the person's own attendance month; "—" when out of reach.
+  const [month] = useLoad(() => myMonth(api, today.slice(0, 7)), [api, today]);
+  const shift = month.kind === "loading" ? <Skeleton className="my-0.5 h-4 w-28 rounded" /> : month.kind === "ok" ? (shiftToday(month.data, today) ?? "—") : "—";
+  return (
+    <>
+      <KeyValues
+        id="my-role-h"
+        title="Role"
+        items={[
+          ["Designation", p?.designation.name ?? "—"],
+          ["Department", p?.department.name ?? "—"],
+          ["Reporting manager", p?.reportingManager?.displayName ?? "—"],
+        ]}
+      />
+      <KeyValues
+        id="my-place-h"
+        title="Work location"
+        items={[
+          ["Branch", p?.branch.name ?? "—"],
+          ["Shift", shift],
+        ]}
+      />
+    </>
   );
 }
 

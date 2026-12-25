@@ -15,7 +15,7 @@ export default async function MyEducationPage() {
     <>
       <AppHeader title="Education" />
       <PageMain>
-        <MyProfileHeader current="education" name={session.user.displayName} company={session.organization.name} />
+        <MyProfileHeader current="education" name={session.employee?.displayName ?? session.user.displayName} company={session.organization.name} csrfToken={session.csrfToken} />
         <MyEducationScreen csrfToken={session.csrfToken} />
       </PageMain>
     </>
