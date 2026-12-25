@@ -59745,6 +59745,94 @@
     }
    }
   },
+  "/asset-summary": {
+   "get": {
+    "operationId": "getAssetSummary",
+    "tags": [
+     "Assets"
+    ],
+    "summary": "Inventory figures",
+    "description": "Counts of the devices and licences the caller's own lists return (`GET /assets`, `GET /licences`): devices by status, and those not retired whose warranty ends within the days asked (90 by default, as for the due report) or has already ended. Nothing is stored; every figure is counted on request.",
+    "x-acube-authorization": {
+     "permission": "assets.view",
+     "scopes": [
+      "all",
+      "branch"
+     ],
+     "resourceCheck": "Assets kept by a branch the grant covers; an asset without a branch needs an all-branch grant (Z-37a, D-27 (1)). Requests follow the requester's branch. assets.manage also reads. Out of reach is 404."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "withinDays",
+      "in": "query",
+      "description": "How many days ahead a warranty end counts as ending soon.",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 730,
+       "default": 90
+      }
+     },
+     {
+      "name": "branchId",
+      "in": "query",
+      "description": "Only devices and licences kept by this branch.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Figures.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssetSummary"
+        },
+        "example": {
+         "total": 42,
+         "byStatus": {
+          "in_stock": 9,
+          "assigned": 30,
+          "in_repair": 2,
+          "retired": 1
+         },
+         "withinDays": 90,
+         "warrantyEndingSoon": 3,
+         "warrantyEnded": 1,
+         "licences": 6
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/asset-imports": {
    "post": {
     "operationId": "importAssets",
@@ -61387,7 +61475,7 @@
      "Assets"
     ],
     "summary": "Requests to IT",
-    "description": "Everyone's requests, newest first, by status.",
+    "description": "Everyone's requests, newest first, by status. The answer also counts the requests in the caller's reach by stage and by kind (`statusCounts`, `kindCounts`).",
     "x-acube-authorization": {
      "permission": "assets.view",
      "scopes": [
@@ -61405,6 +61493,21 @@
       "in": "query",
       "schema": {
        "$ref": "#/components/schemas/AssetRequestStatus"
+      }
+     },
+     {
+      "name": "statuses",
+      "in": "query",
+      "description": "Several stages at once (`statuses=submitted&statuses=approved`): a request in any of them is listed. Given with `status`, that stage is one more of them.",
+      "style": "form",
+      "explode": true,
+      "schema": {
+       "type": "array",
+       "maxItems": 7,
+       "uniqueItems": true,
+       "items": {
+        "$ref": "#/components/schemas/AssetRequestStatus"
+       }
       }
      },
      {
@@ -68430,6 +68533,16 @@
       }
      },
      {
+      "name": "actionPrefix",
+      "in": "query",
+      "description": "The leading part or parts of the action name, usually its module: `employee` lists `employee.created` and `employee.updated`, not `employee_bank.updated`.",
+      "schema": {
+       "type": "string",
+       "maxLength": 100,
+       "pattern": "^[a-z][a-z_]*(\\.[a-z][a-z_]*)*$"
+      }
+     },
+     {
       "name": "entityType",
       "in": "query",
       "schema": {
@@ -68512,6 +68625,60 @@
      },
      "422": {
       "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/audit-events/summary": {
+   "get": {
+    "operationId": "getAuditSummary",
+    "tags": [
+     "Audit"
+    ],
+    "summary": "Audit log figures for today",
+    "description": "Counts of the log's own events for the company's business date (its time zone): every event since midnight, and the failed sign-ins among them (`auth.sign_in_failed` and `auth.oidc_sign_in_failed`). Counted on request; nothing is stored and nothing is classified beyond the action names the log already holds.",
+    "x-acube-authorization": {
+     "permission": "audit.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "Events of the caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "Figures.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuditSummary"
+        },
+        "example": {
+         "date": "2026-12-06",
+         "eventsToday": 42,
+         "failedSignInsToday": 1
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
      },
      "429": {
       "$ref": "#/components/responses/TooManyRequests"
@@ -71103,6 +71270,11 @@
         "type": "null"
        }
       ]
+     },
+     "joiningDate": {
+      "type": "string",
+      "format": "date",
+      "description": "Present only when the caller can read this person's record (`employees.records.view` covering their branch today), exactly as `GET /employees/{employeeId}` decides; left out otherwise."
      }
     }
    },
@@ -73226,6 +73398,38 @@
      }
     }
    },
+   "UnreadByCategory": {
+    "type": "object",
+    "required": [
+     "approvals",
+     "payroll",
+     "system",
+     "announcements",
+     "helpdesk"
+    ],
+    "properties": {
+     "approvals": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "payroll": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "system": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "announcements": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "helpdesk": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
    "UnreadCount": {
     "type": "object",
     "required": [
@@ -73235,6 +73439,10 @@
      "unread": {
       "type": "integer",
       "minimum": 0
+     },
+     "byCategory": {
+      "description": "The same unread notifications, counted per category. The figures add up to `unread`.",
+      "$ref": "#/components/schemas/UnreadByCategory"
      }
     }
    },
@@ -75171,6 +75379,11 @@
      },
      "version": {
       "$ref": "#/components/schemas/Version"
+     },
+     "headcount": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Only on `GET /departments`, and only for a caller who may read the directory (`employees.directory.view`): the people employed today (joined, not yet left; a new joiner counts once the joining is confirmed, as in the headcount report) whose position today is in this department. Sub-departments are not added in."
      }
     }
    },
@@ -77006,6 +77219,39 @@
      }
     }
    },
+   "EmployeeStatusCounts": {
+    "type": "object",
+    "description": "How many people have each status.",
+    "required": [
+     "onboarding",
+     "probation",
+     "active",
+     "on_notice",
+     "exited"
+    ],
+    "properties": {
+     "onboarding": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "probation": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "active": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "on_notice": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "exited": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
    "EmployeePage": {
     "type": "object",
     "required": [
@@ -77021,6 +77267,15 @@
      },
      "page": {
       "$ref": "#/components/schemas/PageInfo"
+     },
+     "total": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many people match the filters (`q`, `status`, `branchId`, `departmentId`), whatever the page or cursor. Counts the rows this list can return to the caller."
+     },
+     "statusCounts": {
+      "description": "How many people have each status under the same filters, leaving out the `status` filter.",
+      "$ref": "#/components/schemas/EmployeeStatusCounts"
      }
     }
    },
@@ -80693,6 +80948,10 @@
      "employee": {
       "$ref": "#/components/schemas/PersonRef"
      },
+     "branch": {
+      "description": "The branch of the employee's position today (the company's date); left out when they have no position today. Shown wherever the request itself is.",
+      "$ref": "#/components/schemas/Ref"
+     },
      "leaveType": {
       "$ref": "#/components/schemas/LeaveTypeRef"
      },
@@ -81327,6 +81586,10 @@
      "employee": {
       "$ref": "#/components/schemas/PersonRef"
      },
+     "branch": {
+      "description": "The branch of the employee's position today (the company's date); left out when they have no position today. Shown wherever the correction itself is.",
+      "$ref": "#/components/schemas/Ref"
+     },
      "workDate": {
       "type": "string",
       "format": "date"
@@ -81943,6 +82206,25 @@
      }
     }
    },
+   "MyProjectWeekHours": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "weekStart",
+     "hours"
+    ],
+    "properties": {
+     "weekStart": {
+      "type": "string",
+      "format": "date",
+      "description": "The Monday."
+     },
+     "hours": {
+      "type": "number",
+      "minimum": 0
+     }
+    }
+   },
    "MyProjectHoursRow": {
     "type": "object",
     "additionalProperties": false,
@@ -81966,6 +82248,19 @@
      "monthHours": {
       "type": "number",
       "minimum": 0
+     },
+     "managerName": {
+      "type": "string",
+      "description": "The project manager's name; left out when the project has no manager."
+     },
+     "weeks": {
+      "type": "array",
+      "description": "The caller's hours on the project in each of the last eight weeks (the company's current week and the seven before it), oldest first, counted as totalHours is; a week with no hours is 0.",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+       "$ref": "#/components/schemas/MyProjectWeekHours"
+      }
      }
     }
    },
@@ -97485,6 +97780,11 @@
          "noPan": {
           "type": "integer",
           "description": "People without a valid PAN, taxed at the higher no-PAN rate (IMP-096)."
+         },
+         "branches": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many different branches the people on the run's lines belong to, each placed as their line is (the last position on or before the month's last day); a person with no position by then adds none."
          }
         }
        },
@@ -100267,6 +100567,75 @@
      }
     }
    },
+   "AssetRequestStatusCounts": {
+    "type": "object",
+    "required": [
+     "submitted",
+     "approved",
+     "rejected",
+     "with_vendor",
+     "ready",
+     "closed",
+     "cancelled"
+    ],
+    "properties": {
+     "submitted": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "approved": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "rejected": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "with_vendor": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "ready": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "closed": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "cancelled": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
+   "AssetRequestKindCounts": {
+    "type": "object",
+    "required": [
+     "new_item",
+     "repair",
+     "replacement",
+     "return"
+    ],
+    "properties": {
+     "new_item": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "repair": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "replacement": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "return": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
    "AssetRequestPage": {
     "type": "object",
     "required": [
@@ -100282,6 +100651,14 @@
      },
      "page": {
       "$ref": "#/components/schemas/PageInfo"
+     },
+     "statusCounts": {
+      "description": "Only on `GET /asset-requests`: the requests in the caller's reach by stage, whatever the stage filter and the page.",
+      "$ref": "#/components/schemas/AssetRequestStatusCounts"
+     },
+     "kindCounts": {
+      "description": "Only on `GET /asset-requests`: the requests the stage filter matches by kind, whatever the page.",
+      "$ref": "#/components/schemas/AssetRequestKindCounts"
      }
     }
    },
@@ -100739,6 +101116,73 @@
      },
      "withinDays": {
       "type": "integer"
+     }
+    }
+   },
+   "AssetStatusCounts": {
+    "type": "object",
+    "required": [
+     "in_stock",
+     "assigned",
+     "in_repair",
+     "retired"
+    ],
+    "properties": {
+     "in_stock": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "assigned": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "in_repair": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "retired": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
+   "AssetSummary": {
+    "type": "object",
+    "required": [
+     "total",
+     "byStatus",
+     "withinDays",
+     "warrantyEndingSoon",
+     "warrantyEnded",
+     "licences"
+    ],
+    "properties": {
+     "total": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The devices `GET /assets` returns to the caller (with `branchId`, that branch's)."
+     },
+     "byStatus": {
+      "$ref": "#/components/schemas/AssetStatusCounts"
+     },
+     "withinDays": {
+      "type": "integer",
+      "description": "The days asked, or the default."
+     },
+     "warrantyEndingSoon": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Devices not retired whose warranty ends from today to today plus withinDays."
+     },
+     "warrantyEnded": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Devices not retired whose warranty ended before today."
+     },
+     "licences": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The licences `GET /licences` returns to the caller (with `branchId`, that branch's)."
      }
     }
    },
@@ -102532,6 +102976,32 @@
      }
     }
    },
+   "PmMyActions": {
+    "type": "object",
+    "description": "The caller's own timesheet actions in the company's current month, whatever week is asked for: counted from the approval steps they decided and the questions they asked.",
+    "required": [
+     "monthStart",
+     "rejectedWeeks",
+     "entryQueries"
+    ],
+    "properties": {
+     "monthStart": {
+      "type": "string",
+      "format": "date",
+      "description": "The first day of the company's current month."
+     },
+     "rejectedWeeks": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Timesheet weeks with an approval step the caller rejected this month; a week rejected twice counts once."
+     },
+     "entryQueries": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Questions the caller asked on timesheet entries this month."
+     }
+    }
+   },
    "PmDashboard": {
     "type": "object",
     "description": "A week on the projects the caller covers (IMP-131, PRJ-005): their people's utilisation, the flags derived from it, a six-week approval trend, hours against budget and the caller's own timesheet approvals. Hours, statuses and dates only: never an entry, a leave type or a reason.",
@@ -102705,6 +103175,9 @@
       "items": {
        "$ref": "#/components/schemas/PmApproval"
       }
+     },
+     "myActions": {
+      "$ref": "#/components/schemas/PmMyActions"
      }
     }
    },
@@ -105809,6 +106282,31 @@
      },
      "page": {
       "$ref": "#/components/schemas/PageInfo"
+     }
+    }
+   },
+   "AuditSummary": {
+    "type": "object",
+    "required": [
+     "date",
+     "eventsToday",
+     "failedSignInsToday"
+    ],
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "description": "The company's business date the figures are for."
+     },
+     "eventsToday": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Events of the company since midnight in its time zone."
+     },
+     "failedSignInsToday": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Of those, the `auth.sign_in_failed` and `auth.oidc_sign_in_failed` events."
      }
     }
    },

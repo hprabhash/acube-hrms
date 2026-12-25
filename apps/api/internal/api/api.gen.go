@@ -7699,14 +7699,39 @@ type AssetRequestAdvanceStatus string
 // AssetRequestKind defines model for AssetRequestKind.
 type AssetRequestKind string
 
+// AssetRequestKindCounts defines model for AssetRequestKindCounts.
+type AssetRequestKindCounts struct {
+	NewItem     int `json:"new_item"`
+	Repair      int `json:"repair"`
+	Replacement int `json:"replacement"`
+	Return      int `json:"return"`
+}
+
 // AssetRequestPage defines model for AssetRequestPage.
 type AssetRequestPage struct {
 	Data []AssetRequest `json:"data"`
-	Page PageInfo       `json:"page"`
+
+	// KindCounts Only on `GET /asset-requests`: the requests the stage filter matches by kind, whatever the page.
+	KindCounts *AssetRequestKindCounts `json:"kindCounts,omitempty"`
+	Page       PageInfo                `json:"page"`
+
+	// StatusCounts Only on `GET /asset-requests`: the requests in the caller's reach by stage, whatever the stage filter and the page.
+	StatusCounts *AssetRequestStatusCounts `json:"statusCounts,omitempty"`
 }
 
 // AssetRequestStatus submitted → approved, rejected or cancelled (by the requester); approved → with_vendor, ready or closed; with_vendor → ready; ready → closed.
 type AssetRequestStatus string
+
+// AssetRequestStatusCounts defines model for AssetRequestStatusCounts.
+type AssetRequestStatusCounts struct {
+	Approved   int `json:"approved"`
+	Cancelled  int `json:"cancelled"`
+	Closed     int `json:"closed"`
+	Ready      int `json:"ready"`
+	Rejected   int `json:"rejected"`
+	Submitted  int `json:"submitted"`
+	WithVendor int `json:"with_vendor"`
+}
 
 // AssetRequestWrite defines model for AssetRequestWrite.
 type AssetRequestWrite struct {
@@ -7730,6 +7755,34 @@ type AssetReturnNextStatus string
 
 // AssetStatus assigned is set by a handover and cleared by a return; the others are chosen by IT.
 type AssetStatus string
+
+// AssetStatusCounts defines model for AssetStatusCounts.
+type AssetStatusCounts struct {
+	Assigned int `json:"assigned"`
+	InRepair int `json:"in_repair"`
+	InStock  int `json:"in_stock"`
+	Retired  int `json:"retired"`
+}
+
+// AssetSummary defines model for AssetSummary.
+type AssetSummary struct {
+	ByStatus AssetStatusCounts `json:"byStatus"`
+
+	// Licences The licences `GET /licences` returns to the caller (with `branchId`, that branch's).
+	Licences int `json:"licences"`
+
+	// Total The devices `GET /assets` returns to the caller (with `branchId`, that branch's).
+	Total int `json:"total"`
+
+	// WarrantyEnded Devices not retired whose warranty ended before today.
+	WarrantyEnded int `json:"warrantyEnded"`
+
+	// WarrantyEndingSoon Devices not retired whose warranty ends from today to today plus withinDays.
+	WarrantyEndingSoon int `json:"warrantyEndingSoon"`
+
+	// WithinDays The days asked, or the default.
+	WithinDays int `json:"withinDays"`
+}
 
 // AssetTag The label on the device, like LAP-0042. Unique in the company.
 type AssetTag = string
@@ -8164,6 +8217,18 @@ type AuditExportRequest struct {
 	EntityType *string   `json:"entityType,omitempty"`
 	From       time.Time `json:"from"`
 	To         time.Time `json:"to"`
+}
+
+// AuditSummary defines model for AuditSummary.
+type AuditSummary struct {
+	// Date The company's business date the figures are for.
+	Date openapi_types.Date `json:"date"`
+
+	// EventsToday Events of the company since midnight in its time zone.
+	EventsToday int `json:"eventsToday"`
+
+	// FailedSignInsToday Of those, the `auth.sign_in_failed` and `auth.oidc_sign_in_failed` events.
+	FailedSignInsToday int `json:"failedSignInsToday"`
 }
 
 // BankAccount Masked. The full account number is never returned (HR-009, SEC-004).
@@ -9066,6 +9131,9 @@ type ComponentKind string
 type Correction struct {
 	ApprovalRequestId *openapi_types.UUID `json:"approvalRequestId"`
 
+	// Branch The branch of the employee's position today (the company's date); left out when they have no position today. Shown wherever the correction itself is.
+	Branch *Ref `json:"branch,omitempty"`
+
 	// CheckIn A time of day in the company's time zone, 24-hour `HH:MM`.
 	CheckIn LocalTime `json:"checkIn"`
 
@@ -9272,6 +9340,8 @@ type DeliverySummary struct {
 
 // Department defines model for Department.
 type Department struct {
+	// Headcount Only on `GET /departments`, and only for a caller who may read the directory (`employees.directory.view`): the people employed today (joined, not yet left; a new joiner counts once the joining is confirmed, as in the headcount report) whose position today is in this department. Sub-departments are not added in.
+	Headcount          *int                `json:"headcount,omitempty"`
 	Id                 openapi_types.UUID  `json:"id"`
 	Name               string              `json:"name"`
 	ParentDepartmentId *openapi_types.UUID `json:"parentDepartmentId"`
@@ -9799,6 +9869,12 @@ type EmployeeImportResult struct {
 type EmployeePage struct {
 	Data []EmployeeSummary `json:"data"`
 	Page PageInfo          `json:"page"`
+
+	// StatusCounts How many people have each status under the same filters, leaving out the `status` filter.
+	StatusCounts *EmployeeStatusCounts `json:"statusCounts,omitempty"`
+
+	// Total How many people match the filters (`q`, `status`, `branchId`, `departmentId`), whatever the page or cursor. Counts the rows this list can return to the caller.
+	Total *int `json:"total,omitempty"`
 }
 
 // EmployeePan The employee's PAN, masked to its last five characters (IMP-096). Without a PAN on file, or with one marked inoperative, salary tax is deducted at the higher no-PAN rate.
@@ -9948,6 +10024,15 @@ type EmployeeSignInStatus string
 // EmployeeStatus onboarding is a new joiner before their joining day (IMP-121); onboarding moves them to the company's joining status (probation by default) or, if withdrawn, to exited. Other status changes arrive with the exit slice.
 type EmployeeStatus string
 
+// EmployeeStatusCounts How many people have each status.
+type EmployeeStatusCounts struct {
+	Active     int `json:"active"`
+	Exited     int `json:"exited"`
+	OnNotice   int `json:"on_notice"`
+	Onboarding int `json:"onboarding"`
+	Probation  int `json:"probation"`
+}
+
 // EmployeeStatutoryNumbers The employee's UAN (EPFO) and ESI insurance number (IP number), printed on the ECR and the ESI register (IMP-178). Formats are checked, not verified with EPFO or ESIC; null when not recorded.
 type EmployeeStatutoryNumbers struct {
 	// EpfFirstJoinedOn The date the employee first joined EPF with any employer; required for joined_above_ceiling.
@@ -10010,7 +10095,10 @@ type EmployeeSummary struct {
 	EmployeeCode EmployeeCode       `json:"employeeCode"`
 	FirstName    string             `json:"firstName"`
 	Id           openapi_types.UUID `json:"id"`
-	LastName     string             `json:"lastName"`
+
+	// JoiningDate Present only when the caller can read this person's record (`employees.records.view` covering their branch today), exactly as `GET /employees/{employeeId}` decides; left out otherwise.
+	JoiningDate *openapi_types.Date `json:"joiningDate,omitempty"`
+	LastName    string              `json:"lastName"`
 
 	// Position The position in force today, or null if none.
 	Position      *PositionSummary `json:"position"`
@@ -11588,6 +11676,9 @@ type LeaveReportRow struct {
 type LeaveRequest struct {
 	ApprovalRequestId *openapi_types.UUID `json:"approvalRequestId"`
 
+	// Branch The branch of the employee's position today (the company's date); left out when they have no position today. Shown wherever the request itself is.
+	Branch *Ref `json:"branch,omitempty"`
+
 	// CertificateMissing Longer than its type's documentAfterDays at the time, so it needs a document, and none is attached (Z-30a1; D-20 (2)). Flagged for the approver, never refused.
 	CertificateMissing bool      `json:"certificateMissing"`
 	CreatedAt          time.Time `json:"createdAt"`
@@ -12811,10 +12902,24 @@ type MyProjectHours struct {
 
 // MyProjectHoursRow defines model for MyProjectHoursRow.
 type MyProjectHoursRow struct {
-	Client     NamedRef `json:"client"`
-	MonthHours float32  `json:"monthHours"`
-	Project    NamedRef `json:"project"`
-	TotalHours float32  `json:"totalHours"`
+	Client NamedRef `json:"client"`
+
+	// ManagerName The project manager's name; left out when the project has no manager.
+	ManagerName *string  `json:"managerName,omitempty"`
+	MonthHours  float32  `json:"monthHours"`
+	Project     NamedRef `json:"project"`
+	TotalHours  float32  `json:"totalHours"`
+
+	// Weeks The caller's hours on the project in each of the last eight weeks (the company's current week and the seven before it), oldest first, counted as totalHours is; a week with no hours is 0.
+	Weeks *[]MyProjectWeekHours `json:"weeks,omitempty"`
+}
+
+// MyProjectWeekHours defines model for MyProjectWeekHours.
+type MyProjectWeekHours struct {
+	Hours float32 `json:"hours"`
+
+	// WeekStart The Monday.
+	WeekStart openapi_types.Date `json:"weekStart"`
 }
 
 // MyReimbursements defines model for MyReimbursements.
@@ -13867,10 +13972,12 @@ type PayrollRunDetail struct {
 	// ComputedBy Display name.
 	ComputedBy *string `json:"computedBy"`
 	Counts     struct {
-		Held    int `json:"held"`
-		Joiners int `json:"joiners"`
-		Leavers int `json:"leavers"`
-		Lop     int `json:"lop"`
+		// Branches How many different branches the people on the run's lines belong to, each placed as their line is (the last position on or before the month's last day); a person with no position by then adds none.
+		Branches *int `json:"branches,omitempty"`
+		Held     int  `json:"held"`
+		Joiners  int  `json:"joiners"`
+		Leavers  int  `json:"leavers"`
+		Lop      int  `json:"lop"`
 
 		// NoPan People without a valid PAN, taxed at the higher no-PAN rate (IMP-096).
 		NoPan int `json:"noPan"`
@@ -14767,8 +14874,11 @@ type PmDashboard struct {
 		BillableHours Hours              `json:"billableHours"`
 		Start         openapi_types.Date `json:"start"`
 	} `json:"month"`
-	People   []PmPerson  `json:"people"`
-	Projects []PmProject `json:"projects"`
+
+	// MyActions The caller's own timesheet actions in the company's current month, whatever week is asked for: counted from the approval steps they decided and the questions they asked.
+	MyActions *PmMyActions `json:"myActions,omitempty"`
+	People    []PmPerson   `json:"people"`
+	Projects  []PmProject  `json:"projects"`
 
 	// Queue The caller's timesheet approvals waiting, oldest first (at most 20).
 	Queue []PmApproval `json:"queue"`
@@ -14821,6 +14931,18 @@ type PmFlag struct {
 
 // PmFlagKind defines model for PmFlag.Kind.
 type PmFlagKind string
+
+// PmMyActions The caller's own timesheet actions in the company's current month, whatever week is asked for: counted from the approval steps they decided and the questions they asked.
+type PmMyActions struct {
+	// EntryQueries Questions the caller asked on timesheet entries this month.
+	EntryQueries int `json:"entryQueries"`
+
+	// MonthStart The first day of the company's current month.
+	MonthStart openapi_types.Date `json:"monthStart"`
+
+	// RejectedWeeks Timesheet weeks with an approval step the caller rejected this month; a week rejected twice counts once.
+	RejectedWeeks int `json:"rejectedWeeks"`
+}
 
 // PmPerson defines model for PmPerson.
 type PmPerson struct {
@@ -19510,9 +19632,20 @@ type TwoStepRequiredMethods string
 // TwoStepRequiredOutcome defines model for TwoStepRequired.Outcome.
 type TwoStepRequiredOutcome string
 
+// UnreadByCategory defines model for UnreadByCategory.
+type UnreadByCategory struct {
+	Announcements int `json:"announcements"`
+	Approvals     int `json:"approvals"`
+	Helpdesk      int `json:"helpdesk"`
+	Payroll       int `json:"payroll"`
+	System        int `json:"system"`
+}
+
 // UnreadCount defines model for UnreadCount.
 type UnreadCount struct {
-	Unread int `json:"unread"`
+	// ByCategory The same unread notifications, counted per category. The figures add up to `unread`.
+	ByCategory *UnreadByCategory `json:"byCategory,omitempty"`
+	Unread     int               `json:"unread"`
 }
 
 // UploadCreate defines model for UploadCreate.
@@ -19960,11 +20093,23 @@ type ListAssetDueDatesParams struct {
 type ListAssetRequestsParams struct {
 	Status *AssetRequestStatus `form:"status,omitempty" json:"status,omitempty"`
 
+	// Statuses Several stages at once (`statuses=submitted&statuses=approved`): a request in any of them is listed. Given with `status`, that stage is one more of them.
+	Statuses *[]AssetRequestStatus `form:"statuses,omitempty" json:"statuses,omitempty"`
+
 	// Cursor Opaque cursor from `page.nextCursor`.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 
 	// Limit Page size.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetAssetSummaryParams defines parameters for GetAssetSummary.
+type GetAssetSummaryParams struct {
+	// WithinDays How many days ahead a warranty end counts as ending soon.
+	WithinDays *int `form:"withinDays,omitempty" json:"withinDays,omitempty"`
+
+	// BranchId Only devices and licences kept by this branch.
+	BranchId *openapi_types.UUID `form:"branchId,omitempty" json:"branchId,omitempty"`
 }
 
 // ListAssetsParams defines parameters for ListAssets.
@@ -20079,12 +20224,15 @@ type GetAttendanceTodayParams struct {
 
 // ListAuditEventsParams defines parameters for ListAuditEvents.
 type ListAuditEventsParams struct {
-	From        *time.Time          `form:"from,omitempty" json:"from,omitempty"`
-	To          *time.Time          `form:"to,omitempty" json:"to,omitempty"`
-	Action      *string             `form:"action,omitempty" json:"action,omitempty"`
-	EntityType  *string             `form:"entityType,omitempty" json:"entityType,omitempty"`
-	EntityId    *openapi_types.UUID `form:"entityId,omitempty" json:"entityId,omitempty"`
-	ActorUserId *openapi_types.UUID `form:"actorUserId,omitempty" json:"actorUserId,omitempty"`
+	From   *time.Time `form:"from,omitempty" json:"from,omitempty"`
+	To     *time.Time `form:"to,omitempty" json:"to,omitempty"`
+	Action *string    `form:"action,omitempty" json:"action,omitempty"`
+
+	// ActionPrefix The leading part or parts of the action name, usually its module: `employee` lists `employee.created` and `employee.updated`, not `employee_bank.updated`.
+	ActionPrefix *string             `form:"actionPrefix,omitempty" json:"actionPrefix,omitempty"`
+	EntityType   *string             `form:"entityType,omitempty" json:"entityType,omitempty"`
+	EntityId     *openapi_types.UUID `form:"entityId,omitempty" json:"entityId,omitempty"`
+	ActorUserId  *openapi_types.UUID `form:"actorUserId,omitempty" json:"actorUserId,omitempty"`
 
 	// Cursor Opaque cursor from `page.nextCursor`.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -23121,6 +23269,9 @@ type ServerInterface interface {
 	// AdvanceAssetRequest Move a request to its next stage
 	// (POST /asset-requests/{requestId}/advance)
 	AdvanceAssetRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
+	// GetAssetSummary Inventory figures
+	// (GET /asset-summary)
+	GetAssetSummary(w http.ResponseWriter, r *http.Request, params GetAssetSummaryParams)
 	// ListAssets Asset inventory
 	// (GET /assets)
 	ListAssets(w http.ResponseWriter, r *http.Request, params ListAssetsParams)
@@ -23217,6 +23368,9 @@ type ServerInterface interface {
 	// StartAuditExport Export the audit log
 	// (POST /audit-events/exports)
 	StartAuditExport(w http.ResponseWriter, r *http.Request, params StartAuditExportParams)
+	// GetAuditSummary Audit log figures for today
+	// (GET /audit-events/summary)
+	GetAuditSummary(w http.ResponseWriter, r *http.Request)
 	// AcceptInvitation Accept an invitation with a password
 	// (POST /auth/invitations/accept)
 	AcceptInvitation(w http.ResponseWriter, r *http.Request)
@@ -25241,6 +25395,12 @@ func (_ Unimplemented) AdvanceAssetRequest(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetAssetSummary Inventory figures
+// (GET /asset-summary)
+func (_ Unimplemented) GetAssetSummary(w http.ResponseWriter, r *http.Request, params GetAssetSummaryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListAssets Asset inventory
 // (GET /assets)
 func (_ Unimplemented) ListAssets(w http.ResponseWriter, r *http.Request, params ListAssetsParams) {
@@ -25430,6 +25590,12 @@ func (_ Unimplemented) ListAuditEvents(w http.ResponseWriter, r *http.Request, p
 // StartAuditExport Export the audit log
 // (POST /audit-events/exports)
 func (_ Unimplemented) StartAuditExport(w http.ResponseWriter, r *http.Request, params StartAuditExportParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAuditSummary Audit log figures for today
+// (GET /audit-events/summary)
+func (_ Unimplemented) GetAuditSummary(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29945,6 +30111,19 @@ func (siw *ServerInterfaceWrapper) ListAssetRequests(w http.ResponseWriter, r *h
 		return
 	}
 
+	// ------------- Optional query parameter "statuses" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "statuses", r.URL.Query(), &params.Statuses, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "statuses"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "statuses", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "cursor" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -29999,6 +30178,52 @@ func (siw *ServerInterfaceWrapper) AdvanceAssetRequest(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdvanceAssetRequest(w, r, requestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAssetSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetAssetSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAssetSummaryParams
+
+	// ------------- Optional query parameter "withinDays" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "withinDays", r.URL.Query(), &params.WithinDays, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "withinDays"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "withinDays", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "branchId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "branchId", r.URL.Query(), &params.BranchId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "branchId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "branchId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAssetSummary(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -31207,6 +31432,19 @@ func (siw *ServerInterfaceWrapper) ListAuditEvents(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// ------------- Optional query parameter "actionPrefix" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actionPrefix", r.URL.Query(), &params.ActionPrefix, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "actionPrefix"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actionPrefix", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "entityType" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "entityType", r.URL.Query(), &params.EntityType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -31315,6 +31553,20 @@ func (siw *ServerInterfaceWrapper) StartAuditExport(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StartAuditExport(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAuditSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetAuditSummary(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuditSummary(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -53261,6 +53513,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/asset-due-dates", wrapper.ListAssetDueDates)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/asset-summary", wrapper.GetAssetSummary)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/asset-imports", wrapper.ImportAssets)
 	})
 	r.Group(func(r chi.Router) {
@@ -53520,6 +53775,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/audit-events", wrapper.ListAuditEvents)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/audit-events/summary", wrapper.GetAuditSummary)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/audit-events/exports", wrapper.StartAuditExport)
@@ -59629,6 +59887,198 @@ type AdvanceAssetRequestdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response AdvanceAssetRequestdefaultApplicationProblemPlusJSONResponse) VisitAdvanceAssetRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAssetSummaryRequestObject struct {
+	Params GetAssetSummaryParams
+}
+
+type GetAssetSummaryResponseObject interface {
+	VisitGetAssetSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetAssetSummary200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetAssetSummary200JSONResponse struct {
+	Body    AssetSummary
+	Headers GetAssetSummary200ResponseHeaders
+}
+
+func (response GetAssetSummary200JSONResponse) VisitGetAssetSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAssetSummary401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAssetSummary401ApplicationProblemPlusJSONResponse) VisitGetAssetSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAssetSummary403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetAssetSummary403ApplicationProblemPlusJSONResponse) VisitGetAssetSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAssetSummary422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response GetAssetSummary422ApplicationProblemPlusJSONResponse) VisitGetAssetSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAssetSummary429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAssetSummary429ApplicationProblemPlusJSONResponse) VisitGetAssetSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAssetSummarydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetAssetSummarydefaultApplicationProblemPlusJSONResponse) VisitGetAssetSummaryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -66407,6 +66857,172 @@ type StartAuditExportdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response StartAuditExportdefaultApplicationProblemPlusJSONResponse) VisitStartAuditExportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuditSummaryRequestObject struct {
+}
+
+type GetAuditSummaryResponseObject interface {
+	VisitGetAuditSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetAuditSummary200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetAuditSummary200JSONResponse struct {
+	Body    AuditSummary
+	Headers GetAuditSummary200ResponseHeaders
+}
+
+func (response GetAuditSummary200JSONResponse) VisitGetAuditSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuditSummary401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAuditSummary401ApplicationProblemPlusJSONResponse) VisitGetAuditSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuditSummary403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetAuditSummary403ApplicationProblemPlusJSONResponse) VisitGetAuditSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuditSummary429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAuditSummary429ApplicationProblemPlusJSONResponse) VisitGetAuditSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuditSummarydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetAuditSummarydefaultApplicationProblemPlusJSONResponse) VisitGetAuditSummaryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -195795,6 +196411,9 @@ type StrictServerInterface interface {
 	// AdvanceAssetRequest Move a request to its next stage
 	// (POST /asset-requests/{requestId}/advance)
 	AdvanceAssetRequest(ctx context.Context, request AdvanceAssetRequestRequestObject) (AdvanceAssetRequestResponseObject, error)
+	// GetAssetSummary Inventory figures
+	// (GET /asset-summary)
+	GetAssetSummary(ctx context.Context, request GetAssetSummaryRequestObject) (GetAssetSummaryResponseObject, error)
 	// ListAssets Asset inventory
 	// (GET /assets)
 	ListAssets(ctx context.Context, request ListAssetsRequestObject) (ListAssetsResponseObject, error)
@@ -195891,6 +196510,9 @@ type StrictServerInterface interface {
 	// StartAuditExport Export the audit log
 	// (POST /audit-events/exports)
 	StartAuditExport(ctx context.Context, request StartAuditExportRequestObject) (StartAuditExportResponseObject, error)
+	// GetAuditSummary Audit log figures for today
+	// (GET /audit-events/summary)
+	GetAuditSummary(ctx context.Context, request GetAuditSummaryRequestObject) (GetAuditSummaryResponseObject, error)
 	// AcceptInvitation Accept an invitation with a password
 	// (POST /auth/invitations/accept)
 	AcceptInvitation(ctx context.Context, request AcceptInvitationRequestObject) (AcceptInvitationResponseObject, error)
@@ -198599,6 +199221,32 @@ func (sh *strictHandler) AdvanceAssetRequest(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// GetAssetSummary operation middleware
+func (sh *strictHandler) GetAssetSummary(w http.ResponseWriter, r *http.Request, params GetAssetSummaryParams) {
+	var request GetAssetSummaryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAssetSummary(ctx, request.(GetAssetSummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAssetSummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAssetSummaryResponseObject); ok {
+		if err := validResponse.VisitGetAssetSummaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListAssets operation middleware
 func (sh *strictHandler) ListAssets(w http.ResponseWriter, r *http.Request, params ListAssetsParams) {
 	var request ListAssetsRequestObject
@@ -199522,6 +200170,30 @@ func (sh *strictHandler) StartAuditExport(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StartAuditExportResponseObject); ok {
 		if err := validResponse.VisitStartAuditExportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAuditSummary operation middleware
+func (sh *strictHandler) GetAuditSummary(w http.ResponseWriter, r *http.Request) {
+	var request GetAuditSummaryRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAuditSummary(ctx, request.(GetAuditSummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAuditSummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAuditSummaryResponseObject); ok {
+		if err := validResponse.VisitGetAuditSummaryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

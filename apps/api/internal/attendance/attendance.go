@@ -516,16 +516,27 @@ const displayName = `coalesce(nullif(btrim(e.preferred_name), ''), e.first_name 
 const correctionCols = `c.id, e.id, e.employee_code, ` + displayName + `, c.work_date, to_char(c.check_in, 'HH24:MI'),
 	to_char(c.check_out, 'HH24:MI'), c.check_out_next_day, c.reason, c.status, c.approval_request_id, c.decision_comment, c.created_at,
 	EXISTS (SELECT 1 FROM approval_steps st WHERE st.tenant_id = c.tenant_id AND st.approval_request_id = c.approval_request_id
-		AND st.step_number > 1 AND st.status = 'pending')` // leave.SecondStep("c") (Z-31c)
+		AND st.step_number > 1 AND st.status = 'pending'), ` + /* leave.SecondStep("c") (Z-31c) */ `cb.id, cb.name`
 
-const correctionFrom = ` FROM attendance_corrections c JOIN employees e ON e.tenant_id = c.tenant_id AND e.id = c.employee_id`
+// correctionFrom also reads the branch (cb) of the employee's position on the company's date, for
+// whoever reads the correction: none without a position today.
+const correctionFrom = ` FROM attendance_corrections c JOIN employees e ON e.tenant_id = c.tenant_id AND e.id = c.employee_id
+	LEFT JOIN employee_positions cp ON cp.tenant_id = c.tenant_id AND cp.employee_id = c.employee_id
+	     AND cp.effective_from <= (SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t)
+	     AND (cp.effective_to IS NULL OR cp.effective_to > (SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t))
+	LEFT JOIN branches cb ON cb.tenant_id = cp.tenant_id AND cb.id = cp.branch_id`
 
 func scanCorrection(row pgx.Row) (api.Correction, error) {
 	var c api.Correction
 	var d time.Time
 	var status string
+	var branchID *openapi_types.UUID
+	var branchName *string
 	err := row.Scan(&c.Id, &c.Employee.Id, &c.Employee.EmployeeCode, &c.Employee.DisplayName, &d, &c.CheckIn, &c.CheckOut,
-		&c.CheckOutNextDay, &c.Reason, &status, &c.ApprovalRequestId, &c.DecisionComment, &c.CreatedAt, &c.SecondStep)
+		&c.CheckOutNextDay, &c.Reason, &status, &c.ApprovalRequestId, &c.DecisionComment, &c.CreatedAt, &c.SecondStep, &branchID, &branchName)
+	if branchID != nil && branchName != nil {
+		c.Branch = &api.Ref{Id: *branchID, Name: *branchName}
+	}
 	c.WorkDate, c.Status = openapi_types.Date{Time: d}, api.CorrectionStatus(status)
 	return c, err
 }

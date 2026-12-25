@@ -180,15 +180,31 @@ func (h *Handlers) ListEmployees(ctx context.Context, req api.ListEmployeesReque
 			where = append(where, fmt.Sprintf(`(lower(e.first_name || ' ' || e.last_name) LIKE %[1]s OR lower(coalesce(e.preferred_name, '')) LIKE %[1]s
 				OR lower(e.employee_code) LIKE %[1]s)`, q))
 		}
-		if req.Params.Status != nil {
-			where = append(where, "e.status = "+arg(string(*req.Params.Status)))
-		}
 		if req.Params.BranchId != nil {
 			where = append(where, "p.branch_id = "+arg(*req.Params.BranchId))
 		}
 		if req.Params.DepartmentId != nil {
 			where = append(where, "p.department_id = "+arg(*req.Params.DepartmentId))
 		}
+		// The figures beside the page: everyone the filters match, whatever the page, and how
+		// many of each status without the status filter. One statement over the same rows
+		// the list reads (row-level security shows the caller's company only).
+		matches := "true"
+		if req.Params.Status != nil {
+			matches = "e.status = " + arg(string(*req.Params.Status))
+		}
+		var total int
+		var counts api.EmployeeStatusCounts
+		if err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE `+matches+`),
+			count(*) FILTER (WHERE e.status = 'onboarding'), count(*) FILTER (WHERE e.status = 'probation'),
+			count(*) FILTER (WHERE e.status = 'active'), count(*) FILTER (WHERE e.status = 'on_notice'),
+			count(*) FILTER (WHERE e.status = 'exited')
+			FROM employees e`+positionJoin+`
+			WHERE `+strings.Join(where, " AND "), args...).Scan(&total, &counts.Onboarding, &counts.Probation, &counts.Active, &counts.OnNotice, &counts.Exited); err != nil {
+			return err
+		}
+		page.Total, page.StatusCounts = &total, &counts
+		where = append(where, matches)
 		cols := append(append([]string{}, keys...), "e.id")
 		dir, cmp := "ASC", ">"
 		if desc {
@@ -206,8 +222,12 @@ func (h *Handlers) ListEmployees(ctx context.Context, req api.ListEmployeesReque
 		for i, c := range cols {
 			order[i] = c + " " + dir
 		}
+		// The joining date is a record field: shown for the people whose record the caller may
+		// read (GetEmployee's rule, as a set: app.bound_user_covered_employees), nobody else.
 		rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, e.first_name, e.last_name, e.preferred_name, `+displayName+`,
-			e.work_email, e.status, `+positionCols+`, `+strings.Join(keys, ", ")+`
+			e.work_email, e.status,
+			CASE WHEN e.id IN (SELECT app.bound_user_covered_employees('`+recordsView+`')) THEN e.joining_date END,
+			`+positionCols+`, `+strings.Join(keys, ", ")+`
 			FROM employees e`+positionJoin+`
 			WHERE `+strings.Join(where, " AND ")+`
 			ORDER BY `+strings.Join(order, ", ")+` LIMIT `+arg(limit+1), args...)
@@ -225,16 +245,17 @@ func (h *Handlers) ListEmployees(ctx context.Context, req api.ListEmployeesReque
 			var s api.EmployeeSummary
 			var work *string
 			var status string
+			var joining *time.Time
 			var pr positionRow
 			keyVals := make([]string, len(keys))
-			dest := append([]any{&s.Id, &s.EmployeeCode, &s.FirstName, &s.LastName, &s.PreferredName, &s.DisplayName, &work, &status}, pr.dest()...)
+			dest := append([]any{&s.Id, &s.EmployeeCode, &s.FirstName, &s.LastName, &s.PreferredName, &s.DisplayName, &work, &status, &joining}, pr.dest()...)
 			for i := range keyVals {
 				dest = append(dest, &keyVals[i])
 			}
 			if err := rows.Scan(dest...); err != nil {
 				return err
 			}
-			s.WorkEmail, s.Status, s.Position = email(work), api.EmployeeStatus(status), pr.summary()
+			s.WorkEmail, s.Status, s.Position, s.JoiningDate = email(work), api.EmployeeStatus(status), pr.summary(), date(joining)
 			page.Data = append(page.Data, s)
 			last = listCursor{Sort: sort, Keys: keyVals, ID: s.Id.String()}
 		}

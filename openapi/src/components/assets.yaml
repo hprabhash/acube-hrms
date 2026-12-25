@@ -365,6 +365,57 @@ AssetRequestPage:
         $ref: "#/AssetRequest"
     page:
       $ref: "./common.yaml#/schemas/PageInfo"
+    statusCounts:
+      description: >-
+        Only on `GET /asset-requests`: the requests in the caller's reach by stage, whatever the
+        stage filter and the page.
+      $ref: "#/AssetRequestStatusCounts"
+    kindCounts:
+      description: >-
+        Only on `GET /asset-requests`: the requests the stage filter matches by kind, whatever
+        the page.
+      $ref: "#/AssetRequestKindCounts"
+AssetRequestStatusCounts:
+  type: object
+  required: [submitted, approved, rejected, with_vendor, ready, closed, cancelled]
+  properties:
+    submitted:
+      type: integer
+      minimum: 0
+    approved:
+      type: integer
+      minimum: 0
+    rejected:
+      type: integer
+      minimum: 0
+    with_vendor:
+      type: integer
+      minimum: 0
+    ready:
+      type: integer
+      minimum: 0
+    closed:
+      type: integer
+      minimum: 0
+    cancelled:
+      type: integer
+      minimum: 0
+AssetRequestKindCounts:
+  type: object
+  required: [new_item, repair, replacement, return]
+  properties:
+    new_item:
+      type: integer
+      minimum: 0
+    repair:
+      type: integer
+      minimum: 0
+    replacement:
+      type: integer
+      minimum: 0
+    return:
+      type: integer
+      minimum: 0
 AssetRequestAdvance:
   type: object
   additionalProperties: false
@@ -591,6 +642,48 @@ AssetDueList:
         $ref: "#/Asset"
     withinDays:
       type: integer
+# Figures beside the inventory: counts of what the caller's own lists return. Nothing stored.
+AssetSummary:
+  type: object
+  required: [total, byStatus, withinDays, warrantyEndingSoon, warrantyEnded, licences]
+  properties:
+    total:
+      type: integer
+      minimum: 0
+      description: The devices `GET /assets` returns to the caller (with `branchId`, that branch's).
+    byStatus:
+      $ref: "#/AssetStatusCounts"
+    withinDays:
+      type: integer
+      description: The days asked, or the default.
+    warrantyEndingSoon:
+      type: integer
+      minimum: 0
+      description: Devices not retired whose warranty ends from today to today plus withinDays.
+    warrantyEnded:
+      type: integer
+      minimum: 0
+      description: Devices not retired whose warranty ended before today.
+    licences:
+      type: integer
+      minimum: 0
+      description: The licences `GET /licences` returns to the caller (with `branchId`, that branch's).
+AssetStatusCounts:
+  type: object
+  required: [in_stock, assigned, in_repair, retired]
+  properties:
+    in_stock:
+      type: integer
+      minimum: 0
+    assigned:
+      type: integer
+      minimum: 0
+    in_repair:
+      type: integer
+      minimum: 0
+    retired:
+      type: integer
+      minimum: 0
 # The asset import (Z-37d; owner decisions D-27 (9) and D-37): a CSV file, checked row by row
 # before anything is saved; all rows are saved or none.
 AssetImport:

@@ -446,6 +446,11 @@ Correction:
       format: uuid
     employee:
       $ref: "./common.yaml#/schemas/PersonRef"
+    branch:
+      description: >-
+        The branch of the employee's position today (the company's date); left out when they have no
+        position today. Shown wherever the correction itself is.
+      $ref: "./common.yaml#/schemas/Ref"
     workDate:
       type: string
       format: date

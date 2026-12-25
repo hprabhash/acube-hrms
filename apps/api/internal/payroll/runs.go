@@ -152,6 +152,7 @@ func detail(ctx context.Context, tx db.Tx, r api.PayrollRun) (api.PayrollRunDeta
 	}
 	var s [12]int64
 	var t [8]string
+	var branches int
 	if err := tx.QueryRow(ctx, `SELECT
 		count(*) FILTER (WHERE 'lop' = ANY (flags)), count(*) FILTER (WHERE 'joiner' = ANY (flags)),
 		count(*) FILTER (WHERE 'leaver' = ANY (flags)), count(*) FILTER (WHERE held),
@@ -164,11 +165,20 @@ func detail(ctx context.Context, tx db.Tx, r api.PayrollRun) (api.PayrollRunDeta
 		coalesce(sum(pf_employee), 0.00)::text, coalesce(sum(pf_employer_epf + pf_eps + pf_edli + pf_admin), 0.00)::text,
 		coalesce(sum(esi_employee), 0.00)::text, coalesce(sum(esi_employer), 0.00)::text,
 		coalesce(sum(pt), 0.00)::text, coalesce(sum(lwf_employee), 0.00)::text, coalesce(sum(lwf_employer), 0.00)::text,
-		coalesce(sum(tds), 0.00)::text
-		FROM payroll_run_lines WHERE run_id = $1`, r.Id).Scan(&s[0], &s[1], &s[2], &s[3], &s[4], &s[5], &s[6], &s[7], &s[8], &s[9], &s[10], &s[11],
-		&t[0], &t[1], &t[2], &t[3], &t[4], &t[5], &t[6], &t[7]); err != nil {
+		coalesce(sum(tds), 0.00)::text,
+		-- The different branches on the run's lines, each person placed as readLines places them
+		-- (at most one position a line, so the other figures count the same lines as before).
+		count(DISTINCT pb.branch_id)
+		FROM payroll_run_lines
+		LEFT JOIN LATERAL (SELECT p.branch_id FROM employee_positions p JOIN branches b ON b.tenant_id = p.tenant_id AND b.id = p.branch_id
+		       WHERE p.tenant_id = payroll_run_lines.tenant_id AND p.employee_id = payroll_run_lines.employee_id
+		         AND p.effective_from <= (to_date($2, 'YYYY-MM') + interval '1 month - 1 day')::date
+		       ORDER BY p.effective_from DESC LIMIT 1) pb ON true
+		WHERE run_id = $1`, r.Id, r.Period).Scan(&s[0], &s[1], &s[2], &s[3], &s[4], &s[5], &s[6], &s[7], &s[8], &s[9], &s[10], &s[11],
+		&t[0], &t[1], &t[2], &t[3], &t[4], &t[5], &t[6], &t[7], &branches); err != nil {
 		return d, err
 	}
+	d.Counts.Branches = &branches
 	d.Counts.Lop, d.Counts.Joiners, d.Counts.Leavers, d.Counts.Held = int(s[0]), int(s[1]), int(s[2]), int(s[3])
 	d.Counts.NoSalary, d.Counts.Variable, d.Counts.NoPan = int(s[4]), int(s[5]), int(s[11])
 

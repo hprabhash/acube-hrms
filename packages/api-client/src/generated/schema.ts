@@ -454,7 +454,7 @@ export type paths = {
         };
         /**
          * Requests to IT
-         * @description Everyone's requests, newest first, by status.
+         * @description Everyone's requests, newest first, by status. The answer also counts the requests in the caller's reach by stage and by kind (`statusCounts`, `kindCounts`).
          */
         readonly get: operations["listAssetRequests"];
         readonly put?: never;
@@ -481,6 +481,26 @@ export type paths = {
          * @description submitted → approved or rejected (with a note); approved → with_vendor, ready or closed; with_vendor → ready; ready → closed. Another move is a 409 bad_stage. Nobody moves their own request (404).
          */
         readonly post: operations["advanceAssetRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/asset-summary": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Inventory figures
+         * @description Counts of the devices and licences the caller's own lists return (`GET /assets`, `GET /licences`): devices by status, and those not retired whose warranty ends within the days asked (90 by default, as for the due report) or has already ended. Nothing is stored; every figure is counted on request.
+         */
+        readonly get: operations["getAssetSummary"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -1067,6 +1087,26 @@ export type paths = {
          * @description Starts a background export to CSV (ADR-009; owner decision D-08). Poll the operation; the result is a file only the starter may download, through a 5-minute link, until it is deleted 24 hours later. Needs audit.export, never implied by audit.view. One export runs at a time in a company (409 export_running) and a person starts at most 10 a day (409 export_limit). The start is audited (audit.export_started), as is each download link (file.download_link_issued).
          */
         readonly post: operations["startAuditExport"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/audit-events/summary": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Audit log figures for today
+         * @description Counts of the log's own events for the company's business date (its time zone): every event since midnight, and the failed sign-ins among them (`auth.sign_in_failed` and `auth.oidc_sign_in_failed`). Counted on request; nothing is stored and nothing is classified beyond the action names the log already holds.
+         */
+        readonly get: operations["getAuditSummary"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -12964,15 +13004,34 @@ export type components = {
         };
         /** @enum {string} */
         readonly AssetRequestKind: "new_item" | "repair" | "replacement" | "return";
+        readonly AssetRequestKindCounts: {
+            readonly new_item: number;
+            readonly repair: number;
+            readonly replacement: number;
+            readonly return: number;
+        };
         readonly AssetRequestPage: {
             readonly data: readonly components["schemas"]["AssetRequest"][];
+            /** @description Only on `GET /asset-requests`: the requests the stage filter matches by kind, whatever the page. */
+            readonly kindCounts?: components["schemas"]["AssetRequestKindCounts"];
             readonly page: components["schemas"]["PageInfo"];
+            /** @description Only on `GET /asset-requests`: the requests in the caller's reach by stage, whatever the stage filter and the page. */
+            readonly statusCounts?: components["schemas"]["AssetRequestStatusCounts"];
         };
         /**
          * @description submitted → approved, rejected or cancelled (by the requester); approved → with_vendor, ready or closed; with_vendor → ready; ready → closed.
          * @enum {string}
          */
         readonly AssetRequestStatus: "submitted" | "approved" | "rejected" | "with_vendor" | "ready" | "closed" | "cancelled";
+        readonly AssetRequestStatusCounts: {
+            readonly approved: number;
+            readonly cancelled: number;
+            readonly closed: number;
+            readonly ready: number;
+            readonly rejected: number;
+            readonly submitted: number;
+            readonly with_vendor: number;
+        };
         readonly AssetRequestWrite: {
             /**
              * Format: uuid
@@ -12996,6 +13055,25 @@ export type components = {
          * @enum {string}
          */
         readonly AssetStatus: "in_stock" | "assigned" | "in_repair" | "retired";
+        readonly AssetStatusCounts: {
+            readonly assigned: number;
+            readonly in_repair: number;
+            readonly in_stock: number;
+            readonly retired: number;
+        };
+        readonly AssetSummary: {
+            readonly byStatus: components["schemas"]["AssetStatusCounts"];
+            /** @description The licences `GET /licences` returns to the caller (with `branchId`, that branch's). */
+            readonly licences: number;
+            /** @description The devices `GET /assets` returns to the caller (with `branchId`, that branch's). */
+            readonly total: number;
+            /** @description Devices not retired whose warranty ended before today. */
+            readonly warrantyEnded: number;
+            /** @description Devices not retired whose warranty ends from today to today plus withinDays. */
+            readonly warrantyEndingSoon: number;
+            /** @description The days asked, or the default. */
+            readonly withinDays: number;
+        };
         /** @description The label on the device, like LAP-0042. Unique in the company. */
         readonly AssetTag: string;
         readonly AssetTransfer: {
@@ -13372,6 +13450,17 @@ export type components = {
             readonly from: string;
             /** Format: date-time */
             readonly to: string;
+        };
+        readonly AuditSummary: {
+            /**
+             * Format: date
+             * @description The company's business date the figures are for.
+             */
+            readonly date: string;
+            /** @description Events of the company since midnight in its time zone. */
+            readonly eventsToday: number;
+            /** @description Of those, the `auth.sign_in_failed` and `auth.oidc_sign_in_failed` events. */
+            readonly failedSignInsToday: number;
         };
         /** @description Masked. The full account number is never returned (HR-009, SEC-004). */
         readonly BankAccount: {
@@ -14086,6 +14175,8 @@ export type components = {
         readonly Correction: {
             /** Format: uuid */
             readonly approvalRequestId: string | null;
+            /** @description The branch of the employee's position today (the company's date); left out when they have no position today. Shown wherever the correction itself is. */
+            readonly branch?: components["schemas"]["Ref"];
             readonly checkIn: components["schemas"]["LocalTime"];
             readonly checkOut: components["schemas"]["LocalTime"];
             /** @description Z-32b (D-22b (7)): the check-out falls the next day (a night shift); the day stays the start date. */
@@ -14245,6 +14336,8 @@ export type components = {
             };
         };
         readonly Department: {
+            /** @description Only on `GET /departments`, and only for a caller who may read the directory (`employees.directory.view`): the people employed today (joined, not yet left; a new joiner counts once the joining is confirmed, as in the headcount report) whose position today is in this department. Sub-departments are not added in. */
+            readonly headcount?: number;
             /** Format: uuid */
             readonly id: string;
             readonly name: string;
@@ -14650,6 +14743,10 @@ export type components = {
         readonly EmployeePage: {
             readonly data: readonly components["schemas"]["EmployeeSummary"][];
             readonly page: components["schemas"]["PageInfo"];
+            /** @description How many people have each status under the same filters, leaving out the `status` filter. */
+            readonly statusCounts?: components["schemas"]["EmployeeStatusCounts"];
+            /** @description How many people match the filters (`q`, `status`, `branchId`, `departmentId`), whatever the page or cursor. Counts the rows this list can return to the caller. */
+            readonly total?: number;
         };
         /** @description The employee's PAN, masked to its last five characters (IMP-096). Without a PAN on file, or with one marked inoperative, salary tax is deducted at the higher no-PAN rate. */
         readonly EmployeePan: {
@@ -14779,6 +14876,14 @@ export type components = {
          * @enum {string}
          */
         readonly EmployeeStatus: "onboarding" | "probation" | "active" | "on_notice" | "exited";
+        /** @description How many people have each status. */
+        readonly EmployeeStatusCounts: {
+            readonly active: number;
+            readonly exited: number;
+            readonly on_notice: number;
+            readonly onboarding: number;
+            readonly probation: number;
+        };
         /** @description The employee's UAN (EPFO) and ESI insurance number (IP number), printed on the ECR and the ESI register (IMP-178). Formats are checked, not verified with EPFO or ESIC; null when not recorded. */
         readonly EmployeeStatutoryNumbers: {
             /**
@@ -14829,6 +14934,11 @@ export type components = {
             readonly firstName: string;
             /** Format: uuid */
             readonly id: string;
+            /**
+             * Format: date
+             * @description Present only when the caller can read this person's record (`employees.records.view` covering their branch today), exactly as `GET /employees/{employeeId}` decides; left out otherwise.
+             */
+            readonly joiningDate?: string;
             readonly lastName: string;
             /** @description The position in force today, or null if none. */
             readonly position: components["schemas"]["PositionSummary"] | null;
@@ -16062,6 +16172,8 @@ export type components = {
         readonly LeaveRequest: {
             /** Format: uuid */
             readonly approvalRequestId: string | null;
+            /** @description The branch of the employee's position today (the company's date); left out when they have no position today. Shown wherever the request itself is. */
+            readonly branch?: components["schemas"]["Ref"];
             /** @description Longer than its type's documentAfterDays at the time, so it needs a document, and none is attached (Z-30a1; D-20 (2)). Flagged for the approver, never refused. */
             readonly certificateMissing: boolean;
             /** Format: date-time */
@@ -16981,9 +17093,21 @@ export type components = {
         };
         readonly MyProjectHoursRow: {
             readonly client: components["schemas"]["NamedRef"];
+            /** @description The project manager's name; left out when the project has no manager. */
+            readonly managerName?: string;
             readonly monthHours: number;
             readonly project: components["schemas"]["NamedRef"];
             readonly totalHours: number;
+            /** @description The caller's hours on the project in each of the last eight weeks (the company's current week and the seven before it), oldest first, counted as totalHours is; a week with no hours is 0. */
+            readonly weeks?: readonly components["schemas"]["MyProjectWeekHours"][];
+        };
+        readonly MyProjectWeekHours: {
+            readonly hours: number;
+            /**
+             * Format: date
+             * @description The Monday.
+             */
+            readonly weekStart: string;
         };
         readonly MyReimbursements: {
             /** @description Who approves the caller's claims with a manager step; null sends them straight to payroll. */
@@ -17828,6 +17952,8 @@ export type components = {
             /** @description The month's inputs recorded after the cutoff, oldest first; empty before the run is computed. */
             readonly afterCutoff: readonly components["schemas"]["RunAfterCutoff"][];
             readonly counts: {
+                /** @description How many different branches the people on the run's lines belong to, each placed as their line is (the last position on or before the month's last day); a person with no position by then adds none. */
+                readonly branches?: number;
                 readonly held: number;
                 readonly joiners: number;
                 readonly leavers: number;
@@ -18404,6 +18530,7 @@ export type components = {
                 /** Format: date */
                 readonly start: string;
             };
+            readonly myActions?: components["schemas"]["PmMyActions"];
             readonly people: readonly components["schemas"]["PmPerson"][];
             readonly projects: readonly components["schemas"]["PmProject"][];
             /** @description The caller's timesheet approvals waiting, oldest first (at most 20). */
@@ -18449,6 +18576,18 @@ export type components = {
             readonly requestId: string | null;
             /** @description For a person's flag, the weeks in a row it has held, this one included, when more than one (up to 4; D-61); null otherwise. */
             readonly weeksInARow: number | null;
+        };
+        /** @description The caller's own timesheet actions in the company's current month, whatever week is asked for: counted from the approval steps they decided and the questions they asked. */
+        readonly PmMyActions: {
+            /** @description Questions the caller asked on timesheet entries this month. */
+            readonly entryQueries: number;
+            /**
+             * Format: date
+             * @description The first day of the company's current month.
+             */
+            readonly monthStart: string;
+            /** @description Timesheet weeks with an approval step the caller rejected this month; a week rejected twice counts once. */
+            readonly rejectedWeeks: number;
         };
         readonly PmPerson: {
             /** @description The working week less approved leave, scaled by the person's work percent (D-61 (c)). */
@@ -22048,7 +22187,16 @@ export type components = {
              */
             readonly outcome: "two_step_required";
         };
+        readonly UnreadByCategory: {
+            readonly announcements: number;
+            readonly approvals: number;
+            readonly helpdesk: number;
+            readonly payroll: number;
+            readonly system: number;
+        };
         readonly UnreadCount: {
+            /** @description The same unread notifications, counted per category. The figures add up to `unread`. */
+            readonly byCategory?: components["schemas"]["UnreadByCategory"];
             readonly unread: number;
         };
         readonly UploadCreate: {
@@ -24009,6 +24157,8 @@ export interface operations {
                 /** @description Page size. */
                 readonly limit?: components["parameters"]["Limit"];
                 readonly status?: components["schemas"]["AssetRequestStatus"];
+                /** @description Several stages at once (`statuses=submitted&statuses=approved`): a request in any of them is listed. Given with `status`, that stage is one more of them. */
+                readonly statuses?: readonly components["schemas"]["AssetRequestStatus"][];
             };
             readonly header?: never;
             readonly path?: never;
@@ -24122,6 +24272,52 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getAssetSummary: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description Only devices and licences kept by this branch. */
+                readonly branchId?: string;
+                /** @description How many days ahead a warranty end counts as ending soon. */
+                readonly withinDays?: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Figures. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 42,
+                     *       "byStatus": {
+                     *         "in_stock": 9,
+                     *         "assigned": 30,
+                     *         "in_repair": 2,
+                     *         "retired": 1
+                     *       },
+                     *       "withinDays": 90,
+                     *       "warrantyEndingSoon": 3,
+                     *       "warrantyEnded": 1,
+                     *       "licences": 6
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetSummary"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
@@ -26027,6 +26223,8 @@ export interface operations {
         readonly parameters: {
             readonly query?: {
                 readonly action?: string;
+                /** @description The leading part or parts of the action name, usually its module: `employee` lists `employee.created` and `employee.updated`, not `employee_bank.updated`. */
+                readonly actionPrefix?: string;
                 readonly actorUserId?: string;
                 /** @description Opaque cursor from `page.nextCursor`. */
                 readonly cursor?: components["parameters"]["Cursor"];
@@ -26138,6 +26336,38 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getAuditSummary: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Figures. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "date": "2026-12-06",
+                     *       "eventsToday": 42,
+                     *       "failedSignInsToday": 1
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AuditSummary"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

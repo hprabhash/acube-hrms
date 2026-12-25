@@ -56,6 +56,28 @@ UnreadCount:
     unread:
       type: integer
       minimum: 0
+    byCategory:
+      description: The same unread notifications, counted per category. The figures add up to `unread`.
+      $ref: "#/UnreadByCategory"
+UnreadByCategory:
+  type: object
+  required: [approvals, payroll, system, announcements, helpdesk]
+  properties:
+    approvals:
+      type: integer
+      minimum: 0
+    payroll:
+      type: integer
+      minimum: 0
+    system:
+      type: integer
+      minimum: 0
+    announcements:
+      type: integer
+      minimum: 0
+    helpdesk:
+      type: integer
+      minimum: 0
 Preference:
   type: object
   required: [notificationType, channel, enabled, mandatory]

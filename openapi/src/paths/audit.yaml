@@ -99,6 +99,15 @@ audit-events:
         schema:
           type: string
           pattern: '^[a-z][a-z_]*(\.[a-z][a-z_]*)+$'
+      - name: actionPrefix
+        in: query
+        description: >-
+          The leading part or parts of the action name, usually its module: `employee` lists
+          `employee.created` and `employee.updated`, not `employee_bank.updated`.
+        schema:
+          type: string
+          maxLength: 100
+          pattern: '^[a-z][a-z_]*(\.[a-z][a-z_]*)*$'
       - name: entityType
         in: query
         schema:
@@ -143,6 +152,37 @@ audit-events:
                   details: { fields: [preferredName] }
               page: { limit: 25, nextCursor: null }
       "422": *r422
+
+audit-summary:
+  get:
+    operationId: getAuditSummary
+    tags: [Audit]
+    summary: Audit log figures for today
+    description: >-
+      Counts of the log's own events for the company's business date (its time zone): every event
+      since midnight, and the failed sign-ins among them (`auth.sign_in_failed` and
+      `auth.oidc_sign_in_failed`). Counted on request; nothing is stored and nothing is classified
+      beyond the action names the log already holds.
+    x-acube-authorization:
+      permission: audit.view
+      scopes: [all]
+      resourceCheck: Events of the caller's organization only.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Figures.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/audit.yaml#/AuditSummary"
+            example:
+              date: "2026-12-06"
+              eventsToday: 42
+              failedSignInsToday: 1
 
 audit-exports:
   post:

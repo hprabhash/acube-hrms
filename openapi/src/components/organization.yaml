@@ -261,6 +261,14 @@ Department:
       $ref: "./common.yaml#/schemas/ActiveStatus"
     version:
       $ref: "./common.yaml#/schemas/Version"
+    headcount:
+      type: integer
+      minimum: 0
+      description: >-
+        Only on `GET /departments`, and only for a caller who may read the directory
+        (`employees.directory.view`): the people employed today (joined, not yet left; a new
+        joiner counts once the joining is confirmed, as in the headcount report) whose position
+        today is in this department. Sub-departments are not added in.
 DepartmentCreate:
   type: object
   additionalProperties: false

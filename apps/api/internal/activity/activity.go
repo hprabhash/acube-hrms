@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -77,6 +78,9 @@ func decodeCursor(s *string) (*cursor, error) {
 
 // ---- Audit log ----
 
+// actionPrefix is one or more leading parts of an action name (the contract's pattern).
+var actionPrefix = regexp.MustCompile(`^[a-z][a-z_]*(\.[a-z][a-z_]*)*$`)
+
 func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsRequestObject) (api.ListAuditEventsResponseObject, error) {
 	out := api.AuditEventPage{Data: []api.AuditEvent{}}
 	p := req.Params
@@ -95,6 +99,9 @@ func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsR
 		if p.From != nil && p.To != nil && p.To.Before(*p.From) {
 			return module.Invalid("to", "invalid", "The end is before the start.")
 		}
+		if p.ActionPrefix != nil && !actionPrefix.MatchString(*p.ActionPrefix) {
+			return module.Invalid("actionPrefix", "invalid", "Give the first part of an action name, such as employee.")
+		}
 		cur, err := decodeCursor(p.Cursor)
 		if err != nil {
 			return err
@@ -111,8 +118,9 @@ func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsR
 			   AND ($3::text IS NULL OR a.action = $3) AND ($4::text IS NULL OR a.entity_type = $4)
 			   AND ($5::uuid IS NULL OR a.entity_id = $5) AND ($6::uuid IS NULL OR a.actor_user_id = $6)
 			   AND ($7::timestamptz IS NULL OR (a.occurred_at, a.id) < ($7, $8::uuid))
+			   AND ($10::text IS NULL OR a.action = $10 OR starts_with(a.action, $10 || '.'))
 			 ORDER BY a.occurred_at DESC, a.id DESC LIMIT $9`,
-			p.From, p.To, p.Action, p.EntityType, p.EntityId, p.ActorUserId, at, id, limit+1)
+			p.From, p.To, p.Action, p.EntityType, p.EntityId, p.ActorUserId, at, id, limit+1, p.ActionPrefix)
 		if err != nil {
 			return err
 		}
@@ -152,6 +160,39 @@ func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsR
 	}
 	out.Page.Limit = limit
 	return api.ListAuditEvents200JSONResponse{Body: out}, nil
+}
+
+// GetAuditSummary counts the log's events for the company's business date: all of them, and
+// the failed sign-ins (the two action names the sign-in paths write). It needs what the log
+// needs, audit.view for all branches; row-level security keeps it to the caller's company.
+func (h *Handlers) GetAuditSummary(ctx context.Context, _ api.GetAuditSummaryRequestObject) (api.GetAuditSummaryResponseObject, error) {
+	var out api.AuditSummary
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := module.Need(ctx, tx, auditView); err != nil {
+			return err
+		}
+		var all bool
+		if err := tx.QueryRow(ctx, `SELECT app.bound_user_all_scope($1)`, auditView).Scan(&all); err != nil {
+			return err
+		}
+		if !all {
+			return module.Refuse(httpx.Forbidden())
+		}
+		var day time.Time
+		if err := tx.QueryRow(ctx, `SELECT d.today, count(a.id), count(a.id) FILTER (WHERE a.action IN ('auth.sign_in_failed', 'auth.oidc_sign_in_failed'))
+			  FROM (SELECT t.id, (now() AT TIME ZONE t.timezone)::date AS today, t.timezone FROM tenants t WHERE t.id = $1) d
+			  LEFT JOIN audit_events a ON a.tenant_id = d.id AND a.occurred_at >= (d.today::timestamp AT TIME ZONE d.timezone)
+			       AND a.occurred_at < ((d.today + 1)::timestamp AT TIME ZONE d.timezone)
+			 GROUP BY d.today`, b.TenantID).Scan(&day, &out.EventsToday, &out.FailedSignInsToday); err != nil {
+			return err
+		}
+		out.Date = openapi_types.Date{Time: day}
+		return nil
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.GetAuditSummary200JSONResponse{Body: out}, nil
 }
 
 // ---- Notifications ----
@@ -213,13 +254,19 @@ func (h *Handlers) ListMyNotifications(ctx context.Context, req api.ListMyNotifi
 
 func (h *Handlers) CountMyUnreadNotifications(ctx context.Context, _ api.CountMyUnreadNotificationsRequestObject) (api.CountMyUnreadNotificationsResponseObject, error) {
 	var n int
+	var by api.UnreadByCategory
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
-		return tx.QueryRow(ctx, `SELECT count(*) FROM notifications WHERE recipient_user_id = $1 AND read_at IS NULL`, b.UserID).Scan(&n)
+		// One pass over the person's own unread rows: the total and the same rows per category.
+		return tx.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE category = 'approvals'), count(*) FILTER (WHERE category = 'payroll'),
+				count(*) FILTER (WHERE category = 'system'), count(*) FILTER (WHERE category = 'announcements'),
+				count(*) FILTER (WHERE category = 'helpdesk')
+			  FROM notifications WHERE recipient_user_id = $1 AND read_at IS NULL`, b.UserID).
+			Scan(&n, &by.Approvals, &by.Payroll, &by.System, &by.Announcements, &by.Helpdesk)
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err
 	}
-	return api.CountMyUnreadNotifications200JSONResponse{Body: api.UnreadCount{Unread: n}}, nil
+	return api.CountMyUnreadNotifications200JSONResponse{Body: api.UnreadCount{Unread: n, ByCategory: &by}}, nil
 }
 
 // MarkMyNotificationRead is idempotent: an already-read notification keeps its read time.

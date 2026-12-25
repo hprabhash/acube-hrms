@@ -1072,12 +1072,28 @@ func (h *Handlers) ListAssetRequests(ctx context.Context, req api.ListAssetReque
 		}
 		where := []string{`(app.bound_user_covers_employee('assets.view', r.employee_id) OR app.bound_user_covers_employee('assets.manage', r.employee_id))`}
 		var args []any
+		// The stages asked for: status, statuses, or both as one set (none: every stage).
+		stages := []string{}
 		if p.Status != nil {
-			args = append(args, string(*p.Status))
-			where = append(where, fmt.Sprintf("r.status = $%d", len(args)))
+			stages = append(stages, string(*p.Status))
+		}
+		if p.Statuses != nil {
+			for _, s := range *p.Statuses {
+				if !s.Valid() {
+					return module.Invalid("/statuses", "invalid", "Choose stages from the list.")
+				}
+				stages = append(stages, string(s))
+			}
+		}
+		if len(stages) > 0 {
+			args = append(args, stages)
+			where = append(where, fmt.Sprintf("r.status = ANY ($%d::text[])", len(args)))
 		}
 		var err error
-		out, err = pageRequests(ctx, tx, where, args, p.Cursor, p.Limit)
+		if out, err = pageRequests(ctx, tx, where, args, p.Cursor, p.Limit); err != nil {
+			return err
+		}
+		out.StatusCounts, out.KindCounts, err = requestCounts(ctx, tx, stages)
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {

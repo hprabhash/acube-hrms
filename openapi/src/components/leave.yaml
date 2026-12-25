@@ -352,6 +352,11 @@ LeaveRequest:
       format: uuid
     employee:
       $ref: "./common.yaml#/schemas/PersonRef"
+    branch:
+      description: >-
+        The branch of the employee's position today (the company's date); left out when they have no
+        position today. Shown wherever the request itself is.
+      $ref: "./common.yaml#/schemas/Ref"
     leaveType:
       $ref: "#/LeaveTypeRef"
     startDate:

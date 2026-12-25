@@ -268,6 +268,31 @@ MyProjectHoursRow:
     monthHours:
       type: number
       minimum: 0
+    managerName:
+      type: string
+      description: The project manager's name; left out when the project has no manager.
+    weeks:
+      type: array
+      description: >-
+        The caller's hours on the project in each of the last eight weeks (the company's current
+        week and the seven before it), oldest first, counted as totalHours is; a week with no
+        hours is 0.
+      minItems: 8
+      maxItems: 8
+      items:
+        $ref: "#/MyProjectWeekHours"
+MyProjectWeekHours:
+  type: object
+  additionalProperties: false
+  required: [weekStart, hours]
+  properties:
+    weekStart:
+      type: string
+      format: date
+      description: The Monday.
+    hours:
+      type: number
+      minimum: 0
 TimesheetProjectList:
   type: object
   required: [data]

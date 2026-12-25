@@ -658,6 +658,53 @@ asset-due-dates:
               $ref: "../components/assets.yaml#/AssetDueList"
             example: { data: [*asset], withinDays: 90 }
 
+asset-summary:
+  get:
+    operationId: getAssetSummary
+    tags: [Assets]
+    summary: Inventory figures
+    description: >-
+      Counts of the devices and licences the caller's own lists return (`GET /assets`,
+      `GET /licences`): devices by status, and those not retired whose warranty ends within the
+      days asked (90 by default, as for the due report) or has already ended. Nothing is stored;
+      every figure is counted on request.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: withinDays
+        in: query
+        description: How many days ahead a warranty end counts as ending soon.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 730
+          default: 90
+      - name: branchId
+        in: query
+        description: Only devices and licences kept by this branch.
+        schema:
+          type: string
+          format: uuid
+    responses:
+      <<: *guarded
+      "200":
+        description: Figures.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetSummary"
+            example:
+              total: 42
+              byStatus: { in_stock: 9, assigned: 30, in_repair: 2, retired: 1 }
+              withinDays: 90
+              warrantyEndingSoon: 3
+              warrantyEnded: 1
+              licences: 6
+      "422": *r422
+
 team-assets:
   get:
     operationId: listTeamAssets
@@ -713,7 +760,9 @@ asset-requests:
     operationId: listAssetRequests
     tags: [Assets]
     summary: Requests to IT
-    description: Everyone's requests, newest first, by status.
+    description: >-
+      Everyone's requests, newest first, by status. The answer also counts the requests in the
+      caller's reach by stage and by kind (`statusCounts`, `kindCounts`).
     x-acube-authorization: *view
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: internal
@@ -723,6 +772,19 @@ asset-requests:
         in: query
         schema:
           $ref: "../components/assets.yaml#/AssetRequestStatus"
+      - name: statuses
+        in: query
+        description: >-
+          Several stages at once (`statuses=submitted&statuses=approved`): a request in any of
+          them is listed. Given with `status`, that stage is one more of them.
+        style: form
+        explode: true
+        schema:
+          type: array
+          maxItems: 7
+          uniqueItems: true
+          items:
+            $ref: "../components/assets.yaml#/AssetRequestStatus"
       - *cursor
       - *limit
     responses:

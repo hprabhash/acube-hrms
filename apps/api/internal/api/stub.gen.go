@@ -120,6 +120,10 @@ func (Unserved) AdvanceAssetRequest(context.Context, AdvanceAssetRequestRequestO
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetAssetSummary(context.Context, GetAssetSummaryRequestObject) (GetAssetSummaryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAssets(context.Context, ListAssetsRequestObject) (ListAssetsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -245,6 +249,10 @@ func (Unserved) ListAuditEvents(context.Context, ListAuditEventsRequestObject) (
 }
 
 func (Unserved) StartAuditExport(context.Context, StartAuditExportRequestObject) (StartAuditExportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetAuditSummary(context.Context, GetAuditSummaryRequestObject) (GetAuditSummaryResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

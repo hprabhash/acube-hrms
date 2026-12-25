@@ -612,6 +612,17 @@ PmDashboard:
       type: array
       description: The caller's timesheet approvals waiting, oldest first (at most 20).
       items: { $ref: "#/PmApproval" }
+    myActions: { $ref: "#/PmMyActions" }
+PmMyActions:
+  type: object
+  description: >-
+    The caller's own timesheet actions in the company's current month, whatever week is asked
+    for: counted from the approval steps they decided and the questions they asked.
+  required: [monthStart, rejectedWeeks, entryQueries]
+  properties:
+    monthStart: { type: string, format: date, description: The first day of the company's current month. }
+    rejectedWeeks: { type: integer, minimum: 0, description: Timesheet weeks with an approval step the caller rejected this month; a week rejected twice counts once. }
+    entryQueries: { type: integer, minimum: 0, description: Questions the caller asked on timesheet entries this month. }
 PmPerson:
   type: object
   required: [employee, timesheetStatus, loggedHours, availableHours, leaveDays, utilisationPercent, workPercent]

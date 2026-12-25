@@ -411,16 +411,34 @@ func (h *Handlers) ListDepartments(ctx context.Context, _ api.ListDepartmentsReq
 		if err := module.Need(ctx, tx, structureView); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT `+deptCols+` FROM departments ORDER BY lower(name), id`)
+		// The headcount beside each department, in the same statement: the people employed today
+		// (the headcount report's rule: joined, not yet left, a joiner once confirmed) whose
+		// position today is in it. They are people of the directory, so the figure is there only
+		// for a caller who may read the directory; row-level security keeps it to the company.
+		rows, err := tx.Query(ctx, `SELECT `+deptCols+`,
+			       CASE WHEN (SELECT app.current_user_has_permission('employees.directory.view')) THEN coalesce(h.n, 0) END
+			  FROM departments
+			  LEFT JOIN (SELECT p.department_id, count(*)::int AS n
+			               FROM employees e
+			               CROSS JOIN (SELECT (now() AT TIME ZONE t.timezone)::date AS today FROM tenants t) d
+			               JOIN employee_positions p ON p.tenant_id = e.tenant_id AND p.employee_id = e.id
+			                    AND p.effective_from <= d.today AND (p.effective_to IS NULL OR p.effective_to > d.today)
+			              WHERE e.joining_date <= d.today AND (e.exit_date IS NULL OR e.exit_date >= d.today)
+			                AND e.id NOT IN (SELECT app.never_joined_employees())
+			              GROUP BY p.department_id) h ON h.department_id = departments.id
+			 ORDER BY lower(name), id`)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
-			d, _, err := scanDept(rows)
-			if err != nil {
+			var d api.Department
+			var v time.Time
+			var status string
+			if err := rows.Scan(&d.Id, &d.Name, &d.ParentDepartmentId, &status, &v, &d.Headcount); err != nil {
 				return err
 			}
+			d.Status, d.Version = api.ActiveStatus(status), module.ETag(v)
 			out = append(out, d)
 		}
 		return rows.Err()

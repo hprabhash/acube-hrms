@@ -889,6 +889,13 @@ PayrollRunDetail:
             noPan:
               type: integer
               description: People without a valid PAN, taxed at the higher no-PAN rate (IMP-096).
+            branches:
+              type: integer
+              minimum: 0
+              description: >-
+                How many different branches the people on the run's lines belong to, each placed as
+                their line is (the last position on or before the month's last day); a person with
+                no position by then adds none.
         statutory:
           type: array
           items:

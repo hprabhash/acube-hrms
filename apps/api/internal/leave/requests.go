@@ -275,20 +275,30 @@ const requestCols = `r.id, e.id, e.employee_code, ` + displayName + `, t.id, t.c
 	r.decision_comment, r.created_at, r.updated_at, r.short_notice,
 	r.document_required AND NOT EXISTS (SELECT 1 FROM leave_request_files x WHERE x.tenant_id = r.tenant_id AND x.leave_request_id = r.id),
 	EXISTS (SELECT 1 FROM approval_steps st WHERE st.tenant_id = r.tenant_id AND st.approval_request_id = r.approval_request_id
-		AND st.step_number > 1 AND st.status = 'pending')` // SecondStep("r")
+		AND st.step_number > 1 AND st.status = 'pending'), ` + /* SecondStep("r") */ `rb.id, rb.name`
 
+// requestFrom also reads the branch (rb) of the employee's position on the company's date, for
+// whoever reads the request: none without a position today.
 const requestFrom = ` FROM leave_requests r
 	JOIN employees e ON e.tenant_id = r.tenant_id AND e.id = r.employee_id
-	JOIN leave_types t ON t.tenant_id = r.tenant_id AND t.id = r.leave_type_id`
+	JOIN leave_types t ON t.tenant_id = r.tenant_id AND t.id = r.leave_type_id
+	LEFT JOIN employee_positions rp ON rp.tenant_id = r.tenant_id AND rp.employee_id = r.employee_id
+	     AND rp.effective_from <= ` + today + ` AND (rp.effective_to IS NULL OR rp.effective_to > ` + today + `)
+	LEFT JOIN branches rb ON rb.tenant_id = rp.tenant_id AND rb.id = rp.branch_id`
 
 func scanRequest(row pgx.Row) (api.LeaveRequest, time.Time, error) {
 	var r api.LeaveRequest
 	var start, end time.Time
 	var sh, eh, status, days string
 	var v time.Time
+	var branchID *openapi_types.UUID
+	var branchName *string
 	err := row.Scan(&r.Id, &r.Employee.Id, &r.Employee.EmployeeCode, &r.Employee.DisplayName, &r.LeaveType.Id, &r.LeaveType.Code,
 		&r.LeaveType.Name, &r.LeaveType.Paid, &start, &end, &sh, &eh, &days, &r.Reason, &status, &r.ApprovalRequestId,
-		&r.DecisionComment, &r.CreatedAt, &v, &r.ShortNotice, &r.CertificateMissing, &r.SecondStep)
+		&r.DecisionComment, &r.CreatedAt, &v, &r.ShortNotice, &r.CertificateMissing, &r.SecondStep, &branchID, &branchName)
+	if branchID != nil && branchName != nil {
+		r.Branch = &api.Ref{Id: *branchID, Name: *branchName}
+	}
 	r.StartDate, r.EndDate = openapi_types.Date{Time: start}, openapi_types.Date{Time: end}
 	r.StartHalf, r.EndHalf, r.Status = api.StartHalf(sh), api.EndHalf(eh), api.LeaveRequestStatus(status)
 	if n, ok := halvesOf(days); ok {

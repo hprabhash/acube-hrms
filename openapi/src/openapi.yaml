@@ -975,6 +975,8 @@ paths:
     $ref: paths/assets.yaml#/asset-maintenance
   /asset-due-dates:
     $ref: paths/assets.yaml#/asset-due-dates
+  /asset-summary:
+    $ref: paths/assets.yaml#/asset-summary
   /asset-imports:
     $ref: paths/assets.yaml#/asset-imports
   /licences:
@@ -1099,6 +1101,8 @@ paths:
     $ref: paths/billing.yaml#/billing-income
   /audit-events:
     $ref: paths/audit.yaml#/audit-events
+  /audit-events/summary:
+    $ref: paths/audit.yaml#/audit-summary
   /audit-events/exports:
     $ref: paths/audit.yaml#/audit-exports
   /operations/{operationId}:

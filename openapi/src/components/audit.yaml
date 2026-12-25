@@ -111,3 +111,20 @@ Operation:
       oneOf:
         - $ref: "./common.yaml#/schemas/Problem"
         - type: "null"
+# Figures beside the audit log (AUD-001): counts of the log's own events. Nothing stored.
+AuditSummary:
+  type: object
+  required: [date, eventsToday, failedSignInsToday]
+  properties:
+    date:
+      type: string
+      format: date
+      description: The company's business date the figures are for.
+    eventsToday:
+      type: integer
+      minimum: 0
+      description: Events of the company since midnight in its time zone.
+    failedSignInsToday:
+      type: integer
+      minimum: 0
+      description: Of those, the `auth.sign_in_failed` and `auth.oidc_sign_in_failed` events.
