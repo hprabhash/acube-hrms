@@ -50,7 +50,7 @@ const TEXT: Record<Tone, string> = {
   info: "text-ac-info",
   success: "text-ac-success",
   neutral: "text-ac-muted",
-  primary: "text-ac-primary",
+  primary: "text-ac-link",
 };
 
 // ---- Badges ----

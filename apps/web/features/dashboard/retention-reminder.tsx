@@ -35,7 +35,7 @@ export function RetentionReminder({ api, show }: { api: ApiClient; show: boolean
           Everything is kept indefinitely, the default. Review the categories with the legal adviser and set the periods your company keeps.
         </p>
       </div>
-      <Link href="/admin/settings/retention" className="text-[13px] font-medium text-ac-primary underline-offset-2 hover:underline">
+      <Link href="/admin/settings/retention" className="text-[13px] font-medium text-ac-link underline-offset-2 hover:underline">
         Review data retention
       </Link>
     </section>

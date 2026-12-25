@@ -65,7 +65,7 @@ export function ProjectDetail({
   const p = project ?? state.data;
   return (
     <div className="grid gap-6">
-      <Link href="/projects" className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-ac-primary hover:underline">
+      <Link href="/projects" className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-ac-link hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         All projects
       </Link>

@@ -268,7 +268,7 @@ function SettingsForm({
           </label>
           <button
             type="button"
-            className="text-[12px] font-medium text-ac-primary underline-offset-2 hover:underline"
+            className="text-[12px] font-medium text-ac-link underline-offset-2 hover:underline"
             onClick={() => {
               setV((x) => ({ ...x, [l.key]: settings[l.builtIn] }));
               setServer({});

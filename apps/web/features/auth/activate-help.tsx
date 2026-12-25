@@ -25,7 +25,7 @@ export function ActivateHelp() {
       <ol aria-label="How to activate" className="m-0 grid list-none gap-2.5 p-0">
         {STEPS.map((s, i) => (
           <li key={s.title} className="flex gap-3 rounded-[10px] border border-ac-border bg-ac-card p-3">
-            <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-ac-primary-soft text-[12px] font-semibold text-ac-primary num">
+            <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-ac-primary-soft text-[12px] font-semibold text-ac-primary-soft-fg num">
               {i + 1}
             </span>
             <span className="grid gap-0.5">

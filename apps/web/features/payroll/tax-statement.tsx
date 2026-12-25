@@ -217,7 +217,7 @@ export function MyTaxStatement({ api }: { api: ApiClient }) {
           {!s.regimeDeclared && (
             <p className="border-t border-ac-border px-5 py-3 text-[13px] text-ac-fg-2">
               You haven&apos;t declared a regime for this year, so the new regime is shown.{" "}
-              <Link href={DECL} className="font-medium text-ac-primary underline-offset-2 hover:underline">
+              <Link href={DECL} className="font-medium text-ac-link underline-offset-2 hover:underline">
                 Declare your investments
               </Link>
             </p>

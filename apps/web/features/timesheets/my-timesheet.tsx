@@ -447,7 +447,7 @@ export function MyTimesheet({
                       >
                         {dayLabel(d)}
                         {d === today && (
-                          <span className="ml-2 rounded-full bg-ac-primary-soft px-2 py-0.5 text-[11px] text-ac-primary">
+                          <span className="ml-2 rounded-full bg-ac-primary-soft px-2 py-0.5 text-[11px] text-ac-primary-soft-fg">
                             Today
                           </span>
                         )}

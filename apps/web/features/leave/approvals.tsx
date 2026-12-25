@@ -429,7 +429,7 @@ export function ApprovalsInbox({
                       The request&apos;s details could not be loaded.{" "}
                       <button
                         type="button"
-                        className="font-medium text-ac-primary underline underline-offset-2 disabled:opacity-60"
+                        className="font-medium text-ac-link underline underline-offset-2 disabled:opacity-60"
                         disabled={retrying === item.approval.id}
                         onClick={() => void retryChange(item)}
                       >

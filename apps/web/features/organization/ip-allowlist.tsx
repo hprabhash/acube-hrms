@@ -251,7 +251,7 @@ export function IpAllowlistPanel({ api, canManage, timeZone }: { api: ApiClient;
       {editable && !s.enabled && !s.secondAdminAvailable && (
         <p className="text-[12px] text-ac-muted">
           Turning the list on needs a second org admin to approve it.{" "}
-          <Link href="/admin/users?tab=second-admin" className="text-ac-primary underline">
+          <Link href="/admin/users?tab=second-admin" className="text-ac-link underline">
             Ask for a second administrator
           </Link>
           .

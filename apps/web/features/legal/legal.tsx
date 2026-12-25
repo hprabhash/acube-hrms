@@ -69,7 +69,7 @@ export function LegalTextPage({ api, kind }: { api: ApiClient; kind: LegalKind }
       )}
       {s.canEdit && (
         <p className="text-[13px]">
-          <Link href="/admin/settings/legal" className="text-ac-primary underline-offset-2 hover:underline">
+          <Link href="/admin/settings/legal" className="text-ac-link underline-offset-2 hover:underline">
             {text ? "Edit in Settings" : "Add it in Settings"}
           </Link>
         </p>

@@ -105,7 +105,7 @@ export function TicketAttachments({
             <li key={f.id} className="flex min-w-0 flex-wrap items-center gap-x-2 text-[13px]">
               <button
                 type="button"
-                className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md text-ac-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ac-ring disabled:opacity-60"
+                className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md text-ac-link underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ac-ring disabled:opacity-60"
                 aria-label={`Open ${f.originalName}`}
                 disabled={fetching === f.id}
                 onClick={() => void open(f.id)}

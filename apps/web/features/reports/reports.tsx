@@ -255,7 +255,7 @@ export function Reports({
           {savedNote}{" "}
           <Link
             href="/reports/saved"
-            className="font-medium text-ac-primary underline"
+            className="font-medium text-ac-link underline"
           >
             Open saved reports
           </Link>
