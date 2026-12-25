@@ -329,6 +329,11 @@ export function DepartmentsPanel({ api, canManage }: { api: ApiClient; canManage
     const kb = (b.parentDepartmentId ? `${names.get(b.parentDepartmentId) ?? ""}\u0001` : "") + b.name;
     return ka.localeCompare(kb);
   });
+  // Headcount (Organisation.dc.html L2520-2524; UX-B-027): the list gives each department's people
+  // only to someone who may read the directory, so the column is there only when it does. The
+  // meter is the design's: each figure against the largest in the list.
+  const counted = state.data.some((d) => d.headcount !== undefined);
+  const largest = Math.max(0, ...state.data.map((d) => d.headcount ?? 0));
   return (
     <div className="grid gap-4">
       <Toolbar count={state.data.length} noun="department" canManage={canManage} onAdd={ed.add} />
@@ -338,11 +343,16 @@ export function DepartmentsPanel({ api, canManage }: { api: ApiClient; canManage
         <RecordTable
           caption="Departments"
           groupLabel="Part of"
-          headings={["Department", "Part of", "Status"]}
+          headings={["Department", "Part of", ...(counted ? ["Headcount"] : []), "Status"]}
+          note={counted ? "Headcount is the people whose position today is in the department itself; sub-departments are counted on their own rows." : undefined}
           rows={ordered.map((d) => ({
             id: d.id,
             name: d.name,
-            cells: [d.parentDepartmentId ? (names.get(d.parentDepartmentId) ?? "Unknown") : "Top level", <StatusPill key="s" status={d.status} />],
+            cells: [
+              d.parentDepartmentId ? (names.get(d.parentDepartmentId) ?? "Unknown") : "Top level",
+              ...(counted ? [d.headcount === undefined ? "—" : <HeadcountMeter key="h" people={d.headcount} largest={largest} />] : []),
+              <StatusPill key="s" status={d.status} />,
+            ],
             group: d.parentDepartmentId ? { value: d.parentDepartmentId, label: names.get(d.parentDepartmentId) ?? "Unknown" } : { value: "", label: "Top level" },
             onEdit: canManage ? () => ed.change(d) : undefined,
           }))}
@@ -369,6 +379,22 @@ export function DepartmentsPanel({ api, canManage }: { api: ApiClient; canManage
         onSaved={reload}
       />
     </div>
+  );
+}
+
+/** The design's meter cell (Organisation.dc.html `C.meter`, `.tmeter`): the figure in words over a
+ * 5px bar, filled to its share of the largest figure in the list. The bar repeats the figure, so
+ * it is hidden from screen readers. The design's "% of company" is left out: the list gives no
+ * company total. */
+function HeadcountMeter({ people, largest }: { people: number; largest: number }) {
+  const pct = largest > 0 ? Math.round((people / largest) * 100) : 0;
+  return (
+    <span className="block max-w-[220px] min-w-[120px]">
+      <span className="block text-[13px] font-semibold text-ac-fg tabular-nums">{plural(people, "person", "people")}</span>
+      <span aria-hidden="true" className="mt-1.5 block h-[5px] overflow-hidden rounded-[3px] bg-ac-surface-2">
+        <span className="block h-full rounded-[3px] bg-(--ac-c2)" style={{ width: `${pct}%` }} />
+      </span>
+    </span>
   );
 }
 
@@ -562,8 +588,11 @@ function RecordTable({
   headings,
   rows,
   groupLabel,
+  note,
 }: {
   caption: "Departments" | "Designations" | "Grades";
+  /** A line under the table that says what a column holds. */
+  note?: string;
   headings: string[];
   rows: { id: string; name: string; editLabel?: string; cells: React.ReactNode[]; onEdit?: () => void; group?: { value: string; label: string } }[];
   /** The Filter menu's field for the rows' group ("Part of", "Grade"; Organisation.dc.html Group filter). */
@@ -665,6 +694,7 @@ function RecordTable({
         </tbody>
       </table>
       </div>
+      {note && <p className="border-t border-ac-border px-4 py-2.5 text-[12px] text-ac-muted">{note}</p>}
     </div>
   );
 }

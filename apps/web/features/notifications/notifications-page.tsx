@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { toasts } from "@/components/app/toast";
 import { safePath } from "@/features/dashboard/dashboard-logic";
-import { announceChange, CHANGED, countUnread, listNotifications, markAllRead, markRead, type Notification } from "./notifications-client";
+import { announceChange, CHANGED, countUnread, listNotifications, markAllRead, markRead, type Notification, type UnreadCount } from "./notifications-client";
 import { categoryLabel, ctaLabel, groupByDay, markedMessage, notificationRefusal, subjectIcon, TABS, todayIn, whenLabel, type Category, type SubjectIcon, type Tab } from "./notifications-logic";
 
 // Tones per category (L2039): approvals primary-soft, payroll success-soft, system surface-2;
@@ -51,7 +51,9 @@ export function NotificationsPage({ api, timeZone, now }: { api: ApiClient; time
   const [state, reload] = useLoad(() => listNotifications(api, query), [api, tab]);
   const [more, setMore] = useState<{ items: Notification[]; cursor: string | null } | null>(null);
   const [readNow, setReadNow] = useState<Record<string, true>>({});
-  const [unread, setUnread] = useState<number | null>(null);
+  // The count read: undefined until its first answer, null if that could not be read.
+  const [count, setCount] = useState<UnreadCount | null | undefined>(undefined);
+  const unread = count?.unread ?? null;
   const [busy, setBusy] = useState(false);
   const today = todayIn(timeZone, now);
   const tabsId = useId();
@@ -71,12 +73,13 @@ export function NotificationsPage({ api, timeZone, now }: { api: ApiClient; time
   }
   useEffect(() => {
     let live = true;
-    const count = () => void countUnread(api).then((r) => live && r.kind === "ok" && setUnread(r.data.unread));
-    count();
-    window.addEventListener(CHANGED, count);
+    // A count that cannot be read keeps the last one read.
+    const read = () => void countUnread(api).then((r) => live && setCount((c) => (r.kind === "ok" ? r.data : (c ?? null))));
+    read();
+    window.addEventListener(CHANGED, read);
     return () => {
       live = false;
-      window.removeEventListener(CHANGED, count);
+      window.removeEventListener(CHANGED, read);
     };
   }, [api]);
 
@@ -152,7 +155,7 @@ export function NotificationsPage({ api, timeZone, now }: { api: ApiClient; time
       />
       <section aria-label="Notifications" className={cn(cardClass, "overflow-hidden shadow-xs")}>
         <div className="flex flex-wrap items-center gap-2.5 border-b border-ac-border px-4 py-3">
-          <FilterTabs id={tabsId} tab={tab} unread={unread} onPick={(t) => setTab(t)} />
+          <FilterTabs id={tabsId} tab={tab} unread={unread} byCategory={count?.byCategory} counting={count === undefined} onPick={(t) => setTab(t)} />
         </div>
         <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${tab}`}>
           {state.kind === "loading" ? (
@@ -202,8 +205,31 @@ export function NotificationsPage({ api, timeZone, now }: { api: ApiClient; time
   );
 }
 
-/** The design's tablist (L1084-1088): roving focus, arrows, Home and End; a tab is chosen on focus. */
-function FilterTabs({ id, tab, unread, onPick }: { id: string; tab: Tab; unread: number | null; onPick: (t: Tab) => void }) {
+/**
+ * The design's tablist (L1084-1088): roving focus, arrows, Home and End; a tab is chosen on focus.
+ * UX-A-042: the design draws a figure on every tab, each the number of notifications in it. The
+ * API counts the unread ones, in all and per category, and gives no totals, so a category tab
+ * shows its unread figure when the count read gives it, with the unread dot of the rows beside it
+ * and "unread" in its name, and All shows none. The figures' place is kept while the first count
+ * is read, so the tabs do not move when it arrives.
+ */
+function FilterTabs({
+  id,
+  tab,
+  unread,
+  byCategory,
+  counting,
+  onPick,
+}: {
+  id: string;
+  tab: Tab;
+  unread: number | null;
+  /** The unread notifications of each category; left out by an API that does not count them. */
+  byCategory?: UnreadCount["byCategory"];
+  /** The first count read has not answered yet. */
+  counting: boolean;
+  onPick: (t: Tab) => void;
+}) {
   const refs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
   function onKey(e: KeyboardEvent) {
     const at = TABS.findIndex((t) => t.id === tab);
@@ -218,6 +244,7 @@ function FilterTabs({ id, tab, unread, onPick }: { id: string; tab: Tab; unread:
     <div role="tablist" aria-label="Filter" className="flex flex-wrap gap-1" onKeyDown={onKey}>
       {TABS.map((t) => {
         const on = t.id === tab;
+        const mine = isCategory(t.id) ? byCategory?.[t.id] : undefined;
         return (
           <button
             key={t.id}
@@ -238,6 +265,17 @@ function FilterTabs({ id, tab, unread, onPick }: { id: string; tab: Tab; unread:
           >
             {t.label}
             {t.id === "unread" && unread !== null && <span className="text-[11px] text-ac-muted tabular-nums">{unread}</span>}
+            {mine !== undefined ? (
+              <>
+                <span aria-hidden="true" data-unread="" className="inline-flex min-w-4 items-center gap-1 text-[11px] text-ac-muted tabular-nums">
+                  <span className={cn("size-[5px] shrink-0 rounded-full bg-ac-primary", mine === 0 && "invisible")} />
+                  {mine}
+                </span>
+                <span className="sr-only">{`, ${mine} unread`}</span>
+              </>
+            ) : (
+              counting && isCategory(t.id) && <span aria-hidden="true" data-unread-space="" className="min-w-4" />
+            )}
           </button>
         );
       })}

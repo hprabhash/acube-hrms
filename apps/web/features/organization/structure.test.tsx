@@ -264,6 +264,34 @@ describe("DepartmentsPanel", () => {
     expect(within(table).getByText("No department matches")).toBeTruthy();
   });
 
+  it("shows each department's headcount with a meter against the largest (UX-B-027)", async () => {
+    const ops = { id: "d3", name: "Operations", parentDepartmentId: null, status: "active", version: '"5"' };
+    const { api } = store("/departments", [{ ...qa, headcount: 3 }, { ...eng, headcount: 12 }, { ...ops, headcount: 0 }, { id: "d4", name: "Payroll", parentDepartmentId: null, status: "active", version: '"6"', headcount: 1 }]);
+    const { container } = render(<DepartmentsPanel api={api} canManage />);
+    const table = await screen.findByRole("table", { name: "Departments" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Department", "Part of", "Headcount", "Status", "Actions"]);
+    const cell = (name: string) => within(within(table).getAllByRole("row").find((r) => within(r).queryByRole("rowheader")?.textContent === name)!).getAllByRole("cell")[1]!;
+    const meter = (name: string) => cell(name).querySelector<HTMLElement>("span[style]")?.style.width;
+    expect(cell("Engineering").textContent).toBe("12 people");
+    expect(meter("Engineering")).toBe("100%");
+    expect(cell("Quality Assurance").textContent).toBe("3 people");
+    expect(meter("Quality Assurance")).toBe("25%");
+    expect(cell("Payroll").textContent).toBe("1 person");
+    expect(cell("Operations").textContent).toBe("0 people");
+    expect(meter("Operations")).toBe("0%");
+    // The figure is the department's own people: the list does not add sub-departments in.
+    expect(screen.getByText(/sub-departments are counted on their own rows/)).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("has no headcount column when the list gives none", async () => {
+    const { api } = store("/departments", [qa, eng]);
+    render(<DepartmentsPanel api={api} canManage />);
+    const table = await screen.findByRole("table", { name: "Departments" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Department", "Part of", "Status", "Actions"]);
+    expect(screen.queryByText(/sub-departments/)).toBeNull();
+  });
+
   it("adds a sub-department", async () => {
     const user = userEvent.setup();
     const { api, calls } = store("/departments", [eng]);

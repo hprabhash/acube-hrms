@@ -9,9 +9,13 @@ export type Page<T> = { data: T[]; nextCursor: string | null };
 const page = <T,>(r: Result<{ readonly data: readonly T[]; readonly page: { readonly nextCursor?: string | null } }>): Result<Page<T>> =>
   r.kind === "ok" ? { kind: "ok", data: { data: Array.from(r.data.data), nextCursor: r.data.page.nextCursor ?? null } } : r;
 
-export type AuditQuery = { from?: string; to?: string; action?: string; entityType?: string; cursor?: string; limit?: number };
+export type AuditQuery = { from?: string; to?: string; action?: string; /** The leading part of an action name, such as its module. */ actionPrefix?: string; entityType?: string; cursor?: string; limit?: number };
 export const listAuditEvents = async (api: ApiClient, q: AuditQuery = {}) =>
   page<AuditEvent>(await call(() => api.GET("/audit-events", { params: { query: { limit: 50, ...q } } })));
+
+/** Today's figures beside the log (UX-B-039): counted on request, so a request of their own. */
+export type AuditSummary = Schemas["AuditSummary"];
+export const getAuditSummary = (api: ApiClient) => call<AuditSummary>(() => api.GET("/audit-events/summary"));
 
 // ---- Export (Z-09a; owner decision D-08) ----
 export type Operation = Schemas["Operation"];

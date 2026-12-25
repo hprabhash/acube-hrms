@@ -110,6 +110,22 @@ function fake(body: unknown = DASHBOARD, over: (c: Call) => Reply | undefined = 
 }
 
 describe("PmDashboard", () => {
+  // UX-A-040 (PMDashboard.dc.html kpis): the fifth figure is "Rejected · <month>", the timesheet
+  // weeks the caller rejected in the company's current month, when the dashboard counts them.
+  // Without myActions the budget warning stays (the test below).
+  it("shows the weeks the caller rejected this month as the fifth figure (UX-A-040)", async () => {
+    const { api } = fake({ ...DASHBOARD, myActions: { monthStart: "2026-12-01", rejectedWeeks: 3, entryQueries: 2 } });
+    render(<PmDashboard api={api} today={TODAY} />);
+    const kpis = await screen.findByRole("region", { name: "Figures for 23 – 29 Nov" });
+    // The month is the company's current one, not the month of the week shown.
+    const cell = within(kpis).getByText("Rejected · Dec").closest("div")!.parentElement!;
+    expect(within(cell).getByText("3")).toBeTruthy();
+    expect(within(cell).getByText("Returned for fixes")).toBeTruthy();
+    expect(cell.querySelector("svg.lucide-x")).not.toBeNull();
+    expect(within(kpis).queryByText("At budget warning")).toBeNull();
+    expect(within(kpis).getByText("Approved · Nov")).toBeTruthy();
+  });
+
   it("shows the week: header, KPIs, utilisation, flags, trend, budget and the queue", async () => {
     const { api } = fake();
     const { container } = render(<PmDashboard api={api} today={TODAY} />);

@@ -2141,6 +2141,8 @@ Object.assign(LISTS, {
     ],
     page: { limit: 50, nextCursor: null },
   },
+  // UX-B-039: today's figures beside the audit log, a request of their own.
+  "/api/v1/audit-events/summary": { date: "2026-12-08", eventsToday: 1412, failedSignInsToday: 3 },
   // Z-52c (KL-121): Projects › Settings, the dashboard and planner cards (one record).
   "/api/v1/project-settings": { weeklyHours: 40, leaveDayHours: 8, underUtilisationPercent: 70, overUtilisationPercent: 110, approvalWaitDays: 3, isDefault: true, source: "Provisional default (IMP-131, owner directive 2026-12-13)", version: '"0"' },
   "/api/v1/resource-planner/settings": { targetPercent: 85, overAllocatedAbovePercent: 100, benchBelowPercent: 50, isDefault: true, source: "Provisional default (IMP-140)", version: '"0"' },
@@ -3462,7 +3464,26 @@ Object.assign(LISTS, {
   "/api/v1/asset-requests": {
     data: ASSET_REQUESTS,
     page: { limit: 25, nextCursor: null },
+    // UX-E-119, 121: the counts beside the list, by stage and by kind. This mock lists every
+    // request whatever the stage asked, so the kinds are counted over all of them.
+    statusCounts: Object.fromEntries(["submitted", "approved", "rejected", "with_vendor", "ready", "closed", "cancelled"].map((s) => [s, ASSET_REQUESTS.filter((r) => r.status === s).length])),
+    kindCounts: Object.fromEntries(["new_item", "repair", "replacement", "return"].map((k) => [k, ASSET_REQUESTS.filter((r) => r.kind === k).length])),
   },
+  // UX-E-100, 101, 105, 107: the inventory's figures, counted from the devices above; the two
+  // licences are those of /api/v1/licences below.
+  "/api/v1/asset-summary": (() => {
+    const today = new Date().toISOString().slice(0, 10);
+    const soon = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
+    const live = ASSETS.filter((a) => a.status !== "retired" && a.warrantyEnd);
+    return {
+      total: ASSETS.length,
+      byStatus: Object.fromEntries(["in_stock", "assigned", "in_repair", "retired"].map((s) => [s, ASSETS.filter((a) => a.status === s).length])),
+      withinDays: 90,
+      warrantyEndingSoon: live.filter((a) => a.warrantyEnd >= today && a.warrantyEnd <= soon).length,
+      warrantyEnded: live.filter((a) => a.warrantyEnd < today).length,
+      licences: 2,
+    };
+  })(),
   // IMP-169: Assets › Accessories (e2e/accessories.spec.ts): counted stock, one low and one out,
   // a long name for the layout, who holds the mouse (one return lost with a note), the owner's
   // categories (Charger hidden) and what the employee holds.

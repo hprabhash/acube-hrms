@@ -1,6 +1,6 @@
 // The audit log (15-03; AUD-001): the filtered, paged audit log with an event's details. The
 // notification screens' tests are in features/notifications (IMP-136).
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi } from "@/lib/fake-api";
@@ -182,5 +182,148 @@ describe("AuditLog", () => {
     const { api } = routedApi(() => [403, { code: "forbidden" }]);
     render(<AuditLog api={api} timeZone="Asia/Kolkata" />);
     expect(await screen.findByText(/audit log needs access for all branches/)).toBeTruthy();
+  });
+});
+
+// UX-B-039 (Audit.dc.html L1017-1025): the key figures come from GET /audit-events/summary, a
+// request of their own that can take longer than the list, so the list never waits for it.
+describe("AuditLog key figures (UX-B-039)", () => {
+  const summary = { date: "2026-12-08", eventsToday: 1412, failedSignInsToday: 3 };
+
+  it("shows today's figures from their own request, with the events on screen before they arrive", async () => {
+    let release: () => void = () => {};
+    const { api, calls } = routedApi(async (c) => {
+      if (c.url === "/audit-events/summary") {
+        await new Promise<void>((done) => (release = done));
+        return [200, summary];
+      }
+      return c.url === "/audit-events" ? [200, page([event("a1")])] : [500];
+    });
+    const { container } = render(<AuditLog api={api} timeZone="Asia/Kolkata" />);
+    // The list is there while the figures still load: their tiles hold the place, without a figure.
+    await screen.findByRole("table", { name: "Audit events" });
+    const figures = screen.getByRole("region", { name: "Key figures" });
+    expect(figures.getAttribute("aria-busy")).toBe("true");
+    expect(within(figures).getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Events today", "Failed sign-ins today"]);
+    expect(within(figures).queryByText("1,412")).toBeNull();
+    await act(async () => release());
+    expect(await within(figures).findByText("1,412")).toBeTruthy();
+    expect(within(within(figures).getByRole("group", { name: "Failed sign-ins today" })).getByText("3")).toBeTruthy();
+    expect(within(figures).getByText("All recorded actions on 8 Dec 2026")).toBeTruthy();
+    expect(figures.getAttribute("aria-busy")).toBeNull();
+    // Two figures only: the API classifies nothing as sensitive, and none is made up here.
+    expect(within(figures).getAllByRole("group")).toHaveLength(2);
+    expect(screen.queryByText(/sensitive/i)).toBeNull();
+    expect(calls.filter((c) => c.url === "/audit-events/summary")).toHaveLength(1);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("leaves the events usable when the figures fail, and reads them again on Try again", async () => {
+    let fail = true;
+    const { api } = routedApi((c) => {
+      if (c.url === "/audit-events/summary") return fail ? [500] : [200, summary];
+      return c.url === "/audit-events" ? [200, page([event("a1")])] : [500];
+    });
+    const user = userEvent.setup();
+    render(<AuditLog api={api} timeZone="Asia/Kolkata" />);
+    const table = await screen.findByRole("table", { name: "Audit events" });
+    const figures = screen.getByRole("region", { name: "Key figures" });
+    const again = await within(figures).findByRole("button", { name: "Could not load events today. Try again" });
+    expect(within(figures).getByRole("button", { name: "Could not load failed sign-ins today. Try again" })).toBeTruthy();
+    // The list still works: an event opens.
+    await user.click(within(table).getByRole("button", { name: "View employee.updated" }));
+    await user.keyboard("{Escape}");
+    fail = false;
+    await user.click(again);
+    expect(await within(figures).findByText("1,412")).toBeTruthy();
+    expect(within(figures).queryByRole("button")).toBeNull();
+  });
+
+  it("draws no key figures when the API has none to give or refuses them", async () => {
+    for (const status of [404, 403]) {
+      const { api } = routedApi((c) => (c.url === "/audit-events/summary" ? [status] : c.url === "/audit-events" ? [200, page([event("a1")])] : [500]));
+      const { unmount } = render(<AuditLog api={api} timeZone="Asia/Kolkata" />);
+      await screen.findByRole("table", { name: "Audit events" });
+      await waitFor(() => expect(screen.queryByRole("region", { name: "Key figures" })).toBeNull());
+      unmount();
+    }
+  });
+});
+
+// UX-B-040 (Audit.dc.html L2302): the category segment, sent as GET /audit-events' actionPrefix.
+// Only categories that are one real action prefix are offered.
+describe("AuditLog categories (UX-B-040)", () => {
+  const listCalls = (calls: { url: string; search: string }[]) => calls.filter((c) => c.url === "/audit-events").map((c) => new URLSearchParams(c.search));
+
+  it("filters by category through the action prefix, beside the other filters", async () => {
+    const { api, calls } = routedApi((c) => {
+      if (c.url !== "/audit-events") return [500];
+      const q = new URLSearchParams(c.search);
+      if (q.get("cursor")) return [200, page([event("a9", { action: "auth.signed_out" })])];
+      return q.get("actionPrefix") === "auth" ? [200, page([event("a5", { action: "auth.sign_in_failed" })], "next")] : [200, page([event("a1")])];
+    });
+    const user = userEvent.setup();
+    const { container } = render(<AuditLog api={api} timeZone="Asia/Kolkata" />);
+    await screen.findByRole("table", { name: "Audit events" });
+    const segment = screen.getByRole("group", { name: "Category" });
+    expect(within(segment).getAllByRole("button").map((b) => b.textContent)).toEqual(["All", "Approvals", "Organisation settings", "Sign-in and security"]);
+    expect(within(segment).getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
+    expect(listCalls(calls).at(-1)!.get("actionPrefix")).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+
+    await user.click(within(segment).getByRole("button", { name: "Sign-in and security" }));
+    expect(await screen.findByText("auth.sign_in_failed")).toBeTruthy();
+    expect(listCalls(calls).at(-1)!.get("actionPrefix")).toBe("auth");
+    expect(within(segment).getByRole("button", { name: "Sign-in and security" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText(/Actions that start with/).textContent).toBe("Actions that start with auth.");
+    // The next page is asked for in the same category.
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("auth.signed_out")).toBeTruthy();
+    expect([listCalls(calls).at(-1)!.get("actionPrefix"), listCalls(calls).at(-1)!.get("cursor")]).toEqual(["auth", "next"]);
+
+    // The form's filters apply with the category, and keep it.
+    await user.type(screen.getByLabelText("Record type"), "session");
+    await user.click(screen.getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect([listCalls(calls).at(-1)!.get("actionPrefix"), listCalls(calls).at(-1)!.get("entityType")]).toEqual(["auth", "session"]));
+
+    await user.click(within(segment).getByRole("button", { name: "Approvals" }));
+    await waitFor(() => expect([listCalls(calls).at(-1)!.get("actionPrefix"), listCalls(calls).at(-1)!.get("entityType")]).toEqual(["approval", "session"]));
+    await user.click(within(segment).getByRole("button", { name: "Organisation settings" }));
+    await waitFor(() => expect(listCalls(calls).at(-1)!.get("actionPrefix")).toBe("organization"));
+    await user.click(within(segment).getByRole("button", { name: "All" }));
+    await waitFor(() => expect([listCalls(calls).at(-1)!.get("actionPrefix"), listCalls(calls).at(-1)!.get("entityType")]).toEqual([null, "session"]));
+    expect(screen.getByText("Every recorded action.")).toBeTruthy();
+  });
+
+  it("clears the category with the other filters when nothing matches", async () => {
+    const { api, calls } = routedApi((c) => (c.url === "/audit-events" ? [200, page(c.search.includes("actionPrefix") ? [] : [event("a1")])] : [500]));
+    const user = userEvent.setup();
+    render(<AuditLog api={api} timeZone="Asia/Kolkata" />);
+    await screen.findByRole("table", { name: "Audit events" });
+    await user.click(screen.getByRole("button", { name: "Approvals" }));
+    expect(await screen.findByText("No events match these filters")).toBeTruthy();
+    // The segment stays while nothing matches, so another category is one press away.
+    expect(screen.getByRole("button", { name: "Approvals" }).getAttribute("aria-pressed")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByRole("table", { name: "Audit events" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
+    expect(listCalls(calls).at(-1)!.get("actionPrefix")).toBeNull();
+  });
+
+  it("says an export is not narrowed by category, and sends none", async () => {
+    const { api, calls } = routedApi((c) => {
+      if (c.url === "/audit-events") return [200, page([event("a1")])];
+      if (c.url === "/audit-events/exports") return [409, { code: "export_running" }];
+      return [500];
+    });
+    const user = userEvent.setup();
+    render(<AuditLog api={api} timeZone="Asia/Kolkata" canExport pollMs={1} now={() => new Date("2026-12-20T06:00:00Z")} />);
+    await screen.findByRole("table", { name: "Audit events" });
+    expect(screen.queryByText(/does not narrow by category/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Sign-in and security" }));
+    expect(await screen.findByText(/Export log does not narrow by category/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Export log" }));
+    await waitFor(() => expect(calls.find((c) => c.url === "/audit-events/exports")).toBeTruthy());
+    expect(calls.find((c) => c.url === "/audit-events/exports")!.body).toEqual({ from: "2026-11-20T18:30:00.000Z", to: "2026-12-20T18:30:00.000Z" });
   });
 });

@@ -2,7 +2,7 @@
 // Preferences and Mark all as read, the filter tabs (All, Unread, the five categories), the day
 // groups in the company's time zone, a row's call to action and Mark as read, paging, and the
 // loading, empty and error states.
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { routedApi, type Call } from "@/lib/fake-api";
@@ -229,5 +229,50 @@ describe("NotificationsPage", () => {
     fail = false;
     await user.click(within(alert).getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("list", { name: "Today" })).toBeTruthy();
+  });
+
+  // UX-A-042 (Notifications.dc.html L1085-1086): the count read gives the unread notifications of
+  // each category, so each category tab shows its own, said as unread and never as a total.
+  it("shows each category's unread count on its tab when the count gives them (UX-A-042)", async () => {
+    let byCategory = { approvals: 3, payroll: 1, system: 0, announcements: 12, helpdesk: 0 };
+    const { api: client, calls } = api((c) => (c.url === "/me/notifications/unread-count" ? [200, { unread: Object.values(byCategory).reduce((a, b) => a + b, 0), byCategory }] : undefined));
+    const user = userEvent.setup();
+    const { container } = render(<NotificationsPage api={client} timeZone={TZ} now={NOW} />);
+    await screen.findByRole("list", { name: "Today" });
+    const tabs = screen.getByRole("tablist", { name: "Filter" });
+    // Each tab as it is named: the figure is the unread ones, in words.
+    for (const name of ["All", "Approvals, 3 unread", "Payroll, 1 unread", "System, 0 unread", "Announcements, 12 unread", "Help desk, 0 unread"])
+      expect(await within(tabs).findByRole("tab", { name })).toBeTruthy();
+    expect(within(tabs).getByRole("tab", { name: /^Unread/ }).textContent).toBe("Unread16");
+    // As drawn: the figure alone beside the name, and none on All (the API gives no total).
+    const chip = (name: RegExp) => within(tabs).getByRole("tab", { name }).querySelector("[data-unread]")?.textContent ?? null;
+    expect([chip(/^All/), chip(/^Approvals/), chip(/^Payroll/), chip(/^System/), chip(/^Announcements/), chip(/^Help desk/)]).toEqual([null, "3", "1", "0", "12", "0"]);
+    expect(await axeViolations(container)).toEqual([]);
+
+    // The tab still filters, and its panel takes the tab's name.
+    await user.click(within(tabs).getByRole("tab", { name: /^Approvals/ }));
+    await screen.findByRole("tabpanel", { name: /^Approvals/ });
+    expect(calls.filter((c) => c.url === "/me/notifications").at(-1)!.search).toContain("category=approvals");
+
+    // A change elsewhere (the bell, a row marked read) is counted again.
+    byCategory = { ...byCategory, approvals: 2 };
+    act(() => void window.dispatchEvent(new Event(CHANGED)));
+    expect(await within(tabs).findByRole("tab", { name: "Approvals, 2 unread" })).toBeTruthy();
+  });
+
+  it("has no category counts when the count gives none or cannot be read (UX-A-042)", async () => {
+    const plain = api();
+    const { unmount } = render(<NotificationsPage api={plain.api} timeZone={TZ} now={NOW} />);
+    const tabs = screen.getByRole("tablist", { name: "Filter" });
+    await within(tabs).findByText("2");
+    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["All", "Unread2", "Approvals", "Payroll", "System", "Announcements", "Help desk"]);
+    expect(tabs.querySelector("[data-unread]")).toBeNull();
+    unmount();
+
+    const failing = api((c) => (c.url === "/me/notifications/unread-count" ? [500] : undefined));
+    render(<NotificationsPage api={failing.api} timeZone={TZ} now={NOW} />);
+    await screen.findByRole("list", { name: "Today" });
+    await waitFor(() => expect(screen.getByRole("tablist", { name: "Filter" }).querySelector("[data-unread], [data-unread-space]")).toBeNull());
+    expect(within(screen.getByRole("tablist", { name: "Filter" })).getAllByRole("tab").map((t) => t.textContent)).toEqual(["All", "Unread", "Approvals", "Payroll", "System", "Announcements", "Help desk"]);
   });
 });

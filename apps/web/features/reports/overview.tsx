@@ -53,6 +53,7 @@ import {
   lastMonth,
   leaveShares,
   leaveTotals,
+  onLeaveByBranch,
   monthToDate,
   pendingDetail,
   yearToDate12,
@@ -463,6 +464,12 @@ function OverviewCards({
   );
   const kpiHeading = useId();
   const attUnknown = att.kind !== "ok";
+  // UX-A-038: who is on leave today by branch, counted from the leave card's own read. The column
+  // is there while that read loads (a dash), and is left out when people are on leave and the
+  // list gives no branch for any of them.
+  const awayToday = away.kind === "ok" && away.data ? onLeaveToday(away.data, today) : null;
+  const onLeave = awayToday ? { ...awayToday, ...onLeaveByBranch(awayToday.rows) } : null;
+  const showLeave = can.leave && (onLeave?.known ?? true);
   const monthName = FULL_MONTHS[Number(today.slice(5, 7)) - 1];
   return (
     <>
@@ -760,7 +767,8 @@ function OverviewCards({
         <div className="px-5 pt-[18px] pb-3">
           <h2 className="text-[15px] leading-[22px] font-semibold text-ac-fg">Branch statistics</h2>
           <p className="mt-0.5 text-[12px] leading-[18px] text-ac-muted">
-            People today{can.attendance ? ", today's check-ins" : ""} and attrition over 12 months, by branch.
+            People today{can.attendance ? ", today's check-ins" : ""}
+            {showLeave ? ", approved leave today within your leave access" : ""} and attrition over 12 months, by branch.
             Open positions are not built yet.
           </p>
         </div>
@@ -772,16 +780,20 @@ function OverviewCards({
             // each branch's check-ins, and the totals in a shaded footer.
             const th = "border-y border-ac-border px-3 py-2 text-[11px] font-semibold tracking-[.06em] whitespace-nowrap text-ac-muted uppercase";
             const td = "border-b border-ac-border px-3 py-[11px] text-right whitespace-nowrap text-ac-fg tabular-nums";
+            // On leave today (UX-A-038): a dash while the leave list loads or if it fails; a "+"
+            // when the list has more pages than were read, as on the leave card.
+            const leaveCell = (n: number | null) => (onLeave && n != null ? `${n}${onLeave.more ? "+" : ""}` : "—");
             return (
               <BranchAttrition api={api} year={year} ids={rows.map((r) => r.id).filter((id) => id !== "-")}>
                 {(rate) => (
                   <ScrollRegion label="Branch statistics, scrolls sideways">
-                    <table aria-label="Branch statistics" className="w-full min-w-[520px] border-collapse text-[13px]">
+                    <table aria-label="Branch statistics" className={cn("w-full border-collapse text-[13px]", showLeave ? "min-w-[640px]" : "min-w-[520px]")}>
                       <thead>
                         <tr>
                           <th scope="col" className={cn(th, "pl-5 text-left")}>Branch</th>
                           <th scope="col" className={cn(th, "text-right")}>People</th>
                           {can.attendance && <th scope="col" className={cn(th, "text-right")}>Checked in today</th>}
+                          {showLeave && <th scope="col" className={cn(th, "text-right")}>On leave today</th>}
                           <th scope="col" className={cn(th, "pr-5 text-right")}>Attrition (12 months)</th>
                         </tr>
                       </thead>
@@ -809,6 +821,9 @@ function OverviewCards({
                                   )}
                                 </td>
                               )}
+                              {/* A person with no branch today is in no branch's figure, so the row
+                                  of people without a branch has none. */}
+                              {showLeave && <td className={td}>{leaveCell(r.id === "-" ? null : (onLeave?.by.get(r.id) ?? 0))}</td>}
                               <td className={cn(td, "pr-5")}>{rate(r.id)}</td>
                             </tr>
                           );
@@ -832,6 +847,8 @@ function OverviewCards({
                               )}
                             </td>
                           )}
+                          {/* Every branch: everyone on leave today, as on the leave card; one branch: its own. */}
+                          {showLeave && <td className={td}>{leaveCell(onLeave ? (branchId ? (onLeave.by.get(branchId) ?? 0) : onLeave.people) : null)}</td>}
                           <td className={cn(td, "pr-5")}>
                             {moves.kind === "ok" ? percentText(moves.data.year.attritionPercent) : "—"}
                           </td>

@@ -303,7 +303,7 @@ export function EmployeeDirectory({
   const [department, setDepartment] = useState("");
   const [sort, setSort] = useState<DirectorySort>("lastName");
   const [textError, setTextError] = useState<string | undefined>();
-  const [more, setMore] = useState<{ rows: EmployeeSummary[]; next: string | null; busy: boolean; fail?: Fail }>({ rows: [], next: null, busy: false });
+  const [more, setMore] = useState<{ rows: EmployeeSummary[]; next: string | null; busy: boolean; fail?: Fail; total?: number }>({ rows: [], next: null, busy: false });
   const [adding, setAdding] = useState(startAdding && canManage);
   // The quick action's ?new=1 has done its work: a reload should not reopen the dialog.
   useEffect(() => {
@@ -396,10 +396,19 @@ export function EmployeeDirectory({
     if (gen !== generation.current) return;
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") return setMore((m) => ({ ...m, busy: false, fail: r }));
-    setMore((m) => ({ rows: [...m.rows, ...r.data.data], next: r.data.page.nextCursor ?? null, busy: false }));
+    setMore((m) => ({ rows: [...m.rows, ...r.data.data], next: r.data.page.nextCursor ?? null, busy: false, total: r.data.total }));
   }
 
   const rows = page.kind === "ok" ? [...page.data.data, ...more.rows] : [];
+  // What the list says of itself (UX-B-009, UX-B-012, UX-B-013), each only when it is given: how
+  // many people match (the newest answer's figure; never a count of the pages loaded), how many
+  // have each status under the same search and filters, and a joining date for the people whose
+  // record the viewer may read.
+  const total = page.kind === "ok" ? (more.total ?? page.data.total) : undefined;
+  const statusCounts = page.kind === "ok" ? page.data.statusCounts : undefined;
+  const countOf = (id: "" | EmployeeStatus) => (statusCounts ? (id ? statusCounts[id] : STATUSES.reduce((n, x) => n + (x.id ? statusCounts[x.id] : 0), 0)) : undefined);
+  const showJoined = rows.some((x) => joinedOn(x));
+  const headings = ["Employee", "Department", "Designation", "Branch", "Manager", "Status", ...(showJoined ? ["Joined"] : [])];
 
   // Add employee beside the title (Employees.dc.html L2228, plus icon); inside the card only when
   // the page draws no header.
@@ -474,11 +483,15 @@ export function EmployeeDirectory({
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-          {/* The status segment (.tseg): a filter, so pressed buttons, not tabs. Counts per status
-              wait for a count from the API (recorded). */}
+          {/* The status segment (.tseg): a filter, so pressed buttons, not tabs. Each shows how many
+              people have the status when the list counts them (Employees.dc.html L1033-1036): the
+              answer's own figures under the search and filters, whatever status is chosen. Their
+              place is kept while the first answer loads, and the figures of the last answer stay,
+              dimmed, while a new search loads, so the toolbar does not move. */}
           <div role="group" aria-label="Status" className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-md:ml-0">
             {STATUSES.map((s) => {
               const on = (query.status ?? "") === s.id;
+              const n = countOf(s.id);
               return (
                 <button
                   key={s.id || "all"}
@@ -486,11 +499,22 @@ export function EmployeeDirectory({
                   aria-pressed={on}
                   onClick={() => pickStatus(s.id)}
                   className={cn(
-                    "inline-flex h-[26px] items-center rounded-[7px] px-2.5 text-[12px] outline-none ac-hit transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                    "inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] outline-none ac-hit transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
                     on ? "bg-ac-card font-semibold text-ac-fg shadow-(--ac-shadow)" : "font-medium text-ac-muted hover:text-ac-fg",
                   )}
                 >
                   {s.label}
+                  {n !== undefined ? (
+                    // Drawn as the figure alone; read as "Probation, 2 people".
+                    <>
+                      <span aria-hidden="true" className={cn("min-w-[2ch] text-center text-[11px] font-medium text-ac-muted tabular-nums", !settled && "opacity-50")}>
+                        {n.toLocaleString("en-IN")}
+                      </span>
+                      <span className="sr-only">{`, ${n.toLocaleString("en-IN")} ${n === 1 ? "person" : "people"}`}</span>
+                    </>
+                  ) : (
+                    page.kind === "loading" && <span aria-hidden="true" className="min-w-[2ch]" />
+                  )}
                 </button>
               );
             })}
@@ -581,10 +605,10 @@ export function EmployeeDirectory({
             )
           ) : (
           <ScrollRegion label="Employees, scrollable">
-            <table aria-label="Employees" className="w-full min-w-[900px] border-collapse text-[13px]">
+            <table aria-label="Employees" className={cn("w-full border-collapse text-[13px]", showJoined ? "min-w-[1000px]" : "min-w-[900px]")}>
               <thead className="bg-ac-surface-2">
                 <tr>
-                  {["Employee", "Department", "Designation", "Branch", "Manager", "Status"].map((h) => (
+                  {headings.map((h) => (
                     <th key={h} scope="col" className={thClass}>
                       {h}
                     </th>
@@ -638,6 +662,9 @@ export function EmployeeDirectory({
                     <td className={tdClass}>
                       <EmployeeStatusPill status={x.status} />
                     </td>
+                    {/* Joined (Employees.dc.html L2232): the list gives the date only for a record
+                        the viewer may read; anyone else's cell holds the dash of an empty value. */}
+                    {showJoined && <td className={cn(tdClass, "whitespace-nowrap text-ac-fg tabular-nums")}>{formatDate(joinedOn(x))}</td>}
                     {canViewRecords && (
                       <td className={cn(tdClass, "text-right")}>
                         <a href={`/hr/employees/${x.id}`} aria-label={`View ${x.displayName}`} className={cn(buttonClass, "h-7 border-transparent bg-transparent px-2.5 text-[12px]")}>
@@ -651,17 +678,35 @@ export function EmployeeDirectory({
             </table>
           </ScrollRegion>
           )}
-          {settled && (more.next || more.fail) && (
-            <div className="flex items-center gap-3 border-t border-ac-border px-5 py-3">
+          {total !== undefined ? (
+            // The table's footer (Employees.dc.html L1307-1312): "Showing n of N" from the list's
+            // own total, with the paging at its right. The directory pages by cursor, so the
+            // design's previous and next buttons are one Show more.
+            <div className="flex min-h-14 flex-wrap items-center gap-3 border-t border-ac-border px-4 py-2.5 text-[12px] text-ac-muted">
+              <p className="tabular-nums">{`Showing ${rows.length.toLocaleString("en-IN")} of ${total.toLocaleString("en-IN")}`}</p>
               {more.fail && <p className="text-[13px] text-ac-error">{failMessage(more.fail)}</p>}
               {more.next && (
-                <button type="button" className={buttonClass} disabled={more.busy} onClick={showMore}>
+                <button type="button" className={cn(buttonClass, "ml-auto")} disabled={more.busy} onClick={showMore}>
                   <Busy busy={more.busy} label="Loading…">
                     Show more
                   </Busy>
                 </button>
               )}
             </div>
+          ) : (
+            settled &&
+            (more.next || more.fail) && (
+              <div className="flex items-center gap-3 border-t border-ac-border px-5 py-3">
+                {more.fail && <p className="text-[13px] text-ac-error">{failMessage(more.fail)}</p>}
+                {more.next && (
+                  <button type="button" className={buttonClass} disabled={more.busy} onClick={showMore}>
+                    <Busy busy={more.busy} label="Loading…">
+                      Show more
+                    </Busy>
+                  </button>
+                )}
+              </div>
+            )
           )}
         </>
       )}

@@ -9,6 +9,7 @@ import {
   leaveShares,
   leaveTotals,
   monthToDate,
+  onLeaveByBranch,
   pendingByType,
   pendingDetail,
   yearToDate12,
@@ -170,5 +171,23 @@ describe("pendingDetail", () => {
       { label: "Leave requests", count: 2, overdue: 1, oldest: "2026-12-03T04:00:00Z" },
       { label: "Timesheet weeks", count: 1, overdue: 0, oldest: "2026-12-10T04:00:00Z" },
     ]);
+  });
+});
+
+describe("onLeaveByBranch (UX-A-038)", () => {
+  const on = (employee: string, branch?: { id: string; name: string }) => ({ employee: { id: employee }, ...(branch ? { branch } : {}) });
+  it("counts each person once in the branch of their position today", () => {
+    const r = onLeaveByBranch([on("e1", hq), on("e1", hq), on("e2", hq), on("e3", cbe)]);
+    expect(r.known).toBe(true);
+    expect([...r.by]).toEqual([["b1", 2], ["b2", 1]]);
+  });
+  it("counts a person with no branch in no branch", () => {
+    const r = onLeaveByBranch([on("e1", hq), on("e2")]);
+    expect(r.known).toBe(true);
+    expect([...r.by]).toEqual([["b1", 1]]);
+  });
+  it("knows nobody is on leave, and does not know the branches when no request carries one", () => {
+    expect(onLeaveByBranch([])).toEqual({ known: true, by: new Map() });
+    expect(onLeaveByBranch([on("e1"), on("e2")]).known).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 // The audit log (15-03; AUD-001): every recorded change in the company, newest first,
-// filtered by action, record type and business-day range, with an event's details. It needs
+// filtered by category (an action prefix), action, record type and business-day range, with an
+// event's details, under today's key figures (their own request; UX-B-039). It needs
 // audit.view for all branches (IMP-065). Records are append-only. With audit.export, the filtered
 // period (the last 30 days when none is chosen) is exported to CSV in the background (Z-09a; owner
 // decision D-08): the file is the starter's alone, through a 5-minute link, for 24 hours.
@@ -12,12 +13,14 @@ import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
+import { ScrollRegion, formatDate, tdClass, thClass } from "@/features/employees/employees";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { isWebUrl } from "@/features/files/file-parts";
 import { downloadLink } from "@/features/files/documents-client";
 import { exportRefusal } from "@/features/files/export-messages";
 import {
+  getAuditSummary,
   getOperation,
   listAuditEvents,
   nextDay,
@@ -31,8 +34,26 @@ import {
 const ACTION_RE = /^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/;
 const ENTITY_RE = /^[a-z][a-z_]{1,49}$/;
 
-type Filters = { action: string; entityType: string; from: string; to: string };
-const NONE: Filters = { action: "", entityType: "", from: "", to: "" };
+/** The form's fields; the list is also narrowed by the category chosen on the segment (`prefix`). */
+type Form = { action: string; entityType: string; from: string; to: string };
+type Filters = Form & { prefix: string };
+const BLANK: Form = { action: "", entityType: "", from: "", to: "" };
+const NONE: Filters = { ...BLANK, prefix: "" };
+
+// The category segment (Audit.dc.html L2302; UX-B-040). GET /audit-events narrows by one action
+// prefix, so a category is offered only where it is exactly one prefix the log really writes:
+// approval.* (the approval steps decided, delegations and the approval settings), organization.*
+// (the organisation's settings, legal details, IP allow-list and list values) and auth.*
+// (sign-ins, sign-outs, passwords, two-step codes and sessions). The design's "Sensitive data" is
+// no one prefix (a reveal is employee.pan_revealed, a view employee_salary.viewed, and so on) and
+// the API classifies nothing as sensitive, so it is not offered; its "Settings" is narrowed to
+// the organisation's, the only settings that share a prefix; its "Sign-ins" is every auth.* action.
+const CATEGORIES = [
+  { prefix: "", label: "All" },
+  { prefix: "approval", label: "Approvals" },
+  { prefix: "organization", label: "Organisation settings" },
+  { prefix: "auth", label: "Sign-in and security" },
+] as const;
 
 function stamp(iso: string, timeZone: string) {
   return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone }).format(
@@ -92,9 +113,9 @@ export function AuditLog({
   openUrl?: (url: string) => void;
   now?: () => Date;
 }) {
-  const [draft, setDraft] = useState<Filters>(NONE);
+  const [draft, setDraft] = useState<Form>(BLANK);
   const [applied, setApplied] = useState<Filters>(NONE);
-  const [errors, setErrors] = useState<Partial<Record<keyof Filters, string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [more, setMore] = useState<{ key: Filters; items: AuditEvent[]; cursor: string | null } | null>(null);
   const [open, setOpen] = useState<AuditEvent | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -109,6 +130,7 @@ export function AuditLog({
 
   const query = (f: Filters): AuditQuery => ({
     ...(f.action ? { action: f.action } : {}),
+    ...(f.prefix ? { actionPrefix: f.prefix } : {}),
     ...(f.entityType ? { entityType: f.entityType } : {}),
     ...(f.from ? { from: zonedMidnight(f.from, timeZone).toISOString() } : {}),
     ...(f.to ? { to: zonedMidnight(nextDay(f.to), timeZone).toISOString() } : {}),
@@ -126,10 +148,20 @@ export function AuditLog({
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setMore(null);
-    setApplied(f.action || f.entityType || f.from || f.to ? f : NONE);
+    show({ ...f, prefix: applied.prefix });
+  }
+  // No filter at all is the one NONE, which the empty and export words compare against.
+  function show(f: Filters) {
+    setApplied(f.action || f.entityType || f.from || f.to || f.prefix ? f : NONE);
+  }
+  // A category applies at once, with the filters already applied (not what is typed and not yet applied).
+  function pickCategory(prefix: string) {
+    if (prefix === applied.prefix) return;
+    setMore(null);
+    show({ ...applied, prefix });
   }
   function clear() {
-    setDraft(NONE);
+    setDraft(BLANK);
     setErrors({});
     setMore(null);
     setApplied(NONE);
@@ -176,7 +208,9 @@ export function AuditLog({
   const extra = more?.key === applied ? more : null;
   const items = state.kind === "ok" ? [...state.data.data, ...(extra?.items ?? [])] : [];
   const cursor = state.kind === "ok" ? (extra ? extra.cursor : state.data.nextCursor) : null;
-  const set = (k: keyof Filters) => (e: { target: { value: string } }) => setDraft((d) => ({ ...d, [k]: e.target.value }));
+  const set = (k: keyof Form) => (e: { target: { value: string } }) => setDraft((d) => ({ ...d, [k]: e.target.value }));
+  // The export takes the action, the record type and the period, not a category.
+  const exportFiltered = !!(applied.action || applied.entityType || applied.from || applied.to);
 
   // Audit.dc.html L2296: "Export log" (download) is a header action beside Active sessions.
   const exportButton = canExport ? (
@@ -193,7 +227,38 @@ export function AuditLog({
       ) : (
         exportButton && <div className="flex justify-end">{exportButton}</div>
       )}
+      <KeyFigures api={api} />
       <form noValidate onSubmit={apply} aria-label="Filter audit events" className={cn(cardClass, "grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto_auto] lg:items-end")}>
+        {/* The category segment (.tseg): a filter, so pressed buttons, not tabs. The line beside
+            it says what the choice lists, and is always there, so choosing one moves nothing. */}
+        <div className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div role="group" aria-label="Category" className="flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5">
+            {CATEGORIES.map((c) => {
+              const on = applied.prefix === c.prefix;
+              return (
+                <button
+                  key={c.prefix || "all"}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => pickCategory(c.prefix)}
+                  className={cn(
+                    "inline-flex h-[26px] items-center rounded-[7px] px-2.5 text-[12px] outline-none ac-hit transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                    on ? "bg-ac-card font-semibold text-ac-fg shadow-(--ac-shadow)" : "font-medium text-ac-muted hover:text-ac-fg",
+                  )}
+                >
+                  {c.label}
+                </button>
+              );
+            })}
+          </div>
+          {applied.prefix ? (
+            <p className="text-[12px] text-ac-muted">
+              Actions that start with <code className="font-mono text-ac-fg-2">{applied.prefix}</code>.{canExport && " Export log does not narrow by category."}
+            </p>
+          ) : (
+            <p className="text-[12px] text-ac-muted">Every recorded action.</p>
+          )}
+        </div>
         <TextField label="Action" placeholder="employee.updated" value={draft.action} onChange={set("action")} error={errors.action} />
         <TextField label="Record type" placeholder="employee" value={draft.entityType} onChange={set("entityType")} error={errors.entityType} />
         <TextField label="From" type="date" value={draft.from} onChange={set("from")} />
@@ -211,7 +276,7 @@ export function AuditLog({
       </form>
       {exp.kind === "working" && (
         <p role="status" className="text-[13px] text-ac-muted">
-          Exporting audit log{filtered ? " for these filters" : " for the last 30 days"}…
+          Exporting audit log{exportFiltered ? " for these filters" : " for the last 30 days"}…
         </p>
       )}
       {exp.kind === "ready" && exp.op.result && (
@@ -318,6 +383,52 @@ export function AuditLog({
       )}
       {open && <EventSheet event={open} events={items} timeZone={timeZone} onPick={setOpen} onClose={() => setOpen(null)} />}
     </div>
+  );
+}
+
+// The key figures (Audit.dc.html L1017-1025; UX-B-039): one card of cells, here the two figures
+// GET /audit-events/summary gives. The design's "Sensitive views" has no figure behind it (the log
+// classifies nothing as sensitive) and its "Failed sign-ins · last 24 hours" is today's here, as
+// the API counts it; its "Retention" is not a figure of the log. The summary is counted on
+// request and can take longer than the list, so it is a load of its own: the list never waits
+// for it, the cells hold their final shape while it runs, and a failure stays inside the card.
+function KeyFigures({ api }: { api: ApiClient }) {
+  const [state, retry] = useLoad(() => getAuditSummary(api), [api]);
+  // Nothing to draw: an API without the summary, or a caller it refuses (the list says why).
+  if (state.kind === "not_found" || state.kind === "forbidden" || state.kind === "signed_out") return null;
+  const loading = state.kind === "loading";
+  const data = state.kind === "ok" ? state.data : null;
+  const cells = [
+    { label: "Events today", value: data?.eventsToday, note: data ? `All recorded actions on ${formatDate(data.date)}` : "All recorded actions" },
+    { label: "Failed sign-ins today", value: data?.failedSignInsToday, note: "Failed sign-in attempts among them" },
+  ];
+  return (
+    <section aria-label="Key figures" aria-busy={loading || undefined} className={cn(cardClass, "grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] overflow-hidden")}>
+      {cells.map((c) => (
+        <div key={c.label} role="group" aria-label={c.label} className="flex flex-col gap-0.5 border-r border-ac-border px-5 py-4">
+          <span className="text-[12px] font-medium text-ac-muted">{c.label}</span>
+          <span className="flex h-8 items-center">
+            {loading ? (
+              <Skeleton aria-hidden="true" className="h-6 w-14 rounded" />
+            ) : (
+              <span className="text-[24px] leading-8 font-semibold tracking-[-.01em] text-ac-fg tabular-nums">{c.value != null ? c.value.toLocaleString("en-IN") : "—"}</span>
+            )}
+          </span>
+          {loading || data ? (
+            <span className="text-[11px] leading-4 text-ac-muted">{c.note}</span>
+          ) : (
+            <button
+              type="button"
+              className="w-fit rounded-sm text-left text-[11px] leading-4 text-ac-error underline outline-none ac-hit focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
+              onClick={retry}
+              aria-label={`Could not load ${c.label.toLowerCase()}. Try again`}
+            >
+              Could not load. Try again
+            </button>
+          )}
+        </div>
+      ))}
+    </section>
   );
 }
 

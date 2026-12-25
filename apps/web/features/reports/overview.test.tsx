@@ -1,6 +1,6 @@
 // People overview (03-01; IMP-072): KPIs, attendance today, departments, leave this month,
 // the HR inbox and branch statistics from the report endpoints, with a branch filter.
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi } from "@/lib/fake-api";
@@ -25,6 +25,8 @@ type Opts = {
   more?: boolean;
   attendanceFails?: boolean;
   branchesFail?: boolean;
+  /** UX-A-038: the leave list gives each person's branch today; one person has none. */
+  leaveBranches?: boolean;
 };
 
 function api(o: Opts = {}) {
@@ -159,22 +161,29 @@ function api(o: Opts = {}) {
         createdAt: "2026-12-01T00:00:00Z",
         version: "1",
       });
+      const data = [
+        lr("1", "Divya Natarajan", "approved", "2026-12-11", "2026-12-12"),
+        lr("2", "Ravi Kumar", "pending", "2026-12-12", "2026-12-12"),
+        // A second request by the same person today: still one person (CL-OV-2 #1).
+        lr(
+          "3",
+          "Divya Natarajan",
+          "approved",
+          "2026-12-12",
+          "2026-12-12",
+          "1",
+        ),
+      ];
       return [
         200,
         {
-          data: [
-            lr("1", "Divya Natarajan", "approved", "2026-12-11", "2026-12-12"),
-            lr("2", "Ravi Kumar", "pending", "2026-12-12", "2026-12-12"),
-            // A second request by the same person today: still one person (CL-OV-2 #1).
-            lr(
-              "3",
-              "Divya Natarajan",
-              "approved",
-              "2026-12-12",
-              "2026-12-12",
-              "1",
-            ),
-          ],
+          data: o.leaveBranches
+            ? [
+                // Divya works at the head office and Ravi in Coimbatore; Arun has no position today.
+                ...data.map((r) => ({ ...r, branch: r.employee.id === "e-1" ? hq : cbe })),
+                lr("4", "Arun Raj", "approved", "2026-12-12", "2026-12-12"),
+              ]
+            : data,
           page: { limit: 25, nextCursor: null },
         },
       ];
@@ -315,6 +324,9 @@ describe("PeopleOverview", () => {
     });
     await within(table).findByText("Coimbatore");
     await screen.findByText(/attendance could not be loaded/);
+    // UX-A-038: the on-leave column holds a dash while today's leave loads; wait for that read,
+    // so the one dash left in the row is the check-ins'.
+    await screen.findByText("person on leave today");
     const row = within(table).getByRole("row", { name: /Coimbatore/ });
     expect(within(row).getByText("—")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Key figures" })).toBeTruthy();
@@ -403,6 +415,56 @@ describe("PeopleOverview", () => {
     await within(table).findByText("Coimbatore");
     const total = within(table).getByRole("row", { name: /All branches/ });
     expect(total.closest("tfoot")).not.toBeNull();
+  });
+
+  it("counts the people on approved leave today in each branch, once each (UX-A-038)", async () => {
+    render(<PeopleOverview api={api({ leaveBranches: true }).api} today="2026-12-12" can={all} />);
+    const table = await screen.findByRole("table", { name: "Branch statistics" });
+    await within(table).findByText("Coimbatore");
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
+      "Branch",
+      "People",
+      "Checked in today",
+      "On leave today",
+      "Attrition (12 months)",
+    ]);
+    const onLeave = (name: RegExp) => within(within(table).getByRole("row", { name })).getAllByRole("cell")[2]!.textContent;
+    // Divya's two requests count once at the head office; Ravi's request is pending, so Coimbatore has nobody.
+    await waitFor(() => expect(onLeave(/Chennai head office/)).toBe("1"));
+    expect(onLeave(/Coimbatore/)).toBe("0");
+    // Arun has no branch today: in no branch's figure, and in the company's, as on the leave card.
+    expect(onLeave(/All branches/)).toBe("2");
+    const card = screen.getByRole("region", { name: "Leave overview · December" });
+    expect((await within(card).findByText("people on leave today")).nextSibling?.textContent).toBe("2");
+    expect(screen.getByText(/approved leave today within your leave access/)).toBeTruthy();
+  });
+
+  it("narrows the on-leave figure to the branch chosen (UX-A-038)", async () => {
+    const user = userEvent.setup();
+    render(<PeopleOverview api={api({ leaveBranches: true }).api} today="2026-12-12" can={all} />);
+    await user.click(await screen.findByRole("radio", { name: "Chennai head office" }));
+    const table = await screen.findByRole("table", { name: "Branch statistics" });
+    await within(table).findByText("Chennai head office");
+    await waitFor(() => expect(within(table).queryByText("Coimbatore")).toBeNull());
+    const onLeave = (name: RegExp) => within(within(table).getByRole("row", { name })).getAllByRole("cell")[2]!.textContent;
+    expect(onLeave(/Chennai head office/)).toBe("1");
+    expect(onLeave(/All branches/)).toBe("1");
+  });
+
+  it("has no on-leave column when the leave list gives no branch, or without leave access (UX-A-038)", async () => {
+    const { unmount } = render(<PeopleOverview api={api().api} today="2026-12-12" can={all} />);
+    const table = await screen.findByRole("table", { name: "Branch statistics" });
+    await within(table).findByText("Coimbatore");
+    const card = screen.getByRole("region", { name: "Leave overview · December" });
+    await within(card).findByText("person on leave today");
+    const heads = () => within(screen.getByRole("table", { name: "Branch statistics" })).getAllByRole("columnheader").map((h) => h.textContent);
+    await waitFor(() => expect(heads()).toEqual(["Branch", "People", "Checked in today", "Attrition (12 months)"]));
+    expect(screen.queryByText(/within your leave access/)).toBeNull();
+    unmount();
+
+    render(<PeopleOverview api={api({ leaveBranches: true }).api} today="2026-12-12" can={{ ...all, leave: false }} />);
+    await within(await screen.findByRole("table", { name: "Branch statistics" })).findByText("Coimbatore");
+    expect(heads()).toEqual(["Branch", "People", "Checked in today", "Attrition (12 months)"]);
   });
 
   it("counts the bank detail changes waiting in the viewer's branches (IMP-143)", async () => {

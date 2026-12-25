@@ -71,6 +71,28 @@ export function branchStats(
   return [...out.values()];
 }
 
+/**
+ * UX-A-038: the people on leave today per branch, each person once, from the leave requests that
+ * cover today (the branch is that of the person's position today; a person without one is in no
+ * branch). `known` is false when people are on leave and no request carries a branch: an API that
+ * does not give it, so the screen shows no figure by branch.
+ */
+export function onLeaveByBranch(
+  rows: readonly { employee: { id: string }; branch?: { id: string } | null }[],
+): { known: boolean; by: Map<string, number> } {
+  const people = new Map<string, Set<string>>();
+  for (const r of rows) {
+    if (!r.branch) continue;
+    const set = people.get(r.branch.id) ?? new Set<string>();
+    set.add(r.employee.id);
+    people.set(r.branch.id, set);
+  }
+  return {
+    known: rows.length === 0 || people.size > 0,
+    by: new Map([...people].map(([id, set]) => [id, set.size])),
+  };
+}
+
 /** Approved days and waiting requests across leave types. */
 export function leaveTotals(rows: readonly LeaveRow[]): {
   approvedDays: number;
