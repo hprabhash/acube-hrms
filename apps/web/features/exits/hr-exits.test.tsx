@@ -217,10 +217,25 @@ describe("HrExits", () => {
     await userEvent.click(within(menu).getByRole("menuitem", { name: /^Type/ }));
     const values = await screen.findByRole("menu");
     expect(within(values).getByRole("menuitem", { name: "Back to fields" })).toBeTruthy();
+    // The values are ticked, several at a time (the design's check marks); the menu stays open.
     await userEvent.click(
-      within(values).getByRole("menuitemradio", { name: /^End of contract\s*\d+$/ }),
+      within(values).getByRole("menuitemcheckbox", { name: /^End of contract\s*\d+$/ }),
     );
+    await userEvent.click(
+      within(screen.getByRole("menu")).getByRole("menuitemcheckbox", { name: /^Resignation\s*\d+$/ }),
+    );
+    await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.getByRole("button", { name: "Filter, 1 active" })).toBeTruthy();
+    expect(within(table()).getAllByRole("row")).toHaveLength(4);
+    expect(screen.getByRole("group", { name: "Filter: Type is Resignation, End of contract" })).toBeTruthy();
+    // Unticking one leaves the other.
+    await userEvent.click(screen.getByRole("button", { name: "Filter, 1 active" }));
+    await userEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: /^Type/ }));
+    await userEvent.click(
+      within(await screen.findByRole("menu")).getByRole("menuitemcheckbox", { name: /^Resignation\s*\d+$/ }),
+    );
+    await userEvent.keyboard("{Escape}");
     expect(within(table()).getAllByRole("row")).toHaveLength(2);
     const chip = screen.getByRole("group", {
       name: "Filter: Type is End of contract",

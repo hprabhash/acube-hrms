@@ -176,7 +176,8 @@ export function matches(x: ExitSummary, q: string): boolean {
 }
 
 export type FilterField = "separationType" | "status";
-export type Filter = { field: FilterField; value: string; not: boolean };
+/** One field's filter: any of `values` matches (UX-E-312: the design ticks several); `not` leaves them out. */
+export type Filter = { field: FilterField; values: string[]; not: boolean };
 export const FILTER_WORDS: Record<FilterField, string> = {
   separationType: "Type",
   status: "Status",
@@ -187,7 +188,7 @@ export function applyFilters(
   filters: readonly Filter[],
 ): ExitSummary[] {
   return list.filter((x) =>
-    filters.every((f) => (x[f.field] === f.value) !== f.not),
+    filters.every((f) => f.values.includes(x[f.field]) !== f.not),
   );
 }
 

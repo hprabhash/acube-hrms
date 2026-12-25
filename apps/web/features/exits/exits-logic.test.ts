@@ -75,19 +75,30 @@ describe("the table", () => {
     ];
     expect(
       applyFilters(rows, [
-        { field: "separationType", value: "resignation", not: false },
+        { field: "separationType", values: ["resignation"], not: false },
       ]).map((x) => x.id),
     ).toEqual(["a", "c"]);
     expect(
       applyFilters(rows, [
-        { field: "separationType", value: "resignation", not: true },
+        { field: "separationType", values: ["resignation"], not: true },
       ]).map((x) => x.id),
     ).toEqual(["b"]);
     expect(
       applyFilters(rows, [
-        { field: "status", value: "settled", not: false },
+        { field: "status", values: ["settled"], not: false },
       ]).map((x) => x.id),
     ).toEqual(["c"]);
+    // Several values of one field (UX-E-312): any of them matches; "is not" leaves all of them out.
+    expect(
+      applyFilters(rows, [
+        { field: "separationType", values: ["resignation", "end_of_contract"], not: false },
+      ]).map((x) => x.id),
+    ).toEqual(["a", "b", "c"]);
+    expect(
+      applyFilters(rows, [
+        { field: "separationType", values: ["resignation", "end_of_contract"], not: true },
+      ]).map((x) => x.id),
+    ).toEqual([]);
     expect(TYPE_WORDS.end_of_contract).toBe("End of contract");
   });
 

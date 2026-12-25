@@ -25,8 +25,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
+  DropdownMenuCheckboxItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -215,20 +214,17 @@ export function ExitTable({
   const count = (s: Segment) =>
     rows.filter((x) => inSegment(x.status, s)).length;
 
-  const setFilter = (field: FilterField, value: string) =>
+  // Ticks or unticks one value of a field; a field with nothing ticked has no filter. The values
+  // keep the menu's order, and the field keeps its place among the chips.
+  const toggleValue = (field: FilterField, value: string) =>
     setFilters((fs) => {
-      const rest = fs.filter((f) => f.field !== field);
-      return value
-        ? [
-            ...rest,
-            {
-              field,
-              value,
-              not: fs.find((f) => f.field === field)?.not ?? false,
-            },
-          ]
-        : rest;
+      const old = fs.find((f) => f.field === field);
+      const ticked = old?.values ?? [];
+      const values = OPTIONS[field].filter((v) => (v === value ? !ticked.includes(v) : ticked.includes(v)));
+      if (!values.length) return fs.filter((f) => f.field !== field);
+      return old ? fs.map((f) => (f.field === field ? { ...f, values } : f)) : [...fs, { field, values, not: false }];
     });
+  const clearField = (field: FilterField) => setFilters((fs) => fs.filter((f) => f.field !== field));
   const flip = (field: FilterField) =>
     setFilters((fs) =>
       fs.map((f) => (f.field === field ? { ...f, not: !f.not } : f)),
@@ -323,8 +319,8 @@ export function ExitTable({
                         {FILTER_WORDS[field]}
                       </span>
                       <span className="text-[11px] text-ac-muted tabular-nums">
-                        {filters.some((f) => f.field === field)
-                          ? "1 on"
+                        {filters.find((f) => f.field === field)
+                          ? `${filters.find((f) => f.field === field)!.values.length} on`
                           : OPTIONS[field].length}
                       </span>
                     </DropdownMenuItem>
@@ -347,27 +343,32 @@ export function ExitTable({
                   {`Back to fields`}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator className="bg-ac-border" />
-                <DropdownMenuRadioGroup
-                  value={filters.find((f) => f.field === picking)?.value ?? ""}
-                  onValueChange={(v) => setFilter(picking, v)}
+                <DropdownMenuItem
+                  className={cn(menuItem, "pl-8")}
+                  disabled={!filters.some((f) => f.field === picking)}
+                  onSelect={(e) => {
+                    e.preventDefault();
+                    clearField(picking);
+                  }}
                 >
-                  {["", ...OPTIONS[picking]].map((v) => (
-                    <DropdownMenuRadioItem
-                      key={v || "any"}
-                      value={v}
-                      className={cn(menuItem, "pl-8")}
-                    >
-                      <span className="min-w-0 flex-1 truncate">
-                        {v ? filterValueWords(picking, v) : "Any"}
-                      </span>
-                      <span className="text-[11px] text-ac-muted tabular-nums">
-                        {v
-                          ? rows.filter((x) => x[picking] === v).length
-                          : rows.length}
-                      </span>
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
+                  <span className="min-w-0 flex-1 truncate">Any</span>
+                  <span className="text-[11px] text-ac-muted tabular-nums">{rows.length}</span>
+                </DropdownMenuItem>
+                {OPTIONS[picking].map((v) => (
+                  <DropdownMenuCheckboxItem
+                    key={v}
+                    checked={filters.find((f) => f.field === picking)?.values.includes(v) ?? false}
+                    // The menu stays open, so several values can be ticked.
+                    onSelect={(e) => e.preventDefault()}
+                    onCheckedChange={() => toggleValue(picking, v)}
+                    className={cn(menuItem, "pl-8")}
+                  >
+                    <span className="min-w-0 flex-1 truncate">{filterValueWords(picking, v)}</span>
+                    <span className="text-[11px] text-ac-muted tabular-nums">
+                      {rows.filter((x) => x[picking] === v).length}
+                    </span>
+                  </DropdownMenuCheckboxItem>
+                ))}
               </>
             )}
           </DropdownMenuContent>
@@ -435,7 +436,7 @@ export function ExitTable({
         <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
           {filters.map((f) => {
             const label = FILTER_WORDS[f.field];
-            const value = filterValueWords(f.field, f.value);
+            const value = f.values.map((v) => filterValueWords(f.field, v)).join(", ");
             const op = f.not ? "is not" : "is";
             return (
               <span
@@ -461,7 +462,7 @@ export function ExitTable({
                   <button
                     type="button"
                     aria-label={`Remove ${label} filter`}
-                    onClick={() => setFilter(f.field, "")}
+                    onClick={() => clearField(f.field)}
                     className="grid h-full place-items-center px-2 text-ac-muted outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:ring-inset"
                   >
                     <X aria-hidden="true" className="size-4" />
