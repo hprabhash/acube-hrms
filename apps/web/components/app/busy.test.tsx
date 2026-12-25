@@ -2,7 +2,7 @@
 // action runs, a leading icon becomes a same-size spinner, the rest show the design's dots, the
 // state reaches assistive technology, and a dialog submits once however fast it is activated.
 import { describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Save } from "lucide-react";
 import { useState } from "react";
 import { Busy } from "@/components/app/busy";
@@ -63,6 +63,22 @@ describe("Busy", () => {
     expect(button.hasAttribute("aria-busy")).toBe(false);
     expect(screen.queryByRole("status")).toBeNull();
   });
+
+  it("puts the announcement's region on the page first and its words after (review finding)", async () => {
+    // A polite region inserted already filled is not announced reliably.
+    const filledLater: string[] = [];
+    const seen = new MutationObserver((records) => {
+      for (const r of records) {
+        const region = r.target instanceof Element ? r.target.closest('[role="status"]') : r.target.parentElement?.closest('[role="status"]');
+        if (region) filledLater.push(region.textContent ?? "");
+      }
+    });
+    seen.observe(document.body, { childList: true, subtree: true, characterData: true });
+    const { rerender } = render(<Action busy={false} />);
+    rerender(<Action busy />);
+    await waitFor(() => expect(filledLater).toContain("Saving"));
+    seen.disconnect();
+  });
 });
 
 describe("FormDialog busy", () => {
@@ -90,9 +106,13 @@ describe("FormDialog busy", () => {
     render(<Dialog onSubmit={onSubmit} />);
     const button = screen.getByRole("button", { name: "Reject" });
     const form = button.closest("form")!;
-    fireEvent.submit(form);
-    fireEvent.submit(form);
-    fireEvent.click(button);
+    // One batch: React has not rendered the busy state between these, so only the dialog's own
+    // guard stops the second and third submission (review finding: the test passed without it).
+    act(() => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+      fireEvent.click(button);
+    });
     expect(onSubmit).toHaveBeenCalledOnce();
   });
 

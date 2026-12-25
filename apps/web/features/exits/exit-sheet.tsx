@@ -149,12 +149,16 @@ export function ExitSheet({
 }) {
   const [state, reload] = useLoad(() => getExit(api, id), [api, id]);
   const [fresh, setFresh] = useState<{ of: unknown; data: Exit } | null>(null);
-  const x =
+  const loaded =
     fresh && fresh.of === state
       ? fresh.data
       : state.kind === "ok"
         ? state.data
         : null;
+  // The sheet stays mounted on Previous and Next, and a load keeps its last answer until the new
+  // one arrives. A record that is not this id's is not shown, so no action of the exit just left
+  // can be taken on the one being opened (review finding, 2026-12-25).
+  const x = loaded && loaded.id === id ? loaded : null;
   const [tab, setTab] = useState<Tab>("clearance");
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -257,7 +261,7 @@ export function ExitSheet({
   let body: ReactNode;
   if (!x) {
     body =
-      state.kind === "loading" ? (
+      state.kind === "loading" || state.kind === "ok" ? (
         <LoadingRows rows={4} label="Loading the exit" />
       ) : (
         <ErrorState

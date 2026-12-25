@@ -23,3 +23,11 @@ describe("chart entrances", () => {
     expect(rule(".ac-grow-x")).toMatch(/var\(--ease-enter\)\s+both/);
   });
 });
+
+describe("a tab whose panel is loading", () => {
+  it("shows its sweep on a tab that is not the current one (review finding)", () => {
+    // The tab's underline is hidden with Tailwind's scale utility, which sets the `scale`
+    // property; `transform` alone does not undo it.
+    expect(rule(".ac-tab-loading::after")).toMatch(/scale:\s*1 1/);
+  });
+});

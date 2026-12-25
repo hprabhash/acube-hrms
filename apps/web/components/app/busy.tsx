@@ -13,6 +13,7 @@
 //  - A focused button that is disabled while busy loses focus to the page in a browser; when the
 //    action ends, focus returns to it, unless the person or the screen moved focus meanwhile.
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useFilledAfterMount } from "@/components/app/live";
 import { createPortal } from "react-dom";
 import { LoaderCircle, type LucideIcon } from "lucide-react";
 
@@ -83,10 +84,15 @@ function BusyAnnouncement({ busy, label }: { busy: boolean; label: string }) {
   // The page's body once this is in the browser; none on the server and while hydrating.
   const host = useSyncExternalStore(noChange, () => document.body, () => null);
   if (!host || !busy) return null;
-  return createPortal(
+  return createPortal(<Announcement words={label.replace(/…$/, "")} />, host);
+}
+
+/** The region first, its words after (useFilledAfterMount): mounted only while the action runs. */
+function Announcement({ words }: { words: string }) {
+  const filled = useFilledAfterMount();
+  return (
     <span role="status" className="sr-only">
-      {label.replace(/…$/, "")}
-    </span>,
-    host,
+      {filled ? words : ""}
+    </span>
   );
 }

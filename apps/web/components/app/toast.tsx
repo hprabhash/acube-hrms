@@ -9,8 +9,10 @@
 // dismissed. Errors that block a form stay inline beside it; toasts are for the outcome of an action.
 import { Check, CircleAlert, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { FocusScope } from "radix-ui/internal";
 import { cn } from "@/lib/utils";
 import { primaryHover } from "@/components/app/kit";
+import { useFilledAfterMount } from "@/components/app/live";
 
 export type ToastAction = { label: string; onClick: () => void; primary?: boolean };
 export type ToastContent = { title: string; description?: string; actions?: ToastAction[] };
@@ -24,8 +26,11 @@ const TONE: Record<Phase, { tile: string; glow: string; border: string }> = {
   error: { tile: "bg-[linear-gradient(160deg,var(--ac-error-soft),transparent_140%)] text-ac-error shadow-[inset_0_0_0_1px_var(--ac-error-soft)]", glow: "var(--ac-error-soft)", border: "border-ac-error" },
 };
 
-function AcToast({ id, phase, content }: { id: string; phase: Phase; content: ToastContent }) {
+function AcToast({ id, phase, content, rev }: { id: string; phase: Phase; content: ToastContent; rev: number }) {
   const titleId = useId();
+  // The region is committed empty and filled after, and it is the same element through every phase:
+  // new words inside a live region are what a screen reader announces (review finding, 2026-12-25).
+  const filled = useFilledAfterMount();
   const tone = TONE[phase];
   const actions = phase === "loading" ? [] : (content.actions ?? []).slice(0, 2);
   return (
@@ -40,6 +45,8 @@ function AcToast({ id, phase, content }: { id: string; phase: Phase; content: To
         tone.border,
       )}
     >
+      {filled && (
+        <>
       <span aria-hidden="true" className={cn("grid size-[34px] flex-none place-items-center rounded-[10px] transition-colors duration-(--duration-slow)", tone.tile)}>
         {phase === "loading" ? (
           <span className="ac-dots [--busy-c:currentColor]" />
@@ -87,7 +94,10 @@ function AcToast({ id, phase, content }: { id: string; phase: Phase; content: To
       >
         <X aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
       </button>
-      {phase === "success" && <span aria-hidden="true" className="ac-toast-bar absolute bottom-0 left-0 h-px w-full bg-ac-success" />}
+      {/* Keyed by the revision: an updated success starts its 6s, and its bar, again. */}
+      {phase === "success" && <span key={rev} aria-hidden="true" className="ac-toast-bar absolute bottom-0 left-0 h-px w-full bg-ac-success" />}
+        </>
+      )}
     </div>
   );
 }
@@ -161,6 +171,20 @@ export function isInToaster(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("[data-ac-toaster]") !== null;
 }
 
+const inBrowser = () => () => {};
+
+/**
+ * Lets focus into the toaster while a modal is open. A dialog or sheet traps focus, and the toaster
+ * is outside it, so Alt+T was pulled straight back and Retry, Undo and Dismiss worked with a mouse
+ * only. Rendered inside the modal's content, this names the toaster a branch of its focus scope
+ * (Radix's own mechanism for layers outside the content).
+ */
+export function ToasterFocusBranch() {
+  const toaster = useSyncExternalStore(inBrowser, () => document.querySelector<HTMLElement>("[data-ac-toaster]"), () => null);
+  FocusScope.useFocusScopeBranch(toaster);
+  return null;
+}
+
 /** One toast in the region: a success closes itself after 6s, paused while hovered or focused. */
 function Slot({ item }: { item: Item }) {
   const [paused, setPaused] = useState(false);
@@ -187,7 +211,7 @@ function Slot({ item }: { item: Item }) {
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setPaused(false)}
       className={cn("ac-toast-in list-none transition-[opacity,translate] duration-(--duration-fast)", item.leaving && "-translate-y-2 opacity-0")}
     >
-      <AcToast key={item.rev} id={item.id} phase={item.phase} content={item.content} />
+      <AcToast id={item.id} phase={item.phase} content={item.content} rev={item.rev} />
     </li>
   );
 }
@@ -199,6 +223,8 @@ const empty: Item[] = [];
 export function AppToaster() {
   const list = useSyncExternalStore(subscribe, () => items, () => empty);
   const ref = useRef<HTMLOListElement>(null);
+  // Where focus was before it came into the toaster: it goes back there when the toast in use goes.
+  const returnTo = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey && e.code === "KeyT") ref.current?.querySelector<HTMLElement>("button")?.focus();
@@ -206,10 +232,30 @@ export function AppToaster() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  useEffect(() => {
+    const from = returnTo.current;
+    if (!from) return;
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (!lost) return;
+    returnTo.current = null;
+    if (from.isConnected) from.focus();
+  }, [list]);
   return (
     // Kept out of what an open modal hides (Radix skips data-radix-aria-hidden-exclude), so a toast
     // fired over a sheet is still announced; dialogs ignore clicks in it (isInToaster).
-    <section data-ac-toaster="" data-radix-aria-hidden-exclude="" aria-label="Notifications (Alt+T)" className="pointer-events-none fixed top-[18px] left-1/2 z-[80] w-[440px] max-w-[calc(100vw-24px)] -translate-x-1/2 print:hidden">
+    <section
+      data-ac-toaster=""
+      data-radix-aria-hidden-exclude=""
+      aria-label="Notifications (Alt+T)"
+      onFocus={(e) => {
+        const from = e.relatedTarget;
+        if (from instanceof HTMLElement && !isInToaster(from)) returnTo.current = from;
+      }}
+      onBlur={(e) => {
+        // Focus moved on by the person's own choice: nothing to give back.
+        if (e.relatedTarget instanceof HTMLElement && !isInToaster(e.relatedTarget)) returnTo.current = null;
+      }}
+      className="pointer-events-none fixed top-[18px] left-1/2 z-[80] w-[440px] max-w-[calc(100vw-24px)] -translate-x-1/2 print:hidden">
       {/* Inline, as a modal sets pointer-events: none on the body inline. */}
       <ol ref={ref} style={{ pointerEvents: "auto" }} className="grid gap-2.5">
         {list.map((t) => (

@@ -331,6 +331,28 @@ describe("HrExits", () => {
     ).toBeTruthy();
   });
 
+  it("shows no action of the exit it moved away from while the next one loads (review finding)", async () => {
+    // The sheet stays mounted on Next, and a load keeps its last answer until the new one arrives:
+    // Kavya's clearance buttons must not stay up over Rohan's id.
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const base = fake();
+    const { api, calls } = routedApi(async (c) => {
+      if (c.method === "GET" && c.url === "/hr/exits/x2") await held;
+      const r = await base.api.GET(c.url as never, {} as never);
+      return [r.response.status, r.data ?? r.error, { etag: r.response.headers.get("etag") ?? "" }] as Reply;
+    });
+    show(api);
+    const sheet = await open("Kavya Iyer");
+    await within(sheet).findByRole("button", { name: "Mark HR cleared" });
+    await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    await waitFor(() => expect(calls.some((c) => c.url === "/hr/exits/x2")).toBe(true));
+    expect(screen.queryByRole("button", { name: "Mark HR cleared" })).toBeNull();
+    expect(screen.getByRole("status", { name: "Loading the exit" })).toBeTruthy();
+    release();
+    expect(await screen.findByRole("dialog", { name: "Rohan Das" })).toBeTruthy();
+  });
+
   it("clears the caller's team's item, and flags it only with a note", async () => {
     let flagged = false;
     const { api, calls } = fake((c) => {

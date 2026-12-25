@@ -127,3 +127,77 @@ describe("toasts over an open dialog", () => {
     expect(close).not.toHaveBeenCalled();
   });
 });
+
+// Review findings (2026-12-25): a polite region that is inserted already filled is not announced
+// reliably, a modal's focus trap pulled focus back out of the toaster, and dismissing a toast from
+// the keyboard dropped focus to the body.
+describe("toasts for assistive technology and the keyboard", () => {
+  it("puts the toast's region on the page first and its words after, and keeps that region through its phases", async () => {
+    const filledLater: boolean[] = [];
+    const seen = new MutationObserver((records) => {
+      for (const r of records)
+        if (r.addedNodes.length && r.target instanceof Element && r.target.closest("[data-ac-toast]")) filledLater.push(true);
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
+    let id = "";
+    act(() => {
+      id = toasts.loading({ title: "Saving the roster" });
+    });
+    const region = await screen.findByRole("status", { name: "Saving the roster" });
+    await waitFor(() => expect(filledLater.length).toBeGreaterThan(0));
+    act(() => {
+      toasts.success({ title: "Roster saved" }, id);
+    });
+    // The same element, with new words: a change inside a live region is what gets announced.
+    expect(await screen.findByRole("status", { name: "Roster saved" })).toBe(region);
+    seen.disconnect();
+    act(() => toasts.dismiss(id));
+  });
+
+  it("is reached with Alt+T while a dialog is open, and gives focus back when the toast goes", async () => {
+    const { Dialog, DialogContent, DialogTitle, DialogDescription } = await import("@/components/ui/dialog");
+    const { render } = await import("@testing-library/react");
+    const user = userEvent.setup();
+    const retry = vi.fn();
+    render(
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>Clearance</DialogTitle>
+          <DialogDescription>Each team clears its part.</DialogDescription>
+          <button type="button">Mark IT cleared</button>
+        </DialogContent>
+      </Dialog>,
+    );
+    const inDialog = screen.getByRole("button", { name: "Mark IT cleared" });
+    inDialog.focus();
+    act(() => {
+      toasts.error({ title: "Couldn't clear IT", actions: [{ label: "Retry", onClick: retry }] });
+    });
+    await screen.findByRole("alert", { name: "Couldn't clear IT" });
+    await user.keyboard("{Alt>}t{/Alt}");
+    const retryButton = screen.getByRole("button", { name: "Retry" });
+    // The dialog's focus trap leaves focus in the toast.
+    await waitFor(() => expect(document.activeElement).toBe(retryButton));
+    await user.keyboard("{Enter}");
+    expect(retry).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(document.querySelectorAll("[data-ac-toast]")).toHaveLength(0));
+    await waitFor(() => expect(document.activeElement).toBe(inDialog));
+  });
+
+  it("gives focus back to the page when a toast used from the keyboard goes, with no dialog open", async () => {
+    const { render } = await import("@testing-library/react");
+    const user = userEvent.setup();
+    render(<button type="button">Submit week</button>);
+    const onPage = screen.getByRole("button", { name: "Submit week" });
+    onPage.focus();
+    act(() => {
+      toasts.success({ title: "Week submitted", actions: [{ label: "Recall", onClick: () => {} }] });
+    });
+    await screen.findByRole("status", { name: "Week submitted" });
+    await user.keyboard("{Alt>}t{/Alt}");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Recall" })));
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(document.querySelectorAll("[data-ac-toast]")).toHaveLength(0));
+    await waitFor(() => expect(document.activeElement).toBe(onPage));
+  });
+});

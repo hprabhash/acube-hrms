@@ -4,7 +4,7 @@ import * as React from "react"
 import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
-import { isInToaster } from "@/components/app/toast"
+import { isInToaster, ToasterFocusBranch } from "@/components/app/toast"
 
 /** The export's glass surface (Main.dc.html L137: .cmdin and .drawer; UX-A-015): --ac-glass, a 22px
  * blur saturated 1.6, and --ac-glass-border. Written as utilities so it replaces the card colours. */
@@ -42,6 +42,7 @@ function DialogContent({
         {...props}
       >
         {children}
+        <ToasterFocusBranch />
         <DialogPrimitive.Close className="absolute top-4 right-4 rounded-md p-1 text-ac-muted outline-none hover:bg-ac-hover hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
           <XIcon className="size-4" aria-hidden="true" />
           <span className="sr-only">Close</span>

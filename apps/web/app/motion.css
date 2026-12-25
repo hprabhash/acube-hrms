@@ -204,6 +204,7 @@
 
 /* A tab whose data is loading (UX-B-002; .ac-tab.is-loading): its underline becomes a sweep. */
 .ac-tab-loading::after {
+  scale: 1 1; /* the underline is hidden with Tailwind's scale utility, which sets this property */
   transform: scaleX(1);
   background: linear-gradient(90deg, transparent, var(--ac-primary), transparent) no-repeat;
   background-size: 50% 100%;

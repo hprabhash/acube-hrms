@@ -42,6 +42,8 @@ export function FormDrawer({
       <SheetContent
         side="right"
         showCloseButton={false}
+        // A stray click outside does not throw a long form away: Cancel, Close and Escape close it.
+        onInteractOutside={(e) => e.preventDefault()}
         className="inset-y-3 right-3 h-[calc(100%-24px)] w-[520px] max-w-[calc(100%-24px)] gap-0 overflow-hidden rounded-[16px] border border-ac-border bg-ac-popover text-ac-fg shadow-(--ac-shadow-pop) sm:max-w-[520px]"
       >
         <div className="flex flex-none items-center gap-3 border-b border-ac-border px-5 py-4">
@@ -73,15 +75,17 @@ export function FormDrawer({
           className="flex min-h-0 flex-1 flex-col"
         >
           <div className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto p-5">
-            {problem && (
-              <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-                <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-                {problem}
-              </p>
-            )}
             {children}
           </div>
-          <div className="flex flex-none justify-end gap-2 border-t border-ac-glass-border bg-ac-popover px-5 py-3.5">
+          {/* The problem joins the actions row (UX-F-047), as in FormDialog: no field moves, and it
+              is on screen beside the button just pressed, however far the body is scrolled. */}
+          <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-ac-glass-border bg-ac-popover px-5 py-3.5">
+            {problem && (
+              <p role="alert" className="mr-auto flex min-w-0 flex-[1_1_220px] items-start gap-2 text-[13px] text-ac-error">
+                <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                <span className="min-w-0 break-words">{problem}</span>
+              </p>
+            )}
             <button type="button" className={buttonClass} disabled={busy} onClick={onClose}>
               Cancel
             </button>

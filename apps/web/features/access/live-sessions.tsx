@@ -13,7 +13,6 @@ import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { deviceLabel, formatDateTime } from "@/features/security/format";
-import Link from "next/link";
 import { listLiveSessions, signOutEveryone, signOutEverywhere, type LiveSession, type SignOutEveryoneResult } from "./access-client";
 import { ConfirmDialog } from "./users-roles";
 
@@ -73,9 +72,11 @@ export function LiveSessionsPanel({
             {allDone.skipped > 0 ? `, ${allDone.skipped} skipped because they hold access you may not remove.` : "."}
           </p>
           <p>
-            <Link href="/sign-in" className="font-semibold text-ac-link underline underline-offset-2">
+            {/* A full page load on purpose: this session has just ended, so no client state of it may survive. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/sign-in" className="font-semibold text-ac-link underline underline-offset-2">
               Sign in again
-            </Link>
+            </a>
           </p>
         </div>
       )}
