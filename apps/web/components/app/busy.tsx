@@ -32,7 +32,7 @@ export function Busy({
   /** The icon's size classes; the spinner takes the same box. */
   iconClassName?: string;
   iconStroke?: number;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const mark = useRef<HTMLSpanElement>(null);
   const hadFocus = useRef(false);
