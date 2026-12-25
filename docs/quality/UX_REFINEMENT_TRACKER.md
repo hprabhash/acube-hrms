@@ -58,7 +58,8 @@ See [performance/BASELINE_2026-12-25.md](performance/BASELINE_2026-12-25.md). Th
 | --- | --- | --- | --- |
 | `/attendance/flags` p50 / p95 | 1164 / 2256 ms | 208 to 368 / 384 to 868 ms under load (memo, then batching: about 500 round trips to 10, 6758c58a) | In progress: the time is now inside `app.employee_shift_days`; a set-based version is next |
 | `/attendance/overtime` p50 / p95 | 254 / 461 ms | 74 to 125 / 129 to 266 ms under load | In progress |
-| The other 14 reads over 75 ms (tax proofs, payroll lists and reports, policies, saved reports, approvals inbox, runs, my attendance days) | see the baseline | | In progress |
+| Tax proofs, declarations, policies, policy settings (follow-up 3, 2c357d1e): each input read once per request | `/payroll/tax-proofs` 415, `/me/tax-proofs` 283, `/payroll/tax-declarations` 213, `/policies` 200, `/policy-settings` 94 ms p95 | 94, 58, 53, 33, 43 ms p95 on the test database without planner statistics; 75, 17, 23, 20, 23 ms with statistics | Done for four of the five; `/payroll/tax-proofs` is at the line |
+| Reads still over 75 ms p95 on the test database without statistics | | `/payroll/reports/gratuity` 161, `/payroll/reports/salary-structure` 125, `/payroll/reports/tax-declarations` 118, `/reports/saved` 107, `/payroll/runs` 104, `/payroll/tax-proofs` 94, `/me/attendance/days` 82 ms. With statistics only gratuity (90) is over | Open: what is left is the row-security permission check, run once per row. Checking it once per statement needs every policy rewritten, which changes security code and so needs the owner's approval (measured on a scratch copy only; see the baseline, follow-up 3) |
 
 ## Progress log
 

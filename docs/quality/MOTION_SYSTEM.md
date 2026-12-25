@@ -64,7 +64,8 @@ Use `Busy` (`apps/web/components/app/busy.tsx`) inside any button whose action r
 - **One submission at a time:**
   - `FormDialog` guards with a ref as well as the `busy` prop, so Enter and a click in the same tick submit once.
   - Its submit button uses `aria-disabled`, not `disabled`, so focus stays on it.
-- **Errors in dialogs** appear above the fields. Move them next to the buttons only with a test, because many dialog tests read them by role.
+- **Focus:** when the action ends, `Busy` gives focus back to the button if it lost it while busy (`busy.test.tsx`).
+- **Problems never move the fields.** `FormDialog` and `FormDrawer` show their `problem` in the actions row, beside the buttons (UX-F-047). A screen-level problem sits beside the action that caused it, or is an error toast.
 
 ## Outcomes: toasts (D-68)
 
@@ -75,6 +76,7 @@ Use `Busy` (`apps/web/components/app/busy.tsx`) inside any button whose action r
 - Success is a polite `role="status"` and closes after 6 s; the bar under it shows the time and pauses while the toast is hovered or focused. An error is `role="alert"` and stays until dismissed. At most three show, newest first. Alt+T moves focus to the newest.
 - Look and place are the export's (Timesheet.dc.html L1239-1266): top centre, 440 px, a 34 px tinted icon tile, a glow of the phase's tone, 14 px radius, `--ac-toast-shadow`. It enters with `ac-toast-in` (.38 s), the content fades (`ac-toast-fade`) and the icon pops (`ac-toast-pop`) on a phase change; reduced motion turns these off.
 - Use a toast for the outcome of an action. Keep inline: field errors, a dialog's own refusal, explanatory notes that are page content, and results someone needs to read at length.
+- **Over a dialog or drawer:** the toaster is outside the modal, so it is excluded from the modal's `aria-hidden`, keeps its pointer events, and a click in it does not close the modal (`isInToaster`, used by `dialog.tsx` and `sheet.tsx`).
 - Written in the kit rather than on Sonner: Sonner injects its CSS as a runtime `<style>` element, which the nonce-based CSP refuses.
 - Tests: `test/setup.ts` mounts the toaster for every unit test. Find a toast with `screen.findByRole("status", { name: "<title>" })`. In e2e a toast is outside `main`, so query the page.
 
@@ -83,6 +85,30 @@ Use `Busy` (`apps/web/components/app/busy.tsx`) inside any button whose action r
 - `Skeleton` shimmers (the design's `.skel`) and goes still under reduced motion.
 - `LoadingRows` draws 56px rows shaped like a list row: a lead block and two text lines.
 - A refetch keeps the old data in place.
+
+## Pages and the shell
+
+- **Page entrance:** each block of a page rises 6px into place over `--duration-page`, 40 ms apart (`.ac-page > :not(.ac-dash)`; `PageMain` carries `ac-page`). The dashboard keeps its own entrance.
+- **Hover and press:** links, buttons, tabs, menu items and table rows that name no transition of their own ease their colours at `--duration-fast` (a `:where()` rule, so any utility class overrides it).
+- **Sidebar and switch:** the sidebar glides on `--ease-glide`; the switch thumb uses `--ease-spring`, the one spring in the product.
+- **Refreshing:** `useLoad` reports a refetch through `onRefreshing`. `RefreshBar` (in the app header) shows a sweep across the top after 200 ms and sets `aria-busy` on `main`; the old data stays in place.
+- **A tab whose panel is loading:** `tabClass(on, true)` turns its underline into a sweep (`.ac-tab-loading`).
+- **Sticky tabs:** `TabLinks sticky` holds the strip under the top bar (72px; 68px below `md`).
+
+## Forms and tables (kit)
+
+- **`FormDrawer`** (`components/app/form-drawer.tsx`): a form of more than four fields opens in the export's right drawer (520px), with a title and sub-line, a scrolling body, and a footer with Cancel and the save button. It guards against a second submission as `FormDialog` does. Shorter forms stay in `FormDialog`.
+- **`TextAreaField`, `Segmented`:** a labelled textarea with its hint and error line, and the export's segmented choice as a group of native radios (arrow keys work).
+- **Required fields:** pass `required`; the label gets the red asterisk (`requiredMark`). Do not write "(optional)" in a label.
+- **`TableToolbar`** (`components/app/sort-menu.tsx`): one toolbar row above a table: the search and tools on the left, the segment on the right.
+- **`FilterMenu`:** one Filter button for every field; the menu lists the fields with their icons, then a field's values with counts. The trigger reads "Filter, N applied", and each applied value shows as a removable chip.
+- **`SortMenu`:** the sort field and direction as one menu.
+- **Page header:** `PageHeader eyebrow` for the small line above the title; `PageMain wide` for the full-width pages (the directory, the structure).
+
+## Navigation
+
+- An internal link is `next/link`.
+- A deliberate full page load goes through `fullLoad()` (`lib/full-load.ts`): after signing in or out, when a request finds the session gone, after a security change, and after creating a record whose page the server has not rendered yet. The lint gate refuses a bare `window.location.assign` to an internal path.
 
 ## Buttons and cards
 
