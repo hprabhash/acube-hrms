@@ -18,7 +18,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <AppHeader title="Clients & projects" />
-      <PageMain>
+      <PageMain wide>
         {can("projects.master.view") ? (
           <ProjectsScreen
             key={tab}
