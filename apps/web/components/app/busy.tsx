@@ -10,7 +10,9 @@
 //  - The button is marked aria-busy, and `label` ("Saving") is announced once, politely, by a
 //    live region outside the button, so the button's own name stays the same.
 //  - Busy is not "unavailable": the button is not dimmed.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+//  - A focused button that is disabled while busy loses focus to the page in a browser; when the
+//    action ends, focus returns to it, unless the person or the screen moved focus meanwhile.
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { LoaderCircle, type LucideIcon } from "lucide-react";
 
@@ -33,6 +35,20 @@ export function Busy({
   children: ReactNode;
 }) {
   const mark = useRef<HTMLSpanElement>(null);
+  const hadFocus = useRef(false);
+  // Layout effect: runs before the browser moves focus off the now-disabled button.
+  useLayoutEffect(() => {
+    const button = mark.current?.parentElement;
+    if (!button) return;
+    if (busy) {
+      hadFocus.current = document.activeElement === button;
+      return;
+    }
+    if (!hadFocus.current) return;
+    hadFocus.current = false;
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (lost && button.isConnected && !(button as HTMLButtonElement).disabled) button.focus();
+  }, [busy]);
   useEffect(() => {
     const button = mark.current?.parentElement;
     if (!button) return;

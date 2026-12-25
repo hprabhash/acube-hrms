@@ -2,7 +2,7 @@
 // action runs, a leading icon becomes a same-size spinner, the rest show the design's dots, the
 // state reaches assistive technology, and a dialog submits once however fast it is activated.
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Save } from "lucide-react";
 import { useState } from "react";
 import { Busy } from "@/components/app/busy";
@@ -107,5 +107,69 @@ describe("FormDialog busy", () => {
     expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(button.hasAttribute("disabled")).toBe(false);
     expect(document.activeElement).toBe(button);
+  });
+});
+
+// UX-F-040 and UX-F-042: a busy button is disabled, which drops keyboard focus to the page in a
+// browser; when the action ends, focus returns to the button. A double activation runs once.
+describe("Busy focus and double activation", () => {
+  function Action({ work }: { work: () => Promise<void> }) {
+    const [busy, setBusy] = useState(false);
+    return (
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          if (busy) return;
+          setBusy(true);
+          await work();
+          setBusy(false);
+        }}
+      >
+        <Busy busy={busy} label="Saving">
+          Save
+        </Busy>
+      </button>
+    );
+  }
+
+  it("returns focus to the button when the action ends, if the page took it", async () => {
+    let finish = () => {};
+    render(<Action work={() => new Promise<void>((r) => (finish = r))} />);
+    const button = screen.getByRole("button", { name: "Save" });
+    button.focus();
+    fireEvent.click(button);
+    expect(button.hasAttribute("disabled")).toBe(true);
+    button.blur(); // what a browser does to a focused button that becomes disabled
+    expect(document.activeElement).toBe(document.body);
+    await act(async () => finish());
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("leaves focus alone when the person moved it elsewhere meanwhile", async () => {
+    let finish = () => {};
+    render(
+      <>
+        <Action work={() => new Promise<void>((r) => (finish = r))} />
+        <input aria-label="Note" />
+      </>,
+    );
+    const button = screen.getByRole("button", { name: "Save" });
+    button.focus();
+    fireEvent.click(button);
+    screen.getByRole("textbox", { name: "Note" }).focus();
+    await act(async () => finish());
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Note" }));
+  });
+
+  it("runs a double activation once", async () => {
+    const work = vi.fn(() => new Promise<void>(() => {}));
+    render(<Action work={work} />);
+    const button = screen.getByRole("button", { name: "Save" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    fireEvent.keyDown(button, { key: "Enter" });
+    fireEvent.click(button);
+    expect(work).toHaveBeenCalledTimes(1);
   });
 });
