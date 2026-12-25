@@ -228,6 +228,14 @@ describe("MyPayslips", () => {
 });
 
 describe("MyPayroll overview", () => {
+  it("grows the net pay bars on load, as the design's chart does (UX-D-019)", async () => {
+    render(<MyPayroll api={api().api} />);
+    const chart = await screen.findByRole("list", { name: "Net pay by month" });
+    const bars = Array.from(chart.querySelectorAll("li > span[aria-hidden] > span"));
+    expect(bars.length).toBeGreaterThan(0);
+    for (const b of bars) expect(b.className).toContain("ac-grow-y");
+  });
+
   it("links the latest payslip into the Payslips tab and no longer repeats the list", async () => {
     const { api: client } = api();
     render(<MyPayroll api={client} />);

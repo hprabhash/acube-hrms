@@ -93,6 +93,7 @@ Use `Busy` (`apps/web/components/app/busy.tsx`) inside any button whose action r
 - **Sidebar and switch:** the sidebar glides on `--ease-glide`; the switch thumb uses `--ease-spring`, the one spring in the product.
 - **Refreshing:** `useLoad` reports a refetch through `onRefreshing`. `RefreshBar` (in the app header) shows a sweep across the top after 200 ms and sets `aria-busy` on `main`; the old data stays in place.
 - **A tab whose panel is loading:** `tabClass(on, true)` turns its underline into a sweep (`.ac-tab-loading`).
+- **Charts:** a bar grows once on load with `ac-grow-y` (from its foot, 700 ms) or `ac-grow-x` (from its start, 800 ms), on `--ease-enter` (`motion-css.test.ts`). A bar whose value changes later animates its width or height by transition, not by these.
 - **Sticky tabs:** `TabLinks sticky` holds the strip under the top bar (72px; 68px below `md`).
 
 ## Forms and tables (kit)

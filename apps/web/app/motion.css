@@ -166,6 +166,24 @@
   from { opacity: 0; transform: translateY(6px); }
 }
 
+/* Chart entrances (UX-D-019; Payslips.dc.html L263-266: .cbar and .cbarv): a bar grows from its
+ * foot or its start once, on load. `both` keeps it at nothing until its turn, so it is never seen
+ * full first. Under reduced motion the bars are simply there. */
+.ac-grow-y {
+  transform-origin: bottom;
+  animation: ac-grow-y 700ms var(--ease-enter) both;
+}
+.ac-grow-x {
+  transform-origin: left;
+  animation: ac-grow-x 800ms var(--ease-enter) both;
+}
+@keyframes ac-grow-y {
+  from { transform: scaleY(0); }
+}
+@keyframes ac-grow-x {
+  from { transform: scaleX(0); }
+}
+
 /* Hover and press feedback eases everywhere (UX-F-010): interactive elements that name no
  * transition of their own get the colour transition; any utility class overrides this (:where). */
 :where(a, button, summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"], tbody tr) {

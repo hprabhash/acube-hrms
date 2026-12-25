@@ -242,7 +242,7 @@ function NetPayTrend({ year }: { year: Summary[] }) {
             </span>
             <span aria-hidden="true" className="flex w-full flex-1 items-end justify-center">
               <span
-                className="w-[min(22px,70%)] rounded-[5px_5px_2px_2px]"
+                className="ac-grow-y w-[min(22px,70%)] rounded-[5px_5px_2px_2px]"
                 style={{
                   height: `${Math.max(4, (values[i]! / top) * 100)}%`,
                   background: i === peak ? "var(--ac-c2)" : "repeating-linear-gradient(135deg, var(--ac-c2) 0 2px, transparent 2px 5px)",
