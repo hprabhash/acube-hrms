@@ -6,7 +6,8 @@
 // invitation within the same window.
 import { useId, useState, type FormEvent } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { buttonClass, primaryClass, TextField } from "@/components/app/kit";
+import { Send } from "lucide-react";
+import { Busy, buttonClass, primaryClass, TextField } from "@/components/app/kit";
 import { goToSignIn } from "@/components/app/use-load";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { dateWords } from "@/features/payroll/settlement-logic";
@@ -78,7 +79,9 @@ export function FormerAccessSection({ api, exit }: { api: ApiClient; exit: Exit 
             {access.accepted ? `Signed in at ${access.email}.` : `Invited at ${access.email}; not signed in yet.`} {`Open to ${dateWords(access.lastDay)}.`}
           </p>
           <button type="button" className={buttonClass + " h-8 w-fit"} disabled={busy} onClick={end}>
-            End access
+            <Busy busy={busy} label="Ending access…">
+              End access
+            </Busy>
           </button>
           {error && (
             <p role="alert" className="text-[12px] text-ac-error">
@@ -107,7 +110,9 @@ export function FormerAccessSection({ api, exit }: { api: ApiClient; exit: Exit 
               className="min-w-64"
             />
             <button type="submit" className={primaryClass + " h-8"} disabled={busy}>
-              Send the invitation
+              <Busy busy={busy} label="Sending the invitation…" icon={Send}>
+                Send the invitation
+              </Busy>
             </button>
           </form>
         </>

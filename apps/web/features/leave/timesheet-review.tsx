@@ -156,7 +156,7 @@ export function TimesheetReview<T extends ReviewItem>({
           </ul>
           <div className="grid gap-1.5 border-t border-ac-border px-4 py-3">
             <button type="button" className={primaryClass} disabled={chosen.length === 0} onClick={onBulkApprove}>
-              <Check aria-hidden="true" className="size-[15px]" />
+              <Check aria-hidden="true" className="size-4" />
               {chosen.length > 0 ? `Approve ${chosen.length} selected` : "Select requests to approve"}
             </button>
             <p className="text-[12px] text-ac-muted">Weeks over their estimate are worth a look before approving in bulk.</p>
@@ -331,12 +331,11 @@ function WeekPane({
         <p className="text-[12px] text-ac-muted">Approving locks the week. Returning it sends it back to draft with your reason.</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={dangerOutlineClass} disabled={busy || !week} aria-label={`Return ${label} for correction`} onClick={onReturn}>
-            <Undo2 aria-hidden="true" className="size-[15px]" />
+            <Undo2 aria-hidden="true" className="size-4" />
             Return for correction
           </button>
           <button type="button" className={primaryClass} disabled={busy || !week} aria-label={`Approve ${label}`} onClick={onApprove}>
-            <Busy busy={busy} label="Approving…">
-              <Check aria-hidden="true" className="size-[15px]" />
+            <Busy busy={busy} label="Approving…" icon={Check} >
               Approve
             </Busy>
           </button>

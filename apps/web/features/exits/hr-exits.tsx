@@ -9,7 +9,7 @@
 import { useState } from "react";
 import {
   ChartLine,
-  CircleCheckBig,
+  CircleCheck,
   Clock,
   Plus,
   Settings,
@@ -66,7 +66,7 @@ export function HrExits({
                 href="/hr/exits/settings"
                 className={cn(buttonClass, "h-8 border-ac-border-strong")}
               >
-                <Settings aria-hidden="true" className="size-[15px]" />
+                <Settings aria-hidden="true" className="size-4" />
                 Exit settings
               </a>
               <button
@@ -74,7 +74,7 @@ export function HrExits({
                 className={cn(primaryClass, "h-8 px-3.5")}
                 onClick={() => setStarting(true)}
               >
-                <Plus aria-hidden="true" className="size-[15px]" />
+                <Plus aria-hidden="true" className="size-4" />
                 Record separation
               </button>
             </>
@@ -82,7 +82,7 @@ export function HrExits({
         }
         kpis={
           // Icons from the design's KPI_IC (L2086): ChartLine for a count, Clock for the warning,
-          // CircleCheckBig for the success (UX-E-311).
+          // CircleCheck for the success (UX-E-311).
           k && (
             <KpiStrip label="Exits at a glance">
               <HkKpi
@@ -108,7 +108,7 @@ export function HrExits({
                 subTone="warning"
               />
               <HkKpi
-                icon={CircleCheckBig}
+                icon={CircleCheck}
                 tone="success"
                 label="Exited (12 months)"
                 value={k.exitedLast12Months}

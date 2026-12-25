@@ -25,7 +25,7 @@ export default async function OnboardingSettingsPage() {
           actions={
             // The same back link as Exit settings (UX-E-310): a button in the header card's actions.
             <Link href="/hr/onboarding" className={buttonClass}>
-              <ArrowLeft aria-hidden="true" className="size-[15px]" />
+              <ArrowLeft aria-hidden="true" className="size-4" />
               Back to onboarding
             </Link>
           }

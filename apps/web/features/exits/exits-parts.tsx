@@ -10,16 +10,16 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import {
   ChevronLeft,
-  Filter as FilterIcon,
   Flag,
   Layers,
   LayoutGrid,
+  ListFilter,
   Search,
   TableProperties,
   X,
   type LucideIcon,
 } from "lucide-react";
-import { buttonClass, inputClass } from "@/components/app/kit";
+import { buttonClass, inputClass, IconTip } from "@/components/app/kit";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -90,7 +90,7 @@ export function ClearanceBar({ x }: { x: ExitSummary }) {
       >
         <span
           className={cn(
-            "block h-full rounded-[3px]",
+            "transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-full rounded-[3px]",
             c.warn ? "bg-ac-warning" : "bg-ac-c2",
           )}
           style={{ width: `${c.percent}%` }}
@@ -181,7 +181,7 @@ function useView(): [View, (v: View) => void] {
 
 function FieldIcon({ field }: { field: FilterField }) {
   const Icon = FIELD_ICON[field];
-  return <Icon aria-hidden="true" className="size-[13px]" strokeWidth={1.9} />;
+  return <Icon aria-hidden="true" className="size-3.5" strokeWidth={1.9} />;
 }
 
 export function ExitTable({
@@ -252,7 +252,7 @@ export function ExitTable({
         <span className="relative max-[720px]:w-full">
           <Search
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ac-muted"
+            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ac-muted"
           />
           <input
             type="search"
@@ -278,7 +278,7 @@ export function ExitTable({
                 "h-8 border-ac-border-strong px-2.5 text-ac-fg-2 hover:text-ac-fg data-[state=open]:bg-ac-hover",
               )}
             >
-              <FilterIcon aria-hidden="true" className="size-3.5" />
+              <ListFilter aria-hidden="true" className="size-4" />
               Filter
               {filters.length > 0 && (
                 <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ac-primary px-1 text-[11px] font-semibold text-ac-primary-fg tabular-nums">
@@ -309,7 +309,7 @@ export function ExitTable({
                     >
                       <Icon
                         aria-hidden="true"
-                        className="size-[15px] text-ac-muted"
+                        className="size-4 text-ac-muted"
                         strokeWidth={1.9}
                       />
                       <span className="min-w-0 flex-1 truncate">
@@ -336,7 +336,7 @@ export function ExitTable({
                     setPicking(null);
                   }}
                 >
-                  <ChevronLeft aria-hidden="true" className="size-[13px]" />
+                  <ChevronLeft aria-hidden="true" className="size-3.5" />
                   {`Back to fields`}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator className="bg-ac-border" />
@@ -402,24 +402,24 @@ export function ExitTable({
                 ["cards", "Card view", LayoutGrid],
               ] as const
             ).map(([v, label, Icon]) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={view === v}
-                aria-label={label}
-                title={label}
-                onClick={() => setView(v)}
-                className={cn(
-                  "grid size-[26px] place-items-center rounded-[7px] text-ac-fg-2 outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                  view === v && "bg-ac-card text-ac-fg shadow-xs",
-                )}
-              >
-                <Icon
-                  aria-hidden="true"
-                  className="size-[15px]"
-                  strokeWidth={1.75}
-                />
-              </button>
+              <IconTip key={v} tip={label}>
+                <button
+                  type="button"
+                  aria-pressed={view === v}
+                  aria-label={label}
+                  onClick={() => setView(v)}
+                  className={cn(
+                    "grid size-[26px] place-items-center rounded-[7px] text-ac-fg-2 outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                    view === v && "bg-ac-card text-ac-fg shadow-xs",
+                  )}
+                >
+                  <Icon
+                    aria-hidden="true"
+                    className="size-3.5"
+                    strokeWidth={1.75}
+                  />
+                </button>
+              </IconTip>
             ))}
           </div>
         </div>
@@ -450,14 +450,16 @@ export function ExitTable({
                   {op}
                 </button>
                 <span className="px-1 font-semibold text-ac-fg">{value}</span>
-                <button
-                  type="button"
-                  aria-label={`Remove ${label} filter`}
-                  onClick={() => setFilter(f.field, "")}
-                  className="grid h-full place-items-center px-2 text-ac-muted outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:ring-inset"
-                >
-                  <X aria-hidden="true" className="size-3" />
-                </button>
+                <IconTip tip={`Remove ${label} filter`}>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${label} filter`}
+                    onClick={() => setFilter(f.field, "")}
+                    className="grid h-full place-items-center px-2 text-ac-muted outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:ring-inset"
+                  >
+                    <X aria-hidden="true" className="size-4" />
+                  </button>
+                </IconTip>
               </span>
             );
           })}

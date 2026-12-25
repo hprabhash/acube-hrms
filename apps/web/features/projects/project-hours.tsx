@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { ErrorState, FormDialog, LoadingRows, buttonClass, cardClass } from "@/components/app/kit";
+import { ErrorState, FormDialog, LoadingRows, buttonClass, cardClass, IconTip } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
@@ -62,15 +62,19 @@ export function ProjectHours({
           <p className="text-[13px] text-ac-muted">Every timesheet entry on this project. Reporting managers approve the weeks; you can query an entry.</p>
         </div>
         <div className="flex items-center gap-1">
-          <button type="button" className={cn(buttonClass, "px-2")} aria-label="Previous month" onClick={() => setShift((s) => s - 1)}>
-            <ChevronLeft aria-hidden="true" className="size-4" />
-          </button>
+          <IconTip tip="Previous month">
+            <button type="button" className={cn(buttonClass, "px-2")} aria-label="Previous month" onClick={() => setShift((s) => s - 1)}>
+              <ChevronLeft aria-hidden="true" className="size-4" />
+            </button>
+          </IconTip>
           <span aria-live="polite" className="min-w-[120px] text-center text-[13px] font-semibold text-ac-fg">
             {month.label}
           </span>
-          <button type="button" className={cn(buttonClass, "px-2")} aria-label="Next month" disabled={shift >= 0} onClick={() => setShift((s) => s + 1)}>
-            <ChevronRight aria-hidden="true" className="size-4" />
-          </button>
+          <IconTip tip="Next month">
+            <button type="button" className={cn(buttonClass, "px-2")} aria-label="Next month" disabled={shift >= 0} onClick={() => setShift((s) => s + 1)}>
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </button>
+          </IconTip>
           {canExport && (
             <ExportFileButton
               api={api}

@@ -8,7 +8,8 @@
 // stays editable (IMP-133 spec, point 9), and the API still requires it (BR-PRJ-001).
 import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { Busy, SelectField, TextField, buttonClass, inputClass, primaryClass } from "@/components/app/kit";
+import { CircleAlert } from "lucide-react";
+import { Busy, SelectField, TextField, buttonClass, inputClass, primaryClass, tabClass, tabStripClass } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -86,13 +87,15 @@ export function Drawer({
             tabIndex={0}
             className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-5 py-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:ring-inset"
           >
-            {problem && (
-              <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-                {problem}
-              </p>
-            )}
             {children}
           </div>
+          {/* The refusal sits by the buttons just pressed, not above the fields (UX-F-047). */}
+          {problem && (
+            <p role="alert" className="mx-5 my-3 flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
+              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+              {problem}
+            </p>
+          )}
           <div className="flex flex-wrap justify-end gap-2 border-t border-ac-border px-5 py-3">
             <button type="button" className={buttonClass} onClick={onClose} disabled={busy}>
               Cancel
@@ -403,7 +406,7 @@ export function ProjectForm({
       onSubmit={() => void save()}
       formRef={formRef}
       above={
-        <div role="tablist" aria-label="Steps" className="flex gap-1 border-b border-ac-border px-5">
+        <div role="tablist" aria-label="Steps" className={cn(tabStripClass, "mx-0 px-4")}>
           {STEPS.map((s, i) => (
             <button
               key={s.id}
@@ -413,10 +416,8 @@ export function ProjectForm({
               aria-selected={step === s.id}
               aria-controls={`panel-${s.id}`}
               onClick={() => setStep(s.id)}
-              className={cn(
-                "-mb-px flex items-center gap-1.5 border-b-2 px-2 py-2.5 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                step === s.id ? "border-ac-primary font-semibold text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-              )}
+              // The kit's tab classes (UX-F-023), with the step number as the tab's lead.
+              className={tabClass(step === s.id)}
             >
               <span aria-hidden="true" className="grid size-5 place-items-center rounded-full bg-ac-hover text-[11px] tabular-nums">
                 {i + 1}

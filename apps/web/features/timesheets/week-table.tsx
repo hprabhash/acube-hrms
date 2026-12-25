@@ -7,8 +7,8 @@
 //    bar with the week total, Add entry and Submit week (UX-C-015).
 // Day bars are measured against the week's daily limit: the API gives no daily target.
 import { useRef, type KeyboardEvent } from "react";
-import { Clock, Copy, Lock, Pencil, Plus, Trash2 } from "lucide-react";
-import { Busy, cardClass, primaryClass } from "@/components/app/kit";
+import { Clock, Copy, Lock, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { Busy, cardClass, primaryClass, IconTip } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
 import {
   dayLabel,
@@ -103,7 +103,7 @@ export function DayStrip({
                   className="h-1 overflow-hidden rounded-[2px] bg-ac-surface-2"
                 >
                   <span
-                    className="block h-full bg-ac-c2"
+                    className="transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-full bg-ac-c2"
                     style={{ width: `${pct}%` }}
                   />
                 </span>
@@ -143,7 +143,7 @@ function DoneBar({ pct }: { pct: number | null | undefined }) {
         <span
           data-done-bar=""
           className={cn(
-            "block h-full rounded-[3px]",
+            "transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-full rounded-[3px]",
             pct >= 100 ? "bg-ac-success" : "bg-ac-c2",
           )}
           style={{ width: `${Math.min(100, pct)}%` }}
@@ -194,22 +194,26 @@ function RowActions({
     );
   return (
     <>
-      <button
-        type="button"
-        className={cls}
-        aria-label={`Edit “${e.title}” on ${day}`}
-        onClick={() => actions.onEdit(e)}
-      >
-        <Pencil aria-hidden="true" className={icon} />
-      </button>
-      <button
-        type="button"
-        className={cls}
-        aria-label={`Copy “${e.title}” on ${day} to a day`}
-        onClick={() => actions.onCopy(e)}
-      >
-        <Copy aria-hidden="true" className={icon} />
-      </button>
+      <IconTip tip={`Edit “${e.title}” on ${day}`}>
+        <button
+          type="button"
+          className={cls}
+          aria-label={`Edit “${e.title}” on ${day}`}
+          onClick={() => actions.onEdit(e)}
+        >
+          <Pencil aria-hidden="true" className={icon} />
+        </button>
+      </IconTip>
+      <IconTip tip={`Copy “${e.title}” on ${day} to a day`}>
+        <button
+          type="button"
+          className={cls}
+          aria-label={`Copy “${e.title}” on ${day} to a day`}
+          onClick={() => actions.onCopy(e)}
+        >
+          <Copy aria-hidden="true" className={icon} />
+        </button>
+      </IconTip>
       <button
         type="button"
         className={cls}
@@ -695,6 +699,7 @@ export function MobileBar({
             disabled={n === 0}
             onClick={onSubmit}
           >
+            <Send aria-hidden="true" className="size-4" />
             Submit week
           </button>
         </div>

@@ -97,6 +97,30 @@ describe("Projects tab", () => {
     expect(screen.getByText("Nothing matches")).toBeTruthy();
   });
 
+  // UX-B-044: the Filter (Manager, Client, Billing) and Sort popovers of the shared table.
+  it("filters by billing and sorts by end date", async () => {
+    const { api: a } = api();
+    render(<ClientsProjects api={a} tab="projects" today={TODAY} can={ALL} />);
+    const table = await screen.findByRole("table", { name: "Projects" });
+    const user = userEvent.setup();
+    screen.getByRole("button", { name: "Filter" }).focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menuitem", { name: /Manager/ });
+    // Manager, Client, Billing; then the values Billable, Non-billable.
+    await user.keyboard("{ArrowDown}{ArrowDown}{ArrowRight}");
+    await screen.findByRole("menuitemcheckbox", { name: /Non-billable/ });
+    await user.keyboard("{ArrowDown}{Enter}{Escape}{Escape}");
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(within(table).getAllByRole("row")[1]!.textContent).toMatch(/Route Optimiser/);
+    expect(screen.getByRole("button", { name: "Filter, 1 applied" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Filter, 1 applied" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Clear filters" }));
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: "Sort, by name" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Ending soonest" }));
+    expect(within(table).getAllByRole("row")[1]!.textContent).toMatch(/Route Optimiser/);
+  });
+
   // Z-36 (D-26 (8)): the income tab, for all-branch billing viewers.
   it("links the income tab only for billing viewers", async () => {
     const { api: a } = api();

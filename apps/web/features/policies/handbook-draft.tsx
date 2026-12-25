@@ -8,7 +8,7 @@
 import { useId, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { ArrowDown, ArrowUp, CircleAlert, FilePlus2, Plus, RotateCcw, Save, Send, Trash2 } from "lucide-react";
-import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, TextField, buttonClass, cardClass, dangerClass, primaryClass } from "@/components/app/kit";
+import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, TextField, buttonClass, cardClass, dangerClass, primaryClass, IconTip } from "@/components/app/kit";
 import { goToSignIn, useLoad, type Loaded } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
@@ -343,31 +343,37 @@ export function DraftEditor({
                       </span>
                     )}
                   </button>
-                  <button type="button" className="ac-hit grid size-7 place-items-center rounded-xs text-ac-fg-2 outline-none hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-40" aria-label={`Move ${name} up`} disabled={i === 0 || busy !== null} onClick={() => move(i, -1)}>
-                    <ArrowUp aria-hidden="true" className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    className="ac-hit grid size-7 place-items-center rounded-xs text-ac-fg-2 outline-none hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-40"
-                    aria-label={`Move ${name} down`}
-                    disabled={i === form.chapters.length - 1 || busy !== null}
-                    onClick={() => move(i, 1)}
-                  >
-                    <ArrowDown aria-hidden="true" className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    className="ac-hit grid size-7 place-items-center rounded-xs text-ac-error outline-none hover:bg-ac-error-soft focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-40"
-                    aria-label={`Remove ${name}`}
-                    disabled={busy !== null}
-                    onClick={() => {
-                      const cs = form.chapters.filter((x) => x.key !== c.key);
-                      change({ ...form, chapters: cs });
-                      if (on) setSelected(cs[Math.min(i, cs.length - 1)]?.key ?? null);
-                    }}
-                  >
-                    <Trash2 aria-hidden="true" className="size-3.5" />
-                  </button>
+                  <IconTip tip={`Move ${name} up`}>
+                    <button type="button" className="ac-hit grid size-7 place-items-center rounded-xs text-ac-fg-2 outline-none hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-40" aria-label={`Move ${name} up`} disabled={i === 0 || busy !== null} onClick={() => move(i, -1)}>
+                      <ArrowUp aria-hidden="true" className="size-3.5" />
+                    </button>
+                  </IconTip>
+                  <IconTip tip={`Move ${name} down`}>
+                    <button
+                      type="button"
+                      className="ac-hit grid size-7 place-items-center rounded-xs text-ac-fg-2 outline-none hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-40"
+                      aria-label={`Move ${name} down`}
+                      disabled={i === form.chapters.length - 1 || busy !== null}
+                      onClick={() => move(i, 1)}
+                    >
+                      <ArrowDown aria-hidden="true" className="size-3.5" />
+                    </button>
+                  </IconTip>
+                  <IconTip tip={`Remove ${name}`}>
+                    <button
+                      type="button"
+                      className="ac-hit grid size-7 place-items-center rounded-xs text-ac-error outline-none hover:bg-ac-error-soft focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-40"
+                      aria-label={`Remove ${name}`}
+                      disabled={busy !== null}
+                      onClick={() => {
+                        const cs = form.chapters.filter((x) => x.key !== c.key);
+                        change({ ...form, chapters: cs });
+                        if (on) setSelected(cs[Math.min(i, cs.length - 1)]?.key ?? null);
+                      }}
+                    >
+                      <Trash2 aria-hidden="true" className="size-3.5" />
+                    </button>
+                  </IconTip>
                 </li>
               );
             })}

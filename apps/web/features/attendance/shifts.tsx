@@ -6,8 +6,8 @@
 // IMP-157: the half-day threshold and the "Absent?" flag are editable, with their source and an org admin's lock (IMP-152).
 import { useEffect, useState } from "react";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { Lock, Plus } from "lucide-react";
-import { EmptyState, ErrorState, LoadingRows, StatusPill, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { Check, Lock, Plus } from "lucide-react";
+import { Busy, EmptyState, ErrorState, LoadingRows, StatusPill, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -699,7 +699,8 @@ function StateLimits({ rules }: { rules: readonly Schemas["StateRule"][] }) {
 
 function BranchShifts({ api, shifts, canManage, onChanged }: { api: ApiClient; shifts: readonly Shift[]; canManage: boolean; onChanged: () => void }) {
   const [branches, reload] = useLoad(() => listBranches(api), [api]);
-  const [problem, setProblem] = useState<string | null>(null);
+  // A refusal shows on the branch row just changed, not above the list (UX-F-047).
+  const [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
   const active = shifts.filter((s) => s.active);
   return (
     <section aria-labelledby="branch-shifts-h" className={sectionClass}>
@@ -711,11 +712,6 @@ function BranchShifts({ api, shifts, canManage, onChanged }: { api: ApiClient; s
       ) : (
         <>
       <p className="text-[13px] text-ac-muted">The shift of a branch&apos;s people who have none of their own. Without one, nobody there is marked late.</p>
-      {problem && (
-        <p role="alert" className="text-[13px] text-ac-error">
-          {problem}
-        </p>
-      )}
       <ul className="grid">
         {branches.data
           .filter((b) => b.status === "active")
@@ -740,11 +736,13 @@ function BranchShifts({ api, shifts, canManage, onChanged }: { api: ApiClient; s
                     reload();
                     onChanged();
                   } else
-                    setProblem(
-                      r.kind === "invalid" && r.fields.shiftId === "daily_cap"
-                        ? `That shift is longer than the daily limit for ${b.state ?? "this branch"} (provisional default, BR-ATT-001).`
-                        : failMessage(r),
-                    );
+                    setProblem({
+                      id: b.id,
+                      text:
+                        r.kind === "invalid" && r.fields.shiftId === "daily_cap"
+                          ? `That shift is longer than the daily limit for ${b.state ?? "this branch"} (provisional default, BR-ATT-001).`
+                          : failMessage(r),
+                    });
                 }}
               >
                 <option value="">No shift</option>
@@ -754,6 +752,11 @@ function BranchShifts({ api, shifts, canManage, onChanged }: { api: ApiClient; s
                   </option>
                 ))}
               </select>
+              {problem?.id === b.id && (
+                <p role="alert" className="basis-full text-[13px] text-ac-error">
+                  {problem.text}
+                </p>
+              )}
             </li>
           ))}
       </ul>
@@ -821,7 +824,9 @@ function Safeguards({ api, settings, canManage, onSaved }: { api: ApiClient; set
             else setProblem(failMessage(r));
           }}
         >
-          Confirm safeguards
+          <Busy busy={busy} label="Confirming…" icon={Check}>
+            Confirm safeguards
+          </Busy>
         </button>
       )}
     </section>

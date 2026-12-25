@@ -7,7 +7,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
-import { Lock, Minus, Plus } from "lucide-react";
+import { Lock, Minus, Plus, Save } from "lucide-react";
 import { Busy, ErrorState, LoadingRows, PageHeader, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
@@ -84,7 +84,6 @@ function SettingsForm({ api, s, etag, locked, onSaved }: { api: ApiClient; s: Ap
         void submit();
       }}
     >
-      {problem && <Problem>{problem}</Problem>}
       <fieldset className="grid gap-3" aria-describedby={errors.labels ? "labels-e" : "labels-h"}>
         <legend className="text-[14px] font-semibold text-ac-fg">Rating scale</legend>
         <p id="labels-h" className="text-[12px] text-ac-muted">
@@ -177,9 +176,10 @@ function SettingsForm({ api, s, etag, locked, onSaved }: { api: ApiClient; s: Ap
           />
         </div>
       </fieldset>
-      <div>
+      <div className="grid justify-items-start gap-3">
+        {problem && <Problem>{problem}</Problem>}
         <button type="submit" className={primaryClass} disabled={off}>
-          <Busy busy={busy} label="Saving…">
+          <Busy busy={busy} label="Saving…" icon={Save}>
             Save settings
           </Busy>
         </button>

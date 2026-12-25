@@ -214,7 +214,7 @@ export function MyAppraisals({ api, timeZone, tabs }: { api: ApiClient; timeZone
       actions={
         earlier.length > 0 && (
           <a href="#previous-reviews" className={buttonClass}>
-            <FileText aria-hidden="true" className="size-[15px]" />
+            <FileText aria-hidden="true" className="size-4" />
             Previous reviews
           </a>
         )

@@ -12,10 +12,10 @@
 // KL-110). The design's 360ms tab loading (L2092) is not copied: nothing loads.
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ChartLine, CircleCheckBig, Clock, FileText, Laptop, Plus, Settings, TriangleAlert, User } from "lucide-react";
+import { ChartLine, CircleCheck, Clock, FileText, Laptop, Plus, Settings, TriangleAlert, User } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFocusAfter } from "@/components/app/focus-after";
-import { buttonClass, cardClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass, TabCount, TabIcon, tabClass, tabStripClass } from "@/components/app/kit";
+import { Busy, buttonClass, cardClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass, TabCount, TabIcon, tabClass, tabStripClass } from "@/components/app/kit";
 import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
@@ -128,13 +128,13 @@ export function HrOnboarding({
             <>
               {canSettings && (
                 <Link href="/hr/onboarding/settings" className={cn(buttonClass, "h-8 px-3.5")}>
-                  <Settings aria-hidden="true" className="size-[15px]" />
+                  <Settings aria-hidden="true" className="size-4" />
                   Settings
                 </Link>
               )}
               {manages && (
                 <button type="button" className={cn(primaryClass, "h-8 px-3.5")} onClick={() => setAdding(true)}>
-                  <Plus aria-hidden="true" className="size-[15px]" />
+                  <Plus aria-hidden="true" className="size-4" />
                   Add new joiner
                 </button>
               )}
@@ -237,14 +237,14 @@ function Pipeline({
   return (
     <>
       {/* The KPI card (`.pr-card.pr-stats` L1133, kpi() L2087-2089): icon chips in the design's
-          tones, ChartLine for a count, Clock for the warning and CircleCheckBig for the success. */}
+          tones, ChartLine for a count, Clock for the warning and CircleCheck for the success. */}
       <div className={cn(cardClass, "overflow-hidden [&>section]:border-t-0")}>
         <KpiStrip label="Onboarding at a glance">
           <HkKpi icon={ChartLine} tone="primary" label={`Joining in ${monthName(data.today)}`} value={k.joiningThisMonth} sub={nextWords(k)} />
           <HkKpi icon={Clock} tone="warning" label="Documents pending" value={k.documentsPending} sub={`Across ${plural(k.documentsPendingJoiners, "joiner")}`} subTone="warning" />
           <HkKpi icon={ChartLine} tone="primary" label="IT setups due" value={k.itSetupsDue} sub="Joiners with IT items pending" />
           <HkKpi
-            icon={CircleCheckBig}
+            icon={CircleCheck}
             tone="success"
             label="Avg time to ready"
             value={k.averageDaysToReady === null ? "—" : plural(k.averageDaysToReady, "day")}
@@ -376,7 +376,9 @@ function AttentionItem({ a, manages, busy, onAct }: { a: Attention; manages: boo
         <small className="block text-[12px] break-words text-ac-muted">{row.detail}</small>
       </span>
       <button type="button" aria-label={aria} className={ghostSmall} disabled={busy} onClick={() => onAct(row.action)}>
-        {label}
+        <Busy busy={busy} label={`${label}: in progress`}>
+          {label}
+        </Busy>
       </button>
     </li>
   );
@@ -390,7 +392,7 @@ function BoardCard({ card: c, dot, onOpen }: { card: Card; dot: string; onOpen: 
   const rest = useId();
   const [, tone] = READINESS[c.readiness];
   return (
-    <li className="relative flex w-full flex-col gap-3 rounded-xl border border-ac-border bg-ac-card p-3 text-ac-fg shadow-xs transition-[border-color,transform] duration-150 hover:-translate-y-px hover:border-ac-border-strong has-[button:focus-visible]:ring-[3px] has-[button:focus-visible]:ring-ac-ring/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+    <li className="relative flex w-full flex-col gap-3 rounded-xl border border-ac-border bg-ac-card p-3 text-ac-fg shadow-xs transition-[border-color,transform] duration-(--duration-fast) hover:-translate-y-px hover:border-ac-border-strong has-[button:focus-visible]:ring-[3px] has-[button:focus-visible]:ring-ac-ring/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
       <span className="flex items-center gap-2.5">
         <PersonAvatar name={c.employee.displayName} />
         <span className="min-w-0 flex-1">
@@ -420,7 +422,7 @@ function BoardCard({ card: c, dot, onOpen }: { card: Card; dot: string; onOpen: 
       </span>
       {c.blockerNote && (
         <span className="flex items-start gap-1.5 rounded-lg bg-ac-warning-soft px-[9px] py-[7px] text-[12px] leading-[1.35] font-medium break-words text-ac-warning">
-          <TriangleAlert aria-hidden="true" className="mt-px size-3 shrink-0" />
+          <TriangleAlert aria-hidden="true" className="mt-px size-3.5 shrink-0" />
           {c.blockerNote}
         </span>
       )}

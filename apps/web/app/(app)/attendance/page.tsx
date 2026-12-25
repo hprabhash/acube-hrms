@@ -25,7 +25,7 @@ export default async function AttendancePage() {
           description="Your check-ins, hours and what each day was. Select a day to see its check-ins."
           actions={
             <Link href="/leave" className={primaryClass}>
-              <CalendarDays aria-hidden="true" className="size-[15px]" />
+              <CalendarDays aria-hidden="true" className="size-4" />
               Apply leave or WFH
             </Link>
           }

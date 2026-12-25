@@ -6,7 +6,7 @@
 // the version as If-Match; exits already submitted keep their notice (the API's rule).
 import { useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Save } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFirstErrorFocus } from "@/components/app/first-error-focus";
 import {
@@ -128,7 +128,7 @@ export function ExitSettingsView({
         description={DESCRIPTION}
         actions={
           <Link href="/hr/exits" className={buttonClass}>
-            <ArrowLeft aria-hidden="true" className="size-[15px]" />
+            <ArrowLeft aria-hidden="true" className="size-4" />
             Back to exits
           </Link>
         }
@@ -348,7 +348,6 @@ function SettingsForm({
 
   return (
     <form ref={formRef} noValidate onSubmit={submit} className="grid gap-5">
-      {problem && <Problem>{problem}</Problem>}
       <section
         aria-labelledby={`${base}-n`}
         className={cn(cardClass, "grid gap-4 px-5 py-4 shadow-xs")}
@@ -463,9 +462,10 @@ function SettingsForm({
           </div>
         </div>
       </section>
+      {problem && <Problem>{problem}</Problem>}
       <div className="flex justify-end">
         <button type="submit" className={primaryClass} disabled={busy}>
-          <Busy busy={busy} label="Saving…">
+          <Busy busy={busy} label="Saving…" icon={Save}>
             Save settings
           </Busy>
         </button>

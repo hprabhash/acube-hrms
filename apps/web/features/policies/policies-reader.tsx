@@ -8,7 +8,7 @@
 // read; a version that is only a PDF keeps Open PDF and the checkbox here.
 import { useId, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { BookOpen, CircleAlert, CircleCheck, FileText } from "lucide-react";
+import { BookOpen, Check, CircleAlert, CircleCheck, FileText } from "lucide-react";
 import { Busy, EmptyState, ErrorState, LoadingRows, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
@@ -179,7 +179,7 @@ function PolicyCard({
               </span>
             </label>
             <button type="submit" className={primaryClass} disabled={!agree || busy}>
-              <Busy busy={busy} label="Recording…">
+              <Busy busy={busy} label="Recording…" icon={Check} iconStroke={2.25}>
                 Acknowledge
               </Busy>
             </button>
@@ -274,7 +274,6 @@ export function PoliciesReader({
           ? "You're up to date: nothing waits for your acknowledgement."
           : `${waiting} ${waiting === 1 ? "document waits" : "documents wait"} for your acknowledgement.`}
       </p>
-      {pdf.problem && <ErrorState message={pdf.problem} />}
       <ul className="grid gap-3" aria-label="Policy documents">
         {items.map((p) => (
           <PolicyCard

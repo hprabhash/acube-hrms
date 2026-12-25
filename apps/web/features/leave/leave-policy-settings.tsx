@@ -7,7 +7,7 @@
 // adviser confirms them; nothing here claims compliance. Then the year's close: preview, confirm.
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { CircleAlert, Lock } from "lucide-react";
+import { CircleAlert, Lock, Save, TriangleAlert } from "lucide-react";
 import { Busy, ErrorState, LoadingRows, SelectField, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
@@ -157,7 +157,7 @@ function PolicyForm({ api, canManage, today }: { api: ApiClient; canManage: bool
         />
         {w && (
           <p className="flex items-start gap-1.5 rounded-md bg-ac-warning-soft px-2 py-1 text-[12px] text-ac-fg">
-            <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-ac-warning" />
+            <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-ac-warning" />
             <span>
               Below the minimum of {w.minimum} ({w.source})
             </span>
@@ -306,7 +306,7 @@ function PolicyForm({ api, canManage, today }: { api: ApiClient; canManage: bool
             Discard changes
           </button>
           <button type="button" className={primaryClass} disabled={!draft || busy || locked} onClick={() => void save()}>
-            <Busy busy={busy} label="Saving…">
+            <Busy busy={busy} label="Saving…" icon={Save}>
               Save leave policy
             </Busy>
           </button>

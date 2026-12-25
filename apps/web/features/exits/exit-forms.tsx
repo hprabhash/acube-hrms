@@ -231,7 +231,6 @@ export function StartExitForm({
           className="flex min-h-0 flex-1 flex-col"
         >
           <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-5 pt-[18px] pb-5">
-            {problem && <Problem>{problem}</Problem>}
             {person ? (
               <div className="grid gap-1">
                 <span className={fieldLabel}>Employee</span>
@@ -344,6 +343,12 @@ export function StartExitForm({
               <FieldError id={id("note-e")}>{shown.note}</FieldError>
             </div>
           </div>
+          {/* The refusal sits by the buttons just pressed, not above the fields (UX-F-047). */}
+          {problem && (
+            <div className="px-5 pb-3">
+              <Problem>{problem}</Problem>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-ac-border bg-ac-card/90 py-3 pr-4 pl-5">
             <button
               type="button"
@@ -358,7 +363,7 @@ export function StartExitForm({
               className={cn(primaryClass, "h-8 px-3.5")}
               disabled={busy}
             >
-              <Busy busy={busy} label="Starting separation…" icon={Check} iconClassName="size-3.5" iconStroke={2.25}>
+              <Busy busy={busy} label="Starting separation…" icon={Check} iconStroke={2.25}>
                 Start separation
               </Busy>
             </button>

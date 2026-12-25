@@ -212,7 +212,7 @@ export function MySeparation({
                       disabled={busy}
                       onClick={() => void withdraw()}
                     >
-                      <Busy busy={busy} label="Withdrawing…" icon={Undo2} iconClassName="size-[15px]">
+                      <Busy busy={busy} label="Withdrawing…" icon={Undo2} >
                         Withdraw resignation
                       </Busy>
                     </button>
@@ -222,7 +222,7 @@ export function MySeparation({
                       className={cn(buttonClass, "h-8 border-ac-border-strong")}
                       onClick={() => setResigning(true)}
                     >
-                      <Send aria-hidden="true" className="size-[15px]" />
+                      <Send aria-hidden="true" className="size-4" />
                       Submit resignation
                     </button>
                   )}
@@ -485,7 +485,6 @@ function ResignForm({
           </DialogDescription>
         </div>
         <form ref={formRef} noValidate onSubmit={submit} className="grid gap-4">
-          {problem && <Problem>{problem}</Problem>}
           <div className="grid gap-1.5">
             <label htmlFor={id("lwd")} className={fieldLabel}>
               Proposed last working day
@@ -575,6 +574,7 @@ function ResignForm({
             </div>
           )}
           <p className="text-[12px] text-ac-muted">{`Notice period is ${terms.noticeDays} days as ${terms.tier === "probation" ? "an employee on probation" : "a confirmed employee"}: your last working day by notice is ${dayWords(terms.policyLastWorkingDay)}.`}</p>
+          {problem && <Problem>{problem}</Problem>}
           <div className="flex flex-wrap justify-end gap-2">
             <button
               type="button"
@@ -589,7 +589,7 @@ function ResignForm({
               className={cn(primaryClass, "h-8 px-3.5")}
               disabled={busy}
             >
-              <Busy busy={busy} label="Submitting resignation…" icon={Check} iconClassName="size-3.5" iconStroke={2.25}>
+              <Busy busy={busy} label="Submitting resignation…" icon={Check} iconStroke={2.25}>
                 Submit resignation
               </Busy>
             </button>

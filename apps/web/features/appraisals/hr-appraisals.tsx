@@ -8,7 +8,7 @@
 import { useId, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
-import { ArrowLeft, CalendarCog, CalendarPlus, CircleCheck, Clock, Lock, Mail, PenLine, Settings, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, CalendarCog, CalendarPlus, Check, CircleCheck, Clock, Lock, Mail, PenLine, Settings, UserPlus, Users } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -110,7 +110,7 @@ function Funnel({ cycle: c, counts, today }: { cycle: AppraisalCycle; counts: Ap
                 <span className="text-[12px] text-ac-fg-2 tabular-nums">{`${f.n} of ${counts.total} · ${pct}%`}</span>
               </div>
               <span aria-hidden="true" className="block h-2 overflow-hidden rounded-full bg-ac-surface-2">
-                <span className={cn("block h-full rounded-full", f.fill)} style={{ width: `${pct}%` }} />
+                <span className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-full rounded-full", f.fill)} style={{ width: `${pct}%` }} />
               </span>
               <span className={cn("mt-[5px] block text-[11.5px]", f.due[1])}>{f.due[0]}</span>
             </div>
@@ -141,7 +141,7 @@ function Meter({ n, of, fill, warn }: { n: number; of: number; fill: string; war
         <span className="text-[11.5px] text-ac-muted tabular-nums">{`${pct}%`}</span>
       </span>
       <span aria-hidden="true" className="mt-1.5 block h-[5px] overflow-hidden rounded-[3px] bg-ac-surface-2">
-        <span className={cn("block h-full rounded-[3px]", warn ? "bg-ac-warning" : fill)} style={{ width: `${pct}%` }} />
+        <span className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-full rounded-[3px]", warn ? "bg-ac-warning" : fill)} style={{ width: `${pct}%` }} />
       </span>
     </span>
   );
@@ -501,7 +501,7 @@ function AppraisalDialog({
               </button>
               {state.data.canSignOff && (
                 <button type="button" className={primaryClass} disabled={busy !== null} onClick={() => void sign()}>
-                  <Busy busy={busy === "sign"} label="Signing off…">
+                  <Busy busy={busy === "sign"} label="Signing off…" icon={Check}>
                     Sign off
                   </Busy>
                 </button>

@@ -8,7 +8,7 @@
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
-import { ErrorState, FormDialog, LoadingRows, NoAccess, TextField, buttonClass, cardClass } from "@/components/app/kit";
+import { Busy, ErrorState, FormDialog, LoadingRows, NoAccess, TextField, buttonClass, cardClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -234,14 +234,15 @@ const STATE_WORDS: Record<ScheduledPolicyChange["state"], string> = { pending: "
 function AheadDialog({ api, area, timeZone, onClose }: { api: ApiClient; area: PolicySetting; timeZone: string; onClose: () => void }) {
   const [state, reload] = useLoad(() => listScheduledChanges(api, area.area), [api, area.area]);
   const [busy, setBusy] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  // A refusal shows on the change just cancelled, not above the list (UX-F-047).
+  const [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
   async function cancel(c: ScheduledPolicyChange) {
     setBusy(c.id);
     setProblem(null);
     const r = await cancelScheduledChange(api, area.area, c.id);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok" && !(r.kind === "conflict" && r.code === "not_pending")) setProblem(failMessage(r));
+    if (r.kind !== "ok" && !(r.kind === "conflict" && r.code === "not_pending")) setProblem({ id: c.id, text: failMessage(r) });
     reload();
   }
   return (
@@ -251,11 +252,6 @@ function AheadDialog({ api, area, timeZone, onClose }: { api: ApiClient; area: P
         <DialogDescription>
           Changes saved to apply from a later day. Each becomes a new version on its day, unless the area is locked by then.
         </DialogDescription>
-        {problem && (
-          <p role="alert" className="m-0 text-[13px] text-ac-error">
-            {problem}
-          </p>
-        )}
         {state.kind === "loading" && <LoadingRows rows={2} label="Loading the changes dated ahead" />}
         {state.kind !== "loading" && state.kind !== "ok" && <ErrorState message={failMessage(state)} onRetry={reload} />}
         {state.kind === "ok" &&
@@ -290,8 +286,15 @@ function AheadDialog({ api, area, timeZone, onClose }: { api: ApiClient; area: P
                         aria-label={`Cancel change from ${dayLabel(c.applyOn)}`}
                         onClick={() => void cancel(c)}
                       >
-                        Cancel change
+                        <Busy busy={busy === c.id} label="Cancelling the change…">
+                          Cancel change
+                        </Busy>
                       </button>
+                      {problem?.id === c.id && (
+                        <p role="alert" className="mt-2 text-[13px] text-ac-error">
+                          {problem.text}
+                        </p>
+                      )}
                     </div>
                   )}
                 </li>

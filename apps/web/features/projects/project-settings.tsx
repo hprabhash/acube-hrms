@@ -7,7 +7,7 @@
 // changed by all-branch holders of projects.master.manage. The API checks again.
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { CircleAlert, Lock } from "lucide-react";
+import { CircleAlert, Lock, Save } from "lucide-react";
 import { Busy, ErrorState, LoadingRows, TextField, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
@@ -190,10 +190,16 @@ function SettingsCard({
               />
             ))}
           </div>
+          {problem && (
+            <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+              {problem}
+            </p>
+          )}
           {editable && (
             <div className="flex justify-end">
               <button type="submit" className={primaryClass} disabled={busy}>
-                <Busy busy={busy} label="Saving…">
+                <Busy busy={busy} label="Saving…" icon={Save}>
                   {`Save ${what}`}
                 </Busy>
               </button>
@@ -211,12 +217,6 @@ function SettingsCard({
         </h2>
         <p className="text-[12px] text-ac-muted">{intro}</p>
       </div>
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
       {body}
     </section>
   );

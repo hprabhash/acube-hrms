@@ -227,7 +227,7 @@ export function Allocation({ percent }: { percent: string }) {
     <span className="grid w-28 gap-1">
       <span className="font-medium">{Number(percent)}%</span>
       <span aria-hidden="true" className="h-1.5 rounded-full bg-ac-hover">
-        <span className="block h-1.5 rounded-full bg-ac-primary" style={{ width: `${n}%` }} />
+        <span className="transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-1.5 rounded-full bg-ac-primary" style={{ width: `${n}%` }} />
       </span>
     </span>
   );
@@ -443,7 +443,14 @@ function Rates({ api, project, today, canSetRates, changes }: { api: ApiClient; 
 
 function RateHistory({ api, projectId, assignmentId }: { api: ApiClient; projectId: string; assignmentId: string }) {
   const [state] = useLoad(() => listAssignmentRates(api, projectId, assignmentId), [api, projectId, assignmentId]);
-  if (state.kind === "loading") return <p className="mt-2 text-left text-[12px] text-ac-muted">Loading history…</p>;
+  // Two lines of the list's shape while it loads (UX-F-044).
+  if (state.kind === "loading")
+    return (
+      <div role="status" aria-label="Loading history" className="mt-2 grid gap-1.5">
+        <span aria-hidden="true" className="ac-shimmer h-3 w-3/5 rounded" />
+        <span aria-hidden="true" className="ac-shimmer h-3 w-2/5 rounded" />
+      </div>
+    );
   if (state.kind !== "ok") return <p className="mt-2 text-left text-[12px] text-ac-error">{failMessage(state)}</p>;
   if (state.data.length === 0) return <p className="mt-2 text-left text-[12px] text-ac-muted">No rates set yet.</p>;
   return (

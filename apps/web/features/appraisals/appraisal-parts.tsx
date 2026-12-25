@@ -38,7 +38,7 @@ export function StageStrip({ cells }: { cells: StageCell[] }) {
             )}
           >
             <span aria-hidden="true" className="-mx-[18px] mb-1.5 block h-1 bg-ac-surface-2">
-              <i className={cn("block h-full", done ? "bg-ac-success" : now ? "bg-ac-primary" : "bg-ac-border-strong")} style={{ width: `${s.progress}%` }} />
+              <i className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-full", done ? "bg-ac-success" : now ? "bg-ac-primary" : "bg-ac-border-strong")} style={{ width: `${s.progress}%` }} />
             </span>
             <span className="flex items-start gap-2.5">
               <span
@@ -61,7 +61,7 @@ export function StageStrip({ cells }: { cells: StageCell[] }) {
             </span>
             <span className="flex flex-wrap items-center justify-between gap-2 pl-[38px]">
               <span className="inline-flex items-center gap-[5px] text-[12px] text-ac-fg-2">
-                <Calendar aria-hidden="true" className="size-3 text-ac-muted" strokeWidth={1.75} />
+                <Calendar aria-hidden="true" className="size-3.5 text-ac-muted" strokeWidth={1.75} />
                 {s.due ? `By ${dayLabel(s.due)}` : "No due date"}
               </span>
               <span

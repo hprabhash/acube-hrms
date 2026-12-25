@@ -196,7 +196,7 @@ export function WeekSummary({
               <i
                 key={m.name + m.client}
                 className={cn(
-                  "block h-full",
+                  "transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-full",
                   PROJECT_COLOURS[i % PROJECT_COLOURS.length],
                 )}
                 style={{ width: `${actual > 0 ? (m.h / actual) * 100 : 0}%` }}

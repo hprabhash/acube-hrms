@@ -12,6 +12,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { ArrowLeft, ArrowRight, Check, CircleAlert, CircleCheck, Download, FileText, Info, Printer, Search, TriangleAlert, Users } from "lucide-react";
 import { Busy, ErrorState, LoadingRows, StatusPill, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { toasts } from "@/components/app/toast";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { saveFile } from "@/lib/save-file";
@@ -44,9 +45,8 @@ const defaultOpen = (url: string) => window.open(url, "_blank", "noopener,norefe
 export function useVersionPdf(api: ApiClient, documentId: string, openUrl: (url: string) => void) {
   const file = useOpenPdf(api, openUrl);
   const [busy, setBusy] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  // A refusal is an error toast (UX-F-047), as the file's is (open-pdf.ts).
   async function download(v: Pick<PolicyVersionEntry, "id" | "label" | "versionNumber" | "chapterCount" | "file">, title: string) {
-    setProblem(null);
     if (!v.chapterCount && v.file) return file.open(v.file.id);
     setBusy(v.id);
     const r = await downloadPolicyVersionPdf(api, documentId, v.id);
@@ -54,21 +54,12 @@ export function useVersionPdf(api: ApiClient, documentId: string, openUrl: (url:
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") return saveFile(pdfName(title, v), r.data);
     if (r.kind === "conflict" && r.code === "use_file_download" && v.file) return file.open(v.file.id);
-    setProblem(r.kind === "conflict" && r.code && CONFLICTS[r.code] ? CONFLICTS[r.code]! : "We couldn't download the PDF. Try again.");
+    toasts.error({ title: "Couldn't download the PDF", description: r.kind === "conflict" && r.code && CONFLICTS[r.code] ? CONFLICTS[r.code]! : "We couldn't download the PDF. Try again." });
   }
-  return { busy: busy ?? file.opening, problem: problem ?? file.problem, download };
+  return { busy: busy ?? file.opening, download };
 }
 
 const minutes = (body: string) => Math.max(1, Math.ceil(bodyText(body).split(" ").length / 200));
-
-function Problem({ children }: { children: string }) {
-  return (
-    <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-      <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-      {children}
-    </p>
-  );
-}
 
 /** The acknowledgement banner (UX-E-005): progress, a step per updated chapter, then Acknowledge. */
 function AcknowledgeBanner({
@@ -135,7 +126,7 @@ function AcknowledgeBanner({
         {updated.length > 0 && (
           <div aria-hidden="true" className="mt-2 flex flex-wrap gap-1">
             {updated.map((c) => (
-              <span key={c.id} className={cn("h-1 w-12 rounded-[2px] transition-colors duration-300", c.isRead ? "bg-ac-success" : "bg-ac-border-strong")} />
+              <span key={c.id} className={cn("h-1 w-12 rounded-[2px] transition-colors duration-(--duration-slow)", c.isRead ? "bg-ac-success" : "bg-ac-border-strong")} />
             ))}
           </div>
         )}
@@ -167,7 +158,7 @@ function AcknowledgeBanner({
           </span>
         </label>
         <button type="submit" className={primaryClass} disabled={!agree || locked || busy}>
-          <Busy busy={busy} label="Recording…" icon={Check} iconClassName="size-3.5" iconStroke={2.25}>
+          <Busy busy={busy} label="Recording…" icon={Check} iconStroke={2.25}>
             Acknowledge
           </Busy>
         </button>
@@ -288,7 +279,7 @@ function VersionText({
           </div>
           <div className="px-2.5 pt-2.5 pb-0.5">
             <label className="flex h-[34px] items-center gap-2 rounded-[9px] border border-ac-input bg-ac-card px-2.5 text-ac-muted focus-within:border-ac-ring focus-within:ring-[3px] focus-within:ring-ac-ring/30">
-              <Search aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.75} />
+              <Search aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
               <input
                 type="search"
                 aria-label="Search the handbook"
@@ -462,7 +453,7 @@ function VersionList({
                     disabled={pdf.busy !== null}
                     onClick={() => void pdf.download(x, x.title ?? title)}
                   >
-                    <Busy busy={pdf.busy === x.id || (!!x.file && pdf.busy === x.file.id)} label="Preparing the PDF…" icon={Download} iconClassName="size-3.5">
+                    <Busy busy={pdf.busy === x.id || (!!x.file && pdf.busy === x.file.id)} label="Preparing the PDF…" icon={Download}>
                       PDF
                     </Busy>
                   </button>
@@ -587,7 +578,6 @@ export function HandbookReader({
           </div>
         </section>
       )}
-      {pdf.problem && <Problem>{pdf.problem}</Problem>}
       {t.chapters.length === 0 ? (
         <section className={cn(cardClass, "flex flex-wrap items-center gap-3 px-5 py-4")}>
           <FileText aria-hidden="true" className="size-5 text-ac-muted" />

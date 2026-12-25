@@ -5,11 +5,12 @@
 // The client then project selects stay two fields (the client narrows the projects, TIME-003).
 import { useId, useRef, useState, type ReactNode } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { Info, TriangleAlert, X } from "lucide-react";
+import { Check, Info, TriangleAlert, X } from "lucide-react";
 import {
   Busy,
   buttonClass,
   primaryClass,
+  IconTip,
 } from "@/components/app/kit";
 import { goToSignIn } from "@/components/app/use-load";
 import {
@@ -297,15 +298,17 @@ export function EntrySheet({
               Saved to your draft. Nothing is sent until you submit the week.
             </SheetDescription>
           </div>
-          <button
-            type="button"
-            aria-label="Close"
-            disabled={busy}
-            onClick={onClose}
-            className="ac-hit grid size-8 place-items-center rounded-xs text-ac-fg-2 outline-none transition-colors duration-(--duration-fast) hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-60"
-          >
-            <X aria-hidden="true" className="size-4" />
-          </button>
+          <IconTip tip="Close">
+            <button
+              type="button"
+              aria-label="Close"
+              disabled={busy}
+              onClick={onClose}
+              className="ac-hit grid size-8 place-items-center rounded-xs text-ac-fg-2 outline-none transition-colors duration-(--duration-fast) hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-60"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          </IconTip>
         </div>
         <form
           noValidate
@@ -523,7 +526,7 @@ export function EntrySheet({
               className={primaryClass}
               aria-disabled={busy || undefined}
             >
-              <Busy busy={busy} label="Saving entry">
+              <Busy busy={busy} label="Saving entry" icon={Check}>
                 Save entry
               </Busy>
             </button>

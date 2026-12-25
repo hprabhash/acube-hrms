@@ -10,7 +10,7 @@
 // app). The default for new documents is a versioned setting an org admin can lock.
 import { useId, useState, type KeyboardEvent } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { Bell, CalendarClock, ChevronLeft, ChevronRight, CircleAlert, CircleCheckBig, Clock, Download, FilePlus2, Lock, Pencil, Search, Send } from "lucide-react";
+import { Bell, CalendarClock, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Clock, Download, FilePlus2, Lock, Pencil, Search, Send } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -29,6 +29,7 @@ import {
   primaryClass,
   tabClass,
   tabStripClass,
+  IconTip,
 } from "@/components/app/kit";
 import { HkKpi, KpiStrip } from "@/features/helpdesk/helpdesk-parts";
 import type { TabIconName } from "@/components/app/tab-icons";
@@ -297,12 +298,6 @@ function DocumentDetail({
           </button>
         </div>
       </div>
-      {pdf.problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {pdf.problem}
-        </p>
-      )}
 
       <div role="tablist" aria-label={d.title} onKeyDown={tabKeys} className={cn(tabStripClass, "mx-0")}>
         {tabs.map(([t, label, n, icon]) => (
@@ -344,7 +339,7 @@ function DocumentDetail({
               <div className="overflow-hidden rounded-[10px] border border-ac-border [&>section]:border-t-0">
                 <KpiStrip label="Acknowledgements at a glance">
                   <HkKpi
-                    icon={CircleCheckBig}
+                    icon={CircleCheck}
                     tone="success"
                     label="Acknowledged"
                     value={`${acked} / ${people.length}`}
@@ -380,7 +375,7 @@ function DocumentDetail({
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="relative max-[720px]:w-full">
-                  <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ac-muted" />
+                  <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ac-muted" />
                   <input
                     type="search"
                     aria-label="Search people"
@@ -456,12 +451,16 @@ function DocumentDetail({
               {filtered.length > ACK_PAGE && (
                 <nav aria-label="Pages" className="flex flex-wrap items-center justify-end gap-2 text-[12px] text-ac-muted">
                   <span className="mr-auto tabular-nums">{`Showing ${at * ACK_PAGE + 1}–${at * ACK_PAGE + shown.length} of ${filtered.length}`}</span>
-                  <button type="button" className={cn(buttonClass, "px-2")} aria-label="Previous page" disabled={at === 0} onClick={() => setPage(at - 1)}>
-                    <ChevronLeft aria-hidden="true" className="size-4" />
-                  </button>
-                  <button type="button" className={cn(buttonClass, "px-2")} aria-label="Next page" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>
-                    <ChevronRight aria-hidden="true" className="size-4" />
-                  </button>
+                  <IconTip tip="Previous page">
+                    <button type="button" className={cn(buttonClass, "px-2")} aria-label="Previous page" disabled={at === 0} onClick={() => setPage(at - 1)}>
+                      <ChevronLeft aria-hidden="true" className="size-4" />
+                    </button>
+                  </IconTip>
+                  <IconTip tip="Next page">
+                    <button type="button" className={cn(buttonClass, "px-2")} aria-label="Next page" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>
+                      <ChevronRight aria-hidden="true" className="size-4" />
+                    </button>
+                  </IconTip>
                 </nav>
               )}
               <p className="text-[12px] text-ac-muted">
@@ -528,7 +527,7 @@ function DocumentDetail({
                               View
                             </button>
                             <button type="button" className={buttonClass} aria-label={`PDF: ${name}`} disabled={pdf.busy !== null} onClick={() => void pdf.download(v, v.title ?? d.title)}>
-                              <Busy busy={pdf.busy === v.id || (!!v.file && pdf.busy === v.file.id)} label="Preparing the PDF…" icon={Download} iconClassName="size-3.5">
+                              <Busy busy={pdf.busy === v.id || (!!v.file && pdf.busy === v.file.id)} label="Preparing the PDF…" icon={Download}>
                                 PDF
                               </Busy>
                             </button>
@@ -642,12 +641,6 @@ function SettingsCard({ api }: { api: ApiClient }) {
           {lockLine(lock)}. Documents, new versions and these settings are read-only until an org admin unlocks them in Admin › Policy settings.
         </p>
       )}
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
       <Check
         label="New documents ask employees to acknowledge each version"
         hint="You can change it for each document."
@@ -660,7 +653,13 @@ function SettingsCard({ api }: { api: ApiClient }) {
         {dayField("reminderFirstDays", "First reminder (days before)", "0 turns it off.")}
         {dayField("reminderLastDays", "Last reminder (days before)", "0 turns it off. On the due date, managers and HR are told who is overdue.")}
       </div>
-      <div>
+      <div className="grid justify-items-start gap-3">
+        {problem && (
+          <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+            <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+            {problem}
+          </p>
+        )}
         <button type="button" className={buttonClass} disabled={busy || !!lock} onClick={saveDays}>
           <Busy busy={busy} label="Saving…">
             Save the days

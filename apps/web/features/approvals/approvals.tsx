@@ -6,7 +6,7 @@
 // delegations, given and received. Reminders and escalations are in-app notifications only.
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { CircleAlert, Lock } from "lucide-react";
+import { CircleAlert, Lock, Save } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -201,7 +201,7 @@ export function ApprovalSettingsForm({ api, canManage }: { api: ApiClient; canMa
         {editable && (
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy}>
-              <Busy busy={busy} label="Saving…">
+              <Busy busy={busy} label="Saving…" icon={Save}>
                 Save
               </Busy>
             </button>

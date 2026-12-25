@@ -5,7 +5,7 @@
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { Check, LogIn, LogOut, Pencil } from "lucide-react";
-import { FormSheet, Segmented, TextAreaField } from "@/features/leave/form-sheet";
+import { FormDrawer, Segmented, TextAreaField } from "@/components/app/form-drawer";
 import { Busy, EmptyState, ErrorState, LoadingRows, StatusPill, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
@@ -106,7 +106,11 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
             Today
           </h2>
           {now.kind === "loading" ? (
-            <p className="text-[13px] text-ac-muted">Loading…</p>
+            // A line of the final shape while today's punches load (UX-F-044).
+            <p className="text-[13px] text-ac-muted">
+              <span className="sr-only">Loading today</span>
+              <span aria-hidden="true" className="ac-shimmer inline-block h-3 w-64 max-w-full rounded align-middle" />
+            </p>
           ) : now.kind !== "ok" ? (
             <p className="text-[13px] text-ac-muted">
               {now.kind === "conflict" ? "Your account is not linked to an employee record. Ask HR to link it." : failMessage(now)}
@@ -124,8 +128,7 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
         </div>
         {t && (
           <button type="button" className={primaryClass} disabled={punching} onClick={() => void doPunch(t.checkedIn ? "out" : "in")}>
-            <Busy busy={punching} label="Saving…">
-              {t.checkedIn ? <LogOut aria-hidden="true" className="size-4" /> : <LogIn aria-hidden="true" className="size-4" />}
+            <Busy busy={punching} label="Saving…" icon={t.checkedIn ? LogOut : LogIn}>
               {t.checkedIn ? "Check out" : "Check in"}
             </Busy>
           </button>
@@ -161,7 +164,7 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
                   action={
                     correctable(day.date) && day.correction !== "pending" ? (
                       <button type="button" className={cn(buttonClass, "w-full border-ac-border-strong")} onClick={() => setCorrecting(day.date)}>
-                        <Pencil aria-hidden="true" className="size-[15px]" />
+                        <Pencil aria-hidden="true" className="size-4" />
                         Request correction
                       </button>
                     ) : null
@@ -185,7 +188,7 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
             <p className="text-[12px] text-ac-muted">Missed a check-in or check-out? Ask for a correction; your approver decides it.</p>
           </div>
           <button type="button" className={buttonClass} onClick={() => setCorrecting(today)}>
-            <Pencil aria-hidden="true" className="size-[15px]" />
+            <Pencil aria-hidden="true" className="size-4" />
             Request correction
           </button>
         </div>
@@ -367,11 +370,11 @@ function CorrectionDialog({
   }
 
   return (
-    <FormSheet
+    <FormDrawer
       title="Request correction"
       description="Goes to your approver for approval. Once approved, the times replace the day's check-ins."
       submitLabel="Send request"
-      submitIcon={<Check aria-hidden="true" className="size-[15px]" />}
+      submitIcon={<Check aria-hidden="true" className="size-4" />}
       busy={busy}
       problem={problem}
       onClose={onClose}
@@ -396,6 +399,6 @@ function CorrectionDialog({
         error={errors.reason}
         onChange={setReason}
       />
-    </FormSheet>
+    </FormDrawer>
   );
 }

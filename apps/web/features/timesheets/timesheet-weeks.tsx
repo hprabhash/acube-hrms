@@ -424,18 +424,6 @@ function WeekDialog({
                     if (!busy) void reopen(w);
                   }}
                 >
-                  {problem && (
-                    <p
-                      role="alert"
-                      className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg"
-                    >
-                      <CircleAlert
-                        aria-hidden="true"
-                        className="mt-0.5 size-4 shrink-0 text-ac-error"
-                      />
-                      {problem}
-                    </p>
-                  )}
                   <label
                     htmlFor="reopen-reason"
                     className="text-[13px] text-ac-fg"
@@ -461,6 +449,18 @@ function WeekDialog({
                   {error && (
                     <p id="reopen-reason-e" className="text-[12px] text-ac-error">
                       {error}
+                    </p>
+                  )}
+                  {problem && (
+                    <p
+                      role="alert"
+                      className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg"
+                    >
+                      <CircleAlert
+                        aria-hidden="true"
+                        className="mt-0.5 size-4 shrink-0 text-ac-error"
+                      />
+                      {problem}
                     </p>
                   )}
                   <div className="flex flex-wrap justify-end gap-2">

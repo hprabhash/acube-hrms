@@ -51,7 +51,7 @@ const HEADER = { title: "My projects", description: "The projects you work on no
 function logTime() {
   return (
     <Link href="/timesheets" className={primaryClass}>
-      <Clock aria-hidden="true" className="size-[15px]" />
+      <Clock aria-hidden="true" className="size-4" />
       Log time
     </Link>
   );
@@ -130,7 +130,7 @@ export function MyProjects({ api, today }: { api: ApiClient; today: string }) {
                           <span className="num font-semibold text-ac-fg">{Number(a.allocationPercent)}%</span>
                         </div>
                         <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-[3px] bg-ac-surface-2">
-                          <span className={cn("block h-full rounded-[3px]", COLOURS[i % COLOURS.length])} style={{ width: `${pct}%` }} />
+                          <span className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-full rounded-[3px]", COLOURS[i % COLOURS.length])} style={{ width: `${pct}%` }} />
                         </div>
                       </div>
                       <dl className="grid grid-cols-2 gap-3 text-[13px]">
@@ -159,7 +159,7 @@ export function MyProjects({ api, today }: { api: ApiClient; today: string }) {
                         </div>
                       </dl>
                       <Link href="/timesheets" className={cn(buttonClass, "w-full border-ac-border-strong")} aria-label={`Log time on ${a.project.name}`}>
-                        <Clock aria-hidden="true" className="size-[15px]" />
+                        <Clock aria-hidden="true" className="size-4" />
                         Log time
                       </Link>
                     </li>
@@ -299,7 +299,7 @@ function AllProjects({ all, today, rows }: { all: readonly Assignment[]; today: 
         </h2>
         <label className="relative">
           <span className="sr-only">Search projects or clients</span>
-          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-[15px] -translate-y-1/2 text-ac-muted" />
+          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ac-muted" />
           <input
             type="search"
             value={query}

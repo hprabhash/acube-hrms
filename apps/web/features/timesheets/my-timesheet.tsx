@@ -29,6 +29,7 @@ import {
   StatusPill,
   buttonClass,
   primaryClass,
+  IconTip,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { runToast, toasts } from "@/components/app/toast";
@@ -266,14 +267,16 @@ export function MyTimesheet({
         aria-label="Week"
         className="flex h-8 items-center rounded-xs border border-ac-border-strong bg-ac-card"
       >
-        <button
-          type="button"
-          className={stepClass}
-          aria-label="Previous week"
-          onClick={() => go(addDays(ws, -7))}
-        >
-          <ChevronLeft aria-hidden="true" className="size-4" />
-        </button>
+        <IconTip tip="Previous week">
+          <button
+            type="button"
+            className={stepClass}
+            aria-label="Previous week"
+            onClick={() => go(addDays(ws, -7))}
+          >
+            <ChevronLeft aria-hidden="true" className="size-4" />
+          </button>
+        </IconTip>
         <h2
           id="week-h"
           aria-live="polite"
@@ -281,14 +284,16 @@ export function MyTimesheet({
         >
           {weekLabel(ws)}
         </h2>
-        <button
-          type="button"
-          className={stepClass}
-          aria-label="Next week"
-          onClick={() => go(addDays(ws, 7))}
-        >
-          <ChevronRight aria-hidden="true" className="size-4" />
-        </button>
+        <IconTip tip="Next week">
+          <button
+            type="button"
+            className={stepClass}
+            aria-label="Next week"
+            onClick={() => go(addDays(ws, 7))}
+          >
+            <ChevronRight aria-hidden="true" className="size-4" />
+          </button>
+        </IconTip>
       </div>
       {ws !== mondayOf(today) && (
         <button
@@ -319,8 +324,7 @@ export function MyTimesheet({
             busy={copying}
             label="Copying last week"
             icon={Copy}
-            iconClassName="size-[15px]"
-          >
+            >
             Copy last week
           </Busy>
         </button>
@@ -332,7 +336,7 @@ export function MyTimesheet({
           disabled={w.entries.length === 0}
           onClick={() => setConfirming(true)}
         >
-          <Send aria-hidden="true" className="size-[15px]" />
+          <Send aria-hidden="true" className="size-4" />
           Submit week
         </button>
       )}
@@ -673,18 +677,6 @@ function SubmitDialog({
             {week.approver ?? "your approver"}. You can&apos;t change it while
             it waits; if it is returned, you can fix it and submit again.
           </DialogDescription>
-          {problem && (
-            <p
-              role="alert"
-              className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg"
-            >
-              <CircleAlert
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-ac-error"
-              />
-              {problem}
-            </p>
-          )}
           <table aria-label="Hours by day" className="w-full text-[13px]">
             <tbody>
               {days.map((d) => (
@@ -728,6 +720,18 @@ function SubmitDialog({
             </p>
           )}
         </div>
+        {problem && (
+          <p
+            role="alert"
+            className="mt-4 flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg"
+          >
+            <CircleAlert
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-ac-error"
+            />
+            {problem}
+          </p>
+        )}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button
             type="button"

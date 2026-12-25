@@ -8,8 +8,8 @@
 // save. The API checks again.
 import { useState, type FormEvent } from "react";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { CircleAlert, Plus, Trash2 } from "lucide-react";
-import { Busy, ErrorState, LoadingRows, SelectField, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { CircleAlert, Plus, Save, Trash2 } from "lucide-react";
+import { Busy, ErrorState, LoadingRows, SelectField, TextField, buttonClass, cardClass, primaryClass, IconTip } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
@@ -213,12 +213,6 @@ function SettingsForm({ api, settings, etag, onSaved, onStale }: { api: ApiClien
 
   return (
     <form noValidate onSubmit={submit} className="grid gap-5">
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
       <Card id="rules" title="Status and readiness" intro={INTRO.rules}>
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectField
@@ -313,23 +307,31 @@ function SettingsForm({ api, settings, etag, onSaved, onStale }: { api: ApiClien
                 <TextField label="Time" placeholder="09:30" inputMode="numeric" value={a.time} disabled={busy} error={errors[`agenda.${i}.time`]} onChange={(e) => setEntry(i, { time: e.target.value })} />
                 <TextField label="What" value={a.title} disabled={busy} error={errors[`agenda.${i}.title`]} onChange={(e) => setEntry(i, { title: e.target.value })} />
                 <TextField label="Where or detail" value={a.detail} disabled={busy} error={errors[`agenda.${i}.detail`]} onChange={(e) => setEntry(i, { detail: e.target.value })} />
-                <button
-                  type="button"
-                  className={cn(buttonClass, "h-8 sm:mt-6")}
-                  aria-label={`Remove entry ${i + 1}`}
-                  disabled={busy}
-                  onClick={() => setD({ ...d, agenda: d.agenda.filter((_, j) => j !== i) })}
-                >
-                  <Trash2 aria-hidden="true" className="size-4" />
-                </button>
+                <IconTip tip={`Remove entry ${i + 1}`}>
+                  <button
+                    type="button"
+                    className={cn(buttonClass, "h-8 sm:mt-6")}
+                    aria-label={`Remove entry ${i + 1}`}
+                    disabled={busy}
+                    onClick={() => setD({ ...d, agenda: d.agenda.filter((_, j) => j !== i) })}
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                  </button>
+                </IconTip>
               </fieldset>
             </li>
           ))}
         </ol>
       </Card>
+      {problem && (
+        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+          {problem}
+        </p>
+      )}
       <div className="flex justify-end">
         <button type="submit" className={primaryClass} disabled={busy}>
-          <Busy busy={busy} label="Saving…">
+          <Busy busy={busy} label="Saving…" icon={Save}>
             Save onboarding settings
           </Busy>
         </button>

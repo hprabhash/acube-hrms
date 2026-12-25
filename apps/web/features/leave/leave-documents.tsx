@@ -113,8 +113,9 @@ export function LeaveDocumentLinks({ api, documents }: { api: ApiClient; documen
               disabled={fetching === d.id}
               onClick={() => void open(d.id)}
             >
-              <FileText className="size-3.5 shrink-0" aria-hidden />
-              <span className="truncate">{d.originalName}</span>
+              <Busy busy={fetching === d.id} label="Opening…" icon={FileText} iconClassName="size-3.5">
+                <span className="truncate">{d.originalName}</span>
+              </Busy>
             </button>
           </li>
         ))}

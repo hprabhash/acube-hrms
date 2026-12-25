@@ -7,6 +7,7 @@
 // rejects. The API enforces every rule; these screens explain them.
 import { useState } from "react";
 import type { ApiClient, Schemas } from "@acube/api-client";
+import { Check, Send, X } from "lucide-react";
 import { Busy, ErrorState, FormDialog, LoadingRows, SelectField, StatusPill, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
@@ -115,11 +116,6 @@ export function MyEncashment({ api }: { api: ApiClient }) {
           monthly salary; the days then leave your balance. These rules are provisional.
         </p>
       </div>
-      {problem && (
-        <p role="alert" className="text-[13px] text-ac-danger">
-          {problem}
-        </p>
-      )}
       {s.open && s.options.length > 0 && (
         <ScrollRegion label="Leave you may encash">
           <table className="w-full text-[13px]">
@@ -170,10 +166,16 @@ export function MyEncashment({ api }: { api: ApiClient }) {
             required
           />
           <button type="submit" className={primaryClass} disabled={busy || days.trim() === ""}>
-            <Busy busy={busy} label="Asking…">
+            <Busy busy={busy} label="Asking…" icon={Send}>
               Ask to encash
             </Busy>
           </button>
+          {/* The refusal sits beside the button just pressed (UX-F-047). */}
+          {problem && (
+            <p role="alert" className="basis-full text-[13px] text-ac-error">
+              {problem}
+            </p>
+          )}
         </form>
       )}
       {s.data.length > 0 && (
@@ -192,7 +194,9 @@ export function MyEncashment({ api }: { api: ApiClient }) {
                   aria-label={`Cancel the request for ${daysWord(x.days)} of ${x.leaveType.name}`}
                   onClick={() => void cancel(x)}
                 >
-                  Cancel
+                  <Busy busy={cancelling === x.id} label="Cancelling…">
+                    Cancel
+                  </Busy>
                 </button>
               )}
             </li>
@@ -287,7 +291,9 @@ export function EncashmentRequests({ api }: { api: ApiClient }) {
                           aria-label={`Approve ${label(x)}`}
                           onClick={() => void decide(x, "approve")}
                         >
-                          Approve
+                          <Busy busy={busy === x.id} label="Approving…" icon={Check}>
+                            Approve
+                          </Busy>
                         </button>
                         <button
                           type="button"
@@ -300,6 +306,7 @@ export function EncashmentRequests({ api }: { api: ApiClient }) {
                             setRejecting(x);
                           }}
                         >
+                          <X aria-hidden="true" className="size-4" />
                           Reject
                         </button>
                       </span>

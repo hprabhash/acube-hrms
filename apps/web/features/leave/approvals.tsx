@@ -10,7 +10,7 @@
 // company's reminder days, "Escalated to you" for HR, and "For <approver>" for a delegate.
 import { useState, type ReactNode } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { Check, CircleAlert, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -234,7 +234,6 @@ export function ApprovalsInbox({
   const [busy, setBusy] = useState<string | null>(null);
   // Outcomes are toasts (D-68). The one result kept inline is a bulk decision's list of requests
   // that were not decided: it names each request and can be long.
-  const [problem, setProblem] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<Item | null>(null);
   const [accepting, setAccepting] = useState<Item | null>(null);
   const [reviewing, setReviewing] = useState<Item | null>(null);
@@ -246,7 +245,6 @@ export function ApprovalsInbox({
   const [retrying, setRetrying] = useState<string | null>(null);
 
   async function retryChange(item: Item) {
-    setProblem(null);
     setRetrying(item.approval.id);
     const r = await getChangeRequest(api, item.approval.subjectId);
     setRetrying(null);
@@ -260,7 +258,6 @@ export function ApprovalsInbox({
   async function approve(item: Item) {
     const step = item.approval.steps.find((s) => s.status === "pending");
     if (!step) return;
-    setProblem(null);
     setBusy(item.approval.id);
     const r = await decide(api, item.approval.id, step.id, "approve");
     setBusy(null);
@@ -328,18 +325,6 @@ export function ApprovalsInbox({
           ))}
         </div>,
       )}
-      {problem && (
-        <p
-          role="alert"
-          className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          <CircleAlert
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-ac-error"
-          />
-          {problem}
-        </p>
-      )}
       {items.length === 0 ? (
         <EmptyState title="Nothing waiting for you">
           {current?.empty}
@@ -357,12 +342,10 @@ export function ApprovalsInbox({
           onToggle={toggle}
           onToggleAll={(on) => setSelected(on ? eligible.map((i) => i.approval.id) : [])}
           onBulkApprove={() => {
-            setProblem(null);
             setBulk("approve");
           }}
           onApprove={(i) => void approve(i)}
           onReturn={(i) => {
-            setProblem(null);
             setRejecting(i);
           }}
         />
@@ -394,7 +377,6 @@ export function ApprovalsInbox({
                     type="button"
                     className={dangerOutlineClass}
                     onClick={() => {
-                      setProblem(null);
                       setBulk("reject");
                     }}
                   >
@@ -407,7 +389,6 @@ export function ApprovalsInbox({
                   className={primaryClass}
                   disabled={chosen.length === 0}
                   onClick={() => {
-                    setProblem(null);
                     setBulk("approve");
                   }}
                 >
@@ -481,7 +462,9 @@ export function ApprovalsInbox({
                         disabled={retrying === item.approval.id}
                         onClick={() => void retryChange(item)}
                       >
-                        Try loading it again
+                        <Busy busy={retrying === item.approval.id} label="Loading the change…">
+                          Try loading it again
+                        </Busy>
                       </button>
                     </p>
                   ) : item.exit ? (
@@ -574,7 +557,6 @@ export function ApprovalsInbox({
                     disabled={!item.change}
                     aria-label={`Review ${describe(item)}`}
                     onClick={() => {
-                      setProblem(null);
                       setReviewing(item);
                     }}
                   >
@@ -596,7 +578,6 @@ export function ApprovalsInbox({
                     disabled={!item.exit}
                     aria-label={`Accept ${who(item)}'s resignation`}
                     onClick={() => {
-                      setProblem(null);
                       setAccepting(item);
                     }}
                   >
@@ -613,7 +594,6 @@ export function ApprovalsInbox({
                   disabled={busy === item.approval.id || (item.approval.requestType === "wfh.request" && !item.wfh) || (item.approval.requestType === "comp_off.request" && !item.compOff)}
                   aria-label={`Reject ${describe(item)}`}
                   onClick={() => {
-                    setProblem(null);
                     setRejecting(item);
                   }}
                 >
@@ -627,8 +607,7 @@ export function ApprovalsInbox({
                   aria-label={`Approve ${describe(item)}`}
                   onClick={() => void approve(item)}
                 >
-                  <Busy busy={busy === item.approval.id} label="Approving…">
-                    <Check aria-hidden="true" className="size-4" />
+                  <Busy busy={busy === item.approval.id} label="Approving…" icon={Check}>
                     Approve
                   </Busy>
                 </button>
@@ -682,7 +661,8 @@ export function ApprovalsInbox({
             setSelected([]);
             if (done) toasts.success({ title: bulk === "reject" ? "Requests rejected" : "Requests approved", description: done });
             // Those not decided stay on the page: the list names each request and why.
-            if (refused) setProblem(refused);
+            // An error toast, not a banner that pushes the list away from the bar just used (UX-F-047).
+            if (refused) toasts.error({ title: "Some requests were not decided", description: refused });
             reload();
           }}
         />

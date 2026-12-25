@@ -8,7 +8,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { CircleAlert, Send, Upload, X } from "lucide-react";
-import { Busy, SelectField, TextField, buttonClass, primaryClass } from "@/components/app/kit";
+import { Busy, SelectField, TextField, buttonClass, primaryClass, IconTip } from "@/components/app/kit";
 import { goToSignIn } from "@/components/app/use-load";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -153,15 +153,17 @@ export function PublishDrawer({
               {doc.title}. The people you choose see the new version{doc.acknowledgementRequired ? " and are asked to acknowledge it" : " (this document asks for no acknowledgement)"}. Earlier versions stay as they are.
             </SheetDescription>
           </div>
-          <button
-            type="button"
-            aria-label="Close"
-            disabled={busy}
-            onClick={onClose}
-            className="ac-hit grid size-8 place-items-center rounded-xs text-ac-fg-2 outline-none transition-colors duration-(--duration-fast) hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-60"
-          >
-            <X aria-hidden="true" className="size-4" />
-          </button>
+          <IconTip tip="Close">
+            <button
+              type="button"
+              aria-label="Close"
+              disabled={busy}
+              onClick={onClose}
+              className="ac-hit grid size-8 place-items-center rounded-xs text-ac-fg-2 outline-none transition-colors duration-(--duration-fast) hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-60"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          </IconTip>
         </div>
         <form
           noValidate
@@ -172,12 +174,6 @@ export function PublishDrawer({
           className="flex min-h-0 flex-1 flex-col"
         >
           <div className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto p-5">
-            {problem && (
-              <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-                <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-                {problem}
-              </p>
-            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField
                 label="Version (optional)"
@@ -270,6 +266,13 @@ export function PublishDrawer({
               </p>
             )}
           </div>
+          {/* The refusal sits by the buttons just pressed, not above the fields (UX-F-047). */}
+          {problem && (
+            <p role="alert" className="mx-5 mb-3 flex flex-none items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
+              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+              {problem}
+            </p>
+          )}
           <div className="flex flex-none justify-end gap-2 border-t border-ac-glass-border bg-ac-popover px-5 py-3.5">
             <button type="button" className={buttonClass} disabled={busy} onClick={onClose}>
               Cancel

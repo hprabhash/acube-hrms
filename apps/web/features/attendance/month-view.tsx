@@ -5,7 +5,7 @@
 // half-day or "Absent?" flag for HR, and HR's decision; nothing is deducted until HR confirms it.
 import type { ReactNode } from "react";
 import { ChartLine, ChevronLeft, ChevronRight, Clock } from "lucide-react";
-import { buttonClass, cardClass } from "@/components/app/kit";
+import { buttonClass, cardClass, IconTip } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
 import { clock, hours, longDate, monthName, shiftMonth, type AttendanceDay } from "./attendance-client";
 import { dayFlagChip, dayFlagWords } from "./flags-logic";
@@ -104,12 +104,16 @@ export function MonthCalendar({
           {monthName(month)}
         </h2>
         <div className="flex gap-2">
-          <button type="button" className={cn(buttonClass, "px-2")} aria-label={`Show ${monthName(shiftMonth(month, -1))}`} onClick={() => onMonth(shiftMonth(month, -1))}>
-            <ChevronLeft aria-hidden="true" className="size-4" />
-          </button>
-          <button type="button" className={cn(buttonClass, "px-2")} aria-label={`Show ${monthName(shiftMonth(month, 1))}`} onClick={() => onMonth(shiftMonth(month, 1))}>
-            <ChevronRight aria-hidden="true" className="size-4" />
-          </button>
+          <IconTip tip={`Show ${monthName(shiftMonth(month, -1))}`}>
+            <button type="button" className={cn(buttonClass, "px-2")} aria-label={`Show ${monthName(shiftMonth(month, -1))}`} onClick={() => onMonth(shiftMonth(month, -1))}>
+              <ChevronLeft aria-hidden="true" className="size-4" />
+            </button>
+          </IconTip>
+          <IconTip tip={`Show ${monthName(shiftMonth(month, 1))}`}>
+            <button type="button" className={cn(buttonClass, "px-2")} aria-label={`Show ${monthName(shiftMonth(month, 1))}`} onClick={() => onMonth(shiftMonth(month, 1))}>
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </button>
+          </IconTip>
         </div>
       </div>
       {/* Below 640px the month scrolls sideways rather than squeezing its days (UX-C-027). */}

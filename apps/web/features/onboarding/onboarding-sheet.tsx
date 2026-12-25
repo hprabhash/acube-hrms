@@ -13,13 +13,14 @@ import Link from "next/link";
 import { ArrowRight, Check, CircleAlert, Mail, Pause, Pencil, User, UserX } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFocusAfter } from "@/components/app/focus-after";
-import { buttonClass, ErrorState, FormDialog, LoadingRows, primaryClass, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
+import { Busy, buttonClass, ErrorState, FormDialog, LoadingRows, primaryClass, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
 import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { toastFlash, Problem, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { money } from "@/features/payroll/payroll-logic";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import { fieldInput, fieldLabel, PersonFind, personOption, Req, usePeople } from "./joiner-form";
@@ -88,7 +89,7 @@ function Steps({ stage }: { stage: Onboarding["stage"] }) {
 const ITEM_STATE: Record<Item["state"], [string, "neutral" | "info" | "success"]> = { pending: ["Pending", "neutral"], done: ["Done", "info"], verified: ["Verified", "success"] };
 const small = cn(buttonClass, "h-7 border-ac-border-strong px-2.5 text-[12px] font-semibold");
 
-function ItemRow({ item, busy, onAct }: { item: Item; busy: boolean; onAct: (a: ItemAction) => void }) {
+function ItemRow({ item, busy, acting, onAct }: { item: Item; busy: boolean; /** The action of this row in flight. */ acting?: ItemAction; onAct: (a: ItemAction) => void }) {
   const t = useId();
   const [word, tone] = ITEM_STATE[item.state];
   const who = [item.doneBy && item.state !== "pending" ? `Ticked by ${item.doneBy}` : "", item.verifiedBy ? `Verified by ${item.verifiedBy}` : ""].filter(Boolean);
@@ -116,17 +117,23 @@ function ItemRow({ item, busy, onAct }: { item: Item; busy: boolean; onAct: (a: 
         <span className="flex flex-wrap gap-1.5">
           {item.canVerify && (
             <button type="button" aria-label={`Verify ${item.title}`} data-act="verify" className={small} disabled={busy} onClick={() => onAct("verify")}>
-              Verify
+              <Busy busy={acting === "verify"} label="Verifying…">
+                Verify
+              </Busy>
             </button>
           )}
           {item.canMark && item.state === "pending" && (
             <button type="button" aria-label={`Mark done: ${item.title}`} data-act="done" className={small} disabled={busy} onClick={() => onAct("done")}>
-              Mark done
+              <Busy busy={acting === "done"} label="Marking done…">
+                Mark done
+              </Busy>
             </button>
           )}
           {item.canMark && item.state === "done" && (
             <button type="button" aria-label={`Undo ${item.title}`} data-act="undo" className={small} disabled={busy} onClick={() => onAct("undo")}>
-              Undo
+              <Busy busy={acting === "undo"} label="Undoing…">
+                Undo
+              </Busy>
             </button>
           )}
         </span>
@@ -222,7 +229,7 @@ export function OnboardingSheet({
 
   async function act(it: Item, a: ItemAction) {
     if (!x) return;
-    setBusy(`item:${it.key}`);
+    setBusy(`item:${it.key}:${a}`);
     setProblem(null);
     const r = await changeItem(api, x.id, it.key, a);
     setBusy(null);
@@ -231,7 +238,9 @@ export function OnboardingSheet({
       const row = paneRef.current?.querySelector<HTMLElement>(`[data-item="${CSS.escape(it.key)}"]`);
       return [row?.querySelector<HTMLElement>(`[data-act="${a}"]`), row?.querySelector<HTMLElement>("button"), row, titleRef.current];
     });
-    if (r.kind !== "ok") return setProblem(sheetRefusal(r, x));
+    // A checklist row's refusal is an error toast: an alert at the top of the pane would push the
+    // row just used down (UX-F-047). The header actions' refusals stay at the top, under them.
+    if (r.kind !== "ok") return void toasts.error({ title: `Couldn't change ${it.title}`, description: sheetRefusal(r, x) });
     setFresh({ of: state, data: { ...x, items: x.items.map((i) => (i.key === it.key ? r.data : i)) } });
     say({ title: a === "verify" ? `${it.title} verified` : a === "done" ? `${it.title} done` : `${it.title} marked not done` });
     reload();
@@ -277,7 +286,7 @@ export function OnboardingSheet({
               </h3>
               <ul className="grid gap-1.5">
                 {list.map((it) => (
-                  <ItemRow key={it.key} item={it} busy={busy !== null} onAct={(a) => void act(it, a)} />
+                  <ItemRow key={it.key} item={it} busy={busy !== null} acting={busy?.startsWith(`item:${it.key}:`) ? (busy.slice(`item:${it.key}:`.length) as ItemAction) : undefined} onAct={(a) => void act(it, a)} />
                 ))}
               </ul>
             </section>
@@ -363,7 +372,11 @@ export function OnboardingSheet({
                       <SheetChip>{`${x.progress.done} of ${x.progress.total} done`}</SheetChip>
                     </>
                   ) : (
-                    <span>Loading</span>
+                    // A line of the final shape while the record loads (UX-F-044).
+                    <>
+                      <span className="sr-only">Loading</span>
+                      <span aria-hidden="true" className="ac-shimmer inline-block h-3 w-44 rounded" />
+                    </>
                   )}
                 </div>
               </DialogDescription>
@@ -382,8 +395,9 @@ export function OnboardingSheet({
                       void run("remind", () => remindJoiner(api, x.id), () => ({ title: `Reminder recorded for ${first(name)}`, detail: REMINDED }))
                     }
                   >
-                    <Mail aria-hidden="true" className="size-4" />
-                    Send reminder
+                    <Busy busy={busy === "remind"} label="Sending reminder…" icon={Mail}>
+                      Send reminder
+                    </Busy>
                   </button>
                   <button
                     ref={advanceRef}
@@ -392,8 +406,10 @@ export function OnboardingSheet({
                     disabled={busy !== null}
                     onClick={() => void run("advance", () => advanceJoiner(api, x.id), (d) => ({ title: `${name} moved to ${STAGE[d.stage][0]}` }))}
                   >
-                    Move to next stage
-                    <ArrowRight aria-hidden="true" className="size-4" />
+                    <Busy busy={busy === "advance"} label="Moving to the next stage…">
+                      Move to next stage
+                      <ArrowRight aria-hidden="true" className="size-4" />
+                    </Busy>
                   </button>
                   <button type="button" className={cn(buttonClass, "h-8 text-ac-error")} disabled={busy !== null} onClick={() => setWithdrawing(true)}>
                     <UserX aria-hidden="true" className="size-4" />
@@ -402,7 +418,7 @@ export function OnboardingSheet({
                 </>
               ) : (
                 <Link ref={profileRef} href={`/hr/employees/${x.employee.id}`} className={cn(buttonClass, "h-8")}>
-                  <User aria-hidden="true" className="size-3.5" />
+                  <User aria-hidden="true" className="size-4" />
                   Open profile
                 </Link>
               )}

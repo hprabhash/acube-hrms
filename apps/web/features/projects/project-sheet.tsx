@@ -159,7 +159,7 @@ export function Meter({ pct, tone, label }: { pct: number; tone: "ok" | "warning
   return (
     <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} className="h-1.5 w-full overflow-hidden rounded-full bg-ac-hover">
       <div
-        className={cn("h-full rounded-full", tone === "over" ? "bg-ac-error" : tone === "warning" ? "bg-ac-warning" : "bg-ac-primary")}
+        className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) h-full rounded-full", tone === "over" ? "bg-ac-error" : tone === "warning" ? "bg-ac-warning" : "bg-ac-primary")}
         style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
       />
     </div>

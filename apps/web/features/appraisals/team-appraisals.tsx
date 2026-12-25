@@ -146,7 +146,7 @@ export function TeamAppraisals({ api, today = "", tabs }: { api: ApiClient; toda
         </div>
         <div className="flex flex-wrap items-center gap-2 px-4 py-3">
           <span className="relative max-[720px]:w-full">
-            <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ac-muted" />
+            <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ac-muted" />
             <input
               type="search"
               aria-label="Search team"

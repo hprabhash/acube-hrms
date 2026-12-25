@@ -263,7 +263,8 @@ describe("HrOnboarding", () => {
       "chart-line",
       "clock",
       "chart-line",
-      "circle-check-big",
+      // The app's one success icon, CircleCheck (UX-F-033), for the export's circle-check-big.
+      "circle-check",
     ]);
   });
 

@@ -20,12 +20,14 @@ import {
   Ban,
   Check,
   Flag,
+  Pencil,
   RotateCcw,
-  SquarePen,
 } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFocusAfter } from "@/components/app/focus-after";
+import { toasts } from "@/components/app/toast";
 import {
+  Busy,
   buttonClass,
   ErrorState,
   LoadingRows,
@@ -196,7 +198,8 @@ export function ExitSheet({
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") {
       refocus(key);
-      return setProblem(exitRefusal(r));
+      // An error toast: an alert at the top of the pane would push the row just used down (UX-F-047).
+      return void toasts.error({ title: `Couldn't change ${TEAM_WORDS[item.team]}`, description: exitRefusal(r) });
     }
     done(
       r.data,
@@ -323,8 +326,9 @@ export function ExitSheet({
                           className={cn(primaryClass, "h-7 px-2.5 text-[12px]")}
                           onClick={() => void clear(it, "cleared")}
                         >
-                          <Check aria-hidden="true" className="size-3.5" />
-                          {`Mark ${label} cleared`}
+                          <Busy busy={busy === `cleared-${team}`} label="Marking cleared…" icon={Check} iconClassName="size-3.5">
+                            {`Mark ${label} cleared`}
+                          </Busy>
                         </button>
                       )}
                       <button
@@ -345,8 +349,9 @@ export function ExitSheet({
                           className={cn(buttonClass, "h-7 px-2.5 text-[12px]")}
                           onClick={() => void clear(it, "pending")}
                         >
-                          <RotateCcw aria-hidden="true" className="size-3.5" />
-                          {`Undo ${label}`}
+                          <Busy busy={busy === `pending-${team}`} label="Undoing…" icon={RotateCcw} iconClassName="size-3.5">
+                            {`Undo ${label}`}
+                          </Busy>
                         </button>
                       )}
                     </div>
@@ -388,7 +393,7 @@ export function ExitSheet({
               className={cn(buttonClass, "h-7 px-2.5 text-[12px]")}
               onClick={() => setModal({ kind: "interview" })}
             >
-              <SquarePen aria-hidden="true" className="size-3.5" />
+              <Pencil aria-hidden="true" className="size-3.5" />
               {iv ? "Change interview" : "Record interview"}
             </button>
           ) : null}
@@ -542,7 +547,11 @@ export function ExitSheet({
                         <SheetChip>{`LWD ${dayWords(x.finalLastWorkingDay ?? x.requestedLastWorkingDay)}`}</SheetChip>
                       </>
                     ) : (
-                      <span>Loading</span>
+                      // A line of the final shape while the record loads (UX-F-044).
+                      <>
+                        <span className="sr-only">Loading</span>
+                        <span aria-hidden="true" className="ac-shimmer inline-block h-3 w-44 rounded" />
+                      </>
                     )}
                   </div>
                 </DialogDescription>

@@ -9,7 +9,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, CircleCheck, Clock, Info, PanelsTopLeft, TriangleAlert, Users, Wallet } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { ErrorState, LoadingRows, buttonClass, primaryClass } from "@/components/app/kit";
+import { ErrorState, LoadingRows, buttonClass, primaryClass, IconTip } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { cn } from "@/lib/utils";
 import { ScrollRegion } from "@/features/employees/employees";
@@ -63,12 +63,16 @@ export function PmDashboard({ api, today, initialWeek }: { api: ApiClient; today
           <>
             {/* D-61 (d): "Request a person", for the projects the caller manages. */}
             <RequestPerson api={api} today={today} projects={d.projects.filter((p) => p.managedByMe).map((p) => ({ id: p.id, code: p.code, name: p.name }))} />
-            <button type="button" aria-label="Previous week" className={cn(buttonClass, "w-9 px-0")} disabled={shown <= oldest} onClick={() => setWeek(shiftWeek(shown, -1))}>
-              <ChevronLeft aria-hidden="true" className="size-4" />
-            </button>
-            <button type="button" aria-label="Next week" className={cn(buttonClass, "w-9 px-0")} disabled={shown >= thisWeek} onClick={() => setWeek(shiftWeek(shown, 1))}>
-              <ChevronRight aria-hidden="true" className="size-4" />
-            </button>
+            <IconTip tip="Previous week">
+              <button type="button" aria-label="Previous week" className={cn(buttonClass, "w-9 px-0")} disabled={shown <= oldest} onClick={() => setWeek(shiftWeek(shown, -1))}>
+                <ChevronLeft aria-hidden="true" className="size-4" />
+              </button>
+            </IconTip>
+            <IconTip tip="Next week">
+              <button type="button" aria-label="Next week" className={cn(buttonClass, "w-9 px-0")} disabled={shown >= thisWeek} onClick={() => setWeek(shiftWeek(shown, 1))}>
+                <ChevronRight aria-hidden="true" className="size-4" />
+              </button>
+            </IconTip>
           </>
         }
       />
@@ -100,7 +104,7 @@ function Header({ d, today, nav }: { d: PmDashboardData; today: string; nav: Rea
         <div className="flex flex-wrap items-center gap-2">
           {nav}
           <Link href={APPROVALS} className={cn(primaryClass, "h-8 rounded-lg px-3.5")}>
-            <CircleCheck aria-hidden="true" className="size-[15px]" />
+            <CircleCheck aria-hidden="true" className="size-4" />
             {reviewLabel(k.pendingApprovals)}
           </Link>
         </div>
@@ -169,7 +173,7 @@ function Utilisation({ d }: { d: PmDashboardData }) {
                   <span className="truncate text-[13px] text-ac-fg">{p.employee.displayName}</span>
                 </span>
                 <span aria-hidden="true" className="relative h-2.5 rounded-[3px] bg-ac-surface-2">
-                  <span className={cn("absolute inset-y-0 left-0 rounded-[3px]", over ? "bg-ac-warning" : "bg-ac-c2")} style={{ width: `${barWidth(pct)}%` }} />
+                  <span className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) absolute inset-y-0 left-0 rounded-[3px]", over ? "bg-ac-warning" : "bg-ac-c2")} style={{ width: `${barWidth(pct)}%` }} />
                   <span className="absolute -inset-y-1 left-[83.3%] w-px bg-ac-fg-2 opacity-50" />
                 </span>
                 <span className="text-right text-[12px] whitespace-nowrap text-ac-muted tabular-nums">
@@ -310,7 +314,7 @@ function Budget({ d }: { d: PmDashboardData }) {
               </div>
               {p.estimatedHours !== null && (
                 <div aria-hidden="true" className="h-2 overflow-hidden rounded bg-ac-surface-2">
-                  <div className={cn("h-full rounded", p.atWarn ? "bg-ac-warning" : "bg-ac-c2")} style={{ width: `${Math.min(100, p.usedPercent ?? 0)}%` }} />
+                  <div className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) h-full rounded", p.atWarn ? "bg-ac-warning" : "bg-ac-c2")} style={{ width: `${Math.min(100, p.usedPercent ?? 0)}%` }} />
                 </div>
               )}
               <div className="flex flex-wrap justify-between gap-x-2 text-[12px] text-ac-muted tabular-nums">

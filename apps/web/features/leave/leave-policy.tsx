@@ -6,7 +6,7 @@
 // values are on the Policy tab (leave-policy-settings.tsx).
 import { useCallback, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { CircleAlert, Plus } from "lucide-react";
+import { CircleAlert, Plus, Save } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -505,7 +505,7 @@ function WeeklyOffs({ api, canManage, today }: { api: ApiClient; canManage: bool
       {canManage && (
         <div className="flex justify-end border-t border-ac-border px-5 py-3">
           <button type="button" className={primaryClass} disabled={!changed || busy} onClick={() => void save()}>
-            <Busy busy={busy} label="Saving…">
+            <Busy busy={busy} label="Saving…" icon={Save}>
               Save weekly offs
             </Busy>
           </button>

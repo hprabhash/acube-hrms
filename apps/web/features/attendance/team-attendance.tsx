@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { EmptyState, ErrorState, LoadingRows, buttonClass, cardClass } from "@/components/app/kit";
+import { EmptyState, ErrorState, LoadingRows, buttonClass, cardClass, IconTip } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -29,18 +29,22 @@ export function TeamAttendance({ api, today }: { api: ApiClient; today: string }
           {name}
         </h2>
         <div className="flex gap-2">
-          <button type="button" className={cn(buttonClass, "px-2")} aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>
-            <ChevronLeft aria-hidden="true" className="size-4" />
-          </button>
-          <button
-            type="button"
-            className={cn(buttonClass, "px-2")}
-            aria-label="Next month"
-            disabled={month >= current}
-            onClick={() => setMonth(shiftMonth(month, 1))}
-          >
-            <ChevronRight aria-hidden="true" className="size-4" />
-          </button>
+          <IconTip tip="Previous month">
+            <button type="button" className={cn(buttonClass, "px-2")} aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>
+              <ChevronLeft aria-hidden="true" className="size-4" />
+            </button>
+          </IconTip>
+          <IconTip tip="Next month">
+            <button
+              type="button"
+              className={cn(buttonClass, "px-2")}
+              aria-label="Next month"
+              disabled={month >= current}
+              onClick={() => setMonth(shiftMonth(month, 1))}
+            >
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </button>
+          </IconTip>
         </div>
       </div>
       {state.kind === "loading" ? (

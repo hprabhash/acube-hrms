@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChartLine, ChevronLeft, ChevronRight, CircleCheck, Clock, TriangleAlert, Users, UserPlus } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { ErrorState, LoadingRows, NoAccess, PageHeader, SelectField, TextField, buttonClass, primaryClass } from "@/components/app/kit";
+import { ErrorState, LoadingRows, NoAccess, PageHeader, SelectField, TextField, buttonClass, primaryClass, IconTip } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -102,13 +102,17 @@ export function ResourcePlanner({
         openDemand={demand.kind === "ok" ? demand.data : null}
         action={managed.kind === "ok" ? <RequestPerson api={api} today={today} projects={managed.data} /> : null}
       >
-        <button type="button" aria-label="Previous month" className={cn(buttonClass, "w-9 px-0")} disabled={away <= -RANGE} onClick={() => setMonth(shiftMonth(shown, -1))}>
-          <ChevronLeft aria-hidden="true" className="size-4" />
-        </button>
+        <IconTip tip="Previous month">
+          <button type="button" aria-label="Previous month" className={cn(buttonClass, "w-9 px-0")} disabled={away <= -RANGE} onClick={() => setMonth(shiftMonth(shown, -1))}>
+            <ChevronLeft aria-hidden="true" className="size-4" />
+          </button>
+        </IconTip>
         <span className="min-w-[120px] text-center text-[13px] font-medium text-ac-fg tabular-nums">{monthLabel(shown)}</span>
-        <button type="button" aria-label="Next month" className={cn(buttonClass, "w-9 px-0")} disabled={away >= RANGE} onClick={() => setMonth(shiftMonth(shown, 1))}>
-          <ChevronRight aria-hidden="true" className="size-4" />
-        </button>
+        <IconTip tip="Next month">
+          <button type="button" aria-label="Next month" className={cn(buttonClass, "w-9 px-0")} disabled={away >= RANGE} onClick={() => setMonth(shiftMonth(shown, 1))}>
+            <ChevronRight aria-hidden="true" className="size-4" />
+          </button>
+        </IconTip>
       </Header>
       <Allocation d={d} canEdit={canEdit} onOpen={setOpen} />
       {open && (
@@ -222,7 +226,7 @@ function Allocation({ d, canEdit, onOpen }: { d: PlannerData; canEdit: boolean; 
                   <span role="cell" className="max-[720px]:col-span-2">
                     <span role="img" aria-label={barLabel(r)} className="flex h-3.5 gap-0.5 overflow-hidden rounded-[7px] bg-ac-surface-2">
                       {r.segments.map((g, i) => (
-                        <span key={`${g.projectId ?? "other"}-${i}`} title={`${segmentName(g)} · ${Math.round(g.percent)}%`} className={cn("block h-full", BG[toneOf(tones, g)])} style={{ width: `${widths[i]}%` }} />
+                        <span key={`${g.projectId ?? "other"}-${i}`} title={`${segmentName(g)} · ${Math.round(g.percent)}%`} className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-full", BG[toneOf(tones, g)])} style={{ width: `${widths[i]}%` }} />
                       ))}
                     </span>
                   </span>
@@ -293,6 +297,12 @@ function AdjustDrawer({
     if (mode) firstField.current?.querySelector<HTMLElement>("input, select")?.focus();
   }, [mode]);
 
+  // A refusal sits in the form just used, above its buttons (UX-F-047).
+  const alert = problem && (
+    <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
+      {problem}
+    </p>
+  );
   const mine = list.kind === "ok" ? list.data.filter((a) => a.employee.id === row.employee.id && named.has(a.project.id)) : [];
   const begin = (m: Mode, v = "") => (setMode(m), setValue(v), setError(null), setProblem(null), setAddErr({}));
 
@@ -363,11 +373,6 @@ function AdjustDrawer({
           <DialogDescription>{`${monthLabel(d.month.month)} · ${totalText(row)}. ${canEdit ? "Changes apply to the assignment's whole range; to change from a date, end it and add a new one." : "Read only."}`}</DialogDescription>
         </div>
         <div role="region" aria-label={`${title} details`} tabIndex={0} className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto px-5 py-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:ring-inset">
-          {problem && (
-            <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-              {problem}
-            </p>
-          )}
           {list.kind === "loading" && <LoadingRows rows={2} label="Loading the assignments" />}
           {list.kind !== "loading" && list.kind !== "ok" && <ErrorState message="The assignments could not be loaded." onRetry={reloadList} />}
           {list.kind === "ok" && (
@@ -399,9 +404,12 @@ function AdjustDrawer({
                       ) : (
                         <TextField label="Last day" type="date" value={value} onChange={(e) => setValue(e.target.value)} error={error ?? undefined} hint="Time can't be logged on this project after it." />
                       )}
+                      {alert}
                       <div className="flex flex-wrap gap-2">
                         <button type="button" className={cn(primaryClass, "h-8 px-3")} disabled={busy} onClick={() => void (mode.kind === "alloc" ? saveAlloc(a) : saveEnd(a))}>
-                          {busy ? "Saving…" : mode.kind === "alloc" ? "Save allocation" : "Confirm end"}
+                          <Busy busy={busy} label="Saving…">
+                            {mode.kind === "alloc" ? "Save allocation" : "Confirm end"}
+                          </Busy>
                         </button>
                         <button type="button" className={cn(buttonClass, "h-8 px-3")} disabled={busy} onClick={() => begin(null)}>
                           Cancel
@@ -455,6 +463,7 @@ function AdjustDrawer({
                   { value: "false", label: "Not billable" },
                 ]}
               />
+              {alert}
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={cn(primaryClass, "h-8 px-3")} disabled={busy || !Array.isArray(projects)} onClick={() => void saveAdd()}>
                   <Busy busy={busy} label="Adding…">

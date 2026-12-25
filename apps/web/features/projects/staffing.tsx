@@ -107,7 +107,7 @@ export function RequestPerson({ api, today, projects }: { api: ApiClient; today:
   return (
     <>
       <button type="button" className={cn(primaryClass, "h-8 rounded-lg px-3.5")} onClick={() => setOpen(true)}>
-        <UserPlus aria-hidden="true" className="size-[15px]" />
+        <UserPlus aria-hidden="true" className="size-4" />
         Request a person
       </button>
       <FormDialog

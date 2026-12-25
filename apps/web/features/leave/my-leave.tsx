@@ -8,7 +8,7 @@ import { dropParam, onQuickAction } from "@/features/shell/header-logic";
 import { useEffect, useState, type ReactNode } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { CalendarDays, Check, HeartPulse, House, Search, Sun, Wallet } from "lucide-react";
-import { FormSheet, TextAreaField } from "./form-sheet";
+import { FormDrawer, TextAreaField } from "@/components/app/form-drawer";
 import {
   Busy,
   EmptyState,
@@ -133,7 +133,7 @@ const balanceCellClass = "-ml-px grid content-start gap-2 border-l border-ac-bor
 function BalanceBar({ pct, tone = "bg-ac-primary" }: { pct: number; tone?: string }) {
   return (
     <div aria-hidden="true" className="h-[5px] overflow-hidden rounded-[3px] bg-ac-surface-2">
-      <div className={cn("h-full rounded-[3px]", tone)} style={{ width: `${pct}%` }} />
+      <div className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) h-full rounded-[3px]", tone)} style={{ width: `${pct}%` }} />
     </div>
   );
 }
@@ -243,11 +243,11 @@ export function MyLeave({
         actions={
           <>
             <button type="button" className={buttonClass} onClick={() => setRequestingWfh(true)}>
-              <House aria-hidden="true" className="size-[15px]" />
+              <House aria-hidden="true" className="size-4" />
               Request WFH
             </button>
             <button type="button" className={primaryClass} onClick={() => setApplying(true)}>
-              <CalendarDays aria-hidden="true" className="size-[15px]" />
+              <CalendarDays aria-hidden="true" className="size-4" />
               Apply leave
             </button>
           </>
@@ -282,7 +282,7 @@ export function MyLeave({
             <div className="flex flex-wrap items-center gap-2">
             <label className="relative">
               <span className="sr-only">Search requests</span>
-              <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-[15px] -translate-y-1/2 text-ac-muted" />
+              <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ac-muted" />
               <input
                 type="search"
                 value={query}
@@ -569,11 +569,11 @@ function ApplyDialog({
   // company has any number of leave types, and work from home has its own form with its monthly cap.
   // The half-day choices stay selects: a request may start in the afternoon and end at noon.
   return (
-    <FormSheet
+    <FormDrawer
       title="Apply leave"
       description="Your request goes to your reporting manager, or to HR if your manager can't approve."
       submitLabel="Submit request"
-      submitIcon={<Check aria-hidden="true" className="size-[15px]" />}
+      submitIcon={<Check aria-hidden="true" className="size-4" />}
       busy={busy}
       problem={problem}
       onClose={onClose}
@@ -704,7 +704,7 @@ function ApplyDialog({
           </>
         )}
       </div>
-    </FormSheet>
+    </FormDrawer>
   );
 }
 

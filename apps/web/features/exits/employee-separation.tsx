@@ -98,7 +98,7 @@ export function EmployeeSeparation({
                 className={cn(primaryClass, "h-8 px-3.5")}
               >
                 Open in Exits &amp; settlement
-                <ArrowRight aria-hidden="true" className="size-[15px]" />
+                <ArrowRight aria-hidden="true" className="size-4" />
               </a>
             ) : (
               manages && (
@@ -107,7 +107,7 @@ export function EmployeeSeparation({
                   className={cn(primaryClass, "h-8 px-3.5")}
                   onClick={() => setStarting(true)}
                 >
-                  <Undo2 aria-hidden="true" className="size-[15px]" />
+                  <Undo2 aria-hidden="true" className="size-4" />
                   Initiate separation
                 </button>
               )

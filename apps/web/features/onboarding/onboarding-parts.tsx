@@ -71,7 +71,7 @@ export function SheetNav({ position, onMove }: { position: SheetPosition; onMove
   return (
     <nav aria-label="Browse records" className="grid flex-none grid-cols-2 gap-2 border-t border-ac-border bg-ac-surface-2 px-3 py-2.5">
       <button type="button" className={card} disabled={atStart} aria-label={atStart ? "Previous: start of list" : `Previous: ${prev}`} onClick={() => onMove(-1)}>
-        <ChevronLeft aria-hidden="true" className="size-[15px] shrink-0" strokeWidth={1.75} />
+        <ChevronLeft aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
         <span className="min-w-0">
           <span className="block text-[11px] leading-[14px] text-ac-muted">Previous</span>
           <span className="block truncate text-[13px] leading-[18px] font-semibold text-ac-fg">{prev}</span>
@@ -82,7 +82,7 @@ export function SheetNav({ position, onMove }: { position: SheetPosition; onMove
           <span className="block text-[11px] leading-[14px] text-ac-muted">Next</span>
           <span className="block truncate text-[13px] leading-[18px] font-semibold text-ac-fg">{next}</span>
         </span>
-        <ChevronRight aria-hidden="true" className="size-[15px] shrink-0" strokeWidth={1.75} />
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
       </button>
     </nav>
   );
@@ -92,7 +92,7 @@ export function SheetNav({ position, onMove }: { position: SheetPosition; onMove
 export function Bar({ percent, fill }: { percent: number; fill: string }) {
   return (
     <span aria-hidden="true" className="block h-[5px] overflow-hidden rounded-[3px] bg-ac-surface-2">
-      <span className={cn("block h-full rounded-[3px]", fill)} style={{ width: `${Math.max(0, Math.min(100, percent))}%` }} />
+      <span className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-full rounded-[3px]", fill)} style={{ width: `${Math.max(0, Math.min(100, percent))}%` }} />
     </span>
   );
 }
@@ -145,7 +145,7 @@ export function Ring({ percent }: { percent: number }) {
         cy="36"
         r={R}
         transform="rotate(-90 36 36)"
-        className="fill-none stroke-ac-success transition-[stroke-dasharray] duration-[400ms] ease-out motion-reduce:transition-none"
+        className="fill-none stroke-ac-success transition-[stroke-dasharray] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none"
         strokeWidth="7"
         strokeLinecap="round"
         strokeDasharray={`${((CIRCLE * percent) / 100).toFixed(1)} ${CIRCLE.toFixed(1)}`}
@@ -223,7 +223,7 @@ export function ChecklistCard({
 const done = (it: Item) => it.state !== "pending";
 const rowClass = (on: boolean) =>
   cn(
-    "flex w-full items-center gap-3 rounded-[10px] border border-ac-border px-3.5 py-3 text-left text-[13px] text-ac-fg transition-[border-color,background-color] duration-150 motion-reduce:transition-none",
+    "flex w-full items-center gap-3 rounded-[10px] border border-ac-border px-3.5 py-3 text-left text-[13px] text-ac-fg transition-[border-color,background-color] duration-(--duration-fast) motion-reduce:transition-none",
     on ? "bg-ac-surface-2" : "bg-ac-card",
   );
 
@@ -232,7 +232,7 @@ function Box({ on }: { on: boolean }) {
     <span
       aria-hidden="true"
       className={cn(
-        "grid size-5 shrink-0 place-items-center rounded-md border-[1.5px] text-white transition-[background-color,border-color] duration-150 motion-reduce:transition-none",
+        "grid size-5 shrink-0 place-items-center rounded-md border-[1.5px] text-white transition-[background-color,border-color] duration-(--duration-fast) motion-reduce:transition-none",
         on ? "border-ac-success bg-ac-success" : "border-ac-border-strong",
       )}
     >

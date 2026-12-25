@@ -94,7 +94,14 @@ export function AudiencePicker({
   const [state] = useLoad(() => audienceOptions(api), [api]);
   const id = useId();
   const label = AUDIENCE_KINDS.find((k) => k.value === kind)!.label;
-  if (state.kind === "loading") return <p className="text-[13px] text-ac-fg-2">Loading the {label.toLowerCase()}…</p>;
+  // The field's shape while its choices load (UX-F-044).
+  if (state.kind === "loading")
+    return (
+      <div role="status" aria-label={`Loading the ${label.toLowerCase()}`} className="grid gap-1.5">
+        <span aria-hidden="true" className="ac-shimmer h-3 w-32 rounded" />
+        <span aria-hidden="true" className="ac-shimmer h-10 w-full rounded-lg" />
+      </div>
+    );
   if (state.kind !== "ok") return <p className="text-[13px] text-ac-error">{failMessage(state as Fail)}</p>;
   const options = state.data[kind];
   return (

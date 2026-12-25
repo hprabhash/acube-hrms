@@ -29,7 +29,7 @@ export default async function ExitSettingsPage() {
               title="Exit settings"
               actions={
                 <Link href="/hr/exits" className={buttonClass}>
-                  <ArrowLeft aria-hidden="true" className="size-[15px]" />
+                  <ArrowLeft aria-hidden="true" className="size-4" />
                   Back to exits
                 </Link>
               }
