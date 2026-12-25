@@ -15,8 +15,11 @@ func slip() api.Payslip {
 	var p api.Payslip
 	p.Kind, p.Period, p.PayDate = api.PayrollRunKindRegular, "2026-11", openapi_types.Date{Time: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)}
 	p.Employee = api.RunPeople{Code: "ATS-000001", Name: "Asha Rao"}
-	branch, pan := "Head office", "•••••3412K"
-	p.Branch, p.Pan = &branch, &pan
+	branch, pan, uan, account, designation, department := "Head office", "•••••3412K", "•••• •••• 7781", "••••4417", "Senior Engineer", "Platform"
+	p.Branch, p.Pan, p.Uan, p.BankAccount, p.Designation, p.Department = &branch, &pan, &uan, &account, &designation, &department
+	p.JoiningDate = openapi_types.Date{Time: time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC)}
+	p.NetInWords = "Rupees One lakh twenty thousand only"
+	p.YearToDate.Gross, p.YearToDate.Deductions, p.YearToDate.Tds = "987652.00", "27652.00", "10052.00"
 	p.PeriodDays, p.PaidDays, p.LopDays = 30, 28.5, 1.5
 	p.Gross, p.Deductions, p.Net, p.Tds = "123456.50", "3456.50", "120000.00", "1256.50"
 	p.Taxable, p.ProjectedTaxable = "123456.50", "1481478.00"
@@ -36,19 +39,25 @@ var generated = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 
 // IMP-100: the PDF mirrors the payslip page: title, the person, days, both tables with their
 // totals, net pay, the employer contributions that are not zero, and taxable pay; amounts in
-// Indian grouping with "Rs" (the standard fonts have no rupee sign).
+// Indian grouping with "Rs" (the standard fonts have no rupee sign). UX-D-008 to UX-D-010: the
+// design's slip: the company as the heading (its registered name once entered), "Payslip" and the
+// month on the right, the eight employee facts with the branch, deductions with a leading dash, and
+// the net pay with the credited account, the amount in words and the tax year to date.
 func TestPayslipPDF(t *testing.T) {
 	b, name := payslipPDF("Acube Technologies", slip(), generated)
 	if name != "Payslip_2026-11.pdf" {
 		t.Fatalf("file name %q", name)
 	}
 	for _, want := range []string{
-		"(ACUBE TECHNOLOGIES) Tj", "(Payslip for November 2026) Tj", "(Pay date 30 Nov 2026) Tj",
+		"(Acube Technologies) Tj", "(Payslip) Tj", "(November 2026) Tj", "(Pay date 30 Nov 2026) Tj",
 		"(Asha Rao) Tj", "(ATS-000001) Tj", `(\225\225\225\225\2253412K) Tj`, "(Head office) Tj",
+		"(Senior Engineer) Tj", "(Platform) Tj", "(5 Jan 2026) Tj", `(\225\225\225\225 \225\225\225\225 7781) Tj`, "(Paid days) Tj",
 		"(28.5 of 30 \\(1.5 loss of pay\\)) Tj",
 		"(Earnings) Tj", "(House rent allowance) Tj", "(Rs 61,728.25) Tj", "(Gross earnings) Tj", "(Rs 1,23,456.50) Tj",
-		"(Deductions) Tj", "(Income tax \\(TDS\\)) Tj", "(Total deductions) Tj", "(Rs 3,456.50) Tj",
-		"(Net pay) Tj", "(Rs 1,20,000.00) Tj",
+		"(Deductions) Tj", "(Income tax \\(TDS\\)) Tj", `(\226 Rs 1,256.50) Tj`, "(Total deductions) Tj", "(Rs 3,456.50) Tj",
+		"(Net pay) Tj", `( \267 credited to account \225\225\225\2254417) Tj`, "(Rs 1,20,000.00) Tj",
+		"(Rupees One lakh twenty thousand only) Tj",
+		"(Year to date) Tj", "(Rs 9,87,652.00) Tj", "(Rs 27,652.00) Tj", "(Rs 10,052.00) Tj",
 		"(EPF \\(employer\\)) Tj", "(Rs 1,800.00) Tj", "(EPS) Tj", "(EDLI) Tj",
 		"(Projected taxable salary for the year) Tj", "(Rs 14,81,478.00) Tj",
 		"(Generated on 14 Dec 2026. Computed by ACUBE HRMS.) Tj",
@@ -57,7 +66,7 @@ func TestPayslipPDF(t *testing.T) {
 			t.Errorf("missing %s", want)
 		}
 	}
-	for _, absent := range []string{"(ESI \\(employer\\)) Tj", "(LWF \\(employer\\)) Tj", "(On hold", "(Not furnished)"} {
+	for _, absent := range []string{"(ESI \\(employer\\)) Tj", "(LWF \\(employer\\)) Tj", "(On hold", "(Not furnished)", "(Not recorded)", "(Payslip for November 2026) Tj"} {
 		if bytes.Contains(b, []byte(absent)) {
 			t.Errorf("unexpected %s", absent)
 		}
@@ -71,11 +80,13 @@ func TestPayslipPDFOffCycleHeldNoPAN(t *testing.T) {
 	p := slip()
 	label := "Festival bonus"
 	p.Kind, p.Label, p.Held, p.Pan, p.Branch, p.LopDays = api.PayrollRunKindOffCycle, &label, true, nil, nil, 0
+	p.Uan, p.BankAccount, p.Designation = nil, nil, nil
 	b, name := payslipPDF("Acube", p, generated)
 	if name != "Payslip_2026-11-off-cycle-festival-bonus.pdf" {
 		t.Fatalf("file name %q", name)
 	}
-	for _, want := range []string{"(Payslip: Festival bonus \\267 November 2026) Tj", "(On hold: not paid to the bank) Tj", "(Not furnished) Tj", "(28.5 of 30) Tj"} {
+	for _, want := range []string{"(Festival bonus \\267 November 2026) Tj", "(On hold: not paid to the bank) Tj", "(Not furnished) Tj", "(28.5 of 30) Tj",
+		"(Not recorded) Tj", "( \\267 on hold, not paid to the bank) Tj"} {
 		if !bytes.Contains(b, []byte(want)) {
 			t.Errorf("missing %s", want)
 		}

@@ -18043,8 +18043,14 @@ export type components = {
             readonly templateHraPercent?: components["schemas"]["Percent-2"];
         };
         readonly Payslip: {
+            /** @description The account the net pay was credited to, masked to its last four digits ("••••4417"): the account the run's bank advice paid, or without one the employee's primary account; null when neither is known. Never the account number (UX-D-005). */
+            readonly bankAccount: string | null;
             readonly branch: string | null;
             readonly deductions: components["schemas"]["Rupees"];
+            /** @description The employee's department in the payslip's month, as designation (UX-D-003). */
+            readonly department: string | null;
+            /** @description The employee's designation in the payslip's month (their position in force at its end); null without a position (UX-D-003). */
+            readonly designation: string | null;
             readonly employee: components["schemas"]["RunPeople"];
             readonly employer: {
                 readonly edli: components["schemas"]["Rupees"];
@@ -18058,6 +18064,11 @@ export type components = {
             /** @description The company's legal details as of the run's approval (IMP-174); null fields print as "Not set". */
             readonly issuer: components["schemas"]["LegalDetailsOnDocument"];
             readonly items: readonly components["schemas"]["PayslipItem"][];
+            /**
+             * Format: date
+             * @description The employee's date of joining (UX-D-003).
+             */
+            readonly joiningDate: string;
             readonly kind: components["schemas"]["PayrollRunKind"];
             /** @description The off-cycle run's name; null for the monthly payslip. */
             readonly label: string | null;
@@ -18067,6 +18078,8 @@ export type components = {
             readonly loanPerquisite: components["schemas"]["Rupees"];
             readonly lopDays: number;
             readonly net: components["schemas"]["SignedRupees"];
+            /** @description The net pay in Indian-English words in the Indian numbering system, rupees and paise ("Rupees Eighty-four thousand eight hundred only"; UX-D-005). */
+            readonly netInWords: string;
             readonly paidDays: number;
             /** @description The PAN the line was computed with, masked (•••••3412K); null when none was on file or it was inoperative (IMP-096). */
             readonly pan: string | null;
@@ -18079,6 +18092,14 @@ export type components = {
             readonly salaryParts?: readonly components["schemas"]["SalaryPart"][];
             readonly taxable: components["schemas"]["Rupees"];
             readonly tds: components["schemas"]["Rupees"];
+            /** @description The employee's UAN masked to its last four digits ("•••• •••• 7781"); null when none is recorded. The full number never leaves the server (UX-D-003). */
+            readonly uan: string | null;
+            /** @description The tax year's totals through this payslip's month: the gross, deductions and income tax of the employee's payslips in paid runs from April to this month, this one included (UX-D-010). Sums of amounts already computed. */
+            readonly yearToDate: {
+                readonly deductions: components["schemas"]["Rupees"];
+                readonly gross: components["schemas"]["Rupees"];
+                readonly tds: components["schemas"]["Rupees"];
+            };
         };
         readonly PayslipItem: {
             readonly code: string;
@@ -45794,14 +45815,25 @@ export interface operations {
                      *       },
                      *       "pan": "•••••3412K",
                      *       "branch": "Head office A",
+                     *       "designation": "Engineer",
+                     *       "department": "Engineering",
+                     *       "joiningDate": "2026-01-05",
+                     *       "uan": "•••• •••• 0777",
+                     *       "bankAccount": "••••4417",
                      *       "periodDays": 30,
                      *       "paidDays": 30,
                      *       "lopDays": 0,
                      *       "gross": "100000.00",
                      *       "deductions": "15200.00",
                      *       "net": "84800.00",
+                     *       "netInWords": "Rupees Eighty-four thousand eight hundred only",
                      *       "tds": "12000.00",
                      *       "held": false,
+                     *       "yearToDate": {
+                     *         "gross": "800000.00",
+                     *         "deductions": "121600.00",
+                     *         "tds": "96000.00"
+                     *       },
                      *       "taxable": "100000.00",
                      *       "projectedTaxable": "1200000.00",
                      *       "loanPerquisite": "0.00",

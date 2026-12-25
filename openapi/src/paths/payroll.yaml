@@ -1480,14 +1480,21 @@ _payslip: &payslip
   employee: *people
   pan: "•••••3412K"
   branch: Head office A
+  designation: Engineer
+  department: Engineering
+  joiningDate: "2026-01-05"
+  uan: "•••• •••• 0777"
+  bankAccount: "••••4417"
   periodDays: 30
   paidDays: 30
   lopDays: 0
   gross: "100000.00"
   deductions: "15200.00"
   net: "84800.00"
+  netInWords: Rupees Eighty-four thousand eight hundred only
   tds: "12000.00"
   held: false
+  yearToDate: { gross: "800000.00", deductions: "121600.00", tds: "96000.00" }
   taxable: "100000.00"
   projectedTaxable: "1200000.00"
   loanPerquisite: "0.00"

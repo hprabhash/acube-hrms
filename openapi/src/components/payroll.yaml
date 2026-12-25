@@ -1437,7 +1437,7 @@ PayslipList:
       description: Paid months, newest first.
 Payslip:
   type: object
-  required: [lineId, kind, label, period, payDate, employee, pan, branch, periodDays, paidDays, lopDays, gross, deductions, net, tds, held, taxable, projectedTaxable, loanPerquisite, items, employer, issuer]
+  required: [lineId, kind, label, period, payDate, employee, pan, branch, designation, department, joiningDate, uan, bankAccount, periodDays, paidDays, lopDays, gross, deductions, net, netInWords, tds, held, taxable, projectedTaxable, loanPerquisite, items, employer, issuer, yearToDate]
   properties:
     lineId:
       type: string
@@ -1461,6 +1461,29 @@ Payslip:
       description: The PAN the line was computed with, masked (•••••3412K); null when none was on file or it was inoperative (IMP-096).
     branch:
       type: [string, "null"]
+    designation:
+      type: [string, "null"]
+      description: The employee's designation in the payslip's month (their position in force at its end); null without a position (UX-D-003).
+    department:
+      type: [string, "null"]
+      description: The employee's department in the payslip's month, as designation (UX-D-003).
+    joiningDate:
+      type: string
+      format: date
+      description: The employee's date of joining (UX-D-003).
+    uan:
+      type: [string, "null"]
+      maxLength: 14
+      description: >-
+        The employee's UAN masked to its last four digits ("•••• •••• 7781"); null when none is
+        recorded. The full number never leaves the server (UX-D-003).
+    bankAccount:
+      type: [string, "null"]
+      maxLength: 8
+      description: >-
+        The account the net pay was credited to, masked to its last four digits ("••••4417"): the
+        account the run's bank advice paid, or without one the employee's primary account; null when
+        neither is known. Never the account number (UX-D-005).
     periodDays:
       type: integer
     paidDays:
@@ -1475,10 +1498,30 @@ Payslip:
       $ref: "#/Rupees"
     net:
       $ref: "#/SignedRupees"
+    netInWords:
+      type: string
+      maxLength: 300
+      description: >-
+        The net pay in Indian-English words in the Indian numbering system, rupees and paise
+        ("Rupees Eighty-four thousand eight hundred only"; UX-D-005).
     tds:
       $ref: "#/Rupees"
     held:
       type: boolean
+    yearToDate:
+      type: object
+      description: >-
+        The tax year's totals through this payslip's month: the gross, deductions and income tax of
+        the employee's payslips in paid runs from April to this month, this one included (UX-D-010).
+        Sums of amounts already computed.
+      required: [gross, deductions, tds]
+      properties:
+        gross:
+          $ref: "#/Rupees"
+        deductions:
+          $ref: "#/Rupees"
+        tds:
+          $ref: "#/Rupees"
     taxable:
       $ref: "#/Rupees"
     projectedTaxable:

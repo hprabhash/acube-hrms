@@ -14281,12 +14281,20 @@ type PayrollSettingsWrite struct {
 
 // Payslip defines model for Payslip.
 type Payslip struct {
-	Branch *string `json:"branch"`
+	// BankAccount The account the net pay was credited to, masked to its last four digits ("••••4417"): the account the run's bank advice paid, or without one the employee's primary account; null when neither is known. Never the account number (UX-D-005).
+	BankAccount *string `json:"bankAccount"`
+	Branch      *string `json:"branch"`
 
 	// Deductions Indian rupees as a decimal string, like "40000.00".
-	Deductions Rupees    `json:"deductions"`
-	Employee   RunPeople `json:"employee"`
-	Employer   struct {
+	Deductions Rupees `json:"deductions"`
+
+	// Department The employee's department in the payslip's month, as designation (UX-D-003).
+	Department *string `json:"department"`
+
+	// Designation The employee's designation in the payslip's month (their position in force at its end); null without a position (UX-D-003).
+	Designation *string   `json:"designation"`
+	Employee    RunPeople `json:"employee"`
+	Employer    struct {
 		// Edli Indian rupees as a decimal string, like "40000.00".
 		Edli Rupees `json:"edli"`
 
@@ -14311,6 +14319,9 @@ type Payslip struct {
 	Issuer LegalDetailsOnDocument `json:"issuer"`
 	Items  []PayslipItem          `json:"items"`
 
+	// JoiningDate The employee's date of joining (UX-D-003).
+	JoiningDate openapi_types.Date `json:"joiningDate"`
+
 	// Kind regular: the month's run, one a month. off_cycle: one-time pay (a bonus, a correction) outside it (IMP-092), any number a month; its inputs are one-time pay and holds only. settlement: one exit's full-and-final settlement (IMP-125), opened, computed and approved under /payroll/settlements; never created here (422 /kind).
 	Kind PayrollRunKind `json:"kind"`
 
@@ -14323,8 +14334,11 @@ type Payslip struct {
 	LopDays        float32 `json:"lopDays"`
 
 	// Net Rupees that may be negative, like "-1200.00" (a line whose deductions exceed its pay).
-	Net      SignedRupees `json:"net"`
-	PaidDays float32      `json:"paidDays"`
+	Net SignedRupees `json:"net"`
+
+	// NetInWords The net pay in Indian-English words in the Indian numbering system, rupees and paise ("Rupees Eighty-four thousand eight hundred only"; UX-D-005).
+	NetInWords string  `json:"netInWords"`
+	PaidDays   float32 `json:"paidDays"`
 
 	// Pan The PAN the line was computed with, masked (•••••3412K); null when none was on file or it was inoperative (IMP-096).
 	Pan        *string            `json:"pan"`
@@ -14343,6 +14357,21 @@ type Payslip struct {
 
 	// Tds Indian rupees as a decimal string, like "40000.00".
 	Tds Rupees `json:"tds"`
+
+	// Uan The employee's UAN masked to its last four digits ("•••• •••• 7781"); null when none is recorded. The full number never leaves the server (UX-D-003).
+	Uan *string `json:"uan"`
+
+	// YearToDate The tax year's totals through this payslip's month: the gross, deductions and income tax of the employee's payslips in paid runs from April to this month, this one included (UX-D-010). Sums of amounts already computed.
+	YearToDate struct {
+		// Deductions Indian rupees as a decimal string, like "40000.00".
+		Deductions Rupees `json:"deductions"`
+
+		// Gross Indian rupees as a decimal string, like "40000.00".
+		Gross Rupees `json:"gross"`
+
+		// Tds Indian rupees as a decimal string, like "40000.00".
+		Tds Rupees `json:"tds"`
+	} `json:"yearToDate"`
 }
 
 // PayslipItem defines model for PayslipItem.
