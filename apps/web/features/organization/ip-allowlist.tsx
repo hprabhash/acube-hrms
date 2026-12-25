@@ -7,7 +7,7 @@
 // While on, new sign-ins from outside every range are refused; signed-in sessions run to their end.
 // The ip_allowlist policy area: each applied change is a version, and an org admin's lock makes it
 // read-only. The API and the database check again.
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { Busy, ErrorState, FormDialog, LoadingRows, StatusPill, buttonClass, cardClass, dangerClass, inputClass, primaryClass } from "@/components/app/kit";
@@ -75,9 +75,12 @@ export function IpAllowlistPanel({ api, canManage, timeZone }: { api: ApiClient;
   const [cancelling, setCancelling] = useState(false);
   const ids = { ranges: useId(), hint: useId(), err: useId() };
   const loaded = state.kind === "ok" ? state.data : null;
-  useEffect(() => {
-    if (loaded) setText(loaded.ranges.join("\n"));
-  }, [loaded]);
+  // Each list that arrives fills the textarea; compared while rendering, not in an effect.
+  const [seeded, setSeeded] = useState<IpAllowlist | null>(null);
+  if (loaded && seeded !== loaded) {
+    setSeeded(loaded);
+    setText(loaded.ranges.join("\n"));
+  }
 
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading the IP allow-list" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;

@@ -5,7 +5,7 @@
 // the company sheet with Overview and Settings (no billing, X-24; no branding, X-25; no "View
 // data", X-23), and the trial and seats set by hand (Z-50a, D-33). Suspend and reactivate ask for a reason and wait for the server (§0.5).
 import { fullLoad } from "@/lib/full-load";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Building2, CircleAlert, LayoutGrid, MailWarning, Plus, Rows3, Search, ShieldOff, ShieldCheck, Send } from "lucide-react";
 import { RadioGroup } from "@/components/app/radio-group";
@@ -84,7 +84,12 @@ export function CompaniesView({
   openId?: string | null;
 }) {
   const [companies, setCompanies] = useState(initial);
-  useEffect(() => setCompanies(initial), [initial]);
+  // A list read again replaces the one shown; compared while rendering, not in an effect.
+  const [given, setGiven] = useState(initial);
+  if (given !== initial) {
+    setGiven(initial);
+    setCompanies(initial);
+  }
   // A company created here has its first administrator invited, not yet accepted (the overview's
   // figures were read before it existed).
   const [created, setCreated] = useState<readonly CompanyHealth[]>([]);

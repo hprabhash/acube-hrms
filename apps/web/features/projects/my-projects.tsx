@@ -209,13 +209,13 @@ function HoursByClient({ rows }: { rows: readonly HoursRow[] }) {
   const list = [...by.values()].sort((a, b) => b.hours - a.hours);
   const sum = list.reduce((n, c) => n + c.hours, 0);
   // The donut: one arc per client on a circle of circumference 100.
+  const arcs: { len: number; offset: number; stroke: string }[] = [];
   let at = 0;
-  const arcs = list.map((c, i) => {
+  for (const [i, c] of list.entries()) {
     const len = sum ? (c.hours / sum) * 100 : 0;
-    const arc = { len, offset: -at, stroke: STROKES[i % STROKES.length]! };
+    arcs.push({ len, offset: -at, stroke: STROKES[i % STROKES.length]! });
     at += len;
-    return arc;
-  });
+  }
   return (
     <section aria-labelledby="by-client-h" className={cn(cardClass, "grid content-start gap-3.5 px-5 py-[18px]")}>
       <div className="grid gap-0.5">

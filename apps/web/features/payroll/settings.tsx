@@ -6,7 +6,7 @@
 // F3; BR-PAY-002, BR-PAY-003); the payroll area's source and an org admin's lock (IMP-152) show
 // here, then the CTC band of each grade (Z-41b; pay data, so payroll settings managers only). Not
 // drawn, because they are not built: statutory registrations and payslip templates.
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Lock, Plus, Save, Search } from "lucide-react";
 import { RadioGroup } from "@/components/app/radio-group";
 import type { ApiClient } from "@acube/api-client";
@@ -169,14 +169,17 @@ function SettingsForm({ api, today }: { api: ApiClient; today?: string }) {
   const [errors, setErrors] = useState<Partial<Record<CycleField, string>>>({});
   const [gErrors, setGErrors] = useState<{ reason?: string; interest?: string }>({});
 
-  useEffect(() => {
+  // Each load that arrives seeds the form; compared while rendering, not in an effect.
+  const [seeded, setSeeded] = useState<typeof state | null>(null);
+  if (seeded !== state) {
+    setSeeded(state);
     if (state.kind === "ok") {
       const { updatedAt: _u, gratuityPeakHeadcount: _p, ...rest } = state.data;
       void _u;
       void _p;
       setForm(rest);
     }
-  }, [state]);
+  }
 
   if (state.kind === "loading" || (state.kind === "ok" && !form)) return <LoadingRows rows={3} label="Loading payroll settings" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;

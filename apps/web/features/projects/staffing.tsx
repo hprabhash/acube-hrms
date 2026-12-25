@@ -142,8 +142,13 @@ export function StaffingQueue({ api }: { api: ApiClient }) {
   const [closing, setClosing] = useState<StaffingRequest | null>(null);
   useEffect(() => {
     if (state.kind === "signed_out") goToSignIn();
-    if (state.kind === "ok") setRows([...state.data.data]);
   }, [state]);
+  // Each load that arrives replaces the rows; compared while rendering, not in an effect.
+  const [seeded, setSeeded] = useState<typeof state | null>(null);
+  if (seeded !== state) {
+    setSeeded(state);
+    if (state.kind === "ok") setRows([...state.data.data]);
+  }
 
   if (state.kind === "loading" || (state.kind === "ok" && rows === null)) return <LoadingRows rows={3} label="Loading staffing requests" />;
   if (state.kind === "signed_out") return null;

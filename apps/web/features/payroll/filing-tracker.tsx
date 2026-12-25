@@ -57,11 +57,15 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
   const [marking, setMarking] = useState<StatutoryFiling | null>(null);
   const [removing, setRemoving] = useState<StatutoryFiling | null>(null);
 
-  const load = useCallback(async () => {
-    const r = await listFilings(api, year);
-    if (r.kind === "signed_out") return goToSignIn();
-    setState(r);
-  }, [api, year]);
+  // The answer is kept in the request's callback, once it arrives, never while the effect runs.
+  const load = useCallback(
+    () =>
+      listFilings(api, year).then((r) => {
+        if (r.kind === "signed_out") return goToSignIn();
+        setState(r);
+      }),
+    [api, year],
+  );
   useEffect(() => {
     void load();
   }, [load]);

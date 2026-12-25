@@ -3,7 +3,7 @@
 // for all-scope billing holders only — the rate in force today for each billable assignment,
 // with its history and a Set rate dialog. Assignments never carry rates; rates come from the
 // billing endpoints, which refuse everyone else.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, History, Pencil, Plus } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
@@ -55,10 +55,11 @@ export function ProjectDetail({
 }) {
   const [state, reload] = useLoad(() => getProject(api, projectId), [api, projectId]);
   const [editing, setEditing] = useState(false);
-  const [project, setProject] = useState<Project | null>(null);
+  // The project as saved here, kept with the load it was saved over: the next load replaces it.
+  const [edited, setEdited] = useState<{ project: Project; over: typeof state } | null>(null);
+  const project = edited && edited.over === state ? edited.project : null;
   // Bumped when assignments change, so the rates (which list billable assignments) reload.
   const [changes, setChanges] = useState(0);
-  useEffect(() => setProject(null), [state]);
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading the project" />;
   if (state.kind === "not_found") return <EmptyState title="Project not found">It does not exist, or it is not one of the projects you can see.</EmptyState>;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -112,7 +113,7 @@ export function ProjectDetail({
           project={p}
           onClose={() => setEditing(false)}
           onSaved={(saved) => {
-            setProject(saved);
+            setEdited({ project: saved, over: state });
             setEditing(false);
           }}
         />

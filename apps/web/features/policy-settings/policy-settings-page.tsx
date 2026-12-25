@@ -5,7 +5,7 @@
 // payroll months (a change applies after them, never rewriting them); the history; and, for org
 // admins, Lock and Unlock with a reason. No design exists for this page (IMP-074): it uses the
 // shared card, pill and dialog patterns. The server decides every right; the page only says them.
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, ErrorState, FormDialog, LoadingRows, NoAccess, TextField, buttonClass, cardClass } from "@/components/app/kit";
@@ -37,9 +37,12 @@ export function PolicySettingsPage({ api, timeZone }: { api: ApiClient; timeZone
   const [history, setHistory] = useState<PolicySetting | null>(null);
   const [ahead, setAhead] = useState<PolicySetting | null>(null);
 
-  useEffect(() => {
+  // Each load that arrives replaces the list; compared while rendering, not in an effect.
+  const [seeded, setSeeded] = useState<typeof state | null>(null);
+  if (seeded !== state) {
+    setSeeded(state);
     if (state.kind === "ok") setList(Array.from(state.data.data));
-  }, [state]);
+  }
 
   if (state.kind === "loading" || (state.kind === "ok" && !list)) return <LoadingRows rows={4} label="Loading policy settings" />;
   if (state.kind === "forbidden") return <NoAccess what="policy settings" />;

@@ -308,7 +308,8 @@ export function ProjectForm({
   const [errors, setErrors] = useState<Errors>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [focusOn, setFocusOn] = useState<Errors | null>(null);
+  // A new request each time errors are shown; the focus moves once they are on screen.
+  const [focusOn, setFocusOn] = useState<{ errors: Errors } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -320,9 +321,7 @@ export function ProjectForm({
     };
   }, [api, editing]);
   useEffect(() => {
-    if (!focusOn) return;
-    focusFirst(formRef.current, PROJECT_ORDER, focusOn);
-    setFocusOn(null);
+    if (focusOn) focusFirst(formRef.current, PROJECT_ORDER, focusOn.errors);
   }, [focusOn]);
 
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
@@ -334,7 +333,7 @@ export function ProjectForm({
     const first = PROJECT_ORDER.find((k) => e[k]);
     if (first) {
       setStep(STEP_OF[first]!);
-      setFocusOn(e);
+      setFocusOn({ errors: e });
     }
   }
 
@@ -560,15 +559,14 @@ export function ClientForm({ api, client, onClose, onSaved }: { api: ApiClient; 
   const [errors, setErrors] = useState<Errors>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [focusOn, setFocusOn] = useState<Errors | null>(null);
+  // A new request each time errors are shown; the focus moves once they are on screen.
+  const [focusOn, setFocusOn] = useState<{ errors: Errors } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    if (!focusOn) return;
-    focusFirst(formRef.current, CLIENT_ORDER, focusOn);
-    setFocusOn(null);
+    if (focusOn) focusFirst(formRef.current, CLIENT_ORDER, focusOn.errors);
   }, [focusOn]);
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
-  const show = (e: Errors) => (setErrors(e), setFocusOn(e));
+  const show = (e: Errors) => (setErrors(e), setFocusOn({ errors: e }));
 
   async function save() {
     setProblem(null);
@@ -730,15 +728,14 @@ export function AssignForm({
   const [busy, setBusy] = useState(false);
   // The chosen person's "Name · code", for the messages and the help-desk request.
   const [who, setWho] = useState(() => (people ?? []).find((p) => p.value === initial?.employeeId)?.label ?? "");
-  const [focusOn, setFocusOn] = useState<Errors | null>(null);
+  // A new request each time errors are shown; the focus moves once they are on screen.
+  const [focusOn, setFocusOn] = useState<{ errors: Errors } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    if (!focusOn) return;
-    focusFirst(formRef.current, ASSIGN_ORDER, focusOn);
-    setFocusOn(null);
+    if (focusOn) focusFirst(formRef.current, ASSIGN_ORDER, focusOn.errors);
   }, [focusOn]);
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
-  const show = (e: Errors) => (setErrors(e), setFocusOn(e));
+  const show = (e: Errors) => (setErrors(e), setFocusOn({ errors: e }));
   const open = projects.filter((p) => p.status !== "closed");
   const [billingTouched, setBillingTouched] = useState(false);
   /** Billing follows the project until it is chosen here (IMP-133 spec, point 9). */

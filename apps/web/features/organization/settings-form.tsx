@@ -97,12 +97,16 @@ export function SecuritySettingsForm({ api, canManage: holds, timeZone }: { api:
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
+  // Each load that arrives seeds the saved values and the draft; compared while rendering, not in
+  // an effect.
+  const [seeded, setSeeded] = useState<typeof state | null>(null);
+  if (seeded !== state) {
+    setSeeded(state);
     if (state.kind === "ok" && state.etag) {
       setSaved({ settings: state.data, etag: state.etag });
       setText(asText(state.data));
     }
-  }, [state]);
+  }
 
   const changed = useMemo(() => {
     if (!saved || !text) return {} as SettingsPatch;
