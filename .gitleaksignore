@@ -3,3 +3,47 @@
 # skill guide, not credentials. Review: .project/security/SECURITY_FINDINGS.md (F-12).
 9ad2df0cdcf9f20523114a7c07bda01cbf08d458:.claude/skills/modern-web-guidance/guides/security/client-side-encryption.md:generic-api-key:187
 9ad2df0cdcf9f20523114a7c07bda01cbf08d458:.claude/skills/modern-web-guidance/guides/security/client-side-encryption.md:generic-api-key:201
+
+# Confirmed false positives (first local run of the security workflow, 2026-12-25; KL-26).
+# Review: .project/security/SECURITY_FINDINGS.md (F-14). No real credential is among them.
+# api.gen.go: generated enum values for statutory format keys
+d392c94818cbf8eeacb769c061438e6b92672f37:apps/api/internal/api/api.gen.go:generic-api-key:3393
+d392c94818cbf8eeacb769c061438e6b92672f37:apps/api/internal/api/api.gen.go:generic-api-key:3395
+# custom-roles.spec.ts: fictional test TOTP secret (apitest.RolesAdminTOTP)
+2e743ff82936fa47e35df2049475b104c03a3e31:apps/web/e2e/real-api/custom-roles.spec.ts:generic-api-key:11
+# declaration.tsx: tax declaration field key (d80dParentsSenior)
+82be4cd9250b2badaf7eee0f2b7db132458ca69c:apps/web/features/payroll/declaration.tsx:generic-api-key:83
+# filings.go: statutory format keys (esic_monthly_v1, ka_pt_monthly_v1)
+d392c94818cbf8eeacb769c061438e6b92672f37:apps/api/internal/payroll/filings/filings.go:generic-api-key:52
+d392c94818cbf8eeacb769c061438e6b92672f37:apps/api/internal/payroll/filings/filings.go:generic-api-key:58
+e7fe815d682a1f9abde0ceb47c2ff7370c04afdf:apps/api/internal/payroll/filings/filings.go:generic-api-key:64
+# invitation-client.test.ts: synthetic invitation token and password in a unit test
+74018c74c58b9f22370746555abd5e633cb57c37:apps/web/features/auth/invitation-client.test.ts:generic-api-key:33
+74018c74c58b9f22370746555abd5e633cb57c37:apps/web/features/auth/invitation-client.test.ts:generic-api-key:34
+74018c74c58b9f22370746555abd5e633cb57c37:apps/web/features/auth/invitation-client.test.ts:generic-api-key:60
+# mock-api.mjs: statutory format keys and rule field keys in mock data (e.g. esic_monthly_v1)
+36a4a3883dc0c43eecc8ae182a30f8270c0cf512:apps/web/e2e/mock-api.mjs:generic-api-key:2966
+5bd496ae863dc113e716db5146c02afdbdd9a0b7:apps/web/e2e/mock-api.mjs:generic-api-key:2965
+69285bb886f11a7c380b0d0997cf460cd8cf01d9:apps/web/e2e/mock-api.mjs:generic-api-key:2727
+69285bb886f11a7c380b0d0997cf460cd8cf01d9:apps/web/e2e/mock-api.mjs:generic-api-key:2729
+82be4cd9250b2badaf7eee0f2b7db132458ca69c:apps/web/e2e/mock-api.mjs:generic-api-key:2965
+8636f0331a4aab448b08c87036da8229e50df5ce:apps/web/e2e/mock-api.mjs:generic-api-key:2764
+b7d17643c4f803cfd989e3f06ad0d4c6bc899c12:apps/web/e2e/mock-api.mjs:generic-api-key:2965
+b7d17643c4f803cfd989e3f06ad0d4c6bc899c12:apps/web/e2e/mock-api.mjs:generic-api-key:2983
+b7d17643c4f803cfd989e3f06ad0d4c6bc899c12:apps/web/e2e/mock-api.mjs:generic-api-key:2985
+f2e5d01d54bd6a227a43202efc844775e60e23d7:apps/web/e2e/mock-api.mjs:generic-api-key:2965
+# password_integration_test.go: synthetic passwords in a test
+0f937565dcf1778c489cca7d8fae3558a168a711:apps/api/internal/authn/password_integration_test.go:generic-api-key:149
+0f937565dcf1778c489cca7d8fae3558a168a711:apps/api/internal/authn/password_integration_test.go:generic-api-key:240
+# platform-sign-in.test.tsx: fictional test TOTP secret ("TestSecret" in base32)
+240e2b2da9641f77d73c43df5852f6ff07a3ed42:apps/web/features/platform/platform-sign-in.test.tsx:generic-api-key:103
+240e2b2da9641f77d73c43df5852f6ff07a3ed42:apps/web/features/platform/platform-sign-in.test.tsx:generic-api-key:23
+# platformadmin_integration_test.go: synthetic wrong password in a test
+19bd064457549f6de73425fb6aea6f452f67ae38:apps/api/internal/platformadmin/platformadmin_integration_test.go:generic-api-key:33
+# policy_settings_integration_test.go: test idempotency key
+b27fadec385be14bc4086c9b20bfcb03f40e9457:apps/api/internal/activity/policy_settings_integration_test.go:generic-api-key:110
+# statutory-outputs.test.tsx: statutory format key in a test fixture
+69285bb886f11a7c380b0d0997cf460cd8cf01d9:apps/web/features/payroll/statutory-outputs.test.tsx:generic-api-key:169
+# statutory-rules-spec.ts: statutory rule field keys (cap80dSenior, cap80ddbSenior)
+82be4cd9250b2badaf7eee0f2b7db132458ca69c:apps/web/features/payroll/statutory-rules-spec.ts:generic-api-key:130
+b7d17643c4f803cfd989e3f06ad0d4c6bc899c12:apps/web/features/payroll/statutory-rules-spec.ts:generic-api-key:125

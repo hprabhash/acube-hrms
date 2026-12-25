@@ -43,3 +43,8 @@ reason = "minimatch 10.2.6, moderate, dev-only (ESLint toolchain). Gate 1 except
 id = "GHSA-p498-v437-472g"
 ignoreUntil = 2027-03-06
 reason = "@humanfs/node 0.16.7, moderate, dev-only (ESLint). Gate 1 exception 2."
+
+[[IgnoredVulns]]
+id = "GHSA-rfgr-cjwv-66j6"
+ignoreUntil = 2027-03-06
+reason = "semver 6.3.1 and 7.8.5, moderate, dev-only (ESLint's Babel parser); the shipped copy (next, sharp) is 7.8.6, fixed. Gate 1 exception 2. F-17."
