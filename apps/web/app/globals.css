@@ -4,6 +4,7 @@
  * fails if it drifts. Utilities map onto those variables only: no new colour. */
 @import "tailwindcss";
 @import "./tokens.css";
+@import "./motion.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -136,14 +137,7 @@
     outline: 2px solid var(--ac-ring);
     outline-offset: 2px;
   }
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      transition-duration: 0.01ms !important;
-      animation-duration: 0.01ms !important;
-    }
-  }
+  /* Reduced motion is handled in motion.css: no animation and no transition. */
 }
 
 /* Tabular numerals for every number, amount and time (frontend standard §1). */

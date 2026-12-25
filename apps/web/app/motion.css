@@ -1,0 +1,141 @@
+/* ACUBE HRMS motion system (refinement brief 2026-12-25, Phase 3; docs/quality/MOTION_SYSTEM.md).
+ *
+ * One motion language for the whole app, taken from the design system's own values
+ * (docs/reference/design-2026-12-12-project/DesignSystem.dc.html): short transitions for
+ * routine interactions, slightly longer ones for overlays and page-level changes, no
+ * bounce on business screens, and nothing at all when the person prefers reduced motion.
+ *
+ * The overlay utilities below (animate-in, fade-in-0, zoom-in-95, slide-in-from-*) are the
+ * names the Radix-based components already use; nothing defined them before, so dialogs,
+ * sheets, menus and tooltips appeared and vanished with no motion (audit UX-F-001). They
+ * are defined here on our own tokens instead of adding an animation dependency.
+ */
+
+@theme {
+  /* Durations */
+  --duration-press: 80ms; /* button press */
+  --duration-fast: 150ms; /* colour, opacity, every exit */
+  --duration-popover: 180ms; /* popovers, tooltips, dropdowns */
+  --duration-menu: 220ms; /* menus, the command palette */
+  --duration-dialog: 260ms; /* dialogs */
+  --duration-drawer: 280ms; /* sheets and drawers */
+  --duration-slow: 320ms; /* sidebar, tab indicator, expanding sections */
+  --duration-page: 450ms; /* page entrance */
+
+  /* Easings */
+  --ease-standard: ease;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-enter: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-glide: cubic-bezier(0.32, 0.72, 0, 1); /* drawers and the sidebar */
+}
+
+@keyframes ac-enter {
+  from {
+    opacity: var(--ac-enter-opacity, 1);
+    transform: translate3d(var(--ac-enter-x, 0), var(--ac-enter-y, 0), 0) scale(var(--ac-enter-scale, 1));
+  }
+}
+
+@keyframes ac-exit {
+  to {
+    opacity: var(--ac-exit-opacity, 1);
+    transform: translate3d(var(--ac-exit-x, 0), var(--ac-exit-y, 0), 0) scale(var(--ac-exit-scale, 1));
+  }
+}
+
+/* Enter: the component sets its kind's duration with --ac-motion (default: popover). */
+@utility animate-in {
+  animation: ac-enter var(--ac-motion, var(--duration-popover)) var(--ac-motion-ease, var(--ease-enter)) both;
+}
+/* Exit: always fast, so closing never makes the next action wait. */
+@utility animate-out {
+  animation: ac-exit var(--ac-motion-exit, var(--duration-fast)) var(--ease-standard) both;
+}
+
+@utility fade-in-0 {
+  --ac-enter-opacity: 0;
+}
+@utility fade-out-0 {
+  --ac-exit-opacity: 0;
+}
+@utility zoom-in-95 {
+  --ac-enter-scale: 0.95;
+}
+@utility zoom-out-95 {
+  --ac-exit-scale: 0.95;
+}
+
+/* Popover nudges: a few pixels towards the trigger. */
+@utility slide-in-from-top-2 {
+  --ac-enter-y: -0.5rem;
+}
+@utility slide-in-from-bottom-2 {
+  --ac-enter-y: 0.5rem;
+}
+@utility slide-in-from-left-2 {
+  --ac-enter-x: -0.5rem;
+}
+@utility slide-in-from-right-2 {
+  --ac-enter-x: 0.5rem;
+}
+
+/* Drawers: the whole panel from its edge. */
+@utility slide-in-from-top {
+  --ac-enter-y: -100%;
+}
+@utility slide-in-from-bottom {
+  --ac-enter-y: 100%;
+}
+@utility slide-in-from-left {
+  --ac-enter-x: -100%;
+}
+@utility slide-in-from-right {
+  --ac-enter-x: 100%;
+}
+@utility slide-out-to-top {
+  --ac-exit-y: -100%;
+}
+@utility slide-out-to-bottom {
+  --ac-exit-y: 100%;
+}
+@utility slide-out-to-left {
+  --ac-exit-x: -100%;
+}
+@utility slide-out-to-right {
+  --ac-exit-x: 100%;
+}
+
+/* Motion kinds: a component names its kind once instead of picking numbers. */
+@utility motion-dialog {
+  --ac-motion: var(--duration-dialog);
+}
+@utility motion-drawer {
+  --ac-motion: var(--duration-drawer);
+  --ac-motion-ease: var(--ease-glide);
+}
+@utility motion-menu {
+  --ac-motion: var(--duration-menu);
+}
+@utility motion-popover {
+  --ac-motion: var(--duration-popover);
+}
+
+/* Routine control feedback: colour and shadow only, never layout. */
+@utility transition-control {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-standard);
+}
+
+/* Reduced motion: no animation and no transition at all. Shortening durations instead
+ * (the earlier rule) made infinite loops such as the skeleton pulse flicker (UX-F-002).
+ * Radix unmounts an overlay at once when it has no exit animation, so closing still works. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

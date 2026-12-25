@@ -1,0 +1,54 @@
+# UX refinement tracker
+
+**Started:** 2026-12-25, from the owner's brief "Professional UX, design fidelity, interaction and performance refinement". This tracker is the single record of the refinement.
+
+**Source of truth:** the design export `docs/reference/design-2026-12-12-project/*.dc.html`. Where it conflicts with an approved decision of the 2026-12-08 candidate (security, accessibility, permissions, contrast, business rules), the decision wins and the conflict is recorded under IMP-074 (see `.project/implementation/DESIGN_2026-12-12_INVENTORY.md`).
+
+## Audit (phase 1): done 2026-12-25
+
+The audit compared every routed screen with its design page, statically: design CSS, structure, text and icons against the implementing components. Each audit file lists the routes and components it inspected, so coverage can be checked. Every finding cites the design line and the implementing `file:line`, and carries a status and an evidence column.
+
+| Area | Design pages | Findings | File |
+| --- | --- | ---: | --- |
+| Sign-in, shell, dashboards, notifications, system pages | Login, ResetPassword, Activate, Main, HRDashboard, PMDashboard, Notifications, SystemPages | 49 | [audit/01-auth-shell-dashboards.md](audit/01-auth-shell-dashboards.md) |
+| People, organisation, administration, platform | Employees, Profile, Organisation, Roles, Clients, Holidays, Settings, Integrations, Audit, Companies, SuperAdmin | 50 | [audit/02-people-org-admin.md](audit/02-people-org-admin.md) |
+| Attendance, leave, approvals, timesheets, projects | Attendance, AttendanceAdmin, Leave, Approvals, Timesheet (and TimesheetMobile of 2026-12-08), MyProjects, Resources | 51 | [audit/03-time-projects.md](audit/03-time-projects.md) |
+| Payroll, payslips, tax, loans, reimbursements | Payslips, Payroll, PayrollSettings, PayrollReports, Salary, Statutory, Declarations, ProofVerification, Loans, Reimbursements | 43 | [audit/04-payroll.md](audit/04-payroll.md) |
+| Assets, help desk, announcements, onboarding, exits, appraisals, reports, handbook | Assets, AssetInventory, MyAssets, ITApprovals, Tickets, Announcements, Onboarding, Exits, Appraisals, Learning, Reports, Handbook | 98 | [audit/05-workplace-handbook.md](audit/05-workplace-handbook.md) |
+| Motion, icons, busy states and layout shift (cross-cutting) | DesignSystem, Main | 53 | [audit/06-motion-icons-async.md](audit/06-motion-icons-async.md) |
+| **Total** | 49 design pages, 134 app routes | **344** (67 High, 176 Medium, 96 Low, a few unrated) | |
+
+UX-E-217 (Learning) is not a defect: the owner dropped the module on 2026-12-16 (item 23).
+
+## Root causes shared by many findings
+
+Each audit traced most of its findings to a few shared components. Fixing these first closes findings across every module. After that, each module is worked through on its own.
+
+| Unit | What it fixes | Findings (examples) | Status |
+| --- | --- | --- | --- |
+| R1 Motion system | Overlay animations that never ran (no utilities defined), the reduced-motion rule, one duration and easing scale | UX-F-001 to UX-F-016 | In progress: `app/motion.css`; dialogs, sheets, menus and tooltips are on it |
+| R2 Shared tabs with icons | The tab strip had no icon slot, a plain-text count and a full-width square underline; 18 hand-built strips copied it | UX-A-001, UX-B-001, UX-C-017, UX-D-014, UX-E-102, UX-F-017 to UX-F-029 | Open |
+| R3 Busy pattern with zero layout shift | Busy buttons swapped "Saving…" labels (width changes), `disabled` dropped focus, there was no shared double-submit guard, and three busy helpers were copies of each other | UX-F-030 to UX-F-048 | Open |
+| R4 Page header card and kit metrics | Header title weight (700 instead of 600), header cards, page container padding, card shadow, button size and radius | UX-A-006, UX-B-005 to UX-B-009, UX-C-046 to UX-C-051, UX-E-215 | Open (button size: check against the candidate first) |
+| R5 Dialog scrim and drawers | Dark scrim instead of the light blurred scrim; long forms open as dialogs where the design uses side drawers | UX-A-015, UX-C-047 | Open |
+| R6 Skeletons in the final shape | 221 `LoadingRows` are 56px pulsing bars, whatever the shape they stand in for | UX-F-043 to UX-F-048 | Open |
+
+## Owner decisions taken for this refinement
+
+| Decision | Choice | Date |
+| --- | --- | --- |
+| D-66 Employee handbook as HTML | HTML reader with chapters, contents, search, print and a PDF per version; versions kept, never overwritten | 2026-12-25 |
+| D-67 Handbook chapter reads | Recorded so employees see their own progress, and acknowledging waits for the updated chapters; HR sees only acknowledged or not | 2026-12-25 |
+
+## Performance (phase 6)
+
+See [performance/BASELINE_2026-12-25.md](performance/BASELINE_2026-12-25.md). The harness is `apps/api/internal/perf/latency_integration_test.go`, run with `ACUBE_PERF=1`.
+
+| Item | Before | After | Status |
+| --- | --- | --- | --- |
+| `/attendance/flags` p50 / p95 | 1164 / 2256 ms | 330 / 474 ms (request memo) | In progress: the remaining cost is about 550 database round trips; batching is next |
+| `/attendance/overtime` p50 / p95 | 254 / 461 ms | 138 / 193 ms | In progress |
+
+## Progress log
+
+- 2026-12-25: audit done (344 findings); motion system R1 started; attendance memo committed.
