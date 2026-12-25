@@ -84,7 +84,10 @@ func TestExpectedDataDirIsFixedUnderLocalAppData(t *testing.T) {
 	if got, want := ExpectedDataDir(), `C:\Users\dev\AppData\Local/acube-hrms/pgdata19`; got != want {
 		t.Fatalf("ExpectedDataDir() = %q, want %q", got, want)
 	}
+	// Neither a developer machine nor a GitHub-hosted runner: clear the runner
+	// variables too, so the case holds on CI as well (first CI run, 2026-12-25).
 	t.Setenv("LOCALAPPDATA", "")
+	t.Setenv("GITHUB_ACTIONS", "")
 	if got := ExpectedDataDir(); got != "" {
 		t.Fatalf("ExpectedDataDir() without LOCALAPPDATA = %q, want empty", got)
 	}
