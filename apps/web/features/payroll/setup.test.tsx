@@ -253,6 +253,26 @@ describe("PayrollSettings", () => {
     expect(screen.queryByText(/municipal corporation|1 October 2026/i)).toBeNull();
   });
 
+  // UX-D-029: the components table's search and kind segment.
+  it("filters the components by kind and by a search", async () => {
+    render(<PayrollSettings api={settingsApi().api} canManage={false} />);
+    const table = await screen.findByRole("table", { name: "Salary components" });
+    const rows = () => within(table).getAllByRole("row").length - 1;
+    const total = rows();
+    const kind = screen.getByRole("radiogroup", { name: "Kind" });
+    const earnings = within(kind).getByRole("radio", { name: /^Earnings \d+$/ });
+    const n = Number(earnings.getAttribute("aria-label")!.split(" ")[1]);
+    await userEvent.click(earnings);
+    expect(earnings.getAttribute("aria-checked")).toBe("true");
+    expect(rows()).toBe(n);
+    expect(within(table).queryByText("Deduction")).toBeNull();
+    await userEvent.click(within(kind).getByRole("radio", { name: /^All / }));
+    expect(rows()).toBe(total);
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search components" }), "house rent");
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(within(table).getByRole("cell", { name: "House rent allowance" })).toBeTruthy();
+  });
+
   it("lists components and adds one, refusing a code in use", async () => {
     const { api, calls } = settingsApi((c) =>
       c.method === "POST" && c.url === "/payroll/components" ? [409, { code: "code_taken" }] : undefined,
@@ -508,6 +528,20 @@ describe("SalaryStructures", () => {
     expect(screen.queryByLabelText("Annual CTC (₹)")).toBeNull();
   });
 
+  // UX-D-033, UX-D-034 (Salary.dc.html L2456, L2466): the Templates tab with its count, and the
+  // template library with its header, count and a meta line for each structure.
+  it("names the tabs as the design and lists the structures as a template library", async () => {
+    render(<SalaryStructures api={salaryApi().api} canManage={false} />);
+    const tab = await screen.findByRole("tab", { name: /^Templates/ });
+    const lib = await screen.findByRole("navigation", { name: "Templates" });
+    const n = within(lib).getAllByRole("listitem").length;
+    expect(tab.textContent).toBe(`Templates${n}`);
+    expect(within(lib).getByRole("heading", { name: "Templates" })).toBeTruthy();
+    expect(within(lib).getAllByText(/^\d+ components?$/)).toHaveLength(n);
+    expect(within(lib).getAllByRole("button")[0]!.getAttribute("aria-current")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Employees" })).toBeTruthy();
+  });
+
   it("lists employees with the salary in force and records a revision", async () => {
     const { api, calls } = salaryApi((c) =>
       c.method === "POST" && c.url === "/employees/e2/salaries"
@@ -515,7 +549,7 @@ describe("SalaryStructures", () => {
         : undefined,
     );
     render(<SalaryStructures api={api} canManage />);
-    await userEvent.click(await screen.findByRole("tab", { name: "Employees' salaries" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Employees" }));
     const table = await screen.findByRole("table", { name: "Employees' salaries" });
     expect(within(table).getByRole("cell", { name: "₹12,00,000" })).toBeTruthy();
     expect(within(table).getByText("No salary recorded")).toBeTruthy();
@@ -548,7 +582,7 @@ describe("SalaryStructures", () => {
     ];
     const { api } = salaryApi((c) => (c.method === "POST" && c.url === "/employees/e1/salaries" ? replies.shift() : undefined));
     render(<SalaryStructures api={api} canManage />);
-    await userEvent.click(await screen.findByRole("tab", { name: "Employees' salaries" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Employees" }));
     await userEvent.click(await screen.findByRole("button", { name: "Revise the salary of Asha A" }));
     const dialog = screen.getByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText("Annual CTC (₹)"), "1300000");
@@ -580,7 +614,7 @@ describe("SalaryStructures", () => {
         : undefined,
     );
     render(<SalaryStructures api={api} canManage={false} />);
-    await userEvent.click(await screen.findByRole("tab", { name: "Employees' salaries" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Employees" }));
     expect(screen.queryByRole("button", { name: /Revise the salary/ })).toBeNull();
     await userEvent.click(await screen.findByRole("button", { name: "Salary history of Asha A" }));
     const dialog = await screen.findByRole("dialog", { name: "Salary history of Asha A" });

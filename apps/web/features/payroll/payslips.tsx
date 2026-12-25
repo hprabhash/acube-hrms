@@ -3,12 +3,12 @@
 // deducted this tax year and the net pay trend) and the Payslips tab: the library of paid months
 // beside the selected payslip (UX-D-001 to UX-D-007, L1221-1327). Only runs marked paid appear. The
 // PDF is downloaded without the design's PAN password (IMP-100; NFP-06). Not drawn: salary advances
-// and the declarations to-do list (KL-101); "Email to me", because payslip email is not built
+// (KL-101); Form 16 in the to-do list (Form 130 is payroll's draft, not yet the employee's); "Email to me", because payslip email is not built
 // (IMP-100 item 5, recorded against IMP-074); the company's own logo on the page (no image read for
 // it yet: the ACUBE mark stands in; the PDF draws the company's logo).
 import Link from "next/link";
-import { useState } from "react";
-import { Download, Printer } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Check, ChevronRight, CircleAlert, Download, FileText, Printer } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { buttonClass, cardClass, EmptyState, ErrorState, LoadingRows, primaryClass } from "@/components/app/kit";
 import { Busy } from "@/components/app/busy";
@@ -18,7 +18,9 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/features/employees/employees";
 import { saveFile } from "@/lib/save-file";
-import { myPayslip, myPayslipPdf, myPayslips, runRefusal } from "./payroll-client";
+import { myDeclaration, myPayslip, myPayslipPdf, myPayslips, mySalary, myTaxStatement, runRefusal } from "./payroll-client";
+import { myTaxProofs } from "./tax-proofs-client";
+import { progress } from "./tax-proofs-logic";
 import { days, fileStem, money, runName, shortMonth, taxYearOf, taxYearSlips } from "./payroll-logic";
 import { PayBreakdown } from "./run";
 import { shown } from "@/features/organization/legal-details-client";
@@ -30,7 +32,14 @@ const sumPaise = (xs: string[]) => xs.reduce((a, x) => a + Math.round(Number(x) 
 const fromPaise = (p: number) => `${p < 0 ? "-" : ""}${Math.floor(Math.abs(p) / 100)}.${String(Math.abs(p) % 100).padStart(2, "0")}`;
 const yearName = (y: number) => `Tax year ${y}–${String(y + 1).slice(2)}`;
 
-export function MyPayroll({ api }: { api: ApiClient }) {
+/**
+ * The Overview tab (Payslips.dc.html L1180-1218, UX-D-015 to UX-D-020): the latest net pay with the
+ * credited account and the take-home and deductions bar, tax this year as paid of the year's tax
+ * (the tax statement's figures), four KPIs of the tax year, the net pay trend and the year's to-do
+ * list. Every figure comes from the API; the screen only adds up amounts the payslips carry. Each
+ * card beside the payslips loads on its own, so one failing read leaves the others in place.
+ */
+export function MyPayroll({ api, today }: { api: ApiClient; /** The company's today, for the salary in force. */ today?: string }) {
   const [state, reload] = useLoad(() => myPayslips(api), [api]);
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading your payslips" />;
   if (state.kind === "conflict" && state.code === "no_employee_record")
@@ -42,85 +51,279 @@ export function MyPayroll({ api }: { api: ApiClient }) {
   const latest = slips[0]!;
   const year = taxYearSlips(slips, latest.period);
   const ty = taxYearOf(latest.period);
-  // Display only: a sum of amounts the API already computed, in paise to stay exact.
-  const tds = fromPaise(sumPaise(year.map((s) => s.tds)));
-  const top = Math.max(...year.map((s) => Number(s.net)), 1);
+  // Display only: sums of amounts the API already computed, in paise to stay exact.
+  const sum = (pick: (s: Summary) => string) => fromPaise(sumPaise(year.map(pick)));
+  const months = new Set(year.map((s) => s.period)).size;
+  const span = `${shortMonth(year[0]!.period).slice(0, 3)} – ${shortMonth(year.at(-1)!.period)}`;
 
   return (
     <div className="grid gap-5">
-      <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-5 max-lg:grid-cols-1">
-        <section className={cn(cardClass, "grid gap-4 p-5 shadow-sm")} aria-label="Latest payslip">
-          <div className="grid gap-1">
-            <span className="text-[13px] text-ac-muted">{runName(latest)} · net pay</span>
-            <span className="text-[34px] leading-10 font-semibold tracking-tight text-ac-fg tabular-nums">{money(latest.net)}</span>
-            <span className="text-[13px] text-ac-fg-2">
-              {latest.held ? "On hold: not paid to your bank. Ask payroll why." : `Pay date ${formatDate(latest.payDate)}`}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href={`/me/payroll/${latest.lineId}`} className={buttonClass}>
-              View payslip
-            </Link>
-            <DownloadPdf api={api} lineId={latest.lineId} name={`Payslip_${fileStem(latest)}.pdf`} />
-          </div>
-          <dl className="grid grid-cols-3 gap-3 border-t border-ac-border pt-4 max-sm:grid-cols-1">
-            {(
-              [
-                ["Take-home", latest.net],
-                ["Deductions", latest.deductions],
-                ["Gross", latest.gross],
-              ] as const
-            ).map(([k, v]) => (
-              <div key={k} className="grid gap-0.5">
-                <dt className="text-[12px] text-ac-muted">{k}</dt>
-                <dd className="text-[16px] font-semibold text-ac-fg tabular-nums">{money(v)}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-        <section className={cn(cardClass, "grid content-start gap-2 p-5 shadow-sm")} aria-label="Tax this year">
-          <h2 className="text-[15px] font-semibold text-ac-fg">Tax this year</h2>
-          <p className="text-[12px] text-ac-muted">
-            Tax year {ty}–{String(ty + 1).slice(2)}
-          </p>
-          <p className="text-[24px] font-semibold text-ac-fg tabular-nums">{money(tds)}</p>
-          <p className="text-[13px] text-ac-fg-2">
-            deducted over {year.length} {year.length === 1 ? "month" : "months"}. Each payslip shows the projected salary the tax is worked out on.
-          </p>
-        </section>
+      <div className="grid grid-cols-3 items-stretch gap-5 max-[1100px]:grid-cols-1">
+        <LatestPay api={api} latest={latest} />
+        <TaxThisYear api={api} taxYear={ty} />
       </div>
-
-      {year.length > 1 && (
-        <section className={cn(cardClass, "grid gap-3 p-5 shadow-sm")} aria-labelledby="trend-h">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="trend-h" className="text-[15px] font-semibold text-ac-fg">
-              Net pay trend
-            </h2>
-            <span className="text-[12px] text-ac-muted">
-              {shortMonth(year[0]!.period)} – {shortMonth(year.at(-1)!.period)}
-            </span>
-          </div>
-          <ul className="flex h-[140px] items-end gap-3" aria-label="Net pay by month">
-            {year.map((s) => (
-              <li key={s.lineId} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
-                <span className="sr-only">
-                  {runName(s)}: {money(s.net)}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="w-full max-w-[44px] rounded-t-md bg-ac-primary"
-                  style={{ height: `${Math.max(4, (Math.max(0, Number(s.net)) / top) * 100)}%` }}
-                  title={money(s.net)}
-                />
-                <span aria-hidden="true" className="text-[11px] text-ac-muted">
-                  {shortMonth(s.period).slice(0, 3)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <section aria-label="This tax year so far" className="grid grid-cols-4 gap-3.5 max-[1100px]:grid-cols-2 max-sm:grid-cols-1">
+        <OverviewKpi label="Earned so far" value={money(sum((s) => s.gross))} sub={span} />
+        <OverviewKpi label="Take-home so far" value={money(sum((s) => s.net))} sub="After deductions and TDS" />
+        <OverviewKpi label="Tax deducted" value={money(sum((s) => s.tds))} sub={`${months} of 12 months`} />
+        <AnnualCtc api={api} today={today ?? latest.payDate} />
+      </section>
+      <div className="grid grid-cols-2 items-start gap-5 max-[760px]:grid-cols-1">
+        <NetPayTrend year={year} />
+        <ToDo api={api} taxYear={ty} />
+      </div>
     </div>
+  );
+}
+
+const panel = cn(cardClass, "flex min-w-0 flex-col gap-3.5 px-5 py-[18px]");
+const panelHead = "flex-1 text-[15px] leading-[22px] font-semibold text-ac-fg";
+
+/** The latest payslip (.paycard L827, L1182-1201). */
+function LatestPay({ api, latest }: { api: ApiClient; latest: Summary }) {
+  // The credited account is on the payslip itself (masked to its last four digits).
+  const [slip] = useLoad<Payslip | null>(() => (latest.held ? Promise.resolve({ kind: "ok" as const, data: null }) : myPayslip(api, latest.lineId)), [api, latest.lineId, latest.held]);
+  const account = slip.kind === "ok" ? slip.data?.bankAccount : null;
+  const net = Math.max(0, sumPaise([latest.net]));
+  const gross = sumPaise([latest.gross]);
+  const netPct = gross > 0 ? Math.min(100, Math.round((net / gross) * 100)) : 0;
+  return (
+    <section
+      aria-label="Latest payslip"
+      className="col-span-2 flex min-w-0 flex-col gap-[18px] rounded-[10px] border border-ac-border px-[22px] py-5 shadow-(--ac-shadow) max-[1100px]:col-auto"
+      style={{ background: "radial-gradient(420px 200px at 100% 0%, var(--ac-primary-soft), transparent 70%), var(--ac-card)" }}
+    >
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="min-w-0 flex-[1_1_260px]">
+          <p className="text-[12px] font-semibold text-ac-muted">{runName(latest)} · net pay</p>
+          <p className="mt-0.5 text-[34px] leading-10 font-bold tracking-[-.02em] text-ac-fg tabular-nums">{money(latest.net)}</p>
+          <p className="text-[12px] text-ac-fg-2">
+            {latest.held
+              ? "On hold: not paid to your bank. Ask payroll why."
+              : account
+                ? `Credited ${formatDate(latest.payDate)} to account ${account}`
+                : `Pay date ${formatDate(latest.payDate)}`}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/me/payroll/${latest.lineId}`} className={buttonClass}>
+            <FileText aria-hidden="true" className="size-3.5" />
+            View payslip
+          </Link>
+          <DownloadPdf api={api} lineId={latest.lineId} name={`Payslip_${fileStem(latest)}.pdf`} />
+        </div>
+      </div>
+      <div className="grid gap-2">
+        <div
+          role="img"
+          aria-label={`Gross ${money(latest.gross)}: take-home ${money(latest.net)}, deductions ${money(latest.deductions)}`}
+          className="flex h-3 gap-[3px] overflow-hidden rounded-md"
+        >
+          <span className="bg-ac-c2" style={{ width: `${netPct}%` }} />
+          <span className="flex-1 bg-ac-warning" />
+        </div>
+        <div className="flex flex-wrap gap-x-[18px] gap-y-1.5 text-[12px] text-ac-fg-2">
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" className="size-2 rounded-[3px] bg-ac-c2" />
+            Take-home <strong className="font-semibold text-ac-fg tabular-nums">{money(latest.net)}</strong>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" className="size-2 rounded-[3px] bg-ac-warning" />
+            Deductions <strong className="font-semibold text-ac-fg tabular-nums">{money(latest.deductions)}</strong>
+          </span>
+          <span className="ml-auto">
+            Gross <strong className="font-semibold text-ac-fg tabular-nums">{money(latest.gross)}</strong>
+          </span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const RING = 2 * Math.PI * 40;
+
+/** Tax this year (L1203): the tax deducted against the year's tax, from the tax statement (PAY-012). */
+function TaxThisYear({ api, taxYear }: { api: ApiClient; taxYear: number }) {
+  const [state] = useLoad(() => myTaxStatement(api, taxYear), [api, taxYear]);
+  const s = state.kind === "ok" ? state.data : null;
+  const paid = s ? sumPaise([s.taxDeducted]) : 0;
+  const total = s ? sumPaise([s.netTax]) : 0;
+  const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 100;
+  return (
+    <section aria-labelledby="tax-year-h" className={panel}>
+      <div className="flex items-baseline gap-2">
+        <h2 id="tax-year-h" className={panelHead}>
+          Tax this year
+        </h2>
+        <span className="text-[12px] text-ac-muted">{yearName(taxYear)}</span>
+      </div>
+      {state.kind === "loading" ? (
+        <LoadingRows rows={2} label="Loading your tax this year" />
+      ) : !s ? (
+        <p className="text-[13px] text-ac-muted">The year&apos;s tax can&apos;t be shown now. Each payslip shows the TDS deducted.</p>
+      ) : (
+        <div className="flex items-center gap-4">
+          <svg width="92" height="92" viewBox="0 0 92 92" role="img" aria-label={`Tax paid ${pct} percent`} className="shrink-0">
+            <circle cx="46" cy="46" r="40" className="fill-none stroke-ac-surface-2" strokeWidth="9" />
+            <circle cx="46" cy="46" r="40" transform="rotate(-90 46 46)" className="fill-none stroke-ac-c2" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${((RING * pct) / 100).toFixed(1)} ${RING.toFixed(1)}`} />
+            <text x="50%" y="52" textAnchor="middle" fontSize="17" fontWeight="700" className="fill-ac-fg">{`${pct}%`}</text>
+          </svg>
+          <div className="grid gap-1.5 text-[13px]">
+            <p>
+              <span className="font-bold tabular-nums">{money(s.taxDeducted)}</span> <span className="text-ac-muted">paid of</span>{" "}
+              <span className="font-semibold tabular-nums">{money(s.netTax)}</span>
+            </p>
+            {s.monthsLeft > 0 && (
+              <p className="text-ac-muted">
+                {s.monthsLeft} {s.monthsLeft === 1 ? "month" : "months"} left · <span className="tabular-nums">{money(s.perMonth)}</span>/month
+              </p>
+            )}
+            <p>
+              <span className="inline-block h-5 rounded-[10px] bg-ac-primary-soft px-2 text-[11px] leading-5 font-semibold text-ac-primary-soft-fg">
+                {s.regime === "old" ? "Old regime" : "New regime"}
+              </span>
+            </p>
+          </div>
+        </div>
+      )}
+      <Link href="/me/payroll?tab=stmt" className="inline-flex w-fit items-center gap-1 text-[13px] font-medium text-ac-link outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
+        See tax statement
+        <ChevronRight aria-hidden="true" className="size-3.5" />
+      </Link>
+    </section>
+  );
+}
+
+/** One KPI of the tax year (.pgrid4 L1206-1208, L2563). */
+function OverviewKpi({ label, value, sub }: { label: string; value: ReactNode; sub: string }) {
+  return (
+    <div className={cn(cardClass, "min-w-0 px-4 py-3.5")}>
+      <p className="text-[12px] text-ac-muted">{label}</p>
+      <p className="mt-0.5 text-[20px] font-bold tracking-[-.01em] text-ac-fg tabular-nums">{value}</p>
+      <p className="truncate text-[12px] text-ac-muted">{sub}</p>
+    </div>
+  );
+}
+
+/** The annual CTC in force today (GET /me/salary: newest first; the first whose date has come). */
+function AnnualCtc({ api, today }: { api: ApiClient; today: string }) {
+  const [state] = useLoad(() => mySalary(api), [api]);
+  const current = state.kind === "ok" ? state.data.find((r) => r.effectiveFrom <= today) : undefined;
+  return (
+    <OverviewKpi
+      label="Annual CTC"
+      value={state.kind === "loading" ? "…" : current ? money(current.annualCtc) : "—"}
+      sub={current ? `From ${formatDate(current.effectiveFrom)}` : state.kind === "loading" ? "Loading" : "No salary recorded"}
+    />
+  );
+}
+
+/** Net pay by month (L1210-1211): hatched bars, the highest month solid. */
+function NetPayTrend({ year }: { year: Summary[] }) {
+  const values = year.map((s) => Math.max(0, Number(s.net)));
+  const top = Math.max(...values, 1);
+  const peak = values.indexOf(Math.max(...values));
+  return (
+    <section aria-labelledby="trend-h" className={panel}>
+      <div className="flex items-baseline gap-2">
+        <h2 id="trend-h" className={panelHead}>
+          Net pay trend
+        </h2>
+        <span className="text-[12px] text-ac-muted">
+          {shortMonth(year[0]!.period).slice(0, 3)} – {shortMonth(year.at(-1)!.period)}
+        </span>
+      </div>
+      <ul className="flex h-[140px] gap-1.5" aria-label="Net pay by month">
+        {year.map((s, i) => (
+          <li key={s.lineId} className="flex h-full min-w-0 flex-1 flex-col items-center gap-1.5">
+            <span className="sr-only">
+              {runName(s)}: {money(s.net)}
+            </span>
+            <span aria-hidden="true" className="flex w-full flex-1 items-end justify-center">
+              <span
+                className="w-[min(22px,70%)] rounded-[5px_5px_2px_2px]"
+                style={{
+                  height: `${Math.max(4, (values[i]! / top) * 100)}%`,
+                  background: i === peak ? "var(--ac-c2)" : "repeating-linear-gradient(135deg, var(--ac-c2) 0 2px, transparent 2px 5px)",
+                }}
+                title={money(s.net)}
+              />
+            </span>
+            <span aria-hidden="true" className="text-[10px] text-ac-muted">
+              {shortMonth(s.period).slice(0, 3)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+type Todo = { title: string; sub: string; done: boolean; action: string; href: string };
+
+/** To do this year (L1212-1217, L2568-2572): the declaration, the regime, the proofs and the tax
+ * statement, each from its own read. Proofs count on the old regime only (MyTaxProofs.regime). */
+function ToDo({ api, taxYear }: { api: ApiClient; taxYear: number }) {
+  const [decl] = useLoad(() => myDeclaration(api, taxYear), [api, taxYear]);
+  const [proofs] = useLoad(() => myTaxProofs(api, taxYear), [api, taxYear]);
+  const items: Todo[] = [];
+  if (decl.kind === "ok") {
+    const d = decl.data;
+    const submitted = d.status === "submitted";
+    items.push({
+      title: submitted ? "Tax regime chosen" : "Choose your tax regime",
+      sub: submitted ? `${d.values.regime === "old" ? "Old" : "New"} regime · submitted ${formatDate(d.submittedAt?.slice(0, 10))}` : "The new regime applies until you submit a declaration",
+      done: submitted,
+      action: "Review",
+      href: "/me/payroll?tab=decl",
+    });
+    items.push({
+      title: submitted ? "Investments declared" : d.status === "draft" ? "Declaration saved as a draft" : "Declare your investments",
+      sub: submitted ? (d.editable ? "Submitted · you can still update it" : "Submitted") : d.status === "draft" ? "Submit it so payroll uses it" : "Not started",
+      done: submitted,
+      action: d.editable ? "Edit" : "View",
+      href: "/me/payroll?tab=decl",
+    });
+  }
+  if (proofs.kind === "ok" && proofs.data.regime === "old") {
+    const p = progress(proofs.data.items);
+    if (p.req > 0)
+      items.push({
+        title: "Submit investment proofs",
+        sub: `${p.done} of ${p.req} submitted${proofs.data.proofsDue ? ` · due ${formatDate(proofs.data.proofsDue)}` : ""}`,
+        done: p.done >= p.req,
+        action: "Upload",
+        href: "/me/payroll?tab=proofs",
+      });
+  }
+  items.push({ title: `Tax statement for ${yearName(taxYear).replace("Tax year ", "")}`, sub: "The year's tax worked out from your declaration", done: true, action: "View", href: "/me/payroll?tab=stmt" });
+  const loading = decl.kind === "loading" || proofs.kind === "loading";
+  return (
+    <section aria-labelledby="todo-h" className={panel}>
+      <h2 id="todo-h" className={panelHead}>
+        To do this year
+      </h2>
+      {loading ? (
+        <LoadingRows rows={3} label="Loading your to-do list" />
+      ) : (
+        <ul className="grid gap-3">
+          {items.map((t) => (
+            <li key={t.title} className="flex items-center gap-3">
+              <span aria-hidden="true" className={cn("grid size-7 shrink-0 place-items-center rounded-lg", t.done ? "bg-ac-success-soft text-ac-success" : "bg-ac-warning-soft text-ac-warning")}>
+                {t.done ? <Check className="size-3.5" strokeWidth={2.2} /> : <CircleAlert className="size-3.5" strokeWidth={2.2} />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold text-ac-fg">{t.title}</p>
+                <p className="text-[12px] text-ac-muted">{t.sub}</p>
+              </div>
+              <Link href={t.href} aria-label={`${t.action}: ${t.title}`} className={cn(buttonClass, "h-7 px-2.5 text-[12px] font-semibold")}>
+                {t.action}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

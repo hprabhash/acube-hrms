@@ -43,6 +43,8 @@ type Types = Schemas["ClaimTypes"];
 type Load<T> = { kind: "loading" } | Result<T>;
 type Tab = "verify" | "all" | "policy";
 
+const DESCRIPTION = "Verify the claims managers have approved; verified claims are paid with the next payroll run.";
+
 export function PayrollReimbursements({
   api,
   canManage,
@@ -81,7 +83,7 @@ export function PayrollReimbursements({
   }, [api, version]);
   const reload = () => setVersion((n) => n + 1);
 
-  const header = <PageHeader title="Reimbursements" description="Verify the claims managers have approved; verified claims are paid with the next payroll run." />;
+  const header = <PageHeader title="Reimbursements" description={DESCRIPTION} />;
   if (state.kind === "loading")
     return (
       <div className="flex min-w-0 flex-col gap-5">
@@ -145,13 +147,18 @@ export function PayrollReimbursements({
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      {header}
-      <Kpis label="Reimbursements at a glance" className="md:grid-cols-3">
-        <Kpi label="Waiting for payroll" value={d.toVerify} detail={`${money(d.toVerifyTotal)} approved by managers`} />
-        <Kpi label="Verified for payroll" value={money(d.verifiedTotal)} detail="Added to the next payroll run" />
-        <Kpi label="Missing bills" value={d.missingBills} detail="Open claims without a declared bill" />
-      </Kpis>
-      <SectionTabs tabs={tabs} value={tab} onChange={setTab} />
+      <PageHeader
+        title="Reimbursements"
+        description={DESCRIPTION}
+        stats={
+          <Kpis label="Reimbursements at a glance" stats inHeader>
+            <Kpi label="Waiting for payroll" value={d.toVerify} tone={d.toVerify > 0 ? "warning" : undefined} detail={`${money(d.toVerifyTotal)} approved by managers`} />
+            <Kpi label="Verified for payroll" value={money(d.verifiedTotal)} detail="Added to the next payroll run" />
+            <Kpi label="Missing bills" value={d.missingBills} tone={d.missingBills > 0 ? "error" : undefined} detail="Open claims without a declared bill" />
+          </Kpis>
+        }
+        tabs={<SectionTabs tabs={tabs} value={tab} onChange={setTab} />}
+      />
       <TabPane id={tab}>
         {tab === "verify" && (
           <ClaimsTable

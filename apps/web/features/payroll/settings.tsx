@@ -7,7 +7,8 @@
 // here, then the CTC band of each grade (Z-41b; pay data, so payroll settings managers only). Not
 // drawn, because they are not built: statutory registrations and payslip templates.
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Lock, Plus } from "lucide-react";
+import { Lock, Plus, Search } from "lucide-react";
+import { RadioGroup } from "@/components/app/radio-group";
 import type { ApiClient } from "@acube/api-client";
 import {
   Busy,
@@ -15,6 +16,7 @@ import {
   cardClass,
   ErrorState,
   FormDialog,
+  inputClass,
   LoadingRows,
   primaryClass,
   SelectField,
@@ -434,9 +436,24 @@ function SettingsForm({ api, today }: { api: ApiClient; today?: string }) {
 }
 const WAGE_WORDS: Record<SalaryComponent["wageClass"], string> = { wages: "Counts", excluded: "Excluded", none: "—" };
 
+const KIND_SEGMENTS = [
+  ["all", "All"],
+  ["earning", "Earnings"],
+  ["deduction", "Deductions"],
+] as const;
+
 function Components({ api, canManage }: { api: ApiClient; canManage: boolean }) {
   const [state, reload] = useLoad(() => components(api), [api]);
   const [editing, setEditing] = useState<SalaryComponent | "new" | null>(null);
+  // UX-D-029 (PayrollSettings.dc.html components table): search and the kind segment. Components
+  // are earnings or deductions only, so the design's Benefits, Perquisites and Reimbursements
+  // segments have nothing to hold (claims are their own types, Payroll › Settings › Reimbursements).
+  const [kind, setKind] = useState<(typeof KIND_SEGMENTS)[number][0]>("all");
+  const [q, setQ] = useState("");
+  const all = state.kind === "ok" ? state.data : [];
+  const count = (k: (typeof KIND_SEGMENTS)[number][0]) => (k === "all" ? all.length : all.filter((c) => c.kind === k).length);
+  const needle = q.trim().toLowerCase();
+  const shown = all.filter((c) => (kind === "all" || c.kind === kind) && (!needle || c.code.toLowerCase().includes(needle) || c.name.toLowerCase().includes(needle)));
   return (
     <Section title="Salary components" description="The earnings and deductions structures and one-time pay are built from. A code, its kind and its PF wage class never change.">
       {canManage && (
@@ -453,6 +470,41 @@ function Components({ api, canManage }: { api: ApiClient; canManage: boolean }) 
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : (
         <div className="overflow-hidden rounded-lg border border-ac-border">
+          <div className="flex flex-wrap items-center gap-2.5 px-3 py-2.5">
+            <span className="relative max-[720px]:w-full">
+              <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ac-muted" />
+              <input
+                type="search"
+                aria-label="Search components"
+                placeholder="Search code or name"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                className={cn(inputClass, "h-8 w-[250px] max-w-full pl-8 text-[13px] max-[720px]:w-full")}
+              />
+            </span>
+            <RadioGroup aria-label="Kind" className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0">
+              {KIND_SEGMENTS.map(([k, words]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={kind === k}
+                  aria-label={`${words} ${count(k)}`}
+                  onClick={() => setKind(k)}
+                  className={cn(
+                    "inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] text-ac-fg-2 outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                    kind === k && "bg-ac-card font-semibold text-ac-fg shadow-xs",
+                  )}
+                >
+                  {words}
+                  <span className="text-[11px] text-ac-muted tabular-nums">{count(k)}</span>
+                </button>
+              ))}
+            </RadioGroup>
+          </div>
+          {shown.length === 0 && (
+            <p className="border-t border-ac-border px-4 py-6 text-center text-[13px] text-ac-muted">No component matches. Try another search or kind.</p>
+          )}
           <ScrollRegion label="Salary components table">
             <table aria-label="Salary components" className="w-full min-w-[680px] border-collapse text-[13px]">
               <thead className="border-b border-ac-border bg-ac-surface-2">
@@ -471,7 +523,7 @@ function Components({ api, canManage }: { api: ApiClient; canManage: boolean }) 
                 </tr>
               </thead>
               <tbody>
-                {state.data.map((c) => (
+                {shown.map((c) => (
                   <tr key={c.id} className="border-b border-ac-border last:border-0">
                     <td className={cn(tdClass, "font-mono text-[12.5px]")}>{c.code}</td>
                     <td className={cn(tdClass, "font-semibold text-ac-fg")}>{c.name}</td>

@@ -220,6 +220,8 @@ export const SETUP_WORDS: Record<string, string> = {
 export const myPayslips = async (api: ApiClient) => list<PayslipSummary>(await call(() => api.GET("/me/payslips")));
 export const myPayslip = (api: ApiClient, lineId: string) =>
   call<Payslip>(() => api.GET("/me/payslips/{lineId}", { params: { path: { lineId } } }));
+/** The caller's salary revisions, newest effective date first (the Overview's annual CTC). */
+export const mySalary = async (api: ApiClient) => list<EmployeeSalary>(await call(() => api.GET("/me/salary")));
 /** The payslip as a PDF, fetched with the session (IMP-100). */
 export const myPayslipPdf = (api: ApiClient, lineId: string) =>
   call<Blob>(() => api.GET("/me/payslips/{lineId}/pdf", { params: { path: { lineId } }, parseAs: "blob" }));

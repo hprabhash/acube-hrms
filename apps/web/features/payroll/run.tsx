@@ -12,15 +12,15 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Banknote,
-  BookOpenText,
+  Building,
   CalendarDays,
   Check,
   CircleAlert,
   Download,
-  Landmark,
+  IndianRupee,
   LockKeyhole,
   LockKeyholeOpen,
-  ReceiptIndianRupee,
+  Minus,
   Trash2,
   Users,
   Wallet,
@@ -332,6 +332,7 @@ export function PayrollRunPage({
               <span className="inline-flex items-center gap-1.5">
                 <CalendarDays aria-hidden="true" className="size-3.5" />
                 Pay date {formatDate(run.payDate)}
+                {run.disbursedAt && ` · paid out ${formatDate(run.disbursedAt.slice(0, 10))}`}
               </span>
               {run.status !== "draft" && (
                 <span className="inline-flex items-center gap-1.5">
@@ -369,7 +370,7 @@ export function PayrollRunPage({
                 aria-label="Journal (CSV download)"
                 onClick={() => saveExport("journal")}
               >
-                <BookOpenText aria-hidden="true" className="size-4" />
+                <Download aria-hidden="true" className="size-4" />
                 Journal
               </button>
             )}
@@ -382,7 +383,7 @@ export function PayrollRunPage({
                 aria-label="Bank advice (CSV download)"
                 onClick={saveBankAdvice}
               >
-                <Landmark aria-hidden="true" className="size-4" />
+                <Download aria-hidden="true" className="size-4" />
                 Bank advice
               </button>
             )}
@@ -663,16 +664,16 @@ function Totals({ run }: { run: PayrollRunDetail }) {
   const v = (x: string) => (none ? "—" : money(x));
   return (
     <section aria-label="Run totals" className={cn(cardClass, "grid grid-cols-4 overflow-hidden shadow-sm max-lg:grid-cols-2 max-sm:grid-cols-1")}>
-      <Stat icon={<Wallet className="size-4" />} tone="bg-ac-primary-soft text-ac-primary" label="Gross earnings" value={v(t.gross)} sub={`${t.employees} ${t.employees === 1 ? "employee" : "employees"}`} />
-      <Stat icon={<ReceiptIndianRupee className="size-4" />} tone="bg-ac-warning-soft text-ac-warning" label="Employee deductions" value={v(t.deductions)} sub="EPF, ESI, PT, LWF, TDS and one-time deductions" />
+      <Stat icon={<IndianRupee className="size-4" />} tone="bg-ac-primary-soft text-ac-primary" label="Gross earnings" value={v(t.gross)} sub={`${t.employees} ${t.employees === 1 ? "employee" : "employees"}`} />
+      <Stat icon={<Minus className="size-4" />} tone="bg-ac-warning-soft text-ac-warning" label="Employee deductions" value={v(t.deductions)} sub="EPF, ESI, PT, LWF, TDS and one-time deductions" />
       <Stat
-        icon={<Banknote className="size-4" />}
+        icon={<Wallet className="size-4" />}
         tone="bg-ac-success-soft text-ac-success"
         label="Net pay"
         value={v(t.net)}
         sub={paidToLine(t)}
       />
-      <Stat icon={<Landmark className="size-4" />} tone="bg-ac-info-soft text-ac-info" label="Employer contributions" value={v(t.employerContributions)} sub="EPF, EPS, EDLI, PF admin, ESI and LWF" />
+      <Stat icon={<Building className="size-4" />} tone="bg-ac-info-soft text-ac-info" label="Employer contributions" value={v(t.employerContributions)} sub="EPF, EPS, EDLI, PF admin, ESI and LWF" />
     </section>
   );
 }

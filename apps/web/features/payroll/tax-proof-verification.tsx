@@ -75,10 +75,11 @@ export function TaxProofVerification({ api, canDecide, canPush = false, selfId, 
   const [opened, setOpened] = useState<{ ids: string[]; index: number } | null>(null);
   const [dialog, setDialog] = useState<{ kind: "lower" | "ask" | "reject"; row: Row } | null>(null);
 
-  const header = (year?: number, actions?: ReactNode) => (
+  const header = (year?: number, actions?: ReactNode, stats?: ReactNode) => (
     <PageHeader
       title="Proof verification"
       actions={actions}
+      stats={stats}
       description={
         year
           ? `Investment proofs for Tax Year ${taxYearName(year)}. Verify the amount each document supports; once proofs are due, TDS counts verified amounts only.`
@@ -164,15 +165,18 @@ export function TaxProofVerification({ api, canDecide, canPush = false, selfId, 
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      {header(q.taxYear, actions)}
-      <Kpis label="Proofs at a glance">
-        {/* The design's "Awaiting review" counts the Under review status only (L2254); named after
-            that status, since the To review segment also holds Needs info (Codex, Medium). */}
-        <Kpi label="Under review" value={c.submitted} detail={q.oldestSubmittedAt ? `Oldest waiting ${plural(Math.max(0, daysBetween(q.oldestSubmittedAt.slice(0, 10), today)), "day")}` : "None waiting"} />
-        <Kpi label="Verified" value={c.verified} detail={`Of ${plural(c.all, "proof")}`} />
-        <Kpi label="Needs info / rejected" value={c.needsInfo + c.rejected} detail="The employee sees the reason" />
-        <Kpi label="Proofs due" value={q.proofsDue ? day(q.proofsDue) : "—"} detail={left === null ? "No date set" : left < 0 ? "Passed; verified amounts only" : left === 0 ? "Today" : `${plural(left, "day")} left`} />
-      </Kpis>
+      {header(
+        q.taxYear,
+        actions,
+        <Kpis label="Proofs at a glance" stats inHeader>
+          {/* The design's "Awaiting review" counts the Under review status only (L2254); named after
+              that status, since the To review segment also holds Needs info (Codex, Medium). */}
+          <Kpi label="Under review" value={c.submitted} tone={c.submitted > 0 ? "warning" : undefined} detail={q.oldestSubmittedAt ? `Oldest waiting ${plural(Math.max(0, daysBetween(q.oldestSubmittedAt.slice(0, 10), today)), "day")}` : "None waiting"} />
+          <Kpi label="Verified" value={c.verified} tone="success" detail={`Of ${plural(c.all, "proof")}`} />
+          <Kpi label="Needs info / rejected" value={c.needsInfo + c.rejected} detail="The employee sees the reason" />
+          <Kpi label="Proofs due" value={q.proofsDue ? day(q.proofsDue) : "—"} detail={left === null ? "No date set" : left < 0 ? "Passed; verified amounts only" : left === 0 ? "Today" : `${plural(left, "day")} left`} />
+        </Kpis>,
+      )}
       <ProofTable rows={q.data} onOpen={(r, shown) => setOpened({ ids: shown.map((x) => x.id), index: Math.max(0, shown.findIndex((x) => x.id === r.id)) })} />
       {openRow && opened && (
         <ProofSheet
@@ -509,6 +513,8 @@ function ProofSheet({
           {(
             [
               ["proof", "Proof", "receipt"],
+              // UX-D-042: "Documents", not the design's "Document": a proof holds up to five files
+              // (TaxProof.files), so the tab lists them all (recorded deviation).
               ["docs", "Documents", "folder"],
             ] as const
           ).map(([t, words, icon]) => (

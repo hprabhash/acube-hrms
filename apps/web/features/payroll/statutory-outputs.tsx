@@ -502,7 +502,7 @@ function Form130Draft({
   const list = people.kind === "ok" ? people.data : [];
   const employeeId = list.some((p) => p.id === chosen) ? chosen : (list[0]?.id ?? "");
   return (
-    <section aria-labelledby="form130-h" className={cn(cardClass, "grid gap-3 px-5 py-4")}>
+    <section id="form-130" aria-labelledby="form130-h" className={cn(cardClass, "grid scroll-mt-24 gap-3 px-5 py-4")}>
       <div className="grid gap-1">
         <h2 id="form130-h" className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ac-fg">
           <FileText aria-hidden="true" className="size-4" />

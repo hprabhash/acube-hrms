@@ -152,6 +152,14 @@ describe("TaxDeclarations", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  // UX-D-035: the KPIs sit in the page header card, under the title.
+  it("draws the KPIs inside the page header card", async () => {
+    render(<TaxDeclarations api={api().api} {...props} />);
+    const title = await screen.findByRole("heading", { level: 1, name: "Tax declarations" });
+    const card = title.closest("div.rounded-\\[14px\\]") as HTMLElement;
+    expect(within(card).getByRole("region", { name: "Declarations at a glance" })).toBeTruthy();
+  });
+
   it("filters by status, search and regime", async () => {
     render(<TaxDeclarations api={api().api} {...props} />);
     await screen.findByRole("rowheader", { name: /Asha A/ });

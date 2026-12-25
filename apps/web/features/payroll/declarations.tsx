@@ -167,38 +167,40 @@ export function TaxDeclarations({
             </button>
           )
         }
+        stats={
+          <Kpis label="Declarations at a glance" stats inHeader>
+            <Kpi
+              label="Employees"
+              value={list.counts.employees}
+              detail="On payroll this tax year"
+            />
+            <Kpi
+              label="New regime"
+              value={list.counts.newRegime}
+              detail="Declarations don't reduce TDS"
+            />
+            <Kpi
+              label="Old regime"
+              value={list.counts.oldRegime}
+              detail="Deductions reduce TDS"
+            />
+            <Kpi
+              label="Submitted to payroll"
+              value={list.counts.submitted}
+              detail={`${list.counts.draft} draft · ${list.counts.notStarted} not started`}
+            />
+            <Kpi
+              label="Declarations close"
+              value={list.window ? formatDate(list.window.closesOn) : "No window"}
+              detail={
+                list.window
+                  ? `Proofs due ${formatDate(list.window.proofsDue)}`
+                  : "Employees can change theirs at any time"
+              }
+            />
+          </Kpis>
+        }
       />
-      <Kpis label="Declarations at a glance" className="tablet:grid-cols-3 md:grid-cols-3 lg:grid-cols-5">
-        <Kpi
-          label="Employees"
-          value={list.counts.employees}
-          detail="On payroll this tax year"
-        />
-        <Kpi
-          label="New regime"
-          value={list.counts.newRegime}
-          detail="Declarations don't reduce TDS"
-        />
-        <Kpi
-          label="Old regime"
-          value={list.counts.oldRegime}
-          detail="Deductions reduce TDS"
-        />
-        <Kpi
-          label="Submitted to payroll"
-          value={list.counts.submitted}
-          detail={`${list.counts.draft} draft · ${list.counts.notStarted} not started`}
-        />
-        <Kpi
-          label="Declarations close"
-          value={list.window ? formatDate(list.window.closesOn) : "No window"}
-          detail={
-            list.window
-              ? `Proofs due ${formatDate(list.window.proofsDue)}`
-              : "Employees can change theirs at any time"
-          }
-        />
-      </Kpis>
 
       {list.data.length === 0 ? (
         <EmptyState
@@ -218,31 +220,9 @@ export function TaxDeclarations({
             >
               Declarations
             </h2>
-            <div
-              role="tablist"
-              aria-label="Declaration status"
-              className="flex flex-wrap gap-1"
-            >
-              {TABS.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === t.id}
-                  onClick={() => setTab(t.id)}
-                  className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-ac-fg-2 outline-none hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                    tab === t.id && "bg-ac-selected text-ac-fg",
-                  )}
-                >
-                  {t.label}
-                  <span className="rounded-full bg-ac-surface-2 px-1.5 text-[11px] text-ac-muted tabular-nums">
-                    {t.count(list.counts)}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <div className="ml-auto flex flex-wrap items-center gap-2">
+            {/* UX-D-036 (Declarations.dc.html L1033 .tblbar): search and the regime filter on the
+                left, the status segment (.tseg) on the right. */}
+            <div className="flex flex-wrap items-center gap-2">
               <span className="relative">
                 <Search
                   aria-hidden="true"
@@ -254,7 +234,7 @@ export function TaxDeclarations({
                   placeholder="Search employees"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  className={cn(inputClass, "h-8 w-56 pl-8")}
+                  className={cn(inputClass, "h-8 w-[250px] max-w-full pl-8 text-[13px]")}
                 />
               </span>
               <label className="flex items-center gap-2 text-[13px] text-ac-fg-2">
@@ -271,6 +251,30 @@ export function TaxDeclarations({
                   <option value="old">Old</option>
                 </select>
               </label>
+            </div>
+            <div
+              role="tablist"
+              aria-label="Declaration status"
+              className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0"
+            >
+              {TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t.id}
+                  onClick={() => setTab(t.id)}
+                  className={cn(
+                    "inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] text-ac-fg-2 outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                    tab === t.id && "bg-ac-card font-semibold text-ac-fg shadow-xs",
+                  )}
+                >
+                  {t.label}
+                  <span className="text-[11px] text-ac-muted tabular-nums">
+                    {t.count(list.counts)}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
           {shown.length === 0 ? (

@@ -171,39 +171,41 @@ export function MyLoans({ api }: { api: ApiClient }) {
             {askWords}
           </button>
         }
+        stats={
+          <Kpis label="Loans at a glance" stats inHeader>
+            <Kpi
+              label="Advance you can take"
+              value={d.advance.offered && d.netPay ? money(d.advance.limit) : "—"}
+              detail={
+                !d.advance.offered
+                  ? "Not offered by your company"
+                  : d.advance.reason === "no_pay"
+                    ? "After your first paid payslip"
+                    : d.advance.reason === "open"
+                      ? "An advance is open"
+                      : capital(advanceShare(d.rule))
+              }
+            />
+            {d.loan.offered && (
+              <Kpi
+                label="Personal loan limit"
+                value={money(d.loan.limit)}
+                detail={`Eligible after ${years(d.rule.loanMinServiceYears)} of service${d.loan.reason === "service" ? "" : " · you qualify"}`}
+              />
+            )}
+            <Kpi
+              label="Outstanding"
+              value={money(rupees(outstanding))}
+              detail={active.length ? `${active.length} being recovered through payroll` : "No loans being recovered"}
+            />
+            <Kpi
+              label="Gratuity earned"
+              value={gratuity.kind === "ok" ? money(gratuity.data.accrued) : "—"}
+              detail={gratuity.kind === "ok" ? `${serviceWords(gratuity.data.serviceYears, gratuity.data.serviceMonths)} of service` : "Gratuity could not be read"}
+            />
+          </Kpis>
+        }
       />
-      <Kpis label="Loans at a glance">
-        <Kpi
-          label="Advance you can take"
-          value={d.advance.offered && d.netPay ? money(d.advance.limit) : "—"}
-          detail={
-            !d.advance.offered
-              ? "Not offered by your company"
-              : d.advance.reason === "no_pay"
-                ? "After your first paid payslip"
-                : d.advance.reason === "open"
-                  ? "An advance is open"
-                  : capital(advanceShare(d.rule))
-          }
-        />
-        {d.loan.offered && (
-          <Kpi
-            label="Personal loan limit"
-            value={money(d.loan.limit)}
-            detail={`Eligible after ${years(d.rule.loanMinServiceYears)} of service${d.loan.reason === "service" ? "" : " · you qualify"}`}
-          />
-        )}
-        <Kpi
-          label="Outstanding"
-          value={money(rupees(outstanding))}
-          detail={active.length ? `${active.length} being recovered through payroll` : "No loans being recovered"}
-        />
-        <Kpi
-          label="Gratuity earned"
-          value={gratuity.kind === "ok" ? money(gratuity.data.accrued) : "—"}
-          detail={gratuity.kind === "ok" ? `${serviceWords(gratuity.data.serviceYears, gratuity.data.serviceMonths)} of service` : "Gratuity could not be read"}
-        />
-      </Kpis>
 
       <div className="grid items-start gap-5 min-[1181px]:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-5">

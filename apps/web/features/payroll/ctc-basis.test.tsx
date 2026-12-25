@@ -184,7 +184,7 @@ describe("A CTC that holds the employer's costs (IMP-190)", () => {
         : undefined,
     );
     render(<SalaryStructures api={api} canManage />);
-    await userEvent.click(await screen.findByRole("tab", { name: "Employees' salaries" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Employees" }));
     await userEvent.click(await screen.findByRole("button", { name: /history/i }));
     const table = await screen.findByRole("table", { name: "Salary history" });
     expect(within(table).getByRole("columnheader", { name: "Monthly gross" })).toBeTruthy();

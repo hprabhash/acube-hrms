@@ -82,8 +82,8 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
       <h2 id="tracker-h" className="sr-only">
         Filing tracker
       </h2>
-      <Kpis label="Filings at a glance">
-        <Kpi label="Due in 7 days" value={soon.length} detail={soon[0] ? `${soon[0].name} · ${dayMonth(soon[0].dueDate)}` : "Nothing due this week"} />
+      <Kpis label="Filings at a glance" stats>
+        <Kpi label="Due in 7 days" value={soon.length} tone={soon.length > 0 ? "error" : undefined} detail={soon[0] ? `${soon[0].name} · ${dayMonth(soon[0].dueDate)}` : "Nothing due this week"} />
         <Kpi label="Due this month" value={thisMonth.length} detail={thisMonth.length ? thisMonth.map((f) => f.name).join(", ") : "Nothing else due this month"} />
         <Kpi
           label="Filed on time (tax year)"
@@ -225,7 +225,8 @@ function Tabs({ tab, counts, onPick }: { tab: Tab; counts: Record<Tab, number>; 
     refs.current[next]?.focus();
   }
   return (
-    <div role="tablist" aria-label="Filings" className="flex flex-wrap gap-1" onKeyDown={onKey}>
+    // UX-D-036 (Statutory.dc.html L1043-1065): the design's .tseg segment.
+    <div role="tablist" aria-label="Filings" className="flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5" onKeyDown={onKey}>
       {TABS.map(([t, label]) => {
         const on = t === tab;
         return (
@@ -242,8 +243,8 @@ function Tabs({ tab, counts, onPick }: { tab: Tab; counts: Record<Tab, number>; 
             tabIndex={on ? 0 : -1}
             onClick={() => onPick(t)}
             className={cn(
-              "inline-flex h-[30px] items-center gap-1.5 rounded-md border px-2.5 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-              on ? "border-ac-border-strong font-semibold text-ac-fg" : "border-transparent font-medium text-ac-fg-2 hover:bg-ac-hover hover:text-ac-fg",
+              "inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+              on ? "bg-ac-card font-semibold text-ac-fg shadow-xs" : "text-ac-fg-2 hover:text-ac-fg",
             )}
           >
             {label}

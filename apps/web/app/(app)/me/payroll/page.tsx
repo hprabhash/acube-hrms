@@ -44,7 +44,7 @@ export default async function MyPayrollPage({
         ) : tab === "slips" ? (
           <MyPayslipsScreen csrfToken={session.csrfToken} organization={session.organization.name} />
         ) : (
-          <MyPayrollScreen csrfToken={session.csrfToken} />
+          <MyPayrollScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />
         )}
       </PageMain>
     </>

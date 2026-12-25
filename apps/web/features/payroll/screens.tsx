@@ -88,8 +88,8 @@ export function SettlementScreen({
   );
 }
 
-export function MyPayrollScreen({ csrfToken }: { csrfToken: string }) {
-  return <MyPayroll api={useApi(csrfToken)} />;
+export function MyPayrollScreen({ csrfToken, today }: { csrfToken: string; today?: string }) {
+  return <MyPayroll api={useApi(csrfToken)} today={today} />;
 }
 
 export function MyDeclarationScreen({ csrfToken }: { csrfToken: string }) {

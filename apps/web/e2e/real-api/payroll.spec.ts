@@ -69,7 +69,7 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
 
   // Kavin's salary: ₹12,00,000 a year from his joining date, so Basic (₹50,000 a month) is
   // above the PF wage ceiling and the payslip shows the ceiling applied.
-  await main.getByRole("tab", { name: "Employees' salaries" }).click();
+  await main.getByRole("tab", { name: "Employees" }).click();
   await main.getByRole("button", { name: "Revise the salary of Kavin K" }).click({ timeout: 15_000 });
   const r = pay.getByRole("dialog", { name: "Salary revision for Kavin K" });
   await r.getByLabel("Structure").selectOption({ label: "Standard staff" });

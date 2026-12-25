@@ -4,8 +4,10 @@
 // again and audits every file.
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FileText, Settings } from "lucide-react";
 import { AppHeader } from "@/components/shell/app-header";
-import { NoAccess, PageHeader, PageMain, buttonClass } from "@/components/app/kit";
+import { NoAccess, PageHeader, PageMain, buttonClass, cardClass } from "@/components/app/kit";
+import { cn } from "@/lib/utils";
 import { StatutoryFilingsScreen } from "@/features/payroll/statutory-outputs";
 import { FilingTrackerScreen } from "@/features/payroll/filing-tracker";
 import { holdsForAllBranches } from "@/lib/grant-scope";
@@ -27,14 +29,34 @@ export default async function StatutoryFilingsPage() {
           actions={
             may ? (
               <Link className={buttonClass} href="/payroll/settings/statutory-outputs">
+                <Settings aria-hidden="true" className="size-[15px]" />
                 Output settings
               </Link>
             ) : undefined
           }
         />
         {may && all("payroll.filings.export") && (
-          // Z-28e (KL-157): the filing tracker, for those who make the files.
-          <FilingTrackerScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} canRecord />
+          // Z-28e (KL-157): the filing tracker, for those who make the files. UX-D-037 (Statutory.dc.html
+          // L1040 .np21): the filings on the left and the Form 130 card on the right, one column below
+          // 1100px. The design's "This month's challans" card is not drawn: the challans are read
+          // inside the tracker, which lists them with each filing.
+          <div className="grid items-start gap-5 min-[1100px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <div className="grid min-w-0 gap-5">
+              <FilingTrackerScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} canRecord />
+            </div>
+            <section aria-labelledby="form130-card-h" className={cn(cardClass, "grid gap-2 px-5 py-4")}>
+              <h2 id="form130-card-h" className="flex items-center gap-2 text-[15px] font-semibold text-ac-fg">
+                <FileText aria-hidden="true" className="size-4 text-ac-primary" />
+                Form 130 (Form 16)
+              </h2>
+              <p className="text-[13px] text-ac-fg-2">
+                A Part B/C draft for each employee and tax year, made from approved payroll runs. Verify each with your CA before you issue it.
+              </p>
+              <a href="#form-130" className={cn(buttonClass, "w-fit")}>
+                Go to the drafts
+              </a>
+            </section>
+          </div>
         )}
         {may ? (
           <StatutoryFilingsScreen

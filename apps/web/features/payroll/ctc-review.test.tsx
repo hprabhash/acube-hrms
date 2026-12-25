@@ -45,7 +45,7 @@ describe("CTC salaries after a statutory change (Z-24, D-16b)", () => {
   it("is only for those who manage salaries", async () => {
     const { api } = reviewApi();
     render(<SalaryStructures api={api} canManage={false} />);
-    await screen.findByRole("tab", { name: "Structures" });
+    await screen.findByRole("tab", { name: /^Templates/ });
     expect(screen.queryByRole("tab", { name: "After a statutory change" })).toBeNull();
   });
 

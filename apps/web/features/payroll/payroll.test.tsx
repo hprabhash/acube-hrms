@@ -456,21 +456,72 @@ const slip = (period: string, over: Record<string, unknown> = {}) => ({
 
 describe("MyPayroll", () => {
   // UX-D-001: every payslip is listed in the Payslips tab's library (payslips.test.tsx), not here.
-  it("shows the latest net pay, tax this year and the trend", async () => {
-    const { api: client } = routedApi(() => [200, { data: [slip("2026-11"), slip("2026-10", { net: "109800.00" }), slip("2026-03")] }]);
-    const { container } = render(<MyPayroll api={client} />);
+  // UX-D-015 to UX-D-020 (Payslips.dc.html L1180-1218): the latest pay with the credited account and
+  // the take-home bar, tax paid of the year's tax from the tax statement, four KPIs of the tax year,
+  // the trend and the to-do list, each card from its own read.
+  const statement = { taxYear: 2026, netTax: "60000.00", taxDeducted: "24000.00", monthsLeft: 4, perMonth: "9000.00", regime: "new", regimeDeclared: true };
+  const overviewApi = (over: (url: string) => [number, unknown?] | undefined = () => undefined) =>
+    routedApi((c) => {
+      const o = over(c.url);
+      if (o) return o;
+      if (c.url === "/me/payslips") return [200, { data: [slip("2026-11"), slip("2026-10", { net: "109800.00" }), slip("2026-03")] }];
+      if (c.url === "/me/payslips/p-2026-11") return [200, { ...slip("2026-11"), bankAccount: "••••4417" }];
+      if (c.url.startsWith("/me/tax-statement")) return [200, statement];
+      if (c.url === "/me/salary") return [200, { data: [{ effectiveFrom: "2027-04-01", annualCtc: "1500000.00" }, { effectiveFrom: "2026-04-01", annualCtc: "1200000.00" }] }];
+      if (c.url.startsWith("/me/tax-declaration"))
+        return [200, { status: "submitted", submittedAt: "2026-04-30T10:00:00Z", editable: true, taxYear: 2026, values: { regime: "old" } }];
+      if (c.url.startsWith("/me/tax-proofs"))
+        return [200, { regime: "old", proofsDue: "2027-01-15", items: [{ section: "c80", item: null, declared: "150000.00", proof: null }, { section: "hra", item: null, declared: "0.00", proof: null }] }];
+      return [404];
+    });
+
+  it("shows the latest net pay, tax this year, the year's KPIs, the trend and the to-do list", async () => {
+    const { api: client } = overviewApi();
+    const { container } = render(<MyPayroll api={client} today="2026-12-20" />);
     expect(await screen.findByText("November 2026 · net pay")).toBeTruthy();
-    expect((screen.getByRole("link", { name: "View payslip" })).getAttribute("href")).toBe("/me/payroll/p-2026-11");
-    expect(within(screen.getByRole("region", { name: "Latest payslip" })).getByRole("button", { name: "Download PDF" })).toBeTruthy();
-    expect(screen.getByText("Tax year 2026–27")).toBeTruthy();
-    expect(screen.getByText("₹24,000")).toBeTruthy();
-    expect(screen.getByText(/over 2 months/)).toBeTruthy();
+    const latest = screen.getByRole("region", { name: "Latest payslip" });
+    expect(within(latest).getByRole("link", { name: "View payslip" }).getAttribute("href")).toBe("/me/payroll/p-2026-11");
+    expect(within(latest).getByRole("button", { name: "Download PDF" })).toBeTruthy();
+    expect(await within(latest).findByText("Credited 28 Nov 2026 to account ••••4417")).toBeTruthy();
+    expect(within(latest).getByRole("img", { name: "Gross ₹1,00,000: take-home ₹84,800, deductions ₹15,200" })).toBeTruthy();
+
+    const tax = screen.getByRole("region", { name: "Tax this year" });
+    expect(within(tax).getByText("Tax year 2026–27")).toBeTruthy();
+    expect(await within(tax).findByRole("img", { name: "Tax paid 40 percent" })).toBeTruthy();
+    expect(within(tax).getByText("₹60,000")).toBeTruthy();
+    expect(within(tax).getByText(/4 months left/)).toBeTruthy();
+    expect(within(tax).getByText("New regime")).toBeTruthy();
+    expect(within(tax).getByRole("link", { name: "See tax statement" }).getAttribute("href")).toBe("/me/payroll?tab=stmt");
+
+    // Sums of the tax year's two payslips (March is the year before).
+    const kpis = screen.getByRole("region", { name: "This tax year so far" });
+    expect(within(kpis).getByText("₹2,00,000")).toBeTruthy();
+    expect(within(kpis).getByText("₹1,94,600")).toBeTruthy();
+    expect(within(kpis).getByText("₹24,000")).toBeTruthy();
+    expect(within(kpis).getByText("2 of 12 months")).toBeTruthy();
+    // The salary in force today, not the revision still to come.
+    expect(await within(kpis).findByText("₹12,00,000")).toBeTruthy();
+
     expect(within(screen.getByRole("list", { name: "Net pay by month" })).getAllByRole("listitem")).toHaveLength(2);
+
+    const todo = screen.getByRole("region", { name: "To do this year" });
+    expect(await within(todo).findByText("Tax regime chosen")).toBeTruthy();
+    expect(within(todo).getByText("Old regime · submitted 30 Apr 2026")).toBeTruthy();
+    expect(within(todo).getByText("0 of 1 submitted · due 15 Jan 2027")).toBeTruthy();
+    expect(within(todo).getByRole("link", { name: "Upload: Submit investment proofs" }).getAttribute("href")).toBe("/me/payroll?tab=proofs");
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("keeps the payslips when the year's tax and the to-do list can't be read", async () => {
+    const { api: client } = overviewApi((url) => (url === "/me/payslips" ? undefined : url.startsWith("/me/payslips/") ? undefined : [500]));
+    render(<MyPayroll api={client} />);
+    expect(await screen.findByText("November 2026 · net pay")).toBeTruthy();
+    expect(await screen.findByText(/The year's tax can't be shown now/)).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "To do this year" })).queryByText("Tax regime chosen")).toBeNull();
+  });
+
   it("marks a held salary", async () => {
-    const { api: client } = routedApi(() => [200, { data: [slip("2026-11", { held: true })] }]);
+    const { api: client } = routedApi((c) => (c.url === "/me/payslips" ? [200, { data: [slip("2026-11", { held: true })] }] : [404]));
     render(<MyPayroll api={client} />);
     expect(await screen.findByText("On hold: not paid to your bank. Ask payroll why.")).toBeTruthy();
   });

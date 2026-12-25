@@ -85,17 +85,22 @@ export function PayrollLoans({ api, canManage, selfId }: { api: ApiClient; canMa
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <PageHeader title="Loans & advances" description="Salary advances and personal loans, recovered through payroll." />
-      <Kpis label="Loans at a glance">
-        <Kpi label="Active loans" value={d.counts.active} detail="Being recovered through payroll" />
-        <Kpi label="Outstanding" value={money(d.outstanding)} detail="Yet to be recovered" />
-        <Kpi
-          label={d.recoveredLast.period ? `Recovered · ${shortMonth(d.recoveredLast.period)}` : "Recovered"}
-          value={money(d.recoveredLast.recovered)}
-          detail={d.recoveredLast.period ? `Deducted in the ${monthName(d.recoveredLast.period)} run` : "No monthly run approved yet"}
-        />
-        <Kpi label="Pending requests" value={d.counts.pending} detail="Awaiting payroll approval" />
-      </Kpis>
+      <PageHeader
+        title="Loans & advances"
+        description="Salary advances and personal loans, recovered through payroll."
+        stats={
+          <Kpis label="Loans at a glance" stats inHeader>
+            <Kpi label="Active loans" value={d.counts.active} detail="Being recovered through payroll" />
+            <Kpi label="Outstanding" value={money(d.outstanding)} detail="Yet to be recovered" />
+            <Kpi
+              label={d.recoveredLast.period ? `Recovered · ${shortMonth(d.recoveredLast.period)}` : "Recovered"}
+              value={money(d.recoveredLast.recovered)}
+              detail={d.recoveredLast.period ? `Deducted in the ${monthName(d.recoveredLast.period)} run` : "No monthly run approved yet"}
+            />
+            <Kpi label="Pending requests" value={d.counts.pending} tone={d.counts.pending > 0 ? "warning" : undefined} detail="Awaiting payroll approval" />
+          </Kpis>
+        }
+      />
 
       <Requests rows={d.requests} decides={decides} own={(r) => canManage && r.employee.id === selfId} busy={busy} onApprove={approve} onReject={(row) => setAsk({ mode: "reject", row })} />
       <Active rows={d.active} decides={decides} onSettle={(row) => setAsk({ mode: "settle", row })} onTerms={setTerms} />

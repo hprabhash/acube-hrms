@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { routedApi, type Call } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 
-import { PayrollReports } from "./payroll-reports";
+import { Kpi, Kpis, PayrollReports } from "./payroll-reports";
 
 const asha = { id: "e1", code: "ATS-000001", name: "Asha A" };
 const ravi = { id: "e2", code: "ATS-000002", name: "Ravi S" };
@@ -112,6 +112,19 @@ describe("PayrollReports", () => {
     expect(await axeViolations(container)).toEqual([]);
 
     await exported(calls, { report: "register", runId: "r1" });
+  });
+
+  // UX-D-030, UX-D-031 (PayrollReports.dc.html L2328, L1082-1090): the tabs in the header card, and
+  // the report's context card with its title, description, filters and download.
+  it("draws the tabs in the header card and the report's context card", async () => {
+    render(<PayrollReports canExport openUrl={() => {}} api={api().api} canRuns canSalary={false} today="2026-12-14" />);
+    const title = screen.getByRole("heading", { level: 1, name: "Payroll reports" });
+    const card = title.closest("div.rounded-\\[14px\\]") as HTMLElement;
+    expect(within(card).getByRole("tablist", { name: "Payroll reports" })).toBeTruthy();
+    const ctx = await screen.findByRole("region", { name: "Salary register options" });
+    expect(within(ctx).getByRole("heading", { level: 2, name: "Salary register" })).toBeTruthy();
+    expect(within(ctx).getByText("Each employee's pay in an approved payroll month.")).toBeTruthy();
+    expect(await within(ctx).findByLabelText("Month")).toBeTruthy();
   });
 
   it("offers no export without the payroll reports export permission", async () => {
@@ -280,5 +293,38 @@ describe("PayrollReports", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Tax declarations" }));
     expect(await screen.findByText("No old-regime declarations submitted")).toBeTruthy();
     expect(screen.getByText("Old-regime employees").closest("div")!.textContent).toContain("1 chose the new regime");
+  });
+});
+// UX-D-035 (Main.dc.html .hk-stat L655-660, kpi() L1976): a stats strip draws each KPI with an icon
+// tile in its tone (an amount is info, a count primary) and colours the line under a toned figure.
+describe("Kpis as the design's stats strip", () => {
+  it("gives each KPI a tone icon tile and the toned line", () => {
+    render(
+      <Kpis label="At a glance" stats>
+        <Kpi label="Paid" value="₹1,000" detail="This month" />
+        <Kpi label="Count" value={3} detail="People" />
+        <Kpi label="Late" value={2} tone="error" detail="Overdue" />
+      </Kpis>,
+    );
+    const strip = screen.getByRole("region", { name: "At a glance" });
+    const tiles = strip.querySelectorAll("span[aria-hidden='true']");
+    expect(tiles).toHaveLength(3);
+    expect(tiles[0]!.className).toContain("bg-ac-info-soft");
+    expect(tiles[1]!.className).toContain("bg-ac-primary-soft");
+    expect(tiles[2]!.className).toContain("bg-ac-error-soft");
+    expect(within(strip).getByText("Overdue").className).toContain("text-ac-error");
+    expect(within(strip).getByText("People").className).toContain("text-ac-muted");
+    expect(within(strip).getByText("₹1,000").className).toContain("font-bold");
+  });
+
+  it("keeps the plain KPI row, at the design's 700 weight, outside a strip", () => {
+    render(
+      <Kpis label="Plain">
+        <Kpi label="Drafts" value={4} />
+      </Kpis>,
+    );
+    const row = screen.getByRole("region", { name: "Plain" });
+    expect(row.querySelector("span[aria-hidden='true']")).toBeNull();
+    expect(within(row).getByText("4").className).toContain("font-bold");
   });
 });

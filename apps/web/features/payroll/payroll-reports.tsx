@@ -7,8 +7,9 @@
 // declarations tab wait (IMP-102 spec). Gratuity liability (IMP-103) and tax declarations
 // (IMP-107) are for salary readers.
 import { createContext, useContext, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ChartLine, CircleCheckBig, Clock, Table2, TriangleAlert, type LucideIcon } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { cardClass, EmptyState, ErrorState, LoadingRows, SelectField, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
+import { cardClass, EmptyState, ErrorState, LoadingRows, PageHeader, SelectField, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
 import type { TabIconName } from "@/components/app/tab-icons";
 import { useLoad, type Loaded } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
@@ -27,19 +28,24 @@ import {
 } from "./report-logic";
 
 type Tab = "register" | "department" | "structure" | "declarations" | "ytd" | "gratuity";
-const TABS: { id: Tab; label: string; runs: boolean; icon: TabIconName }[] = [
-  { id: "register", label: "Salary register", runs: true, icon: "sheet" },
-  { id: "department", label: "Cost by department", runs: true, icon: "chart" },
-  { id: "structure", label: "Salary structure", runs: false, icon: "layers" },
-  { id: "declarations", label: "Tax declarations", runs: false, icon: "receipt" },
-  { id: "ytd", label: "Year to date", runs: true, icon: "trend" },
-  { id: "gratuity", label: "Gratuity liability", runs: false, icon: "scale" },
+const TABS: { id: Tab; label: string; runs: boolean; icon: TabIconName; desc: string }[] = [
+  { id: "register", label: "Salary register", runs: true, icon: "sheet", desc: "Each employee's pay in an approved payroll month." },
+  { id: "department", label: "Cost by department", runs: true, icon: "chart", desc: "An approved month's payroll cost by department." },
+  { id: "structure", label: "Salary structure", runs: false, icon: "layers", desc: "Today's salaries, split into their components." },
+  { id: "declarations", label: "Tax declarations", runs: false, icon: "receipt", desc: "The regime and deductions each employee submitted for the tax year." },
+  { id: "ytd", label: "Year to date", runs: true, icon: "trend", desc: "One employee's pay, deductions and tax across the tax year." },
+  { id: "gratuity", label: "Gratuity liability", runs: false, icon: "scale", desc: "The gratuity each employee has earned to a date." },
 ];
+/** The report on screen, for its context card (UX-D-031). */
+const ReportTab = createContext<(typeof TABS)[number] | null>(null);
 
 const num = (v: string) => <span className="tabular-nums">{money(v)}</span>;
 
 /** The export (D-08, Z-09b3b): the client and how to open a file, or null without payroll.reports.export. */
 const Exporting = createContext<{ api: ApiClient; openUrl: (url: string) => void } | null>(null);
+
+const DESCRIPTION =
+  "Approved payroll by month, department and employee, and today's salary structure. With the export permission, every report is a CSV file only you can download, for 24 hours; reading or exporting one is recorded in the audit log.";
 
 export function PayrollReports({
   api,
@@ -60,7 +66,13 @@ export function PayrollReports({
   const tabs = TABS.filter((t) => (t.runs ? canRuns : canSalary));
   const [tab, setTab] = useState<Tab | undefined>(tabs[0]?.id);
   const refs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
-  if (!tab) return <EmptyState title="No payroll reports for you">Payroll reports need a payroll role.</EmptyState>;
+  if (!tab)
+    return (
+      <div className="grid min-w-0 gap-4">
+        <PageHeader title="Payroll reports" description={DESCRIPTION} />
+        <EmptyState title="No payroll reports for you">Payroll reports need a payroll role.</EmptyState>
+      </div>
+    );
 
   function keyTabs(e: KeyboardEvent) {
     const i = tabs.findIndex((t) => t.id === tab);
@@ -75,28 +87,36 @@ export function PayrollReports({
 
   return (
     <Exporting.Provider value={canExport ? { api, openUrl } : null}>
+    <ReportTab.Provider value={TABS.find((t) => t.id === tab)!}>
     <div className="grid min-w-0 gap-4">
-      <div role="tablist" aria-label="Payroll reports" onKeyDown={keyTabs} className={tabStripClass}>
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            ref={(el) => {
-              refs.current[t.id] = el;
-            }}
-            type="button"
-            role="tab"
-            id={`report-tab-${t.id}`}
-            aria-selected={tab === t.id}
-            aria-controls={`report-pane-${t.id}`}
-            tabIndex={tab === t.id ? 0 : -1}
-            onClick={() => setTab(t.id)}
-            className={tabClass(tab === t.id)}
-          >
-            <TabIcon icon={t.icon} />
-            {t.label}
-          </button>
-        ))}
-      </div>
+      {/* UX-D-030 (PayrollReports.dc.html L2328): the report tabs along the header card's edge. */}
+      <PageHeader
+        title="Payroll reports"
+        description={DESCRIPTION}
+        tabs={
+          <div role="tablist" aria-label="Payroll reports" onKeyDown={keyTabs} className={tabStripClass}>
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                ref={(el) => {
+                  refs.current[t.id] = el;
+                }}
+                type="button"
+                role="tab"
+                id={`report-tab-${t.id}`}
+                aria-selected={tab === t.id}
+                aria-controls={`report-pane-${t.id}`}
+                tabIndex={tab === t.id ? 0 : -1}
+                onClick={() => setTab(t.id)}
+                className={tabClass(tab === t.id)}
+              >
+                <TabIcon icon={t.icon} />
+                {t.label}
+              </button>
+            ))}
+          </div>
+        }
+      />
       <div role="tabpanel" id={`report-pane-${tab}`} aria-labelledby={`report-tab-${tab}`} className="grid min-w-0 gap-4">
         {tab === "register" && <RegisterReport api={api} />}
         {tab === "department" && <DepartmentReport api={api} />}
@@ -106,13 +126,51 @@ export function PayrollReports({
         {tab === "gratuity" && <GratuityReport api={api} today={today} />}
       </div>
     </div>
+    </ReportTab.Provider>
     </Exporting.Provider>
   );
 }
 
 // ---- Shared pieces ----
 
-export function Kpis({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+export type KpiTone = "primary" | "success" | "warning" | "error" | "info";
+
+/** How the KPIs of one strip are drawn: plain figures, or the design's `.hk-stat` with a tone icon. */
+const KpiLook = createContext<"plain" | "stat">("plain");
+
+/**
+ * A row of KPIs. `stats` draws the design's `.hk-stats` (Main.dc.html L652-660, kpi() L1976; UX-D-035):
+ * each KPI with a 34px icon tile in its tone, a 12px label, a 19px/700 figure and a tone-coloured
+ * line under it. `inHeader` leaves out the card, for the page header card's `stats` slot.
+ */
+export function Kpis({
+  label,
+  className,
+  children,
+  stats = false,
+  inHeader = false,
+}: {
+  label: string;
+  className?: string;
+  children: ReactNode;
+  stats?: boolean;
+  inHeader?: boolean;
+}) {
+  if (stats)
+    return (
+      <KpiLook.Provider value="stat">
+        <section
+          aria-label={label}
+          className={cn(
+            "grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] overflow-hidden",
+            inHeader ? "border-t border-ac-border" : cardClass,
+            className,
+          )}
+        >
+          {children}
+        </section>
+      </KpiLook.Provider>
+    );
   return (
     <section aria-label={label} className={cn(cardClass, "grid grid-cols-2 divide-ac-border max-md:gap-y-4 md:grid-cols-4 md:divide-x", className)}>
       {children}
@@ -120,12 +178,59 @@ export function Kpis({ label, className, children }: { label: string; className?
   );
 }
 
-export function Kpi({ label, value, detail, tone }: { label: string; value: ReactNode; detail?: string; /** The detail's colour, as a design's KPI tone draws it. */ tone?: "success" }) {
+// The design's tone icons and tints (kpi() and KPI_IC): a trend for the primary tone, a check for
+// success, a clock for warning, a triangle for error and a table for amounts (info).
+const KPI_ICON: Record<KpiTone, LucideIcon> = { primary: ChartLine, success: CircleCheckBig, warning: Clock, error: TriangleAlert, info: Table2 };
+const KPI_TILE: Record<KpiTone, string> = {
+  primary: "bg-ac-primary-soft text-ac-primary",
+  success: "bg-ac-success-soft text-ac-success",
+  warning: "bg-ac-warning-soft text-ac-warning",
+  error: "bg-ac-error-soft text-ac-error",
+  info: "bg-ac-info-soft text-ac-info",
+};
+const KPI_TEXT: Record<KpiTone, string> = {
+  primary: "text-ac-primary",
+  success: "text-ac-success",
+  warning: "text-ac-warning",
+  error: "text-ac-error",
+  info: "text-ac-info",
+};
+
+export function Kpi({
+  label,
+  value,
+  detail,
+  tone,
+}: {
+  label: string;
+  value: ReactNode;
+  detail?: string;
+  /** The design's KPI tone: colours the line under the figure, and in a `stats` strip picks the icon
+   * tile. Without one, a stats KPI of an amount is info and any other primary, as the design's kpi(). */
+  tone?: KpiTone;
+}) {
+  const look = useContext(KpiLook);
+  if (look === "stat") {
+    const t: KpiTone = tone ?? (typeof value === "string" && value.includes("₹") ? "info" : "primary");
+    const Icon = KPI_ICON[t];
+    return (
+      <div className="-mt-px -ml-px flex min-w-0 items-start gap-3 border-t border-l border-ac-border px-5 py-3.5">
+        <span aria-hidden="true" className={cn("grid size-[34px] shrink-0 place-items-center rounded-[10px]", KPI_TILE[t])}>
+          <Icon className="size-[17px]" strokeWidth={1.9} />
+        </span>
+        <div className="grid min-w-0">
+          <p className="text-[12px] text-ac-muted">{label}</p>
+          <p className="text-[19px] leading-[1.3] font-bold tracking-[-.01em] text-ac-fg tabular-nums">{value}</p>
+          {detail && <p className={cn("text-[11.5px]", tone ? KPI_TEXT[tone] : "text-ac-muted")}>{detail}</p>}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="grid content-start gap-1 px-5 py-4">
       <p className="text-[12px] text-ac-muted">{label}</p>
-      <p className="text-[22px] leading-tight font-semibold text-ac-fg">{value}</p>
-      {detail && <p className={cn("text-[12px]", tone === "success" ? "text-ac-success" : "text-ac-muted")}>{detail}</p>}
+      <p className="text-[22px] leading-tight font-bold text-ac-fg">{value}</p>
+      {detail && <p className={cn("text-[12px]", tone ? KPI_TEXT[tone] : "text-ac-muted")}>{detail}</p>}
     </div>
   );
 }
@@ -134,8 +239,22 @@ export function Kpi({ label, value, detail, tone }: { label: string; value: Reac
  * null until the report on screen is the one chosen) as a private export file. */
 function Toolbar({ children, request }: { children?: ReactNode; request: Schemas["PayrollReportExportRequest"] | null }) {
   const exporting = useContext(Exporting);
+  const rep = useContext(ReportTab);
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
+    // The report's context card (.rp-ctx L845-849, L1082-1090; UX-D-031): its icon, title and
+    // description, the filters and the download.
+    <section aria-label={rep ? `${rep.label} options` : "Report options"} className="flex flex-wrap items-center gap-3 overflow-hidden rounded-[14px] border border-ac-border bg-ac-card px-[18px] py-3.5 shadow-(--ac-shadow)">
+      {rep && (
+        <>
+          <span aria-hidden="true" className="grid size-[38px] shrink-0 place-items-center rounded-[11px] bg-ac-primary-soft text-ac-primary">
+            <TabIcon icon={rep.icon} />
+          </span>
+          <div className="min-w-0 flex-[1_1_220px]">
+            <h2 className="text-[15px] font-semibold text-ac-fg">{rep.label}</h2>
+            <p className="mt-px text-[12.5px] text-ac-muted">{rep.desc}</p>
+          </div>
+        </>
+      )}
       <div className="flex flex-wrap items-end gap-3">{children}</div>
       {exporting && (
         <ExportFileButton
@@ -147,7 +266,7 @@ function Toolbar({ children, request }: { children?: ReactNode; request: Schemas
           forbidden="You need the payroll reports export permission to export. Ask an administrator."
         />
       )}
-    </div>
+    </section>
   );
 }
 

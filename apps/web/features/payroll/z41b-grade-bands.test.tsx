@@ -92,7 +92,7 @@ describe("CTC bands by grade (Z-41b)", () => {
       return [404];
     });
     render(<SalaryStructures api={api} canManage />);
-    await userEvent.click(await screen.findByRole("tab", { name: "Employees' salaries" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Employees" }));
     await userEvent.click(await screen.findByRole("button", { name: "Revise the salary of Asha A" }));
     const dialog = screen.getByRole("dialog", { name: "Salary revision for Asha A" });
     expect(await within(dialog).findByText("Grade G2 Senior: ₹6,00,000 to ₹9,00,000 a year.")).toBeTruthy();

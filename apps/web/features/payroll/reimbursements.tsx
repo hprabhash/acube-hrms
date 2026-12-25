@@ -254,7 +254,7 @@ function MinePane({
 
   return (
     <>
-      <Kpis label="Reimbursements at a glance">
+      <Kpis label="Reimbursements at a glance" stats>
         <Kpi label="Claimed this year" value={money(d.totals.claimed)} detail={plural(d.totals.claims, "claim")} />
         <Kpi label="Waiting" value={money(d.totals.waiting)} detail={`${plural(d.totals.waitingClaims, "claim")} with the approver or payroll`} />
         <Kpi label="Verified for payroll" value={money(d.totals.verified)} detail="Paid with the next salary" />
@@ -413,8 +413,8 @@ function TeamPane({
 
   return (
     <>
-      <Kpis label="Team claims at a glance" className="md:grid-cols-1">
-        <Kpi label="Waiting for you" value={team.waiting} detail={`${money(team.waitingTotal)} in total`} />
+      <Kpis label="Team claims at a glance" stats>
+        <Kpi label="Waiting for you" value={team.waiting} tone={team.waiting > 0 ? "warning" : undefined} detail={`${money(team.waitingTotal)} in total`} />
       </Kpis>
       <ClaimsTable
         id="team-claims"
