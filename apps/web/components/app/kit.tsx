@@ -305,14 +305,15 @@ export function FormDialog({
         <DialogTitle>{title}</DialogTitle>
         {description ? <DialogDescription>{description}</DialogDescription> : <DialogDescription className="sr-only">{title}</DialogDescription>}
         <form noValidate onSubmit={submit} className="grid gap-4">
-          {problem && (
-            <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-              {problem}
-            </p>
-          )}
           {children}
-          <div className="flex flex-wrap justify-end gap-2 pt-1">
+          {/* The problem joins the actions row (UX-F-047): the fields above never move. */}
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+            {problem && (
+              <p role="alert" className="flex min-w-0 basis-full items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg sm:basis-0 sm:grow">
+                <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+                {problem}
+              </p>
+            )}
             <button type="button" className={buttonClass} disabled={busy} onClick={() => onOpenChange(false)}>
               Cancel
             </button>
