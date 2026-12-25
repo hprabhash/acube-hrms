@@ -184,6 +184,18 @@
   to { transform: translateX(300%); }
 }
 
+/* A tab whose data is loading (UX-B-002; .ac-tab.is-loading): its underline becomes a sweep. */
+.ac-tab-loading::after {
+  transform: scaleX(1);
+  background: linear-gradient(90deg, transparent, var(--ac-primary), transparent) no-repeat;
+  background-size: 50% 100%;
+  animation: ac-tab-sweep 0.9s linear infinite;
+}
+@keyframes ac-tab-sweep {
+  from { background-position: -100% 0; }
+  to { background-position: 200% 0; }
+}
+
 /* Reduced motion: no animation and no transition at all. Shortening durations instead
  * (the earlier rule) made infinite loops such as the skeleton pulse flicker (UX-F-002).
  * Radix unmounts an overlay at once when it has no exit animation, so closing still works. */
