@@ -211,3 +211,36 @@
     }
   }
 }
+
+/* Toasts (D-68; Timesheet.dc.html L224-233): the content fades up when the phase changes, the
+ * outcome icon pops, and the success bar runs 6s and pauses while the toast is hovered or focused.
+ * A toast enters dropping in (actin, .38s); it leaves on a fast fade. Reduced motion turns both off. */
+@utility ac-toast-in {
+  animation: ac-toast-in 0.38s var(--ease-out) both;
+}
+@keyframes ac-toast-in {
+  from { opacity: 0; transform: translateY(-18px) scale(0.96); }
+}
+@utility ac-toast-fade {
+  animation: ac-toast-fade 0.32s ease backwards;
+}
+@keyframes ac-toast-fade {
+  from { opacity: 0; transform: translateY(4px); }
+}
+@utility ac-toast-pop {
+  animation: ac-toast-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes ac-toast-pop {
+  from { opacity: 0; transform: scale(0.3) rotate(-20deg); }
+}
+@utility ac-toast-bar {
+  transform-origin: left center;
+  animation: ac-toast-bar 6s linear forwards;
+  opacity: 0.5;
+  :where([data-paused]) & {
+    animation-play-state: paused;
+  }
+}
+@keyframes ac-toast-bar {
+  to { transform: scaleX(0); }
+}

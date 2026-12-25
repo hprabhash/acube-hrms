@@ -224,7 +224,7 @@
 /* Printing a sheet of asset labels (Z-37d, D-27 (10)): only the sheet is printed, from the top of
    the page, without the app's navigation around it. */
 /* Printing a page (UX-D-007; the handbook's print layout, D-66): only the page itself prints, on
- * white, without the sidebar, the top bar, banners or anything marked print:hidden. */
+ * the card colour (browsers drop backgrounds unless asked), without the sidebar, the top bar, banners or anything marked print:hidden. */
 @media print {
   [data-slot="sidebar"],
   [data-slot="sidebar-gap"],
@@ -239,15 +239,15 @@
     min-height: 0 !important;
     box-shadow: none !important;
     border: 0 !important;
-    background: #fff !important;
+    background: var(--ac-card) !important;
   }
   body {
-    background: #fff !important;
+    background: var(--ac-card) !important;
   }
   a[href^="http"]::after {
     content: " (" attr(href) ")";
     font-size: 10px;
-    color: #555;
+    color: var(--ac-muted);
   }
   table,
   tr,
