@@ -31,7 +31,8 @@ import {
   claimRefusal,
   drawerClass,
   hasExcess,
-  Messages,
+  flashToast,
+  problemToast,
   plural,
   plainQuantity,
   QUANTITY,
@@ -101,8 +102,6 @@ export function MyReimbursements({ api, putFetch }: { api: ApiClient; putFetch?:
   }, 0);
   const [tab, setTab] = useState<"team" | "mine">("team");
   const [form, setForm] = useState<{ typeId: string | null; again?: Claim } | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const reloadMine = () => setMineVersion((n) => n + 1);
   const reloadTeam = () => setTeamVersion((n) => n + 1);
 
@@ -115,10 +114,7 @@ export function MyReimbursements({ api, putFetch }: { api: ApiClient; putFetch?:
   const d = mine.kind === "ok" ? mine.data : null;
   const types = d?.types ?? [];
 
-  const shout = (f: Flash) => {
-    setProblem(null);
-    setFlash(f);
-  };
+  const shout = flashToast;
 
   const minePane = (
     <MinePane
@@ -128,7 +124,7 @@ export function MyReimbursements({ api, putFetch }: { api: ApiClient; putFetch?:
       onClaim={(typeId) => setForm({ typeId })}
       onClaimAgain={(again) => setForm({ typeId: again.type.id, again })}
       onFlash={shout}
-      onProblem={(p) => (setFlash(null), setProblem(p))}
+      onProblem={problemToast}
       onChanged={reloadMine}
     />
   );
@@ -147,7 +143,6 @@ export function MyReimbursements({ api, putFetch }: { api: ApiClient; putFetch?:
           )
         }
       />
-      <Messages flash={flash} problem={problem} />
       {team.kind !== "ok" && <ErrorState message={`The claims you approve could not be read. ${failMessage(team)}`} onRetry={reloadTeam} />}
       {hasTeam ? (
         <>
@@ -165,7 +160,7 @@ export function MyReimbursements({ api, putFetch }: { api: ApiClient; putFetch?:
                 api={api}
                 team={team.kind === "ok" ? team.data : null}
                 onFlash={shout}
-                onProblem={(p) => (setFlash(null), setProblem(p))}
+                onProblem={problemToast}
                 onChanged={reloadTeam}
               />
             </TabPane>

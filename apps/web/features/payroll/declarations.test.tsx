@@ -285,7 +285,7 @@ describe("TaxDeclarations", () => {
       reason: "Proof shows a higher PPF deposit",
     });
     expect(body.values.section80C.ppf).toBe("60000.00");
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect((await screen.findByRole("status", { name: "Declaration submitted" })).textContent).toContain(
       "Asha A's declaration changed and submitted.",
     );
     expect(

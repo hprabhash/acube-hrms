@@ -64,7 +64,8 @@ test("payroll settles a leaver, someone else approves, HR issues the statement a
   await expect(pm.getByRole("button", { name: "Statement (PDF)" })).toBeDisabled();
   await pm.getByRole("button", { name: "Compute again" }).click();
   await pay.getByRole("dialog", { name: "Compute the settlement again" }).getByRole("button", { name: "Compute" }).click();
-  await expect(pm.getByRole("status")).toHaveText("Computed again from today's records. Someone else approves it.", { timeout: 20_000 });
+  // Outcomes are toasts (D-68), outside the page's main region.
+  await expect(pay.getByRole("status", { name: "Settlement computed" })).toContainText("Computed again from today's records. Someone else approves it.", { timeout: 20_000 });
 
   // Charan approves it and downloads the statement.
   const chk = await as(browser, c.checker);
@@ -72,17 +73,17 @@ test("payroll settles a leaver, someone else approves, HR issues the statement a
   await chk.goto(url);
   await cm.getByRole("button", { name: "Approve" }).click({ timeout: 15_000 });
   await chk.getByRole("dialog", { name: `Approve the settlement for ${LEAVER}?` }).getByRole("button", { name: "Approve and lock" }).click();
-  await expect(cm.getByRole("status")).toHaveText("Approved and locked. Pay it with the next bank advice, then mark it paid.", { timeout: 20_000 });
+  await expect(chk.getByRole("status", { name: "Settlement approved" })).toContainText("Approved and locked. Pay it with the next bank advice, then mark it paid.", { timeout: 20_000 });
   await expect(cm.getByRole("region", { name: "Settlement", exact: true })).toContainText("Approved, to be paid");
   await pdf(chk, () => cm.getByRole("button", { name: "Statement (PDF)" }).click(), /\.pdf$/);
 
   // Pooja pays it with the bank advice and marks it paid: the exit closes.
   await pay.reload();
   await pm.getByRole("button", { name: "Bank advice (CSV download)" }).click({ timeout: 15_000 });
-  await expect(pm.getByRole("status")).toContainText("Bank advice saved as settlement-bank-advice-", { timeout: 20_000 });
+  await expect(pay.getByRole("status", { name: "Bank advice saved" })).toContainText("Bank advice saved as settlement-bank-advice-", { timeout: 20_000 });
   await pm.getByRole("button", { name: "Mark paid" }).click();
   await pay.getByRole("dialog", { name: `Mark the settlement for ${LEAVER} paid?` }).getByRole("button", { name: "Mark paid" }).click();
-  await expect(pm.getByRole("status")).toHaveText("Marked paid. The exit is closed.", { timeout: 20_000 });
+  await expect(pay.getByRole("status", { name: "Settlement marked paid" })).toContainText("Marked paid. The exit is closed.", { timeout: 20_000 });
   await pay.goto("/payroll/settlements");
   await expect(pm.getByRole("table", { name: "Settlements" }).getByRole("row").filter({ hasText: LEAVER })).toContainText("Paid", { timeout: 15_000 });
 

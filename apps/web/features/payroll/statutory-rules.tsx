@@ -22,6 +22,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts, type ToastContent } from "@/components/app/toast";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -479,7 +480,7 @@ function FormatsCard({
   api: ApiClient;
   formats: readonly StatutoryFormat[];
   canConfirm: boolean;
-  onChanged: (message?: string) => void;
+  onChanged: (message?: ToastContent) => void;
 }) {
   const [open, setOpen] = useState<StatutoryFormat | null>(null);
   const headingId = useId();
@@ -515,7 +516,7 @@ function FormatsCard({
           onClose={() => setOpen(null)}
           onDone={() => {
             setOpen(null);
-            onChanged(`Format confirmed: ${open.name}.`);
+            onChanged({ title: "Format confirmed", description: `Format confirmed: ${open.name}.` });
           }}
         />
       )}
@@ -542,7 +543,7 @@ function FamilyCard({
   closedThrough: string | null;
   canEdit: boolean;
   canConfirm: boolean;
-  onChanged: (message?: string) => void;
+  onChanged: (message?: ToastContent) => void;
   states: Family[];
   onState: (family: string) => void;
 }) {
@@ -670,7 +671,7 @@ function FamilyCard({
           onClose={() => setDialog(null)}
           onSaved={() => {
             setDialog(null);
-            onChanged("Version saved. It applies from its date; closed payroll months keep the rules they used.");
+            onChanged({ title: "Version saved", description: "Version saved. It applies from its date; closed payroll months keep the rules they used." });
           }}
         />
       )}
@@ -694,7 +695,6 @@ export function StatutoryRules({ api, today }: { api: ApiClient; today: string }
   const [state, reload] = useLoad(() => listStatutoryRules(api), [api]);
   const [tab, setTab] = useState<Tab>("pf");
   const [stateOf, setStateOf] = useState<Partial<Record<Tab, string>>>({});
-  const [message, setMessage] = useState<string | null>(null);
   const panelId = useId();
   const tabId = useId();
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading the statutory rules" />;
@@ -724,11 +724,6 @@ export function StatutoryRules({ api, today }: { api: ApiClient; today: string }
           starts after the last closed payroll month{state.data.closedThrough ? ` (${dayText(state.data.closedThrough)})` : ""}.
         </span>
       </p>
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
       <div role="tablist" aria-label="Statutory component" className="flex flex-wrap gap-1 self-start rounded-lg border border-ac-border bg-ac-surface-2 p-0.5">
         {tabs.map(([k, label], i) => (
           <button
@@ -757,7 +752,7 @@ export function StatutoryRules({ api, today }: { api: ApiClient; today: string }
             formats={state.data.formats}
             canConfirm={state.data.canConfirm}
             onChanged={(m) => {
-              setMessage(m ?? null);
+              if (m) toasts.success(m);
               reload();
             }}
           />
@@ -774,7 +769,7 @@ export function StatutoryRules({ api, today }: { api: ApiClient; today: string }
             states={ofKind}
             onState={(fam) => setStateOf((s) => ({ ...s, [current]: fam }))}
             onChanged={(m) => {
-              setMessage(m ?? null);
+              if (m) toasts.success(m);
               reload();
             }}
           />

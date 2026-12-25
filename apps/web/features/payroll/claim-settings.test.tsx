@@ -76,7 +76,7 @@ describe("ClaimSettingsForm", () => {
     await user.type(threshold, "1000");
     await user.click(benefits);
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toContain("claims already submitted keep their terms");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("claims already submitted keep their terms");
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.headers.get("If-Match")).toBe('"1"');
     expect(put?.body).toEqual({ billThreshold: "1000.00", managerFirst: true, benefitTypesEnabled: true });
@@ -169,7 +169,7 @@ describe("ClaimSettingsForm", () => {
     const from = screen.getByLabelText("From");
     fireEvent.change(from, { target: { value: "2027-01-01" } }); // jsdom's date input takes a value, not keystrokes
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toContain("They apply from 1 Jan 2027; today's values stay until then.");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("They apply from 1 Jan 2027; today's values stay until then.");
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.headers.get("Effective-From")).toBe("2027-01-01");
     expect(put?.body).toEqual({ billThreshold: "800.00", managerFirst: true, benefitTypesEnabled: false });

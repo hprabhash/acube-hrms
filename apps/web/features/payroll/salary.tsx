@@ -27,6 +27,7 @@ import {
   TextField,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { formatDate, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -489,7 +490,6 @@ function People({ api, canManage, list }: { api: ApiClient; canManage: boolean; 
   const [query, setQuery] = useState("");
   const [recording, setRecording] = useState<PayrollEmployee | null>(null);
   const [history, setHistory] = useState<PayrollEmployee | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   if (state.kind === "loading") return <LoadingRows label="Loading employees" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
   const q = query.trim().toLowerCase();
@@ -497,11 +497,6 @@ function People({ api, canManage, list }: { api: ApiClient; canManage: boolean; 
   return (
     <div className="grid gap-3">
       <TextField label="Find an employee" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, code or branch" className="max-w-[360px]" />
-      {notice && (
-        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-          {notice}
-        </p>
-      )}
       {shown.length === 0 ? (
         <EmptyState title="No one matches">Try another name or code.</EmptyState>
       ) : (
@@ -562,7 +557,7 @@ function People({ api, canManage, list }: { api: ApiClient; canManage: boolean; 
           structures={list.filter((s) => s.active)}
           onClose={() => setRecording(null)}
           onSaved={(from) => {
-            setNotice(`Salary recorded for ${recording.name} from ${formatDate(from)}.`);
+            toasts.success({ title: "Salary recorded", description: `Salary recorded for ${recording.name} from ${formatDate(from)}.` });
             setRecording(null);
             reload();
           }}
@@ -815,13 +810,11 @@ function CtcReviewPanel({ api }: { api: ApiClient }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function load() {
     setBusy(true);
     setError(null);
-    setNotice(null);
     const r = await ctcReview(api, date);
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
@@ -843,7 +836,7 @@ function CtcReviewPanel({ api }: { api: ApiClient }) {
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "conflict" && r.code === "review_changed") return setError("The salaries to revise have changed since the review. Review them again.");
     if (r.kind !== "ok") return setError(failMessage(r));
-    setNotice(`${salariesWord(r.data.revised)} revised from ${formatDate(review.effectiveFrom)}. Anyone left out keeps their gross.`);
+    toasts.success({ title: "Salaries revised", description: `${salariesWord(r.data.revised)} revised from ${formatDate(review.effectiveFrom)}. Anyone left out keeps their gross.` });
     setReview(null);
     setReason("");
   }
@@ -873,11 +866,6 @@ function CtcReviewPanel({ api }: { api: ApiClient }) {
       {error && (
         <p role="alert" className="text-[13px] text-ac-error">
           {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-          {notice}
         </p>
       )}
       {review &&

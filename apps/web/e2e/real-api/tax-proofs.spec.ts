@@ -39,9 +39,10 @@ test("Tara proves her 80C, payroll asks for more, then verifies it", async ({ br
   await tm.getByRole("radio", { name: /Old regime/ }).click({ timeout: 15_000 });
   await tm.getByLabel("Public Provident Fund (PPF) amount").fill("50000");
   await tm.getByRole("button", { name: "Save declaration" }).click();
-  await expect(tm.getByRole("status")).toContainText("Declaration saved");
+  // Outcomes are toasts (D-68), outside the page's main region.
+  await expect(tara.getByRole("status").filter({ hasText: "Declaration saved" })).toBeVisible();
   await tm.getByRole("button", { name: "Submit to payroll" }).click();
-  await expect(tm.getByRole("status")).toContainText("Submitted to payroll");
+  await expect(tara.getByRole("status").filter({ hasText: "Submitted to payroll" })).toBeVisible();
 
   // The Proofs tab: 80C is declared and not submitted; she uploads and submits ₹50,000.
   await tm.getByRole("navigation", { name: "My payroll" }).getByRole("link", { name: "Proofs" }).click();
@@ -52,7 +53,7 @@ test("Tara proves her 80C, payroll asks for more, then verifies it", async ({ br
   await c80.getByLabel(/Upload documents/).setInputFiles({ name: first, mimeType: "application/pdf", buffer: samplePdf("PPF passbook") });
   await expect(c80.getByText("Ready to submit", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
   await c80.getByRole("button", { name: "Submit proof" }).click();
-  await expect(tm.getByRole("status")).toContainText("Proof submitted", { timeout: 15_000 });
+  await expect(tara.getByRole("status").filter({ hasText: "Proof submitted" }).first()).toBeVisible({ timeout: 15_000 });
   await expect(c80.getByText("Under review")).toBeVisible();
 
   // Pooja finds it to review and asks for more.
@@ -66,7 +67,7 @@ test("Tara proves her 80C, payroll asks for more, then verifies it", async ({ br
   const ask = pay.getByRole("dialog", { name: "Ask Tara T for more" });
   await ask.getByLabel("What is missing").fill("The passbook page with the April deposit is missing.");
   await ask.getByRole("button", { name: "Send" }).click();
-  await expect(pm.getByRole("status")).toContainText("Asked Tara for more documents", { timeout: 15_000 });
+  await expect(pay.getByRole("status").filter({ hasText: "Asked Tara for more documents" })).toBeVisible({ timeout: 15_000 });
 
   // Z-21g: Tara is told in her notifications; the title never carries the reason.
   await tara.goto("/notifications");
@@ -81,7 +82,7 @@ test("Tara proves her 80C, payroll asks for more, then verifies it", async ({ br
   await c80.getByLabel(/Upload documents/).setInputFiles({ name: second, mimeType: "application/pdf", buffer: samplePdf("PPF passbook, April") });
   await expect(c80.getByText("Ready to submit", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
   await c80.getByRole("button", { name: "Submit again" }).click();
-  await expect(tm.getByRole("status")).toContainText("Proof submitted", { timeout: 15_000 });
+  await expect(tara.getByRole("status").filter({ hasText: "Proof submitted" }).first()).toBeVisible({ timeout: 15_000 });
 
   // Pooja checks the new round's file and verifies the lower of the proof and the declared amount.
   await pay.reload();
@@ -95,7 +96,7 @@ test("Tara proves her 80C, payroll asks for more, then verifies it", async ({ br
   await sheet.getByRole("button", { name: `Download ${second}` }).click();
   expect((await download).suggestedFilename()).toContain("ppf-passbook-april");
   await sheet.getByRole("button", { name: "Verify ₹48,000" }).click();
-  await expect(pm.getByRole("status")).toContainText("Verified ₹48,000", { timeout: 15_000 });
+  await expect(pay.getByRole("status").filter({ hasText: "Verified ₹48,000" })).toBeVisible({ timeout: 15_000 });
 
   // Tara sees it verified; the form is gone.
   await tara.reload();

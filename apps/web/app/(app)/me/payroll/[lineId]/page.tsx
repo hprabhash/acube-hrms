@@ -1,9 +1,11 @@
-// One of my payslips (PAY-008; Payslips.dc.html): every earning and deduction.
+// One of my payslips (PAY-008; Payslips.dc.html; UX-D-001): the deep link opens the Payslips tab
+// with this month selected in the library and its payslip beside it.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { PageMain } from "@/components/app/kit";
-import { MyPayslipScreen } from "@/features/payroll/screens";
+import { MyPayslipsScreen } from "@/features/payroll/screens";
 import { pageSession } from "@/lib/page-access";
+import { MyPayrollHeader } from "../payroll-header";
 
 export const metadata: Metadata = { title: "Payslip" };
 
@@ -14,7 +16,8 @@ export default async function MyPayslipPage({ params }: { params: Promise<{ line
     <>
       <AppHeader title="Payslip" />
       <PageMain>
-        <MyPayslipScreen csrfToken={session.csrfToken} lineId={lineId} organization={session.organization.name} />
+        <MyPayrollHeader current="slips" former={session.formerAccessUntil != null} />
+        <MyPayslipsScreen csrfToken={session.csrfToken} lineId={lineId} organization={session.organization.name} />
       </PageMain>
     </>
   );

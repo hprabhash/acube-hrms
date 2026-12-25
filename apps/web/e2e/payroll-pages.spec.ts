@@ -105,7 +105,9 @@ test("my payroll and a payslip", async ({ page }, info) => {
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-payroll.png`, fullPage: true });
 
   await main.getByRole("link", { name: "View payslip" }).click();
-  await expect(main.getByRole("heading", { name: "Payslip for November 2026" })).toBeVisible({ timeout: 15_000 });
+  // UX-D-001: the deep link opens the Payslips tab with the month selected in the library.
+  await expect(main.getByRole("heading", { name: "Payslip · November 2026" })).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("navigation", { name: "Payslips" }).getByRole("link", { name: /^November 2026/ })).toHaveAttribute("aria-current", "page");
   await expect(main.getByText("28½ of 30 (1½ loss of pay)")).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-payslip.png`, fullPage: true });

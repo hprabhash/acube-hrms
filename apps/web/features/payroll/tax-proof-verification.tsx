@@ -26,7 +26,7 @@ import { formatSize, type FileInfo } from "@/features/files/upload";
 import { taxYearName } from "./declaration";
 import { money, monthName, paise, rupees } from "./payroll-logic";
 import { Kpi, Kpis } from "./payroll-reports";
-import { day, dayOf, drawerClass, Messages, type Flash } from "./reimbursement-parts";
+import { day, dayOf, drawerClass, flashToast, problemToast, type Flash } from "./reimbursement-parts";
 import {
   askTaxProofInfo,
   pushTaxProofs,
@@ -71,8 +71,6 @@ function StatusBadge({ status }: { status: Row["status"] }) {
 
 export function TaxProofVerification({ api, canDecide, canPush = false, selfId, today, openUrl = (url) => window.location.assign(url) }: Props) {
   const [state, reload] = useLoad(() => taxProofQueue(api), [api]);
-  const [flash, setFlash] = useState<Flash>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<"remind" | "push" | null>(null);
   const [opened, setOpened] = useState<{ ids: string[]; index: number } | null>(null);
   const [dialog, setDialog] = useState<{ kind: "lower" | "ask" | "reject"; row: Row } | null>(null);
@@ -116,31 +114,27 @@ export function TaxProofVerification({ api, canDecide, canPush = false, selfId, 
   function decided(f: Flash) {
     setOpened(null);
     setDialog(null);
-    setFlash(f);
+    flashToast(f);
     reload();
   }
 
   // Z-21g: the design's header actions (ProofVerification.dc.html L2253).
   async function remind() {
     setBusy("remind");
-    setFlash(null);
-    setProblem(null);
     const r = await sendTaxProofReminders(api, q.taxYear);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(reminderRefusal(r));
-    setFlash({ title: `Reminder sent to ${plural(r.data.recipients, "person", "people")}`, detail: q.proofsDue ? `Proofs are due by ${day(q.proofsDue)}.` : undefined });
+    if (r.kind !== "ok") return problemToast(reminderRefusal(r), "Couldn't send the reminders");
+    flashToast({ title: `Reminder sent to ${plural(r.data.recipients, "person", "people")}`, detail: q.proofsDue ? `Proofs are due by ${day(q.proofsDue)}.` : undefined });
     reload();
   }
   async function push() {
     setBusy("push");
-    setFlash(null);
-    setProblem(null);
     const r = await pushTaxProofs(api, q.taxYear);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(pushRefusal(r));
-    setFlash(
+    if (r.kind !== "ok") return problemToast(pushRefusal(r), "Couldn't push the proofs to payroll");
+    flashToast(
       r.data.runs.length === 0
         ? { title: "No computed run waits for these proofs", detail: "A run uses the verified amounts when it is computed." }
         : { title: "Verified amounts applied", detail: `${r.data.runs.map((x) => monthName(x.period)).join(", ")} TDS recalculated for ${plural(r.data.people, "person", "people")}.` },
@@ -171,7 +165,6 @@ export function TaxProofVerification({ api, canDecide, canPush = false, selfId, 
   return (
     <div className="flex min-w-0 flex-col gap-5">
       {header(q.taxYear, actions)}
-      {!openRow && <Messages flash={flash} problem={problem} />}
       <Kpis label="Proofs at a glance">
         {/* The design's "Awaiting review" counts the Under review status only (L2254); named after
             that status, since the To review segment also holds Needs info (Codex, Medium). */}
@@ -180,7 +173,7 @@ export function TaxProofVerification({ api, canDecide, canPush = false, selfId, 
         <Kpi label="Needs info / rejected" value={c.needsInfo + c.rejected} detail="The employee sees the reason" />
         <Kpi label="Proofs due" value={q.proofsDue ? day(q.proofsDue) : "—"} detail={left === null ? "No date set" : left < 0 ? "Passed; verified amounts only" : left === 0 ? "Today" : `${plural(left, "day")} left`} />
       </Kpis>
-      <ProofTable rows={q.data} onOpen={(r, shown) => (setFlash(null), setOpened({ ids: shown.map((x) => x.id), index: Math.max(0, shown.findIndex((x) => x.id === r.id)) }))} />
+      <ProofTable rows={q.data} onOpen={(r, shown) => setOpened({ ids: shown.map((x) => x.id), index: Math.max(0, shown.findIndex((x) => x.id === r.id)) })} />
       {openRow && opened && (
         <ProofSheet
           key={openRow.id}

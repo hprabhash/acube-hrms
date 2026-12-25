@@ -22,7 +22,7 @@ import { FileChip, FileDropZone, isWebUrl } from "@/features/files/file-parts";
 import { formatSize, UPLOAD_HINT, uploadFile, type UploadStage } from "@/features/files/upload";
 import { taxYearName } from "./declaration";
 import { money, paise } from "./payroll-logic";
-import { dayOf, day, Messages, type Flash } from "./reimbursement-parts";
+import { dayOf, day, flashToast, type Flash } from "./reimbursement-parts";
 import { myTaxProofs, submitTaxProof, type MyTaxProofItem } from "./tax-proofs-client";
 import { deadlineWords, itemState, progress, proofWords, statusWords, submitRefusal, wholeRupees, type ItemState } from "./tax-proofs-logic";
 
@@ -52,7 +52,6 @@ function Pill({ state }: { state: ItemState }) {
 
 export function MyTaxProofs({ api, today, putFetch, openUrl = (url) => window.location.assign(url) }: Props) {
   const [state, reload] = useLoad(() => myTaxProofs(api), [api]);
-  const [flash, setFlash] = useState<Flash>(null);
 
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading your proofs" />;
   if (state.kind === "conflict" && state.code === "no_employee_record")
@@ -118,7 +117,6 @@ export function MyTaxProofs({ api, today, putFetch, openUrl = (url) => window.lo
           {`Tax Year ${taxYearName(d.taxYear)} is closed: its March payroll is approved, so proofs no longer change.`}
         </p>
       )}
-      <Messages flash={flash} problem={null} />
       {declared.length === 0 ? (
         <EmptyState title="Nothing to prove yet" action={declLink}>
           Your declaration claims no deduction that needs a proof.
@@ -136,7 +134,7 @@ export function MyTaxProofs({ api, today, putFetch, openUrl = (url) => window.lo
               putFetch={putFetch}
               openUrl={openUrl}
               onSubmitted={(f) => {
-                setFlash(f);
+                flashToast(f);
                 reload();
               }}
             />

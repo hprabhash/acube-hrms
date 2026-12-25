@@ -18,6 +18,7 @@ import {
 } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/features/employees/employees";
@@ -209,7 +210,6 @@ function DeclarationForm({
   const [draft, setDraft] = useState<V>(() => withOther(initial.values));
   const [step, setStep] = useState<Step>("c80");
   const [busy, setBusy] = useState<"" | "regime" | "save" | "submit">("");
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
   const [estimate, setEstimate] = useState<Estimate>({ kind: "loading" });
@@ -246,7 +246,6 @@ function DeclarationForm({
 
   const set = (f: (v: V) => V) => {
     setDraft(f);
-    setMessage("");
     setError("");
   };
 
@@ -278,9 +277,10 @@ function DeclarationForm({
     const saved = await put({ ...decl.values, regime: draft.regime });
     setBusy("");
     if (saved)
-      setMessage(
-        `${draft.regime === "new" ? "New" : "Old"} regime saved. Submit your declaration for payroll to use it.`,
-      );
+      toasts.success({
+        title: "Regime saved",
+        description: `${draft.regime === "new" ? "New" : "Old"} regime saved. Submit your declaration for payroll to use it.`,
+      });
   }
 
   async function save() {
@@ -288,9 +288,10 @@ function DeclarationForm({
     const saved = await put(draft);
     setBusy("");
     if (saved)
-      setMessage(
-        "Declaration saved. Submit it when you're ready for payroll to use it.",
-      );
+      toasts.success({
+        title: "Declaration saved",
+        description: "Declaration saved. Submit it when you're ready for payroll to use it.",
+      });
   }
 
   async function submit() {
@@ -300,9 +301,10 @@ function DeclarationForm({
       const r = await submitMyDeclaration(api, year);
       if (r.kind === "ok") {
         setDecl(r.data);
-        setMessage(
-          "Submitted to payroll. Payroll uses it from the next run they compute; change it later and submit again.",
-        );
+        toasts.success({
+          title: "Declaration submitted",
+          description: "Submitted to payroll. Payroll uses it from the next run they compute; change it later and submit again.",
+        });
       } else if (r.kind === "signed_out") goToSignIn();
       else
         setError(
@@ -512,15 +514,9 @@ function DeclarationForm({
               </button>
             </>
           )}
-          {(message || error) && (
-            <p
-              role={error ? "alert" : "status"}
-              className={cn(
-                "basis-full text-[13px]",
-                error ? "text-ac-error" : "text-ac-success",
-              )}
-            >
-              {error || message}
+          {error && (
+            <p role="alert" className="basis-full text-[13px] text-ac-error">
+              {error}
             </p>
           )}
         </div>

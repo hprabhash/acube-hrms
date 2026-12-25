@@ -45,6 +45,7 @@ import {
   TextField,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { formatDate, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -167,8 +168,6 @@ export function PayrollRunPage({
   const [lines, reloadLines] = useLoad(() => runLines(api, runId), [api, runId]);
   const [tab, setTab] = useState<Tab>("review");
   const [busy, setBusy] = useState<"compute" | "approve" | "paid" | "register" | "journal" | "bank" | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"approve" | "paid" | null>(null);
   const [offCycleOpen, setOffCycleOpen] = useState(false);
   const [unlockStep, setUnlockStep] = useState<"request" | "approve" | "decline" | null>(null);
@@ -183,28 +182,33 @@ export function PayrollRunPage({
   // "November 2026 payroll", or an off-cycle run's own name.
   const title = offCycle ? (run.label ?? "Off-cycle run") : `${monthName(run.period)} payroll`;
 
+  // Outcomes are toasts (D-68): one per action, loading first, then the outcome in place; a
+  // refusal is an error toast that stays until dismissed.
   async function act(what: "compute" | "approve" | "paid") {
     setBusy(what);
-    setProblem(null);
-    setNotice(null);
+    const id = toasts.loading({ title: what === "compute" ? "Computing the run…" : what === "approve" ? "Approving the run…" : "Marking the run paid…" }, `run-${what}`);
     const r = await (what === "compute" ? compute : what === "approve" ? approve : markPaid)(api, runId);
     setBusy(null);
     setConfirm(null);
-    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "signed_out") return (toasts.dismiss(id), goToSignIn());
     if (r.kind !== "ok") {
-      setProblem(refusal(r));
+      toasts.error({
+        title: what === "compute" ? "Couldn't compute the run" : what === "approve" ? "Couldn't approve the run" : "Couldn't mark the run paid",
+        description: refusal(r),
+      }, `run-${what}`);
       reload();
       return;
     }
-    setNotice(
-      what === "compute"
+    toasts.success({
+      title: what === "compute" ? "Run computed" : what === "approve" ? "Run approved" : "Run marked paid",
+      description: what === "compute"
         ? "Computed. Review the problems and changes before approval."
         : what === "approve"
           ? offCycle
             ? "Approved. The run is locked."
             : "Approved. The month is locked."
           : "Marked paid. Employees can now see their payslips.",
-    );
+    }, `run-${what}`);
     reload();
     reloadLines();
   }
@@ -213,26 +217,25 @@ export function PayrollRunPage({
   // a retry; salaries released since make the next batch (IMP-090).
   async function saveBankAdvice() {
     setBusy("bank");
-    setProblem(null);
-    setNotice(null);
     const r = await bankAdvice(api, runId);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     const failed = "Bank advice wasn't generated. Nothing was exported and no file was sent to the bank.";
     if (r.kind !== "ok") {
-      setProblem(`${failed} ${refusal(r)} You can try Bank advice again.`);
+      toasts.error({ title: "Bank advice not generated", description: `${failed} ${refusal(r)} You can try Bank advice again.` }, "run-bank");
       return;
     }
     // D-08: the API made the file, a private export file of the caller's, opened through a
     // 5-minute link. The batch is recorded even if the link fails: a retry repeats it.
     const later = (r.data.sequence ?? 1) > 1;
-    setNotice(
-      `Bank advice${later ? ` batch ${r.data.sequence}` : ""} saved as ${r.data.fileName}: ${r.data.count} ${r.data.count === 1 ? "payment" : "payments"}, ${money(r.data.total)}, batch ${r.data.reference}. Only you can download it; it is deleted after 24 hours.`,
-    );
+    toasts.success({
+      title: "Bank advice saved",
+      description: `Bank advice${later ? ` batch ${r.data.sequence}` : ""} saved as ${r.data.fileName}: ${r.data.count} ${r.data.count === 1 ? "payment" : "payments"}, ${money(r.data.total)}, batch ${r.data.reference}. Only you can download it; it is deleted after 24 hours.`,
+    }, "run-bank");
     const l = await downloadLink(api, r.data.fileId);
     if (l.kind === "signed_out") return goToSignIn();
     if (l.kind === "ok" && isWebUrl(l.data.url)) return openUrl(l.data.url);
-    setProblem(`The bank advice file did not open. ${failMessage(l.kind === "ok" ? { kind: "error" } : l)} You can try Bank advice again: it repeats the same batch.`);
+    toasts.error({ title: "The file didn't open", description: `The bank advice file did not open. ${failMessage(l.kind === "ok" ? { kind: "error" } : l)} You can try Bank advice again: it repeats the same batch.` });
   }
 
   // The register and the journal (D-08, Z-09b3b): the API makes each from the run's register, with
@@ -240,26 +243,27 @@ export function PayrollRunPage({
   async function saveExport(what: "register" | "journal") {
     const word = what === "register" ? "Register" : "Journal";
     setBusy(what);
-    setProblem(null);
-    setNotice(null);
     const r = await exportPayrollReport(api, { report: what, runId });
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") {
-      setProblem(
-        r.kind === "conflict" && r.code === "not_approved"
-          ? `The ${what} is ready once the run is approved.`
-          : `Nothing was exported. ${exportFailure(r, "You need the payroll reports export permission to export. Ask an administrator.", "lines")} Try ${word} again.`,
-      );
+      toasts.error({
+        title: `Couldn't export the ${what}`,
+        description:
+          r.kind === "conflict" && r.code === "not_approved"
+            ? `The ${what} is ready once the run is approved.`
+            : `Nothing was exported. ${exportFailure(r, "You need the payroll reports export permission to export. Ask an administrator.", "lines")} Try ${word} again.`,
+      }, `run-${what}`);
       return;
     }
-    setNotice(
-      `${word} saved as ${r.data.fileName}: ${r.data.rows} ${r.data.rows === 1 ? "row" : "rows"}. Only you can download it; it is deleted after 24 hours.`,
-    );
+    toasts.success({
+      title: `${word} saved`,
+      description: `${word} saved as ${r.data.fileName}: ${r.data.rows} ${r.data.rows === 1 ? "row" : "rows"}. Only you can download it; it is deleted after 24 hours.`,
+    }, `run-${what}`);
     const l = await downloadLink(api, r.data.fileId);
     if (l.kind === "signed_out") return goToSignIn();
     if (l.kind === "ok" && isWebUrl(l.data.url)) return openUrl(l.data.url);
-    setProblem(`The ${what} file did not open. ${failMessage(l.kind === "ok" ? { kind: "error" } : l)} Try ${word} again.`);
+    toasts.error({ title: "The file didn't open", description: `The ${what} file did not open. ${failMessage(l.kind === "ok" ? { kind: "error" } : l)} Try ${word} again.` });
   }
 
   // The lock chip's title, as the design's "November locked · unlock needs admin approval";
@@ -273,14 +277,14 @@ export function PayrollRunPage({
 
   function unlocked(what: "request" | "approve" | "decline") {
     setUnlockStep(null);
-    setProblem(null);
-    setNotice(
-      what === "request"
+    toasts.success({
+      title: what === "request" ? "Unlock requested" : what === "approve" ? "Run unlocked" : "Unlock declined",
+      description: what === "request"
         ? "Unlock requested. An approver who didn't ask decides it."
         : what === "approve"
           ? "Unlocked. The run is open for changes: compute it again, then approve."
           : "Unlock declined. The run stays locked.",
-    );
+    });
     reload();
     reloadLines();
   }
@@ -472,13 +476,6 @@ export function PayrollRunPage({
           )}
         </section>
       )}
-
-      {notice && (
-        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-          {notice}
-        </p>
-      )}
-      {problem && <ErrorState message={problem} />}
 
       <Steps run={run} />
       <Totals run={run} />
@@ -959,6 +956,7 @@ export function PayBreakdown({
   projected,
   perquisite,
   parts = [],
+  netBand,
 }: {
   items: readonly { code: string; name: string; kind: "earning" | "deduction"; value: string }[];
   /** The salary revisions the month paid (Z-23e, D-16 (5)); shown when there are two or more. */
@@ -971,31 +969,33 @@ export function PayBreakdown({
   projected: string;
   /** The month's perquisite on loans from the company: in taxable pay, not paid (Z-25c, D-17 (7)). */
   perquisite?: string;
+  /** The payslip's own net pay band (UX-D-005), drawn in place of the plain one. */
+  netBand?: ReactNode;
 }) {
   const group = (kind: "earning" | "deduction") => items.filter((i) => i.kind === kind);
   const table = (caption: string, rows: { code: string; name: string; value: string }[], total: [string, string]) => (
     <table className="w-full border-collapse text-[13px]">
-      <caption className="pb-1.5 text-left text-[12px] font-semibold tracking-wide text-ac-muted uppercase">{caption}</caption>
+      <caption className="pb-1 text-left text-[11px] font-semibold tracking-[.06em] text-ac-muted uppercase">{caption}</caption>
       <tbody>
         {rows.length === 0 ? (
           <tr>
-            <td className="py-1.5 text-ac-muted">None</td>
+            <td className="py-2 text-ac-muted">None</td>
           </tr>
         ) : (
           rows.map((i) => (
             <tr key={`${i.code} ${i.name}`} className="border-b border-ac-border">
-              <th scope="row" className="py-1.5 text-left font-normal text-ac-fg">
+              <th scope="row" className="py-2 text-left font-normal text-ac-fg">
                 {i.name}
               </th>
-              <td className="py-1.5 text-right text-ac-fg tabular-nums">{money(i.value)}</td>
+              <td className="py-2 text-right text-ac-fg tabular-nums">{money(i.value)}</td>
             </tr>
           ))
         )}
         <tr>
-          <th scope="row" className="py-1.5 text-left font-semibold text-ac-fg">
+          <th scope="row" className="py-2 text-left font-semibold text-ac-fg">
             {total[0]}
           </th>
-          <td className="py-1.5 text-right font-semibold text-ac-fg tabular-nums">{money(total[1])}</td>
+          <td className="py-2 text-right font-semibold text-ac-fg tabular-nums">{money(total[1])}</td>
         </tr>
       </tbody>
     </table>
@@ -1003,7 +1003,8 @@ export function PayBreakdown({
   const shown = employer.filter(([, v]) => !/^0+(\.0+)?$/.test(v));
   return (
     <div className="grid gap-5">
-      <div className="grid grid-cols-2 gap-5 max-sm:grid-cols-1">
+      {/* UX-D-004 (Payslips.dc.html L1310-1317): the 260px auto-fit columns, 32px apart. */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-x-8 gap-y-5">
         {table("Earnings", group("earning"), ["Gross earnings", gross])}
         {table("Deductions", group("deduction"), ["Total deductions", deductions])}
       </div>
@@ -1025,10 +1026,12 @@ export function PayBreakdown({
           <p className="text-[12px] text-ac-muted">The salary changed during the month, so each revision paid its own part.</p>
         </div>
       )}
-      <div className="flex items-center justify-between rounded-lg bg-ac-primary-soft px-4 py-3">
-        <span className="text-[14px] font-semibold text-ac-primary-soft-fg">Net pay</span>
-        <span className="text-[20px] font-semibold text-ac-primary-soft-fg tabular-nums">{money(net)}</span>
-      </div>
+      {netBand ?? (
+        <div className="flex items-center justify-between rounded-lg bg-ac-primary-soft px-4 py-3">
+          <span className="text-[14px] font-semibold text-ac-primary-soft-fg">Net pay</span>
+          <span className="text-[20px] font-semibold text-ac-primary-soft-fg tabular-nums">{money(net)}</span>
+        </div>
+      )}
       {shown.length > 0 && (
         <table className="w-full border-collapse text-[13px]">
           <caption className="pb-1.5 text-left text-[12px] font-semibold tracking-wide text-ac-muted uppercase">Paid by the company, on top</caption>
@@ -1123,8 +1126,6 @@ function Changes({
   const sub: Sub = view === "arrears" || view === "variance" ? "variable" : view;
   const [adding, setAdding] = useState(false);
   const [releasing, setReleasing] = useState<{ id: string; name: string } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   // An off-cycle run has no lines until someone is paid in it, so its people come from the
   // payroll employee list (audited), filtered to those employed in the month.
@@ -1147,12 +1148,10 @@ function Changes({
 
   async function remove(id: string, fn: () => ReturnType<typeof release>) {
     setRemoving(id);
-    setProblem(null);
-    setNotice(null);
     const r = await fn();
     setRemoving(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(refusal(r));
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't remove the change", description: refusal(r) });
     reload();
     onChanged();
   }
@@ -1212,12 +1211,6 @@ function Changes({
           {canRelease
             ? `This ${offCycle ? "run" : "month"} is locked. A held salary can still be released: it is paid in the next bank advice batch.`
             : `This ${offCycle ? "run" : "month"} is locked, or you can only view it.`}
-        </p>
-      )}
-      {problem && <ErrorState message={problem} />}
-      {notice && (
-        <p role="status" className="text-[13px] text-ac-success">
-          {notice}
         </p>
       )}
 
@@ -1295,11 +1288,7 @@ function Changes({
                   }
                 : canRelease && !h.release
                   ? {
-                      remove: () => {
-                        setNotice(null);
-                        setProblem(null);
-                        setReleasing({ id: h.employee.id, name: h.employee.name });
-                      },
+                      remove: () => setReleasing({ id: h.employee.id, name: h.employee.name }),
                       label: `Release ${h.employee.name}'s salary for payment`,
                       removeText: "Release",
                       tone: "neutral" as const,
@@ -1317,7 +1306,7 @@ function Changes({
           employee={releasing}
           onClose={() => setReleasing(null)}
           onReleased={() => {
-            setNotice(`${releasing.name}'s salary is released. It is paid in the next bank advice batch.`);
+            toasts.success({ title: "Salary released", description: `${releasing.name}'s salary is released. It is paid in the next bank advice batch.` });
             setReleasing(null);
             reload();
             onChanged();

@@ -21,6 +21,7 @@ import {
   TextField,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -161,7 +162,6 @@ function SettingsForm({ api, today }: { api: ApiClient; today?: string }) {
   const dated = useDated(areaSetting, today, !areaSetting?.lock);
   const [fromError, setFromError] = useState<string | undefined>(undefined);
   const [form, setForm] = useState<Form | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<CycleField, string>>>({});
@@ -186,7 +186,6 @@ function SettingsForm({ api, today }: { api: ApiClient; today?: string }) {
 
   async function save() {
     setProblem(null);
-    setSaved(null);
     const e = cycleErrors(f);
     setErrors(e);
     const g: typeof gErrors = {};
@@ -207,7 +206,10 @@ function SettingsForm({ api, today }: { api: ApiClient; today?: string }) {
       const later = dated.savedWords("Payroll settings");
       dated.reset();
       if (later) reload();
-      return setSaved(later ?? "Settings saved. They apply from the next computed run; a month already approved keeps the values it used.");
+      return void toasts.success({
+        title: "Settings saved",
+        description: later ?? "Settings saved. They apply from the next computed run; a month already approved keeps the values it used.",
+      });
     }
     if (r.kind === "invalid") {
       const fe: Partial<Record<CycleField, string>> = {};
@@ -417,11 +419,6 @@ function SettingsForm({ api, today }: { api: ApiClient; today?: string }) {
         </Section>
       </fieldset>
       {problem && <ErrorState message={problem} />}
-      {saved && (
-        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-          {saved}
-        </p>
-      )}
       {!locked && dated.control({ disabled: busy, error: fromError })}
       {!locked && (
         <div className="flex justify-end">
@@ -598,16 +595,14 @@ const gradeName = (b: GradeBand) => `${b.grade.code} ${b.grade.name}`;
 export function GradeBands({ api }: { api: ApiClient }) {
   const [state, reload] = useLoad(() => gradeBands(api), [api]);
   const [editing, setEditing] = useState<GradeBand | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const locked = state.kind === "ok" && state.data.locked;
 
   async function clear(b: GradeBand) {
     setProblem(null);
-    setSaved(null);
     const r = await clearGradeBand(api, b.grade.id);
     if (r.kind === "ok") {
-      setSaved(`Band cleared for ${gradeName(b)}.`);
+      toasts.success({ title: "Band cleared", description: `Band cleared for ${gradeName(b)}.` });
       return reload();
     }
     if (r.kind === "signed_out") return goToSignIn();
@@ -623,11 +618,6 @@ export function GradeBands({ api }: { api: ApiClient }) {
         <p className="flex items-center gap-2 text-[13px] text-ac-muted">
           <Lock aria-hidden="true" className="size-4" />
           An org admin has locked the payroll settings, so bands do not change until they unlock them.
-        </p>
-      )}
-      {saved && (
-        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-          {saved}
         </p>
       )}
       {problem && (
@@ -691,7 +681,7 @@ export function GradeBands({ api }: { api: ApiClient }) {
           band={editing}
           onClose={() => setEditing(null)}
           onSaved={() => {
-            setSaved(`Band saved for ${gradeName(editing)}.`);
+            toasts.success({ title: "Band saved", description: `Band saved for ${gradeName(editing)}.` });
             setEditing(null);
             reload();
           }}

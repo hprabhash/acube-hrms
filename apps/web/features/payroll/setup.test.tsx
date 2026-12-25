@@ -83,7 +83,7 @@ describe("PayrollSettings", () => {
     await userEvent.click(await screen.findByRole("radio", { name: "From a later day" }));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2027-04-01" } });
     await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Payroll settings saved. It applies from 1 Apr 2027");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("Payroll settings saved. It applies from 1 Apr 2027");
     expect(calls.find((c) => c.method === "PUT")?.headers.get("Effective-From")).toBe("2027-04-01");
   });
 
@@ -115,7 +115,7 @@ describe("PayrollSettings", () => {
       ...cycleDefaults,
       payDateRule: "fixed_day",
     });
-    expect((await screen.findByRole("status")).textContent).toContain("Settings saved");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("Settings saved");
   });
 
   // IMP-163 (owner decisions 2026-12-16 items 7, 8, F3): the pay date rule, the inputs cutoff, the
@@ -160,7 +160,7 @@ describe("PayrollSettings", () => {
       gratuityPercent: "4.81",
       maternityMedicalBonus: "3500.00",
     });
-    expect((await screen.findByRole("status")).textContent).toMatch(/already approved keeps the values it used/);
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toMatch(/already approved keeps the values it used/);
   });
 
   // Z-22b (KL-103; the gratuity defaults of 2026-12-15, Q5): coverage is never switched off without a
@@ -193,7 +193,7 @@ describe("PayrollSettings", () => {
       gratuityInterestPercent: "9.5",
     });
     expect(calls.find((c) => c.method === "PUT")?.body).not.toHaveProperty("gratuityPeakHeadcount");
-    expect((await screen.findByRole("status")).textContent).toContain("Settings saved");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("Settings saved");
   });
 
   it("puts the server's refusal on the field", async () => {
@@ -536,7 +536,7 @@ describe("SalaryStructures", () => {
       effectiveFrom: "2026-11-02",
       reason: "Joining",
     });
-    expect((await screen.findByRole("status")).textContent).toContain("Salary recorded for Ravi S");
+    expect((await screen.findByRole("status", { name: "Salary recorded" })).textContent).toContain("Salary recorded for Ravi S");
   });
 
   it("explains refusals of a revision", async () => {

@@ -77,5 +77,6 @@ test("payroll saves the month's statutory files and a Form 130 draft, each marke
   const up = main.getByRole("radio", { name: /Round half days up/ });
   await ((await up.isChecked()) ? main.getByRole("radio", { name: /Round half days down/ }) : up).check();
   await main.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(main.getByRole("status")).toContainText("Statutory output settings saved", { timeout: 15_000 });
+  // Outcomes are toasts (D-68), outside the page's main region.
+  await expect(pay.getByRole("status").filter({ hasText: "Statutory output settings saved" })).toBeVisible({ timeout: 15_000 });
 });

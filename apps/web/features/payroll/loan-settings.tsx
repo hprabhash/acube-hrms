@@ -18,6 +18,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
@@ -73,7 +74,6 @@ export function LoanSettingsForm({
   const [area] = useLoad(() => listPolicySettings(api), [api]);
   const [draft, setDraft] = useState<LoanSettingsDraft | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   if (state.kind === "loading")
@@ -93,7 +93,6 @@ export function LoanSettingsForm({
   const set = (p: Partial<LoanSettingsDraft>) => setDraft({ ...d, ...p });
 
   async function save() {
-    setMessage(null);
     setProblem(null);
     const e = loanSettingsErrors(d);
     setErrors(e);
@@ -105,9 +104,10 @@ export function LoanSettingsForm({
     if (r.kind === "ok") {
       setDraft(null);
       setErrors({});
-      setMessage(
-        "Loan settings saved. They apply to requests made from now on; loans already requested keep their terms.",
-      );
+      toasts.success({
+        title: "Settings saved",
+        description: "Loan settings saved. They apply to requests made from now on; loans already requested keep their terms.",
+      });
       return reload();
     }
     if (r.kind === "invalid") {
@@ -178,14 +178,6 @@ export function LoanSettingsForm({
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           {lockLine(setting.lock)}. An org admin unlocks it in Admin › Policy
           settings.
-        </p>
-      )}
-      {message && (
-        <p
-          role="status"
-          className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          {message}
         </p>
       )}
       {problem && (

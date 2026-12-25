@@ -14,6 +14,7 @@ import { buttonClass, cardClass, dangerClass, FormDialog, inputClass, TabCount, 
 import { RadioGroup } from "@/components/app/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { goToSignIn } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { downloadLink } from "@/features/files/documents-client";
@@ -130,22 +131,14 @@ export function claimRefusal(f: Fail): string {
 
 export type Flash = { title: string; detail?: string } | null;
 
-export function Messages({ flash, problem }: { flash: Flash; problem: string | null }) {
-  return (
-    <>
-      {flash && (
-        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-          <b className="font-semibold">{flash.title}</b>
-          {flash.detail && <span className="text-ac-fg-2"> · {flash.detail}</span>}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
-    </>
-  );
+// Outcomes are toasts (D-68): the flash's title names what happened and its detail says more; a
+// refused action is an error toast. Errors that block a form stay inline beside the form.
+export function flashToast(f: Flash) {
+  if (f) toasts.success({ title: f.title, description: f.detail });
+}
+
+export function problemToast(problem: string, title = "That didn't go through") {
+  toasts.error({ title, description: problem });
 }
 
 // ---- Header tabs (L1045-1048) ----

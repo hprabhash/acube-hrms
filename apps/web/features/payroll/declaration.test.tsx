@@ -145,7 +145,7 @@ describe("MyDeclaration", () => {
     expect((put.body as { rent: { monthly: string } }).rent.monthly).toBe(
       "20000.00",
     );
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect((await screen.findByRole("status", { name: "Regime saved" })).textContent).toContain(
       "Old regime saved",
     );
   });
@@ -295,7 +295,7 @@ describe("MyDeclaration", () => {
     expect((put.body as { section80C: { ppf: string } }).section80C.ppf).toBe(
       "50000.00",
     );
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect((await screen.findByRole("status", { name: "Declaration saved" })).textContent).toContain(
       "Declaration saved",
     );
 

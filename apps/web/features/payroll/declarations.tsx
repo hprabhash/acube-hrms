@@ -6,6 +6,7 @@
 // because they wait for proofs (TAX-002) and email: proofs columns, review decisions,
 // "Remind pending" and "Export for TDS".
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { toasts } from "@/components/app/toast";
 import { ChevronDown, ChevronUp, Search } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import {
@@ -397,7 +398,6 @@ function DeclarationSheet({
 }) {
   const [state, setState] = useState<SheetState>({ kind: "loading" });
   const [editing, setEditing] = useState(false);
-  const [message, setMessage] = useState("");
   const who = item.employee;
 
   useEffect(() => {
@@ -472,14 +472,6 @@ function DeclarationSheet({
           {state.kind === "fail" && <ErrorState message={state.message} />}
           {decl && !editing && (
             <div className="grid gap-4">
-              {message && (
-                <p
-                  role="status"
-                  className="rounded-lg bg-ac-success-soft px-3 py-2 text-[13px] text-ac-success"
-                >
-                  {message}
-                </p>
-              )}
               {decl.status === "not_started" ? (
                 <p className="text-[13px] text-ac-muted">
                   {who.name} hasn&apos;t started a declaration for Tax Year{" "}
@@ -498,7 +490,7 @@ function DeclarationSheet({
                     <button
                       type="button"
                       className={buttonClass}
-                      onClick={() => (setMessage(""), setEditing(true))}
+                      onClick={() => setEditing(true)}
                     >
                       Change declaration
                     </button>
@@ -516,9 +508,10 @@ function DeclarationSheet({
               onSaved={(next, submitted) => {
                 setState({ kind: "ok", data: next });
                 setEditing(false);
-                setMessage(
-                  `${who.name}'s declaration changed${submitted ? " and submitted" : ""}.`,
-                );
+                toasts.success({
+                  title: submitted ? "Declaration submitted" : "Declaration changed",
+                  description: `${who.name}'s declaration changed${submitted ? " and submitted" : ""}.`,
+                });
                 onChanged();
               }}
             />

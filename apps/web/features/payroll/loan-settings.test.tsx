@@ -87,7 +87,7 @@ describe("LoanSettingsForm", () => {
     await user.clear(rate);
     await user.type(rate, "7");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toContain("loans already requested keep their terms");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("loans already requested keep their terms");
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.headers.get("If-Match")).toBe('"1"');
     expect(put?.body).toMatchObject({ personalLoansEnabled: true, annualRateBp: 700, advancesEnabled: true, advanceMonths: { min: 2, max: 6 } });

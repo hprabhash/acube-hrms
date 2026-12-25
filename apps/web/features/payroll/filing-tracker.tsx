@@ -10,6 +10,7 @@ import { cardClass, buttonClass, EmptyState, ErrorState, FormDialog, LoadingRows
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { failMessage, type Result } from "@/lib/api-result";
 import { goToSignIn } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { cn } from "@/lib/utils";
 import { dayWords } from "@/features/exits/exits-logic";
 import { money } from "./payroll-logic";
@@ -52,7 +53,6 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
   const [authority, setAuthority] = useState("");
   const [marking, setMarking] = useState<StatutoryFiling | null>(null);
   const [removing, setRemoving] = useState<StatutoryFiling | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const r = await listFilings(api, year);
@@ -93,11 +93,6 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
         />
         <Kpi label="Paid this month" value={money(sumRupees(paid))} detail="Amounts recorded with the filings" />
       </Kpis>
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
       <section className={cn(cardClass, "overflow-hidden")} aria-labelledby="filings-h">
         <div className="grid gap-3 border-b border-ac-border px-5 py-4">
           <div className="grid gap-1">
@@ -191,7 +186,7 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
           onClose={() => setMarking(null)}
           onSaved={(words) => {
             setMarking(null);
-            setMessage(words);
+            toasts.success({ title: "Marked filed", description: words });
             void load();
           }}
         />
@@ -203,7 +198,7 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
           onClose={() => setRemoving(null)}
           onRemoved={(words) => {
             setRemoving(null);
-            setMessage(words);
+            toasts.success({ title: "Filing record removed", description: words });
             void load();
           }}
         />

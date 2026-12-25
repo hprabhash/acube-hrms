@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 import { PayrollRuns } from "./runs";
 import { PayrollRunPage } from "./run";
-import { MyPayroll } from "./payslips";
+import { MyPayroll, MyPayslips } from "./payslips";
 
 const totals = { employees: 0, gross: "0.00", deductions: "0.00", net: "0.00", employerContributions: "0.00", held: 0, heldNet: "0.00", released: 0, releasedNet: "0.00" };
 const runOf = (over: Record<string, unknown> = {}) => ({
@@ -125,10 +125,13 @@ describe("payslips of an off-cycle run", () => {
     const { api } = routedApi((c) =>
       c.url === "/me/payslips" ? [200, { data: [slip("l2", "off_cycle", "Diwali bonus", "50000.00"), slip("l1", "regular", null, "84800.00")] }] : [404],
     );
-    render(<MyPayroll api={api} />);
-    const table = await screen.findByRole("region", { name: "All payslips" });
-    expect(within(table).getByRole("link", { name: "Diwali bonus · November 2026" }).getAttribute("href")).toBe("/me/payroll/l2");
-    expect(within(table).getByRole("link", { name: "November 2026" })).toBeTruthy();
-    expect(screen.getByText("Diwali bonus · November 2026 · net pay")).toBeTruthy();
+    const { unmount } = render(<MyPayroll api={api} />);
+    expect(await screen.findByText("Diwali bonus · November 2026 · net pay")).toBeTruthy();
+    unmount();
+    // UX-D-001: the Payslips tab's library.
+    render(<MyPayslips api={api} organization="Acube" />);
+    const lib = await screen.findByRole("navigation", { name: "Payslips" });
+    expect(within(lib).getByRole("link", { name: /^Diwali bonus · November 2026/ }).getAttribute("href")).toBe("/me/payroll/l2");
+    expect(within(lib).getByRole("link", { name: /^November 2026/ })).toBeTruthy();
   });
 });

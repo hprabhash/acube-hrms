@@ -9,6 +9,7 @@ import { Search } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { buttonClass, cardClass, ErrorState, FormDialog, inputClass, LoadingRows, PageHeader, primaryClass, TextField } from "@/components/app/kit";
 import { goToSignIn } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { Kpi, Kpis } from "./payroll-reports";
@@ -45,8 +46,6 @@ const matches = (r: Row, q: string) => {
 export function PayrollLoans({ api, canManage, selfId }: { api: ApiClient; canManage: boolean; selfId: string | null }) {
   const [state, setState] = useState<Load>({ kind: "loading" });
   const [version, setVersion] = useState(0);
-  const [flash, setFlash] = useState<{ title: string; detail?: string } | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [ask, setAsk] = useState<{ mode: "reject" | "settle"; row: Row } | null>(null);
   const [terms, setTerms] = useState<Row | null>(null);
@@ -71,35 +70,22 @@ export function PayrollLoans({ api, canManage, selfId }: { api: ApiClient; canMa
 
   async function approve(r: Row) {
     setBusy(r.loan.id);
-    setProblem(null);
-    setFlash(null);
     const res = await approveLoan(api, r.loan.id);
     setBusy(null);
     if (res.kind === "ok") {
       const start = res.data.loan.startPeriod;
-      setFlash({
+      toasts.success({
         title: "Loan approved",
-        detail: `${r.employee.name} · ${money(r.loan.principal)}. ${start ? `The first instalment of ${money(r.loan.instalment)} is deducted in the ${monthName(start)} run.` : ""}`,
+        description: `${r.employee.name} · ${money(r.loan.principal)}. ${start ? `The first instalment of ${money(r.loan.instalment)} is deducted in the ${monthName(start)} run.` : ""}`,
       });
       reload();
     } else if (res.kind === "signed_out") goToSignIn();
-    else setProblem(refusal(res));
+    else toasts.error({ title: "Couldn't approve the loan", description: refusal(res) });
   }
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <PageHeader title="Loans & advances" description="Salary advances and personal loans, recovered through payroll." />
-      {flash && (
-        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-          <b className="font-semibold">{flash.title}</b>
-          {flash.detail && <span className="text-ac-fg-2"> · {flash.detail}</span>}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
       <Kpis label="Loans at a glance">
         <Kpi label="Active loans" value={d.counts.active} detail="Being recovered through payroll" />
         <Kpi label="Outstanding" value={money(d.outstanding)} detail="Yet to be recovered" />
@@ -120,7 +106,7 @@ export function PayrollLoans({ api, canManage, selfId }: { api: ApiClient; canMa
           onClose={() => setTerms(null)}
           send={(body) => setLoanTerms(api, terms.loan.id, body)}
           onDone={() => {
-            setFlash({ title: "Tax terms saved", detail: `${terms.employee.name} · ${terms.loan.number}` });
+            toasts.success({ title: "Tax terms saved", description: `${terms.employee.name} · ${terms.loan.number}` });
             setTerms(null);
             reload();
           }}
@@ -134,10 +120,10 @@ export function PayrollLoans({ api, canManage, selfId }: { api: ApiClient; canMa
           onClose={() => setAsk(null)}
           send={(reason) => (ask.mode === "reject" ? rejectLoan(api, ask.row.loan.id, reason) : settleLoan(api, ask.row.loan.id, reason))}
           onDone={() => {
-            setFlash(
+            toasts.success(
               ask.mode === "reject"
-                ? { title: "Request rejected", detail: `${ask.row.employee.name} · ${money(ask.row.loan.principal)}` }
-                : { title: "Marked to settle", detail: `${ask.row.employee.name}'s balance is recovered in the next monthly run.` },
+                ? { title: "Request rejected", description: `${ask.row.employee.name} · ${money(ask.row.loan.principal)}` }
+                : { title: "Marked to settle", description: `${ask.row.employee.name}'s balance is recovered in the next monthly run.` },
             );
             setAsk(null);
             reload();

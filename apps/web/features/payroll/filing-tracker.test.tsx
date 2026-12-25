@@ -114,7 +114,7 @@ describe("FilingTracker", () => {
     await user.click(within(dialog).getByRole("button", { name: "Mark filed" }));
     await waitFor(() => expect(put?.url).toBe("/payroll/filings/tds_deposit/2026-11"));
     expect(put?.body).toEqual({ filedOn: "2026-12-06", reference: "00031", bsrCode: "0510308", paid: "21046.00" });
-    expect((await screen.findByRole("status")).textContent).toContain("TDS deposit (salary) for November 2026 marked filed.");
+    expect((await screen.findByRole("status", { name: "Marked filed" })).textContent).toContain("TDS deposit (salary) for November 2026 marked filed.");
   });
 
   it("offers no marking without the permission", async () => {

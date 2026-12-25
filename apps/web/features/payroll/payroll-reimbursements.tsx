@@ -25,7 +25,8 @@ import {
   ClaimsTable,
   claimRefusal,
   hasExcess,
-  Messages,
+  flashToast,
+  problemToast,
   ReasonDialog,
   SectionTabs,
   TabPane,
@@ -61,8 +62,6 @@ export function PayrollReimbursements({
   const [state, setState] = useState<Load<List>>({ kind: "loading" });
   const [version, setVersion] = useState(0);
   const [tab, setTab] = useState<Tab>("verify");
-  const [flash, setFlash] = useState<Flash>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<ClaimRow | null>(null);
   const [excess, setExcess] = useState<ClaimRow | null>(null);
@@ -105,20 +104,18 @@ export function PayrollReimbursements({
 
   const done = (r: ClaimRow) => {
     sheet.close();
-    setFlash({ title: `${r.claim.number} verified`, detail: `${r.employee?.name} · ${money(r.claim.value)} is paid with the next payroll run.` });
+    flashToast({ title: `${r.claim.number} verified`, detail: `${r.employee?.name} · ${money(r.claim.value)} is paid with the next payroll run.` });
     reload();
   };
   async function verify(r: ClaimRow) {
     // An excess over the business limit is paid only with a reason (Z-26a; D-18 (1)).
     if (hasExcess(r.claim)) return void (sheet.close(), setExcess(r));
     setBusy(r.claim.id);
-    setProblem(null);
-    setFlash(null);
     const res = await verifyClaim(api, r.claim.id);
     setBusy(null);
     if (res.kind === "ok") done(r);
     else if (res.kind === "signed_out") goToSignIn();
-    else setProblem(claimRefusal(res));
+    else problemToast(claimRefusal(res), "Couldn't verify the claim");
   }
 
   const decisions = (r: ClaimRow) =>
@@ -149,7 +146,6 @@ export function PayrollReimbursements({
   return (
     <div className="flex min-w-0 flex-col gap-5">
       {header}
-      <Messages flash={flash} problem={problem} />
       <Kpis label="Reimbursements at a glance" className="md:grid-cols-3">
         <Kpi label="Waiting for payroll" value={d.toVerify} detail={`${money(d.toVerifyTotal)} approved by managers`} />
         <Kpi label="Verified for payroll" value={money(d.verifiedTotal)} detail="Added to the next payroll run" />
@@ -185,7 +181,7 @@ export function PayrollReimbursements({
             empty={<p className="text-[13px] text-ac-muted">No one has claimed a reimbursement yet.</p>}
           />
         )}
-        {tab === "policy" && <Policy api={api} canSettings={canSettings} onFlash={(f) => (setProblem(null), setFlash(f))} />}
+        {tab === "policy" && <Policy api={api} canSettings={canSettings} onFlash={flashToast} />}
       </TabPane>
       {sheet.row && sheet.opened && (
         <ClaimSheet
@@ -217,7 +213,6 @@ export function PayrollReimbursements({
           onClose={() => setExcess(null)}
           send={(reason) => verifyClaim(api, excess.claim.id, reason)}
           onDone={() => {
-            setProblem(null);
             done(excess);
             setExcess(null);
           }}
@@ -230,8 +225,7 @@ export function PayrollReimbursements({
           onClose={() => setSending(null)}
           send={(note) => sendBackClaim(api, sending.claim.id, note)}
           onDone={() => {
-            setProblem(null);
-            setFlash({ title: `${sending.claim.number} sent back`, detail: `${sending.employee?.name} sees your note and can claim again.` });
+            flashToast({ title: `${sending.claim.number} sent back`, detail: `${sending.employee?.name} sees your note and can claim again.` });
             setSending(null);
             reload();
           }}
@@ -243,8 +237,7 @@ export function PayrollReimbursements({
           onClose={() => setRejecting(null)}
           send={(reason) => rejectClaim(api, rejecting.claim.id, reason)}
           onDone={() => {
-            setProblem(null);
-            setFlash({ title: `${rejecting.claim.number} rejected`, detail: `${rejecting.employee?.name} sees your reason.` });
+            flashToast({ title: `${rejecting.claim.number} rejected`, detail: `${rejecting.employee?.name} sees your reason.` });
             setRejecting(null);
             reload();
           }}
@@ -266,7 +259,6 @@ function Policy({ api, canSettings, onFlash }: { api: ApiClient; canSettings: bo
   const [version, setVersion] = useState(0);
   const [editing, setEditing] = useState<ClaimType | null>(null);
   const [adding, setAdding] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -287,14 +279,13 @@ function Policy({ api, canSettings, onFlash }: { api: ApiClient; canSettings: bo
 
   async function addSuggested() {
     setAdding(true);
-    setProblem(null);
     const r = await addSuggestedClaimTypes(api);
     setAdding(false);
     if (r.kind === "ok") {
       setState(r);
       onFlash({ title: "Suggested types added", detail: "Review each limit and who approves before people claim." });
     } else if (r.kind === "signed_out") goToSignIn();
-    else setProblem(failMessage(r));
+    else problemToast(failMessage(r), "Couldn't add the suggested types");
   }
 
   const suggest =
@@ -319,11 +310,6 @@ function Policy({ api, canSettings, onFlash }: { api: ApiClient; canSettings: bo
           claims submitted afterwards.
         </span>
       </div>
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
       {d.data.length === 0 ? (
         <EmptyState title="No claim types yet" action={suggest}>
           People can claim once payroll adds claim types. The suggested set is a provisional default to review.

@@ -212,7 +212,8 @@ describe("PayrollSettings: employer ESI in CTC (IMP-190)", () => {
     expect((esi as HTMLInputElement).checked).toBe(true);
     await userEvent.click(esi);
     await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
-    expect(await screen.findByText(/Settings saved/)).toBeTruthy();
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("Settings saved. They apply from the next computed run");
     expect((calls.find((c) => c.method === "PUT")?.body as { ctcIncludesEmployerEsi: boolean }).ctcIncludesEmployerEsi).toBe(false);
   });
 });

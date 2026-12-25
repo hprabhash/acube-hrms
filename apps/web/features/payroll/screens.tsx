@@ -11,7 +11,7 @@ import { PayrollLoans } from "./payroll-loans";
 import { PayrollReimbursements } from "./payroll-reimbursements";
 import { MyReimbursements } from "./reimbursements";
 import { TaxDeclarations } from "./declarations";
-import { MyPayroll, MyPayslip } from "./payslips";
+import { MyPayroll, MyPayslips } from "./payslips";
 import { PayrollReports } from "./payroll-reports";
 import { PayrollRunPage } from "./run";
 import { PayrollRuns } from "./runs";
@@ -100,8 +100,9 @@ export function TaxDeclarationsScreen({ csrfToken, ...rest }: { csrfToken: strin
   return <TaxDeclarations api={useApi(csrfToken)} {...rest} />;
 }
 
-export function MyPayslipScreen({ csrfToken, lineId, organization }: { csrfToken: string; lineId: string; organization: string }) {
-  return <MyPayslip api={useApi(csrfToken)} lineId={lineId} organization={organization} />;
+/** The Payslips tab (UX-D-001): the library and the selected payslip; `lineId` is the deep link's month. */
+export function MyPayslipsScreen({ csrfToken, lineId, organization }: { csrfToken: string; lineId?: string; organization: string }) {
+  return <MyPayslips api={useApi(csrfToken)} lineId={lineId} organization={organization} />;
 }
 export function PayrollSettingsScreen({ csrfToken, canManage }: { csrfToken: string; canManage: boolean }) {
   return <PayrollSettings api={useApi(csrfToken)} canManage={canManage} />;

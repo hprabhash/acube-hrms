@@ -10,6 +10,7 @@ import type { ApiClient, Schemas } from "@acube/api-client";
 import { buttonClass, cardClass, EmptyState, ErrorState, FormDialog, inputClass, LoadingRows, PageHeader, primaryClass, StatusPill } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { goToSignIn } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { saveFile } from "@/lib/save-file";
@@ -110,8 +111,6 @@ export function MyLoans({ api }: { api: ApiClient }) {
   const [state, setState] = useState<Load>({ kind: "loading" });
   const [version, setVersion] = useState(0);
   const [form, setForm] = useState<Preset | null>(null);
-  const [flash, setFlash] = useState<{ title: string; detail?: string } | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [gratuity, setGratuity] = useState<{ kind: "loading" } | Result<MyGratuity>>({ kind: "loading" });
 
   // Gratuity is read apart from the loans, so one failing leaves the other on screen (IMP-110).
@@ -153,13 +152,12 @@ export function MyLoans({ api }: { api: ApiClient }) {
   const askWords = kinds.length === 2 ? "Request advance or loan" : kinds[0] === "loan" ? "Request a loan" : "Request an advance";
 
   async function cancel(l: Loan) {
-    setProblem(null);
     const r = await cancelLoan(api, l.id);
     if (r.kind === "ok") {
-      setFlash({ title: `Request ${l.number} cancelled` });
+      toasts.success({ title: `Request ${l.number} cancelled` });
       reload();
     } else if (r.kind === "signed_out") goToSignIn();
-    else setProblem(loanRefusal(r));
+    else toasts.error({ title: "Couldn't cancel the request", description: loanRefusal(r) });
   }
 
   return (
@@ -174,17 +172,6 @@ export function MyLoans({ api }: { api: ApiClient }) {
           </button>
         }
       />
-      {flash && (
-        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-          <b className="font-semibold">{flash.title}</b>
-          {flash.detail && <span className="text-ac-fg-2"> · {flash.detail}</span>}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
       <Kpis label="Loans at a glance">
         <Kpi
           label="Advance you can take"
@@ -239,7 +226,7 @@ export function MyLoans({ api }: { api: ApiClient }) {
           onClose={() => setForm(null)}
           onDone={(l) => {
             setForm(null);
-            setFlash({ title: "Request submitted", detail: `${KIND_WORDS[l.kind]} · ${money(l.principal)}. Payroll will review it.` });
+            toasts.success({ title: "Request submitted", description: `${KIND_WORDS[l.kind]} · ${money(l.principal)}. Payroll will review it.` });
             reload();
           }}
         />

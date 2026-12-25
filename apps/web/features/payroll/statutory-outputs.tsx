@@ -25,6 +25,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -600,7 +601,6 @@ export function StatutoryOutputSettingsForm({ api, canManage, today }: { api: Ap
   const [draft, setDraft] = useState<Partial<Values> | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({});
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   if (state.kind === "loading") return <LoadingRows rows={3} label="Loading the statutory output settings" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -613,7 +613,6 @@ export function StatutoryOutputSettingsForm({ api, canManage, today }: { api: Ap
   const change = (k: keyof Values, value: string) => setDraft((d) => ({ ...d, [k]: value }));
 
   async function save() {
-    setMessage(null);
     setProblem(null);
     const bad = checkValues(v);
     setErrors(bad);
@@ -645,10 +644,12 @@ export function StatutoryOutputSettingsForm({ api, canManage, today }: { api: Ap
     if (datedWords) return setProblem(datedWords);
     if (r.kind === "ok") {
       setDraft(null);
-      setMessage(
-        dated.savedWords("Statutory output settings") ??
+      toasts.success({
+        title: "Settings saved",
+        description:
+          dated.savedWords("Statutory output settings") ??
           "Statutory output settings saved. They apply to runs approved from now on; files of runs already approved keep their settings.",
-      );
+      });
       dated.reset();
       return reload();
     }
@@ -681,11 +682,6 @@ export function StatutoryOutputSettingsForm({ api, canManage, today }: { api: Ap
         <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           {lockLine(setting.lock)}. An org admin unlocks it in Admin › Policy settings.
-        </p>
-      )}
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
         </p>
       )}
       {problem && (
