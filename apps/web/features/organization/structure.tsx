@@ -36,6 +36,7 @@ import { RecordEditor, optional, type FieldSpec, type Values } from "./record-ed
 import { FormDialog } from "@/components/app/kit";
 import { goToSignIn } from "@/components/app/use-load";
 import { PersonPicker } from "@/features/employees/person-picker";
+import { HeaderAction, useHeaderSlot } from "./header-slot";
 
 export type StructureTab = "branches" | "departments" | "designations" | "lists";
 
@@ -68,17 +69,22 @@ function initials(name: string) {
 }
 
 function Toolbar({ count, noun, canManage, onAdd }: { count: number; noun: string; canManage: boolean; onAdd: () => void }) {
+  const slot = useHeaderSlot();
+  const add = canManage && (
+    <button type="button" className={primaryClass} onClick={onAdd}>
+      <Plus aria-hidden="true" className="size-4" />
+      Add {noun}
+    </button>
+  );
+  // On the Organisation page the add action is the header's (Organisation.dc.html L2510; UX-B-025),
+  // and the count is the tab's chip, so the panel has no row of its own.
+  if (slot) return <HeaderAction>{add}</HeaderAction>;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-[13px] text-ac-muted">
         {count} {count === 1 ? noun : noun.endsWith("h") ? `${noun}es` : `${noun}s`}
       </p>
-      {canManage && (
-        <button type="button" className={primaryClass} onClick={onAdd}>
-          <Plus aria-hidden="true" className="size-4" />
-          Add {noun}
-        </button>
-      )}
+      {add}
     </div>
   );
 }
@@ -96,7 +102,13 @@ function stateRulesWords(b: Branch): string {
  */
 /** canOpenHolidays: holidays.calendar.manage, for the footer's Holiday list link (UX-B-026). */
 export function BranchesPanel({ api, canManage, canSetShift = false, canOpenHolidays = false }: { api: ApiClient; canManage: boolean; canSetShift?: boolean; canOpenHolidays?: boolean }) {
-  const [state, reload] = useLoad(() => listBranches(api), [api]);
+  const [state, reloadList] = useLoad(() => listBranches(api), [api]);
+  const slot = useHeaderSlot();
+  // A save also recounts the page header's tabs (UX-B-024).
+  const reload = () => {
+    reloadList();
+    slot?.changed();
+  };
   const [shiftList] = useLoad(() => listShifts(api), [api]);
   const shifts = shiftList.kind === "ok" ? shiftList.data.data : null;
   const shiftName = (id: string | null) => {
@@ -144,7 +156,8 @@ export function BranchesPanel({ api, canManage, canSetShift = false, canOpenHoli
                   {initials(b.name)}
                 </span>
                 <div className="grid min-w-0 flex-1 gap-0.5">
-                  <h3 className="text-[15px] font-semibold break-words text-ac-fg">{b.name}</h3>
+                  {/* An h2: the page's h1 is the only heading above a branch card. */}
+                  <h2 className="text-[15px] font-semibold break-words text-ac-fg">{b.name}</h2>
                   <p className="text-[13px] break-words text-ac-muted">{[b.city, b.state].filter(Boolean).join(", ") || "No location"}</p>
                 </div>
                 <StatusPill status={b.status} />
@@ -284,7 +297,13 @@ export function BranchesPanel({ api, canManage, canSetShift = false, canOpenHoli
 }
 
 export function DepartmentsPanel({ api, canManage }: { api: ApiClient; canManage: boolean }) {
-  const [state, reload] = useLoad(() => listDepartments(api), [api]);
+  const [state, reloadList] = useLoad(() => listDepartments(api), [api]);
+  const slot = useHeaderSlot();
+  // A save also recounts the page header's tabs (UX-B-024).
+  const reload = () => {
+    reloadList();
+    slot?.changed();
+  };
   const ed = useEditor<Department>();
   const names = useMemo(() => new Map(state.kind === "ok" ? state.data.map((d) => [d.id, d.name]) : []), [state]);
   if (state.kind === "loading") return <LoadingRows label="Loading departments" />;
@@ -358,7 +377,13 @@ const gradeLabel = (g: Pick<Grade, "code" | "name">) => `${g.code} ${g.name}`;
 type Linked = { api: ApiClient; canManage: boolean; /** Bumped when the other panel saves. */ refresh?: number; onChanged?: () => void };
 
 export function DesignationsPanel({ api, canManage, refresh = 0, onChanged }: Linked) {
-  const [state, reload] = useLoad(() => listDesignations(api), [api, refresh]);
+  const [state, reloadList] = useLoad(() => listDesignations(api), [api, refresh]);
+  const slot = useHeaderSlot();
+  // A save also recounts the page header's tabs (UX-B-024).
+  const reload = () => {
+    reloadList();
+    slot?.changed();
+  };
   // IMP-145: each designation's grade. Without the grades (an older answer or a refusal) the
   // designations still show, without the grade column.
   const [grades] = useLoad(() => listGrades(api), [api, refresh]);

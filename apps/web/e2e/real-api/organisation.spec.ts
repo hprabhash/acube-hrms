@@ -137,7 +137,10 @@ test("an organisation admin publishes a holiday calendar that employees then see
   await expect(main.getByText("Independence Day")).toHaveCount(0);
   await main.getByRole("button", { name: "Publish 2030" }).click();
   await page.getByRole("dialog", { name: "Publish the 2030 calendar?" }).getByRole("button", { name: "Publish" }).click();
-  await expect(main.getByText(/2030 calendar · Whole organisation · 1 holiday · published /)).toBeVisible();
+  // The status card (UX-B-029): the title, then the note row with the counts.
+  const status = main.getByRole("region", { name: "2030 calendar status" });
+  await expect(status.getByRole("heading", { name: "2030 calendar · Whole organisation" })).toBeVisible();
+  await expect(status.getByText(/1 holiday · published /)).toBeVisible();
   await expect(main.getByRole("button", { name: "Add holiday" })).toHaveCount(0);
   await expect(main.getByRole("button", { name: /^Edit / })).toHaveCount(0);
 

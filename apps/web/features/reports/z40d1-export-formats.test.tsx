@@ -1,9 +1,10 @@
 // Z-40d1 (owner decision D-24 (7)): reports export as CSV, Excel or PDF, made by the API (D-08). CSV
 // is the default and sends no format, so a CSV export asks exactly what it asked before.
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { routedApi } from "@/lib/fake-api";
+import { primaryClass } from "@/components/app/kit";
 import { axeViolations } from "@/test/axe";
 import { Reports } from "./reports";
 import { exportSaved } from "./saved-reports-client";
@@ -45,6 +46,15 @@ describe("export formats", () => {
     expect(exports()[2]).toMatchObject({ format: "pdf" });
     expect(openUrl).toHaveBeenCalledTimes(3);
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  // UX-E-418 (Reports.dc.html L1317-1321): CSV, Excel and PDF in that order, Excel the primary button.
+  it("draws Excel as the one primary export button", async () => {
+    render(<Reports api={api().api} today="2026-12-23" available={["leave"]} canExport openUrl={() => {}} />);
+    await screen.findByRole("table", { name: "Leave by type" });
+    const buttons = within(screen.getByRole("group", { name: "Export" })).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["Export CSV", "Export Excel", "Export PDF"]);
+    expect(buttons.map((b) => b.className === primaryClass)).toEqual([false, true, false]);
   });
 
   it("asks for a saved report's export in a format, CSV sending none", async () => {

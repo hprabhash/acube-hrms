@@ -16,27 +16,35 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
   const { year: raw } = await searchParams;
   const asked = Number(raw);
   const year = Number.isInteger(asked) && asked >= 2000 && asked <= 2100 ? asked : Number(today.slice(0, 4));
+  const header = {
+    title: `Holidays ${year}`,
+    description: "Holidays for your branch and the whole organisation.",
+    actions: (
+      <>
+        <Link className={buttonClass} href={`/holidays?year=${year - 1}`} aria-label={`Holidays ${year - 1}`}>
+          <ChevronLeft aria-hidden="true" className="size-4" />
+          {year - 1}
+        </Link>
+        <Link className={buttonClass} href={`/holidays?year=${year + 1}`} aria-label={`Holidays ${year + 1}`}>
+          {year + 1}
+          <ChevronRight aria-hidden="true" className="size-4" />
+        </Link>
+      </>
+    ),
+  };
   return (
     <>
       <AppHeader title="Holidays" />
       <PageMain>
-        <PageHeader
-          title={`Holidays ${year}`}
-          description="Holidays for your branch and the whole organisation."
-          actions={
-            <>
-              <Link className={buttonClass} href={`/holidays?year=${year - 1}`} aria-label={`Holidays ${year - 1}`}>
-                <ChevronLeft aria-hidden="true" className="size-4" />
-                {year - 1}
-              </Link>
-              <Link className={buttonClass} href={`/holidays?year=${year + 1}`} aria-label={`Holidays ${year + 1}`}>
-                {year + 1}
-                <ChevronRight aria-hidden="true" className="size-4" />
-              </Link>
-            </>
-          }
-        />
-        {can("holidays.view") ? <MyHolidaysScreen key={year} csrfToken={session.csrfToken} year={year} today={today} /> : <NoAccess what="holidays" />}
+        {/* The list draws the header card, so "Add to my calendar" sits in it (UX-B-032). */}
+        {can("holidays.view") ? (
+          <MyHolidaysScreen key={year} csrfToken={session.csrfToken} year={year} today={today} header={header} />
+        ) : (
+          <>
+            <PageHeader {...header} />
+            <NoAccess what="holidays" />
+          </>
+        )}
       </PageMain>
     </>
   );

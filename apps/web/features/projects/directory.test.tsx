@@ -206,6 +206,26 @@ describe("Projects tab", () => {
     expect(screen.getByRole("button", { name: "Request assignment change" })).toBeTruthy();
   });
 
+  // UX-B-043 (Clients.dc.html L2549-2550): one primary action per tab, "New project", "Add client"
+  // or "Assign people"; a manager's "Request assignment change" stays on every tab.
+  it("shows one header action per tab", async () => {
+    const { api: a } = api();
+    const header = () => screen.getByRole("heading", { level: 1, name: "Clients & projects" }).closest<HTMLElement>('[class~="rounded-[14px]"]')!;
+    const names = () => within(header()).getAllByRole("button").map((b) => b.textContent);
+    const first = render(<ClientsProjects api={a} tab="projects" today={TODAY} can={ALL} />);
+    await screen.findByRole("table", { name: "Projects" });
+    expect(names()).toEqual(["New project"]);
+    first.unmount();
+    const second = render(<ClientsProjects api={a} tab="clients" today={TODAY} can={ALL} />);
+    await screen.findByText("Kaveri Retail");
+    expect(names()).toEqual(["Add client"]);
+    second.unmount();
+    render(<ClientsProjects api={a} tab="assignments" today={TODAY} can={ALL} />);
+    await screen.findByRole("table", { name: "Assignments" });
+    expect(names()).toEqual(["Assign people"]);
+    expect(within(header()).getByRole("button", { name: "Assign people" }).className).toMatch(/bg-ac-primary\b/);
+  });
+
   it("fails the list rather than show part of it when pages never end (Codex IMP-134, Medium)", async () => {
     const { api: a } = api((c) => (c.url === "/projects" && c.method === "GET" ? [200, { data: [pos], page: { limit: 100, nextCursor: "more" } }] : undefined));
     render(<ClientsProjects api={a} tab="projects" today={TODAY} can={ALL} />);

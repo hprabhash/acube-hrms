@@ -12,7 +12,7 @@ import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, Plus } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFirstErrorFocus } from "@/components/app/first-error-focus";
-import { Busy, buttonClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass } from "@/components/app/kit";
+import { Busy, buttonClass, cardClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
@@ -20,7 +20,6 @@ import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listBranches, listDepartments, type Branch, type Department } from "@/features/organization/org-client";
-import { Kpi, Kpis } from "@/features/payroll/payroll-reports";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import {
   archivePost,
@@ -127,12 +126,13 @@ export function HrAnnouncements({ api, timeZone, now }: { api: ApiClient; timeZo
     const [emptyTitle, emptyText] = EMPTY[shown];
     body = (
       <>
-        <Kpis label="Announcements at a glance">
-          <Kpi label="Published" value={kpis.publishedLast30Days} detail="Last 30 days" />
-          <Kpi label="Scheduled" value={kpis.scheduled} detail="Goes out automatically" />
-          <Kpi label="Average read rate" value={kpis.readRate === null ? "—" : `${kpis.readRate}%`} detail="Within 48 hours" tone={kpis.readRate === null ? undefined : "success"} />
-          <Kpi label="Drafts" value={kpis.drafts} detail="Not visible yet" />
-        </Kpis>
+        {/* .np4 (L1039, CSS L822, L842-843; UX-E-213): four cards of their own. */}
+        <section aria-label="Announcements at a glance" className="grid grid-cols-4 gap-3.5 max-[1100px]:grid-cols-2 max-[720px]:grid-cols-1">
+          <KpiCard label="Published" value={kpis.publishedLast30Days} detail="Last 30 days" />
+          <KpiCard label="Scheduled" value={kpis.scheduled} detail="Goes out automatically" />
+          <KpiCard label="Average read rate" value={kpis.readRate === null ? "—" : `${kpis.readRate}%`} detail="Within 48 hours" good={kpis.readRate !== null} />
+          <KpiCard label="Drafts" value={kpis.drafts} detail="Not visible yet" />
+        </section>
         <Segment label="Status" options={SEGMENTS} value={shown} onChange={setShown} />
         {posts.length === 0 ? (
           <EmptyState title={emptyTitle}>{emptyText}</EmptyState>
@@ -185,6 +185,18 @@ export function HrAnnouncements({ api, timeZone, now }: { api: ApiClient; timeZo
 }
 
 // ---- A post (L1042-1050) ----
+
+/** One of the four figures (L1039): its own card, the figure 22px/700; `good` colours the line
+ * under it as the design does for the read rate. */
+function KpiCard({ label, value, detail, good = false }: { label: string; value: ReactNode; detail: string; good?: boolean }) {
+  return (
+    <div className={cn(cardClass, "min-w-0 px-4 py-3.5")}>
+      <p className="text-[12px] text-ac-muted">{label}</p>
+      <p className="mt-0.5 text-[22px] leading-tight font-bold tracking-[-.01em] text-ac-fg num">{value}</p>
+      <p className={cn("text-[12px]", good ? "text-ac-success" : "text-ac-muted")}>{detail}</p>
+    </div>
+  );
+}
 
 function PostCard({ post: p, timeZone, now, busy, onAct, onEdit }: { post: Post; timeZone: string; now: Date; busy: boolean; onAct: (a: Action) => void; onEdit: () => void }) {
   const id = useId();

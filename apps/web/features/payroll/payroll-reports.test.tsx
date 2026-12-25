@@ -107,7 +107,10 @@ describe("PayrollReports", () => {
     const tabs = screen.getByRole("tablist", { name: "Payroll reports" });
     expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Salary register", "Cost by department", "Year to date"]);
     expect(await screen.findByRole("rowheader", { name: /Asha A/ })).toBeTruthy();
-    expect((screen.getByLabelText("Month") as HTMLSelectElement).value).toBe("r1");
+    // UX-D-031: the month is the design's segment; the latest approved month (run r1) is chosen.
+    const months = screen.getByRole("radiogroup", { name: "Month" });
+    expect(within(months).getAllByRole("radio").map((r) => `${r.textContent}:${r.getAttribute("aria-checked")}`)).toEqual(["Oct 2026:false", "Nov 2026:true"]);
+    expect(screen.queryByLabelText("Earlier months")).toBeNull();
     expect(screen.getByText("Net pay").closest("div")!.textContent).toContain("₹1,43,600");
     expect(await axeViolations(container)).toEqual([]);
 
@@ -124,7 +127,7 @@ describe("PayrollReports", () => {
     const ctx = await screen.findByRole("region", { name: "Salary register options" });
     expect(within(ctx).getByRole("heading", { level: 2, name: "Salary register" })).toBeTruthy();
     expect(within(ctx).getByText("Each employee's pay in an approved payroll month.")).toBeTruthy();
-    expect(await within(ctx).findByLabelText("Month")).toBeTruthy();
+    expect(await within(ctx).findByRole("radiogroup", { name: "Month" })).toBeTruthy();
   });
 
   it("offers no export without the payroll reports export permission", async () => {
@@ -151,8 +154,72 @@ describe("PayrollReports", () => {
 
     await exported(calls, { report: "department_cost", period: "2026-11" });
 
-    await userEvent.selectOptions(screen.getByLabelText("Month"), "2026-10");
+    await userEvent.click(within(screen.getByRole("radiogroup", { name: "Month" })).getByRole("radio", { name: "Oct 2026" }));
     expect(calls.filter((c) => c.url === "/payroll/reports/department-cost").at(-1)?.search).toBe("?period=2026-10");
+  });
+
+  // UX-D-031 (PayrollReports.dc.html L850-852, L1086): the month is a segment of radios, the four
+  // latest approved months with the newest last; earlier months stay reachable in a select.
+  describe("the month segment (UX-D-031)", () => {
+    const six = ["2026-11", "2026-10", "2026-09", "2026-08", "2026-07", "2026-06"].map((p, i) => run(`m${i}`, p, "disbursed"));
+    const many = () =>
+      api((c) => {
+        if (c.url === "/payroll/runs") return [200, { data: six }];
+        if (c.url === "/payroll/reports/department-cost") return [200, { ...departmentCost, period: c.search.slice("?period=".length) }];
+        return c.url.endsWith("/register") ? [200, { ...register, run: six.find((r) => c.url === `/payroll/runs/${r.id}/register`)! }] : undefined;
+      });
+    const radios = () => within(screen.getByRole("radiogroup", { name: "Month" })).getAllByRole("radio");
+    const checked = () => radios().filter((r) => r.getAttribute("aria-checked") === "true").map((r) => r.textContent);
+
+    it("moves along the months with the arrow keys, loading the month it lands on", async () => {
+      const { api: client, calls } = api();
+      const user = userEvent.setup();
+      render(<PayrollReports canExport openUrl={() => {}} api={client} canRuns canSalary={false} today="2026-12-14" />);
+      await user.click(screen.getByRole("tab", { name: "Cost by department" }));
+      expect(await screen.findByRole("rowheader", { name: "Engineering" })).toBeTruthy();
+      // One tab stop: the chosen month.
+      expect(radios().map((r) => r.tabIndex)).toEqual([-1, 0]);
+      radios()[1]!.focus();
+      await user.keyboard("{ArrowLeft}");
+      expect(checked()).toEqual(["Oct 2026"]);
+      expect(document.activeElement).toBe(radios()[0]);
+      expect(calls.filter((c) => c.url === "/payroll/reports/department-cost").at(-1)?.search).toBe("?period=2026-10");
+      await user.keyboard("{End}");
+      expect(checked()).toEqual(["Nov 2026"]);
+    });
+
+    it("shows the four latest months and keeps the earlier ones in a select", async () => {
+      const { api: client, calls } = many();
+      const user = userEvent.setup();
+      const { container } = render(<PayrollReports canExport openUrl={() => {}} api={client} canRuns canSalary={false} today="2026-12-14" />);
+      await user.click(screen.getByRole("tab", { name: "Cost by department" }));
+      expect(await screen.findByRole("rowheader", { name: "Engineering" })).toBeTruthy();
+      expect(radios().map((r) => r.textContent)).toEqual(["Aug 2026", "Sep 2026", "Oct 2026", "Nov 2026"]);
+      expect(checked()).toEqual(["Nov 2026"]);
+      const earlier = screen.getByLabelText("Earlier months") as HTMLSelectElement;
+      expect(Array.from(earlier.options).map((o) => o.textContent)).toEqual(["Earlier", "Jul 2026", "Jun 2026"]);
+      expect(earlier.value).toBe("");
+      await user.selectOptions(earlier, "2026-06");
+      expect(calls.filter((c) => c.url === "/payroll/reports/department-cost").at(-1)?.search).toBe("?period=2026-06");
+      expect(checked()).toEqual([]);
+      expect((screen.getByLabelText("Earlier months") as HTMLSelectElement).value).toBe("2026-06");
+      expect(await screen.findByRole("rowheader", { name: "Engineering" })).toBeTruthy();
+      expect(await axeViolations(container)).toEqual([]);
+      // Back to a month in the segment: the select goes back to its prompt.
+      await user.click(screen.getByRole("radio", { name: "Sep 2026" }));
+      expect(checked()).toEqual(["Sep 2026"]);
+      expect((screen.getByLabelText("Earlier months") as HTMLSelectElement).value).toBe("");
+    });
+
+    it("names an off-cycle run in the register's segment", async () => {
+      const { api: client } = api((c) => {
+        if (c.url === "/payroll/runs") return [200, { data: [run("r1", "2026-11", "disbursed"), run("rb", "2026-11", "disbursed", "Diwali bonus")] }];
+        return undefined;
+      });
+      render(<PayrollReports canExport openUrl={() => {}} api={client} canRuns canSalary={false} today="2026-12-14" />);
+      expect(await screen.findByRole("rowheader", { name: /Asha A/ })).toBeTruthy();
+      expect(radios().map((r) => r.textContent).sort()).toEqual(["Diwali bonus · Nov 2026", "Nov 2026"]);
+    });
   });
 
   it("never shows or exports the last month's figures while the chosen month loads (Codex review)", async () => {
@@ -166,7 +233,7 @@ describe("PayrollReports", () => {
     render(<PayrollReports canExport openUrl={() => {}} api={client} canRuns canSalary={false} today="2026-12-14" />);
     await userEvent.click(screen.getByRole("tab", { name: "Cost by department" }));
     expect(await screen.findByRole("rowheader", { name: "Engineering" })).toBeTruthy();
-    await userEvent.selectOptions(screen.getByLabelText("Month"), "2026-10");
+    await userEvent.click(within(screen.getByRole("radiogroup", { name: "Month" })).getByRole("radio", { name: "Oct 2026" }));
     expect(screen.queryByRole("rowheader", { name: "Engineering" })).toBeNull();
     expect((screen.getByRole("button", { name: "Export CSV" }) as HTMLButtonElement).disabled).toBe(true);
     answer([200, { ...departmentCost, period: "2026-10", departments: [{ department: { id: "d2", name: "Sales" }, ...cost(2, "150000.00", "6500.00", "0.00", "156500.00") }] }]);

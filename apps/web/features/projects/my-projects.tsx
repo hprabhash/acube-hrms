@@ -5,19 +5,21 @@
 // by client. No permission is needed: everyone sees their own.
 // MyProjects.dc.html (UX-C-039 to 042): the header card with Log time and four figures, the project
 // cards, Hours by client as a donut with its legend, the career timeline, and the All projects table
-// with its search and segment. Left out (recorded in the audit): Export history (no export of one's
-// own projects), the project manager and the 8-week sparkline on a card (the assignment carries no
-// manager, and the hours come as this month and all time only), and the Details sheet.
-import { useState } from "react";
+// with its search, segment and filters, and the Details sheet (my-project-sheet.tsx). Left out
+// (recorded in the audit): Export history (no export of one's own projects), and the project manager
+// and the 8-week sparkline on a card.
+import { useRef, useState } from "react";
 import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
-import { Briefcase, Building2, Clock, Search, Timer } from "lucide-react";
+import { Briefcase, Building2, CircleCheckBig, Clock, Search, Timer, User } from "lucide-react";
 import { EmptyState, ErrorState, LoadingRows, PageHeader, StatusPill, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { FilterMenu, type FilterValue } from "@/components/app/filter-menu";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { formatDate, listMyAssignments, myProjectHours, period, type Assignment } from "./projects-client";
+import { MyProjectSheet, hoursText, type HoursRow } from "./my-project-sheet";
 
 type When = "current" | "upcoming" | "past";
 
@@ -44,8 +46,6 @@ const initials = (name: string) =>
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join("");
-
-type HoursRow = { project: { id: string }; client: { id: string; name: string }; totalHours: number; monthHours: number };
 
 const HEADER = { title: "My projects", description: "The projects you work on now, and everything you have worked on." };
 function logTime() {
@@ -194,9 +194,6 @@ function Kpi({ icon: Icon, tone, label, value, sub, warn }: { icon: typeof Clock
   );
 }
 
-/** Hours as "41.5 h" or "3,402 h". */
-const hoursText = (h: number) => `${h.toLocaleString("en-IN", { maximumFractionDigits: 2 })} h`;
-
 /** Z-91c: all-time hours by client (MyProjects.dc.html "Hours by client · All time"), largest first,
  * as a donut with its legend (UX-C-041). */
 function HoursByClient({ rows }: { rows: readonly HoursRow[] }) {
@@ -281,16 +278,45 @@ const SEGMENTS = [
   { id: "past", label: "Past" },
 ] as const;
 
-/** All projects (UX-C-042): search, the All, Current and Past segment, and the Client and Hours columns. */
+const count = <T,>(list: readonly T[], key: (x: T) => string | undefined) => {
+  const n = new Map<string, number>();
+  for (const x of list) {
+    const k = key(x);
+    if (k !== undefined) n.set(k, (n.get(k) ?? 0) + 1);
+  }
+  return n;
+};
+
+/** All projects (UX-C-042): search, the All, Current and Past segment, the filters by client, status
+ * and project manager, the Client and Hours columns, and Details, which opens the sheet. */
 function AllProjects({ all, today, rows }: { all: readonly Assignment[]; today: string; rows: readonly HoursRow[] | null }) {
   const [query, setQuery] = useState("");
   const [seg, setSeg] = useState<(typeof SEGMENTS)[number]["id"]>("all");
+  const [filter, setFilter] = useState<FilterValue>({});
+  const [openId, setOpenId] = useState<string | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
   const q = query.trim().toLowerCase();
+  const hoursOf = (a: Assignment) => rows?.find((r) => r.project.id === a.project.id);
+  // The project manager comes with the hours, and only for a project that has one.
+  const managerOf = (a: Assignment) => hoursOf(a)?.managerName;
+  const has = (field: string, v: string | undefined) => !filter[field]?.length || (v !== undefined && filter[field].includes(v));
   const shown = all.filter(
     (a) =>
       (seg === "all" || (seg === "past" ? when(a, today) === "past" : when(a, today) !== "past")) &&
-      (!q || [a.project.name, a.project.code, a.project.client.name, a.roleOnProject ?? ""].some((t) => t.toLowerCase().includes(q))),
+      (!q || [a.project.name, a.project.code, a.project.client.name, a.roleOnProject ?? ""].some((t) => t.toLowerCase().includes(q))) &&
+      has("client", a.project.client.id) &&
+      has("status", when(a, today)) &&
+      has("manager", managerOf(a)),
   );
+  const clients = count(all, (a) => a.project.client.id);
+  const statuses = count(all, (a) => when(a, today));
+  const managers = count(all, managerOf);
+  const fields = [
+    { id: "client", label: "Client", icon: Building2, options: [...clients].map(([id, n]) => ({ value: id, label: all.find((a) => a.project.client.id === id)!.project.client.name, count: n })) },
+    { id: "status", label: "Status", icon: CircleCheckBig, options: (["current", "upcoming", "past"] as const).filter((w) => statuses.has(w)).map((w) => ({ value: w, label: WHEN_LABEL[w].label, count: statuses.get(w) })) },
+    ...(managers.size > 0 ? [{ id: "manager", label: "Project manager", icon: User, options: [...managers].sort(([x], [y]) => x.localeCompare(y)).map(([name, n]) => ({ value: name, label: name, count: n })) }] : []),
+  ];
+  const open = all.find((a) => a.id === openId);
   return (
     <section aria-labelledby="all-h" className={cn(cardClass, "min-w-0 overflow-hidden")}>
       <div className="flex flex-wrap items-center gap-2 border-b border-ac-border px-4 py-3">
@@ -308,6 +334,7 @@ function AllProjects({ all, today, rows }: { all: readonly Assignment[]; today: 
             className="h-8 w-[250px] max-w-full rounded-xs border border-ac-input bg-ac-card pr-2.5 pl-8 text-[13px] text-ac-fg outline-none placeholder:text-ac-muted focus-visible:border-ac-ring focus-visible:ring-[3px] focus-visible:ring-ac-ring/30 max-md:h-11"
           />
         </label>
+        <FilterMenu fields={fields} value={filter} onChange={setFilter} />
         <div role="group" aria-label="Show" className="ml-auto flex gap-1 rounded-lg border border-ac-border p-0.5">
           {SEGMENTS.map((s) => (
             <button
@@ -326,7 +353,7 @@ function AllProjects({ all, today, rows }: { all: readonly Assignment[]; today: 
         <p className="px-5 py-6 text-center text-[13px] text-ac-muted">No projects match.</p>
       ) : (
         <ScrollRegion label="All my projects, scrollable">
-          <table aria-label="All my projects" className="w-full min-w-[760px] border-collapse text-[13px]">
+          <table aria-label="All my projects" className="w-full min-w-[860px] border-collapse text-[13px]">
             <thead className="bg-ac-surface-2">
               <tr>
                 {["Project", "Client", "Your role", "Period", "Hours", "Allocation", "Status"].map((h) => (
@@ -334,12 +361,15 @@ function AllProjects({ all, today, rows }: { all: readonly Assignment[]; today: 
                     {h}
                   </th>
                 ))}
+                <th scope="col" className={thClass}>
+                  <span className="sr-only">Details</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-ac-border">
               {shown.map((a) => {
                 const w = WHEN_LABEL[when(a, today)];
-                const h = rows?.find((r) => r.project.id === a.project.id);
+                const h = hoursOf(a);
                 return (
                   <tr key={a.id}>
                     <td className={tdClass}>
@@ -354,6 +384,19 @@ function AllProjects({ all, today, rows }: { all: readonly Assignment[]; today: 
                     <td className={tdClass}>
                       <StatusPill status={w.status} label={w.label} />
                     </td>
+                    <td className={cn(tdClass, "text-right")}>
+                      <button
+                        type="button"
+                        className={buttonClass}
+                        aria-label={`Details for ${a.project.name}`}
+                        onClick={(e) => {
+                          opener.current = e.currentTarget;
+                          setOpenId(a.id);
+                        }}
+                      >
+                        Details
+                      </button>
+                    </td>
                   </tr>
                 );
               })}
@@ -361,6 +404,7 @@ function AllProjects({ all, today, rows }: { all: readonly Assignment[]; today: 
           </table>
         </ScrollRegion>
       )}
+      {open && <MyProjectSheet assignment={open} hours={rows ? hoursOf(open) : null} status={{ ...WHEN_LABEL[when(open, today)], when: when(open, today) }} onClose={() => setOpenId(null)} onClosed={() => opener.current?.focus()} />}
     </section>
   );
 }

@@ -103,12 +103,16 @@ export function ClientsProjects({ api, tab, today, can, initialQuery = "" }: { a
     ...(can.manageClients ? [{ id: "settings", label: "Settings", icon: "gear" as const, href: "/projects/settings" }] : []),
   ];
   const actions: ReactNode[] = [];
-  actions.push(
-    <button key="asg" type="button" className={tab === "assignments" ? primaryClass : buttonClass} onClick={() => setDrawer({ kind: "assign" })}>
-      <UserPlus aria-hidden="true" className="size-4" />
-      {can.manageAssignments ? "Assign people" : "Request assignment change"}
-    </button>,
-  );
+  // One primary action per tab (Clients.dc.html L2549-2550; UX-B-043): "Assign people" is the
+  // Assignments tab's. A manager's "Request assignment change" stays on every tab, as it is their
+  // only way to ask for one.
+  if (tab === "assignments" || !can.manageAssignments)
+    actions.push(
+      <button key="asg" type="button" className={tab === "assignments" ? primaryClass : buttonClass} onClick={() => setDrawer({ kind: "assign" })}>
+        <UserPlus aria-hidden="true" className="size-4" />
+        {can.manageAssignments ? "Assign people" : "Request assignment change"}
+      </button>,
+    );
   if (tab === "projects" && can.manageProjects)
     actions.push(
       <button key="new" type="button" className={primaryClass} onClick={() => setDrawer({ kind: "project" })}>

@@ -160,7 +160,8 @@ describe("Optional holidays (Z-35b)", () => {
     const row = within(within(list).getByText("Maha Shivaratri").closest("li")!);
     expect(row.getByText("Festival")).toBeTruthy();
     expect(row.getByText("Optional")).toBeTruthy();
-    expect(screen.getByText(/1 optional/)).toBeTruthy();
+    // UX-B-030: each branch's card counts optional days too, so the calendar's own count is read in its status card.
+    expect(within(screen.getByRole("region", { name: "2027 calendar status" })).getByText(/1 optional/)).toBeTruthy();
   });
 
   it("adds an optional holiday, which is never tentative", async () => {

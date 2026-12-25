@@ -107,11 +107,16 @@ describe("SecuritySettingsForm", () => {
     expect((min as HTMLInputElement).value).toBe("12");
   });
 
+  // UX-B-036: the save bar is there only while something is unsaved (Settings.dc.html L1208-1214), so
+  // with no changes there is no save to press, and Enter in a field sends nothing.
   it("does nothing on save with no changes", async () => {
+    const user = userEvent.setup();
     const a = api();
     render_(a);
-    await screen.findByLabelText("Minimum length");
-    expect((screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled).toBe(true);
+    const min = await screen.findByLabelText("Minimum length");
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+    await user.type(min, "{Enter}");
+    expect(a.calls.filter((c) => c.method === "PATCH")).toHaveLength(0);
   });
 
   it("is view only without organization.settings.manage", async () => {
@@ -153,5 +158,147 @@ describe("SecuritySettingsForm locked", () => {
     expect(await screen.findByText(LOCK_NOTE)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
     expect(screen.queryByText("View only")).toBeNull();
+  });
+});
+
+// UX-B-036 (Settings.dc.html L1168-1214): one section card with its count and "Undo changes", rows
+// with the label on the left and the control on the right, a marker on each edited field that undoes
+// it, and the save bar at the bottom while something is unsaved.
+describe("SecuritySettingsForm layout (UX-B-036)", () => {
+  it("is one section card with its header, groups and rows", async () => {
+    const { container } = render_(api());
+    const card = await screen.findByRole("region", { name: "Security" });
+    expect(within(card).getByRole("heading", { level: 2, name: "Security" })).toBeTruthy();
+    expect(within(card).getByText("11 settings")).toBeTruthy();
+    expect((within(card).getByRole("button", { name: "Undo changes" }) as HTMLButtonElement).disabled).toBe(true);
+    // Every group is inside the one card, with a legend that can be seen.
+    const groups = within(card).getAllByRole("group");
+    expect(groups.map((g) => g.querySelector("legend")!.textContent)).toEqual([
+      "Passwords · Applies when a password is next set",
+      "Sign-in lockout · Counts failed attempts per email or employee ID",
+      "Two-step verification · Required for org admin, HR and payroll (fixed policy)",
+      "Sessions · Applies to new sign-ins and sessions",
+    ]);
+    expect(groups[0]!.querySelector("legend")!.className).not.toMatch(/sr-only/);
+    // A row: the label and hint, then the control with its unit.
+    const row = within(card).getByLabelText("Minimum length").closest("[data-row]")!;
+    expect(row.textContent).toContain("12 to 128.");
+    expect(row.textContent).toContain("characters");
+    expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("marks an edited field, counts it, and undoes it from the marker", async () => {
+    const user = userEvent.setup();
+    const a = api();
+    render_(a);
+    const min = await screen.findByLabelText("Minimum length");
+    expect(screen.queryByRole("button", { name: /Edited · undo/ })).toBeNull();
+    await user.clear(min);
+    await user.type(min, "14");
+    const attempts = screen.getByLabelText("Failed attempts");
+    await user.clear(attempts);
+    await user.type(attempts, "4");
+    expect(screen.getByText("11 settings · 2 edited")).toBeTruthy();
+    const row = within(min.closest<HTMLElement>("[data-row]")!);
+    expect(min.closest("[data-row]")!.getAttribute("data-edited")).toBe("true");
+    await user.click(row.getByRole("button", { name: "Edited · undo", description: "Minimum length" }));
+    expect((min as HTMLInputElement).value).toBe("12");
+    expect(min.closest("[data-row]")!.getAttribute("data-edited")).toBeNull();
+    expect(screen.getByText("11 settings · 1 edited")).toBeTruthy();
+    // The other edit is untouched, and focus is not lost with the marker.
+    expect((attempts as HTMLInputElement).value).toBe("4");
+    expect(document.activeElement).toBe(min);
+    expect(a.calls.filter((c) => c.method === "PATCH")).toHaveLength(0);
+  });
+
+  it("shows the save bar at the bottom while something is unsaved", async () => {
+    const user = userEvent.setup();
+    const a = api();
+    const { container } = render_(a);
+    const min = await screen.findByLabelText("Minimum length");
+    await user.clear(min);
+    await user.type(min, "14");
+    const bar = screen.getByRole("region", { name: "Unsaved changes" });
+    expect(bar.textContent).toContain("1 unsaved change");
+    expect(bar.textContent).not.toContain("1 unsaved changes");
+    expect(within(bar).getByRole("button", { name: "Discard" })).toBeTruthy();
+    expect(within(bar).getByRole("button", { name: "Save changes" })).toBeTruthy();
+    // After every group.
+    const lastGroup = screen.getAllByRole("group").at(-1)!;
+    expect(lastGroup.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(within(bar).getByRole("button", { name: "Save changes" }));
+    await screen.findByRole("status", { name: "Settings saved" });
+    // What is sent is unchanged: only the changed value, with the version.
+    const patch = a.calls.find((c) => c.method === "PATCH")!;
+    expect(patch.body).toEqual({ passwordMinLength: 14 });
+    expect(patch.headers.get("if-match")).toBe('"7"');
+    expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
+  });
+
+  it("says to fix the values in the bar when a value is refused", async () => {
+    const user = userEvent.setup();
+    render_(api());
+    const min = await screen.findByLabelText("Minimum length");
+    await user.clear(min);
+    await user.type(min, "8");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(screen.getByRole("region", { name: "Unsaved changes" }).textContent).toContain("Fix the highlighted values");
+  });
+
+  it("Undo changes in the header puts every value back", async () => {
+    const user = userEvent.setup();
+    render_(api());
+    const min = await screen.findByLabelText("Minimum length");
+    await user.clear(min);
+    await user.type(min, "20");
+    await user.click(screen.getByRole("button", { name: "Undo changes" }));
+    expect((min as HTMLInputElement).value).toBe("12");
+    expect(screen.getByText("11 settings")).toBeTruthy();
+  });
+
+  it("offers no undo or save to someone who can only view", async () => {
+    render_(api(), false);
+    await screen.findByLabelText("Minimum length");
+    expect(screen.queryByRole("button", { name: "Undo changes" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Edited · undo/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
+  });
+});
+
+// UX-B-035 (Settings.dc.html L1084-1086, L2175-2178): the header's stat tiles, only for what this
+// page has read: the number of settings shown and when they last changed.
+describe("SecuritySettingsForm header stats (UX-B-035)", () => {
+  it("draws the page header with the two stats it knows", async () => {
+    render(<SecuritySettingsForm api={api().api} canManage timeZone="Asia/Kolkata" header={{ title: "Settings", description: "Security settings for Acme." }} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+    expect(screen.getByText("Security settings for Acme.")).toBeTruthy();
+    await screen.findByLabelText("Minimum length");
+    const stats = screen.getByRole("list", { name: "Settings at a glance" });
+    expect(within(stats).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Settings11In 4 groups", "Last change5 Dec 2026Security, 05:30"]);
+    // Nothing the page has not read: no branch overrides, no security checks.
+    expect(screen.queryByText("Branch overrides")).toBeNull();
+    expect(screen.queryByText("Security checks")).toBeNull();
+  });
+
+  // Settings.dc.html L2172: the header's "Audit log" action, for a reader of the audit log only.
+  it("links to the audit log from the header when the reader may open it", async () => {
+    const { unmount } = render(<SecuritySettingsForm api={api().api} canManage timeZone="Asia/Kolkata" header={{ title: "Settings", description: "Security settings for Acme.", auditLog: true }} />);
+    const card = screen.getByRole("heading", { level: 1, name: "Settings" }).closest('[class~="rounded-[14px]"]') as HTMLElement;
+    const link = within(card).getByRole("link", { name: "Audit log" });
+    expect(link.getAttribute("href")).toBe("/audit");
+    expect(link.querySelector("svg")).toBeTruthy();
+    unmount();
+    render(<SecuritySettingsForm api={api().api} canManage timeZone="Asia/Kolkata" header={{ title: "Settings", description: "Security settings for Acme." }} />);
+    await screen.findByLabelText("Minimum length");
+    expect(screen.queryByRole("link", { name: "Audit log" })).toBeNull();
+  });
+
+  it("keeps the header and the tiles' places while the settings load", () => {
+    const { api: client } = routedApi(() => new Promise<Reply>(() => undefined));
+    render(<SecuritySettingsForm api={client} canManage timeZone="Asia/Kolkata" header={{ title: "Settings", description: "Security settings for Acme." }} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Settings at a glance" })).getAllByRole("listitem")).toHaveLength(2);
   });
 });

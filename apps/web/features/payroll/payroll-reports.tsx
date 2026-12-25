@@ -9,7 +9,8 @@
 import { createContext, useContext, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChartLine, CircleAlert, CircleCheck, Clock, Table2, type LucideIcon } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { cardClass, EmptyState, ErrorState, LoadingRows, PageHeader, SelectField, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
+import { cardClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, SelectField, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
+import { RadioGroup } from "@/components/app/radio-group";
 import type { TabIconName } from "@/components/app/tab-icons";
 import { useLoad, type Loaded } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
@@ -255,7 +256,7 @@ function Toolbar({ children, request }: { children?: ReactNode; request: Schemas
           </div>
         </>
       )}
-      <div className="flex flex-wrap items-end gap-3">{children}</div>
+      <div className="flex min-w-0 flex-wrap items-end gap-3">{children}</div>
       {exporting && (
         <ExportFileButton
           api={exporting.api}
@@ -267,6 +268,57 @@ function Toolbar({ children, request }: { children?: ReactNode; request: Schemas
         />
       )}
     </section>
+  );
+}
+
+/** How many months the segment draws (PayrollReports.dc.html L2320: four). */
+const SEGMENT_MONTHS = 4;
+
+/** The month as the design's segment (.rp-seg L850-852, L1086; UX-D-031): the latest approved
+ * months as radios, the newest last. The design draws four; a company with more keeps the earlier
+ * ones in a select beside the segment, so no approved month is out of reach. `options` come
+ * newest first. */
+function MonthSegment({ value, options, onChange }: { value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }) {
+  const recent = options.slice(0, SEGMENT_MONTHS).reverse();
+  const earlier = options.slice(SEGMENT_MONTHS);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <RadioGroup aria-label="Month" className="inline-flex max-w-full flex-wrap gap-0.5 rounded-[10px] border border-ac-border bg-ac-surface-2 p-[3px]">
+        {recent.map((o) => {
+          const on = o.value === value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => onChange(o.value)}
+              className={cn(
+                "h-7 rounded-[7px] px-[11px] text-[12.5px] whitespace-nowrap outline-none transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 max-md:h-11",
+                on ? "bg-ac-card font-semibold text-ac-fg shadow-(--ac-shadow)" : "text-ac-fg-2 hover:text-ac-fg",
+              )}
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </RadioGroup>
+      {earlier.length > 0 && (
+        <select
+          aria-label="Earlier months"
+          value={earlier.some((o) => o.value === value) ? value : ""}
+          onChange={(e) => e.target.value && onChange(e.target.value)}
+          className={cn(inputClass, "h-[34px] w-auto py-0 text-[12.5px] max-md:h-11")}
+        >
+          <option value="">Earlier</option>
+          {earlier.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
   );
 }
 
@@ -324,7 +376,7 @@ function RegisterOf({ api, runs }: { api: ApiClient; runs: PayrollRun[] }) {
   return (
     <>
       <Toolbar request={state.kind === "ok" ? { report: "register", runId } : null}>
-        <SelectField label="Month" value={runId} onChange={(e) => setRunId(e.target.value)} options={runs.map((r) => ({ value: r.id, label: runName(r) }))} />
+        <MonthSegment value={runId} onChange={setRunId} options={runs.map((r) => ({ value: r.id, label: r.label ? `${r.label} · ${shortMonth(r.period)}` : shortMonth(r.period) }))} />
       </Toolbar>
       <Report state={state} retry={retry} label="the salary register">
         {(reg) => (
@@ -389,7 +441,7 @@ function DepartmentOf({ api, periods }: { api: ApiClient; periods: string[] }) {
   return (
     <>
       <Toolbar request={state.kind === "ok" ? { report: "department_cost", period } : null}>
-        <SelectField label="Month" value={period} onChange={(e) => setPeriod(e.target.value)} options={periods.map((p) => ({ value: p, label: shortMonth(p) }))} />
+        <MonthSegment value={period} onChange={setPeriod} options={periods.map((p) => ({ value: p, label: shortMonth(p) }))} />
       </Toolbar>
       <Report state={state} retry={retry} label="cost by department">
         {(r) => <DepartmentTable report={r} />}

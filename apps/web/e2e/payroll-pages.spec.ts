@@ -77,7 +77,8 @@ test("payroll reports", async ({ page }, info) => {
   await page.goto("/payroll/reports");
   const main = page.getByRole("main");
   await expect(main.getByRole("rowheader", { name: /Venkataraghavan/ })).toBeVisible({ timeout: 15_000 });
-  await expect(main.getByLabel("Month")).toHaveValue("0190a0a0-0000-7000-8000-000000001703");
+  // UX-D-031: the month is a segment of radios; the latest approved run (the Diwali bonus) is chosen.
+  await expect(main.getByRole("radiogroup", { name: "Month" }).getByRole("radio", { name: /^Diwali bonus/ })).toHaveAttribute("aria-checked", "true");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-reports-register.png`, fullPage: true });
 

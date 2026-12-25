@@ -17,14 +17,15 @@ export default async function HolidayCalendarPage({ searchParams }: { searchPara
     <>
       <AppHeader title="Holiday calendar" />
       <PageMain>
-        <PageHeader
-          title="Holiday calendar"
-          description="Set the year's holidays for the whole organisation, and extra holidays for a branch. Employees see a calendar once it is published."
-        />
+        {/* The editor draws the header card itself: the year and the calendar's actions sit in it
+            (Holidays.dc.html L1064-1088; UX-B-028). */}
         {can("holidays.calendar.manage") ? (
           <HolidayCalendarScreen csrfToken={session.csrfToken} year={year} timeZone={session.organization.timezone} />
         ) : (
-          <NoAccess what="the holiday calendar editor" />
+          <>
+            <PageHeader title="Holiday calendar" />
+            <NoAccess what="the holiday calendar editor" />
+          </>
         )}
       </PageMain>
     </>

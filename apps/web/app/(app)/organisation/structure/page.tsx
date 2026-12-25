@@ -4,8 +4,8 @@
 import type { Metadata } from "next";
 import type { TabIconName } from "@/components/app/tab-icons";
 import { AppHeader } from "@/components/shell/app-header";
-import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
-import { OrgChartScreen, StructureScreen } from "@/features/organization/screens";
+import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
+import { OrganisationScreen } from "@/features/organization/screens";
 import type { StructureTab } from "@/features/organization/structure";
 import { pageSession } from "@/lib/page-access";
 
@@ -32,19 +32,24 @@ export default async function StructurePage({ searchParams }: { searchParams: Pr
     <>
       <AppHeader title="Branches & departments" />
       <PageMain wide>
-        <PageHeader title="Organisation" description="The reporting structure, branches, departments, designations and grades, and the lists forms pick from. A branch's state decides which state rules apply to it."
-          tabs={can("organization.structure.view") ? <TabLinks label="Organisation sections" current={tab} tabs={tabs.map((t) => ({ ...t, href: `/organisation/structure?tab=${t.id}` }))} /> : undefined}
-        />
+        {/* The screen draws the header card: the tabs' live counts and the open tab's add action sit in it
+            (Organisation.dc.html L1010-1018; UX-B-024, UX-B-025). */}
         {can("organization.structure.view") ? (
-          <>
-            {tab === "chart" ? (
-              <OrgChartScreen csrfToken={session.csrfToken} canOpenProfiles={can("employees.records.view")} />
-            ) : (
-              <StructureScreen key={tab} csrfToken={session.csrfToken} tab={tab} canManage={can("organization.structure.manage")} canManageAll={canAll("organization.structure.manage")} canSetShift={canAll("attendance.manage")} canOpenHolidays={can("holidays.calendar.manage")} />
-            )}
-          </>
+          <OrganisationScreen
+            csrfToken={session.csrfToken}
+            tab={tab}
+            tabs={tabs.map((t) => ({ ...t, href: `/organisation/structure?tab=${t.id}` }))}
+            canOpenProfiles={can("employees.records.view")}
+            canManage={can("organization.structure.manage")}
+            canManageAll={canAll("organization.structure.manage")}
+            canSetShift={canAll("attendance.manage")}
+            canOpenHolidays={can("holidays.calendar.manage")}
+          />
         ) : (
-          <NoAccess what="the organisation structure" />
+          <>
+            <PageHeader title="Organisation" />
+            <NoAccess what="the organisation structure" />
+          </>
         )}
       </PageMain>
     </>

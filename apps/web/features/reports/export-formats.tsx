@@ -11,7 +11,7 @@ const LABELS: Record<ReportFileFormat, string> = { csv: "CSV", xlsx: "Excel", pd
 type Made = { fileId: string; rows: number };
 
 /** UX-E-418: the export bar's three buttons (Reports.dc.html L1317-1321), CSV, Excel and PDF, each
- * with its download icon. */
+ * with its download icon; Excel is the primary one, as the design draws it. */
 export function ExportFormats({
   api,
   start,
@@ -27,7 +27,7 @@ export function ExportFormats({
   return (
     <div role="group" aria-label="Export" className="flex flex-wrap items-start justify-end gap-2">
       {(Object.keys(LABELS) as ReportFileFormat[]).map((f) => (
-        <ExportFileButton key={f} api={api} start={() => start(f)} openUrl={openUrl} forbidden={forbidden} label={`Export ${LABELS[f]}`} />
+        <ExportFileButton key={f} api={api} start={() => start(f)} openUrl={openUrl} forbidden={forbidden} label={`Export ${LABELS[f]}`} primary={f === "xlsx"} />
       ))}
     </div>
   );

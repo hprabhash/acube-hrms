@@ -3,9 +3,9 @@
 // org admins change it (the database allows active org admins only). The API checks again.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
-import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
+import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
 import { IpAllowlistScreen } from "@/features/organization/screens";
-import { SETTINGS_TABS } from "@/features/notifications/settings-tabs";
+import { SettingsWrap } from "@/features/notifications/settings-sections";
 import { holdsForAllBranches } from "@/lib/grant-scope";
 import { pageSession } from "@/lib/page-access";
 
@@ -19,14 +19,15 @@ export default async function NetworkAccessRoute() {
     <>
       <AppHeader title="Network access" />
       <PageMain>
-        <PageHeader title="Settings" description={`Where people of ${session.organization.name} may sign in from.`}
-          tabs={manage && <TabLinks label="Settings sections" tabs={SETTINGS_TABS} current="network" />}
-        />
-        {view ? (
-          <IpAllowlistScreen csrfToken={session.csrfToken} canManage={manage} timeZone={session.organization.timezone} />
-        ) : (
-          <NoAccess what="the network access settings" />
-        )}
+        <PageHeader title="Settings" description={`Where people of ${session.organization.name} may sign in from.`} />
+        {/* The Settings section library beside the section (UX-B-035; Settings.dc.html `st-wrap`). */}
+        <SettingsWrap current={manage ? "network" : null}>
+          {view ? (
+            <IpAllowlistScreen csrfToken={session.csrfToken} canManage={manage} timeZone={session.organization.timezone} />
+          ) : (
+            <NoAccess what="the network access settings" />
+          )}
+        </SettingsWrap>
       </PageMain>
     </>
   );

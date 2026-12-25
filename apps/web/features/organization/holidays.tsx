@@ -8,11 +8,12 @@
 // marked tentative to check), and confirms or moves a tentative holiday once published.
 // Z-35b (D-25 (2)): a holiday may be optional; an employee chooses up to the yearly limit of them on
 // My holidays, as leave of the company's optional holiday type.
-import { useMemo, useState } from "react";
-import { CalendarCheck, CalendarDays, CalendarPlus, Copy, MoveRight, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { useId, useMemo, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { CalendarCheck, CalendarDays, CalendarPlus, Check, ChevronRight, Copy, MoveRight, Pencil, Plus, Send, Trash2, TriangleAlert } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Busy, EmptyState, ErrorState, FormDialog, IconTip, LoadingRows, SelectField, StatusPill, TextField, buttonClass, cardClass, dangerClass, primaryClass } from "@/components/app/kit";
+import { Busy, EmptyState, ErrorState, FormDialog, IconTip, LoadingRows, PageHeader, StatusPill, TextField, buttonClass, cardClass, dangerClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage, type Result } from "@/lib/api-result";
@@ -33,6 +34,7 @@ import {
   type Holiday,
 } from "./org-client";
 import { RecordEditor } from "./record-editor";
+import { BranchMatrix, BranchSummaryCards, ListCard, ScopeTabs, ViewSegment, WhereChips, YearGlance, branchSummaries, yearHolidays, type HolidayView, type YearHoliday } from "./holiday-views";
 import { holidaysIcs, icsFileName } from "./ics";
 import { saveFile } from "@/lib/save-file";
 
@@ -88,9 +90,12 @@ function DateTile({ iso }: { iso: string }) {
 type RowActions = { onEdit: (h: Holiday) => void; onRemove: (h: Holiday) => void };
 type SettleActions = { onConfirm: (h: Holiday) => void; onMove: (h: Holiday) => void };
 
-function HolidayRow({ h, actions, settle, choose }: { h: Holiday; actions?: RowActions; settle?: SettleActions; choose?: (h: Holiday) => void }) {
+/** The row the status card's "Review" link lands on: the first tentative holiday of the list. */
+const rowId = (listId: string, h: Holiday) => `${listId}-${h.id}`;
+
+function HolidayRow({ h, id, actions, settle, choose, where }: { h: Holiday; id?: string; actions?: RowActions; settle?: SettleActions; choose?: (h: Holiday) => void; where?: ReactNode }) {
   return (
-    <li className="flex items-center gap-3 px-4 py-3">
+    <li id={id} tabIndex={id ? -1 : undefined} className="flex flex-wrap items-center gap-3 px-4 py-3 outline-none focus-visible:bg-ac-hover/60 focus-visible:shadow-[inset_3px_0_0_var(--ac-ring)]">
       <DateTile iso={h.date} />
       <div className="grid min-w-0 flex-1 gap-0.5">
         <span className="truncate text-[14px] font-semibold text-ac-fg">{h.name}</span>
@@ -108,6 +113,7 @@ function HolidayRow({ h, actions, settle, choose }: { h: Holiday; actions?: RowA
           ) : null}
         </span>
       </div>
+      {where}
       {h.optional && h.choice && (
         <span className={cn("shrink-0 text-[12px]", h.choice === "approved" ? "text-ac-success" : "text-ac-muted")}>
           {h.choice === "approved" ? "Chosen" : "Chosen, waiting for approval"}
@@ -154,9 +160,30 @@ function HolidayRow({ h, actions, settle, choose }: { h: Holiday; actions?: RowA
   );
 }
 
-function MonthList({ year, holidays, actions, settle, choose }: { year: number; holidays: readonly Holiday[]; actions?: RowActions; settle?: SettleActions; choose?: (h: Holiday) => ((h: Holiday) => void) | undefined }) {
+function MonthList({
+  year,
+  holidays,
+  actions,
+  settle,
+  choose,
+  where,
+  bare = false,
+  listId,
+}: {
+  year: number;
+  holidays: readonly Holiday[];
+  actions?: RowActions;
+  settle?: SettleActions;
+  choose?: (h: Holiday) => ((h: Holiday) => void) | undefined;
+  /** Where a holiday applies, in the lists drawn across calendars. */
+  where?: (h: Holiday) => ReactNode;
+  /** Inside the list card, which is the card. */
+  bare?: boolean;
+  /** Gives every tentative row an id, so "Review" can move focus to the first. */
+  listId?: string;
+}) {
   return (
-    <ul aria-label={`Holidays in ${year}`} className={cn(cardClass, "overflow-hidden")}>
+    <ul aria-label={`Holidays in ${year}`} className={cn(!bare && cardClass, "overflow-hidden")}>
       {byMonth(holidays).map(([month, hs]) => (
         <li key={month}>
           <h3 className="flex items-baseline gap-2 border-b border-ac-border bg-ac-hover/50 px-4 py-2 text-[13px] font-semibold text-ac-fg">
@@ -167,7 +194,7 @@ function MonthList({ year, holidays, actions, settle, choose }: { year: number; 
           </h3>
           <ul className="divide-y divide-ac-border border-b border-ac-border">
             {hs.map((h) => (
-              <HolidayRow key={h.id} h={h} actions={actions} settle={settle} choose={choose?.(h)} />
+              <HolidayRow key={h.id} h={h} id={listId && h.tentative ? rowId(listId, h) : undefined} actions={actions} settle={settle} choose={choose?.(h)} where={where?.(h)} />
             ))}
           </ul>
         </li>
@@ -176,9 +203,14 @@ function MonthList({ year, holidays, actions, settle, choose }: { year: number; 
   );
 }
 
+const EDITOR_DESCRIPTION = "Set the year's holidays for the whole organisation, and extra holidays for a branch. Employees see a calendar once it is published.";
+
 export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: ApiClient; initialYear: number; timeZone: string }) {
   const [year, setYear] = useState(initialYear);
-  const [scope, setScope] = useState("");
+  // The open tab (UX-B-030): a calendar ("common" for the organisation's, or a branch's id), or one of
+  // the two lists drawn across the year's calendars ("all", "optional"), which change nothing.
+  const [tab, setTab] = useState("common");
+  const [view, setView] = useState<HolidayView>("list");
   const [cals, reload] = useLoad(() => listCalendars(api), [api]);
   const [branches] = useLoad(() => listBranches(api), [api]);
   const [adding, setAdding] = useState(false);
@@ -187,6 +219,7 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
   const [removing, setRemoving] = useState<Holiday | null>(null);
   const [moving, setMoving] = useState<Holiday | null>(null);
   const [busy, setBusy] = useState(false);
+  const listId = useId();
 
   const years = useMemo(() => {
     const ys = new Set<number>([initialYear, initialYear + 1]);
@@ -194,18 +227,40 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
     return [...ys].sort((a, b) => b - a);
   }, [cals, initialYear]);
 
-  if (cals.kind === "loading") return <LoadingRows rows={4} label="Loading holiday calendars" />;
-  if (cals.kind !== "ok") return <ErrorState message={failMessage(cals)} onRetry={reload} />;
+  if (cals.kind !== "ok")
+    return (
+      <>
+        <PageHeader title="Holiday calendar" description={EDITOR_DESCRIPTION} />
+        {cals.kind === "loading" ? <LoadingRows rows={4} label="Loading holiday calendars" /> : <ErrorState message={failMessage(cals)} onRetry={reload} />}
+      </>
+    );
 
-  const scopes = [{ value: "", label: "Whole organisation" }, ...(branches.kind === "ok" ? branches.data.filter((b) => b.status === "active").map((b) => ({ value: b.id, label: b.name })) : [])];
-  const cal = cals.data.find((c) => c.year === year && (c.branch?.id ?? "") === scope);
-  const scopeName = scopes.find((s) => s.value === scope)?.label ?? "Whole organisation";
+  const active = branches.kind === "ok" ? branches.data.filter((b) => b.status === "active") : [];
+  const overview = tab === "all" || tab === "optional";
+  const scope = overview || tab === "common" ? "" : tab;
+  const cal = overview ? undefined : cals.data.find((c) => c.year === year && (c.branch?.id ?? "") === scope);
+  const scopeName = active.find((b) => b.id === scope)?.name ?? "Whole organisation";
   const nameOf = (c: Calendar) => c.branch?.name ?? "Whole organisation";
   // D-25 (5): the other draft calendars of the year a new holiday may join as well.
   const others = cal ? cals.data.filter((c) => c.year === year && c.status === "draft" && c.id !== cal.id) : [];
   const nextStarted = cals.data.some((c) => c.year === year + 1 && (c.branch?.id ?? "") === scope);
   const tentativeCount = cal?.holidays.filter((h) => h.tentative).length ?? 0;
   const optionalCount = cal?.holidays.filter((h) => h.optional).length ?? 0;
+  // The year across its calendars, from the one read above (UX-B-030).
+  const ofYear = yearHolidays(cals.data, year);
+  const countOf = (branchId: string) => cals.data.find((c) => c.year === year && (c.branch?.id ?? "") === branchId)?.holidays.length ?? 0;
+  const tabs = [
+    { id: "all", label: "All", n: ofYear.length },
+    { id: "common", label: "Common", n: countOf("") },
+    ...active.map((b) => ({ id: b.id, label: b.name, n: countOf(b.id) })),
+    { id: "optional", label: "Optional", n: ofYear.filter((h) => h.optional).length },
+  ];
+  // What the panel lists: the open calendar's holidays, or the year's across the calendars.
+  const shown: YearHoliday[] = overview
+    ? ofYear.filter((h) => tab === "all" || h.optional)
+    : (cal?.holidays ?? []).map((h) => ({ ...h, common: scope === "", branches: scope === "" ? [] : [{ id: scope, name: scopeName }] }));
+  const whereOf = new Map(ofYear.map((h) => [`${h.date}|${h.name}`, h]));
+  const firstTentative = cal?.holidays.filter((h) => h.tentative).sort((a, b) => a.date.localeCompare(b.date))[0];
 
   async function act<T>(fn: () => Promise<Result<T>>, done?: (data: T) => void) {
     setBusy(true);
@@ -224,93 +279,108 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
     reload();
   }
 
+  // UX-B-029: the note's link shows the list and moves focus to the first tentative holiday.
+  function reviewTentative() {
+    if (!firstTentative) return;
+    flushSync(() => setView("list"));
+    document.getElementById(rowId(listId, firstTentative))?.focus();
+  }
+
   return (
-    <div className="grid gap-5">
-      <div className="flex flex-wrap items-end gap-3">
-        <SelectField label="Year" className="w-32" value={String(year)} onChange={(e) => setYear(Number(e.target.value))} options={years.map((y) => ({ value: String(y), label: String(y) }))} />
-        <SelectField label="Calendar" className="w-60" value={scope} onChange={(e) => setScope(e.target.value)} options={scopes} />
-        {cal && !nextStarted && (
-          <button
-            type="button"
-            className={cn(buttonClass, cal.status === "published" && "ml-auto")}
-            disabled={busy}
-            onClick={() =>
-              act(
-                () => copyCalendar(api, cal.id),
-                (r) =>
-                  toasts.success({
-                    title: `Copied to ${year + 1}`,
-                    description:
-                      `Copied ${r.copied} ${r.copied === 1 ? "holiday" : "holidays"} to a ${year + 1} draft. Festival dates are marked tentative to check.` +
-                      (r.skipped.length ? ` Not copied, no such day in ${year + 1}: ${r.skipped.join(", ")}.` : ""),
-                  }),
-              )
-            }
-          >
-            <Copy aria-hidden="true" className="size-4" />
-            Copy to {year + 1}
-          </button>
-        )}
-        {cal?.status === "draft" && (
-          <div className={cn("flex flex-wrap gap-2", nextStarted && "ml-auto")}>
-            <button type="button" className={buttonClass} onClick={() => setAdding(true)}>
-              <Plus aria-hidden="true" className="size-4" />
-              Add holiday
-            </button>
-            <button type="button" className={primaryClass} onClick={() => setConfirming(true)} disabled={cal.holidays.length === 0}>
-              <Send aria-hidden="true" className="size-4" />
-              Publish {year}
-            </button>
-          </div>
-        )}
-      </div>
+    <>
+      {/* The header card holds the year and the open calendar's actions (Holidays.dc.html L1064-1088;
+          UX-B-028). */}
+      <PageHeader
+        title="Holiday calendar"
+        description={EDITOR_DESCRIPTION}
+        actions={
+          <>
+            <label className="relative inline-flex items-center">
+              <span className="sr-only">Year</span>
+              <select
+                value={String(year)}
+                onChange={(e) => setYear(Number(e.target.value))}
+                className="h-8 rounded-md border border-ac-input bg-ac-card px-2.5 text-[13px] font-semibold text-ac-fg outline-none ac-hit focus-visible:border-ac-ring focus-visible:ring-[3px] focus-visible:ring-ac-ring/30"
+              >
+                {years.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {cal && !nextStarted && (
+              <button
+                type="button"
+                className={buttonClass}
+                disabled={busy}
+                onClick={() =>
+                  act(
+                    () => copyCalendar(api, cal.id),
+                    (r) =>
+                      toasts.success({
+                        title: `Copied to ${year + 1}`,
+                        description:
+                          `Copied ${r.copied} ${r.copied === 1 ? "holiday" : "holidays"} to a ${year + 1} draft. Festival dates are marked tentative to check.` +
+                          (r.skipped.length ? ` Not copied, no such day in ${year + 1}: ${r.skipped.join(", ")}.` : ""),
+                      }),
+                  )
+                }
+              >
+                <Copy aria-hidden="true" className="size-[15px]" />
+                Copy to {year + 1}
+              </button>
+            )}
+            {cal?.status === "draft" && (
+              <>
+                <button type="button" className={buttonClass} onClick={() => setAdding(true)}>
+                  <Plus aria-hidden="true" className="size-[15px]" />
+                  Add holiday
+                </button>
+                <button type="button" className={primaryClass} onClick={() => setConfirming(true)} disabled={cal.holidays.length === 0}>
+                  <Send aria-hidden="true" className="size-[15px]" />
+                  Publish {year}
+                </button>
+              </>
+            )}
+          </>
+        }
+      />
       {branches.kind !== "loading" && branches.kind !== "ok" && (
         <p role="status" className="rounded-lg bg-ac-hover px-4 py-3 text-[13px] text-ac-fg">
           Only the organisation-wide calendar is shown. Branch calendars need access to branches (organization.structure.view).
         </p>
       )}
-      {!cal ? (
-        <EmptyState
-          title={`No ${year} calendar yet`}
-          action={
-            <button type="button" className={primaryClass} disabled={busy} onClick={() => act(() => createCalendar(api, scope ? { year, branchId: scope } : { year }))}>
-              <Busy icon={Plus} busy={busy} label="Starting…">
-                Start {year} calendar
-              </Busy>
-            </button>
-          }
-        >
-          {scope ? `Holidays only for ${scopeName}, in addition to the organisation-wide calendar.` : "Holidays for every branch. Branch calendars can add more."}
-        </EmptyState>
-      ) : (
-        <>
-          {/* The status card (Holidays.dc.html L1090-1111; UX-B-029): a tone tile, the title and pill,
-              the counts, then the note row. */}
-          <section aria-label={`${year} calendar status`} className={cn(cardClass, "grid overflow-hidden")}>
-            <div className="flex flex-wrap items-center gap-3 px-4 py-3.5">
-              <span aria-hidden="true" className={cn("grid size-9 shrink-0 place-items-center rounded-[9px]", cal.status === "draft" ? "bg-ac-warning-soft text-ac-warning" : "bg-ac-success-soft text-ac-success")}>
-                {cal.status === "draft" ? <Pencil className="size-4" /> : <CalendarCheck className="size-4" />}
-              </span>
-              <h2 className="min-w-0 flex-1 text-[15px] font-semibold break-words text-ac-fg">
-                {year} calendar · {scopeName}
-              </h2>
-              <StatusPill status={cal.status} />
-            </div>
-            <dl className="grid grid-cols-3 border-t border-ac-border">
-              {(
-                [
-                  ["Holidays", cal.holidays.length],
-                  ["Tentative", tentativeCount],
-                  ["Optional", optionalCount],
-                ] as const
-              ).map(([k, v]) => (
-                <div key={k} className="flex flex-col-reverse gap-0.5 border-ac-border px-4 py-3 not-last:border-r">
-                  <dt className="text-[12px] text-ac-muted">{k}</dt>
-                  <dd className="text-[18px] leading-6 font-bold text-ac-fg tabular-nums">{v}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="border-t border-ac-border bg-ac-surface-2 px-4 py-2.5 text-[13px] text-ac-fg-2">
+      {cal && (
+        // The status card (Holidays.dc.html L1090-1111; UX-B-029): a tone tile, the title and pill,
+        // the counts, then the note row with its link to the tentative dates.
+        <section aria-label={`${year} calendar status`} className={cn(cardClass, "grid overflow-hidden")}>
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3.5">
+            <span aria-hidden="true" className={cn("grid size-9 shrink-0 place-items-center rounded-[9px]", cal.status === "draft" ? "bg-ac-warning-soft text-ac-warning" : "bg-ac-success-soft text-ac-success")}>
+              {cal.status === "draft" ? <Pencil className="size-4" /> : <CalendarCheck className="size-4" />}
+            </span>
+            <h2 className="min-w-0 flex-1 text-[15px] font-semibold break-words text-ac-fg">
+              {year} calendar · {scopeName}
+            </h2>
+            <StatusPill status={cal.status} />
+          </div>
+          <dl className="grid grid-cols-3 border-t border-ac-border">
+            {(
+              [
+                ["Holidays", cal.holidays.length],
+                ["Tentative", tentativeCount],
+                ["Optional", optionalCount],
+              ] as const
+            ).map(([k, v]) => (
+              <div key={k} className="flex flex-col-reverse gap-0.5 border-ac-border px-4 py-3 not-last:border-r">
+                <dt className="text-[12px] text-ac-muted">{k}</dt>
+                <dd className="text-[18px] leading-6 font-bold text-ac-fg tabular-nums">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className={cn("flex flex-wrap items-center gap-2.5 border-t border-ac-border px-4 py-2.5 text-[13px] text-ac-fg-2", tentativeCount > 0 ? "bg-ac-warning-soft/55" : "bg-ac-surface-2")}>
+            {tentativeCount > 0 && <TriangleAlert aria-hidden="true" className="size-[15px] shrink-0 text-ac-warning" />}
+            <p className="min-w-0 flex-1">
               {cal.holidays.length} {cal.holidays.length === 1 ? "holiday" : "holidays"}
               {tentativeCount > 0 && ` · ${tentativeCount} tentative`}
               {optionalCount > 0 && ` · ${optionalCount} optional`}
@@ -320,28 +390,95 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
                   ? ` · published ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone }).format(new Date(cal.publishedAt))}`
                   : ""}
             </p>
-          </section>
-          {cal.holidays.length === 0 ? (
-            <EmptyState title="No holidays yet">Add the holidays this calendar observes, then publish it.</EmptyState>
-          ) : (
-            <MonthList
-              year={year}
-              holidays={cal.holidays}
-              actions={cal.status === "draft" ? { onEdit: setEditing, onRemove: setRemoving } : undefined}
-              settle={
-                cal.status === "published"
-                  ? {
-                      onConfirm: (h) =>
-                        act(
-                          () => settleHoliday(api, h.id, {}),
-                          () => toasts.success({ title: "Holiday confirmed", description: `${h.name} confirmed on ${longDate.format(day(h.date))}.` }),
-                        ),
-                      onMove: setMoving,
-                    }
-                  : undefined
+            {firstTentative && (
+              <button type="button" className={cn(buttonClass, "h-7 gap-1 rounded-[7px] px-2.5 text-[12px] font-semibold")} onClick={reviewTentative}>
+                Review <span className="num">{tentativeCount}</span> tentative
+                <ChevronRight aria-hidden="true" className="size-[13px]" />
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+      {active.length > 0 && <BranchSummaryCards summaries={branchSummaries(cals.data, active, year)} picked={active.some((b) => b.id === tab) ? tab : null} onPick={(id) => setTab(id ?? "common")} />}
+      <div className="flex flex-wrap items-start gap-5">
+        <div className="min-w-0 flex-[999_1_640px]">
+      <ListCard
+        panelId={`${listId}-panel`}
+        labelledBy={`${listId}-tab-${tab}`}
+        toolbar={
+          <>
+            <ScopeTabs idBase={listId} tabs={tabs} current={tab} onPick={setTab} />
+            {active.length > 0 && <ViewSegment view={view} onView={setView} />}
+          </>
+        }
+      >
+        {!overview && !cal ? (
+          <div className="[&>div]:rounded-none [&>div]:border-0 [&>div]:shadow-none">
+            <EmptyState
+              title={`No ${year} calendar yet`}
+              action={
+                <button type="button" className={primaryClass} disabled={busy} onClick={() => act(() => createCalendar(api, scope ? { year, branchId: scope } : { year }))}>
+                  <Busy icon={Plus} busy={busy} label="Starting…">
+                    Start {year} calendar
+                  </Busy>
+                </button>
               }
-            />
-          )}
+            >
+              {scope ? `Holidays only for ${scopeName}, in addition to the organisation-wide calendar.` : "Holidays for every branch. Branch calendars can add more."}
+            </EmptyState>
+          </div>
+        ) : shown.length === 0 ? (
+          <div className="[&>div]:rounded-none [&>div]:border-0 [&>div]:shadow-none">
+            {overview ? (
+              <EmptyState title="No holidays match this filter">{`No ${year} calendar holds ${tab === "optional" ? "an optional holiday" : "a holiday"} yet.`}</EmptyState>
+            ) : (
+              <EmptyState title="No holidays yet">Add the holidays this calendar observes, then publish it.</EmptyState>
+            )}
+          </div>
+        ) : view === "matrix" && active.length > 0 ? (
+          <BranchMatrix holidays={shown} branches={active} />
+        ) : (
+          <MonthList
+            bare
+            listId={listId}
+            year={year}
+            holidays={shown}
+            where={overview ? (h) => <WhereChips h={whereOf.get(`${h.date}|${h.name}`) ?? { ...h, common: false, branches: [] }} /> : undefined}
+            actions={cal?.status === "draft" ? { onEdit: setEditing, onRemove: setRemoving } : undefined}
+            settle={
+              cal?.status === "published"
+                ? {
+                    onConfirm: (h) =>
+                      act(
+                        () => settleHoliday(api, h.id, {}),
+                        () => toasts.success({ title: "Holiday confirmed", description: `${h.name} confirmed on ${longDate.format(day(h.date))}.` }),
+                      ),
+                    onMove: setMoving,
+                  }
+                : undefined
+            }
+          />
+        )}
+      </ListCard>
+        </div>
+        {/* "Year at a glance" (L1200-1215), from the same calendars. No "Holiday policy" panel: there is
+            no holiday policy text to show. */}
+        <aside aria-label="Calendar summary" className="min-w-0 flex-[1_1_280px]">
+          <YearGlance
+            scope={scope ? `Holidays observed in ${scopeName}` : "All branches"}
+            holidays={ofYear
+              .filter((h) => !scope || h.common || h.branches.some((b) => b.id === scope))
+              .map((h) => ({ date: h.date, name: h.name, tone: h.optional ? ("optional" as const) : h.common ? ("common" as const) : ("own" as const) }))}
+            legend={[
+              { tone: "common", label: "Common" },
+              { tone: "own", label: "Branch-specific" },
+              { tone: "optional", label: "Optional" },
+            ]}
+          />
+        </aside>
+      </div>
+      {cal && (
+        <>
           {cal.status === "draft" && (
             <RecordEditor<Calendar>
               open={adding}
@@ -474,7 +611,7 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
           </Dialog>
         </>
       )}
-    </div>
+    </>
   );
 }
 
@@ -525,14 +662,46 @@ const CHOOSE_PROBLEMS: Record<string, string> = {
   no_approver: "Nobody can approve your leave yet. Ask HR to set your reporting manager.",
 };
 
-export function MyHolidays({ api, year, today }: { api: ApiClient; year: number; today: string }) {
+export function MyHolidays({
+  api,
+  year,
+  today,
+  header,
+}: {
+  api: ApiClient;
+  year: number;
+  today: string;
+  /** The page header to draw above the list, so the primary action sits in it (Holidays.dc.html
+   * L1083-1085; UX-B-032); `actions` are the page's own, drawn before it. Left out, the page draws its own header. */
+  header?: { title: string; description: string; actions?: ReactNode };
+}) {
   const [state, reload] = useLoad(() => myHolidayYear(api, year), [api, year]);
   const [busy, setBusy] = useState(false);
-  if (state.kind === "loading") return <LoadingRows rows={4} label="Loading holidays" />;
-  if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const frame = (content: ReactNode, action?: ReactNode) =>
+    header ? (
+      <>
+        <PageHeader
+          title={header.title}
+          description={header.description}
+          actions={
+            header.actions || action ? (
+              <>
+                {header.actions}
+                {action}
+              </>
+            ) : undefined
+          }
+        />
+        {content}
+      </>
+    ) : (
+      content
+    );
+  if (state.kind === "loading") return frame(<LoadingRows rows={4} label="Loading holidays" />);
+  if (state.kind !== "ok") return frame(<ErrorState message={failMessage(state)} onRetry={reload} />);
   const all = state.data.data;
   if (all.length === 0)
-    return <EmptyState title={`No holidays published for ${year}`}>Your organisation has not published a holiday calendar for this year yet.</EmptyState>;
+    return frame(<EmptyState title={`No holidays published for ${year}`}>Your organisation has not published a holiday calendar for this year yet.</EmptyState>);
   // Z-35b (D-25 (2)): an optional day is the employee's holiday only once chosen and approved.
   const holidays = all.filter((h) => !h.optional || h.choice === "approved");
   const next = holidays.find((h) => h.date >= today);
@@ -555,23 +724,64 @@ export function MyHolidays({ api, year, today }: { api: ApiClient; year: number;
     saveFile(name, new Blob([holidaysIcs(holidays, { year, stamp: new Date().toISOString() })], { type: "text/calendar;charset=utf-8" }));
     toasts.success({ title: "Calendar file downloaded", description: `${name} downloaded. Open it to add every holiday to Outlook or Google Calendar.` });
   };
-  return (
+  const tentative = all.filter((h) => h.tentative).length;
+  const optional = all.filter((h) => h.optional).length;
+  // The viewer's primary action (Holidays.dc.html L1083-1085; UX-B-032): in the header card when
+  // this draws the header, else beside the next holiday.
+  const calendarButton = (
+    <button type="button" className={cn(primaryClass, !header && "ml-auto")} onClick={addToCalendar}>
+      <CalendarPlus aria-hidden="true" className="size-4" />
+      Add to my calendar
+    </button>
+  );
+  return frame(
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        {next && (
-          <p className={cn(cardClass, "flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-[13px] text-ac-fg")}>
-            <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-ac-primary" />
-            <span>
-              Next: <strong className="font-semibold">{next.name}</strong> on {longDate.format(day(next.date))}
-            </span>
+      {/* The status card, shown to viewers too (Holidays.dc.html L1090-1111, `v.status` for a viewer;
+          UX-B-032). Only a published calendar reaches this page. */}
+      <section aria-label={`${year} calendar status`} className={cn(cardClass, "grid overflow-hidden")}>
+        <div className="flex flex-wrap items-center gap-3.5 px-5 py-4">
+          <span aria-hidden="true" className="grid size-[42px] shrink-0 place-items-center rounded-[11px] bg-ac-success-soft text-ac-success">
+            <Check className="size-5" strokeWidth={1.9} />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <h2 className="text-[15px] leading-5 font-semibold break-words text-ac-fg">{year} holiday calendar</h2>
+            <StatusPill status="published" />
+          </div>
+          <dl className="flex items-stretch max-[900px]:w-full">
+            {(
+              [
+                ["Holidays", holidays.length],
+                ["Tentative", tentative],
+                ["Optional", optional],
+              ] as const
+            ).map(([k, v]) => (
+              <div key={k} className="flex flex-col-reverse gap-px border-l border-ac-border px-[18px] py-0.5 first:border-l-0 max-[900px]:first:pl-0">
+                <dt className="text-[11.5px] whitespace-nowrap text-ac-muted">{k}</dt>
+                <dd className={cn("text-[18px] leading-[22px] font-bold tracking-[-.01em] num", k === "Tentative" && v > 0 ? "text-ac-warning" : "text-ac-fg")}>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        {tentative > 0 && (
+          <p className="flex items-center gap-2.5 border-t border-dashed border-ac-border bg-ac-surface-2 px-5 py-2.5 text-[12.5px] text-ac-fg-2">
+            <TriangleAlert aria-hidden="true" className="size-[15px] shrink-0 text-ac-muted" />
+            A tentative date may still move. HR confirms it or moves it.
           </p>
         )}
-        {/* The viewer's primary action (Holidays.dc.html L1083-1085; UX-B-032). */}
-        <button type="button" className={cn(primaryClass, "ml-auto")} onClick={addToCalendar}>
-          <CalendarPlus aria-hidden="true" className="size-4" />
-          Add to my calendar
-        </button>
-      </div>
+      </section>
+      {(next || !header) && (
+        <div className="flex flex-wrap items-center gap-3">
+          {next && (
+            <p className={cn(cardClass, "flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-[13px] text-ac-fg")}>
+              <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-ac-primary" />
+              <span>
+                Next: <strong className="font-semibold">{next.name}</strong> on {longDate.format(day(next.date))}
+              </span>
+            </p>
+          )}
+          {!header && calendarButton}
+        </div>
+      )}
       {hasOptional && allowance && (
         <p className="text-[13px] text-ac-muted">
           {typeId === null
@@ -579,8 +789,23 @@ export function MyHolidays({ api, year, today }: { api: ApiClient; year: number;
             : `You have chosen ${allowance.chosen} of ${allowance.limit} optional holidays this year.`}
         </p>
       )}
-      {/* Grouped by month for every role (Holidays.dc.html L1140-1143; UX-B-032). */}
-      <MonthList year={year} holidays={all} choose={(h) => (canChoose && h.date > today ? choose : undefined)} />
-    </div>
+      <div className="flex flex-wrap items-start gap-5">
+        <div className="min-w-0 flex-[999_1_640px]">
+          {/* Grouped by month for every role (Holidays.dc.html L1140-1143; UX-B-032). */}
+          <MonthList year={year} holidays={all} choose={(h) => (canChoose && h.date > today ? choose : undefined)} />
+        </div>
+        {/* "Year at a glance" (L1200-1215) from the list above. The list does not say which calendar a
+            holiday came from, so a day is a holiday or an optional one. No "Holiday policy" panel: there
+            is no holiday policy text to show. */}
+        <aside aria-label="Calendar summary" className="min-w-0 flex-[1_1_280px]">
+          <YearGlance
+            scope="Your branch and the whole organisation"
+            holidays={all.map((h) => ({ date: h.date, name: h.name, tone: h.optional ? ("optional" as const) : ("common" as const) }))}
+            legend={[{ tone: "common" as const, label: "Holiday" }, ...(optional > 0 ? [{ tone: "optional" as const, label: "Optional" }] : [])]}
+          />
+        </aside>
+      </div>
+    </div>,
+    calendarButton,
   );
 }

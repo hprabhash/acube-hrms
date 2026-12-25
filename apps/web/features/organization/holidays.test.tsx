@@ -194,7 +194,8 @@ describe("HolidayCalendarEditor", () => {
     expect(await screen.findByText("No holidays yet")).toBeTruthy();
     expect(a.calls.find((c) => c.method === "POST")?.body).toEqual({ year: 2028 });
 
-    await user.selectOptions(screen.getByLabelText("Calendar"), "b1");
+    // UX-B-030: the calendar is chosen with the branch tabs.
+    await user.click(screen.getByRole("tab", { name: /Chennai/ }));
     await user.click(await screen.findByRole("button", { name: "Start 2028 calendar" }));
     expect(a.calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({ year: 2028, branchId: "b1" });
   });

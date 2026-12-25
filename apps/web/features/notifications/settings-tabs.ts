@@ -15,6 +15,30 @@ export const SETTINGS_TABS = [
   { id: "email-templates", label: "Email templates", icon: "mail" as const, href: "/admin/integrations/email-templates" },
 ];
 
+// The Settings section library (UX-B-035; Settings.dc.html L1088-1167, L2161: "Sections", grouped
+// Organisation / Work rules / Access & alerts, searched with "Find a setting"). Each section is an
+// existing page; `find` holds the words of the settings on it, so the search reaches them.
+export type SettingsGroup = "Organisation" | "Work rules" | "Access & alerts";
+export const SETTINGS_GROUPS: { label: SettingsGroup; icon: "org" | "sliders" | "lock" }[] = [
+  { label: "Organisation", icon: "org" },
+  { label: "Work rules", icon: "sliders" },
+  { label: "Access & alerts", icon: "lock" },
+];
+const SECTION_NOTES: Record<string, { group: SettingsGroup; description: string; find: string }> = {
+  organisation: { group: "Organisation", description: "Legal details and employee IDs", find: "company legal name registered address PAN TAN GSTIN CIN employee ID prefix" },
+  retention: { group: "Organisation", description: "How long each kind of record is kept", find: "data retention keep delete records" },
+  legal: { group: "Organisation", description: "The company's own texts", find: "privacy notice acceptable use policy" },
+  security: { group: "Access & alerts", description: "Passwords, sign-in lockout and sessions", find: "password length lockout failed attempts two-step verification codes idle limit session keep me signed in trusted devices" },
+  network: { group: "Access & alerts", description: "Where people may sign in from", find: "IP allow-list address range sign-in" },
+  notifications: { group: "Access & alerts", description: "Company email switches by category", find: "email notifications categories outgoing email" },
+  "email-templates": { group: "Access & alerts", description: "On Integrations", find: "email templates subject body" },
+};
+export const SETTINGS_SECTIONS = [
+  ...SETTINGS_TABS.map((t) => ({ ...t, ...SECTION_NOTES[t.id]! })),
+  // The company's work rules (attendance, leave, payroll and the rest) are the policy settings, on their own page.
+  { id: "policy", label: "Policy settings", icon: "sliders" as const, href: "/admin/policy-settings", group: "Work rules" as const, description: "Company rules, their versions and locks", find: "attendance leave payroll exits onboarding projects policy rules versions lock" },
+];
+
 // The Integrations page's header tabs (IMP-151; Integrations.dc.html L1176-1177).
 export const INTEGRATIONS_TABS = [
   { id: "integrations", label: "Integrations", icon: "plug" as const, href: "/admin/integrations" },
