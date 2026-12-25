@@ -182,7 +182,10 @@ describe("Busy focus and double activation", () => {
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Note" }));
   });
 
-  it("runs a double activation once", async () => {
+  // The callers' pattern, not a guard of Busy's: a button disabled while its action runs takes no
+  // second click or Enter. The kit's own same-tick guards are tested with FormDialog (above) and
+  // FormDrawer (form-drawer.test.tsx), where a second submit can land before React has rendered.
+  it("takes no second activation while the button is disabled by its action", async () => {
     const work = vi.fn(() => new Promise<void>(() => {}));
     render(<Action work={work} />);
     const button = screen.getByRole("button", { name: "Save" });
