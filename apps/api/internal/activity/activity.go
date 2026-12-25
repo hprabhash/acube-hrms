@@ -167,23 +167,21 @@ func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsR
 // needs, audit.view for all branches; row-level security keeps it to the caller's company.
 func (h *Handlers) GetAuditSummary(ctx context.Context, _ api.GetAuditSummaryRequestObject) (api.GetAuditSummaryResponseObject, error) {
 	var out api.AuditSummary
-	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
 		if err := module.Need(ctx, tx, auditView); err != nil {
 			return err
 		}
-		var all bool
-		if err := tx.QueryRow(ctx, `SELECT app.bound_user_all_scope($1)`, auditView).Scan(&all); err != nil {
-			return err
-		}
-		if !all {
+		// Migration 00254: the day's counts with the all-branch audit.view check made once, in the
+		// database. Read through the table, the audit_reader policy makes it for every row counted
+		// (88 ms at the 95th percentile with 900 events in the day). No row is the database's
+		// refusal: a holder for some branches only, as with the event list.
+		var day time.Time
+		err := tx.QueryRow(ctx, `SELECT s.today, s.events, s.failed_sign_ins FROM app.audit_summary_today() s`).
+			Scan(&day, &out.EventsToday, &out.FailedSignInsToday)
+		if errors.Is(err, pgx.ErrNoRows) {
 			return module.Refuse(httpx.Forbidden())
 		}
-		var day time.Time
-		if err := tx.QueryRow(ctx, `SELECT d.today, count(a.id), count(a.id) FILTER (WHERE a.action IN ('auth.sign_in_failed', 'auth.oidc_sign_in_failed'))
-			  FROM (SELECT t.id, (now() AT TIME ZONE t.timezone)::date AS today, t.timezone FROM tenants t WHERE t.id = $1) d
-			  LEFT JOIN audit_events a ON a.tenant_id = d.id AND a.occurred_at >= (d.today::timestamp AT TIME ZONE d.timezone)
-			       AND a.occurred_at < ((d.today + 1)::timestamp AT TIME ZONE d.timezone)
-			 GROUP BY d.today`, b.TenantID).Scan(&day, &out.EventsToday, &out.FailedSignInsToday); err != nil {
+		if err != nil {
 			return err
 		}
 		out.Date = openapi_types.Date{Time: day}
