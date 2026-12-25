@@ -590,12 +590,7 @@ function Today({
                   disabled={busy}
                   onClick={() => void go(t.checkedIn ? "out" : "in")}
                 >
-                  <Busy busy={busy} label={t.checkedIn ? "Checking out" : "Checking in"}>
-                    {t.checkedIn ? (
-                      <LogOut aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />
-                    ) : (
-                      <LogIn aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />
-                    )}
+                  <Busy busy={busy} icon={t.checkedIn ? LogOut : LogIn} iconStroke={2} label={t.checkedIn ? "Checking out" : "Checking in"}>
                     {t.checkedIn ? "Check out" : "Check in"}
                   </Busy>
                 </button>
@@ -864,7 +859,7 @@ function LeaveBalances({
                     className="h-1.5 overflow-hidden rounded-[3px] bg-ac-surface-2"
                   >
                     <span
-                      className="block h-full rounded-[3px] bg-(--ac-c2)"
+                      className="block h-full rounded-[3px] bg-(--ac-c2) transition-[width] duration-(--duration-slow) ease-(--ease-out)"
                       style={{ width: `${pct}%` }}
                     />
                   </span>

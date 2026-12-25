@@ -5,7 +5,7 @@
 // never optimistic. A grant may come back granted (201), as a request for a second approval
 // (202), or refused with its reason (403).
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Check, Info, Lock, Search, TriangleAlert } from "lucide-react";
+import { Check, Info, Lock, Search, TriangleAlert, Plus, Save } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Label } from "@/components/ui/label";
 import {
@@ -239,6 +239,7 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
           </div>
           {canEdit && (
             <button type="button" className={primaryClass} onClick={() => setDialog("create")}>
+              <Plus aria-hidden="true" className="size-4" />
               New custom role
             </button>
           )}
@@ -439,7 +440,7 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
             </button>
             {changes > 0 && (
               <button type="button" className={primaryClass} disabled={saving} onClick={() => void save()}>
-                <Busy busy={saving} label="Saving…">
+                <Busy icon={Save} busy={saving} label="Saving…">
                   Save changes
                 </Busy>
               </button>
@@ -770,6 +771,7 @@ function PersonAccess({
           <div className="flex flex-wrap gap-2">
             {dir.roles && (
               <button type="button" className={primaryClass} onClick={() => setDialog({ kind: "grant" })}>
+                <Plus aria-hidden="true" className="size-4" />
                 Grant role
               </button>
             )}

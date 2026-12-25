@@ -36,7 +36,7 @@ export function MyTickets({ api, timeZone }: { api: ApiClient; timeZone: string 
         description="Raise a request to IT, HR, payroll or facilities and follow it to the end."
         action={
           <button type="button" className={cn(primaryClass, "h-8")} onClick={blank}>
-            <Plus aria-hidden="true" className="size-[15px]" />
+            <Plus aria-hidden="true" className="size-4" />
             Raise a ticket
           </button>
         }

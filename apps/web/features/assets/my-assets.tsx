@@ -2,29 +2,13 @@
 // My assets (11-01; AST-002, AST-003): the devices I hold, each with its warranty and an
 // Acknowledge button until I confirm I received it, and my requests to IT with their stage.
 // Provisional rules (IMP-069): IT moves requests itself; no approval chain (X-27).
-import { useId, useState } from "react";
+import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import {
-  ChevronRight,
-  Clock,
-  Laptop,
-  Monitor,
-  Package,
-  Plus,
-  RefreshCw,
-  Search,
-  Shield,
-  Smartphone,
-  Tablet,
-  TriangleAlert,
-  Undo2,
-  Wrench,
-} from "lucide-react";
+import { ChevronRight, Clock, Laptop, Monitor, Package, Plus, RefreshCw, Search, Shield, Smartphone, Tablet, TriangleAlert, Undo2, Wrench, Check, Send } from "lucide-react";
 import {
   Busy,
   EmptyState,
   ErrorState,
-  FormDialog,
   IconTip,
   LoadingRows,
   PageHeader,
@@ -35,8 +19,8 @@ import {
   inputClass,
   primaryClass,
 } from "@/components/app/kit";
-import { Label } from "@/components/ui/label";
 import { HkKpi, KpiStrip } from "@/features/helpdesk/helpdesk-parts";
+import { FormDrawer, Segmented, TextAreaField } from "@/components/app/form-drawer";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -153,7 +137,7 @@ export function WarrantyBar({
         >
           <span
             className={cn(
-              "block h-full rounded-full",
+              "block h-full rounded-full transition-[width] duration-(--duration-slow) ease-(--ease-out)",
               w.left < 0.15 ? "bg-ac-warning" : "bg-ac-primary",
             )}
             style={{ width: `${Math.round(w.left * 100)}%` }}
@@ -249,11 +233,11 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
         actions={
           <>
             <button type="button" className={buttonClass} onClick={() => ask("new_item")}>
-              <Plus aria-hidden="true" className="size-[15px]" />
+              <Plus aria-hidden="true" className="size-4" />
               Request accessory
             </button>
             <button type="button" className={primaryClass} onClick={() => ask("repair")}>
-              <TriangleAlert aria-hidden="true" className="size-[15px]" />
+              <TriangleAlert aria-hidden="true" className="size-4" />
               Report an issue
             </button>
           </>
@@ -353,7 +337,7 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
                       aria-label={`Acknowledge ${m.asset.name} (${m.asset.tag})`}
                       onClick={() => void doAcknowledge(m)}
                     >
-                      <Busy busy={busy === m.custodyId} label="Saving…">
+                      <Busy icon={Check} busy={busy === m.custodyId} label="Saving…">
                         Acknowledge
                       </Busy>
                     </button>
@@ -365,7 +349,7 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
                       aria-label={`Report a problem with ${m.asset.tag}`}
                       onClick={() => ask("repair", m.asset.id)}
                     >
-                      <Wrench aria-hidden="true" className="size-[15px]" />
+                      <Wrench aria-hidden="true" className="size-4" />
                     </button>
                   </IconTip>
                   <IconTip tip="Ask for a replacement">
@@ -375,7 +359,7 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
                       aria-label={`Ask for a replacement of ${m.asset.tag}`}
                       onClick={() => ask("replacement", m.asset.id)}
                     >
-                      <RefreshCw aria-hidden="true" className="size-[15px]" />
+                      <RefreshCw aria-hidden="true" className="size-4" />
                     </button>
                   </IconTip>
                 </div>
@@ -628,7 +612,6 @@ function AskDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const needsDevice = kind !== "new_item";
-  const detailsId = useId();
 
   async function submit() {
     const e: typeof errors = {};
@@ -653,23 +636,24 @@ function AskDialog({
   }
 
   return (
-    <FormDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
+    // The export's right drawer "Report an issue" (MyAssets.dc.html L2663; UX-E-118): the kind and
+    // the urgency as chips, the details as a textarea.
+    <FormDrawer
+      onClose={onClose}
       title="Ask IT"
       description="IT reviews it and moves it through its stages: approved, with the vendor if needed, ready for pickup, closed."
       submitLabel="Send to IT"
+      submitIcon={<Send aria-hidden="true" className="size-4" />}
       busy={busy}
       problem={problem}
       onSubmit={() => void submit()}
     >
-      <SelectField
+      <Segmented
         label="What do you need?"
+        required
         value={kind}
-        options={(["new_item", "repair", "replacement", "return"] as const).map(
-          (k) => ({ value: k, label: KIND_WORDS[k] }),
-        )}
-        onChange={(e) => setKind(e.target.value as AssetRequestKind)}
+        options={(["new_item", "repair", "replacement", "return"] as const).map((k) => ({ value: k, label: KIND_WORDS[k] }))}
+        onChange={setKind}
       />
       {needsDevice &&
         (held.length === 0 ? (
@@ -695,40 +679,22 @@ function AskDialog({
             onChange={(e) => setAssetId(e.target.value)}
           />
         ))}
-      {/* Details as a textarea (L2663; UX-E-118). */}
-      <div className="grid gap-1.5">
-        <Label htmlFor={detailsId} className="text-[13px] text-ac-fg">
-          Details
-        </Label>
-        <textarea
-          id={detailsId}
-          rows={4}
-          value={details}
-          required
-          maxLength={1000}
-          aria-invalid={errors.details ? true : undefined}
-          aria-describedby={`${detailsId}-h${errors.details ? ` ${detailsId}-e` : ""}`}
-          onChange={(e) => setDetails(e.target.value)}
-          className={cn(inputClass, "h-auto min-h-[92px] resize-y py-2 leading-normal")}
-        />
-        <p id={`${detailsId}-h`} className="text-[12px] text-ac-muted">
-          What is wrong, or what you need it for.
-        </p>
-        {errors.details && (
-          <p id={`${detailsId}-e`} className="text-[12px] text-ac-error">
-            {errors.details}
-          </p>
-        )}
-      </div>
-      <SelectField
+      <TextAreaField
+        label="Details"
+        required
+        rows={4}
+        value={details}
+        maxLength={1000}
+        error={errors.details}
+        hint="What is wrong, or what you need it for."
+        onChange={setDetails}
+      />
+      <Segmented
         label="Urgency"
         value={urgency}
-        options={(["low", "normal", "high"] as const).map((u) => ({
-          value: u,
-          label: URGENCY_WORDS[u],
-        }))}
-        onChange={(e) => setUrgency(e.target.value as Urgency)}
+        options={(["low", "normal", "high"] as const).map((u) => ({ value: u, label: URGENCY_WORDS[u] }))}
+        onChange={setUrgency}
       />
-    </FormDialog>
+    </FormDrawer>
   );
 }

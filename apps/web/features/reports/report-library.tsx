@@ -144,7 +144,7 @@ export function ReportLibrary({
               onClick={() => setClosed(allOpen ? new Set(groups.map((g) => g.id)) : new Set())}
               className="ac-hit -mr-1.5 grid size-[30px] shrink-0 place-items-center rounded-[8px] border border-ac-border bg-ac-card text-ac-fg-2 outline-none transition-colors duration-(--duration-fast) hover:bg-ac-surface-2 hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
             >
-              {allOpen ? <ChevronsDownUp aria-hidden="true" className="size-[15px]" strokeWidth={1.9} /> : <ChevronsUpDown aria-hidden="true" className="size-[15px]" strokeWidth={1.9} />}
+              {allOpen ? <ChevronsDownUp aria-hidden="true" className="size-4" strokeWidth={1.9} /> : <ChevronsUpDown aria-hidden="true" className="size-4" strokeWidth={1.9} />}
             </button>
           </IconTip>
         )}
@@ -198,7 +198,7 @@ export function ReportLibrary({
                   </span>
                   <ChevronRight
                     aria-hidden="true"
-                    className={cn("size-[13px] text-ac-muted transition-transform duration-(--duration-fast) motion-reduce:transition-none", open && "rotate-90")}
+                    className={cn("size-4 text-ac-muted transition-transform duration-(--duration-fast) motion-reduce:transition-none", open && "rotate-90")}
                   />
                 </button>
                 {open && (

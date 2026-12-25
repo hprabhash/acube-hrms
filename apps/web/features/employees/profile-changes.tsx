@@ -12,7 +12,7 @@
 //   (audited by the API), then Approve or Reject. Fictional data only in tests; no Aadhaar.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { Lock } from "lucide-react";
+import { Lock, Check } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -1342,7 +1342,7 @@ export function ChangeReview({
             disabled={busy}
             onClick={() => void approve()}
           >
-            <Busy busy={busy} label="Approving…">
+            <Busy icon={Check} busy={busy} label="Approving…">
               Approve
             </Busy>
           </button>

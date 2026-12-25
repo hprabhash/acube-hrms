@@ -4,10 +4,10 @@
 // audit.view for all branches (IMP-065). Records are append-only. With audit.export, the filtered
 // period (the last 30 days when none is chosen) is exported to CSV in the background (Z-09a; owner
 // decision D-08): the file is the starter's alone, through a 5-minute link, for 24 hours.
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, Code, Download, FileText, Info, Lock } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { EmptyState, ErrorState, IconTip, LoadingRows, TextField, buttonClass, cardClass, primaryClass, tabClass, tabStripClass } from "@/components/app/kit";
+import { EmptyState, ErrorState, IconTip, LoadingRows, TextField, buttonClass, cardClass, primaryClass, tabClass, tabStripClass, Busy, PageHeader } from "@/components/app/kit";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
@@ -80,7 +80,10 @@ export function AuditLog({
   pollMs = 2000,
   openUrl = (url) => window.location.assign(url),
   now = () => new Date(),
+  header,
 }: {
+  /** The page header (UX-B-040): the log draws it so Export log sits among its actions. */
+  header?: { title: string; description?: ReactNode; actions?: ReactNode };
   api: ApiClient;
   timeZone: string;
   /** audit.export for all branches (D-08: never implied by audit.view). */
@@ -139,6 +142,7 @@ export function AuditLog({
   }
 
   async function startExport() {
+    if (exp.kind === "working") return;
     const q = query(applied);
     const body = {
       from: q.from ?? zonedMidnight(zonedDate(now(), timeZone, 29), timeZone).toISOString(),
@@ -174,8 +178,21 @@ export function AuditLog({
   const cursor = state.kind === "ok" ? (extra ? extra.cursor : state.data.nextCursor) : null;
   const set = (k: keyof Filters) => (e: { target: { value: string } }) => setDraft((d) => ({ ...d, [k]: e.target.value }));
 
+  // Audit.dc.html L2296: "Export log" (download) is a header action beside Active sessions.
+  const exportButton = canExport ? (
+    <button type="button" className={buttonClass} onClick={startExport} aria-disabled={exp.kind === "working" || undefined}>
+      <Busy busy={exp.kind === "working"} icon={Download} label="Exporting">
+        Export log
+      </Busy>
+    </button>
+  ) : null;
   return (
     <div className="grid gap-4">
+      {header ? (
+        <PageHeader title={header.title} description={header.description} actions={header.actions || exportButton ? <>{header.actions}{exportButton}</> : undefined} />
+      ) : (
+        exportButton && <div className="flex justify-end">{exportButton}</div>
+      )}
       <form noValidate onSubmit={apply} aria-label="Filter audit events" className={cn(cardClass, "grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto_auto] lg:items-end")}>
         <TextField label="Action" placeholder="employee.updated" value={draft.action} onChange={set("action")} error={errors.action} />
         <TextField label="Record type" placeholder="employee" value={draft.entityType} onChange={set("entityType")} error={errors.entityType} />
@@ -188,12 +205,6 @@ export function AuditLog({
           {filtered && !(state.kind === "ok" && items.length === 0) && (
             <button type="button" className={buttonClass} onClick={clear}>
               Clear filters
-            </button>
-          )}
-          {canExport && (
-            <button type="button" className={cn(buttonClass, "gap-1.5")} onClick={startExport} disabled={exp.kind === "working"}>
-              <Download aria-hidden className="size-4" />
-              Export CSV
             </button>
           )}
         </div>

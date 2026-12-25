@@ -10,6 +10,7 @@ import { axeViolations } from "@/test/axe";
 import { AssetRequests } from "./asset-requests";
 import { AssetInventory, AssetPage } from "./inventory";
 import { MyAssets } from "./my-assets";
+import { KIND_WORDS } from "./assets-client";
 
 const asha = { id: "e1", employeeCode: "ATS-000001", displayName: "Asha A" };
 const arjun = { id: "e2", employeeCode: "ATS-000003", displayName: "Arjun S" };
@@ -61,6 +62,25 @@ describe("AssetInventory header and toolbar (UX-E-100, 101, 103, 104, 105, 107)"
     expect(screen.getByText("Showing 2")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show more" })).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("opens Add asset as the export's right drawer, Type as chips, required fields marked (UX-E-108)", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = routedApi((c) => (c.url === "/assets" && c.method === "GET" ? [200, page([laptop])] : c.method === "POST" ? [201, { ...phone, custody: [], maintenance: [] }] : [500]));
+    render(<AssetInventory api={api} canManage today="2026-12-12" />);
+    await screen.findByRole("table", { name: "Devices" });
+    await user.click(screen.getByRole("button", { name: "Add asset" }));
+    const drawer = await screen.findByRole("dialog", { name: "Add asset" });
+    expect(drawer.getAttribute("data-slot")).toBe("sheet-content");
+    const type = within(drawer).getByRole("radiogroup", { name: "Type" });
+    expect(within(type).getByRole("radio", { name: "Laptop" })).toHaveProperty("checked", true);
+    await user.click(within(type).getByRole("radio", { name: "Phone" }));
+    expect(within(drawer).getByLabelText(/^Tag/).hasAttribute("required")).toBe(true);
+    expect(within(drawer).getByLabelText("Serial number").hasAttribute("required")).toBe(false);
+    await user.type(within(drawer).getByLabelText(/^Tag/), "PHN-0302");
+    await user.type(within(drawer).getByLabelText(/^Name/), "Pixel 8");
+    await user.click(within(drawer).getByRole("button", { name: "Add asset" }));
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ tag: "PHN-0302", category: "phone" });
   });
 
   it("offers no Import CSV or Add asset to a viewer", async () => {
@@ -146,16 +166,19 @@ describe("MyAssets header, tiles and requests (UX-E-113 to 117)", () => {
     await screen.findByRole("list", { name: "Your devices" });
     await userEvent.click(screen.getByRole("button", { name: "Report an issue" }));
     let dialog = await screen.findByRole("dialog", { name: "Ask IT" });
-    expect((within(dialog).getByLabelText(/What do you need/) as HTMLSelectElement).value).toBe("repair");
+    // UX-E-118: the export's right drawer "Report an issue", with the kind and urgency as chips.
+    expect(dialog.getAttribute("data-slot")).toBe("sheet-content");
+    expect(within(dialog).getByRole("radiogroup", { name: "Urgency" })).toBeTruthy();
+    expect(within(within(dialog).getByRole("radiogroup", { name: "What do you need?" })).getByRole("radio", { name: KIND_WORDS.repair })).toHaveProperty("checked", true);
     expect(within(dialog).getByLabelText(/Details/).tagName).toBe("TEXTAREA");
     await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await userEvent.click(screen.getByRole("button", { name: "Request accessory" }));
     dialog = await screen.findByRole("dialog", { name: "Ask IT" });
-    expect((within(dialog).getByLabelText(/What do you need/) as HTMLSelectElement).value).toBe("new_item");
+    expect(within(within(dialog).getByRole("radiogroup", { name: "What do you need?" })).getByRole("radio", { name: KIND_WORDS.new_item })).toHaveProperty("checked", true);
     await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await userEvent.click(within(screen.getByRole("region", { name: "Need something?" })).getByRole("button", { name: /Return a device/ }));
     dialog = await screen.findByRole("dialog", { name: "Ask IT" });
-    expect((within(dialog).getByLabelText(/What do you need/) as HTMLSelectElement).value).toBe("return");
+    expect(within(within(dialog).getByRole("radiogroup", { name: "What do you need?" })).getByRole("radio", { name: KIND_WORDS.return })).toHaveProperty("checked", true);
   });
 
   it("puts Repair and Replace icon buttons on each device row", async () => {
@@ -165,7 +188,7 @@ describe("MyAssets header, tiles and requests (UX-E-113 to 117)", () => {
     expect(within(devices).getByRole("button", { name: "Report a problem with LAP-0101" })).toBeTruthy();
     await userEvent.click(within(devices).getByRole("button", { name: "Ask for a replacement of LAP-0101" }));
     const dialog = await screen.findByRole("dialog", { name: "Ask IT" });
-    expect((within(dialog).getByLabelText(/What do you need/) as HTMLSelectElement).value).toBe("replacement");
+    expect(within(within(dialog).getByRole("radiogroup", { name: "What do you need?" })).getByRole("radio", { name: KIND_WORDS.replacement })).toHaveProperty("checked", true);
   });
 
   it("counts the segments, searches the requests and shows when each was raised", async () => {

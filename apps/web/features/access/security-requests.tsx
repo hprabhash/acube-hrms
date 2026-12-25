@@ -32,6 +32,7 @@ import {
   type GrantRequest,
 } from "./access-client";
 import { refusalMessage } from "./access-logic";
+import { Check } from "lucide-react";
 
 type Filter = "pending" | "all";
 
@@ -508,7 +509,7 @@ function RequestSheet({
                     Reject
                   </button>
                   <button type="button" className={primaryClass} disabled={!!busy} onClick={() => void act("approve")}>
-                    <Busy busy={busy === "approve"} label="Approving…">
+                    <Busy icon={Check} busy={busy === "approve"} label="Approving…">
                       Approve
                     </Busy>
                   </button>

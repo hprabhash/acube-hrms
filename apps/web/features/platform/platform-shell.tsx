@@ -154,14 +154,12 @@ function SessionDialog({ session, onClose }: { session: PlatformSession; onClose
         )}
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className={buttonClass} onClick={regenerate} disabled={!!busy}>
-            <Busy busy={busy === "codes"} label="Making codes…">
-              <ShieldCheck aria-hidden="true" className="size-4" />
+            <Busy busy={busy === "codes"} label="Making codes…" icon={ShieldCheck}>
               Regenerate recovery codes
             </Busy>
           </button>
           <button type="button" className={dangerClass} onClick={signOut} disabled={!!busy}>
-            <Busy busy={busy === "out"} label="Signing out…">
-              <LogOut aria-hidden="true" className="size-4" />
+            <Busy busy={busy === "out"} label="Signing out…" icon={LogOut}>
               Sign out
             </Busy>
           </button>

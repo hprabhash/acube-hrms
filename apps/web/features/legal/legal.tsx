@@ -131,12 +131,6 @@ export function LegalSettingsForm({ api }: { api: ApiClient }) {
         </p>
       </div>
       <AreaLockNote lock={lock} />
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
       <form
         noValidate
         className="grid gap-4"
@@ -173,6 +167,12 @@ export function LegalSettingsForm({ api }: { api: ApiClient }) {
         ))}
         {editable && (
           <div>
+            {problem && (
+              <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+                <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+                {problem}
+              </p>
+            )}
             <button type="submit" className={primaryClass} disabled={busy}>
               <Busy busy={busy} label="Saving…">
                 Save texts

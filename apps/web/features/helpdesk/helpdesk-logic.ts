@@ -62,11 +62,12 @@ export function matches(t: Ticket, q: string): boolean {
 }
 
 export type FilterField = "category" | "priority" | "status";
-export type Filter = { field: FilterField; value: string; not: boolean };
+/** A filter on one field: the ticket matches when its value is one of `values` (or none of them, with `not`). */
+export type Filter = { field: FilterField; values: string[]; not: boolean };
 export const FILTER_WORDS: Record<FilterField, string> = { category: "Category", priority: "Priority", status: "Status" };
 
 export function applyFilters(list: readonly Ticket[], filters: readonly Filter[]): Ticket[] {
-  return list.filter((t) => filters.every((f) => (t[f.field] === f.value) !== f.not));
+  return list.filter((t) => filters.every((f) => f.values.includes(t[f.field]) !== f.not));
 }
 
 /** A filter value in words, for the reader. */

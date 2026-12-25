@@ -15,6 +15,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTheme } from "next-themes";
+import { IconTip } from "@/components/app/kit";
 import {
   ChevronRight,
   CircleCheck,
@@ -193,12 +194,16 @@ function ThemeSwitch() {
   const dark = ready && resolvedTheme === "dark";
   return (
     <div className="v2-theme" role="group" aria-label="Theme" data-pos={dark ? "1" : "0"}>
-      <button type="button" aria-pressed={ready && !dark} aria-label="Light theme" onClick={() => setTheme("light")}>
-        <Sun size={15} strokeWidth={1.75} aria-hidden="true" />
-      </button>
-      <button type="button" aria-pressed={dark} aria-label="Dark theme" onClick={() => setTheme("dark")}>
-        <Moon size={15} strokeWidth={1.75} aria-hidden="true" />
-      </button>
+      <IconTip tip="Light theme">
+        <button type="button" aria-pressed={ready && !dark} aria-label="Light theme" onClick={() => setTheme("light")}>
+          <Sun size={15} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      </IconTip>
+      <IconTip tip="Dark theme">
+        <button type="button" aria-pressed={dark} aria-label="Dark theme" onClick={() => setTheme("dark")}>
+          <Moon size={15} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      </IconTip>
     </div>
   );
 }

@@ -123,7 +123,7 @@ function ReportChart<T>({ label, rows, name, measure, measureText }: { label: st
           <span data-label={name(r)} className="truncate text-ac-fg before:content-[attr(data-label)]" />
           <span className="h-3 overflow-hidden rounded-[3px] bg-ac-surface-2">
             <span
-              className="block h-full rounded-[3px] bg-ac-c2 transition-[width] duration-500 motion-reduce:transition-none"
+              className="block h-full rounded-[3px] bg-ac-c2 transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none"
               style={{ width: `${Math.max(2, Math.round((measure(r) / max) * 100))}%` }}
             />
           </span>

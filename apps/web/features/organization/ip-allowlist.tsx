@@ -17,6 +17,7 @@ import { call, failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/features/security/format";
 import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
+import { Check } from "lucide-react";
 
 type IpAllowlist = Schemas["IpAllowlist"];
 
@@ -178,6 +179,7 @@ export function IpAllowlistPanel({ api, canManage, timeZone }: { api: ApiClient;
               {!open.requestedByMe && (
                 <>
                   <button type="button" className={primaryClass} disabled={busy} onClick={() => void approve(open.id)}>
+                    <Check aria-hidden="true" className="size-4" />
                     Approve and turn on
                   </button>
                   <button type="button" className={buttonClass} disabled={busy} onClick={() => void reject(open.id)}>

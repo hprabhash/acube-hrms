@@ -86,11 +86,6 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
       }}
     >
       <AreaLockNote lock={lock} />
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
       <fieldset className={cn(cardClass, "min-w-0")} aria-describedby={descId}>
         <legend className="sr-only">Email by category</legend>
         <div className="grid gap-0.5 border-b border-ac-border px-5 py-4">
@@ -155,6 +150,12 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
         </div>
       </fieldset>
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border border-ac-border bg-ac-card px-4 py-3 shadow-xs">
+        {/* The refusal sits in the sticky footer, by the button just pressed (UX-F-047). */}
+        {problem && (
+          <p role="alert" className="basis-full rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
+            {problem}
+          </p>
+        )}
         <p className="mr-auto text-[12px] text-ac-muted">{dirty ? `${count} unsaved ${count === 1 ? "change" : "changes"}` : "Changes are audited as notification.settings_updated"}</p>
         <button type="button" className={buttonClass} disabled={!dirty || busy} onClick={() => (setOn(asMap(saved)), setAttach(saved.reportAttachments), setProblem(null))}>
           Discard

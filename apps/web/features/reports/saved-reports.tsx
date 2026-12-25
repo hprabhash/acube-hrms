@@ -20,6 +20,7 @@ import {
   dangerClass,
 } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { Skeleton } from "@/components/ui/skeleton";
 import { RadioGroup } from "@/components/app/radio-group";
 import { ExportFormats } from "./export-formats";
 import { failMessage } from "@/lib/api-result";
@@ -579,7 +580,12 @@ export function ScheduleDialog({
           it is shared with.
         </p>
         {people.kind === "loading" ? (
-          <p className="text-[13px] text-ac-muted">Loading people…</p>
+          // The shape of the people list that replaces it (UX-F-044).
+          <div role="status" aria-label="Loading people" className="grid gap-2 rounded-lg border border-ac-border p-2">
+            <Skeleton className="h-4 w-1/2 rounded" />
+            <Skeleton className="h-4 w-2/5 rounded" />
+            <Skeleton className="h-4 w-3/5 rounded" />
+          </div>
         ) : people.kind !== "ok" ? (
           <p role="alert" className="text-[13px] text-ac-error">
             {failMessage(people)}

@@ -8,7 +8,7 @@
 // what they hold on My assets.
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { ArrowLeft, CircleAlert, Lock, PencilLine, Plus, Settings } from "lucide-react";
+import { ArrowLeft, CircleAlert, Lock, Pencil, Plus, Settings, UserRoundPlus } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -408,7 +408,7 @@ export function AccessoryPage({
                 className={buttonClass}
                 onClick={() => setDialog("edit")}
               >
-                <PencilLine aria-hidden="true" className="size-4" />
+                <Pencil aria-hidden="true" className="size-4" />
                 Edit or correct stock
               </button>
               <button
@@ -417,6 +417,7 @@ export function AccessoryPage({
                 disabled={a.inStock === 0}
                 onClick={() => setDialog("issue")}
               >
+                <UserRoundPlus aria-hidden="true" className="size-4" />
                 Issue
               </button>
             </div>
@@ -960,7 +961,6 @@ export function AccessorySettingsForm({
           settings.
         </p>
       )}
-      {problem && <Problem text={problem} />}
       <form
         noValidate
         className="grid gap-5"
@@ -1047,6 +1047,7 @@ export function AccessorySettingsForm({
             </button>
           )}
         </fieldset>
+        {problem && <Problem text={problem} />}
         {editable && (
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy}>

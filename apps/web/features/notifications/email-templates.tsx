@@ -12,7 +12,7 @@
 // "Turn all off", no button label or sender to edit. "Send test" (IMP-151) sends the saved template,
 // with the sample values, to the caller alone (the demo console in the demo).
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Eye, Lock, Mail, PenLine, Search, Send } from "lucide-react";
+import { Eye, Lock, Mail, Pencil, Search, Send, Save } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, buttonClass, cardClass, ErrorState, inputClass, LoadingRows, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
@@ -312,14 +312,13 @@ function Editor({
           <Switch id={`${id}-on`} checked={t.enabled} disabled={t.mandatory || busy !== null || locked} onCheckedChange={(v) => void toggle(v)} />
         </label>
         <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => void sendTest()}>
-          <Busy busy={busy === "test"} label="Sending…">
-            <Send aria-hidden="true" className="size-3.5" />
+          <Busy busy={busy === "test"} label="Sending…" icon={Send}>
             Send test
           </Busy>
         </button>
         {view === "edit" && (
           <button type="button" className={primaryClass} disabled={busy !== null || !dirty || locked} onClick={() => void save()}>
-            <Busy busy={busy === "save"} label="Saving…">
+            <Busy icon={Save} busy={busy === "save"} label="Saving…">
               Save
             </Busy>
           </button>
@@ -352,7 +351,7 @@ function Editor({
             {(
               [
                 { v: "preview", label: "Preview", icon: Eye },
-                { v: "edit", label: "Edit", icon: PenLine },
+                { v: "edit", label: "Edit", icon: Pencil },
               ] as const
             ).map(({ v, label, icon: Icon }) => (
               <button
@@ -369,7 +368,7 @@ function Editor({
                   view === v ? "bg-ac-card font-semibold text-ac-fg shadow-xs" : "font-medium text-ac-fg-2 hover:text-ac-fg",
                 )}
               >
-                <Icon aria-hidden="true" className="size-3.5" />
+                <Icon aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
                 {label}
               </button>
             ))}

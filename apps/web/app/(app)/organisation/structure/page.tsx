@@ -31,7 +31,7 @@ export default async function StructurePage({ searchParams }: { searchParams: Pr
   return (
     <>
       <AppHeader title="Branches & departments" />
-      <PageMain>
+      <PageMain wide>
         <PageHeader title="Organisation" description="The reporting structure, branches, departments, designations and grades, and the lists forms pick from. A branch's state decides which state rules apply to it."
           tabs={can("organization.structure.view") ? <TabLinks label="Organisation sections" current={tab} tabs={tabs.map((t) => ({ ...t, href: `/organisation/structure?tab=${t.id}` }))} /> : undefined}
         />

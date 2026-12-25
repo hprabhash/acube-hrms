@@ -46,10 +46,10 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
 
   // Find: this company's people only.
   await main.getByLabel("Search employees").fill(c.otherPerson);
-  await main.getByRole("button", { name: "Search" }).click();
+  await main.getByLabel("Search employees").press("Enter");
   await expect(main.getByText("No one matches")).toBeVisible();
   await main.getByLabel("Search employees").fill(last);
-  await main.getByRole("button", { name: "Search" }).click();
+  await main.getByLabel("Search employees").press("Enter");
   const row = main.getByRole("table", { name: "Employees" }).getByRole("row", { name: new RegExp(last) });
   await expect(row).toContainText(c.branch);
   await expect(row).toContainText("Probation");
@@ -148,7 +148,7 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   await main.getByRole("button", { name: "Edit profile" }).click();
   const email = `lata.${last.toLowerCase()}@${c.prefix === "ATS-" ? "tenant-a" : "tenant-b"}.example`;
   await page.getByRole("dialog", { name: "Edit profile" }).getByLabel(/Work email/).fill(email);
-  await page.getByRole("dialog", { name: "Edit profile" }).getByLabel("Gender (optional)").selectOption("female");
+  await page.getByRole("dialog", { name: "Edit profile" }).getByLabel("Gender").selectOption("female");
   await page.getByRole("dialog", { name: "Edit profile" }).getByRole("button", { name: "Save" }).click();
   await expect(main.getByRole("list", { name: "Key facts" })).toContainText(email);
   await main.getByRole("tab", { name: "Overview" }).click();

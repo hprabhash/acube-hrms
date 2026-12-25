@@ -123,7 +123,7 @@ test("HR: the bank detail changes card and the record's contact details", async 
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-hr-record.png`, fullPage: true });
   await main.getByRole("button", { name: "Edit profile" }).click();
-  await expect(page.getByRole("dialog", { name: "Edit profile" }).getByLabel("Permanent address (optional)")).toHaveValue("Door 7, Agraharam Street, Thiruvidaimaruthur");
+  await expect(page.getByRole("dialog", { name: "Edit profile" }).getByLabel("Permanent address")).toHaveValue("Door 7, Agraharam Street, Thiruvidaimaruthur");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-hr-edit.png` });
 });

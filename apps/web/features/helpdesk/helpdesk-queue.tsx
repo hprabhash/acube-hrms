@@ -36,7 +36,7 @@ export function HelpdeskQueue({ api, timeZone, queues }: { api: ApiClient; timeZ
         description="Tickets raised to your team. Pick one up, reply and resolve within the SLA."
         action={
           <button type="button" className={cn(primaryClass, "h-8")} onClick={() => setForm({ category: "it", subject: "" })}>
-            <Plus aria-hidden="true" className="size-[15px]" />
+            <Plus aria-hidden="true" className="size-4" />
             Raise a ticket
           </button>
         }

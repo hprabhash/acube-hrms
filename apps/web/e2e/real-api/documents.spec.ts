@@ -51,7 +51,7 @@ test("Devi uploads her address proof, HR verifies it and she downloads it", asyn
   const hm = hr.getByRole("main");
   await hr.goto("/hr/employees");
   await hm.getByLabel("Search employees").fill("Devi");
-  await hm.getByRole("button", { name: "Search" }).click();
+  await hm.getByLabel("Search employees").press("Enter");
   await hm.getByRole("table", { name: "Employees" }).getByRole("link", { name: "Devi D" }).click({ timeout: 15_000 });
   await hm.getByRole("tab", { name: "Documents" }).click({ timeout: 15_000 });
   const theirs = hm.getByRole("table", { name: "Documents" }).getByRole("row").filter({ hasText: name });

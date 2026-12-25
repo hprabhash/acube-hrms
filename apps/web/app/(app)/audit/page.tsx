@@ -13,23 +13,27 @@ export const metadata: Metadata = { title: "Audit log" };
 
 export default async function AuditPage() {
   const { session, can } = await pageSession();
+  const title = "Audit log";
+  const description = `Every recorded security and administrative change in ${session.organization.name}.`;
+  const actions = can("users.view") ? (
+    <Link href="/admin/users?tab=sessions" className={buttonClass}>
+      <Users aria-hidden="true" className="size-4" />
+      Active sessions
+    </Link>
+  ) : undefined;
   return (
     <>
       <AppHeader title="Audit log" />
       <PageMain>
-        <PageHeader
-          title="Audit log"
-          description={`Every recorded security and administrative change in ${session.organization.name}.`}
-          actions={
-            can("users.view") ? (
-              <Link href="/admin/users?tab=sessions" className={buttonClass}>
-                <Users aria-hidden="true" className="size-4" />
-                Active sessions
-              </Link>
-            ) : undefined
-          }
-        />
-        {can("audit.view") ? <AuditScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} canExport={can("audit.export")} /> : <NoAccess what="the audit log" />}
+        {/* The log draws the header, so Export log sits beside Active sessions (UX-B-040). */}
+        {can("audit.view") ? (
+          <AuditScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} canExport={can("audit.export")} header={{ title, description, actions }} />
+        ) : (
+          <>
+            <PageHeader title={title} description={description} actions={actions} />
+            <NoAccess what="the audit log" />
+          </>
+        )}
       </PageMain>
     </>
   );

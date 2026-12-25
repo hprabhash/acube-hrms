@@ -121,14 +121,18 @@ function HolidayRow({ h, actions, settle, choose }: { h: Holiday; actions?: RowA
       )}
       {settle && h.tentative && (
         <div className="flex shrink-0 gap-1">
-          <button type="button" className={cn(buttonClass, "px-2.5")} aria-label={`Confirm ${h.name}`} onClick={() => settle.onConfirm(h)}>
-            <CalendarCheck aria-hidden="true" className="size-4" />
-            <span className="max-sm:sr-only">Confirm</span>
-          </button>
-          <button type="button" className={cn(buttonClass, "px-2.5")} aria-label={`Move ${h.name}`} onClick={() => settle.onMove(h)}>
-            <MoveRight aria-hidden="true" className="size-4" />
-            <span className="max-sm:sr-only">Move</span>
-          </button>
+          <IconTip tip="Confirm">
+            <button type="button" className={cn(buttonClass, "px-2.5")} aria-label={`Confirm ${h.name}`} onClick={() => settle.onConfirm(h)}>
+              <CalendarCheck aria-hidden="true" className="size-4" />
+              <span className="max-sm:sr-only">Confirm</span>
+            </button>
+          </IconTip>
+          <IconTip tip="Move">
+            <button type="button" className={cn(buttonClass, "px-2.5")} aria-label={`Move ${h.name}`} onClick={() => settle.onMove(h)}>
+              <MoveRight aria-hidden="true" className="size-4" />
+              <span className="max-sm:sr-only">Move</span>
+            </button>
+          </IconTip>
         </div>
       )}
       {actions && (
@@ -270,7 +274,7 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
           title={`No ${year} calendar yet`}
           action={
             <button type="button" className={primaryClass} disabled={busy} onClick={() => act(() => createCalendar(api, scope ? { year, branchId: scope } : { year }))}>
-              <Busy busy={busy} label="Starting…">
+              <Busy icon={Plus} busy={busy} label="Starting…">
                 Start {year} calendar
               </Busy>
             </button>
@@ -461,7 +465,7 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
                     setConfirming(false);
                   }}
                 >
-                  <Busy busy={busy} label="Publishing…">
+                  <Busy icon={Send} busy={busy} label="Publishing…">
                     Publish
                   </Busy>
                 </button>

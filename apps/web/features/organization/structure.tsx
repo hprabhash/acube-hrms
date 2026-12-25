@@ -4,10 +4,11 @@
 // Lists come from the API; people with organization.structure.manage add and edit records.
 // Each edit sends the row's version as If-Match, so a change made meanwhile is refused.
 import { useMemo, useState } from "react";
-import { BadgeCheck, CalendarDays, Layers, LayoutGrid, Pencil, Plus } from "lucide-react";
+import { BadgeCheck, CalendarDays, Layers, LayoutGrid, Pencil, Plus, Search } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { EmptyState, ErrorState, LoadingRows, StatusPill, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { EmptyState, ErrorState, LoadingRows, StatusPill, buttonClass, cardClass, primaryClass, inputClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { FilterMenu, type FilterValue } from "@/components/app/filter-menu";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import {
@@ -316,11 +317,13 @@ export function DepartmentsPanel({ api, canManage }: { api: ApiClient; canManage
       ) : (
         <RecordTable
           caption="Departments"
+          groupLabel="Part of"
           headings={["Department", "Part of", "Status"]}
           rows={ordered.map((d) => ({
             id: d.id,
             name: d.name,
             cells: [d.parentDepartmentId ? (names.get(d.parentDepartmentId) ?? "Unknown") : "Top level", <StatusPill key="s" status={d.status} />],
+            group: d.parentDepartmentId ? { value: d.parentDepartmentId, label: names.get(d.parentDepartmentId) ?? "Unknown" } : { value: "", label: "Top level" },
             onEdit: canManage ? () => ed.change(d) : undefined,
           }))}
         />
@@ -387,6 +390,7 @@ export function DesignationsPanel({ api, canManage, refresh = 0, onChanged }: Li
       ) : (
         <RecordTable
           caption="Designations"
+          groupLabel="Grade"
           headings={gradeList ? ["Designation", "Grade", "Status"] : ["Designation", "Status"]}
           rows={[...state.data]
             .sort((a, b) => a.name.localeCompare(b.name))
@@ -397,6 +401,7 @@ export function DesignationsPanel({ api, canManage, refresh = 0, onChanged }: Li
                 id: d.id,
                 name: d.name,
                 cells: [...(gradeList ? [grade] : []), <StatusPill key="s" status={d.status} />],
+                group: gradeList ? { value: d.gradeId ?? "", label: grade } : undefined,
                 onEdit: canManage ? () => ed.change(d) : undefined,
               };
             })}
@@ -530,15 +535,55 @@ function RecordTable({
   caption,
   headings,
   rows,
+  groupLabel,
 }: {
   caption: "Departments" | "Designations" | "Grades";
   headings: string[];
-  rows: { id: string; name: string; editLabel?: string; cells: React.ReactNode[]; onEdit?: () => void }[];
+  rows: { id: string; name: string; editLabel?: string; cells: React.ReactNode[]; onEdit?: () => void; group?: { value: string; label: string } }[];
+  /** The Filter menu's field for the rows' group ("Part of", "Grade"; Organisation.dc.html Group filter). */
+  groupLabel?: string;
 }) {
+  // The export's table toolbar (Organisation.dc.html L2457-2460; UX-B-027): a search by name and,
+  // where the rows have a group, a Filter menu by it. Both work on the list already loaded.
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<FilterValue>({});
+  const groups = new Map<string, { value: string; label: string; count: number }>();
+  for (const r of rows) {
+    if (!r.group) continue;
+    const g = groups.get(r.group.value) ?? { ...r.group, count: 0 };
+    g.count += 1;
+    groups.set(r.group.value, g);
+  }
+  const picked = filter.group ?? [];
+  const needle = q.trim().toLowerCase();
+  const shown = rows.filter((r) => (!needle || r.name.toLowerCase().includes(needle)) && (picked.length === 0 || (r.group && picked.includes(r.group.value))));
+  const noun = caption.slice(0, -1).toLowerCase();
   const editable = rows.some((r) => r.onEdit);
   const Lead = LEADS[caption.toLowerCase() as keyof typeof LEADS];
   return (
-    <div className={cn(cardClass, "overflow-x-auto")}>
+    <div className={cn(cardClass, "min-w-0")}>
+      <div className="flex flex-wrap items-center gap-2 border-b border-ac-border px-4 py-3">
+        <div className="relative w-[250px] max-sm:w-full">
+          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ac-muted" />
+          <input
+            type="search"
+            aria-label={`Search ${caption.toLowerCase()}`}
+            placeholder={`Search ${caption.toLowerCase()}`}
+            value={q}
+            maxLength={100}
+            onChange={(e) => setQ(e.target.value)}
+            className={cn(inputClass, "h-8 pl-8 text-[13px]")}
+          />
+        </div>
+        {groupLabel && groups.size > 1 && (
+          <FilterMenu
+            fields={[{ id: "group", label: groupLabel, icon: Layers, options: [...groups.values()].sort((x, y) => x.label.localeCompare(y.label)) }]}
+            value={filter}
+            onChange={setFilter}
+          />
+        )}
+      </div>
+      <div className="overflow-x-auto">
       <table className="w-full min-w-[480px] border-collapse text-left text-[13px]">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -556,7 +601,15 @@ function RecordTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
+          {shown.length === 0 && (
+            <tr>
+              <td colSpan={headings.length + (editable ? 1 : 0)} className="px-4 py-8 text-center">
+                <p className="text-[13px] font-semibold text-ac-fg">{`No ${noun} matches`}</p>
+                <p className="mt-1 text-[12px] text-ac-muted">Try another name or filter.</p>
+              </td>
+            </tr>
+          )}
+          {shown.map((r) => (
             <tr key={r.id} className="border-b border-ac-border last:border-0">
               <th scope="row" className="px-4 py-3 font-semibold text-ac-fg">
                 <span className="flex items-center gap-2.5">
@@ -585,6 +638,7 @@ function RecordTable({
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

@@ -102,24 +102,36 @@ describe("MyTickets", () => {
   it("filters by category, priority and status, with is and is not chips (L1079-1116, L2314)", async () => {
     show(fake().api);
     await userEvent.click(await screen.findByRole("radio", { name: /^All/ }));
-    const filter = screen.getByRole("button", { name: "Filter" });
-    expect(filter.getAttribute("aria-expanded")).toBe("false");
-    await userEvent.click(filter);
-    expect(filter.getAttribute("aria-expanded")).toBe("true");
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Category" }), "hr");
+    // UX-E-202: the kit's Filter popover, fields with icons, values with counts, several per field.
+    const pick = async (field: RegExp, value: RegExp) => {
+      const filter = screen.getByRole("button", { name: /^Filter/ });
+      filter.focus();
+      await userEvent.keyboard("{Enter}");
+      const item = await screen.findByRole("menuitem", { name: field });
+      item.focus();
+      await userEvent.keyboard("{ArrowRight}");
+      await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: value }));
+      await userEvent.keyboard("{Escape}{Escape}");
+    };
+    await pick(/Category/, /^HR/);
     expect(rowTexts()).toEqual(["Update permanent addressHD-2026-0003 · HR"]);
     const chip = screen.getByRole("group", { name: "Filter: Category is HR" });
     await userEvent.click(within(chip).getByRole("button", { name: "Operator is. Switch to is not" }));
     expect(screen.getByRole("group", { name: "Filter: Category is not HR" })).toBeTruthy();
     expect(rowTexts()).toHaveLength(3);
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Priority" }), "urgent");
+    await pick(/Priority/, /^Urgent/);
     expect(rowTexts()).toEqual(["Access card not working at gate 2HD-2026-0004 · Facilities"]);
-    expect(screen.getByRole("button", { name: "Filter, 2 active" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Filter, 2 applied" })).toBeTruthy();
     await userEvent.click(within(screen.getByRole("group", { name: "Filter: Priority is Urgent" })).getByRole("button", { name: "Remove Priority filter" }));
     expect(rowTexts()).toHaveLength(3);
     await userEvent.click(screen.getByRole("button", { name: "Clear all" }));
     expect(rowTexts()).toHaveLength(4);
     expect(screen.queryByRole("group", { name: /^Filter:/ })).toBeNull();
+    // Two values of one field: either matches.
+    await pick(/Category/, /^HR/);
+    await pick(/Category/, /^Facilities/);
+    expect(screen.getByRole("group", { name: "Filter: Category is HR or Facilities" })).toBeTruthy();
+    expect(rowTexts()).toHaveLength(2);
   });
 
   it("opens the form from a topic, preset to its team, Normal and the topic in the subject (L2307)", async () => {

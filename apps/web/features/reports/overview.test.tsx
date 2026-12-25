@@ -366,7 +366,10 @@ describe("PeopleOverview", () => {
   it("follows the export's header, KPIs, attendance and leave cards (UX-A-032 to UX-A-035)", async () => {
     const { container } = render(<PeopleOverview api={api().api} today="2026-12-12" can={all} asOf="Saturday, 12 December 2026, 10:30" />);
     expect(screen.getByRole("heading", { level: 1, name: "People overview" })).toBeTruthy();
-    expect(screen.getByText(/^As of Saturday, 12 December 2026, 10:30/)).toBeTruthy();
+    // The "as of" line is the header's eyebrow, a line of its own above the title (PageHeader eyebrow).
+    const eyebrow = screen.getByText("As of Saturday, 12 December 2026, 10:30");
+    expect(eyebrow.nextElementSibling?.tagName).toBe("H1");
+    expect(screen.getByText(/^Headcount, attendance and leave across/)).toBeTruthy();
     const group = await screen.findByRole("radiogroup", { name: "Branch" });
     expect(within(group).getByRole("radio", { name: "All branches" }).getAttribute("aria-checked")).toBe("true");
     // UX-A-033: the comparison sits beside the value, in a tone.

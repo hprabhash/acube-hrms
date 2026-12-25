@@ -146,7 +146,7 @@ const MoreLink = ({
  * table; UX-A-038, UX-A-039). */
 const Bar = ({ pct, className = "h-2 rounded-[2px]" }: { pct: number; className?: string }) => (
   <span aria-hidden="true" className={cn("block overflow-hidden bg-ac-surface-2", className)}>
-    <span className="block h-full bg-(--ac-c2)" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
+    <span className="block h-full bg-(--ac-c2) transition-[width] duration-(--duration-slow) ease-(--ease-out)" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
   </span>
 );
 
@@ -259,11 +259,12 @@ export function PeopleOverview({
   const across = branches.length > 0 ? branches.map((b) => b.name).join(", ") : "all branches";
   return (
     <div className="grid gap-5">
-      {/* UX-A-032: the header with the "as of" line, the short subtitle and the branch filter at
-          its right. The kit's header has no eyebrow slot, so "As of" opens the description. */}
+      {/* UX-A-032: the header with the "as of" eyebrow, the short subtitle and the branch filter at
+          its right. */}
       <PageHeader
+        eyebrow={asOf ? `As of ${asOf}` : undefined}
         title="People overview"
-        description={`${asOf ? `As of ${asOf}. ` : ""}Headcount, attendance and leave across ${across}.`}
+        description={`Headcount, attendance and leave across ${across}.`}
         actions={<BranchFilter branches={branches} value={branchId} onChange={setBranchId} />}
       />
       <OverviewCards

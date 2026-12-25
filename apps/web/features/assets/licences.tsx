@@ -6,7 +6,7 @@
 // employee sees the software they have a seat of on My assets. The API checks again.
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { AppWindow, ArrowLeft, PencilLine, Plus } from "lucide-react";
+import { AppWindow, ArrowLeft, Pencil, Plus, UserRoundPlus } from "lucide-react";
 import {
   EmptyState,
   ErrorState,
@@ -378,10 +378,11 @@ export function LicencePage({
           {canManage && (
             <div className="flex flex-wrap gap-2">
               <button type="button" className={buttonClass} onClick={() => setDialog("edit")}>
-                <PencilLine aria-hidden="true" className="size-4" />
+                <Pencil aria-hidden="true" className="size-4" />
                 Edit
               </button>
               <button type="button" className={primaryClass} onClick={() => setDialog("give")}>
+                <UserRoundPlus aria-hidden="true" className="size-4" />
                 Give a seat
               </button>
             </div>

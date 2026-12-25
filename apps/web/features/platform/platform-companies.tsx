@@ -8,7 +8,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import { useSearchParams } from "next/navigation";
 import { Building2, CircleAlert, LayoutGrid, MailWarning, Plus, Rows3, Search, ShieldOff, ShieldCheck, Send } from "lucide-react";
 import { RadioGroup } from "@/components/app/radio-group";
-import { buttonClass, Busy, cardClass, dangerClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, PageMain, primaryClass, SelectField, TabIcon, tabClass, TabLinks, tabStripClass, TextField } from "@/components/app/kit";
+import { buttonClass, Busy, cardClass, dangerClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, PageMain, primaryClass, SelectField, TabIcon, tabClass, TabLinks, tabStripClass, TextField, IconTip } from "@/components/app/kit";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -167,24 +167,25 @@ export function CompaniesView({
                 ["cards", "Cards", LayoutGrid],
               ] as const
             ).map(([v, label, Icon]) => (
-              <button
-                key={v}
-                type="button"
-                role="radio"
-                aria-checked={view === v}
-                aria-label={label}
-                onClick={() => setView(v)}
-                className={cn("grid size-8 place-items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50", view === v ? "bg-ac-hover text-ac-fg" : "text-ac-muted hover:text-ac-fg")}
-              >
-                <Icon aria-hidden="true" className="size-4" />
-              </button>
+              <IconTip key={v} tip={label}>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={view === v}
+                  aria-label={label}
+                  onClick={() => setView(v)}
+                  className={cn("grid size-8 place-items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50", view === v ? "bg-ac-hover text-ac-fg" : "text-ac-muted hover:text-ac-fg")}
+                >
+                  <Icon aria-hidden="true" className="size-4" />
+                </button>
+              </IconTip>
             ))}
           </RadioGroup>
         </div>
 
         {shown.length === 0 ? (
           companies.length === 0 ? (
-            <EmptyState title="No companies yet" action={<button type="button" className={primaryClass} onClick={() => setAdding(true)}>Add company</button>}>
+            <EmptyState title="No companies yet" action={<button type="button" className={primaryClass} onClick={() => setAdding(true)}><Plus aria-hidden="true" className="size-4" />Add company</button>}>
               Add the first company: it starts empty, with default settings, and its first administrator is invited.
             </EmptyState>
           ) : (
@@ -349,12 +350,6 @@ function AddCompany({ create, onClose, onCreated }: { create: CompaniesActions["
         </div>
         <form ref={formRef} noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="grid flex-1 content-start gap-4 overflow-y-auto px-5 py-4">
-            {problem && (
-              <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-                <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-                {problem}
-              </p>
-            )}
             <TextField label="Company name" value={f.name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={200} disabled={busy} autoComplete="off" />
             <TextField label="Legal name (optional)" value={f.legalName} onChange={field("legalName")} error={errors.legalName} maxLength={300} disabled={busy} autoComplete="off" />
             <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
@@ -405,6 +400,12 @@ function AddCompany({ create, onClose, onCreated }: { create: CompaniesActions["
               The invitation is emailed. You never see its link.
             </p>
           </div>
+          {problem && (
+            <p role="alert" className="mx-5 mb-3 flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
+              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+              {problem}
+            </p>
+          )}
           <div className="flex flex-wrap justify-end gap-2 border-t border-ac-border px-5 py-3">
             <button type="button" className={buttonClass} disabled={busy} onClick={onClose}>
               Cancel
@@ -540,8 +541,7 @@ function CompanySheet({
                   <p className="text-[12px] text-ac-muted">Revokes the open invitation and emails a new one to the same address. Allowed only while no administrator is active.</p>
                   <div>
                     <button type="button" className={buttonClass} disabled={busy} onClick={reissue}>
-                      <Busy busy={busy} label="Re-issuing…">
-                        <Send aria-hidden="true" className="size-4" />
+                      <Busy busy={busy} label="Re-issuing…" icon={Send}>
                         Re-issue invitation
                       </Busy>
                     </button>
@@ -652,12 +652,6 @@ function StatusDialog({
             : "People can sign in again. Reactivation restores sign-in only."}
         </DialogDescription>
         <form noValidate onSubmit={submit} className="grid gap-4">
-          {problem && (
-            <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-              {problem}
-            </p>
-          )}
           <div className="grid gap-1.5">
             <Label htmlFor={id} className="text-[13px] text-ac-fg">
               Reason
@@ -683,6 +677,12 @@ function StatusDialog({
               </p>
             )}
           </div>
+          {problem && (
+            <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
+              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+              {problem}
+            </p>
+          )}
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" className={buttonClass} disabled={busy} onClick={onClose}>
               Cancel

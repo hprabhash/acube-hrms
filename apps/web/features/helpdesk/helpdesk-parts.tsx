@@ -7,8 +7,9 @@
 // status segment, Sort and Group (UX-E-200), and "Showing n of N" with page buttons (UX-E-201).
 // The design's card view is not drawn: the table is the only view (recorded, UX-E-200).
 import { Fragment, useId, useMemo, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, CircleCheck, Filter as FilterIcon, IndianRupee, Laptop, Layers, Search, TriangleAlert, User, Warehouse, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleCheck, IndianRupee, Laptop, Layers, Search, TriangleAlert, User, Warehouse, X } from "lucide-react";
 import { buttonClass, IconTip, inputClass } from "@/components/app/kit";
+import { FilterMenu, type FilterField as FilterMenuField, type FilterValue } from "@/components/app/filter-menu";
 import { RadioGroup } from "@/components/app/radio-group";
 import { avatarColour, initials } from "@/components/shell/account-menu";
 import { cn } from "@/lib/utils";
@@ -179,7 +180,7 @@ export function SlaMeter({ ticket }: { ticket: Ticket }) {
         <span className="text-[11.5px] whitespace-nowrap text-ac-muted tabular-nums">{c.sub}</span>
       </span>
       <span aria-hidden="true" className="mt-1.5 block h-[5px] overflow-hidden rounded-[3px] bg-ac-surface-2">
-        <span className={cn("block h-full rounded-[3px]", fill)} style={{ width: `${c.percent}%` }} />
+        <span className={cn("block h-full rounded-[3px] transition-[width] duration-(--duration-slow) ease-(--ease-out)", fill)} style={{ width: `${c.percent}%` }} />
       </span>
     </span>
   );
@@ -239,7 +240,6 @@ export function TicketTable({
   const [q, setQ] = useState("");
   const [seg, setSeg] = useState<Segment>("open");
   const [filters, setFilters] = useState<Filter[]>([]);
-  const [filtering, setFiltering] = useState(false);
   const handler = viewer === "handler";
   const [sortBy, setSortBy] = useState<SortBy>("default");
   const [groupBy, setGroupBy] = useState<GroupBy>("none");
@@ -261,11 +261,30 @@ export function TicketTable({
   const cols = handler ? 7 : 5;
   const count = (s: Segment) => rows.filter((t) => inSegment(t.status, s)).length;
 
-  const setFilter = (field: FilterField, value: string) => {
+  const setFilter = (field: FilterField, values: string[]) => {
     setPage(0);
     setFilters((fs) => {
-      const rest = fs.filter((f) => f.field !== field);
-      return value ? [...rest, { field, value, not: fs.find((f) => f.field === field)?.not ?? false }] : rest;
+      const at = fs.findIndex((f) => f.field === field);
+      if (values.length === 0) return fs.filter((f) => f.field !== field);
+      if (at < 0) return [...fs, { field, values, not: false }];
+      return fs.map((f, i) => (i === at ? { ...f, values } : f));
+    });
+  };
+  // The kit's Filter popover (Main.dc.html .ac-filter; L1080, L2314): each field with its icon, its
+  // values with their counts, several values a field.
+  const filterFields: FilterMenuField[] = (Object.keys(OPTIONS) as FilterField[]).map((field) => ({
+    id: field,
+    label: FILTER_WORDS[field],
+    icon: FIELD_ICON[field],
+    options: OPTIONS[field].map((v) => ({ value: v, label: filterValueWords(field, v, viewer), count: rows.filter((t) => t[field] === v).length })),
+  }));
+  const filterValue: FilterValue = Object.fromEntries(filters.map((f) => [f.field, f.values]));
+  const pickFilters = (v: FilterValue) => {
+    setPage(0);
+    setFilters((fs) => {
+      const kept = fs.filter((f) => v[f.field]?.length).map((f) => ({ ...f, values: v[f.field]! }));
+      const added = (Object.keys(v) as FilterField[]).filter((k) => v[k]?.length && !fs.some((f) => f.field === k)).map((k) => ({ field: k, values: v[k]!, not: false }));
+      return [...kept, ...added];
     });
   };
   const flip = (field: FilterField) => setFilters((fs) => fs.map((f) => (f.field === field ? { ...f, not: !f.not } : f)));
@@ -289,18 +308,7 @@ export function TicketTable({
             className={cn(inputClass, "h-8 w-[250px] max-w-full pl-8 text-[13px] max-[720px]:w-full")}
           />
         </span>
-        <button
-          type="button"
-          aria-expanded={filtering}
-          aria-controls={`${id}-filters`}
-          aria-label={filters.length ? `Filter, ${filters.length} active` : "Filter"}
-          onClick={() => setFiltering((f) => !f)}
-          className={cn(buttonClass, "h-8 border-transparent px-2.5 text-ac-fg-2 hover:text-ac-fg", filtering && "bg-ac-hover")}
-        >
-          <FilterIcon aria-hidden="true" className="size-3.5" />
-          Filter
-          {filters.length > 0 && <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ac-primary px-1 text-[11px] font-semibold text-ac-primary-fg tabular-nums">{filters.length}</span>}
-        </button>
+        <FilterMenu fields={filterFields} value={filterValue} onChange={pickFilters} />
         <select aria-label="Sort" value={sortBy} onChange={(e) => (setSortBy(e.target.value as SortBy), setPage(0))} className={cn(inputClass, "h-8 w-auto border-transparent bg-transparent text-[13px] text-ac-fg-2 hover:bg-ac-hover")}>
           {SORTS.map(([v, words]) => (
             <option key={v} value={v}>
@@ -334,39 +342,11 @@ export function TicketTable({
           ))}
         </RadioGroup>
       </div>
-      {filtering && (
-        <div id={`${id}-filters`} role="group" aria-label="Filters" className="flex flex-wrap gap-3 px-4 pb-3">
-          {(Object.keys(OPTIONS) as FilterField[]).map((field) => (
-            <div key={field} className="grid gap-1">
-              <label htmlFor={`${id}-f-${field}`} className="flex items-center gap-1.5 text-[12px] font-medium text-ac-fg-2">
-                {(() => {
-                  const Icon = FIELD_ICON[field];
-                  return <Icon aria-hidden="true" className="size-3.5 text-ac-muted" />;
-                })()}
-                {FILTER_WORDS[field]}
-              </label>
-              <select
-                id={`${id}-f-${field}`}
-                value={filters.find((f) => f.field === field)?.value ?? ""}
-                onChange={(e) => setFilter(field, e.target.value)}
-                className={cn(inputClass, "h-8 w-[180px] text-[13px]")}
-              >
-                <option value="">Any</option>
-                {OPTIONS[field].map((v) => (
-                  <option key={v} value={v}>
-                    {`${filterValueWords(field, v, viewer)} (${rows.filter((t) => t[field] === v).length})`}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ))}
-        </div>
-      )}
       {filters.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
           {filters.map((f) => {
             const label = FILTER_WORDS[f.field];
-            const value = filterValueWords(f.field, f.value, viewer);
+            const value = f.values.map((v) => filterValueWords(f.field, v, viewer)).join(" or ");
             const op = f.not ? "is not" : "is";
             return (
               <span key={f.field} role="group" aria-label={`Filter: ${label} ${op} ${value}`} className="inline-flex h-[30px] items-center overflow-hidden rounded-lg border border-ac-border bg-ac-card text-[12px]">
@@ -387,10 +367,10 @@ export function TicketTable({
                 <button
                   type="button"
                   aria-label={`Remove ${label} filter`}
-                  onClick={() => setFilter(f.field, "")}
+                  onClick={() => setFilter(f.field, [])}
                   className="grid h-full place-items-center px-2 text-ac-muted outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:ring-inset"
                 >
-                  <X aria-hidden="true" className="size-3" />
+                  <X aria-hidden="true" className="size-3.5" />
                 </button>
               </span>
             );

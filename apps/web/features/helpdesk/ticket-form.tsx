@@ -115,7 +115,6 @@ export function RaiseTicketForm({ api, preset, onClose, onDone }: { api: ApiClie
         </div>
         <form ref={formRef} noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-5 pt-[18px] pb-5">
-            {problem && <Problem>{problem}</Problem>}
             <div className="grid gap-1.5">
               <span id={id("category-l")} className={label}>
                 Team
@@ -174,6 +173,12 @@ export function RaiseTicketForm({ api, preset, onClose, onDone }: { api: ApiClie
               {err("priority")}
             </div>
           </div>
+          {/* The refusal sits over the footer, by the button just pressed (UX-F-047). */}
+          {problem && (
+            <div className="px-5 pb-3">
+              <Problem>{problem}</Problem>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-ac-border bg-ac-card/90 py-3 pr-4 pl-5">
             <button type="button" className={cn(buttonClass, "h-8")} disabled={busy} onClick={onClose}>
               Cancel

@@ -8,6 +8,7 @@ import { useEffect, useId, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { ImageUp, Trash2 } from "lucide-react";
 import { Busy, buttonClass } from "@/components/app/kit";
+import { Skeleton } from "@/components/ui/skeleton";
 import { goToSignIn } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
@@ -49,7 +50,8 @@ function Preview({ api, fileId, alt, noun }: { api: ApiClient; fileId: string; a
     };
   }, [api, fileId]);
   if (url === "failed") return <p className="text-[12px] text-ac-muted">The {noun} cannot be shown just now.</p>;
-  if (!url) return <p className="text-[12px] text-ac-muted">Loading the {noun}…</p>;
+  // A placeholder of the image's box, so the image lands where it was (UX-F-044).
+  if (!url) return <Skeleton role="status" aria-label={`Loading the ${noun}`} className="h-16 w-48 rounded" />;
   // A signed storage link, not an optimisable asset.
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={url} alt={alt} className="max-h-16 max-w-48 rounded border border-ac-border bg-white object-contain p-1" />;
@@ -138,8 +140,7 @@ export function LetterheadImages({
                     }}
                   />
                   <label htmlFor={inputId} aria-hidden="true" className={cn(buttonClass, "cursor-pointer", busy !== null && "pointer-events-none opacity-60")}>
-                    <Busy busy={busy === slot.key} label="Saving…">
-                      <ImageUp aria-hidden="true" className="size-4" />
+                    <Busy busy={busy === slot.key} label="Saving…" icon={ImageUp}>
                       {current ? `Replace the ${slot.noun}` : `Upload a ${slot.noun}`}
                     </Busy>
                   </label>

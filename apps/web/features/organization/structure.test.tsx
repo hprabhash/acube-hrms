@@ -242,6 +242,28 @@ describe("DepartmentsPanel", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("finds departments by name and by what they are part of (UX-B-027)", async () => {
+    const user = userEvent.setup();
+    const ops = { id: "d3", name: "Operations", parentDepartmentId: null, status: "active", version: '"5"' };
+    const { api } = store("/departments", [qa, eng, ops]);
+    render(<DepartmentsPanel api={api} canManage />);
+    const table = await screen.findByRole("table", { name: "Departments" });
+    const names = () => within(table).queryAllByRole("rowheader").map((r) => r.textContent);
+    await user.type(screen.getByRole("searchbox", { name: "Search departments" }), "qual");
+    expect(names()).toEqual(["Quality Assurance"]);
+    await user.clear(screen.getByRole("searchbox", { name: "Search departments" }));
+    const filter = screen.getByRole("button", { name: "Filter" });
+    filter.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menuitem", { name: /Part of/ });
+    await user.keyboard("{ArrowRight}");
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: /Top level/ }));
+    await user.keyboard("{Escape}{Escape}");
+    expect(names()).toEqual(["Engineering", "Operations"]);
+    await user.type(screen.getByRole("searchbox", { name: "Search departments" }), "zzz");
+    expect(within(table).getByText("No department matches")).toBeTruthy();
+  });
+
   it("adds a sub-department", async () => {
     const user = userEvent.setup();
     const { api, calls } = store("/departments", [eng]);

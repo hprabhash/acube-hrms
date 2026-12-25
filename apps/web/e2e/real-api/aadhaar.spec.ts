@@ -50,7 +50,7 @@ test("Devi gives her last 4 Aadhaar digits with consent, and HR sees them masked
   const hm = hr.getByRole("main");
   await hr.goto("/hr/employees");
   await hm.getByLabel("Search employees").fill("Devi");
-  await hm.getByRole("button", { name: "Search" }).click();
+  await hm.getByLabel("Search employees").press("Enter");
   await hm.getByRole("table", { name: "Employees" }).getByRole("link", { name: "Devi D" }).click({ timeout: 15_000 });
   const theirs = hm.getByRole("region", { name: "Aadhaar" });
   await expect(theirs).toContainText(`XXXX XXXX ${last4}`, { timeout: 15_000 });

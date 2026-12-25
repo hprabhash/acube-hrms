@@ -56,7 +56,7 @@ test("an administrator finds a change in the audit log and reads their notificat
   await main.getByLabel("Action", { exact: true }).fill("client.created");
   await main.getByRole("button", { name: "Apply" }).click();
   await expect(first).toContainText("client.created", { timeout: 15_000 });
-  await main.getByRole("button", { name: "Export CSV" }).click();
+  await main.getByRole("button", { name: "Export log" }).click();
   await expect(main.getByText("Audit export ready")).toBeVisible({ timeout: 30_000 });
   const [csv] = await Promise.all([page.waitForEvent("download"), main.getByRole("button", { name: "Download CSV" }).click()]);
   expect(csv.suggestedFilename()).toMatch(/^audit-log-\d{4}-\d{2}-\d{2}\.csv$/);

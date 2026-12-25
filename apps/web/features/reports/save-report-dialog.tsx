@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { FormDialog, SelectField, TextField } from "@/components/app/kit";
+import { Skeleton } from "@/components/ui/skeleton";
 import { failMessage } from "@/lib/api-result";
 import type { Scope } from "./reports-client";
 import {
@@ -36,7 +37,12 @@ export function RolePicker({
         only what their own access shows.
       </p>
       {roles === null ? (
-        <p className="text-[13px] text-ac-muted">Loading roles…</p>
+        // The shape of the role list that replaces it (UX-F-044).
+        <div role="status" aria-label="Loading roles" className="grid gap-2 rounded-lg border border-ac-border p-2">
+          <Skeleton className="h-4 w-1/2 rounded" />
+          <Skeleton className="h-4 w-2/5 rounded" />
+          <Skeleton className="h-4 w-3/5 rounded" />
+        </div>
       ) : (
         <div className="grid max-h-[160px] gap-1 overflow-y-auto rounded-lg border border-ac-border p-2">
           {roles.map((r) => (

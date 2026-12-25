@@ -45,7 +45,7 @@ test("HR adds and assigns a shift; a late check-in is marked, recorded only", as
   // She assigns it from Ishaan's record, from today.
   await hr.goto("/hr/employees");
   await main.getByLabel("Search employees").fill("Ishaan");
-  await main.getByRole("button", { name: "Search" }).click();
+  await main.getByLabel("Search employees").press("Enter");
   await main.getByRole("table", { name: "Employees" }).getByRole("link", { name: "Ishaan I" }).click();
   await hr.getByRole("tab", { name: "Attendance" }).click({ timeout: 15_000 });
   const card = main.getByRole("region", { name: "Shift", exact: true });

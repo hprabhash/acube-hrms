@@ -11,6 +11,7 @@ import {
 } from "@/components/app/kit";
 import { SavedReportScreen } from "@/features/reports/screens";
 import { pageSession } from "@/lib/page-access";
+import { ArrowLeft } from "lucide-react";
 
 export const metadata: Metadata = { title: "Saved report" };
 
@@ -29,6 +30,7 @@ export default async function SavedReportPage({
           title="Saved report"
           actions={
             <Link href="/reports/saved" className={buttonClass}>
+              <ArrowLeft aria-hidden="true" className="size-4" />
               Saved reports
             </Link>
           }

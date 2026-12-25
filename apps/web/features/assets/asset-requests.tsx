@@ -265,7 +265,7 @@ export function AssetRequests({
                             >
                               {(() => {
                                 const Icon = STAGE_ICON[to];
-                                return Icon ? <Icon aria-hidden="true" className="size-[15px]" /> : null;
+                                return Icon ? <Icon aria-hidden="true" className="size-4" /> : null;
                               })()}
                               {STAGE_ACTIONS[to]}
                             </button>

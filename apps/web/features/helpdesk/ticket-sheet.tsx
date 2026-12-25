@@ -17,6 +17,7 @@ import { useFocusAfter } from "@/components/app/focus-after";
 import { buttonClass, ErrorState, FormDialog, inputClass, LoadingRows, primaryClass, TabCount, TabIcon, tabClass, tabStripClass } from "@/components/app/kit";
 import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -386,7 +387,7 @@ export function TicketSheet({
                       <span className="inline-flex h-[22px] items-center rounded-full bg-ac-surface-2 px-2 text-[11.5px] font-semibold text-ac-fg-2">{`Updated ${updatedWords(t.updatedAt, timeZone)}`}</span>
                     </>
                   ) : (
-                    <span>Loading</span>
+                    <Skeleton role="status" aria-label="Loading" className="h-4 w-64 max-w-full rounded" />
                   )}
                 </div>
               </DialogDescription>

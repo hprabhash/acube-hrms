@@ -182,8 +182,7 @@ export function EmailSendingPage({ api, timeZone }: { api: ApiClient; timeZone: 
           </p>
           <div>
             <button type="button" className={buttonClass} disabled={busy} onClick={() => void test()}>
-              <Busy busy={busy} label="Sending…">
-                <Send aria-hidden="true" className="size-4" />
+              <Busy busy={busy} label="Sending…" icon={Send}>
                 Send test email
               </Busy>
             </button>

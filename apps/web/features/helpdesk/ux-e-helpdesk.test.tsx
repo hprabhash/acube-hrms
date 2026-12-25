@@ -58,8 +58,14 @@ describe("Tickets table (UX-E-200, 201, 202, 211)", () => {
   it("draws the field's icon in a filter chip", async () => {
     render(<MyTickets api={fake().api} timeZone={TZ} />);
     await screen.findByRole("table", { name: "My tickets" });
-    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
-    await userEvent.selectOptions(screen.getByLabelText("Category"), "hr");
+    const filter = screen.getByRole("button", { name: "Filter" });
+    filter.focus();
+    await userEvent.keyboard("{Enter}");
+    // The fields carry their icons in the menu too (L2314).
+    expect((await screen.findByRole("menuitem", { name: /Category/ })).querySelector("svg")).toBeTruthy();
+    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: /^HR/ }));
+    await userEvent.keyboard("{Escape}{Escape}");
     expect(screen.getByRole("group", { name: "Filter: Category is HR" }).querySelector("svg")).toBeTruthy();
   });
 });

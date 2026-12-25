@@ -18,6 +18,7 @@ import {
   type SuspensionRequestSummary,
 } from "./platform-client";
 import { SignedOutState, dateTime, usePlatformLoad } from "./platform-parts";
+import { Check } from "lucide-react";
 
 const shortId = (id: string) => `req-${id.replace(/-/g, "").slice(0, 6)}`;
 
@@ -96,6 +97,7 @@ export function SecondAdminRequestsView({ api }: { api: ApiClient }) {
                           setOpen(r);
                         }}
                       >
+                        <Check aria-hidden="true" className="size-4" />
                         Fulfil
                       </button>
                     </td>

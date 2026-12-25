@@ -55,7 +55,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Se
   return (
     <>
       <AppHeader title="Employees" />
-      <PageMain>
+      <PageMain wide>
         {can("employees.directory.view") ? (
           <DirectoryScreen
             csrfToken={session.csrfToken}

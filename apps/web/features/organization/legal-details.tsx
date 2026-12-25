@@ -197,12 +197,6 @@ export function LegalDetailsForm({ api }: { api: ApiClient }) {
         </p>
       )}
       {!d.canChange && !locked && <p className="text-[13px] text-ac-muted">Only an organisation administrator for all branches changes these.</p>}
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
       <form
         noValidate
         className="grid gap-6"
@@ -266,6 +260,12 @@ export function LegalDetailsForm({ api }: { api: ApiClient }) {
               </div>
             ))}
           </fieldset>
+        )}
+        {problem && (
+          <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+            <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+            {problem}
+          </p>
         )}
         {editable && (
           <div className="flex flex-wrap gap-2">

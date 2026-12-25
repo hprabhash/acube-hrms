@@ -6,20 +6,7 @@
 // BR-AST-001; owner decision 2026-12-16 item 16).
 import { useEffect, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import {
-  ArrowLeft,
-  ArrowRightLeft,
-  CalendarClock,
-  CircleAlert,
-  PencilLine,
-  Plus,
-  QrCode as QrCodeIcon,
-  Search,
-  Undo2,
-  Upload,
-  UserRoundPlus,
-  Wrench,
-} from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, CalendarClock, CircleAlert, Pencil, Plus, QrCode as QrCodeIcon, Search, Undo2, Upload, UserRoundPlus, Wrench, Save } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -37,6 +24,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { FormDrawer, Segmented } from "@/components/app/form-drawer";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { toasts } from "@/components/app/toast";
@@ -169,17 +157,17 @@ export function AssetInventory({
           <>
             {/* Z-37c (D-27 (8)): the warranty and refresh due report. */}
             <a href="/assets/due" className={buttonClass}>
-              <CalendarClock aria-hidden="true" className="size-[15px]" />
+              <CalendarClock aria-hidden="true" className="size-4" />
               Due dates
             </a>
             {/* Z-37d (D-27 (9), (10)): labels for anyone with asset access; the import for IT. */}
             <a href="/assets/labels" className={buttonClass}>
-              <QrCodeIcon aria-hidden="true" className="size-[15px]" />
+              <QrCodeIcon aria-hidden="true" className="size-4" />
               Labels
             </a>
             {canManage && (
               <a href="/assets/import" className={buttonClass}>
-                <Upload aria-hidden="true" className="size-[15px]" />
+                <Upload aria-hidden="true" className="size-4" />
                 Import CSV
               </a>
             )}
@@ -189,7 +177,7 @@ export function AssetInventory({
                 className={primaryClass}
                 onClick={() => setAdding(true)}
               >
-                <Plus aria-hidden="true" className="size-[15px]" />
+                <Plus aria-hidden="true" className="size-4" />
                 Add asset
               </button>
             )}
@@ -511,9 +499,10 @@ function AssetDialog({
   }
 
   return (
-    <FormDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
+    // The export's right drawer (Assets drawer spec L2294; UX-E-108): more than four fields, so a
+    // drawer, with Type as chips and the required fields marked.
+    <FormDrawer
+      onClose={onClose}
       title={asset ? `Edit ${asset.tag}` : "Add asset"}
       description={
         asset
@@ -521,10 +510,18 @@ function AssetDialog({
           : "A new device starts in stock. Hand it over from its page."
       }
       submitLabel={asset ? "Save" : "Add asset"}
+      submitIcon={asset ? <Save aria-hidden="true" className="size-4" /> : <Plus aria-hidden="true" className="size-4" />}
       busy={busy}
       problem={problem}
       onSubmit={() => void submit()}
     >
+      <Segmented
+        label="Type"
+        required
+        value={f.category}
+        options={Object.entries(CATEGORY_WORDS).map(([value, label]) => ({ value: value as AssetCategory, label }))}
+        onChange={(v) => setF((x) => ({ ...x, category: v }))}
+      />
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField
           label="Tag"
@@ -534,15 +531,6 @@ function AssetDialog({
           error={errors.tag}
           hint="Stored in capitals"
           onChange={set("tag")}
-        />
-        <SelectField
-          label="Type"
-          value={f.category}
-          options={Object.entries(CATEGORY_WORDS).map(([value, label]) => ({
-            value,
-            label,
-          }))}
-          onChange={set("category")}
         />
       </div>
       <TextField
@@ -572,39 +560,39 @@ function AssetDialog({
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField
-          label="Serial number (optional)"
+          label="Serial number"
           value={f.serialNumber}
           maxLength={60}
           onChange={set("serialNumber")}
         />
         <TextField
-          label="Vendor (optional)"
+          label="Vendor"
           value={f.vendor}
           maxLength={120}
           onChange={set("vendor")}
         />
         <TextField
-          label="Purchase date (optional)"
+          label="Purchase date"
           type="date"
           value={f.purchaseDate}
           onChange={set("purchaseDate")}
         />
         <TextField
-          label="Value in rupees (optional)"
+          label="Value in rupees"
           inputMode="decimal"
           value={f.purchaseValue}
           error={errors.purchaseValue}
           onChange={set("purchaseValue")}
         />
         <TextField
-          label="Warranty ends (optional)"
+          label="Warranty ends"
           type="date"
           value={f.warrantyEnd}
           error={errors.warrantyEnd}
           onChange={set("warrantyEnd")}
         />
         <TextField
-          label="Refresh due (optional)"
+          label="Refresh due"
           type="date"
           hint="When the device is due to be replaced"
           value={f.refreshOn}
@@ -623,12 +611,12 @@ function AssetDialog({
         )}
       </div>
       <TextField
-        label="Notes (optional)"
+        label="Notes"
         value={f.notes}
         maxLength={1000}
         onChange={set("notes")}
       />
-    </FormDialog>
+    </FormDrawer>
   );
 }
 
@@ -747,7 +735,7 @@ export function AssetPage({
                 className={buttonClass}
                 onClick={() => setDialog("edit")}
               >
-                <PencilLine aria-hidden="true" className="size-[15px]" />
+                <Pencil aria-hidden="true" className="size-4" />
                 Edit
               </button>
               {/* Send for repair (L1055-1060; UX-E-110, IMP-323): an in-stock device only; a held
@@ -770,7 +758,7 @@ export function AssetPage({
                   className={primaryClass}
                   onClick={() => setDialog("assign")}
                 >
-                  <UserRoundPlus aria-hidden="true" className="size-[15px]" />
+                  <UserRoundPlus aria-hidden="true" className="size-4" />
                   Hand over
                 </button>
               )}
@@ -780,7 +768,7 @@ export function AssetPage({
                   className={buttonClass}
                   onClick={() => setDialog("transfer")}
                 >
-                  <ArrowRightLeft aria-hidden="true" className="size-[15px]" />
+                  <ArrowRightLeft aria-hidden="true" className="size-4" />
                   Transfer
                 </button>
               )}
@@ -790,7 +778,7 @@ export function AssetPage({
                   className={primaryClass}
                   onClick={() => setDialog("return")}
                 >
-                  <Undo2 aria-hidden="true" className="size-[15px]" />
+                  <Undo2 aria-hidden="true" className="size-4" />
                   Record return
                 </button>
               )}

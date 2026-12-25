@@ -6,7 +6,7 @@
 // versioned, audited, lockable. Provisional: the legal adviser confirms; no compliance is claimed.
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { Lock, ShieldCheck } from "lucide-react";
+import { Lock, ShieldCheck, Check, Save } from "lucide-react";
 import { Busy, ErrorState, FormDialog, LoadingRows, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Fail } from "@/lib/api-result";
@@ -172,7 +172,7 @@ function TermsStatus({ edit }: { edit: TermsEdit }) {
       {t.canConfirm && !t.confirmedBy && (
         <div>
           <button type="button" className={primaryClass} disabled={busy} onClick={() => void confirm()}>
-            <Busy busy={busy} label="Confirming…">
+            <Busy icon={Check} busy={busy} label="Confirming…">
               Confirm and lock the terms
             </Busy>
           </button>
@@ -206,11 +206,6 @@ function ErasureDocuments({ edit }: { edit: TermsEdit }) {
       <p className="text-[13px] text-ac-muted">
         The uploads an approved erasure and the former employees&apos; documents period remove. The Aadhaar card follows its own rule.
       </p>
-      {problem && (
-        <p role="alert" className="text-[13px] text-ac-error">
-          {problem}
-        </p>
-      )}
       <fieldset className="grid gap-2 sm:grid-cols-2" disabled={!t.canEdit || busy}>
         <legend className="sr-only">Documents an erasure removes</legend>
         {t.erasableDocumentTypes.map((d) => (
@@ -227,8 +222,13 @@ function ErasureDocuments({ edit }: { edit: TermsEdit }) {
       </fieldset>
       {t.canEdit ? (
         <div>
+          {problem && (
+            <p role="alert" className="text-[13px] text-ac-error">
+              {problem}
+            </p>
+          )}
           <button type="button" className={primaryClass} disabled={busy} onClick={() => void save()}>
-            <Busy busy={busy} label="Saving…">
+            <Busy icon={Save} busy={busy} label="Saving…">
               Save the document list
             </Busy>
           </button>
@@ -295,11 +295,6 @@ function PeriodsForm({
         void submit();
       }}
     >
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
       <ul className="grid gap-3">
         {settings.map((c) => {
           const row = rows[c.key]!;
@@ -347,6 +342,11 @@ function PeriodsForm({
       </ul>
       {!readOnly && (
         <div>
+          {problem && (
+            <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+              {problem}
+            </p>
+          )}
           <button type="submit" className={primaryClass} disabled={off}>
             <Busy busy={busy} label="Saving…">
               Save retention periods

@@ -5,26 +5,13 @@
 // the record's version and position changes from a date. The server decides and answers;
 // nothing here is optimistic.
 import { dropParam, onQuickAction } from "@/features/shell/header-logic";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { BadgeCheck, CalendarDays, CircleAlert, IdCard, Mail, Pencil, Phone, Plus, Undo2, UserRound } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { BadgeCheck, CalendarDays, CircleAlert, IdCard, Mail, Pencil, Phone, Plus, Undo2, UserRound, Save, ArrowUpDown, Building2, Search, Users, X } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import {
-  Busy,
-  EmptyState,
-  ErrorState,
-  FormDialog,
-  LoadingRows,
-  PageHeader,
-  SelectField,
-  StatusPill,
-  TabIcon,
-  TextField,
-  buttonClass,
-  cardClass,
-  primaryClass,
-  tabClass,
-  tabStripClass,
-} from "@/components/app/kit";
+import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, PageHeader, SelectField, StatusPill, TabIcon, TextField, buttonClass, cardClass, primaryClass, tabClass, tabStripClass, IconTip, inputClass } from "@/components/app/kit";
+import { FormDrawer } from "@/components/app/form-drawer";
+import { FilterMenu, type FilterValue } from "@/components/app/filter-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { TabIconName } from "@/components/app/tab-icons";
 import { fieldMessage, goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
@@ -96,6 +83,14 @@ const STATUSES: { id: "" | EmployeeStatus; label: string }[] = [
   { id: "probation", label: "Probation" },
   { id: "on_notice", label: "On notice" },
   { id: "exited", label: "Exited" },
+];
+
+/** The directory's orders (the API's sort values). */
+const SORTS: { value: DirectorySort; label: string }[] = [
+  { value: "lastName", label: "Last name, A to Z" },
+  { value: "-lastName", label: "Last name, Z to A" },
+  { value: "employeeCode", label: "Employee ID, lowest first" },
+  { value: "-employeeCode", label: "Employee ID, highest first" },
 ];
 
 /** A calendar date (YYYY-MM-DD) as "12 Jul 2021". */
@@ -213,6 +208,7 @@ export function EmployeeDirectory({
   useEffect(() => (canManage ? onQuickAction("add-employee", () => setAdding(true)) : undefined), [canManage]);
   const choices = useChoices(api);
   const generation = useRef(0);
+  const toolbarId = useId();
 
   const key = JSON.stringify(query);
   // The query the rows on screen answer; until the current one's answer arrives, the old
@@ -229,31 +225,61 @@ export function EmployeeDirectory({
   }, [api, query]);
   const settled = shown === key;
 
-  const build = (status = query.status): Query | null => {
-    const q = text.trim();
+  type Picks = { status?: EmployeeStatus; text: string; branch: string; department: string; sort: DirectorySort };
+  const picks = (): Picks => ({ status: query.status, text, branch, department, sort });
+  // Turns the toolbar's choices into the API query; null while the search text is one character.
+  const build = (p: Picks, strict: boolean): Query | null => {
+    const q = p.text.trim();
     if (q.length === 1) {
-      setTextError("Enter at least 2 characters.");
+      if (strict) setTextError("Enter at least 2 characters.");
       return null;
     }
     setTextError(undefined);
     return {
       ...(q ? { q } : {}),
-      ...(status ? { status } : {}),
-      ...(branch ? { branchId: branch } : {}),
-      ...(department ? { departmentId: department } : {}),
-      ...(sort !== "lastName" ? { sort } : {}),
+      ...(p.status ? { status: p.status } : {}),
+      ...(p.branch ? { branchId: p.branch } : {}),
+      ...(p.department ? { departmentId: p.department } : {}),
+      ...(p.sort !== "lastName" ? { sort: p.sort } : {}),
     };
   };
+  const apply = (over: Partial<Picks>, strict = false) => {
+    const next = build({ ...picks(), ...over }, strict);
+    if (next) setQuery(next);
+  };
+
+  // UX-B-012: the search runs as you type, after a short pause; Enter runs it at once.
+  const typed = useRef(false);
+  useEffect(() => {
+    if (!typed.current) return;
+    const t = setTimeout(() => apply({}), 350);
+    return () => clearTimeout(t);
+    // Only the text starts the pause; the other choices apply at once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text]);
 
   function search(e: FormEvent) {
     e.preventDefault();
-    const next = build();
-    if (next) setQuery(next);
+    apply({}, true);
   }
 
   function pickStatus(status: "" | EmployeeStatus) {
-    const next = build(status || undefined);
-    if (next) setQuery(next);
+    apply({ status: status || undefined });
+  }
+
+  function pickFilters(v: FilterValue) {
+    // One value per field: the directory's API filters by one branch and one department.
+    const last = (xs?: string[]) => xs?.at(-1) ?? "";
+    const nextBranch = last(v.branch);
+    const nextDepartment = last(v.department);
+    setBranch(nextBranch);
+    setDepartment(nextDepartment);
+    apply({ branch: nextBranch, department: nextDepartment });
+  }
+
+  function pickSort(next: DirectorySort) {
+    setSort(next);
+    apply({ sort: next });
   }
 
   async function showMore() {
@@ -287,65 +313,113 @@ export function EmployeeDirectory({
       />
     )}
     <section aria-label="Directory" className={cn(cardClass, "min-w-0")}>
-      <div className="grid gap-3 border-b border-ac-border px-5 py-4">
+      {/* The export's table toolbar (Employees.dc.html L1019-1045; UX-B-012): the inline search
+          with its icon, the Filter and Sort menus, and the status segment on the right. */}
+      <div className="grid gap-2.5 border-b border-ac-border px-4 py-3">
         {!header && addButton && <div className="flex justify-end">{addButton}</div>}
-        <div role="group" aria-label="Status" className="flex flex-wrap gap-1.5">
-          {STATUSES.map((s) => (
-            <button
-              key={s.id || "all"}
-              type="button"
-              aria-pressed={(query.status ?? "") === s.id}
-              onClick={() => pickStatus(s.id)}
-              className={cn(buttonClass, "h-8", (query.status ?? "") === s.id && "border-ac-primary bg-ac-primary-soft text-ac-primary-soft-fg")}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-        <form role="search" aria-label="Find employees" onSubmit={search} noValidate className="flex flex-wrap items-end gap-3">
-          <TextField
-            label="Search employees"
-            hint="Name or employee ID"
-            value={text}
-            maxLength={100}
-            onChange={(e) => setText(e.target.value)}
-            error={textError}
-            className="min-w-[200px] flex-1"
-          />
+        <div className="flex flex-wrap items-start gap-2">
+          <form role="search" aria-label="Find employees" onSubmit={search} noValidate className="grid w-[250px] gap-1 max-sm:w-full">
+            <div className="relative">
+              <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ac-muted" />
+              <input
+                type="search"
+                aria-label="Search employees"
+                placeholder="Search name or employee ID"
+                value={text}
+                maxLength={100}
+                onChange={(e) => {
+                  typed.current = true;
+                  setText(e.target.value);
+                }}
+                aria-invalid={textError ? true : undefined}
+                aria-describedby={textError ? `${toolbarId}-q` : undefined}
+                className={cn(inputClass, "h-8 pl-8 text-[13px]")}
+              />
+            </div>
+            {textError && (
+              <p id={`${toolbarId}-q`} className="text-[12px] text-ac-error">
+                {textError}
+              </p>
+            )}
+          </form>
           {choices && (
-            <>
-              <SelectField
-                label="Branch"
-                value={branch}
-                onChange={(e) => setBranch(e.target.value)}
-                options={[{ value: "", label: "All branches" }, ...choices.branches]}
-                className="w-[180px]"
-              />
-              <SelectField
-                label="Department"
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                options={[{ value: "", label: "All departments" }, ...choices.departments]}
-                className="w-[180px]"
-              />
-            </>
+            <FilterMenu
+              fields={[
+                { id: "branch", label: "Branch", icon: Building2, options: choices.branches },
+                { id: "department", label: "Department", icon: Users, options: choices.departments },
+              ]}
+              value={{ ...(branch ? { branch: [branch] } : {}), ...(department ? { department: [department] } : {}) }}
+              onChange={pickFilters}
+            />
           )}
-          <SelectField
-            label="Sort"
-            value={sort}
-            onChange={(e) => setSort(e.target.value as DirectorySort)}
-            options={[
-              { value: "lastName", label: "Last name, A to Z" },
-              { value: "-lastName", label: "Last name, Z to A" },
-              { value: "employeeCode", label: "Employee ID, lowest first" },
-              { value: "-employeeCode", label: "Employee ID, highest first" },
-            ]}
-            className="w-[200px]"
-          />
-          <button type="submit" className={cn(buttonClass, "mb-[22px]")}>
-            Search
-          </button>
-        </form>
+          <DropdownMenu>
+            <DropdownMenuTrigger className={buttonClass}>
+              <ArrowUpDown aria-hidden="true" className="size-4" />
+              Sort
+              <span className="sr-only">{`, ${SORTS.find((o) => o.value === sort)?.label}`}</span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="min-w-[220px]">
+              <DropdownMenuRadioGroup value={sort} onValueChange={(v) => pickSort(v as DirectorySort)}>
+                {SORTS.map((o) => (
+                  <DropdownMenuRadioItem key={o.value} value={o.value}>
+                    {o.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {/* The status segment (.tseg): a filter, so pressed buttons, not tabs. Counts per status
+              wait for a count from the API (recorded). */}
+          <div role="group" aria-label="Status" className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-md:ml-0">
+            {STATUSES.map((s) => {
+              const on = (query.status ?? "") === s.id;
+              return (
+                <button
+                  key={s.id || "all"}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => pickStatus(s.id)}
+                  className={cn(
+                    "inline-flex h-[26px] items-center rounded-[7px] px-2.5 text-[12px] outline-none ac-hit transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                    on ? "bg-ac-card font-semibold text-ac-fg shadow-(--ac-shadow)" : "font-medium text-ac-muted hover:text-ac-fg",
+                  )}
+                >
+                  {s.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        {(branch || department) && choices && (
+          <ul aria-label="Applied filters" className="flex flex-wrap gap-1.5">
+            {(
+              [
+                ["branch", "Branch", Building2, branch, choices.branches],
+                ["department", "Department", Users, department, choices.departments],
+              ] as const
+            )
+              .filter(([, , , v]) => v)
+              .map(([field, label, Icon, v, opts]) => {
+                const words = opts.find((o) => o.value === v)?.label ?? v;
+                return (
+                  <li key={field} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-ac-border bg-ac-card pr-1 pl-2.5 text-[12px] text-ac-fg-2">
+                    <Icon aria-hidden="true" className="size-3.5 text-ac-muted" />
+                    {label}: <span className="font-semibold text-ac-fg">{words}</span>
+                    <IconTip tip="Remove filter">
+                      <button
+                        type="button"
+                        aria-label={`Remove filter ${label}: ${words}`}
+                        onClick={() => pickFilters({ ...(field !== "branch" && branch ? { branch: [branch] } : {}), ...(field !== "department" && department ? { department: [department] } : {}) })}
+                        className="grid size-5 place-items-center rounded-full text-ac-muted outline-none ac-hit hover:bg-ac-hover hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
+                      >
+                        <X aria-hidden="true" className="size-3.5" />
+                      </button>
+                    </IconTip>
+                  </li>
+                );
+              })}
+          </ul>
+        )}
       </div>
 
       {page.kind === "loading" || !settled ? (
@@ -531,6 +605,16 @@ function employmentWords(x: Pick<Employee, "employmentType" | "contractEnds">): 
   return x.employmentType === "fixed_term" && x.contractEnds ? `${words}, ends ${formatDate(x.contractEnds)}` : words;
 }
 
+/** A drawer's field group heading (Employees.dc.html .dw-head: 12px/700 uppercase, a dashed rule above). */
+function DrawerSection({ title, note, first = false }: { title: string; note?: string; first?: boolean }) {
+  return (
+    <div className={cn("-mx-5 flex items-baseline gap-2 px-5", !first && "border-t border-dashed border-ac-border pt-3.5")}>
+      <h3 className="text-[12px] font-bold tracking-[.06em] text-ac-fg-2 uppercase">{title}</h3>
+      {note && <p className="text-[12px] text-ac-muted">{note}</p>}
+    </div>
+  );
+}
+
 function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; choices: Choices; onClose: () => void; onDone: (x: Employee) => void }) {
   const [f, setF] = useState<CreateForm>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof CreateForm, string>>>({});
@@ -604,23 +688,30 @@ function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; 
   }
 
   return (
-    <FormDialog open onOpenChange={(o) => !o && onClose()} title="Add employee" description="The employee ID is issued when you save." submitLabel="Add employee" busy={busy} problem={problem} onSubmit={submit}>
+    // The export's right drawer (Employees.dc.html L1338-1360; UX-B-015): fields under the Basics
+    // and Job headings, required ones marked with the red asterisk.
+    <FormDrawer title="Add employee" description="The employee ID is issued when you save." submitLabel="Add employee" submitIcon={<Plus aria-hidden="true" className="size-4" />} busy={busy} problem={problem} onClose={onClose} onSubmit={submit}>
+      <DrawerSection title="Basics" first />
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField label="First name" value={f.firstName} maxLength={100} onChange={set("firstName")} error={errors.firstName} autoComplete="off" />
-        <TextField label="Last name" value={f.lastName} maxLength={100} onChange={set("lastName")} error={errors.lastName} autoComplete="off" />
-        <TextField label="Middle name (optional)" value={f.middleName} maxLength={100} onChange={set("middleName")} error={errors.middleName} />
-        <TextField label="Preferred name (optional)" value={f.preferredName} maxLength={100} onChange={set("preferredName")} error={errors.preferredName} />
-        <TextField label="Work email (optional)" type="email" value={f.workEmail} maxLength={320} onChange={set("workEmail")} error={errors.workEmail} hint="Needed later to invite them to sign in" />
-        <TextField label="Mobile (optional)" type="tel" value={f.mobilePhone} maxLength={20} onChange={set("mobilePhone")} error={errors.mobilePhone} />
-        <TextField label="Date of birth (optional)" type="date" value={f.birthDate} onChange={set("birthDate")} error={errors.birthDate} />
-        <SelectField label="Gender (optional)" value={f.gender} onChange={set("gender")} error={errors.gender} options={GENDER_OPTIONS} />
-        <TextField label="Joining date" type="date" value={f.joiningDate} onChange={set("joiningDate")} error={errors.joiningDate} />
-        <SelectField label="Employment type" value={f.employmentType} onChange={set("employmentType")} error={errors.employmentType} options={EMPLOYMENT_OPTIONS} />
+        <TextField label="First name" required value={f.firstName} maxLength={100} onChange={set("firstName")} error={errors.firstName} autoComplete="off" />
+        <TextField label="Last name" required value={f.lastName} maxLength={100} onChange={set("lastName")} error={errors.lastName} autoComplete="off" />
+        <TextField label="Middle name" value={f.middleName} maxLength={100} onChange={set("middleName")} error={errors.middleName} />
+        <TextField label="Preferred name" value={f.preferredName} maxLength={100} onChange={set("preferredName")} error={errors.preferredName} />
+        <TextField label="Work email" type="email" value={f.workEmail} maxLength={320} onChange={set("workEmail")} error={errors.workEmail} hint="Needed later to invite them to sign in" />
+        <TextField label="Mobile" type="tel" value={f.mobilePhone} maxLength={20} onChange={set("mobilePhone")} error={errors.mobilePhone} />
+        <TextField label="Date of birth" type="date" value={f.birthDate} onChange={set("birthDate")} error={errors.birthDate} />
+        <SelectField label="Gender" value={f.gender} onChange={set("gender")} error={errors.gender} options={GENDER_OPTIONS} />
+      </div>
+      <DrawerSection title="Job" note="The first position runs from the joining date" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField label="Joining date" required type="date" value={f.joiningDate} onChange={set("joiningDate")} error={errors.joiningDate} />
+        <SelectField label="Employment type" required value={f.employmentType} onChange={set("employmentType")} error={errors.employmentType} options={EMPLOYMENT_OPTIONS} />
         {f.employmentType === "fixed_term" && (
-          <TextField label="Contract ends" type="date" value={f.contractEnds} onChange={set("contractEnds")} error={errors.contractEnds} />
+          <TextField label="Contract ends" required type="date" value={f.contractEnds} onChange={set("contractEnds")} error={errors.contractEnds} />
         )}
         <SelectField
           label="Status"
+          required
           value={f.status}
           onChange={set("status")}
           options={[
@@ -628,18 +719,17 @@ function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; 
             { value: "active", label: "Active" },
           ]}
         />
+        {choices ? (
+          <>
+            <SelectField label="Branch" required value={f.branchId} onChange={set("branchId")} error={errors.branchId} options={[{ value: "", label: "Choose" }, ...choices.branches]} />
+            <SelectField label="Department" required value={f.departmentId} onChange={set("departmentId")} error={errors.departmentId} options={[{ value: "", label: "Choose" }, ...choices.departments]} />
+            <SelectField label="Designation" required value={f.designationId} onChange={set("designationId")} error={errors.designationId} options={[{ value: "", label: "Choose" }, ...choices.designations]} />
+          </>
+        ) : (
+          <p className="text-[13px] text-ac-muted sm:col-span-2">Choosing a branch, department and designation needs access to the organisation structure.</p>
+        )}
       </div>
-      {choices ? (
-        <fieldset className="grid gap-4 sm:grid-cols-3">
-          <legend className="mb-2 text-[13px] font-semibold text-ac-fg">First position, from the joining date</legend>
-          <SelectField label="Branch" value={f.branchId} onChange={set("branchId")} error={errors.branchId} options={[{ value: "", label: "Choose" }, ...choices.branches]} />
-          <SelectField label="Department" value={f.departmentId} onChange={set("departmentId")} error={errors.departmentId} options={[{ value: "", label: "Choose" }, ...choices.departments]} />
-          <SelectField label="Designation" value={f.designationId} onChange={set("designationId")} error={errors.designationId} options={[{ value: "", label: "Choose" }, ...choices.designations]} />
-        </fieldset>
-      ) : (
-        <p className="text-[13px] text-ac-muted">Choosing a branch, department and designation needs access to the organisation structure.</p>
-      )}
-    </FormDialog>
+    </FormDrawer>
   );
 }
 
@@ -789,8 +879,7 @@ export function EmployeeProfile({
           <div className="flex flex-wrap gap-2">
             {canInvite && (x.signInStatus === "none" || x.signInStatus === "invited") && (
               <button type="button" className={canManage ? buttonClass : x.signInStatus === "invited" ? buttonClass : primaryClass} disabled={inviting} onClick={sendInvitation}>
-                <Busy busy={inviting} label="Sending…">
-                  <Mail aria-hidden="true" className="size-4" />
+                <Busy busy={inviting} label="Sending…" icon={Mail}>
                   {x.signInStatus === "invited" ? "Resend invitation" : "Send invitation"}
                 </Busy>
               </button>
@@ -1034,6 +1123,7 @@ function BankAccounts({ api, employee, canManage, onAdded }: { api: ApiClient; e
         </div>
         {canManage && (
           <button type="button" className={primaryClass} onClick={() => setAdding(true)}>
+            <Plus aria-hidden="true" className="size-4" />
             Add bank account
           </button>
         )}
@@ -1810,6 +1900,7 @@ function Employment({ api, employee, canManage, onChanged }: { api: ApiClient; e
         </div>
         {canManage && (
           <button type="button" className={primaryClass} onClick={() => setChanging(true)}>
+            <Pencil aria-hidden="true" className="size-4" />
             Change position
           </button>
         )}
@@ -2081,27 +2172,35 @@ function EditDialog({
   }
 
   return (
-    <FormDialog open onOpenChange={(o) => !o && onClose()} title="Edit profile" description={`${employee.displayName} · ${employee.employeeCode}`} submitLabel="Save" busy={busy} problem={problem} onSubmit={submit}>
+    // The same right drawer as Add employee (UX-B-015), its fields under Basics, Job and Contact.
+    <FormDrawer title="Edit profile" description={`${employee.displayName} · ${employee.employeeCode}`} submitLabel="Save" submitIcon={<Save aria-hidden="true" className="size-4" />} busy={busy} problem={problem} onClose={onClose} onSubmit={submit}>
+      <DrawerSection title="Basics" first />
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField label="First name" value={f.firstName} maxLength={100} onChange={set("firstName")} error={errors.firstName} />
-        <TextField label="Last name" value={f.lastName} maxLength={100} onChange={set("lastName")} error={errors.lastName} />
-        <TextField label="Middle name (optional)" value={f.middleName} maxLength={100} onChange={set("middleName")} error={errors.middleName} />
-        <TextField label="Preferred name (optional)" value={f.preferredName} maxLength={100} onChange={set("preferredName")} error={errors.preferredName} />
-        <TextField label="Work email (optional)" type="email" value={f.workEmail} maxLength={320} onChange={set("workEmail")} error={errors.workEmail} />
-        <TextField label="Mobile (optional)" type="tel" value={f.mobilePhone} maxLength={20} onChange={set("mobilePhone")} error={errors.mobilePhone} />
-        <TextField label="Date of birth (optional)" type="date" value={f.birthDate} onChange={set("birthDate")} error={errors.birthDate} />
-        <SelectField label="Gender (optional)" value={f.gender} onChange={set("gender")} error={errors.gender} options={GENDER_OPTIONS} />
-        <TextField label="Joining date" type="date" value={f.joiningDate} onChange={set("joiningDate")} error={errors.joiningDate} />
-        <SelectField label="Employment type" value={f.employmentType} onChange={set("employmentType")} error={errors.employmentType} options={EMPLOYMENT_OPTIONS} />
+        <TextField label="First name" required value={f.firstName} maxLength={100} onChange={set("firstName")} error={errors.firstName} />
+        <TextField label="Last name" required value={f.lastName} maxLength={100} onChange={set("lastName")} error={errors.lastName} />
+        <TextField label="Middle name" value={f.middleName} maxLength={100} onChange={set("middleName")} error={errors.middleName} />
+        <TextField label="Preferred name" value={f.preferredName} maxLength={100} onChange={set("preferredName")} error={errors.preferredName} />
+        <TextField label="Work email" type="email" value={f.workEmail} maxLength={320} onChange={set("workEmail")} error={errors.workEmail} />
+        <TextField label="Mobile" type="tel" value={f.mobilePhone} maxLength={20} onChange={set("mobilePhone")} error={errors.mobilePhone} />
+        <TextField label="Date of birth" type="date" value={f.birthDate} onChange={set("birthDate")} error={errors.birthDate} />
+        <SelectField label="Gender" value={f.gender} onChange={set("gender")} error={errors.gender} options={GENDER_OPTIONS} />
+      </div>
+      <DrawerSection title="Job" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField label="Joining date" required type="date" value={f.joiningDate} onChange={set("joiningDate")} error={errors.joiningDate} />
+        <SelectField label="Employment type" required value={f.employmentType} onChange={set("employmentType")} error={errors.employmentType} options={EMPLOYMENT_OPTIONS} />
         {f.employmentType === "fixed_term" && (
-          <TextField label="Contract ends" type="date" value={f.contractEnds} onChange={set("contractEnds")} error={errors.contractEnds} />
+          <TextField label="Contract ends" required type="date" value={f.contractEnds} onChange={set("contractEnds")} error={errors.contractEnds} />
         )}
-        <SelectField label="Working time" value={f.workPercent} onChange={set("workPercent")} error={errors.workPercent} options={WORK_PERCENT_OPTIONS} />
+        <SelectField label="Working time" required value={f.workPercent} onChange={set("workPercent")} error={errors.workPercent} options={WORK_PERCENT_OPTIONS} />
+      </div>
+      <DrawerSection title="Contact" />
+      <div className="grid gap-4 sm:grid-cols-2">
         {HR_CONTACT.map((c) => (
           <TextField
             key={c.key}
             className={c.key.endsWith("Address") ? "sm:col-span-2" : undefined}
-            label={`${c.label} (optional)`}
+            label={c.label}
             type={"type" in c ? c.type : "text"}
             inputMode={c.key.endsWith("Pin") ? "numeric" : undefined}
             value={f[c.key]}
@@ -2111,6 +2210,6 @@ function EditDialog({
           />
         ))}
       </div>
-    </FormDialog>
+    </FormDrawer>
   );
 }

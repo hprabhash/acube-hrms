@@ -6,6 +6,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { CircleAlert } from "lucide-react";
 import { Busy, buttonClass, inputClass, primaryClass, TextField } from "@/components/app/kit";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -66,7 +67,12 @@ export function TrialSeats({ company, actions }: { company: Tenant; actions: Lim
       {failed ? (
         <p className="text-[12px] text-ac-muted">The trial and seats couldn&apos;t be loaded.</p>
       ) : !limits ? (
-        <p className="text-[12px] text-ac-muted">Loading…</p>
+        // The shape of the two lines and the button that replace it (UX-F-044).
+        <div role="status" aria-label="Loading the trial and seats" className="grid gap-2">
+          <Skeleton className="h-4 w-3/5 rounded" />
+          <Skeleton className="h-4 w-2/5 rounded" />
+          <Skeleton className="h-8 w-28 rounded-xs" />
+        </div>
       ) : (
         <>
           <p className={cn("text-[13px]", limits.state === "read_only" ? "text-ac-error" : limits.state === "grace" ? "text-ac-warning" : "text-ac-fg")}>{planLine(limits)}</p>
@@ -152,12 +158,6 @@ function LimitsDialog({
           After the trial&apos;s last day the company has 14 days of grace, then becomes read-only until you extend or clear the trial. Clear the date when the company converts. Data is never deleted.
         </DialogDescription>
         <form noValidate onSubmit={submit} className="grid gap-4">
-          {problem && (
-            <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-              {problem}
-            </p>
-          )}
           <TextField label="Trial ends on" type="date" value={trial} onChange={(e) => setTrial(e.target.value)} disabled={busy} hint="Leave it blank for no trial." />
           <TextField
             label="Seat limit"
@@ -193,6 +193,12 @@ function LimitsDialog({
               </p>
             )}
           </div>
+          {problem && (
+            <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
+              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+              {problem}
+            </p>
+          )}
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" className={buttonClass} disabled={busy} onClick={onClose}>
               Cancel

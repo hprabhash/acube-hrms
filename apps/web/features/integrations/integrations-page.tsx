@@ -10,7 +10,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
-import { Busy, ErrorState, LoadingRows, TextField, buttonClass, cardClass } from "@/components/app/kit";
+import { Busy, ErrorState, LoadingRows, TextField, buttonClass, cardClass, IconTip } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Switch } from "@/components/ui/switch";
 import { failMessage } from "@/lib/api-result";
@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { toasts } from "@/components/app/toast";
 import { DOMAIN_MESSAGE, checkDomain, listIntegrations, setGoogleAllowed, setGoogleDomains, type Integration } from "./integrations-client";
 import { CATEGORY, INITIALS, cardOf } from "./integrations-logic";
+import { X } from "lucide-react";
 
 const TONE = {
   ok: "bg-ac-success-soft text-ac-success",
@@ -215,15 +216,17 @@ function GoogleDomains({ domains, busy, onSave }: { domains: string[]; busy: boo
           {domains.map((d) => (
             <li key={d} className="inline-flex items-center gap-1 rounded-full bg-ac-hover py-0.5 pr-1 pl-2.5 text-[12px] text-ac-fg">
               {d}
-              <button
-                type="button"
-                aria-label={`Remove ${d}`}
-                disabled={busy}
-                onClick={() => void onSave(domains.filter((x) => x !== d))}
-                className="grid size-6 place-items-center rounded-full text-ac-muted hover:bg-ac-border hover:text-ac-fg focus-visible:outline-2 focus-visible:outline-ac-focus"
-              >
-                <span aria-hidden="true">×</span>
-              </button>
+              <IconTip tip={`Remove ${d}`}>
+                <button
+                  type="button"
+                  aria-label={`Remove ${d}`}
+                  disabled={busy}
+                  onClick={() => void onSave(domains.filter((x) => x !== d))}
+                  className="grid size-6 place-items-center rounded-full text-ac-muted hover:bg-ac-border hover:text-ac-fg focus-visible:outline-2 focus-visible:outline-ac-focus"
+                >
+                  <X aria-hidden="true" className="size-3.5" />
+                </button>
+              </IconTip>
             </li>
           ))}
         </ul>

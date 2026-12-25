@@ -56,7 +56,7 @@ test("Devi adds a family member and nominates them; HR sees the nomination", asy
   const hm = hr.getByRole("main");
   await hr.goto("/hr/employees");
   await hm.getByLabel("Search employees").fill("Devi");
-  await hm.getByRole("button", { name: "Search" }).click();
+  await hm.getByLabel("Search employees").press("Enter");
   await hm.getByRole("table", { name: "Employees" }).getByRole("link", { name: "Devi D" }).click({ timeout: 15_000 });
   await hm.getByRole("tab", { name: "Family" }).click({ timeout: 15_000 });
   await expect(hm.getByRole("region", { name: "Family members" })).toContainText(`${name} · Sibling`, { timeout: 15_000 });

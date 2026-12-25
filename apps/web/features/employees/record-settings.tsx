@@ -98,12 +98,6 @@ export function RecordSettingsForm({ api, canManage }: { api: ApiClient; canMana
           {lockLine(setting.lock)}. An org admin unlocks it in Admin › Policy settings.
         </p>
       )}
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
       <form
         noValidate
         className="grid gap-3"
@@ -154,6 +148,12 @@ export function RecordSettingsForm({ api, canManage }: { api: ApiClient; canMana
             </p>
           )}
         </div>
+        {problem && (
+          <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+            <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+            {problem}
+          </p>
+        )}
         {editable && (
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy}>

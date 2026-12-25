@@ -115,13 +115,17 @@ describe("AuditLog", () => {
     });
     const opened: string[] = [];
     const user = userEvent.setup();
-    const { container } = render(<AuditLog api={api} timeZone="Asia/Kolkata" canExport pollMs={1} openUrl={(u) => opened.push(u)} />);
+    const { container } = render(<AuditLog api={api} timeZone="Asia/Kolkata" canExport pollMs={1} openUrl={(u) => opened.push(u)} header={{ title: "Audit log" }} />);
     await screen.findByRole("table", { name: "Audit events" });
+    // UX-B-040: Export log is a header action, not part of the filter form.
+    const exportButton = screen.getByRole("button", { name: "Export log" });
+    expect(screen.getByRole("form", { name: "Filter audit events" }).contains(exportButton)).toBe(false);
+    expect(exportButton.closest("div.rounded-\\[14px\\]")?.querySelector("h1")?.textContent).toBe("Audit log");
     await user.type(screen.getByLabelText("Action"), "employee.updated");
     await user.type(screen.getByLabelText("From"), "2026-12-01");
     await user.type(screen.getByLabelText("To"), "2026-12-07");
     await user.click(screen.getByRole("button", { name: "Apply" }));
-    await user.click(await screen.findByRole("button", { name: "Export CSV" }));
+    await user.click(await screen.findByRole("button", { name: "Export log" }));
     const start = calls.find((c) => c.url === "/audit-events/exports")!;
     expect(start.body).toEqual({ from: "2026-11-30T18:30:00.000Z", to: "2026-12-07T18:30:00.000Z", action: "employee.updated" });
     expect(start.headers.get("idempotency-key")).toBeTruthy();
@@ -141,7 +145,7 @@ describe("AuditLog", () => {
     const user = userEvent.setup();
     render(<AuditLog api={api} timeZone="Asia/Kolkata" canExport pollMs={1} now={() => new Date("2026-12-20T06:00:00Z")} />);
     await screen.findByRole("table", { name: "Audit events" });
-    await user.click(screen.getByRole("button", { name: "Export CSV" }));
+    await user.click(screen.getByRole("button", { name: "Export log" }));
     const start = calls.find((c) => c.url === "/audit-events/exports")!;
     expect(start.body).toEqual({ from: "2026-11-20T18:30:00.000Z", to: "2026-12-20T18:30:00.000Z" });
     expect(await screen.findByText("Another export is running in your company. Try again when it finishes.")).toBeTruthy();
@@ -160,10 +164,10 @@ describe("AuditLog", () => {
     const user = userEvent.setup();
     render(<AuditLog api={api} timeZone="Asia/Kolkata" canExport pollMs={1} />);
     await screen.findByRole("table", { name: "Audit events" });
-    await user.click(screen.getByRole("button", { name: "Export CSV" }));
+    await user.click(screen.getByRole("button", { name: "Export log" }));
     expect(await screen.findByText("You have reached today's export limit. Try again tomorrow.")).toBeTruthy();
     answer = [202, { id: "op2", kind: "audit_export", status: "queued", createdAt: "2026-12-20T06:00:00Z", completedAt: null, result: null, error: null }];
-    await user.click(screen.getByRole("button", { name: "Export CSV" }));
+    await user.click(screen.getByRole("button", { name: "Export log" }));
     expect(await screen.findByText("This period has more than 100,000 events. Choose a shorter period and export again.")).toBeTruthy();
   });
 
@@ -171,7 +175,7 @@ describe("AuditLog", () => {
     const { api } = routedApi((c) => (c.url === "/audit-events" ? [200, page([event("a1")])] : [500]));
     render(<AuditLog api={api} timeZone="Asia/Kolkata" />);
     await screen.findByRole("table", { name: "Audit events" });
-    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Export log" })).toBeNull();
   });
 
   it("says when access is refused", async () => {

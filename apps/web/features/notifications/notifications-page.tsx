@@ -125,7 +125,7 @@ export function NotificationsPage({ api, timeZone, now }: { api: ApiClient; time
         actions={
           <>
             <Link href="/me/profile/notifications" className={cn(buttonClass, "h-8 rounded-md")}>
-              <SlidersHorizontal aria-hidden="true" className="size-[15px]" strokeWidth={1.75} />
+              <SlidersHorizontal aria-hidden="true" className="size-4" strokeWidth={1.75} />
               Preferences
             </Link>
             <button
@@ -136,7 +136,7 @@ export function NotificationsPage({ api, timeZone, now }: { api: ApiClient; time
               aria-label={isCategory(tab) ? `Mark all as read in ${categoryLabel(tab)}` : undefined}
               onClick={() => void readAll()}
             >
-              <Check aria-hidden="true" className="size-[15px]" strokeWidth={1.75} />
+              <Check aria-hidden="true" className="size-4" strokeWidth={1.75} />
               Mark all as read
             </button>
           </>
