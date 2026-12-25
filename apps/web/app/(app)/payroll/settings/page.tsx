@@ -24,25 +24,25 @@ export default async function PayrollSettingsPage() {
               <>
                 {canAll("payroll.settings.manage", "payroll.statutory.confirm") && (
                   <Link className={buttonClass} href="/payroll/settings/statutory-rules">
-                    <Scale aria-hidden="true" className="size-[15px]" />
+                    <Scale aria-hidden="true" className="size-4" />
                     Statutory rules
                   </Link>
                 )}
                 {canAll("payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage") && (
                   <>
                     <Link className={buttonClass} href="/payroll/settings/loans">
-                      <Wallet aria-hidden="true" className="size-[15px]" />
+                      <Wallet aria-hidden="true" className="size-4" />
                       Loans and advances
                     </Link>
                     <Link className={buttonClass} href="/payroll/settings/reimbursements">
-                      <Receipt aria-hidden="true" className="size-[15px]" />
+                      <Receipt aria-hidden="true" className="size-4" />
                       Reimbursements
                     </Link>
                   </>
                 )}
                 {canAll("payroll.settings.manage") && (
                   <Link className={buttonClass} href="/payroll/settings/statutory-outputs">
-                    <FileText aria-hidden="true" className="size-[15px]" />
+                    <FileText aria-hidden="true" className="size-4" />
                     Statutory outputs
                   </Link>
                 )}

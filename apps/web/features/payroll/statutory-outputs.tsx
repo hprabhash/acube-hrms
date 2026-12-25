@@ -12,7 +12,7 @@
 // approved run's files keep the settings in force at its approval.
 import { useMemo, useState } from "react";
 import { createApiClient, type ApiClient } from "@acube/api-client";
-import { CircleAlert, Download, FileText, Lock, TriangleAlert } from "lucide-react";
+import { CircleAlert, Download, FileText, Lock, RefreshCw, Save, TriangleAlert } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -200,7 +200,9 @@ function ZeroDayReasons({
             onSubmit(people.map((p) => ({ employeeCode: p, code: chosen[p] as ZeroDayCode })));
           }}
         >
-          Make the {word} again
+          <Busy busy={busy} label="Making the file" icon={RefreshCw}>
+            Make the {word} again
+          </Busy>
         </button>
       </div>
     </fieldset>
@@ -250,7 +252,11 @@ export function StatutoryFilings({
   const [last, setLast] = useState<StatutoryFile | null>(null);
   // Z-28d: the run and file the last ESI file came from, to make it again with reasons for zero days.
   const [lastRun, setLastRun] = useState<{ run: PayrollRun; what: RunOutput; word: string } | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  // UX-F-047: a refused export is an error toast, so the button just pressed stays where it was.
+  const setProblem = (words: string | null) => {
+    if (words) toasts.error({ title: words }, "statutory-file");
+    else toasts.dismiss("statutory-file");
+  };
 
   // D-08: the file is a private export file of the caller's, opened through a 5-minute link.
   async function open(f: StatutoryFile) {
@@ -299,15 +305,6 @@ export function StatutoryFilings({
   return (
     <div className="grid min-w-0 gap-5">
       <VerifyNote />
-      {problem && (
-        <p
-          role="alert"
-          className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
       {last && (
         <LastFile
           file={last}
@@ -383,13 +380,13 @@ function MonthEcr({
           type="button"
           className={buttonClass}
           disabled={busy !== null}
-          aria-busy={busy === "month-ecr"}
           aria-label={`ECR for all runs of ${monthName(chosen)} (download)`}
           onClick={() => onExport(chosen)}
         >
-          <Download aria-hidden="true" className="size-4" />
           {/* The visible words are part of the name (axe label-content-name-mismatch, WCAG 2.5.3). */}
-          ECR for all runs
+          <Busy busy={busy === "month-ecr"} label="Making the file" icon={Download}>
+            ECR for all runs
+          </Busy>
         </button>
       </div>
     </section>
@@ -461,12 +458,12 @@ function ApprovedRuns({
                           type="button"
                           className={buttonClass}
                           disabled={busy !== null}
-                          aria-busy={busy === `${r.id}:${what}`}
                           aria-label={`${word} for ${runName(r)} (download)`}
                           onClick={() => onExport(r, what, word)}
                         >
-                          <Download aria-hidden="true" className="size-4" />
-                          {word}
+                          <Busy busy={busy === `${r.id}:${what}`} label="Making the file" icon={Download}>
+                            {word}
+                          </Busy>
                         </button>
                       ))}
                     </div>
@@ -543,7 +540,7 @@ function Form130Draft({
           />
         )}
         <button type="submit" className={primaryClass} disabled={disabled || !employeeId}>
-          <Busy busy={busy} label="Drafting…">
+          <Busy busy={busy} label="Drafting Form 130" icon={Download}>
             Draft Form 130
           </Busy>
         </button>
@@ -682,12 +679,6 @@ export function StatutoryOutputSettingsForm({ api, canManage, today }: { api: Ap
         <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           {lockLine(setting.lock)}. An org admin unlocks it in Admin › Policy settings.
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
         </p>
       )}
       <form
@@ -848,10 +839,16 @@ export function StatutoryOutputSettingsForm({ api, canManage, today }: { api: Ap
           </ul>
         </div>
         {editable && dated.control({ disabled: busy, error: fromError })}
+        {problem && (
+          <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+            <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+            {problem}
+          </p>
+        )}
         {editable && (
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy}>
-              <Busy busy={busy} label="Saving…">
+              <Busy busy={busy} label="Saving" icon={Save}>
                 Save
               </Busy>
             </button>

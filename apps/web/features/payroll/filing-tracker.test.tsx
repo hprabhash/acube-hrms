@@ -1,6 +1,6 @@
 // Payroll › Statutory filings, the filing tracker (Z-28e; KL-157, KL-156 F3; Statutory.dc.html): the
 // filings each approved payroll month brings, with the due dates of the statutory rule family
-// filing_due (D-10), in Due, Filed and All tabs with an Authority filter, the four KPIs, and "Mark
+// filing_due (D-10), in Due, Filed and All tabs with an Authority filter (the Filter menu), the four KPIs, and "Mark
 // filed" with the challan or receipt number (and a TDS deposit's BSR code for Form 130 Part B).
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -86,9 +86,16 @@ describe("FilingTracker", () => {
     expect(within(screen.getByRole("table", { name: "Filings" })).getAllByRole("row")).toHaveLength(3);
     expect(screen.getByText("Filed 9 Nov 2026, late")).toBeTruthy();
     await user.click(screen.getByRole("tab", { name: /All/ }));
-    await user.selectOptions(screen.getByLabelText("Authority"), "EPFO");
+    // UX-D-036: the authority filter is the kit's Filter menu.
+    screen.getByRole("button", { name: "Filter" }).focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menuitem", { name: /Authority/ });
+    await user.keyboard("{ArrowRight}");
+    await screen.findByRole("menuitemcheckbox", { name: /EPFO/ });
+    await user.keyboard("{Enter}{Escape}{Escape}");
+    expect(screen.getByRole("button", { name: "Filter, 1 applied" })).toBeTruthy();
     expect(within(screen.getByRole("table", { name: "Filings" })).getAllByRole("row")).toHaveLength(3);
-  });
+  }, 15000); // axe and the Filter menu: slow under a full run
 
   it("marks a TDS deposit filed with its challan and BSR code, checking them first", async () => {
     let put: Call | undefined;

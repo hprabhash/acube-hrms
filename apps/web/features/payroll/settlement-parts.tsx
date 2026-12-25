@@ -7,8 +7,8 @@
 // Additions to the design (recorded, IMP-074): the API's lines replace the design's six fixed
 // ones, paise are shown when not zero, and the notes, receivable and due dates are drawn.
 import { useId, useState } from "react";
-import { CircleAlert, CircleHelp, Download, Info } from "lucide-react";
-import { buttonClass } from "@/components/app/kit";
+import { CircleHelp, Download, Info, TriangleAlert } from "lucide-react";
+import { Busy, buttonClass, IconTip } from "@/components/app/kit";
 import { goToSignIn } from "@/components/app/use-load";
 import type { Fail, Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -47,16 +47,18 @@ function Row({ k, v, sub, strong, about }: { k: string; v: React.ReactNode; sub?
           {k}
           {/* Z-27g (D-14 (6)): what the head is, on request. */}
           {about && (
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-controls={panel}
-              aria-label={`What is ${k}?`}
-              onClick={() => setOpen((o) => !o)}
-              className="grid size-5 place-items-center rounded-full text-ac-muted outline-none hover:bg-ac-hover hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
-            >
-              <CircleHelp aria-hidden="true" className="size-3.5" />
-            </button>
+            <IconTip tip={`What is ${k}?`}>
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={panel}
+                aria-label={`What is ${k}?`}
+                onClick={() => setOpen((o) => !o)}
+                className="grid size-5 place-items-center rounded-full text-ac-muted outline-none hover:bg-ac-hover hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
+              >
+                <CircleHelp aria-hidden="true" className="size-3.5" />
+              </button>
+            </IconTip>
           )}
         </span>
         {about && (
@@ -103,7 +105,7 @@ export function SettlementStatement({
     <div className="grid gap-4 text-[13px]">
       {s.gratuityReview && (
         <div role="note" className={cn("flex items-start gap-2 rounded-lg border border-ac-warning/40 px-3 py-2", SOFT.warning)}>
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           <p className="grid gap-0.5 text-ac-fg">
             <span className="font-semibold">Gratuity needs a review</span>
             {s.gratuityReviewReason && <span className="text-[12.5px] text-ac-fg-2">{s.gratuityReviewReason}</span>}
@@ -189,12 +191,12 @@ export function PdfButton({
         type="button"
         className={cn(buttonClass, className)}
         disabled={disabled || busy}
-        aria-busy={busy}
         aria-describedby={describedBy}
         onClick={() => void go()}
       >
-        <Download aria-hidden="true" className="size-4" />
-        {label}
+        <Busy busy={busy} label="Downloading the PDF" icon={Download}>
+          {label}
+        </Busy>
       </button>
       {problem && (
         <p role="alert" className="text-[12.5px] text-ac-error">

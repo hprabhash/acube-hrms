@@ -6,12 +6,14 @@
 // Payroll marks each filed with the number the authority gave (a TDS deposit's BSR code too).
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createApiClient, type ApiClient } from "@acube/api-client";
-import { cardClass, buttonClass, EmptyState, ErrorState, FormDialog, LoadingRows, SelectField, TextField } from "@/components/app/kit";
+import { cardClass, buttonClass, EmptyState, ErrorState, FormDialog, LoadingRows, TextField } from "@/components/app/kit";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { failMessage, type Result } from "@/lib/api-result";
 import { goToSignIn } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { cn } from "@/lib/utils";
+import { Landmark } from "lucide-react";
+import { FilterMenu, type FilterValue } from "@/components/app/filter-menu";
 import { dayWords } from "@/features/exits/exits-logic";
 import { money } from "./payroll-logic";
 import { Kpi, Kpis } from "./payroll-reports";
@@ -50,7 +52,8 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
   const year = taxYearStart(today);
   const [state, setState] = useState<Result<FilingList> | null>(null);
   const [tab, setTab] = useState<Tab>("due");
-  const [authority, setAuthority] = useState("");
+  // UX-D-036: the authority filter is the kit's Filter menu, left of the status segment.
+  const [filters, setFilters] = useState<FilterValue>({});
   const [marking, setMarking] = useState<StatutoryFiling | null>(null);
   const [removing, setRemoving] = useState<StatutoryFiling | null>(null);
 
@@ -74,7 +77,7 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
   const onTime = filed.filter((f) => f.record && f.record.filedOn <= f.dueDate);
   const paid = filed.filter((f) => f.record?.filedOn.slice(0, 7) === month && f.record.paid).map((f) => f.record?.paid ?? "0");
   const authorities = [...new Set(all.map((f) => f.authority))].sort();
-  const shown = all.filter((f) => (tab === "all" || (tab === "filed") === !!f.record) && (!authority || f.authority === authority));
+  const shown = all.filter((f) => (tab === "all" || (tab === "filed") === !!f.record) && (!filters.authority?.length || filters.authority.includes(f.authority)));
   const counts: Record<Tab, number> = { due: open.length, filed: filed.length, all: all.length };
 
   return (
@@ -104,15 +107,20 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
               {state.data.provisional ? " The payroll adviser confirms them in Payroll › Statutory rules." : ""}
             </p>
           </div>
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <Tabs tab={tab} counts={counts} onPick={setTab} />
-            <SelectField
-              label="Authority"
-              className="w-48"
-              value={authority}
-              onChange={(e) => setAuthority(e.target.value)}
-              options={[{ value: "", label: "All authorities" }, ...authorities.map((a) => ({ value: a, label: a }))]}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <FilterMenu
+              fields={[
+                {
+                  id: "authority",
+                  label: "Authority",
+                  icon: Landmark,
+                  options: authorities.map((a) => ({ value: a, label: a, count: all.filter((f) => f.authority === a).length })),
+                },
+              ]}
+              value={filters}
+              onChange={setFilters}
             />
+            <Tabs tab={tab} counts={counts} onPick={setTab} />
           </div>
         </div>
         <div id="filings-panel" role="tabpanel" aria-labelledby={`filings-tab-${tab}`}>

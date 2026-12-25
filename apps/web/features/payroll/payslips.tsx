@@ -119,7 +119,7 @@ function LatestPay({ api, latest }: { api: ApiClient; latest: Summary }) {
           aria-label={`Gross ${money(latest.gross)}: take-home ${money(latest.net)}, deductions ${money(latest.deductions)}`}
           className="flex h-3 gap-[3px] overflow-hidden rounded-md"
         >
-          <span className="bg-ac-c2" style={{ width: `${netPct}%` }} />
+          <span className="bg-ac-c2 transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none" style={{ width: `${netPct}%` }} />
           <span className="flex-1 bg-ac-warning" />
         </div>
         <div className="flex flex-wrap gap-x-[18px] gap-y-1.5 text-[12px] text-ac-fg-2">
@@ -206,14 +206,15 @@ function OverviewKpi({ label, value, sub }: { label: string; value: ReactNode; s
 }
 
 /** The annual CTC in force today (GET /me/salary: newest first; the first whose date has come). */
+// UX-F-044: the value has a placeholder of its shape while it loads, not "Loading" text.
 function AnnualCtc({ api, today }: { api: ApiClient; today: string }) {
   const [state] = useLoad(() => mySalary(api), [api]);
   const current = state.kind === "ok" ? state.data.find((r) => r.effectiveFrom <= today) : undefined;
   return (
     <OverviewKpi
       label="Annual CTC"
-      value={state.kind === "loading" ? "…" : current ? money(current.annualCtc) : "—"}
-      sub={current ? `From ${formatDate(current.effectiveFrom)}` : state.kind === "loading" ? "Loading" : "No salary recorded"}
+      value={state.kind === "loading" ? <span role="status" aria-label="Loading the annual CTC" className="ac-shimmer inline-block h-6 w-28 rounded align-middle" /> : current ? money(current.annualCtc) : "—"}
+      sub={current ? `From ${formatDate(current.effectiveFrom)}` : state.kind === "loading" ? "\u00a0" : "No salary recorded"}
     />
   );
 }

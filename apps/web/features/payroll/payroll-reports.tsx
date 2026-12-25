@@ -7,7 +7,7 @@
 // declarations tab wait (IMP-102 spec). Gratuity liability (IMP-103) and tax declarations
 // (IMP-107) are for salary readers.
 import { createContext, useContext, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChartLine, CircleCheckBig, Clock, Table2, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ChartLine, CircleAlert, CircleCheck, Clock, Table2, type LucideIcon } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { cardClass, EmptyState, ErrorState, LoadingRows, PageHeader, SelectField, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
 import type { TabIconName } from "@/components/app/tab-icons";
@@ -180,7 +180,7 @@ export function Kpis({
 
 // The design's tone icons and tints (kpi() and KPI_IC): a trend for the primary tone, a check for
 // success, a clock for warning, a triangle for error and a table for amounts (info).
-const KPI_ICON: Record<KpiTone, LucideIcon> = { primary: ChartLine, success: CircleCheckBig, warning: Clock, error: TriangleAlert, info: Table2 };
+const KPI_ICON: Record<KpiTone, LucideIcon> = { primary: ChartLine, success: CircleCheck, warning: Clock, error: CircleAlert, info: Table2 };
 const KPI_TILE: Record<KpiTone, string> = {
   primary: "bg-ac-primary-soft text-ac-primary",
   success: "bg-ac-success-soft text-ac-success",
@@ -287,7 +287,7 @@ function Report<T>({ state, retry, label, children }: { state: Loaded<T>; retry:
 function ShareBar({ percent }: { percent: number }) {
   return (
     <span aria-hidden="true" className="block h-1.5 w-24 overflow-hidden rounded-full bg-ac-surface-2">
-      <span className="block h-full rounded-full bg-ac-primary" style={{ width: `${Math.min(100, percent)}%` }} />
+      <span className="block h-full rounded-full bg-ac-primary transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none" style={{ width: `${Math.min(100, percent)}%` }} />
     </span>
   );
 }

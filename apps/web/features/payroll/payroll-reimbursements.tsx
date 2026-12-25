@@ -8,7 +8,7 @@
 // period and treatment fields in the edit, and the suggested set. Rules are provisional
 // (BR-CLM-001, BR-APR-001 open).
 import { useEffect, useState } from "react";
-import { Info, Plus } from "lucide-react";
+import { Check, Info, Plus } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { buttonClass, cardClass, EmptyState, ErrorState, FormDialog, LoadingRows, PageHeader, primaryClass, SelectField, TextField } from "@/components/app/kit";
 import { Label } from "@/components/ui/label";
@@ -204,7 +204,7 @@ export function PayrollReimbursements({
                   Reject
                 </button>
                 <button type="button" className={cn(primaryClass, "h-8")} disabled={busy !== null} onClick={() => void verify(sheet.row!)}>
-                  <Busy busy={Boolean(busy)} label="Verifying…">
+                  <Busy busy={Boolean(busy)} label="Verifying" icon={Check}>
                     Verify for payroll
                   </Busy>
                 </button>
@@ -298,8 +298,9 @@ function Policy({ api, canSettings, onFlash }: { api: ApiClient; canSettings: bo
   const suggest =
     canSettings && d.suggested.missing > 0 ? (
       <button type="button" className={cn(d.data.length ? buttonClass : primaryClass)} disabled={adding} onClick={() => void addSuggested()}>
-        <Plus aria-hidden="true" className="size-[15px]" />
-        {adding ? "Adding…" : `Add suggested types (${d.suggested.missing})`}
+        <Busy busy={adding} label="Adding the suggested types" icon={Plus}>
+          {`Add suggested types (${d.suggested.missing})`}
+        </Busy>
       </button>
     ) : null;
 

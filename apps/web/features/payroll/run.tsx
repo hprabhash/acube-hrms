@@ -12,16 +12,20 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Banknote,
+  Calculator,
   Building,
   CalendarDays,
   Check,
   CircleAlert,
+  CircleCheck,
   Download,
   IndianRupee,
   LockKeyhole,
   LockKeyholeOpen,
   Minus,
+  Plus,
   Trash2,
+  TriangleAlert,
   Users,
   Wallet,
 } from "lucide-react";
@@ -35,6 +39,7 @@ import {
   EmptyState,
   ErrorState,
   FormDialog,
+  IconTip,
   LoadingRows,
   primaryClass,
   SelectField,
@@ -345,6 +350,7 @@ export function PayrollRunPage({
           <div className="flex flex-wrap gap-2">
             {canManage && (
               <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => setOffCycleOpen(true)}>
+                <Plus aria-hidden="true" className="size-4" />
                 Off-cycle
               </button>
             )}
@@ -353,12 +359,12 @@ export function PayrollRunPage({
                 type="button"
                 className={buttonClass}
                 disabled={busy !== null}
-                aria-busy={busy === "register"}
                 aria-label="Register (CSV download)"
                 onClick={() => saveExport("register")}
               >
-                <Download aria-hidden="true" className="size-4" />
-                Register
+                <Busy busy={busy === "register"} label="Downloading" icon={Download}>
+                  Register
+                </Busy>
               </button>
             )}
             {canExportReports && (run.status === "approved" || run.status === "disbursed") && (
@@ -366,12 +372,12 @@ export function PayrollRunPage({
                 type="button"
                 className={buttonClass}
                 disabled={busy !== null}
-                aria-busy={busy === "journal"}
                 aria-label="Journal (CSV download)"
                 onClick={() => saveExport("journal")}
               >
-                <Download aria-hidden="true" className="size-4" />
-                Journal
+                <Busy busy={busy === "journal"} label="Downloading" icon={Download}>
+                  Journal
+                </Busy>
               </button>
             )}
             {canManage && canExportBankAdvice && (run.status === "approved" || run.status === "disbursed") && (
@@ -379,17 +385,17 @@ export function PayrollRunPage({
                 type="button"
                 className={buttonClass}
                 disabled={busy !== null}
-                aria-busy={busy === "bank"}
                 aria-label="Bank advice (CSV download)"
                 onClick={saveBankAdvice}
               >
-                <Download aria-hidden="true" className="size-4" />
-                Bank advice
+                <Busy busy={busy === "bank"} label="Downloading" icon={Download}>
+                  Bank advice
+                </Busy>
               </button>
             )}
             {canManage && open && (
               <button type="button" className={run.status === "draft" ? primaryClass : buttonClass} disabled={busy !== null} onClick={() => act("compute")}>
-                <Busy busy={busy === "compute"} label="Computing…">
+                <Busy busy={busy === "compute"} label="Computing the run" icon={Calculator}>
                   {run.computedAt ? "Compute again" : "Compute"}
                 </Busy>
               </button>
@@ -713,6 +719,8 @@ function Review({ run, checks, onEmployees }: { run: PayrollRunDetail; checks: R
             : run.inputsChanged.length
               ? ["Inputs changed since this run was computed", `Changed: ${run.inputsChanged.map((c) => INPUT_NAMES[c]).join(", ")}. Compute again before approving.`, "warning"]
               : ["Ready for approval", "Someone other than the person who computed it approves the run.", "success"];
+  // UX-F-033: one icon per meaning: error, warning, success.
+  const ToneIcon = tone === "error" ? CircleAlert : tone === "warning" ? TriangleAlert : CircleCheck;
   return (
     <div className="grid gap-4">
       <div
@@ -722,7 +730,7 @@ function Review({ run, checks, onEmployees }: { run: PayrollRunDetail; checks: R
           tone === "error" ? "border-ac-error/30 bg-ac-error-soft" : tone === "warning" ? "border-ac-warning/30 bg-ac-warning-soft" : "border-ac-success/30 bg-ac-success-soft",
         )}
       >
-        <CircleAlert aria-hidden="true" className={cn("size-5 shrink-0", tone === "error" ? "text-ac-error" : tone === "warning" ? "text-ac-warning" : "text-ac-success")} />
+        <ToneIcon aria-hidden="true" className={cn("size-5 shrink-0", tone === "error" ? "text-ac-error" : tone === "warning" ? "text-ac-warning" : "text-ac-success")} />
         <span className="grid min-w-0 flex-1 gap-0.5">
           <strong className="text-[14px] text-ac-fg">{title}</strong>
           <small className="text-[12.5px] text-ac-fg-2">{sub}</small>
@@ -1193,16 +1201,18 @@ function Changes({
         )}
       </div>
       {view === "variance" && <Variance api={api} runId={runId} period={period} computed={computed} />}
-      {editable && !worked && people.length === 0 && (
+      {/* UX-F-044: the employees load behind a row placeholder, not a line of text. */}
+      {editable && !worked && people.length === 0 && offCycle && staff.kind === "loading" && <LoadingRows rows={1} label="Loading employees" />}
+      {editable && !worked && people.length === 0 && !(offCycle && staff.kind === "loading") && (
         <p className="text-[12.5px] text-ac-muted">
           {!offCycle
             ? "Compute the run once to list its employees, then record changes."
             : staff.kind === "forbidden"
               ? "Choosing people for an off-cycle run needs access to employee salaries. Ask your organisation administrator."
-              : staff.kind === "loading"
-                ? "Loading employees…"
-                : staff.kind === "ok"
-                  ? "No one was employed in this month."
+              : staff.kind === "ok"
+                ? "No one was employed in this month."
+                : staff.kind === "loading"
+                  ? null
                   : `Employees could not be loaded. ${failMessage(staff)}`
           }
         </p>
@@ -1404,7 +1414,7 @@ function VarianceView({ api, runId, period }: { api: ApiClient; runId: string; p
                   <td className="w-[110px] px-3 py-2.5 text-ac-fg-2 tabular-nums">{`${c.people} ${c.people === 1 ? "person" : "people"}`}</td>
                   <td className="px-3 py-2.5">
                     <span aria-hidden="true" className="block h-1.5 overflow-hidden rounded-full bg-ac-surface-2">
-                      <span className={cn("block h-full rounded-full", down ? "bg-ac-error" : "bg-ac-success")} style={{ width: `${width}%` }} />
+                      <span className={cn("block h-full rounded-full transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none", down ? "bg-ac-error" : "bg-ac-success")} style={{ width: `${width}%` }} />
                     </span>
                   </td>
                   <td className={cn("w-[130px] px-5 py-2.5 text-right font-semibold tabular-nums", down ? "text-ac-error" : size(c.value) > 0 ? "text-ac-success" : "text-ac-fg-2")}>
@@ -1523,11 +1533,22 @@ function InputTable({
                 {canRemove && (
                   <td className={cn(tdClass, "text-right")}>
                     {r.remove && (
-                      <button type="button" className={r.tone === "neutral" ? buttonClass : dangerClass} aria-label={r.label} disabled={removing !== null} onClick={r.remove}>
-                        <Busy busy={removing === (r.removeId ?? r.id)} label="Removing…">
-                          {r.removeText ?? <Trash2 aria-hidden="true" className="size-4" />}
-                        </Busy>
-                      </button>
+                      r.removeText ? (
+                        <button type="button" className={r.tone === "neutral" ? buttonClass : dangerClass} aria-label={r.label} disabled={removing !== null} onClick={r.remove}>
+                          <Busy busy={removing === (r.removeId ?? r.id)} label="Removing">
+                            {r.removeText}
+                          </Busy>
+                        </button>
+                      ) : (
+                        // UX-F-032, UX-F-051: an icon-only remove has its tooltip, and its icon turns into the spinner.
+                        <IconTip tip={r.label}>
+                          <button type="button" className={r.tone === "neutral" ? buttonClass : dangerClass} aria-label={r.label} disabled={removing !== null} onClick={r.remove}>
+                            <Busy busy={removing === (r.removeId ?? r.id)} label="Removing" icon={Trash2}>
+                              {null}
+                            </Busy>
+                          </button>
+                        </IconTip>
+                      )
                     )}
                   </td>
                 )}

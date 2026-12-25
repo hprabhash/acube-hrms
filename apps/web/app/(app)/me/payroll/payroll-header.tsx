@@ -17,7 +17,7 @@ export function MyPayrollHeader({ current, former }: { current: MyPayrollTab; fo
       description="Your payslips, the income tax deducted this tax year, your tax declaration and its proofs."
       actions={
         <Link href="/helpdesk" className={buttonClass}>
-          <Mail aria-hidden="true" className="size-[15px]" />
+          <Mail aria-hidden="true" className="size-4" />
           Ask payroll
         </Link>
       }

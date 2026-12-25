@@ -167,7 +167,7 @@ export function MyLoans({ api }: { api: ApiClient }) {
         description="Salary advances and employee loans, with a gratuity estimate based on your service."
         actions={
           <button type="button" className={primaryClass} disabled={!any} onClick={() => setForm({ kind: defaultKind, months: DEFAULTS[defaultKind].months })}>
-            <Plus aria-hidden="true" className="size-[15px]" />
+            <Plus aria-hidden="true" className="size-4" />
             {askWords}
           </button>
         }
@@ -315,7 +315,7 @@ function Borrow({ mine, activeCount, onRequest }: { mine: Mine; activeCount: num
                 ))}
               </dl>
               <button type="button" className={cn(buttonClass, "mt-auto h-9 w-full justify-center")} disabled={!p.available} onClick={() => onRequest(c.kind)}>
-                <Plus aria-hidden="true" className="size-[15px]" />
+                <Plus aria-hidden="true" className="size-4" />
                 {c.button}
               </button>
             </div>
@@ -450,7 +450,7 @@ function Planner({ api, mine, onRequest }: { api: ApiClient; mine: Mine; onReque
           {share !== null && (
             <div className="grid gap-1.5">
               <div className="h-1.5 overflow-hidden rounded-full bg-ac-card shadow-[inset_0_0_0_1px_var(--color-ac-border)]">
-                <div className={cn("h-full rounded-full", over ? "bg-ac-warning" : "bg-ac-primary")} style={{ width: `${Math.min(100, share)}%` }} />
+                <div className={cn("h-full rounded-full transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none", over ? "bg-ac-warning" : "bg-ac-primary")} style={{ width: `${Math.min(100, share)}%` }} />
               </div>
               <p className={cn("text-[12px]", over ? "text-ac-warning" : "text-ac-muted")}>
                 {`${share}% of your monthly net pay${over ? ` · above the ${mine.rule.shareGuidelinePct}% guideline` : ""}`}
@@ -543,7 +543,7 @@ function History({ loans, onCancel }: { loans: readonly Loan[]; onCancel: (l: Lo
                               <span className="text-[11.5px] text-ac-muted">{range(l)}</span>
                             </span>
                             <span className="h-1 overflow-hidden rounded-full bg-ac-surface-2">
-                              <span className="block h-full rounded-full bg-ac-primary" style={{ width: `${pct}%` }} />
+                              <span className="block h-full rounded-full bg-ac-primary transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none" style={{ width: `${pct}%` }} />
                             </span>
                             <span className="text-[11.5px] text-ac-muted">
                               {money(l.recovered)} recovered{l.status === "active" ? ` · ${money(l.outstanding)} left` : ""}

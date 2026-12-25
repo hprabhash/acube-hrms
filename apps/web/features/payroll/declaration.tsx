@@ -6,9 +6,10 @@
 // line, "Submit to payroll" and the window. Not built: the PF contribution card (voluntary PF)
 // and proofs (TAX-002).
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Info, Lock } from "lucide-react";
+import { ChevronLeft, ChevronRight, Info, Lock, Save, Send } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import {
+  Busy,
   buttonClass,
   cardClass,
   EmptyState,
@@ -480,7 +481,7 @@ function DeclarationForm({
             onClick={() => setStep(STEPS[stepIndex - 1]![0])}
             disabled={stepIndex === 0}
           >
-            <ChevronLeft aria-hidden="true" className="size-3.5" />
+            <ChevronLeft aria-hidden="true" className="size-4" />
             Previous
           </button>
           <button
@@ -490,7 +491,7 @@ function DeclarationForm({
             disabled={stepIndex === STEPS.length - 1}
           >
             Next
-            <ChevronRight aria-hidden="true" className="size-3.5" />
+            <ChevronRight aria-hidden="true" className="size-4" />
           </button>
           {!readOnly && (
             <>
@@ -499,18 +500,20 @@ function DeclarationForm({
                 className={buttonClass}
                 onClick={save}
                 disabled={busy !== ""}
-                aria-busy={busy === "save"}
               >
-                Save declaration
+                <Busy busy={busy === "save"} label="Saving the declaration" icon={Save}>
+                  Save declaration
+                </Busy>
               </button>
               <button
                 type="button"
                 className={primaryClass}
                 onClick={submit}
                 disabled={busy !== ""}
-                aria-busy={busy === "submit"}
               >
-                Submit to payroll
+                <Busy busy={busy === "submit"} label="Submitting to payroll" icon={Send}>
+                  Submit to payroll
+                </Busy>
               </button>
             </>
           )}
@@ -1112,9 +1115,10 @@ function RegimeCard({
             className={primaryClass}
             onClick={onSave}
             disabled={busy || regime === savedRegime}
-            aria-busy={busy}
           >
-            Save regime
+            <Busy busy={busy} label="Saving the regime" icon={Save}>
+              Save regime
+            </Busy>
           </button>
         )}
       </div>
@@ -1184,7 +1188,7 @@ function Meter({ raw, limit }: { raw: bigint; limit: bigint }) {
       >
         <span
           className={cn(
-            "block h-full rounded transition-[width] duration-300 motion-reduce:transition-none",
+            "block h-full rounded transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none",
             raw > limit ? "bg-ac-warning" : "bg-ac-c2",
           )}
           style={{ width: `${pct}%` }}

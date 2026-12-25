@@ -9,7 +9,7 @@
 // approves claims. IMP-167 (owner decision 2026-12-16 item 13): a claim above the company's bill
 // threshold carries uploaded bills (scanned, the claimant's own); at or below it the bill is declared.
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Check, Plus } from "lucide-react";
+import { Plus, Send } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { buttonClass, cardClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass } from "@/components/app/kit";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -137,7 +137,7 @@ export function MyReimbursements({ api, putFetch }: { api: ApiClient; putFetch?:
         actions={
           d && (
             <button type="button" className={primaryClass} disabled={types.length === 0} onClick={() => setForm({ typeId: null })}>
-              <Plus aria-hidden="true" className="size-[15px]" />
+              <Plus aria-hidden="true" className="size-4" />
               New claim
             </button>
           )
@@ -337,7 +337,7 @@ function Benefits({ year, types, onClaim }: { year: string; types: Mine["types"]
                 </button>
               </span>
               <span role="progressbar" aria-label={`${t.type.name} used`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="block h-1.5 overflow-hidden rounded-full bg-ac-surface-2">
-                <span className={cn("block h-full rounded-full", pct >= 90 ? "bg-ac-warning" : "bg-ac-primary")} style={{ width: `${pct}%` }} />
+                <span className={cn("block h-full rounded-full transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none", pct >= 90 ? "bg-ac-warning" : "bg-ac-primary")} style={{ width: `${pct}%` }} />
               </span>
               <span className="flex flex-wrap justify-between gap-x-2 text-[12px]">
                 <span className="text-ac-fg-2 tabular-nums">{`${money(t.used)} of ${money(t.yearLimit ?? "0")}`}</span>
@@ -656,11 +656,6 @@ function ClaimForm({
         </div>
         <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="grid min-h-0 flex-1 content-start gap-x-3 gap-y-4 overflow-y-auto px-5 py-4 sm:grid-cols-2">
-            {problem && (
-              <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg sm:col-span-2">
-                {problem}
-              </p>
-            )}
             {again?.sentBack && (
               <p className="rounded-lg bg-ac-warning-soft px-3 py-2 text-[13px] text-ac-fg-2 sm:col-span-2">{`Claiming again ${again.number}, sent back: ${again.sentBack.note}`}</p>
             )}
@@ -813,12 +808,18 @@ function ClaimForm({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t border-ac-border bg-ac-card/90 px-5 py-3">
+            {/* UX-F-047: a refusal sits by the buttons, so the form does not move under the pointer. */}
+            {problem && (
+              <p role="alert" className="basis-full rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
+                {problem}
+              </p>
+            )}
             <p className="mr-auto text-[12px] text-ac-muted">Verified claims are paid with the next salary run.</p>
             <button type="button" className={buttonClass} disabled={busy} onClick={onClose}>
               Cancel
             </button>
             <button type="submit" className={primaryClass} disabled={busy}>
-              <Busy busy={busy} label="Submitting…" icon={Check} iconClassName="size-[15px]">
+              <Busy busy={busy} label="Submitting the claim" icon={Send}>
                 Submit claim
               </Busy>
             </button>

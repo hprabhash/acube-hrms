@@ -7,14 +7,18 @@
 // "Remind pending" and "Export for TDS".
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toasts } from "@/components/app/toast";
-import { ChevronDown, ChevronUp, Search } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronUp, Save, Scale, Search } from "lucide-react";
+import { FilterMenu, type FilterValue } from "@/components/app/filter-menu";
+import { RadioGroup } from "@/components/app/radio-group";
 import type { ApiClient } from "@acube/api-client";
 import {
+  Busy,
   buttonClass,
   cardClass,
   EmptyState,
   ErrorState,
   FormDialog,
+  IconTip,
   inputClass,
   LoadingRows,
   PageHeader,
@@ -110,7 +114,8 @@ export function TaxDeclarations({
   const [version, setVersion] = useState(0);
   const [tab, setTab] = useState<Tab>("all");
   const [q, setQ] = useState("");
-  const [regime, setRegime] = useState<"" | "new" | "old">("");
+  // UX-D-036: the regime filter is the kit's Filter menu (Regime: New, Old, with counts).
+  const [filters, setFilters] = useState<FilterValue>({});
   const [open, setOpen] = useState<string | null>(null);
   const [windowOpen, setWindowOpen] = useState(false);
 
@@ -135,13 +140,13 @@ export function TaxDeclarations({
     return data.data.filter(
       (d) =>
         (tab === "all" || d.status === tab) &&
-        (regime === "" || d.regime === regime) &&
+        (!filters.regime?.length || filters.regime.includes(d.regime ?? "")) &&
         (!needle ||
           `${d.employee.name} ${d.employee.code}`
             .toLowerCase()
             .includes(needle)),
     );
-  }, [data, q, tab, regime]);
+  }, [data, q, tab, filters]);
 
   if (state.kind === "loading")
     return <LoadingRows rows={5} label="Loading tax declarations" />;
@@ -163,6 +168,7 @@ export function TaxDeclarations({
               className={buttonClass}
               onClick={() => setWindowOpen(true)}
             >
+              <CalendarDays aria-hidden="true" className="size-4" />
               Set window
             </button>
           )
@@ -237,23 +243,24 @@ export function TaxDeclarations({
                   className={cn(inputClass, "h-8 w-[250px] max-w-full pl-8 text-[13px]")}
                 />
               </span>
-              <label className="flex items-center gap-2 text-[13px] text-ac-fg-2">
-                Regime
-                <select
-                  value={regime}
-                  onChange={(e) =>
-                    setRegime(e.target.value as "" | "new" | "old")
-                  }
-                  className={cn(inputClass, "h-8 w-auto")}
-                >
-                  <option value="">Any</option>
-                  <option value="new">New</option>
-                  <option value="old">Old</option>
-                </select>
-              </label>
+              <FilterMenu
+                fields={[
+                  {
+                    id: "regime",
+                    label: "Regime",
+                    icon: Scale,
+                    options: [
+                      { value: "new", label: "New regime", count: list.counts.newRegime },
+                      { value: "old", label: "Old regime", count: list.counts.oldRegime },
+                    ],
+                  },
+                ]}
+                value={filters}
+                onChange={setFilters}
+              />
             </div>
-            <div
-              role="tablist"
+            {/* UX-F-023: a filter, not tabs (no panels): the export's .tseg as a radio group. */}
+            <RadioGroup
               aria-label="Declaration status"
               className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0"
             >
@@ -261,8 +268,8 @@ export function TaxDeclarations({
                 <button
                   key={t.id}
                   type="button"
-                  role="tab"
-                  aria-selected={tab === t.id}
+                  role="radio"
+                  aria-checked={tab === t.id}
                   onClick={() => setTab(t.id)}
                   className={cn(
                     "inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] text-ac-fg-2 outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
@@ -275,7 +282,7 @@ export function TaxDeclarations({
                   </span>
                 </button>
               ))}
-            </div>
+            </RadioGroup>
           </div>
           {shown.length === 0 ? (
             <p className="px-4 py-8 text-center text-[13px] text-ac-muted">
@@ -450,24 +457,28 @@ function DeclarationSheet({
           <span className="flex-1 tabular-nums">
             {position.index + 1} of {position.total}
           </span>
-          <button
-            type="button"
-            className={cn(buttonClass, "h-7 px-2")}
-            aria-label="Previous declaration"
-            disabled={editing || position.index === 0}
-            onClick={() => onMove(-1)}
-          >
-            <ChevronUp aria-hidden="true" className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            className={cn(buttonClass, "h-7 px-2")}
-            aria-label="Next declaration"
-            disabled={editing || position.index === position.total - 1}
-            onClick={() => onMove(1)}
-          >
-            <ChevronDown aria-hidden="true" className="size-3.5" />
-          </button>
+          <IconTip tip="Previous declaration">
+            <button
+              type="button"
+              className={cn(buttonClass, "h-7 px-2")}
+              aria-label="Previous declaration"
+              disabled={editing || position.index === 0}
+              onClick={() => onMove(-1)}
+            >
+              <ChevronUp aria-hidden="true" className="size-3.5" />
+            </button>
+          </IconTip>
+          <IconTip tip="Next declaration">
+            <button
+              type="button"
+              className={cn(buttonClass, "h-7 px-2")}
+              aria-label="Next declaration"
+              disabled={editing || position.index === position.total - 1}
+              onClick={() => onMove(1)}
+            >
+              <ChevronDown aria-hidden="true" className="size-3.5" />
+            </button>
+          </IconTip>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {state.kind === "loading" && (
@@ -661,14 +672,6 @@ function ChangeForm({
 
   return (
     <form noValidate onSubmit={save} className="grid gap-5">
-      {problem && (
-        <p
-          role="alert"
-          className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg"
-        >
-          {problem}
-        </p>
-      )}
       <SelectField
         label="Tax regime"
         value={draft.regime}
@@ -712,6 +715,15 @@ function ChangeForm({
           />
           Submit for payroll
         </label>
+        {/* UX-F-047: a refusal sits by the buttons, so the form does not move under the pointer. */}
+          {problem && (
+            <p
+              role="alert"
+              className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg"
+            >
+              {problem}
+            </p>
+          )}
         <div className="flex justify-end gap-2">
           <button
             type="button"
@@ -725,9 +737,10 @@ function ChangeForm({
             type="submit"
             className={primaryClass}
             disabled={busy}
-            aria-busy={busy}
           >
-            Save change
+            <Busy busy={busy} label="Saving the change" icon={Save}>
+              Save change
+            </Busy>
           </button>
         </div>
       </div>

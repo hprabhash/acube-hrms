@@ -10,9 +10,9 @@
 // fixed date, "5 working days" and "HR" give way to the API's date and "payroll".
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Check, CircleAlert, Download, FileText, Info, TriangleAlert } from "lucide-react";
+import { Check, CircleAlert, Download, FileText, Info, Send, TriangleAlert } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { buttonClass, cardClass, EmptyState, ErrorState, LoadingRows, primaryClass } from "@/components/app/kit";
+import { Busy, buttonClass, cardClass, EmptyState, ErrorState, IconTip, LoadingRows, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -158,7 +158,7 @@ export function MyTaxProofs({ api, today, putFetch, openUrl = (url) => window.lo
             {other.map((i) => (
               <li key={`${i.section}-${i.item ?? ""}`} className="flex items-center gap-3 px-5 py-3">
                 <span aria-hidden="true" className="grid size-[34px] shrink-0 place-items-center rounded-lg bg-ac-surface-2 text-ac-muted">
-                  <FileText className="size-[15px]" />
+                  <FileText className="size-4" />
                 </span>
                 <span className="grid min-w-0 flex-1">
                   <strong className="text-[13px] font-semibold text-ac-fg">{proofWords(i.section, i.item).label}</strong>
@@ -310,9 +310,13 @@ function ProofCard({
           <p className="text-[12px] font-semibold text-ac-fg-2">{formOpen ? "Sent with this proof (replaced when you submit again)" : "Sent with this proof"}</p>
           {p.files.map((f) => (
             <FileChip key={f.id} name={f.originalName} detail={formatSize(f.sizeBytes)}>
-              <button type="button" aria-label={`Download ${f.originalName}`} className={cn(buttonClass, "h-7 px-2")} disabled={fetching !== null} onClick={() => void download(f.id)}>
-                <Download aria-hidden="true" className="size-3.5" />
-              </button>
+              <IconTip tip={`Download ${f.originalName}`}>
+                <button type="button" aria-label={`Download ${f.originalName}`} className={cn(buttonClass, "h-7 px-2")} disabled={fetching !== null} onClick={() => void download(f.id)}>
+                  <Busy busy={fetching === f.id} label="Downloading" icon={Download} iconClassName="size-3.5">
+                    {null}
+                  </Busy>
+                </button>
+              </IconTip>
             </FileChip>
           ))}
         </div>
@@ -399,8 +403,10 @@ function ProofCard({
           </button>
         )}
         {formOpen && (
-          <button type="button" className={cn(primaryClass, "h-8 px-3.5 text-[12.5px]")} disabled={!canSubmit} aria-busy={busy || undefined} onClick={() => void submit()}>
-            {busy ? "Submitting…" : state === "not_submitted" ? "Submit proof" : "Submit again"}
+          <button type="button" className={cn(primaryClass, "h-8 px-3.5 text-[12.5px]")} disabled={!canSubmit} onClick={() => void submit()}>
+            <Busy busy={busy} label="Submitting the proof" icon={Send}>
+              {state === "not_submitted" ? "Submit proof" : "Submit again"}
+            </Busy>
           </button>
         )}
       </div>

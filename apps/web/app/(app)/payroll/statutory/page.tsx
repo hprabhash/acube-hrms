@@ -29,7 +29,7 @@ export default async function StatutoryFilingsPage() {
           actions={
             may ? (
               <Link className={buttonClass} href="/payroll/settings/statutory-outputs">
-                <Settings aria-hidden="true" className="size-[15px]" />
+                <Settings aria-hidden="true" className="size-4" />
                 Output settings
               </Link>
             ) : undefined

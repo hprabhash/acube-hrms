@@ -7,7 +7,7 @@
 // here, then the CTC band of each grade (Z-41b; pay data, so payroll settings managers only). Not
 // drawn, because they are not built: statutory registrations and payslip templates.
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Lock, Plus, Search } from "lucide-react";
+import { Lock, Plus, Save, Search } from "lucide-react";
 import { RadioGroup } from "@/components/app/radio-group";
 import type { ApiClient } from "@acube/api-client";
 import {
@@ -425,7 +425,7 @@ function SettingsForm({ api, today }: { api: ApiClient; today?: string }) {
       {!locked && (
         <div className="flex justify-end">
           <button type="submit" className={primaryClass} disabled={busy}>
-            <Busy busy={busy} label="Saving…">
+            <Busy busy={busy} label="Saving the settings" icon={Save}>
               Save settings
             </Busy>
           </button>
@@ -647,18 +647,20 @@ const gradeName = (b: GradeBand) => `${b.grade.code} ${b.grade.name}`;
 export function GradeBands({ api }: { api: ApiClient }) {
   const [state, reload] = useLoad(() => gradeBands(api), [api]);
   const [editing, setEditing] = useState<GradeBand | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [clearing, setClearing] = useState<string | null>(null);
   const locked = state.kind === "ok" && state.data.locked;
 
+  // UX-F-047: a refused clear is an error toast, so the table does not move under the pointer.
   async function clear(b: GradeBand) {
-    setProblem(null);
+    setClearing(b.grade.id);
     const r = await clearGradeBand(api, b.grade.id);
+    setClearing(null);
     if (r.kind === "ok") {
       toasts.success({ title: "Band cleared", description: `Band cleared for ${gradeName(b)}.` });
       return reload();
     }
     if (r.kind === "signed_out") return goToSignIn();
-    setProblem(failMessage(r));
+    toasts.error({ title: "Couldn't clear the band", description: failMessage(r) });
   }
 
   return (
@@ -670,11 +672,6 @@ export function GradeBands({ api }: { api: ApiClient }) {
         <p className="flex items-center gap-2 text-[13px] text-ac-muted">
           <Lock aria-hidden="true" className="size-4" />
           An org admin has locked the payroll settings, so bands do not change until they unlock them.
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="text-[13px] text-ac-error">
-          {problem}
         </p>
       )}
       {state.kind === "loading" ? (
@@ -714,8 +711,10 @@ export function GradeBands({ api }: { api: ApiClient }) {
                           Set band
                         </button>
                         {b.ctcMin && (
-                          <button type="button" className={cn(buttonClass, "ml-2")} aria-label={`Clear the band of ${gradeName(b)}`} onClick={() => void clear(b)}>
-                            Clear
+                          <button type="button" className={cn(buttonClass, "ml-2")} aria-label={`Clear the band of ${gradeName(b)}`} disabled={clearing !== null} onClick={() => void clear(b)}>
+                            <Busy busy={clearing === b.grade.id} label="Clearing the band">
+                              Clear
+                            </Busy>
                           </button>
                         )}
                       </td>

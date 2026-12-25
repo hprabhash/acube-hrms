@@ -11,9 +11,9 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Banknote, Check, Landmark, RefreshCw } from "lucide-react";
+import { ArrowLeft, Banknote, Check, Download, RefreshCw } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { buttonClass, cardClass, EmptyState, ErrorState, FormDialog, inputClass, LoadingRows, primaryClass, SelectField, TextField } from "@/components/app/kit";
+import { Busy, buttonClass, cardClass, EmptyState, ErrorState, FormDialog, inputClass, LoadingRows, primaryClass, SelectField, TextField } from "@/components/app/kit";
 import { Label } from "@/components/ui/label";
 import { useFirstErrorFocus } from "@/components/app/first-error-focus";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
@@ -628,12 +628,12 @@ export function SettlementPage({
                 type="button"
                 className={buttonClass}
                 disabled={busy !== null}
-                aria-busy={busy === "bank"}
                 aria-label="Bank advice (CSV download)"
                 onClick={() => void saveBankAdvice()}
               >
-                <Landmark aria-hidden="true" className="size-4" />
-                Bank advice
+                <Busy busy={busy === "bank"} label="Downloading" icon={Download}>
+                  Bank advice
+                </Busy>
               </button>
             )}
             {canManage && open && (

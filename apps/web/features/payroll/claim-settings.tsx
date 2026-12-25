@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { createApiClient, type ApiClient } from "@acube/api-client";
-import { CircleAlert, Lock } from "lucide-react";
+import { CircleAlert, Lock, Save } from "lucide-react";
 import {
   Busy,
   ErrorState,
@@ -186,18 +186,6 @@ export function ClaimSettingsForm({
           settings.
         </p>
       )}
-      {problem && (
-        <p
-          role="alert"
-          className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          <CircleAlert
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-ac-error"
-          />
-          {problem}
-        </p>
-      )}
       <form
         noValidate
         className="grid gap-5"
@@ -249,10 +237,22 @@ export function ClaimSettingsForm({
         {editable && schedulable && (
           <ApplyFrom value={from} onChange={setFrom} today={today} closedThrough={setting?.closedThrough} error={errors.applyFrom} disabled={busy} />
         )}
+        {problem && (
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg"
+          >
+            <CircleAlert
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-ac-error"
+            />
+            {problem}
+          </p>
+        )}
         {editable && (
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy}>
-              <Busy busy={busy} label="Saving…">
+              <Busy busy={busy} label="Saving" icon={Save}>
                 Save
               </Busy>
             </button>

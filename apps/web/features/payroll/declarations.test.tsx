@@ -163,17 +163,18 @@ describe("TaxDeclarations", () => {
   it("filters by status, search and regime", async () => {
     render(<TaxDeclarations api={api().api} {...props} />);
     await screen.findByRole("rowheader", { name: /Asha A/ });
-    const tabs = screen.getByRole("tablist", { name: "Declaration status" });
+    // UX-F-023: the status segment is a filter (no panels), so a radio group, not tabs.
+    const tabs = screen.getByRole("radiogroup", { name: "Declaration status" });
     expect(
       within(tabs)
-        .getAllByRole("tab")
+        .getAllByRole("radio")
         .map((t) => t.textContent),
     ).toEqual(["All3", "Submitted1", "Draft1", "Not started1"]);
-    await userEvent.click(within(tabs).getByRole("tab", { name: /Draft/ }));
+    await userEvent.click(within(tabs).getByRole("radio", { name: /Draft/ }));
     expect(screen.getAllByRole("rowheader").map((r) => r.textContent)).toEqual([
       expect.stringContaining("Priya P"),
     ]);
-    await userEvent.click(within(tabs).getByRole("tab", { name: /All/ }));
+    await userEvent.click(within(tabs).getByRole("radio", { name: /All/ }));
     await userEvent.type(
       screen.getByRole("searchbox", { name: "Search employees" }),
       "000003",
@@ -184,11 +185,19 @@ describe("TaxDeclarations", () => {
     await userEvent.clear(
       screen.getByRole("searchbox", { name: "Search employees" }),
     );
-    await userEvent.selectOptions(screen.getByLabelText("Regime"), "old");
+    // UX-D-036: the regime filter is the kit's Filter menu.
+    const pickRegime = async (name: RegExp) => {
+      await userEvent.click(screen.getByRole("button", { name: /^Filter/ }));
+      await userEvent.click(await screen.findByRole("menuitem", { name: /Regime/ }));
+      await userEvent.click(await screen.findByRole("menuitemcheckbox", { name }));
+      await userEvent.keyboard("{Escape}");
+    };
+    await pickRegime(/Old regime/);
     expect(screen.getAllByRole("rowheader").map((r) => r.textContent)).toEqual([
       expect.stringContaining("Asha A"),
     ]);
-    await userEvent.selectOptions(screen.getByLabelText("Regime"), "new");
+    await pickRegime(/Old regime/);
+    await pickRegime(/New regime/);
     await userEvent.type(
       screen.getByRole("searchbox", { name: "Search employees" }),
       "nobody",

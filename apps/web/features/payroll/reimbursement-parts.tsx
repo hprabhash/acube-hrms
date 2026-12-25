@@ -7,10 +7,10 @@
 // so "Reject" asks for one, which the design does not. IMP-167: the record sheet lists the bills uploaded
 // with a claim (IMP-166), each downloadable through a short-lived link.
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, CircleAlert, Download, Receipt, Search, TriangleAlert, X } from "lucide-react";
+import { ChevronDown, ChevronUp, CircleAlert, Download, Receipt, Search, Trash2, TriangleAlert } from "lucide-react";
 import type { TabIconName } from "@/components/app/tab-icons";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { buttonClass, cardClass, dangerClass, FormDialog, inputClass, TabCount, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
+import { buttonClass, cardClass, dangerClass, FormDialog, IconTip, inputClass, TabCount, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { goToSignIn } from "@/components/app/use-load";
@@ -563,20 +563,26 @@ export function ClaimSheet({
               {bills.map((f) => (
                 <FileChip key={f.id} name={f.originalName} detail={formatSize(f.sizeBytes)}>
                   {api && (
-                    <button type="button" aria-label={`Download ${f.originalName}`} className={cn(buttonClass, "h-7 px-2")} disabled={fetching !== null} onClick={() => void download(f.id)}>
-                      <Download aria-hidden="true" className="size-3.5" />
-                    </button>
+                    <IconTip tip={`Download ${f.originalName}`}>
+                      <button type="button" aria-label={`Download ${f.originalName}`} className={cn(buttonClass, "h-7 px-2")} disabled={fetching !== null} onClick={() => void download(f.id)}>
+                        <Busy busy={fetching === f.id} label="Downloading" icon={Download} iconClassName="size-3.5">
+                          {null}
+                        </Busy>
+                      </button>
+                    </IconTip>
                   )}
                   {removable && (
-                    <button
-                      type="button"
-                      aria-label={`Remove ${f.originalName}`}
-                      className={cn(buttonClass, "h-7 px-2")}
-                      disabled={removing}
-                      onClick={() => setAsking({ id: f.id, name: f.originalName })}
-                    >
-                      <X aria-hidden="true" className="size-3.5" />
-                    </button>
+                    <IconTip tip={`Remove ${f.originalName}`}>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${f.originalName}`}
+                        className={cn(buttonClass, "h-7 px-2")}
+                        disabled={removing}
+                        onClick={() => setAsking({ id: f.id, name: f.originalName })}
+                      >
+                        <Trash2 aria-hidden="true" className="size-3.5" />
+                      </button>
+                    </IconTip>
                   )}
                 </FileChip>
               ))}
@@ -585,7 +591,7 @@ export function ClaimSheet({
                   <p className="text-ac-fg-2">{`Remove ${asking.name} from this claim? It can't be added back; to add bills, withdraw the claim and claim again.`}</p>
                   <div className="flex gap-2">
                     <button type="button" className={cn(dangerClass, "h-8")} disabled={removing} onClick={() => void remove()}>
-                      <Busy busy={removing} label="Removing…">
+                      <Busy busy={removing} label="Removing the bill" icon={Trash2}>
                         Remove bill
                       </Busy>
                     </button>
@@ -613,12 +619,16 @@ export function ClaimSheet({
           <span className="flex-1 tabular-nums">
             {position.index + 1} of {position.total}
           </span>
-          <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Previous claim" disabled={position.index === 0} onClick={() => onMove(-1)}>
-            <ChevronUp aria-hidden="true" className="size-3.5" />
-          </button>
-          <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Next claim" disabled={position.index >= position.total - 1} onClick={() => onMove(1)}>
-            <ChevronDown aria-hidden="true" className="size-3.5" />
-          </button>
+          <IconTip tip="Previous claim">
+            <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Previous claim" disabled={position.index === 0} onClick={() => onMove(-1)}>
+              <ChevronUp aria-hidden="true" className="size-3.5" />
+            </button>
+          </IconTip>
+          <IconTip tip="Next claim">
+            <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Next claim" disabled={position.index >= position.total - 1} onClick={() => onMove(1)}>
+              <ChevronDown aria-hidden="true" className="size-3.5" />
+            </button>
+          </IconTip>
         </div>
       </DialogContent>
     </Dialog>

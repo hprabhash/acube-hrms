@@ -8,7 +8,7 @@
 // a structure applies to, per-employee overrides and optional components, and CFO approval of
 // out-of-range changes (BR-PAY-002, BR-APR-001 open; KL-101).
 import { useMemo, useState } from "react";
-import { History, Plus, Trash2, Wallet } from "lucide-react";
+import { Check, History, Plus, Trash2, Wallet } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -18,6 +18,7 @@ import {
   EmptyState,
   ErrorState,
   FormDialog,
+  IconTip,
   LoadingRows,
   primaryClass,
   SelectField,
@@ -297,7 +298,7 @@ function StructureDetail({ api, structure, canManage, onEdit }: { api: ApiClient
           <div className="flex flex-wrap items-end gap-2">
             <TextField label="Annual CTC (₹)" inputMode="decimal" value={ctc} error={error ?? undefined} onChange={(e) => setCtc(e.target.value)} className="w-[240px]" />
             <button type="submit" className={buttonClass} disabled={busy}>
-              <Busy busy={busy} label="Working…">
+              <Busy busy={busy} label="Working out the breakdown">
                 Preview
               </Busy>
             </button>
@@ -492,9 +493,11 @@ function StructureDialog({
               ) : (
                 <TextField label={`Value ${i + 1}`} inputMode="decimal" value={l.value} onChange={(e) => setLine(i, { value: e.target.value })} />
               )}
-              <button type="button" className={buttonClass} aria-label={`Remove line ${i + 1}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>
-                <Trash2 aria-hidden="true" className="size-4" />
-              </button>
+              <IconTip tip={`Remove line ${i + 1}`}>
+                <button type="button" className={buttonClass} aria-label={`Remove line ${i + 1}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>
+                  <Trash2 aria-hidden="true" className="size-4" />
+                </button>
+              </IconTip>
             </div>
           ))
         )}
@@ -560,9 +563,11 @@ function People({ api, canManage, list }: { api: ApiClient; canManage: boolean; 
                     <td className={tdClass}>{p.salary ? formatDate(p.salary.effectiveFrom) : "—"}</td>
                     <td className={cn(tdClass, "text-right")}>
                       <span className="inline-flex gap-2">
-                        <button type="button" className={buttonClass} aria-label={`Salary history of ${p.name}`} onClick={() => setHistory(p)}>
-                          <History aria-hidden="true" className="size-4" />
-                        </button>
+                        <IconTip tip={`Salary history of ${p.name}`}>
+                          <button type="button" className={buttonClass} aria-label={`Salary history of ${p.name}`} onClick={() => setHistory(p)}>
+                            <History aria-hidden="true" className="size-4" />
+                          </button>
+                        </IconTip>
                         {canManage && p.status !== "exited" && (
                           <button type="button" className={buttonClass} aria-label={`Revise the salary of ${p.name}`} onClick={() => setRecording(p)}>
                             Revise
@@ -836,18 +841,20 @@ function CtcReviewPanel({ api }: { api: ApiClient }) {
   const [review, setReview] = useState<CtcReview | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  // UX-F-047: a refusal shows by the button that was pressed (Review, or Revise under the table).
+  const [error, setErrorAt] = useState<{ at: "review" | "confirm"; text: string } | null>(null);
+  const [busy, setBusyAt] = useState<"" | "review" | "confirm">("");
+  const setError = (text: string | null, at: "review" | "confirm" = "confirm") => setErrorAt(text ? { at, text } : null);
 
   async function load() {
-    setBusy(true);
+    setBusyAt("review");
     setError(null);
     const r = await ctcReview(api, date);
-    setBusy(false);
+    setBusyAt("");
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") {
       setReview(null);
-      return setError(failMessage(r));
+      return setError(failMessage(r), "review");
     }
     setReview(r.data);
     setPicked(new Set(r.data.data.filter((x) => !x.own).map((x) => x.employee.id)));
@@ -856,10 +863,10 @@ function CtcReviewPanel({ api }: { api: ApiClient }) {
   async function confirm() {
     if (!review) return;
     if (reason.trim().length < 3) return setError("Say why the salaries change.");
-    setBusy(true);
+    setBusyAt("confirm");
     setError(null);
     const r = await confirmCtcReview(api, { effectiveFrom: review.effectiveFrom, reason: reason.trim(), employees: [...picked] });
-    setBusy(false);
+    setBusyAt("");
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "conflict" && r.code === "review_changed") return setError("The salaries to revise have changed since the review. Review them again.");
     if (r.kind !== "ok") return setError(failMessage(r));
@@ -886,13 +893,15 @@ function CtcReviewPanel({ api }: { api: ApiClient }) {
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <TextField label="The change takes effect on" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="max-w-[220px]" />
-        <button type="button" className={buttonClass} onClick={load} disabled={busy || !date}>
-          Review
+        <button type="button" className={buttonClass} onClick={load} disabled={busy !== "" || !date}>
+          <Busy busy={busy === "review"} label="Reviewing the salaries">
+            Review
+          </Busy>
         </button>
       </div>
-      {error && (
+      {error?.at === "review" && (
         <p role="alert" className="text-[13px] text-ac-error">
-          {error}
+          {error.text}
         </p>
       )}
       {review &&
@@ -951,10 +960,17 @@ function CtcReviewPanel({ api }: { api: ApiClient }) {
             </section>
             <div className="flex flex-wrap items-end gap-3">
               <TextField label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="PF wage ceiling raised" className="max-w-[360px]" />
-              <button type="button" className={primaryClass} onClick={confirm} disabled={busy || picked.size === 0}>
-                Revise {salariesWord(picked.size)}
+              <button type="button" className={primaryClass} onClick={confirm} disabled={busy !== "" || picked.size === 0}>
+                <Busy busy={busy === "confirm"} label="Revising the salaries" icon={Check}>
+                  Revise {salariesWord(picked.size)}
+                </Busy>
               </button>
             </div>
+            {error?.at === "confirm" && (
+              <p role="alert" className="text-[13px] text-ac-error">
+                {error.text}
+              </p>
+            )}
           </>
         ))}
     </div>

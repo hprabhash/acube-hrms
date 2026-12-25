@@ -11,9 +11,9 @@
 // Sort, Group or card view, the section filter is a select, and the Document tab lists the files
 // to download instead of a preview.
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, CircleAlert, Download, Info, Mail, Search, Send, TriangleAlert } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, CircleAlert, Download, Info, Mail, Search, Send, TriangleAlert, Undo2 } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { buttonClass, cardClass, EmptyState, ErrorState, FormDialog, inputClass, LoadingRows, PageHeader, primaryClass, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
+import { Busy, buttonClass, cardClass, EmptyState, ErrorState, FormDialog, IconTip, inputClass, LoadingRows, PageHeader, primaryClass, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
@@ -151,13 +151,15 @@ export function TaxProofVerification({ api, canDecide, canPush = false, selfId, 
             : `${plural(q.outstanding, "person", "people")} with proofs outstanding`}
       </span>
       <button type="button" className={buttonClass} disabled={busy !== null || q.outstanding === 0} onClick={() => void remind()}>
-        <Mail aria-hidden="true" className="size-4" />
-        Send reminders
+        <Busy busy={busy === "remind"} label="Sending reminders" icon={Mail}>
+          Send reminders
+        </Busy>
       </button>
       {canPush && (
         <button type="button" className={primaryClass} disabled={busy !== null} onClick={() => void push()}>
-          <Send aria-hidden="true" className="size-4" />
-          Push to payroll
+          <Busy busy={busy === "push"} label="Pushing to payroll" icon={Send}>
+            Push to payroll
+          </Busy>
         </button>
       )}
     </>
@@ -465,7 +467,9 @@ function ProofSheet({
   const actions = decides ? (
     status === "verified" || status === "rejected" ? (
       <button type="button" className={cn(buttonClass, "h-8")} disabled={busy !== null} onClick={() => void act("undo", () => undoTaxProof(api, row.id), () => ({ title: "Back to review", detail: `${row.employee.name} · ${label}` }))}>
-        {busy === "undo" ? "Undoing…" : "Undo"}
+        <Busy busy={busy === "undo"} label="Undoing the decision" icon={Undo2}>
+          Undo
+        </Busy>
       </button>
     ) : (
       <>
@@ -486,7 +490,9 @@ function ProofSheet({
           disabled={busy !== null}
           onClick={() => void act("verify", () => verifyTaxProof(api, row.id), (p) => ({ title: `Verified ${money(p.verified ?? cap)}`, detail: `${row.employee.name} · ${label}` }))}
         >
-          {busy === "verify" ? "Verifying…" : `Verify ${money(cap)}`}
+          <Busy busy={busy === "verify"} label="Verifying" icon={Check}>
+            {`Verify ${money(cap)}`}
+          </Busy>
         </button>
       </>
     )
@@ -567,12 +573,16 @@ function ProofSheet({
         </div>
         <div className="flex items-center gap-2 border-t border-ac-border px-5 py-2.5 text-[12px] text-ac-muted">
           <span className="flex-1 tabular-nums">{`${position.index + 1} of ${position.total}`}</span>
-          <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Previous proof" disabled={position.index === 0} onClick={() => onMove(-1)}>
-            <ChevronUp aria-hidden="true" className="size-3.5" />
-          </button>
-          <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Next proof" disabled={position.index >= position.total - 1} onClick={() => onMove(1)}>
-            <ChevronDown aria-hidden="true" className="size-3.5" />
-          </button>
+          <IconTip tip="Previous proof">
+            <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Previous proof" disabled={position.index === 0} onClick={() => onMove(-1)}>
+              <ChevronUp aria-hidden="true" className="size-3.5" />
+            </button>
+          </IconTip>
+          <IconTip tip="Next proof">
+            <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Next proof" disabled={position.index >= position.total - 1} onClick={() => onMove(1)}>
+              <ChevronDown aria-hidden="true" className="size-3.5" />
+            </button>
+          </IconTip>
         </div>
       </DialogContent>
     </Dialog>
@@ -646,9 +656,13 @@ function ProofPane({ d }: { d: TaxProofDetail }) {
 function DocsPane({ d, busy, onDownload }: { d: TaxProofDetail; busy: string | null; onDownload: (f: FileInfo) => void }) {
   const chip = (f: FileInfo) => (
     <FileChip key={f.id} name={f.originalName} detail={`${formatSize(f.sizeBytes)} · ${dayOf(f.createdAt)}`}>
-      <button type="button" aria-label={`Download ${f.originalName}`} className={cn(buttonClass, "h-7 px-2")} disabled={busy !== null} onClick={() => onDownload(f)}>
-        <Download aria-hidden="true" className="size-3.5" />
-      </button>
+      <IconTip tip={`Download ${f.originalName}`}>
+        <button type="button" aria-label={`Download ${f.originalName}`} className={cn(buttonClass, "h-7 px-2")} disabled={busy !== null} onClick={() => onDownload(f)}>
+          <Busy busy={busy === `dl-${f.id}`} label="Downloading" icon={Download} iconClassName="size-3.5">
+            {null}
+          </Busy>
+        </button>
+      </IconTip>
     </FileChip>
   );
   return (
