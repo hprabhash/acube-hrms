@@ -99,3 +99,31 @@ describe("toasts", () => {
     expect(screen.getAllByRole("alert").map((a) => a.textContent?.match(/Problem \d/)?.[0])).toEqual(["Problem 4", "Problem 3", "Problem 2"]);
   });
 });
+
+// Sweep B finding: an open modal hides the rest of the page from assistive technology; the toaster
+// must stay announced and usable over a sheet or dialog, and using a toast must not close it.
+describe("toasts over an open dialog", () => {
+  it("stay announced and their actions work without closing the dialog", async () => {
+    const { Dialog, DialogContent, DialogTitle, DialogDescription } = await import("@/components/ui/dialog");
+    const { render } = await import("@testing-library/react");
+    const user = userEvent.setup();
+    const undo = vi.fn();
+    const close = vi.fn();
+    render(
+      <Dialog open onOpenChange={close}>
+        <DialogContent>
+          <DialogTitle>Ticket</DialogTitle>
+          <DialogDescription>Details</DialogDescription>
+        </DialogContent>
+      </Dialog>,
+    );
+    act(() => {
+      toasts.success({ title: "Reply sent", actions: [{ label: "Undo", onClick: undo }] });
+    });
+    const toast = await screen.findByRole("status", { name: "Reply sent" });
+    expect(toast.closest("[aria-hidden=true]")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
+  });
+});

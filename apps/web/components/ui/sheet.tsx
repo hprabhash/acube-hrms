@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
+import { isInToaster } from "@/components/app/toast"
 import { XIcon } from "lucide-react"
 import { Dialog as SheetPrimitive } from "radix-ui"
 import { GLASS } from "@/components/ui/dialog"
@@ -50,6 +51,7 @@ function SheetContent({
   side = "right",
   showCloseButton = true,
   glass = false,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
@@ -75,6 +77,11 @@ function SheetContent({
           className,
           glass && GLASS
         )}
+        // A click in a toast (Undo, Retry) is not a click outside the dialog (D-68).
+        onInteractOutside={(e) => {
+          if (isInToaster(e.target)) e.preventDefault()
+          onInteractOutside?.(e)
+        }}
         {...props}
       >
         {children}

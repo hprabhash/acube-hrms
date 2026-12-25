@@ -4,6 +4,7 @@ import * as React from "react"
 import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
+import { isInToaster } from "@/components/app/toast"
 
 /** The export's glass surface (Main.dc.html L137: .cmdin and .drawer; UX-A-015): --ac-glass, a 22px
  * blur saturated 1.6, and --ac-glass-border. Written as utilities so it replaces the card colours. */
@@ -17,6 +18,7 @@ function DialogContent({
   className,
   children,
   glass = false,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   /** The export's glass surface (Main.dc.html .cmdin; UX-A-015), as the shortcuts dialog uses. */
@@ -32,6 +34,11 @@ function DialogContent({
           className,
           glass && GLASS
         )}
+        // A click in a toast (Undo, Retry) is not a click outside the dialog (D-68).
+        onInteractOutside={(e) => {
+          if (isInToaster(e.target)) e.preventDefault()
+          onInteractOutside?.(e)
+        }}
         {...props}
       >
         {children}

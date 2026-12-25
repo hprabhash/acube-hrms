@@ -156,6 +156,11 @@ export async function runToast<T>(work: () => Promise<T>, o: { loading: ToastCon
   }
 }
 
+/** True for an event inside the toaster: dialogs and sheets ignore it as an outside click. */
+export function isInToaster(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("[data-ac-toaster]") !== null;
+}
+
 /** One toast in the region: a success closes itself after 6s, paused while hovered or focused. */
 function Slot({ item }: { item: Item }) {
   const [paused, setPaused] = useState(false);
@@ -202,8 +207,11 @@ export function AppToaster() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <section aria-label="Notifications (Alt+T)" className="pointer-events-none fixed top-[18px] left-1/2 z-[80] w-[440px] max-w-[calc(100vw-24px)] -translate-x-1/2 print:hidden">
-      <ol ref={ref} className="pointer-events-auto grid gap-2.5">
+    // Kept out of what an open modal hides (Radix skips data-radix-aria-hidden-exclude), so a toast
+    // fired over a sheet is still announced; dialogs ignore clicks in it (isInToaster).
+    <section data-ac-toaster="" data-radix-aria-hidden-exclude="" aria-label="Notifications (Alt+T)" className="pointer-events-none fixed top-[18px] left-1/2 z-[80] w-[440px] max-w-[calc(100vw-24px)] -translate-x-1/2 print:hidden">
+      {/* Inline, as a modal sets pointer-events: none on the body inline. */}
+      <ol ref={ref} style={{ pointerEvents: "auto" }} className="grid gap-2.5">
         {list.map((t) => (
           <Slot key={t.id} item={t} />
         ))}
