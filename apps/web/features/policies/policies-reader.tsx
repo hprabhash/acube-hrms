@@ -84,21 +84,23 @@ function PolicyCard({
           </h2>
           {item.description && <p className="text-[13px] break-words text-ac-fg-2">{item.description}</p>}
         </div>
+        {inForce.file && (
         <button
           type="button"
           className={buttonClass}
-          disabled={opening === inForce.file.id}
-          onClick={() => onOpen(inForce.file.id)}
+          disabled={opening === inForce.file!.id}
+          onClick={() => onOpen(inForce.file!.id)}
           aria-label={`Open PDF: ${item.title}, version ${inForce.versionNumber}`}
         >
           <FileText aria-hidden="true" className="size-4" />
-          <Busy busy={opening === inForce.file.id} label="Opening…">
+          <Busy busy={opening === inForce.file!.id} label="Opening…">
             Open PDF
           </Busy>
         </button>
+        )}
       </div>
       <p className="text-[12px] text-ac-muted">
-        {inForce.file.originalName} · {formatSize(inForce.file.sizeBytes)} · published {formatDate(inForce.publishedAt, timeZone)}
+        {inForce.file ? `${inForce.file.originalName} · ${formatSize(inForce.file.sizeBytes)} · ` : ""}published {formatDate(inForce.publishedAt, timeZone)}
         {inForce.changeSummary ? ` · What changed: ${inForce.changeSummary}` : ""}
       </p>
       {item.upcoming && (
@@ -107,18 +109,20 @@ function PolicyCard({
             <h3 id={`${id}-u`} className="text-[14px] font-semibold text-ac-fg">
               Version {item.upcoming.versionNumber} takes effect on {dayLabel(item.upcoming.effectiveFrom)}
             </h3>
+            {item.upcoming.file && (
             <button
               type="button"
               className={buttonClass}
-              disabled={opening === item.upcoming.file.id}
-              onClick={() => onOpen(item.upcoming!.file.id)}
+              disabled={opening === item.upcoming.file!.id}
+              onClick={() => onOpen(item.upcoming!.file!.id)}
               aria-label={`Open PDF: ${item.title}, version ${item.upcoming.versionNumber}`}
             >
               <FileText aria-hidden="true" className="size-4" />
-              <Busy busy={opening === item.upcoming.file.id} label="Opening…">
+              <Busy busy={opening === item.upcoming.file!.id} label="Opening…">
                 Open PDF
               </Busy>
             </button>
+            )}
           </div>
           <p className="text-[12px] text-ac-muted">
             Version {inForce.versionNumber} stays in force until then.

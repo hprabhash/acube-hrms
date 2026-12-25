@@ -461,8 +461,8 @@ function DocumentDetail({
               {d.current ? "Publish new version" : "Publish first version"}
             </button>
           )}
-          {d.current && (
-            <button type="button" className={buttonClass} disabled={pdf.opening !== null} onClick={() => void pdf.open(d.current!.file.id)}>
+          {d.current?.file && (
+            <button type="button" className={buttonClass} disabled={pdf.opening !== null} onClick={() => void pdf.open(d.current!.file!.id)}>
               <FileText aria-hidden="true" className="size-4" />
               <Busy busy={pdf.opening !== null} label="Opening…">
                 Open PDF
@@ -559,7 +559,7 @@ function DocumentDetail({
                 </span>
                 <span className="text-[12px] text-ac-fg-2">For {audienceLine(v.audience).replace(/^./, (c) => c.toLowerCase())}</span>
                 <span className="text-[12px] text-ac-muted">
-                  {v.file.originalName} · published {formatDate(v.publishedAt, timeZone)}
+                  {v.file ? `${v.file.originalName} · ` : ""}published {formatDate(v.publishedAt, timeZone)}
                   {v.publishedBy ? ` by ${v.publishedBy}` : ""} · {v.acknowledgements ?? 0} acknowledged
                 </span>
                 {v.changeSummary && <span className="text-ac-fg-2">{v.changeSummary}</span>}

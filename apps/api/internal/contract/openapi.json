@@ -39010,6 +39010,8 @@
             },
             "publishedAt": "2026-12-17T09:05:00Z",
             "publishedBy": "Priya HR",
+            "label": "2.0",
+            "title": "Employee handbook",
             "file": {
              "id": "00000000-0000-7000-8000-00000000d7a3",
              "purpose": "policy_document",
@@ -39018,7 +39020,8 @@
              "sizeBytes": 182044,
              "status": "ready",
              "createdAt": "2026-12-17T09:00:00Z"
-            }
+            },
+            "chapterCount": 0
            },
            "upcoming": null,
            "acknowledgedAt": null,
@@ -39122,7 +39125,7 @@
      "Policies"
     ],
     "summary": "Acknowledge the latest version",
-    "description": "Records that the caller read the version, once: acknowledging it again changes nothing. Only the latest version (409 version_superseded), only of a document that asks for acknowledgement (409 acknowledgement_not_required), only for the caller's own employee record (404 without one).",
+    "description": "Records that the caller read the version, once: acknowledging it again changes nothing. Only the latest version (409 version_superseded), only of a document that asks for acknowledgement (409 acknowledgement_not_required), only for the caller's own employee record (404 without one). D-67: a version with chapters marked changed waits until the caller has read every one of them (recordPolicyChapterRead; 409 chapters_unread); a PDF-only version does not.",
     "security": [
      {
       "session": [],
@@ -39183,6 +39186,8 @@
           },
           "publishedAt": "2026-12-17T09:05:00Z",
           "publishedBy": "Priya HR",
+          "label": "2.0",
+          "title": "Employee handbook",
           "file": {
            "id": "00000000-0000-7000-8000-00000000d7a3",
            "purpose": "policy_document",
@@ -39191,7 +39196,8 @@
            "sizeBytes": 182044,
            "status": "ready",
            "createdAt": "2026-12-17T09:00:00Z"
-          }
+          },
+          "chapterCount": 0
          },
          "upcoming": null,
          "acknowledgedAt": "2026-12-17T10:00:00Z",
@@ -39211,6 +39217,393 @@
      },
      "422": {
       "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/policies/{documentId}/versions": {
+   "parameters": [
+    {
+     "name": "documentId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "listPolicyVersions",
+    "tags": [
+     "Policies"
+    ],
+    "summary": "A document's versions",
+    "description": "D-66: every published version of the document the caller may read (as the feed shows them), newest first, each with its status today: current (in force), upcoming (published ahead of its effective date) or superseded; derived, never stored. A document the caller may not read is 404.",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "The caller's company's versions as the feed shows them: of a document not archived whose latest version asks everyone or the caller, each version asking everyone or the caller; all-branch policies.manage reads every version. Chapter reads are the caller's own employee record's (D-67)."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The versions.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PolicyVersionList"
+        },
+        "example": {
+         "documentId": "00000000-0000-7000-8000-00000000d7a1",
+         "title": "Employee handbook",
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-00000000d7a4",
+           "versionNumber": 3,
+           "label": "4.2",
+           "title": "Employee handbook",
+           "effectiveFrom": "2027-02-01",
+           "changeSummary": "Leave carry-over and travel bookings.",
+           "dueOn": "2027-01-15",
+           "audience": {
+            "kind": "everyone",
+            "targets": []
+           },
+           "publishedAt": "2027-01-01T09:05:00Z",
+           "publishedBy": "Priya HR",
+           "file": null,
+           "chapterCount": 9,
+           "status": "upcoming"
+          },
+          {
+           "id": "00000000-0000-7000-8000-00000000d7a2",
+           "versionNumber": 2,
+           "effectiveFrom": "2027-01-01",
+           "changeSummary": "Leave section rewritten; new travel rules.",
+           "dueOn": "2026-12-31",
+           "audience": {
+            "kind": "everyone",
+            "targets": []
+           },
+           "publishedAt": "2026-12-17T09:05:00Z",
+           "publishedBy": "Priya HR",
+           "label": "2.0",
+           "title": "Employee handbook",
+           "file": {
+            "id": "00000000-0000-7000-8000-00000000d7a3",
+            "purpose": "policy_document",
+            "originalName": "Employee-handbook-v2.pdf",
+            "contentType": "application/pdf",
+            "sizeBytes": 182044,
+            "status": "ready",
+            "createdAt": "2026-12-17T09:00:00Z"
+           },
+           "chapterCount": 0,
+           "status": "current"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/policies/{documentId}/versions/{versionId}": {
+   "parameters": [
+    {
+     "name": "documentId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    {
+     "name": "versionId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getPolicyVersionText",
+    "tags": [
+     "Policies"
+    ],
+    "summary": "A version's text",
+    "description": "D-66: the version's chapters in order with the caller's own progress (D-67): which chapters they read, how many, and how many changed chapters they have not. Nobody else's reads are shown, HR's included. A version the caller may not read is 404.",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "The caller's company's versions as the feed shows them: of a document not archived whose latest version asks everyone or the caller, each version asking everyone or the caller; all-branch policies.manage reads every version. Chapter reads are the caller's own employee record's (D-67)."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The text.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PolicyVersionText"
+        },
+        "example": {
+         "documentId": "00000000-0000-7000-8000-00000000d7a1",
+         "documentTitle": "Employee handbook",
+         "acknowledgementRequired": true,
+         "acknowledgedAt": null,
+         "version": {
+          "id": "00000000-0000-7000-8000-00000000d7a4",
+          "versionNumber": 3,
+          "label": "4.2",
+          "title": "Employee handbook",
+          "effectiveFrom": "2027-02-01",
+          "changeSummary": "Leave carry-over and travel bookings.",
+          "dueOn": "2027-01-15",
+          "audience": {
+           "kind": "everyone",
+           "targets": []
+          },
+          "publishedAt": "2027-01-01T09:05:00Z",
+          "publishedBy": "Priya HR",
+          "file": null,
+          "chapterCount": 9,
+          "status": "upcoming"
+         },
+         "chapters": [
+          {
+           "id": "00000000-0000-7000-8000-00000000d7c1",
+           "ordinal": 1,
+           "title": "Welcome",
+           "body": "Welcome to **ACUBE**.",
+           "changed": false,
+           "changeNote": null,
+           "read": true
+          },
+          {
+           "id": "00000000-0000-7000-8000-00000000d7c2",
+           "ordinal": 2,
+           "title": "Leave",
+           "body": "## Annual leave\n- 20 days a year",
+           "changed": true,
+           "changeNote": "Annual leave is now 20 days.",
+           "read": false
+          }
+         ],
+         "readCount": 1,
+         "changedUnread": 1
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/policies/{documentId}/versions/{versionId}/chapters/{chapterId}/read": {
+   "parameters": [
+    {
+     "name": "documentId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    {
+     "name": "versionId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    {
+     "name": "chapterId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "recordPolicyChapterRead",
+    "tags": [
+     "Policies"
+    ],
+    "summary": "Record that I read a chapter",
+    "description": "D-67: records, once, that the caller opened the chapter (doing it again changes nothing), so they see their own progress and Acknowledge knows the changed chapters were read. Only the caller reads these records; HR never does. Not audited: reading is not an audited event (D-67 privacy). 404 without an employee record, or for a chapter of a version the caller may not read.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "The caller's company's versions as the feed shows them: of a document not archived whose latest version asks everyone or the caller, each version asking everyone or the caller; all-branch policies.manage reads every version. Chapter reads are the caller's own employee record's (D-67)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "204": {
+      "description": "Done.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/policies/{documentId}/versions/{versionId}/pdf": {
+   "parameters": [
+    {
+     "name": "documentId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    {
+     "name": "versionId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "downloadPolicyVersionPdf",
+    "tags": [
+     "Policies"
+    ],
+    "summary": "A version as a PDF",
+    "description": "D-66: the version's chapters rendered as an A4 PDF (a cover line, then every chapter in order, with page numbers). The standard PDF fonts hold Western European characters only: others print as \"?\". A version without chapters is 409 use_file_download (download its uploaded PDF through getDownloadLink). A version the caller may not read is 404. Not cached.",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "The caller's company's versions as the feed shows them: of a document not archived whose latest version asks everyone or the caller, each version asking everyone or the caller; all-branch policies.manage reads every version. Chapter reads are the caller's own employee record's (D-67)."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The PDF.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "Content-Disposition": {
+        "description": "attachment; filename=\"<name>.pdf\".",
+        "schema": {
+         "type": "string"
+        }
+       },
+       "Cache-Control": {
+        "description": "no-store.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/pdf": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
      },
      "429": {
       "$ref": "#/components/responses/TooManyRequests"
@@ -39273,6 +39666,8 @@
             },
             "publishedAt": "2026-12-17T09:05:00Z",
             "publishedBy": "Priya HR",
+            "label": "2.0",
+            "title": "Employee handbook",
             "file": {
              "id": "00000000-0000-7000-8000-00000000d7a3",
              "purpose": "policy_document",
@@ -39282,6 +39677,7 @@
              "status": "ready",
              "createdAt": "2026-12-17T09:00:00Z"
             },
+            "chapterCount": 0,
             "acknowledgements": 12
            },
            "versions": 2,
@@ -39548,6 +39944,8 @@
            },
            "publishedAt": "2026-12-17T09:05:00Z",
            "publishedBy": "Priya HR",
+           "label": "2.0",
+           "title": "Employee handbook",
            "file": {
             "id": "00000000-0000-7000-8000-00000000d7a3",
             "purpose": "policy_document",
@@ -39557,6 +39955,7 @@
             "status": "ready",
             "createdAt": "2026-12-17T09:00:00Z"
            },
+           "chapterCount": 0,
            "acknowledgements": 12
           },
           "versions": 2,
@@ -39580,6 +39979,8 @@
            },
            "publishedAt": "2026-12-17T09:05:00Z",
            "publishedBy": "Priya HR",
+           "label": "2.0",
+           "title": "Employee handbook",
            "file": {
             "id": "00000000-0000-7000-8000-00000000d7a3",
             "purpose": "policy_document",
@@ -39589,6 +39990,7 @@
             "status": "ready",
             "createdAt": "2026-12-17T09:00:00Z"
            },
+           "chapterCount": 0,
            "acknowledgements": 12
           }
          ],
@@ -39602,7 +40004,13 @@
            "lastAcknowledgedVersion": 1
           }
          ],
-         "lastRemindedAt": null
+         "lastRemindedAt": null,
+         "draft": {
+          "versionLabel": "4.3",
+          "updatedAt": "2027-01-10T11:00:00Z",
+          "updatedBy": "Priya HR",
+          "chapterCount": 9
+         }
         }
        }
       }
@@ -39704,6 +40112,8 @@
           },
           "publishedAt": "2026-12-17T09:05:00Z",
           "publishedBy": "Priya HR",
+          "label": "2.0",
+          "title": "Employee handbook",
           "file": {
            "id": "00000000-0000-7000-8000-00000000d7a3",
            "purpose": "policy_document",
@@ -39713,6 +40123,7 @@
            "status": "ready",
            "createdAt": "2026-12-17T09:00:00Z"
           },
+          "chapterCount": 0,
           "acknowledgements": 12
          },
          "versions": 2,
@@ -39774,7 +40185,7 @@
      "Policies"
     ],
     "summary": "Publish a new version",
-    "description": "Publishes a ready PDF of purpose policy_document the caller uploaded (the malware scan passed; 422 /fileId otherwise) as the document's next version, with its effective date (422 /effectiveFrom: within a year either side of today) and an optional summary of changes up to 500 (422 /changeSummary). Everyone is asked to acknowledge again. With notify (the default), the employees are told in the app; never by email. An archived document is 409 document_archived.",
+    "description": "Publishes the document's next version: its text as chapters (D-66; 1 to 200, each checked as PolicyChapterInput says, 422 /chapters/{i}/...), a ready PDF of purpose policy_document the caller uploaded (the malware scan passed; 422 /fileId otherwise), or both; with neither, 422 /chapters. An optional label such as \"4.2\", unique per document (409 version_label_taken), its effective date (422 /effectiveFrom: within a year either side of today) and an optional summary of changes up to 500 (422 /changeSummary). The chapters are written with the version, never later, and the document's draft, if any, is removed in the same transaction. Everyone is asked to acknowledge again. With notify (the default), the employees are told in the app; never by email. An archived document is 409 document_archived.",
     "security": [
      {
       "session": [],
@@ -39805,6 +40216,7 @@
        },
        "example": {
         "fileId": "00000000-0000-7000-8000-00000000d7a3",
+        "versionLabel": "2.0",
         "effectiveFrom": "2027-01-01",
         "changeSummary": "Leave section rewritten; new travel rules.",
         "notify": true,
@@ -39813,7 +40225,15 @@
          "ids": [
           "00000000-0000-7000-8000-0000000000a2"
          ]
-        }
+        },
+        "chapters": [
+         {
+          "title": "Leave",
+          "body": "## Annual leave\n- 20 days a year\n- Up to 5 carried over\n\n> Ask HR about [leave](/leave).",
+          "changed": true,
+          "changeNote": "Annual leave is now 20 days."
+         }
+        ]
        }
       }
      }
@@ -39856,6 +40276,8 @@
           },
           "publishedAt": "2026-12-17T09:05:00Z",
           "publishedBy": "Priya HR",
+          "label": "2.0",
+          "title": "Employee handbook",
           "file": {
            "id": "00000000-0000-7000-8000-00000000d7a3",
            "purpose": "policy_document",
@@ -39865,6 +40287,7 @@
            "status": "ready",
            "createdAt": "2026-12-17T09:00:00Z"
           },
+          "chapterCount": 0,
           "acknowledgements": 12
          },
          "versions": 2,
@@ -39892,6 +40315,260 @@
      },
      "422": {
       "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/hr/policies/{documentId}/draft": {
+   "parameters": [
+    {
+     "name": "documentId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getPolicyDraft",
+    "tags": [
+     "Policies"
+    ],
+    "summary": "The next version's draft",
+    "description": "D-66; the draft HR is preparing, never shown to employees. 404 when there is none.",
+    "x-acube-authorization": {
+     "permission": "policies.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The draft.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PolicyDraft"
+        },
+        "example": {
+         "documentId": "00000000-0000-7000-8000-00000000d7a1",
+         "versionLabel": "4.3",
+         "changeSummary": "Travel bookings.",
+         "chapters": [
+          {
+           "ordinal": 1,
+           "title": "Travel",
+           "body": "Book through HR.",
+           "changed": true,
+           "changeNote": null
+          }
+         ],
+         "updatedAt": "2027-01-10T11:00:00Z",
+         "updatedBy": "Priya HR",
+         "version": "\"2\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "savePolicyDraft",
+    "tags": [
+     "Policies"
+    ],
+    "summary": "Save the next version's draft",
+    "description": "D-66: creates the document's one draft, or replaces it as a whole (its label, summary and every chapter, in order). Each chapter is checked as on publishing (422 /chapters/{i}/...); a label already published for the document is 409 version_label_taken. Replacing needs the draft's ETag (If-Match: 428 without it, 412 when stale). An archived document is 409 document_archived.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "policies.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "policy.draft_saved",
+    "parameters": [
+     {
+      "name": "If-Match",
+      "in": "header",
+      "required": false,
+      "description": "The draft's ETag from the last read. Required once a draft exists (428 without it, 412 when stale); a value sent when there is no draft is stale (412).",
+      "schema": {
+       "type": "string",
+       "maxLength": 100
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PolicyDraftInput"
+       },
+       "example": {
+        "versionLabel": "4.3",
+        "changeSummary": "Travel bookings.",
+        "chapters": [
+         {
+          "title": "Travel",
+          "body": "Book through HR.",
+          "changed": true,
+          "changeNote": null
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Saved.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PolicyDraft"
+        },
+        "example": {
+         "documentId": "00000000-0000-7000-8000-00000000d7a1",
+         "versionLabel": "4.3",
+         "changeSummary": "Travel bookings.",
+         "chapters": [
+          {
+           "ordinal": 1,
+           "title": "Travel",
+           "body": "Book through HR.",
+           "changed": true,
+           "changeNote": null
+          }
+         ],
+         "updatedAt": "2027-01-10T11:00:00Z",
+         "updatedBy": "Priya HR",
+         "version": "\"2\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "discardPolicyDraft",
+    "tags": [
+     "Policies"
+    ],
+    "summary": "Discard the next version's draft",
+    "description": "D-66; removes the draft and its chapters. 404 when there is none.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "policies.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "policy.draft_discarded",
+    "responses": {
+     "204": {
+      "description": "Done.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
      },
      "429": {
       "$ref": "#/components/responses/TooManyRequests"
@@ -90246,17 +90923,20 @@
    },
    "PolicyVersion": {
     "type": "object",
-    "description": "A published version of a policy document and its PDF.",
+    "description": "A published version of a policy document: its text as chapters read in the app (D-66), its uploaded PDF, or both. Published versions are never replaced; a change is a new version.",
     "required": [
      "id",
      "versionNumber",
+     "label",
+     "title",
      "effectiveFrom",
      "dueOn",
      "audience",
      "changeSummary",
      "publishedAt",
      "publishedBy",
-     "file"
+     "file",
+     "chapterCount"
     ],
     "properties": {
      "id": {
@@ -90267,6 +90947,20 @@
       "type": "integer",
       "minimum": 1,
       "description": "1, 2, ... per document; the highest is the one read and acknowledged."
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The label people see (\"4.2\"), unique per document (D-66); null on versions published without one, which show their number."
+     },
+     "title": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The document's title when this version was published (D-66); null on versions published before."
      },
      "effectiveFrom": {
       "type": "string",
@@ -90302,7 +90996,20 @@
       "description": "The publisher's name."
      },
      "file": {
-      "$ref": "#/components/schemas/FileInfo"
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/FileInfo"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The uploaded PDF, downloaded through getDownloadLink; null for a version published as chapters only (D-66), whose PDF downloadPolicyVersionPdf renders."
+     },
+     "chapterCount": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many chapters the version's text has; 0 for a PDF-only version."
      },
      "acknowledgements": {
       "type": "integer",
@@ -90463,6 +91170,155 @@
       "type": "string",
       "format": "uuid",
       "description": "The version read; 409 version_superseded when it is no longer the latest."
+     }
+    }
+   },
+   "PolicyVersionStatus": {
+    "type": "string",
+    "enum": [
+     "current",
+     "upcoming",
+     "superseded"
+    ],
+    "description": "Derived on reading, never stored (app.policy_version_in_force): current is the version in force today, upcoming a newer one published ahead of its effective date, superseded an older one."
+   },
+   "PolicyVersionEntry": {
+    "description": "A published version with its status today.",
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/PolicyVersion"
+     },
+     {
+      "type": "object",
+      "required": [
+       "status"
+      ],
+      "properties": {
+       "status": {
+        "$ref": "#/components/schemas/PolicyVersionStatus"
+       }
+      }
+     }
+    ]
+   },
+   "PolicyVersionList": {
+    "type": "object",
+    "description": "Every version of a document the caller may read, newest first.",
+    "required": [
+     "documentId",
+     "title",
+     "data"
+    ],
+    "properties": {
+     "documentId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "title": {
+      "type": "string",
+      "description": "The document's title today."
+     },
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PolicyVersionEntry"
+      }
+     }
+    }
+   },
+   "PolicyChapter": {
+    "type": "object",
+    "description": "A chapter of a published version, with whether the caller has read it (their own reads only, D-67).",
+    "required": [
+     "id",
+     "ordinal",
+     "title",
+     "body",
+     "changed",
+     "changeNote",
+     "read"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "ordinal": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "title": {
+      "type": "string"
+     },
+     "body": {
+      "type": "string",
+      "description": "Plain text in the handbook's markup (PolicyChapterInput); rendered without HTML."
+     },
+     "changed": {
+      "type": "boolean"
+     },
+     "changeNote": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "read": {
+      "type": "boolean",
+      "description": "Whether the caller opened this chapter; always false for a caller without an employee record."
+     }
+    }
+   },
+   "PolicyVersionText": {
+    "type": "object",
+    "description": "A version's text as the caller reads it, with the caller's own progress (D-67). Nobody else's reads are shown, HR's views included.",
+    "required": [
+     "documentId",
+     "documentTitle",
+     "acknowledgementRequired",
+     "acknowledgedAt",
+     "version",
+     "chapters",
+     "readCount",
+     "changedUnread"
+    ],
+    "properties": {
+     "documentId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "documentTitle": {
+      "type": "string"
+     },
+     "acknowledgementRequired": {
+      "type": "boolean"
+     },
+     "acknowledgedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "When the caller acknowledged this version; null when they have not."
+     },
+     "version": {
+      "$ref": "#/components/schemas/PolicyVersionEntry"
+     },
+     "chapters": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PolicyChapter"
+      }
+     },
+     "readCount": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many of the chapters the caller has read."
+     },
+     "changedUnread": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many changed chapters the caller has not read; Acknowledge waits until it is 0 (409 chapters_unread)."
      }
     }
    },
@@ -90671,6 +91527,38 @@
      }
     }
    },
+   "PolicyDraftSummary": {
+    "type": "object",
+    "description": "The draft in progress, for HR's document page.",
+    "required": [
+     "versionLabel",
+     "updatedAt",
+     "updatedBy",
+     "chapterCount"
+    ],
+    "properties": {
+     "versionLabel": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "updatedBy": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "chapterCount": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
    "PolicyDocumentDetail": {
     "type": "object",
     "description": "A document with every version, newest first, and the people asked to acknowledge the latest one, not yet acknowledged first.",
@@ -90678,7 +91566,8 @@
      "document",
      "history",
      "people",
-     "lastRemindedAt"
+     "lastRemindedAt",
+     "draft"
     ],
     "properties": {
      "document": {
@@ -90703,6 +91592,17 @@
       ],
       "format": "date-time",
       "description": "When the people not yet acknowledged were last reminded."
+     },
+     "draft": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/PolicyDraftSummary"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The next version being prepared (D-66), or null."
      }
     }
    },
@@ -90740,6 +91640,40 @@
      }
     }
    },
+   "PolicyChapterInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "A chapter of a version's text (D-66). The body is plain text in the handbook's markup, never HTML: a line starting \"## \" is a section heading, \"- \" a bullet, \"1. \" a numbered item, \"> \" a note; lines starting and ending with \"|\" are a table (the first row its header; a \"|---|\" row is optional); a blank line ends a paragraph; inline **bold** and [text](https://...) links, to http, https or a path starting with \"/\" only. A \"<\" followed by a letter, \"/\", \"!\" or \"?\" is refused (422 /chapters/{i}/body html), as is any other link target (422 /chapters/{i}/body link).",
+    "required": [
+     "title",
+     "body"
+    ],
+    "properties": {
+     "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 150
+     },
+     "body": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100000
+     },
+     "changed": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the chapter changed in this version; Acknowledge waits until the employee read every changed chapter (D-67)."
+     },
+     "changeNote": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500,
+      "description": "What changed in the chapter, shown beside it."
+     }
+    }
+   },
    "PolicyAudienceInput": {
     "type": "object",
     "additionalProperties": false,
@@ -90767,14 +91701,30 @@
     "type": "object",
     "additionalProperties": false,
     "required": [
-     "fileId",
      "effectiveFrom"
     ],
+    "description": "The version's chapters, an uploaded PDF, or both (422 /chapters with neither).",
     "properties": {
      "fileId": {
       "type": "string",
       "format": "uuid",
       "description": "A ready PDF of purpose policy_document the caller uploaded (422 /fileId otherwise)."
+     },
+     "versionLabel": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^[0-9]{1,4}(\\.[0-9]{1,4}){0,2}$",
+      "description": "The label people see, such as \"4.2\"; unique per document (409 version_label_taken)."
+     },
+     "chapters": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/components/schemas/PolicyChapterInput"
+      },
+      "description": "The version's text in order (D-66); the chapters are numbered from 1 in this order."
      },
      "effectiveFrom": {
       "type": "string",
@@ -90801,6 +91751,123 @@
      "notify": {
       "type": "boolean",
       "description": "Tell the employees (default true), in the app and by email under the usual switches."
+     }
+    }
+   },
+   "PolicyDraftChapter": {
+    "type": "object",
+    "required": [
+     "ordinal",
+     "title",
+     "body",
+     "changed",
+     "changeNote"
+    ],
+    "properties": {
+     "ordinal": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "title": {
+      "type": "string"
+     },
+     "body": {
+      "type": "string"
+     },
+     "changed": {
+      "type": "boolean"
+     },
+     "changeNote": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "PolicyDraft": {
+    "type": "object",
+    "description": "The next version of a document as HR prepares it (D-66); never shown to employees.",
+    "required": [
+     "documentId",
+     "versionLabel",
+     "changeSummary",
+     "chapters",
+     "updatedAt",
+     "updatedBy",
+     "version"
+    ],
+    "properties": {
+     "documentId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "versionLabel": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "changeSummary": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "chapters": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PolicyDraftChapter"
+      }
+     },
+     "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "updatedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The name of who saved it last."
+     },
+     "version": {
+      "type": "string",
+      "description": "The ETag value for If-Match."
+     }
+    }
+   },
+   "PolicyDraftInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "versionLabel",
+     "changeSummary",
+     "chapters"
+    ],
+    "properties": {
+     "versionLabel": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^[0-9]{1,4}(\\.[0-9]{1,4}){0,2}$",
+      "description": "A label not yet published for the document (409 version_label_taken)."
+     },
+     "changeSummary": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500
+     },
+     "chapters": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/components/schemas/PolicyChapterInput"
+      },
+      "description": "Every chapter, in order; they replace the draft's chapters as a whole."
      }
     }
    },

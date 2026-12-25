@@ -711,6 +711,14 @@ paths:
     $ref: paths/policies.yaml#/team-policies
   /policies/{documentId}/acknowledge:
     $ref: paths/policies.yaml#/feed-acknowledge
+  /policies/{documentId}/versions:
+    $ref: paths/policies.yaml#/feed-versions
+  /policies/{documentId}/versions/{versionId}:
+    $ref: paths/policies.yaml#/feed-version
+  /policies/{documentId}/versions/{versionId}/chapters/{chapterId}/read:
+    $ref: paths/policies.yaml#/feed-version-chapter-read
+  /policies/{documentId}/versions/{versionId}/pdf:
+    $ref: paths/policies.yaml#/feed-version-pdf
   /hr/policies:
     $ref: paths/policies.yaml#/hr-policies
   /hr/policy-audiences:
@@ -719,6 +727,8 @@ paths:
     $ref: paths/policies.yaml#/hr-policy
   /hr/policies/{documentId}/versions:
     $ref: paths/policies.yaml#/hr-policy-versions
+  /hr/policies/{documentId}/draft:
+    $ref: paths/policies.yaml#/hr-policy-draft
   /hr/policies/{documentId}/remind:
     $ref: paths/policies.yaml#/hr-policy-remind
   /policy-document-settings:

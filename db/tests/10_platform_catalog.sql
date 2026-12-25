@@ -805,7 +805,9 @@ SELECT pg_temp.assert_eq(
   -- 00247 (IMP-387): bound_user_covered_employees replaced with the same signature and grants; no change.
   -- 00248 (D-61 (c)): +2 definers, app_set_employee_work_percent and employee_work_percents (acube_app); 771 to 773.
   -- 00249 (D-61 (d)): +1 invoker, staffing_request_guard (trigger, no grant); 773 to 774.
-  '774 7b2c272065b0eb9b724da51b566e816d', 'app function catalogue fingerprint');
+  -- 00250 (D-66, D-67): +2 owner-only definers, policy_chapter_guard and policy_version_has_content
+  -- (triggers, no grant); policy_version_guard replaced with the same signature and grants; 774 to 776.
+  '776 70250a477b29f51f004d884cd123ed0e', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

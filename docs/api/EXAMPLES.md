@@ -109,6 +109,9 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-00000000d7a1` | Tenant A's policy document Employee handbook (IMP-176) | category handbook, acknowledgement required |
 | `00000000-0000-7000-8000-00000000d7a2` | Version 2 of that document (IMP-176) | effective 2027-01-01, published by HR |
 | `00000000-0000-7000-8000-00000000d7a3` | That version's PDF Employee-handbook-v2.pdf (IMP-176) | purpose policy_document, ready |
+| `00000000-0000-7000-8000-00000000d7a4` | Version 3 (label 4.2) of that document, published as chapters only (D-66) | effective 2027-02-01, no PDF, 9 chapters |
+| `00000000-0000-7000-8000-00000000d7c1` | Chapter 1, Welcome, of that version (D-66) | not changed |
+| `00000000-0000-7000-8000-00000000d7c2` | Chapter 2, Leave, of that version (D-66) | changed: annual leave is now 20 days |
 | `00000000-0000-7000-8000-00000000e180` | Tenant A's saved report Monthly headcount (IMP-180) | headcount, last month, head office, shared with one role, scheduled monthly |
 | `00000000-0000-7000-8000-00000000e181` | The role it is shared with, HR (IMP-180) | a role of tenant A |
 | `00000000-0000-7000-8000-00000000a7c1` | Tenant A's 2026 appraisal cycle (IMP-182) | 2026-01-01 to 2026-12-31, self-reviews due 2027-01-15, ratings due 2027-01-31, open |

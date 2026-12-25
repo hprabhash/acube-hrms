@@ -4209,6 +4209,36 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/hr/policies/{documentId}/draft": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * The next version's draft
+         * @description D-66; the draft HR is preparing, never shown to employees. 404 when there is none.
+         */
+        readonly get: operations["getPolicyDraft"];
+        /**
+         * Save the next version's draft
+         * @description D-66: creates the document's one draft, or replaces it as a whole (its label, summary and every chapter, in order). Each chapter is checked as on publishing (422 /chapters/{i}/...); a label already published for the document is 409 version_label_taken. Replacing needs the draft's ETag (If-Match: 428 without it, 412 when stale). An archived document is 409 document_archived.
+         */
+        readonly put: operations["savePolicyDraft"];
+        readonly post?: never;
+        /**
+         * Discard the next version's draft
+         * @description D-66; removes the draft and its chapters. 404 when there is none.
+         */
+        readonly delete: operations["discardPolicyDraft"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/hr/policies/{documentId}/remind": {
         readonly parameters: {
             readonly query?: never;
@@ -4244,7 +4274,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Publish a new version
-         * @description Publishes a ready PDF of purpose policy_document the caller uploaded (the malware scan passed; 422 /fileId otherwise) as the document's next version, with its effective date (422 /effectiveFrom: within a year either side of today) and an optional summary of changes up to 500 (422 /changeSummary). Everyone is asked to acknowledge again. With notify (the default), the employees are told in the app; never by email. An archived document is 409 document_archived.
+         * @description Publishes the document's next version: its text as chapters (D-66; 1 to 200, each checked as PolicyChapterInput says, 422 /chapters/{i}/...), a ready PDF of purpose policy_document the caller uploaded (the malware scan passed; 422 /fileId otherwise), or both; with neither, 422 /chapters. An optional label such as "4.2", unique per document (409 version_label_taken), its effective date (422 /effectiveFrom: within a year either side of today) and an optional summary of changes up to 500 (422 /changeSummary). The chapters are written with the version, never later, and the document's draft, if any, is removed in the same transaction. Everyone is asked to acknowledge again. With notify (the default), the employees are told in the app; never by email. An archived document is 409 document_archived.
          */
         readonly post: operations["publishPolicyVersion"];
         readonly delete?: never;
@@ -9650,9 +9680,101 @@ export type paths = {
         readonly put?: never;
         /**
          * Acknowledge the latest version
-         * @description Records that the caller read the version, once: acknowledging it again changes nothing. Only the latest version (409 version_superseded), only of a document that asks for acknowledgement (409 acknowledgement_not_required), only for the caller's own employee record (404 without one).
+         * @description Records that the caller read the version, once: acknowledging it again changes nothing. Only the latest version (409 version_superseded), only of a document that asks for acknowledgement (409 acknowledgement_not_required), only for the caller's own employee record (404 without one). D-67: a version with chapters marked changed waits until the caller has read every one of them (recordPolicyChapterRead; 409 chapters_unread); a PDF-only version does not.
          */
         readonly post: operations["acknowledgePolicy"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/policies/{documentId}/versions": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A document's versions
+         * @description D-66: every published version of the document the caller may read (as the feed shows them), newest first, each with its status today: current (in force), upcoming (published ahead of its effective date) or superseded; derived, never stored. A document the caller may not read is 404.
+         */
+        readonly get: operations["listPolicyVersions"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/policies/{documentId}/versions/{versionId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+                readonly versionId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A version's text
+         * @description D-66: the version's chapters in order with the caller's own progress (D-67): which chapters they read, how many, and how many changed chapters they have not. Nobody else's reads are shown, HR's included. A version the caller may not read is 404.
+         */
+        readonly get: operations["getPolicyVersionText"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/policies/{documentId}/versions/{versionId}/chapters/{chapterId}/read": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly chapterId: string;
+                readonly documentId: string;
+                readonly versionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Record that I read a chapter
+         * @description D-67: records, once, that the caller opened the chapter (doing it again changes nothing), so they see their own progress and Acknowledge knows the changed chapters were read. Only the caller reads these records; HR never does. Not audited: reading is not an audited event (D-67 privacy). 404 without an employee record, or for a chapter of a version the caller may not read.
+         */
+        readonly post: operations["recordPolicyChapterRead"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/policies/{documentId}/versions/{versionId}/pdf": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+                readonly versionId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A version as a PDF
+         * @description D-66: the version's chapters rendered as an A4 PDF (a cover line, then every chapter in order, with page numbers). The standard PDF fonts hold Western European characters only: others print as "?". A version without chapters is 409 use_file_download (download its uploaded PDF through getDownloadLink). A version the caller may not read is 404. Not cached.
+         */
+        readonly get: operations["downloadPolicyVersionPdf"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -18379,6 +18501,31 @@ export type components = {
          * @enum {string}
          */
         readonly PolicyCategory: "handbook" | "policy" | "guideline" | "other";
+        /** @description A chapter of a published version, with whether the caller has read it (their own reads only, D-67). */
+        readonly PolicyChapter: {
+            /** @description Plain text in the handbook's markup (PolicyChapterInput); rendered without HTML. */
+            readonly body: string;
+            readonly changed: boolean;
+            readonly changeNote: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly ordinal: number;
+            /** @description Whether the caller opened this chapter; always false for a caller without an employee record. */
+            readonly read: boolean;
+            readonly title: string;
+        };
+        /** @description A chapter of a version's text (D-66). The body is plain text in the handbook's markup, never HTML: a line starting "## " is a section heading, "- " a bullet, "1. " a numbered item, "> " a note; lines starting and ending with "|" are a table (the first row its header; a "|---|" row is optional); a blank line ends a paragraph; inline **bold** and [text](https://...) links, to http, https or a path starting with "/" only. A "<" followed by a letter, "/", "!" or "?" is refused (422 /chapters/{i}/body html), as is any other link target (422 /chapters/{i}/body link). */
+        readonly PolicyChapterInput: {
+            readonly body: string;
+            /**
+             * @description Whether the chapter changed in this version; Acknowledge waits until the employee read every changed chapter (D-67).
+             * @default false
+             */
+            readonly changed?: boolean;
+            /** @description What changed in the chapter, shown beside it. */
+            readonly changeNote?: string | null;
+            readonly title: string;
+        };
         /** @description A policy document as HR keeps it, with its latest version and how many acknowledged it. */
         readonly PolicyDocument: {
             /** @description Of the audience, how many acknowledged the latest version. */
@@ -18410,6 +18557,8 @@ export type components = {
         /** @description A document with every version, newest first, and the people asked to acknowledge the latest one, not yet acknowledged first. */
         readonly PolicyDocumentDetail: {
             readonly document: components["schemas"]["PolicyDocument"];
+            /** @description The next version being prepared (D-66), or null. */
+            readonly draft: components["schemas"]["PolicyDraftSummary"] | null;
             readonly history: readonly components["schemas"]["PolicyVersion"][];
             /**
              * Format: date-time
@@ -18435,6 +18584,42 @@ export type components = {
             readonly category: components["schemas"]["PolicyCategory"];
             readonly description: string | null;
             readonly title: string;
+        };
+        /** @description The next version of a document as HR prepares it (D-66); never shown to employees. */
+        readonly PolicyDraft: {
+            readonly changeSummary: string | null;
+            readonly chapters: readonly components["schemas"]["PolicyDraftChapter"][];
+            /** Format: uuid */
+            readonly documentId: string;
+            /** Format: date-time */
+            readonly updatedAt: string;
+            /** @description The name of who saved it last. */
+            readonly updatedBy: string | null;
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+            readonly versionLabel: string | null;
+        };
+        readonly PolicyDraftChapter: {
+            readonly body: string;
+            readonly changed: boolean;
+            readonly changeNote: string | null;
+            readonly ordinal: number;
+            readonly title: string;
+        };
+        readonly PolicyDraftInput: {
+            readonly changeSummary: string | null;
+            /** @description Every chapter, in order; they replace the draft's chapters as a whole. */
+            readonly chapters: readonly components["schemas"]["PolicyChapterInput"][];
+            /** @description A label not yet published for the document (409 version_label_taken). */
+            readonly versionLabel: string | null;
+        };
+        /** @description The draft in progress, for HR's document page. */
+        readonly PolicyDraftSummary: {
+            readonly chapterCount: number;
+            /** Format: date-time */
+            readonly updatedAt: string;
+            readonly updatedBy: string | null;
+            readonly versionLabel: string | null;
         };
         readonly PolicyFeed: {
             readonly data: readonly components["schemas"]["PolicyFeedItem"][];
@@ -18569,13 +18754,15 @@ export type components = {
         readonly PolicySettingVersionList: {
             readonly data: readonly components["schemas"]["PolicySettingVersion"][];
         };
-        /** @description A published version of a policy document and its PDF. */
+        /** @description A published version of a policy document: its text as chapters read in the app (D-66), its uploaded PDF, or both. Published versions are never replaced; a change is a new version. */
         readonly PolicyVersion: {
             /** @description How many people acknowledged this version (HR's views only). */
             readonly acknowledgements?: number;
             readonly audience: components["schemas"]["PolicyAudience"];
             /** @description What changed, in the publisher's words. */
             readonly changeSummary: string | null;
+            /** @description How many chapters the version's text has; 0 for a PDF-only version. */
+            readonly chapterCount: number;
             /**
              * Format: date
              * @description When the acknowledgement of this version is due (Z-38a, D-29 (1)); null when the document asks for none.
@@ -18583,19 +18770,31 @@ export type components = {
             readonly dueOn: string | null;
             /** Format: date */
             readonly effectiveFrom: string;
-            readonly file: components["schemas"]["FileInfo"];
+            /** @description The uploaded PDF, downloaded through getDownloadLink; null for a version published as chapters only (D-66), whose PDF downloadPolicyVersionPdf renders. */
+            readonly file: components["schemas"]["FileInfo"] | null;
             /** Format: uuid */
             readonly id: string;
+            /** @description The label people see ("4.2"), unique per document (D-66); null on versions published without one, which show their number. */
+            readonly label: string | null;
             /** Format: date-time */
             readonly publishedAt: string;
             /** @description The publisher's name. */
             readonly publishedBy: string | null;
+            /** @description The document's title when this version was published (D-66); null on versions published before. */
+            readonly title: string | null;
             /** @description 1, 2, ... per document; the highest is the one read and acknowledged. */
             readonly versionNumber: number;
         };
+        /** @description A published version with its status today. */
+        readonly PolicyVersionEntry: components["schemas"]["PolicyVersion"] & {
+            readonly status: components["schemas"]["PolicyVersionStatus"];
+        };
+        /** @description The version's chapters, an uploaded PDF, or both (422 /chapters with neither). */
         readonly PolicyVersionInput: {
             readonly audience?: components["schemas"]["PolicyAudienceInput"];
             readonly changeSummary?: string | null;
+            /** @description The version's text in order (D-66); the chapters are numbered from 1 in this order. */
+            readonly chapters?: readonly components["schemas"]["PolicyChapterInput"][];
             /**
              * Format: date
              * @description When the acknowledgement is due, from today to a year ahead (422 /dueOn out_of_range). Left out or null, the policies settings' days after today. Only for a document asking for acknowledgement (422 /dueOn not_required).
@@ -18607,9 +18806,42 @@ export type components = {
              * Format: uuid
              * @description A ready PDF of purpose policy_document the caller uploaded (422 /fileId otherwise).
              */
-            readonly fileId: string;
+            readonly fileId?: string;
             /** @description Tell the employees (default true), in the app and by email under the usual switches. */
             readonly notify?: boolean;
+            /** @description The label people see, such as "4.2"; unique per document (409 version_label_taken). */
+            readonly versionLabel?: string | null;
+        };
+        /** @description Every version of a document the caller may read, newest first. */
+        readonly PolicyVersionList: {
+            readonly data: readonly components["schemas"]["PolicyVersionEntry"][];
+            /** Format: uuid */
+            readonly documentId: string;
+            /** @description The document's title today. */
+            readonly title: string;
+        };
+        /**
+         * @description Derived on reading, never stored (app.policy_version_in_force): current is the version in force today, upcoming a newer one published ahead of its effective date, superseded an older one.
+         * @enum {string}
+         */
+        readonly PolicyVersionStatus: "current" | "upcoming" | "superseded";
+        /** @description A version's text as the caller reads it, with the caller's own progress (D-67). Nobody else's reads are shown, HR's views included. */
+        readonly PolicyVersionText: {
+            /**
+             * Format: date-time
+             * @description When the caller acknowledged this version; null when they have not.
+             */
+            readonly acknowledgedAt: string | null;
+            readonly acknowledgementRequired: boolean;
+            /** @description How many changed chapters the caller has not read; Acknowledge waits until it is 0 (409 chapters_unread). */
+            readonly changedUnread: number;
+            readonly chapters: readonly components["schemas"]["PolicyChapter"][];
+            /** Format: uuid */
+            readonly documentId: string;
+            readonly documentTitle: string;
+            /** @description How many of the chapters the caller has read. */
+            readonly readCount: number;
+            readonly version: components["schemas"]["PolicyVersionEntry"];
         };
         readonly Position: {
             readonly branch: components["schemas"]["Ref"];
@@ -38114,6 +38346,8 @@ export interface operations {
                      *             },
                      *             "publishedAt": "2026-12-17T09:05:00Z",
                      *             "publishedBy": "Priya HR",
+                     *             "label": "2.0",
+                     *             "title": "Employee handbook",
                      *             "file": {
                      *               "id": "00000000-0000-7000-8000-00000000d7a3",
                      *               "purpose": "policy_document",
@@ -38123,6 +38357,7 @@ export interface operations {
                      *               "status": "ready",
                      *               "createdAt": "2026-12-17T09:00:00Z"
                      *             },
+                     *             "chapterCount": 0,
                      *             "acknowledgements": 12
                      *           },
                      *           "versions": 2,
@@ -38247,6 +38482,8 @@ export interface operations {
                      *           },
                      *           "publishedAt": "2026-12-17T09:05:00Z",
                      *           "publishedBy": "Priya HR",
+                     *           "label": "2.0",
+                     *           "title": "Employee handbook",
                      *           "file": {
                      *             "id": "00000000-0000-7000-8000-00000000d7a3",
                      *             "purpose": "policy_document",
@@ -38256,6 +38493,7 @@ export interface operations {
                      *             "status": "ready",
                      *             "createdAt": "2026-12-17T09:00:00Z"
                      *           },
+                     *           "chapterCount": 0,
                      *           "acknowledgements": 12
                      *         },
                      *         "versions": 2,
@@ -38279,6 +38517,8 @@ export interface operations {
                      *           },
                      *           "publishedAt": "2026-12-17T09:05:00Z",
                      *           "publishedBy": "Priya HR",
+                     *           "label": "2.0",
+                     *           "title": "Employee handbook",
                      *           "file": {
                      *             "id": "00000000-0000-7000-8000-00000000d7a3",
                      *             "purpose": "policy_document",
@@ -38288,6 +38528,7 @@ export interface operations {
                      *             "status": "ready",
                      *             "createdAt": "2026-12-17T09:00:00Z"
                      *           },
+                     *           "chapterCount": 0,
                      *           "acknowledgements": 12
                      *         }
                      *       ],
@@ -38301,7 +38542,13 @@ export interface operations {
                      *           "lastAcknowledgedVersion": 1
                      *         }
                      *       ],
-                     *       "lastRemindedAt": null
+                     *       "lastRemindedAt": null,
+                     *       "draft": {
+                     *         "versionLabel": "4.3",
+                     *         "updatedAt": "2027-01-10T11:00:00Z",
+                     *         "updatedBy": "Priya HR",
+                     *         "chapterCount": 9
+                     *       }
                      *     }
                      */
                     readonly "application/json": components["schemas"]["PolicyDocumentDetail"];
@@ -38369,6 +38616,8 @@ export interface operations {
                      *         },
                      *         "publishedAt": "2026-12-17T09:05:00Z",
                      *         "publishedBy": "Priya HR",
+                     *         "label": "2.0",
+                     *         "title": "Employee handbook",
                      *         "file": {
                      *           "id": "00000000-0000-7000-8000-00000000d7a3",
                      *           "purpose": "policy_document",
@@ -38378,6 +38627,7 @@ export interface operations {
                      *           "status": "ready",
                      *           "createdAt": "2026-12-17T09:00:00Z"
                      *         },
+                     *         "chapterCount": 0,
                      *         "acknowledgements": 12
                      *       },
                      *       "versions": 2,
@@ -38399,6 +38649,153 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPolicyDraft: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The draft. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "documentId": "00000000-0000-7000-8000-00000000d7a1",
+                     *       "versionLabel": "4.3",
+                     *       "changeSummary": "Travel bookings.",
+                     *       "chapters": [
+                     *         {
+                     *           "ordinal": 1,
+                     *           "title": "Travel",
+                     *           "body": "Book through HR.",
+                     *           "changed": true,
+                     *           "changeNote": null
+                     *         }
+                     *       ],
+                     *       "updatedAt": "2027-01-10T11:00:00Z",
+                     *       "updatedBy": "Priya HR",
+                     *       "version": "\"2\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicyDraft"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly savePolicyDraft: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description The draft's ETag from the last read. Required once a draft exists (428 without it, 412 when stale); a value sent when there is no draft is stale (412). */
+                readonly "If-Match"?: string;
+            };
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "versionLabel": "4.3",
+                 *       "changeSummary": "Travel bookings.",
+                 *       "chapters": [
+                 *         {
+                 *           "title": "Travel",
+                 *           "body": "Book through HR.",
+                 *           "changed": true,
+                 *           "changeNote": null
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PolicyDraftInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "documentId": "00000000-0000-7000-8000-00000000d7a1",
+                     *       "versionLabel": "4.3",
+                     *       "changeSummary": "Travel bookings.",
+                     *       "chapters": [
+                     *         {
+                     *           "ordinal": 1,
+                     *           "title": "Travel",
+                     *           "body": "Book through HR.",
+                     *           "changed": true,
+                     *           "changeNote": null
+                     *         }
+                     *       ],
+                     *       "updatedAt": "2027-01-10T11:00:00Z",
+                     *       "updatedBy": "Priya HR",
+                     *       "version": "\"2\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicyDraft"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly discardPolicyDraft: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done. */
+            readonly 204: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -38454,6 +38851,7 @@ export interface operations {
                 /**
                  * @example {
                  *       "fileId": "00000000-0000-7000-8000-00000000d7a3",
+                 *       "versionLabel": "2.0",
                  *       "effectiveFrom": "2027-01-01",
                  *       "changeSummary": "Leave section rewritten; new travel rules.",
                  *       "notify": true,
@@ -38462,7 +38860,15 @@ export interface operations {
                  *         "ids": [
                  *           "00000000-0000-7000-8000-0000000000a2"
                  *         ]
-                 *       }
+                 *       },
+                 *       "chapters": [
+                 *         {
+                 *           "title": "Leave",
+                 *           "body": "## Annual leave\n- 20 days a year\n- Up to 5 carried over\n\n> Ask HR about [leave](/leave).",
+                 *           "changed": true,
+                 *           "changeNote": "Annual leave is now 20 days."
+                 *         }
+                 *       ]
                  *     }
                  */
                 readonly "application/json": components["schemas"]["PolicyVersionInput"];
@@ -38498,6 +38904,8 @@ export interface operations {
                      *         },
                      *         "publishedAt": "2026-12-17T09:05:00Z",
                      *         "publishedBy": "Priya HR",
+                     *         "label": "2.0",
+                     *         "title": "Employee handbook",
                      *         "file": {
                      *           "id": "00000000-0000-7000-8000-00000000d7a3",
                      *           "purpose": "policy_document",
@@ -38507,6 +38915,7 @@ export interface operations {
                      *           "status": "ready",
                      *           "createdAt": "2026-12-17T09:00:00Z"
                      *         },
+                     *         "chapterCount": 0,
                      *         "acknowledgements": 12
                      *       },
                      *       "versions": 2,
@@ -58424,6 +58833,8 @@ export interface operations {
                      *             },
                      *             "publishedAt": "2026-12-17T09:05:00Z",
                      *             "publishedBy": "Priya HR",
+                     *             "label": "2.0",
+                     *             "title": "Employee handbook",
                      *             "file": {
                      *               "id": "00000000-0000-7000-8000-00000000d7a3",
                      *               "purpose": "policy_document",
@@ -58432,7 +58843,8 @@ export interface operations {
                      *               "sizeBytes": 182044,
                      *               "status": "ready",
                      *               "createdAt": "2026-12-17T09:00:00Z"
-                     *             }
+                     *             },
+                     *             "chapterCount": 0
                      *           },
                      *           "upcoming": null,
                      *           "acknowledgedAt": null,
@@ -58495,6 +58907,8 @@ export interface operations {
                      *         },
                      *         "publishedAt": "2026-12-17T09:05:00Z",
                      *         "publishedBy": "Priya HR",
+                     *         "label": "2.0",
+                     *         "title": "Employee handbook",
                      *         "file": {
                      *           "id": "00000000-0000-7000-8000-00000000d7a3",
                      *           "purpose": "policy_document",
@@ -58503,7 +58917,8 @@ export interface operations {
                      *           "sizeBytes": 182044,
                      *           "status": "ready",
                      *           "createdAt": "2026-12-17T09:00:00Z"
-                     *         }
+                     *         },
+                     *         "chapterCount": 0
                      *       },
                      *       "upcoming": null,
                      *       "acknowledgedAt": "2026-12-17T10:00:00Z",
@@ -58517,6 +58932,221 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listPolicyVersions: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The versions. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "documentId": "00000000-0000-7000-8000-00000000d7a1",
+                     *       "title": "Employee handbook",
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000d7a4",
+                     *           "versionNumber": 3,
+                     *           "label": "4.2",
+                     *           "title": "Employee handbook",
+                     *           "effectiveFrom": "2027-02-01",
+                     *           "changeSummary": "Leave carry-over and travel bookings.",
+                     *           "dueOn": "2027-01-15",
+                     *           "audience": {
+                     *             "kind": "everyone",
+                     *             "targets": []
+                     *           },
+                     *           "publishedAt": "2027-01-01T09:05:00Z",
+                     *           "publishedBy": "Priya HR",
+                     *           "file": null,
+                     *           "chapterCount": 9,
+                     *           "status": "upcoming"
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000d7a2",
+                     *           "versionNumber": 2,
+                     *           "effectiveFrom": "2027-01-01",
+                     *           "changeSummary": "Leave section rewritten; new travel rules.",
+                     *           "dueOn": "2026-12-31",
+                     *           "audience": {
+                     *             "kind": "everyone",
+                     *             "targets": []
+                     *           },
+                     *           "publishedAt": "2026-12-17T09:05:00Z",
+                     *           "publishedBy": "Priya HR",
+                     *           "label": "2.0",
+                     *           "title": "Employee handbook",
+                     *           "file": {
+                     *             "id": "00000000-0000-7000-8000-00000000d7a3",
+                     *             "purpose": "policy_document",
+                     *             "originalName": "Employee-handbook-v2.pdf",
+                     *             "contentType": "application/pdf",
+                     *             "sizeBytes": 182044,
+                     *             "status": "ready",
+                     *             "createdAt": "2026-12-17T09:00:00Z"
+                     *           },
+                     *           "chapterCount": 0,
+                     *           "status": "current"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicyVersionList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPolicyVersionText: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+                readonly versionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The text. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "documentId": "00000000-0000-7000-8000-00000000d7a1",
+                     *       "documentTitle": "Employee handbook",
+                     *       "acknowledgementRequired": true,
+                     *       "acknowledgedAt": null,
+                     *       "version": {
+                     *         "id": "00000000-0000-7000-8000-00000000d7a4",
+                     *         "versionNumber": 3,
+                     *         "label": "4.2",
+                     *         "title": "Employee handbook",
+                     *         "effectiveFrom": "2027-02-01",
+                     *         "changeSummary": "Leave carry-over and travel bookings.",
+                     *         "dueOn": "2027-01-15",
+                     *         "audience": {
+                     *           "kind": "everyone",
+                     *           "targets": []
+                     *         },
+                     *         "publishedAt": "2027-01-01T09:05:00Z",
+                     *         "publishedBy": "Priya HR",
+                     *         "file": null,
+                     *         "chapterCount": 9,
+                     *         "status": "upcoming"
+                     *       },
+                     *       "chapters": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000d7c1",
+                     *           "ordinal": 1,
+                     *           "title": "Welcome",
+                     *           "body": "Welcome to **ACUBE**.",
+                     *           "changed": false,
+                     *           "changeNote": null,
+                     *           "read": true
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000d7c2",
+                     *           "ordinal": 2,
+                     *           "title": "Leave",
+                     *           "body": "## Annual leave\n- 20 days a year",
+                     *           "changed": true,
+                     *           "changeNote": "Annual leave is now 20 days.",
+                     *           "read": false
+                     *         }
+                     *       ],
+                     *       "readCount": 1,
+                     *       "changedUnread": 1
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicyVersionText"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly recordPolicyChapterRead: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly chapterId: string;
+                readonly documentId: string;
+                readonly versionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done. */
+            readonly 204: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly downloadPolicyVersionPdf: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+                readonly versionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The PDF. */
+            readonly 200: {
+                headers: {
+                    /** @description no-store. */
+                    readonly "Cache-Control"?: string;
+                    /** @description attachment; filename="<name>.pdf". */
+                    readonly "Content-Disposition"?: string;
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/pdf": string;
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

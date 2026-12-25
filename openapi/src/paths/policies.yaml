@@ -61,11 +61,63 @@ _shared:
     schema:
       type: string
       format: uuid
+  versionId: &versionId
+    name: versionId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  chapterId: &chapterId
+    name: chapterId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  draftIfMatch: &draftIfMatch
+    name: If-Match
+    in: header
+    required: false
+    description: >-
+      The draft's ETag from the last read. Required once a draft exists (428 without it, 412 when
+      stale); a value sent when there is no draft is stale (412).
+    schema:
+      type: string
+      maxLength: 100
+  r204: &r204
+    description: Done.
+    headers:
+      X-Request-Id:
+        $ref: "../components/common.yaml#/headers/RequestId"
+  pdfHeaders: &pdfHeaders
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    Content-Disposition:
+      description: attachment; filename="<name>.pdf".
+      schema:
+        type: string
+    Cache-Control:
+      description: no-store.
+      schema:
+        type: string
+  pdf: &pdf
+    application/pdf:
+      schema:
+        type: string
+        format: binary
 
 _reader: &reader
   permission: self
   scopes: [own]
   resourceCheck: Published documents of the caller's company that are not archived; an acknowledgement is the caller's own employee record's.
+_versionReader: &versionReader
+  permission: self
+  scopes: [own]
+  resourceCheck: >-
+    The caller's company's versions as the feed shows them: of a document not archived whose latest
+    version asks everyone or the caller, each version asking everyone or the caller; all-branch
+    policies.manage reads every version. Chapter reads are the caller's own employee record's (D-67).
 _team: &team
   permission: self
   scopes: [team]
@@ -94,7 +146,28 @@ _version: &version
   audience: { kind: everyone, targets: [] }
   publishedAt: "2026-12-17T09:05:00Z"
   publishedBy: Priya HR
+  label: "2.0"
+  title: Employee handbook
   file: *file
+  chapterCount: 0
+_htmlVersion: &htmlVersion
+  id: 00000000-0000-7000-8000-00000000d7a4
+  versionNumber: 3
+  label: "4.2"
+  title: Employee handbook
+  effectiveFrom: "2027-02-01"
+  changeSummary: "Leave carry-over and travel bookings."
+  dueOn: "2027-01-15"
+  audience: { kind: everyone, targets: [] }
+  publishedAt: "2027-01-01T09:05:00Z"
+  publishedBy: Priya HR
+  file: null
+  chapterCount: 9
+_chapterIn: &chapterIn
+  title: Leave
+  body: "## Annual leave\n- 20 days a year\n- Up to 5 carried over\n\n> Ask HR about [leave](/leave)."
+  changed: true
+  changeNote: Annual leave is now 20 days.
 _feedItem: &feedItem
   id: 00000000-0000-7000-8000-00000000d7a1
   title: Employee handbook
@@ -215,6 +288,8 @@ feed-acknowledge:
       Records that the caller read the version, once: acknowledging it again changes nothing. Only the
       latest version (409 version_superseded), only of a document that asks for acknowledgement (409
       acknowledgement_not_required), only for the caller's own employee record (404 without one).
+      D-67: a version with chapters marked changed waits until the caller has read every one of them
+      (recordPolicyChapterRead; 409 chapters_unread); a PDF-only version does not.
     security: *unsafe
     x-acube-authorization: *reader
     x-acube-rate-limit: standard-write
@@ -326,6 +401,7 @@ hr-policy:
               history: [{ <<: *version, acknowledgements: 12 }]
               people: [{ employeeId: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, name: Asha A, department: Engineering, acknowledgedAt: null, lastAcknowledgedVersion: 1 }]
               lastRemindedAt: null
+              draft: { versionLabel: "4.3", updatedAt: "2027-01-10T11:00:00Z", updatedBy: Priya HR, chapterCount: 9 }
       "404": *r404
   put:
     operationId: updatePolicyDocument
@@ -373,11 +449,15 @@ hr-policy-versions:
     tags: [Policies]
     summary: Publish a new version
     description: >-
-      Publishes a ready PDF of purpose policy_document the caller uploaded (the malware scan passed;
-      422 /fileId otherwise) as the document's next version, with its effective date (422
-      /effectiveFrom: within a year either side of today) and an optional summary of changes up to 500
-      (422 /changeSummary). Everyone is asked to acknowledge again. With notify (the default), the
-      employees are told in the app; never by email. An archived document is 409 document_archived.
+      Publishes the document's next version: its text as chapters (D-66; 1 to 200, each checked as
+      PolicyChapterInput says, 422 /chapters/{i}/...), a ready PDF of purpose policy_document the
+      caller uploaded (the malware scan passed; 422 /fileId otherwise), or both; with neither, 422
+      /chapters. An optional label such as "4.2", unique per document (409 version_label_taken), its
+      effective date (422 /effectiveFrom: within a year either side of today) and an optional summary
+      of changes up to 500 (422 /changeSummary). The chapters are written with the version, never
+      later, and the document's draft, if any, is removed in the same transaction. Everyone is asked
+      to acknowledge again. With notify (the default), the employees are told in the app; never by
+      email. An archived document is 409 document_archived.
     security: *unsafe
     x-acube-authorization: *manage
     x-acube-rate-limit: standard-write
@@ -391,7 +471,7 @@ hr-policy-versions:
         application/json:
           schema:
             $ref: "../components/policies.yaml#/PolicyVersionInput"
-          example: { fileId: 00000000-0000-7000-8000-00000000d7a3, effectiveFrom: "2027-01-01", changeSummary: "Leave section rewritten; new travel rules.", notify: true, audience: { kind: branches, ids: [00000000-0000-7000-8000-0000000000a2] } }
+          example: { fileId: 00000000-0000-7000-8000-00000000d7a3, versionLabel: "2.0", effectiveFrom: "2027-01-01", changeSummary: "Leave section rewritten; new travel rules.", notify: true, audience: { kind: branches, ids: [00000000-0000-7000-8000-0000000000a2] }, chapters: [*chapterIn] }
     responses:
       <<: *guarded
       "201":
@@ -488,3 +568,205 @@ settings:
       "412": *r412
       "422": *r422
       "428": *r428
+
+feed-versions:
+  parameters:
+    - *documentId
+  get:
+    operationId: listPolicyVersions
+    tags: [Policies]
+    summary: A document's versions
+    description: >-
+      D-66: every published version of the document the caller may read (as the feed shows them),
+      newest first, each with its status today: current (in force), upcoming (published ahead of its
+      effective date) or superseded; derived, never stored. A document the caller may not read is 404.
+    x-acube-authorization: *versionReader
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The versions.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/policies.yaml#/PolicyVersionList"
+            example:
+              documentId: 00000000-0000-7000-8000-00000000d7a1
+              title: Employee handbook
+              data: [{ <<: *htmlVersion, status: upcoming }, { <<: *version, status: current }]
+      "404": *r404
+
+feed-version:
+  parameters:
+    - *documentId
+    - *versionId
+  get:
+    operationId: getPolicyVersionText
+    tags: [Policies]
+    summary: A version's text
+    description: >-
+      D-66: the version's chapters in order with the caller's own progress (D-67): which chapters
+      they read, how many, and how many changed chapters they have not. Nobody else's reads are
+      shown, HR's included. A version the caller may not read is 404.
+    x-acube-authorization: *versionReader
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The text.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/policies.yaml#/PolicyVersionText"
+            example:
+              documentId: 00000000-0000-7000-8000-00000000d7a1
+              documentTitle: Employee handbook
+              acknowledgementRequired: true
+              acknowledgedAt: null
+              version: { <<: *htmlVersion, status: upcoming }
+              chapters:
+                - { id: 00000000-0000-7000-8000-00000000d7c1, ordinal: 1, title: Welcome, body: "Welcome to **ACUBE**.", changed: false, changeNote: null, read: true }
+                - { id: 00000000-0000-7000-8000-00000000d7c2, ordinal: 2, title: Leave, body: "## Annual leave\n- 20 days a year", changed: true, changeNote: Annual leave is now 20 days., read: false }
+              readCount: 1
+              changedUnread: 1
+      "404": *r404
+
+feed-version-chapter-read:
+  parameters:
+    - *documentId
+    - *versionId
+    - *chapterId
+  post:
+    operationId: recordPolicyChapterRead
+    tags: [Policies]
+    summary: Record that I read a chapter
+    description: >-
+      D-67: records, once, that the caller opened the chapter (doing it again changes nothing), so
+      they see their own progress and Acknowledge knows the changed chapters were read. Only the
+      caller reads these records; HR never does. Not audited: reading is not an audited event (D-67
+      privacy). 404 without an employee record, or for a chapter of a version the caller may not read.
+    security: *unsafe
+    x-acube-authorization: *versionReader
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "204": *r204
+      "404": *r404
+
+feed-version-pdf:
+  parameters:
+    - *documentId
+    - *versionId
+  get:
+    operationId: downloadPolicyVersionPdf
+    tags: [Policies]
+    summary: A version as a PDF
+    description: >-
+      D-66: the version's chapters rendered as an A4 PDF (a cover line, then every chapter in order,
+      with page numbers). The standard PDF fonts hold Western European characters only: others print
+      as "?". A version without chapters is 409 use_file_download (download its uploaded PDF through
+      getDownloadLink). A version the caller may not read is 404. Not cached.
+    x-acube-authorization: *versionReader
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The PDF.
+        headers: *pdfHeaders
+        content: *pdf
+      "404": *r404
+      "409": *r409
+
+hr-policy-draft:
+  parameters:
+    - *documentId
+  get:
+    operationId: getPolicyDraft
+    tags: [Policies]
+    summary: The next version's draft
+    description: D-66; the draft HR is preparing, never shown to employees. 404 when there is none.
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The draft.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/policies.yaml#/PolicyDraft"
+            example: &draftExample
+              documentId: 00000000-0000-7000-8000-00000000d7a1
+              versionLabel: "4.3"
+              changeSummary: Travel bookings.
+              chapters: [{ ordinal: 1, title: Travel, body: "Book through HR.", changed: true, changeNote: null }]
+              updatedAt: "2027-01-10T11:00:00Z"
+              updatedBy: Priya HR
+              version: '"2"'
+      "404": *r404
+  put:
+    operationId: savePolicyDraft
+    tags: [Policies]
+    summary: Save the next version's draft
+    description: >-
+      D-66: creates the document's one draft, or replaces it as a whole (its label, summary and
+      every chapter, in order). Each chapter is checked as on publishing (422 /chapters/{i}/...); a
+      label already published for the document is 409 version_label_taken. Replacing needs the
+      draft's ETag (If-Match: 428 without it, 412 when stale). An archived document is 409
+      document_archived.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: policy.draft_saved
+    parameters:
+      - *draftIfMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/policies.yaml#/PolicyDraftInput"
+          example: { versionLabel: "4.3", changeSummary: Travel bookings., chapters: [{ title: Travel, body: "Book through HR.", changed: true, changeNote: null }] }
+    responses:
+      <<: *guarded
+      "200":
+        description: Saved.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/policies.yaml#/PolicyDraft"
+            example: *draftExample
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
+  delete:
+    operationId: discardPolicyDraft
+    tags: [Policies]
+    summary: Discard the next version's draft
+    description: D-66; removes the draft and its chapters. 404 when there is none.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: policy.draft_discarded
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404

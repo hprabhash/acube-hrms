@@ -58,3 +58,12 @@ GET /employees/{employeeId}/documents added the new `ticket_attachment` enum val
 POST /employees/{employeeId}/documents added the new `ticket_attachment` enum value to the `file/purpose` response property for the response status `201`
 POST /files/uploads added the new `ticket_attachment` enum value to the `file/purpose` response property for the response status `201`
 POST /files/{fileId}/complete added the new `ticket_attachment` enum value to the `purpose` response property for the response status `200`
+
+# D-66 (owner decision 2026-12-25, .project/BUSINESS_RULE_DECISIONS.md): the handbook is HTML in the app, versioned; a version's text is its chapters and the PDF becomes an extra, so PolicyVersion.file is null for a version published as chapters only (its PDF is rendered by downloadPolicyVersionPdf). Approved by the owner's decision D-66; no external clients exist.
+GET /hr/policies the response property `data/items/current/oneOf[#/components/schemas/PolicyVersion]/file` became nullable for the status `200`
+POST /hr/policies the response property `current/oneOf[#/components/schemas/PolicyVersion]/file` became nullable for the status `201`
+GET /hr/policies/{documentId} the response property `document/current/oneOf[#/components/schemas/PolicyVersion]/file` became nullable for the status `200` (shared schema: `PolicyVersion`, also at `history/items/file`)
+PUT /hr/policies/{documentId} the response property `current/oneOf[#/components/schemas/PolicyVersion]/file` became nullable for the status `200`
+POST /hr/policies/{documentId}/versions the response property `current/oneOf[#/components/schemas/PolicyVersion]/file` became nullable for the status `201`
+GET /policies the response property `data/items/current/file` became nullable for the status `200` (shared schema: `FileInfo`, also at `data/items/upcoming/oneOf[#/components/schemas/PolicyVersion]/file`)
+POST /policies/{documentId}/acknowledge the response property `current/file` became nullable for the status `200` (shared schema: `FileInfo`, also at `upcoming/oneOf[#/components/schemas/PolicyVersion]/file`)

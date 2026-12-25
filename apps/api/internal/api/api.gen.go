@@ -4032,6 +4032,27 @@ func (e PolicySettingArea) Valid() bool {
 	}
 }
 
+// Defines values for PolicyVersionStatus.
+const (
+	PolicyVersionStatusCurrent    PolicyVersionStatus = "current"
+	PolicyVersionStatusSuperseded PolicyVersionStatus = "superseded"
+	PolicyVersionStatusUpcoming   PolicyVersionStatus = "upcoming"
+)
+
+// Valid indicates whether the value is a known member of the PolicyVersionStatus enum.
+func (e PolicyVersionStatus) Valid() bool {
+	switch e {
+	case PolicyVersionStatusCurrent:
+		return true
+	case PolicyVersionStatusSuperseded:
+		return true
+	case PolicyVersionStatusUpcoming:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PreferenceChannel.
 const (
 	PreferenceChannelEmail PreferenceChannel = "email"
@@ -14860,6 +14881,32 @@ type PolicyAudienceOptions struct {
 // PolicyCategory What the document is; for grouping only.
 type PolicyCategory string
 
+// PolicyChapter A chapter of a published version, with whether the caller has read it (their own reads only, D-67).
+type PolicyChapter struct {
+	// Body Plain text in the handbook's markup (PolicyChapterInput); rendered without HTML.
+	Body       string             `json:"body"`
+	ChangeNote *string            `json:"changeNote"`
+	Changed    bool               `json:"changed"`
+	Id         openapi_types.UUID `json:"id"`
+	Ordinal    int                `json:"ordinal"`
+
+	// Read Whether the caller opened this chapter; always false for a caller without an employee record.
+	Read  bool   `json:"read"`
+	Title string `json:"title"`
+}
+
+// PolicyChapterInput A chapter of a version's text (D-66). The body is plain text in the handbook's markup, never HTML: a line starting "## " is a section heading, "- " a bullet, "1. " a numbered item, "> " a note; lines starting and ending with "|" are a table (the first row its header; a "|---|" row is optional); a blank line ends a paragraph; inline **bold** and [text](https://...) links, to http, https or a path starting with "/" only. A "<" followed by a letter, "/", "!" or "?" is refused (422 /chapters/{i}/body html), as is any other link target (422 /chapters/{i}/body link).
+type PolicyChapterInput struct {
+	Body string `json:"body"`
+
+	// ChangeNote What changed in the chapter, shown beside it.
+	ChangeNote *string `json:"changeNote"`
+
+	// Changed Whether the chapter changed in this version; Acknowledge waits until the employee read every changed chapter (D-67).
+	Changed *bool  `json:"changed,omitempty"`
+	Title   string `json:"title"`
+}
+
 // PolicyDocument A policy document as HR keeps it, with its latest version and how many acknowledged it.
 type PolicyDocument struct {
 	// Acknowledged Of the audience, how many acknowledged the latest version.
@@ -14898,8 +14945,11 @@ type PolicyDocument struct {
 // PolicyDocumentDetail A document with every version, newest first, and the people asked to acknowledge the latest one, not yet acknowledged first.
 type PolicyDocumentDetail struct {
 	// Document A policy document as HR keeps it, with its latest version and how many acknowledged it.
-	Document PolicyDocument  `json:"document"`
-	History  []PolicyVersion `json:"history"`
+	Document PolicyDocument `json:"document"`
+
+	// Draft The next version being prepared (D-66), or null.
+	Draft   *PolicyDraftSummary `json:"draft"`
+	History []PolicyVersion     `json:"history"`
 
 	// LastRemindedAt When the people not yet acknowledged were last reminded.
 	LastRemindedAt *time.Time     `json:"lastRemindedAt"`
@@ -14933,6 +14983,49 @@ type PolicyDocumentUpdate struct {
 // PolicyDocuments defines model for PolicyDocuments.
 type PolicyDocuments struct {
 	Data []PolicyDocument `json:"data"`
+}
+
+// PolicyDraft The next version of a document as HR prepares it (D-66); never shown to employees.
+type PolicyDraft struct {
+	ChangeSummary *string              `json:"changeSummary"`
+	Chapters      []PolicyDraftChapter `json:"chapters"`
+	DocumentId    openapi_types.UUID   `json:"documentId"`
+	UpdatedAt     time.Time            `json:"updatedAt"`
+
+	// UpdatedBy The name of who saved it last.
+	UpdatedBy *string `json:"updatedBy"`
+
+	// Version The ETag value for If-Match.
+	Version      string  `json:"version"`
+	VersionLabel *string `json:"versionLabel"`
+}
+
+// PolicyDraftChapter defines model for PolicyDraftChapter.
+type PolicyDraftChapter struct {
+	Body       string  `json:"body"`
+	ChangeNote *string `json:"changeNote"`
+	Changed    bool    `json:"changed"`
+	Ordinal    int     `json:"ordinal"`
+	Title      string  `json:"title"`
+}
+
+// PolicyDraftInput defines model for PolicyDraftInput.
+type PolicyDraftInput struct {
+	ChangeSummary *string `json:"changeSummary"`
+
+	// Chapters Every chapter, in order; they replace the draft's chapters as a whole.
+	Chapters []PolicyChapterInput `json:"chapters"`
+
+	// VersionLabel A label not yet published for the document (409 version_label_taken).
+	VersionLabel *string `json:"versionLabel"`
+}
+
+// PolicyDraftSummary The draft in progress, for HR's document page.
+type PolicyDraftSummary struct {
+	ChapterCount int       `json:"chapterCount"`
+	UpdatedAt    time.Time `json:"updatedAt"`
+	UpdatedBy    *string   `json:"updatedBy"`
+	VersionLabel *string   `json:"versionLabel"`
 }
 
 // PolicyFeed defines model for PolicyFeed.
@@ -15094,7 +15187,7 @@ type PolicySettingsPut struct {
 	ReminderLastDays int `json:"reminderLastDays"`
 }
 
-// PolicyVersion A published version of a policy document and its PDF.
+// PolicyVersion A published version of a policy document: its text as chapters read in the app (D-66), its uploaded PDF, or both. Published versions are never replaced; a change is a new version.
 type PolicyVersion struct {
 	// Acknowledgements How many people acknowledged this version (HR's views only).
 	Acknowledgements *int `json:"acknowledgements,omitempty"`
@@ -15105,35 +15198,122 @@ type PolicyVersion struct {
 	// ChangeSummary What changed, in the publisher's words.
 	ChangeSummary *string `json:"changeSummary"`
 
+	// ChapterCount How many chapters the version's text has; 0 for a PDF-only version.
+	ChapterCount int `json:"chapterCount"`
+
 	// DueOn When the acknowledgement of this version is due (Z-38a, D-29 (1)); null when the document asks for none.
 	DueOn         *openapi_types.Date `json:"dueOn"`
 	EffectiveFrom openapi_types.Date  `json:"effectiveFrom"`
-	File          FileInfo            `json:"file"`
-	Id            openapi_types.UUID  `json:"id"`
-	PublishedAt   time.Time           `json:"publishedAt"`
+
+	// File The uploaded PDF, downloaded through getDownloadLink; null for a version published as chapters only (D-66), whose PDF downloadPolicyVersionPdf renders.
+	File *FileInfo          `json:"file"`
+	Id   openapi_types.UUID `json:"id"`
+
+	// Label The label people see ("4.2"), unique per document (D-66); null on versions published without one, which show their number.
+	Label       *string   `json:"label"`
+	PublishedAt time.Time `json:"publishedAt"`
 
 	// PublishedBy The publisher's name.
 	PublishedBy *string `json:"publishedBy"`
+
+	// Title The document's title when this version was published (D-66); null on versions published before.
+	Title *string `json:"title"`
 
 	// VersionNumber 1, 2, ... per document; the highest is the one read and acknowledged.
 	VersionNumber int `json:"versionNumber"`
 }
 
-// PolicyVersionInput defines model for PolicyVersionInput.
+// PolicyVersionEntry A published version with its status today.
+type PolicyVersionEntry struct {
+	// Acknowledgements How many people acknowledged this version (HR's views only).
+	Acknowledgements *int `json:"acknowledgements,omitempty"`
+
+	// Audience A version's audience; targets are the chosen branches, departments or roles by name (empty for everyone).
+	Audience PolicyAudience `json:"audience"`
+
+	// ChangeSummary What changed, in the publisher's words.
+	ChangeSummary *string `json:"changeSummary"`
+
+	// ChapterCount How many chapters the version's text has; 0 for a PDF-only version.
+	ChapterCount int `json:"chapterCount"`
+
+	// DueOn When the acknowledgement of this version is due (Z-38a, D-29 (1)); null when the document asks for none.
+	DueOn         *openapi_types.Date `json:"dueOn"`
+	EffectiveFrom openapi_types.Date  `json:"effectiveFrom"`
+
+	// File The uploaded PDF, downloaded through getDownloadLink; null for a version published as chapters only (D-66), whose PDF downloadPolicyVersionPdf renders.
+	File *FileInfo          `json:"file"`
+	Id   openapi_types.UUID `json:"id"`
+
+	// Label The label people see ("4.2"), unique per document (D-66); null on versions published without one, which show their number.
+	Label       *string   `json:"label"`
+	PublishedAt time.Time `json:"publishedAt"`
+
+	// PublishedBy The publisher's name.
+	PublishedBy *string `json:"publishedBy"`
+
+	// Status Derived on reading, never stored (app.policy_version_in_force): current is the version in force today, upcoming a newer one published ahead of its effective date, superseded an older one.
+	Status PolicyVersionStatus `json:"status"`
+
+	// Title The document's title when this version was published (D-66); null on versions published before.
+	Title *string `json:"title"`
+
+	// VersionNumber 1, 2, ... per document; the highest is the one read and acknowledged.
+	VersionNumber int `json:"versionNumber"`
+}
+
+// PolicyVersionInput The version's chapters, an uploaded PDF, or both (422 /chapters with neither).
 type PolicyVersionInput struct {
 	// Audience Everyone (the default when left out), or 1 to 100 of the company's branches, departments or roles (422 /audience/ids invalid otherwise).
 	Audience      *PolicyAudienceInput `json:"audience,omitempty"`
 	ChangeSummary *string              `json:"changeSummary"`
+
+	// Chapters The version's text in order (D-66); the chapters are numbered from 1 in this order.
+	Chapters *[]PolicyChapterInput `json:"chapters,omitempty"`
 
 	// DueOn When the acknowledgement is due, from today to a year ahead (422 /dueOn out_of_range). Left out or null, the policies settings' days after today. Only for a document asking for acknowledgement (422 /dueOn not_required).
 	DueOn         *openapi_types.Date `json:"dueOn"`
 	EffectiveFrom openapi_types.Date  `json:"effectiveFrom"`
 
 	// FileId A ready PDF of purpose policy_document the caller uploaded (422 /fileId otherwise).
-	FileId openapi_types.UUID `json:"fileId"`
+	FileId *openapi_types.UUID `json:"fileId,omitempty"`
 
 	// Notify Tell the employees (default true), in the app and by email under the usual switches.
 	Notify *bool `json:"notify,omitempty"`
+
+	// VersionLabel The label people see, such as "4.2"; unique per document (409 version_label_taken).
+	VersionLabel *string `json:"versionLabel"`
+}
+
+// PolicyVersionList Every version of a document the caller may read, newest first.
+type PolicyVersionList struct {
+	Data       []PolicyVersionEntry `json:"data"`
+	DocumentId openapi_types.UUID   `json:"documentId"`
+
+	// Title The document's title today.
+	Title string `json:"title"`
+}
+
+// PolicyVersionStatus Derived on reading, never stored (app.policy_version_in_force): current is the version in force today, upcoming a newer one published ahead of its effective date, superseded an older one.
+type PolicyVersionStatus string
+
+// PolicyVersionText A version's text as the caller reads it, with the caller's own progress (D-67). Nobody else's reads are shown, HR's views included.
+type PolicyVersionText struct {
+	// AcknowledgedAt When the caller acknowledged this version; null when they have not.
+	AcknowledgedAt          *time.Time `json:"acknowledgedAt"`
+	AcknowledgementRequired bool       `json:"acknowledgementRequired"`
+
+	// ChangedUnread How many changed chapters the caller has not read; Acknowledge waits until it is 0 (409 chapters_unread).
+	ChangedUnread int                `json:"changedUnread"`
+	Chapters      []PolicyChapter    `json:"chapters"`
+	DocumentId    openapi_types.UUID `json:"documentId"`
+	DocumentTitle string             `json:"documentTitle"`
+
+	// ReadCount How many of the chapters the caller has read.
+	ReadCount int `json:"readCount"`
+
+	// Version A published version with its status today.
+	Version PolicyVersionEntry `json:"version"`
 }
 
 // Position defines model for Position.
@@ -20391,6 +20571,12 @@ type UpdatePolicyDocumentParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// SavePolicyDraftParams defines parameters for SavePolicyDraft.
+type SavePolicyDraftParams struct {
+	// IfMatch The draft's ETag from the last read. Required once a draft exists (428 without it, 412 when stale); a value sent when there is no draft is stale (412).
+	IfMatch *string `json:"If-Match,omitempty"`
+}
+
 // PublishPolicyVersionParams defines parameters for PublishPolicyVersion.
 type PublishPolicyVersionParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
@@ -21907,6 +22093,9 @@ type CreatePolicyDocumentJSONRequestBody = PolicyDocumentInput
 
 // UpdatePolicyDocumentJSONRequestBody defines body for UpdatePolicyDocument for application/json ContentType.
 type UpdatePolicyDocumentJSONRequestBody = PolicyDocumentUpdate
+
+// SavePolicyDraftJSONRequestBody defines body for SavePolicyDraft for application/json ContentType.
+type SavePolicyDraftJSONRequestBody = PolicyDraftInput
 
 // PublishPolicyVersionJSONRequestBody defines body for PublishPolicyVersion for application/json ContentType.
 type PublishPolicyVersionJSONRequestBody = PolicyVersionInput
@@ -23548,6 +23737,15 @@ type ServerInterface interface {
 	// UpdatePolicyDocument Change a policy document
 	// (PUT /hr/policies/{documentId})
 	UpdatePolicyDocument(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID, params UpdatePolicyDocumentParams)
+	// DiscardPolicyDraft Discard the next version's draft
+	// (DELETE /hr/policies/{documentId}/draft)
+	DiscardPolicyDraft(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID)
+	// GetPolicyDraft The next version's draft
+	// (GET /hr/policies/{documentId}/draft)
+	GetPolicyDraft(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID)
+	// SavePolicyDraft Save the next version's draft
+	// (PUT /hr/policies/{documentId}/draft)
+	SavePolicyDraft(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID, params SavePolicyDraftParams)
 	// RemindPolicyAcknowledgements Remind the people who have not acknowledged
 	// (POST /hr/policies/{documentId}/remind)
 	RemindPolicyAcknowledgements(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID)
@@ -24469,6 +24667,18 @@ type ServerInterface interface {
 	// AcknowledgePolicy Acknowledge the latest version
 	// (POST /policies/{documentId}/acknowledge)
 	AcknowledgePolicy(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID)
+	// ListPolicyVersions A document's versions
+	// (GET /policies/{documentId}/versions)
+	ListPolicyVersions(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID)
+	// GetPolicyVersionText A version's text
+	// (GET /policies/{documentId}/versions/{versionId})
+	GetPolicyVersionText(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID, versionId openapi_types.UUID)
+	// RecordPolicyChapterRead Record that I read a chapter
+	// (POST /policies/{documentId}/versions/{versionId}/chapters/{chapterId}/read)
+	RecordPolicyChapterRead(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID, versionId openapi_types.UUID, chapterId openapi_types.UUID)
+	// DownloadPolicyVersionPdf A version as a PDF
+	// (GET /policies/{documentId}/versions/{versionId}/pdf)
+	DownloadPolicyVersionPdf(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID, versionId openapi_types.UUID)
 	// GetPolicySettings Policies settings
 	// (GET /policy-document-settings)
 	GetPolicySettings(w http.ResponseWriter, r *http.Request)
@@ -26292,6 +26502,24 @@ func (_ Unimplemented) GetPolicyDocument(w http.ResponseWriter, r *http.Request,
 // UpdatePolicyDocument Change a policy document
 // (PUT /hr/policies/{documentId})
 func (_ Unimplemented) UpdatePolicyDocument(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID, params UpdatePolicyDocumentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DiscardPolicyDraft Discard the next version's draft
+// (DELETE /hr/policies/{documentId}/draft)
+func (_ Unimplemented) DiscardPolicyDraft(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPolicyDraft The next version's draft
+// (GET /hr/policies/{documentId}/draft)
+func (_ Unimplemented) GetPolicyDraft(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SavePolicyDraft Save the next version's draft
+// (PUT /hr/policies/{documentId}/draft)
+func (_ Unimplemented) SavePolicyDraft(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID, params SavePolicyDraftParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28134,6 +28362,30 @@ func (_ Unimplemented) ListMyPolicies(w http.ResponseWriter, r *http.Request) {
 // AcknowledgePolicy Acknowledge the latest version
 // (POST /policies/{documentId}/acknowledge)
 func (_ Unimplemented) AcknowledgePolicy(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPolicyVersions A document's versions
+// (GET /policies/{documentId}/versions)
+func (_ Unimplemented) ListPolicyVersions(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPolicyVersionText A version's text
+// (GET /policies/{documentId}/versions/{versionId})
+func (_ Unimplemented) GetPolicyVersionText(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID, versionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RecordPolicyChapterRead Record that I read a chapter
+// (POST /policies/{documentId}/versions/{versionId}/chapters/{chapterId}/read)
+func (_ Unimplemented) RecordPolicyChapterRead(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID, versionId openapi_types.UUID, chapterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DownloadPolicyVersionPdf A version as a PDF
+// (GET /policies/{documentId}/versions/{versionId}/pdf)
+func (_ Unimplemented) DownloadPolicyVersionPdf(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID, versionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -37612,6 +37864,108 @@ func (siw *ServerInterfaceWrapper) UpdatePolicyDocument(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// DiscardPolicyDraft operation middleware
+func (siw *ServerInterfaceWrapper) DiscardPolicyDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DiscardPolicyDraft(w, r, documentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPolicyDraft operation middleware
+func (siw *ServerInterfaceWrapper) GetPolicyDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPolicyDraft(w, r, documentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SavePolicyDraft operation middleware
+func (siw *ServerInterfaceWrapper) SavePolicyDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SavePolicyDraftParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SavePolicyDraft(w, r, documentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemindPolicyAcknowledgements operation middleware
 func (siw *ServerInterfaceWrapper) RemindPolicyAcknowledgements(w http.ResponseWriter, r *http.Request) {
 
@@ -46637,6 +46991,146 @@ func (siw *ServerInterfaceWrapper) AcknowledgePolicy(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListPolicyVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListPolicyVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPolicyVersions(w, r, documentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPolicyVersionText operation middleware
+func (siw *ServerInterfaceWrapper) GetPolicyVersionText(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "versionId" -------------
+	var versionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionId", chi.URLParam(r, "versionId"), &versionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPolicyVersionText(w, r, documentId, versionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordPolicyChapterRead operation middleware
+func (siw *ServerInterfaceWrapper) RecordPolicyChapterRead(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "versionId" -------------
+	var versionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionId", chi.URLParam(r, "versionId"), &versionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "chapterId" -------------
+	var chapterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "chapterId", chi.URLParam(r, "chapterId"), &chapterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "chapterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordPolicyChapterRead(w, r, documentId, versionId, chapterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadPolicyVersionPdf operation middleware
+func (siw *ServerInterfaceWrapper) DownloadPolicyVersionPdf(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "versionId" -------------
+	var versionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionId", chi.URLParam(r, "versionId"), &versionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadPolicyVersionPdf(w, r, documentId, versionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPolicySettings operation middleware
 func (siw *ServerInterfaceWrapper) GetPolicySettings(w http.ResponseWriter, r *http.Request) {
 
@@ -52249,6 +52743,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/policies/{documentId}/acknowledge", wrapper.AcknowledgePolicy)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/policies/{documentId}/versions", wrapper.ListPolicyVersions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/policies/{documentId}/versions/{versionId}", wrapper.GetPolicyVersionText)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/policies/{documentId}/versions/{versionId}/chapters/{chapterId}/read", wrapper.RecordPolicyChapterRead)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/policies/{documentId}/versions/{versionId}/pdf", wrapper.DownloadPolicyVersionPdf)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/hr/policies", wrapper.ListPolicyDocuments)
 	})
 	r.Group(func(r chi.Router) {
@@ -52265,6 +52771,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/hr/policies/{documentId}/versions", wrapper.PublishPolicyVersion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/hr/policies/{documentId}/draft", wrapper.DiscardPolicyDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/hr/policies/{documentId}/draft", wrapper.GetPolicyDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/hr/policies/{documentId}/draft", wrapper.SavePolicyDraft)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/hr/policies/{documentId}/remind", wrapper.RemindPolicyAcknowledgements)
@@ -107048,6 +107563,696 @@ type UpdatePolicyDocumentdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdatePolicyDocumentdefaultApplicationProblemPlusJSONResponse) VisitUpdatePolicyDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiscardPolicyDraftRequestObject struct {
+	DocumentId openapi_types.UUID `json:"documentId"`
+}
+
+type DiscardPolicyDraftResponseObject interface {
+	VisitDiscardPolicyDraftResponse(w http.ResponseWriter) error
+}
+
+type DiscardPolicyDraft204ResponseHeaders struct {
+	XRequestId *string
+}
+
+type DiscardPolicyDraft204Response struct {
+	Headers DiscardPolicyDraft204ResponseHeaders
+}
+
+func (response DiscardPolicyDraft204Response) VisitDiscardPolicyDraftResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type DiscardPolicyDraft401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DiscardPolicyDraft401ApplicationProblemPlusJSONResponse) VisitDiscardPolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiscardPolicyDraft403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DiscardPolicyDraft403ApplicationProblemPlusJSONResponse) VisitDiscardPolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiscardPolicyDraft404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DiscardPolicyDraft404ApplicationProblemPlusJSONResponse) VisitDiscardPolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiscardPolicyDraft429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DiscardPolicyDraft429ApplicationProblemPlusJSONResponse) VisitDiscardPolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiscardPolicyDraftdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response DiscardPolicyDraftdefaultApplicationProblemPlusJSONResponse) VisitDiscardPolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPolicyDraftRequestObject struct {
+	DocumentId openapi_types.UUID `json:"documentId"`
+}
+
+type GetPolicyDraftResponseObject interface {
+	VisitGetPolicyDraftResponse(w http.ResponseWriter) error
+}
+
+type GetPolicyDraft200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type GetPolicyDraft200JSONResponse struct {
+	Body    PolicyDraft
+	Headers GetPolicyDraft200ResponseHeaders
+}
+
+func (response GetPolicyDraft200JSONResponse) VisitGetPolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPolicyDraft401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPolicyDraft401ApplicationProblemPlusJSONResponse) VisitGetPolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPolicyDraft403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetPolicyDraft403ApplicationProblemPlusJSONResponse) VisitGetPolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPolicyDraft404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetPolicyDraft404ApplicationProblemPlusJSONResponse) VisitGetPolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPolicyDraft429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetPolicyDraft429ApplicationProblemPlusJSONResponse) VisitGetPolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPolicyDraftdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetPolicyDraftdefaultApplicationProblemPlusJSONResponse) VisitGetPolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePolicyDraftRequestObject struct {
+	DocumentId openapi_types.UUID `json:"documentId"`
+	Params     SavePolicyDraftParams
+	Body       *SavePolicyDraftJSONRequestBody
+}
+
+type SavePolicyDraftResponseObject interface {
+	VisitSavePolicyDraftResponse(w http.ResponseWriter) error
+}
+
+type SavePolicyDraft200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type SavePolicyDraft200JSONResponse struct {
+	Body    PolicyDraft
+	Headers SavePolicyDraft200ResponseHeaders
+}
+
+func (response SavePolicyDraft200JSONResponse) VisitSavePolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePolicyDraft401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SavePolicyDraft401ApplicationProblemPlusJSONResponse) VisitSavePolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePolicyDraft403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SavePolicyDraft403ApplicationProblemPlusJSONResponse) VisitSavePolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePolicyDraft404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SavePolicyDraft404ApplicationProblemPlusJSONResponse) VisitSavePolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePolicyDraft409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SavePolicyDraft409ApplicationProblemPlusJSONResponse) VisitSavePolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePolicyDraft412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response SavePolicyDraft412ApplicationProblemPlusJSONResponse) VisitSavePolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePolicyDraft422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response SavePolicyDraft422ApplicationProblemPlusJSONResponse) VisitSavePolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePolicyDraft428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response SavePolicyDraft428ApplicationProblemPlusJSONResponse) VisitSavePolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePolicyDraft429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SavePolicyDraft429ApplicationProblemPlusJSONResponse) VisitSavePolicyDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePolicyDraftdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SavePolicyDraftdefaultApplicationProblemPlusJSONResponse) VisitSavePolicyDraftResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -168495,6 +169700,719 @@ func (response AcknowledgePolicydefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type ListPolicyVersionsRequestObject struct {
+	DocumentId openapi_types.UUID `json:"documentId"`
+}
+
+type ListPolicyVersionsResponseObject interface {
+	VisitListPolicyVersionsResponse(w http.ResponseWriter) error
+}
+
+type ListPolicyVersions200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListPolicyVersions200JSONResponse struct {
+	Body    PolicyVersionList
+	Headers ListPolicyVersions200ResponseHeaders
+}
+
+func (response ListPolicyVersions200JSONResponse) VisitListPolicyVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPolicyVersions401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListPolicyVersions401ApplicationProblemPlusJSONResponse) VisitListPolicyVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPolicyVersions404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListPolicyVersions404ApplicationProblemPlusJSONResponse) VisitListPolicyVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPolicyVersions429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListPolicyVersions429ApplicationProblemPlusJSONResponse) VisitListPolicyVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPolicyVersionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListPolicyVersionsdefaultApplicationProblemPlusJSONResponse) VisitListPolicyVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPolicyVersionTextRequestObject struct {
+	DocumentId openapi_types.UUID `json:"documentId"`
+	VersionId  openapi_types.UUID `json:"versionId"`
+}
+
+type GetPolicyVersionTextResponseObject interface {
+	VisitGetPolicyVersionTextResponse(w http.ResponseWriter) error
+}
+
+type GetPolicyVersionText200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetPolicyVersionText200JSONResponse struct {
+	Body    PolicyVersionText
+	Headers GetPolicyVersionText200ResponseHeaders
+}
+
+func (response GetPolicyVersionText200JSONResponse) VisitGetPolicyVersionTextResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPolicyVersionText401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPolicyVersionText401ApplicationProblemPlusJSONResponse) VisitGetPolicyVersionTextResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPolicyVersionText404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetPolicyVersionText404ApplicationProblemPlusJSONResponse) VisitGetPolicyVersionTextResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPolicyVersionText429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetPolicyVersionText429ApplicationProblemPlusJSONResponse) VisitGetPolicyVersionTextResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPolicyVersionTextdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetPolicyVersionTextdefaultApplicationProblemPlusJSONResponse) VisitGetPolicyVersionTextResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordPolicyChapterReadRequestObject struct {
+	DocumentId openapi_types.UUID `json:"documentId"`
+	VersionId  openapi_types.UUID `json:"versionId"`
+	ChapterId  openapi_types.UUID `json:"chapterId"`
+}
+
+type RecordPolicyChapterReadResponseObject interface {
+	VisitRecordPolicyChapterReadResponse(w http.ResponseWriter) error
+}
+
+type RecordPolicyChapterRead204ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RecordPolicyChapterRead204Response struct {
+	Headers RecordPolicyChapterRead204ResponseHeaders
+}
+
+func (response RecordPolicyChapterRead204Response) VisitRecordPolicyChapterReadResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type RecordPolicyChapterRead401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordPolicyChapterRead401ApplicationProblemPlusJSONResponse) VisitRecordPolicyChapterReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordPolicyChapterRead404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RecordPolicyChapterRead404ApplicationProblemPlusJSONResponse) VisitRecordPolicyChapterReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordPolicyChapterRead429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RecordPolicyChapterRead429ApplicationProblemPlusJSONResponse) VisitRecordPolicyChapterReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordPolicyChapterReaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RecordPolicyChapterReaddefaultApplicationProblemPlusJSONResponse) VisitRecordPolicyChapterReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadPolicyVersionPdfRequestObject struct {
+	DocumentId openapi_types.UUID `json:"documentId"`
+	VersionId  openapi_types.UUID `json:"versionId"`
+}
+
+type DownloadPolicyVersionPdfResponseObject interface {
+	VisitDownloadPolicyVersionPdfResponse(w http.ResponseWriter) error
+}
+
+type DownloadPolicyVersionPdf200ResponseHeaders struct {
+	CacheControl       *string
+	ContentDisposition *string
+	XRequestId         *string
+}
+
+type DownloadPolicyVersionPdf200ApplicationpdfResponse struct {
+	Body          io.Reader
+	Headers       DownloadPolicyVersionPdf200ResponseHeaders
+	ContentLength int64
+}
+
+func (response DownloadPolicyVersionPdf200ApplicationpdfResponse) VisitDownloadPolicyVersionPdfResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/pdf")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type DownloadPolicyVersionPdf401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DownloadPolicyVersionPdf401ApplicationProblemPlusJSONResponse) VisitDownloadPolicyVersionPdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadPolicyVersionPdf404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DownloadPolicyVersionPdf404ApplicationProblemPlusJSONResponse) VisitDownloadPolicyVersionPdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadPolicyVersionPdf409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DownloadPolicyVersionPdf409ApplicationProblemPlusJSONResponse) VisitDownloadPolicyVersionPdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadPolicyVersionPdf429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DownloadPolicyVersionPdf429ApplicationProblemPlusJSONResponse) VisitDownloadPolicyVersionPdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadPolicyVersionPdfdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response DownloadPolicyVersionPdfdefaultApplicationProblemPlusJSONResponse) VisitDownloadPolicyVersionPdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPolicySettingsRequestObject struct {
 }
 
@@ -194493,6 +196411,15 @@ type StrictServerInterface interface {
 	// UpdatePolicyDocument Change a policy document
 	// (PUT /hr/policies/{documentId})
 	UpdatePolicyDocument(ctx context.Context, request UpdatePolicyDocumentRequestObject) (UpdatePolicyDocumentResponseObject, error)
+	// DiscardPolicyDraft Discard the next version's draft
+	// (DELETE /hr/policies/{documentId}/draft)
+	DiscardPolicyDraft(ctx context.Context, request DiscardPolicyDraftRequestObject) (DiscardPolicyDraftResponseObject, error)
+	// GetPolicyDraft The next version's draft
+	// (GET /hr/policies/{documentId}/draft)
+	GetPolicyDraft(ctx context.Context, request GetPolicyDraftRequestObject) (GetPolicyDraftResponseObject, error)
+	// SavePolicyDraft Save the next version's draft
+	// (PUT /hr/policies/{documentId}/draft)
+	SavePolicyDraft(ctx context.Context, request SavePolicyDraftRequestObject) (SavePolicyDraftResponseObject, error)
 	// RemindPolicyAcknowledgements Remind the people who have not acknowledged
 	// (POST /hr/policies/{documentId}/remind)
 	RemindPolicyAcknowledgements(ctx context.Context, request RemindPolicyAcknowledgementsRequestObject) (RemindPolicyAcknowledgementsResponseObject, error)
@@ -195414,6 +197341,18 @@ type StrictServerInterface interface {
 	// AcknowledgePolicy Acknowledge the latest version
 	// (POST /policies/{documentId}/acknowledge)
 	AcknowledgePolicy(ctx context.Context, request AcknowledgePolicyRequestObject) (AcknowledgePolicyResponseObject, error)
+	// ListPolicyVersions A document's versions
+	// (GET /policies/{documentId}/versions)
+	ListPolicyVersions(ctx context.Context, request ListPolicyVersionsRequestObject) (ListPolicyVersionsResponseObject, error)
+	// GetPolicyVersionText A version's text
+	// (GET /policies/{documentId}/versions/{versionId})
+	GetPolicyVersionText(ctx context.Context, request GetPolicyVersionTextRequestObject) (GetPolicyVersionTextResponseObject, error)
+	// RecordPolicyChapterRead Record that I read a chapter
+	// (POST /policies/{documentId}/versions/{versionId}/chapters/{chapterId}/read)
+	RecordPolicyChapterRead(ctx context.Context, request RecordPolicyChapterReadRequestObject) (RecordPolicyChapterReadResponseObject, error)
+	// DownloadPolicyVersionPdf A version as a PDF
+	// (GET /policies/{documentId}/versions/{versionId}/pdf)
+	DownloadPolicyVersionPdf(ctx context.Context, request DownloadPolicyVersionPdfRequestObject) (DownloadPolicyVersionPdfResponseObject, error)
 	// GetPolicySettings Policies settings
 	// (GET /policy-document-settings)
 	GetPolicySettings(ctx context.Context, request GetPolicySettingsRequestObject) (GetPolicySettingsResponseObject, error)
@@ -202982,6 +204921,92 @@ func (sh *strictHandler) UpdatePolicyDocument(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdatePolicyDocumentResponseObject); ok {
 		if err := validResponse.VisitUpdatePolicyDocumentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DiscardPolicyDraft operation middleware
+func (sh *strictHandler) DiscardPolicyDraft(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID) {
+	var request DiscardPolicyDraftRequestObject
+
+	request.DocumentId = documentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DiscardPolicyDraft(ctx, request.(DiscardPolicyDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DiscardPolicyDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DiscardPolicyDraftResponseObject); ok {
+		if err := validResponse.VisitDiscardPolicyDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPolicyDraft operation middleware
+func (sh *strictHandler) GetPolicyDraft(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID) {
+	var request GetPolicyDraftRequestObject
+
+	request.DocumentId = documentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPolicyDraft(ctx, request.(GetPolicyDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPolicyDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPolicyDraftResponseObject); ok {
+		if err := validResponse.VisitGetPolicyDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SavePolicyDraft operation middleware
+func (sh *strictHandler) SavePolicyDraft(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID, params SavePolicyDraftParams) {
+	var request SavePolicyDraftRequestObject
+
+	request.DocumentId = documentId
+	request.Params = params
+
+	var body SavePolicyDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SavePolicyDraft(ctx, request.(SavePolicyDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SavePolicyDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SavePolicyDraftResponseObject); ok {
+		if err := validResponse.VisitSavePolicyDraftResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -211620,6 +213645,114 @@ func (sh *strictHandler) AcknowledgePolicy(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AcknowledgePolicyResponseObject); ok {
 		if err := validResponse.VisitAcknowledgePolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPolicyVersions operation middleware
+func (sh *strictHandler) ListPolicyVersions(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID) {
+	var request ListPolicyVersionsRequestObject
+
+	request.DocumentId = documentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPolicyVersions(ctx, request.(ListPolicyVersionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPolicyVersions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPolicyVersionsResponseObject); ok {
+		if err := validResponse.VisitListPolicyVersionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPolicyVersionText operation middleware
+func (sh *strictHandler) GetPolicyVersionText(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID, versionId openapi_types.UUID) {
+	var request GetPolicyVersionTextRequestObject
+
+	request.DocumentId = documentId
+	request.VersionId = versionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPolicyVersionText(ctx, request.(GetPolicyVersionTextRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPolicyVersionText")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPolicyVersionTextResponseObject); ok {
+		if err := validResponse.VisitGetPolicyVersionTextResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordPolicyChapterRead operation middleware
+func (sh *strictHandler) RecordPolicyChapterRead(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID, versionId openapi_types.UUID, chapterId openapi_types.UUID) {
+	var request RecordPolicyChapterReadRequestObject
+
+	request.DocumentId = documentId
+	request.VersionId = versionId
+	request.ChapterId = chapterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecordPolicyChapterRead(ctx, request.(RecordPolicyChapterReadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordPolicyChapterRead")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordPolicyChapterReadResponseObject); ok {
+		if err := validResponse.VisitRecordPolicyChapterReadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DownloadPolicyVersionPdf operation middleware
+func (sh *strictHandler) DownloadPolicyVersionPdf(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID, versionId openapi_types.UUID) {
+	var request DownloadPolicyVersionPdfRequestObject
+
+	request.DocumentId = documentId
+	request.VersionId = versionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DownloadPolicyVersionPdf(ctx, request.(DownloadPolicyVersionPdfRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DownloadPolicyVersionPdf")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DownloadPolicyVersionPdfResponseObject); ok {
+		if err := validResponse.VisitDownloadPolicyVersionPdfResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

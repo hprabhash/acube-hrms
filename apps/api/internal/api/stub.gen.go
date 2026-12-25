@@ -984,6 +984,18 @@ func (Unserved) UpdatePolicyDocument(context.Context, UpdatePolicyDocumentReques
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) DiscardPolicyDraft(context.Context, DiscardPolicyDraftRequestObject) (DiscardPolicyDraftResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetPolicyDraft(context.Context, GetPolicyDraftRequestObject) (GetPolicyDraftResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SavePolicyDraft(context.Context, SavePolicyDraftRequestObject) (SavePolicyDraftResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) RemindPolicyAcknowledgements(context.Context, RemindPolicyAcknowledgementsRequestObject) (RemindPolicyAcknowledgementsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -2209,6 +2221,22 @@ func (Unserved) ListMyPolicies(context.Context, ListMyPoliciesRequestObject) (Li
 }
 
 func (Unserved) AcknowledgePolicy(context.Context, AcknowledgePolicyRequestObject) (AcknowledgePolicyResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListPolicyVersions(context.Context, ListPolicyVersionsRequestObject) (ListPolicyVersionsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetPolicyVersionText(context.Context, GetPolicyVersionTextRequestObject) (GetPolicyVersionTextResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RecordPolicyChapterRead(context.Context, RecordPolicyChapterReadRequestObject) (RecordPolicyChapterReadResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) DownloadPolicyVersionPdf(context.Context, DownloadPolicyVersionPdfRequestObject) (DownloadPolicyVersionPdfResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
