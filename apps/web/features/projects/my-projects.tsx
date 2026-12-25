@@ -129,8 +129,12 @@ export function MyProjects({ api, today }: { api: ApiClient; today: string }) {
                         </span>
                         <div className="grid min-w-0 flex-1">
                           <h3 className="truncate text-[14px] font-semibold text-ac-fg">{a.project.name}</h3>
-                          <p className="truncate text-[12px] text-ac-muted">
-                            {a.project.client.name} · <span className="font-mono">{a.project.code}</span>
+                          {/* A long client name is cut; the project code after it stays in view (on a phone the
+                              whole code was cut away with the name's tail; found by the browser suite). */}
+                          <p className="flex min-w-0 gap-1 text-[12px] text-ac-muted">
+                            <span className="min-w-0 truncate">{a.project.client.name}</span>
+                            {" · "}
+                            <span className="shrink-0 font-mono">{a.project.code}</span>
                           </p>
                         </div>
                         <StatusPill status="active" label="Active" />

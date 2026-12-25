@@ -599,7 +599,9 @@ export function MobileWeek({
             {es.map((e) => (
               <li
                 key={e.id}
-                className={cn(cardClass, "flex flex-col gap-2 rounded-md p-3.5")}
+                // min-w-0: the card is as wide as the list, not as wide as its one-line project name
+                // (a long name made the phone page 493px wide; found by the browser suite).
+                className={cn(cardClass, "flex min-w-0 flex-col gap-2 rounded-md p-3.5")}
               >
                 <div className="flex items-start gap-2.5">
                   <div className="min-w-0 flex-1">

@@ -400,7 +400,7 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
         </section>
       )}
       {active.length > 0 && <BranchSummaryCards summaries={branchSummaries(cals.data, active, year)} picked={active.some((b) => b.id === tab) ? tab : null} onPick={(id) => setTab(id ?? "common")} />}
-      <div className="flex flex-wrap items-start gap-5">
+      <div className="flex min-w-0 flex-wrap items-start gap-5">
         <div className="min-w-0 flex-[999_1_640px]">
       <ListCard
         panelId={`${listId}-panel`}
@@ -789,7 +789,7 @@ export function MyHolidays({
             : `You have chosen ${allowance.chosen} of ${allowance.limit} optional holidays this year.`}
         </p>
       )}
-      <div className="flex flex-wrap items-start gap-5">
+      <div className="flex min-w-0 flex-wrap items-start gap-5">
         <div className="min-w-0 flex-[999_1_640px]">
           {/* Grouped by month for every role (Holidays.dc.html L1140-1143; UX-B-032). */}
           <MonthList year={year} holidays={all} choose={(h) => (canChoose && h.date > today ? choose : undefined)} />

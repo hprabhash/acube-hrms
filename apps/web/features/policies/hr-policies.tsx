@@ -399,7 +399,7 @@ function DocumentDetail({
                     setDept(e.target.value);
                     setPage(0);
                   }}
-                  className={cn(inputClass, "h-8 w-auto text-[13px]")}
+                  className={cn(inputClass, "h-8 w-auto max-w-full text-[13px]")}
                 >
                   <option value="">All departments</option>
                   {departments.map((x) => (

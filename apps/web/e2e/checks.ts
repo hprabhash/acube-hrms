@@ -18,8 +18,31 @@ export async function signInAs(page: Page, token: string) {
   ]);
 }
 
-/** One main landmark, no sideways scroll, nothing past the viewport edge, no WCAG 2.2 AA violations. */
+/**
+ * Waits for entrances to end. A drawer slides in from past the screen's edge, so measured half-way
+ * it is "past the viewport edge" though it rests inside it. Only animations and transitions that
+ * end are waited for (the page art drifts for ever), and never longer than two seconds.
+ */
+export async function settled(page: Page) {
+  await page.evaluate(() =>
+    Promise.race([
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => a.playState === "running" && Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
+          .map((a) => a.finished.catch(() => undefined)),
+      ),
+      new Promise((done) => setTimeout(done, 2000)),
+    ]),
+  );
+}
+
+/**
+ * One main landmark, no sideways scroll, nothing past the viewport edge, no WCAG 2.2 AA violations:
+ * of the page at rest.
+ */
 export async function expectClean(page: Page) {
+  await settled(page);
   expect(await page.locator("main").count(), "main landmarks").toBe(1);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),

@@ -308,7 +308,7 @@ function MonthSegment({ value, options, onChange }: { value: string; options: { 
           aria-label="Earlier months"
           value={earlier.some((o) => o.value === value) ? value : ""}
           onChange={(e) => e.target.value && onChange(e.target.value)}
-          className={cn(inputClass, "h-[34px] w-auto py-0 text-[12.5px] max-md:h-11")}
+          className={cn(inputClass, "h-[34px] w-auto max-w-full py-0 text-[12.5px] max-md:h-11")}
         >
           <option value="">Earlier</option>
           {earlier.map((o) => (

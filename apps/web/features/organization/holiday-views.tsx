@@ -68,7 +68,7 @@ export function BranchSummaryCards({ summaries, picked, onPick }: { summaries: r
   // The bar's full length is the longest list among the branches, so the cards compare.
   const most = Math.max(1, ...summaries.map((s) => s.total));
   return (
-    <section aria-label="Holidays per branch" className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
+    <section aria-label="Holidays per branch" className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
       {summaries.map((s) => {
         const on = picked === s.id;
         return (
@@ -140,11 +140,13 @@ export function ScopeTabs({ idBase, tabs, current, onPick }: { idBase: string; t
             tabIndex={on ? 0 : -1}
             onClick={() => onPick(t.id)}
             className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[13px] whitespace-nowrap outline-none transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+              "inline-flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-md border px-2.5 text-[13px] whitespace-nowrap outline-none transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
               on ? "border-ac-nav-border bg-ac-primary-soft font-semibold text-ac-nav-active" : "border-transparent font-medium text-ac-fg-2 hover:bg-ac-hover hover:text-ac-fg",
             )}
           >
-            {t.label}
+            {/* A long branch name is cut to the row, so the chip never widens the page (found by the
+                browser suite on a phone). */}
+            <span className="min-w-0 truncate">{t.label}</span>
             <span className={cn("text-[11px] num", on ? "text-ac-nav-active" : "text-ac-muted")}>{t.n}</span>
           </button>
         );

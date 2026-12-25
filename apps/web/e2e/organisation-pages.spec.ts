@@ -131,9 +131,12 @@ test("holiday types, tentative dates and copying to next year", async ({ page },
   await page.goto("/organisation/holidays?year=2026");
   const main = page.getByRole("main");
   const list = main.getByRole("list", { name: "Holidays in 2026" });
-  await expect(list.getByText("Festival · tentative")).toBeVisible({ timeout: 15_000 });
+  // The type and the mark are two badges on the row (Holidays.dc.html L1144-1172; UX-B-031).
+  const tentative = list.getByRole("listitem").filter({ has: page.getByText("Tentative", { exact: true }) });
+  await expect(tentative.getByText("Festival", { exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByText(/1 tentative · 1 optional/)).toBeVisible();
-  await expect(list.getByText("Festival · optional")).toBeVisible();
+  const optional = list.getByRole("listitem").filter({ has: page.getByText("Optional", { exact: true }) });
+  await expect(optional.getByText("Festival", { exact: true })).toBeVisible();
   await expect(main.getByRole("button", { name: "Copy to 2027" })).toBeVisible();
   await main.getByRole("button", { name: "Add holiday" }).click();
   const add = page.getByRole("dialog", { name: "Add holiday" });
@@ -150,6 +153,7 @@ test("my optional holidays and the allowance", async ({ page }) => {
   await page.goto("/holidays?year=2026");
   const main = page.getByRole("main");
   await expect(main.getByText("You have chosen 0 of 2 optional holidays this year.")).toBeVisible({ timeout: 15_000 });
-  await expect(main.getByRole("list", { name: "Holidays in 2026" }).getByText("Festival · optional")).toBeVisible();
+  const optional = main.getByRole("list", { name: "Holidays in 2026" }).getByRole("listitem").filter({ has: page.getByText("Optional", { exact: true }) });
+  await expect(optional.getByText("Festival", { exact: true })).toBeVisible();
   await expectClean(page);
 });

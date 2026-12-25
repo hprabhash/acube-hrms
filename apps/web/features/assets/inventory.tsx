@@ -261,7 +261,7 @@ export function AssetInventory({
           aria-label="Type"
           value={category}
           onChange={(e) => setCategory(e.target.value as AssetCategory | "")}
-          className={cn(inputClass, "h-8 w-auto text-[13px]")}
+          className={cn(inputClass, "h-8 w-auto max-w-full text-[13px]")}
         >
           <option value="">All types</option>
           {Object.entries(CATEGORY_WORDS).map(([value, label]) => (
@@ -275,7 +275,7 @@ export function AssetInventory({
             aria-label="Branch"
             value={branchId}
             onChange={(e) => setBranchId(e.target.value)}
-            className={cn(inputClass, "h-8 w-auto text-[13px]")}
+            className={cn(inputClass, "h-8 w-auto max-w-full text-[13px]")}
           >
             <option value="">All branches</option>
             {branches.map((b) => (

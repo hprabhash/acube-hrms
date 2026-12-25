@@ -54,7 +54,7 @@ export function PageHeader({
   tabs?: ReactNode;
 }) {
   return (
-    <div className="rounded-[14px] border border-ac-border bg-ac-card shadow-(--ac-shadow)">
+    <div className="min-w-0 rounded-[14px] border border-ac-border bg-ac-card shadow-(--ac-shadow)">
       <div className="flex flex-wrap items-end justify-between gap-4 px-5 py-[18px]">
         <div className="grid min-w-0 flex-[1_1_360px] gap-1">
           {eyebrow && <p className="mb-0.5 text-[12px] font-medium text-ac-muted">{eyebrow}</p>}
@@ -64,7 +64,10 @@ export function PageHeader({
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
       {stats}
-      {tabs && <div className="border-t border-ac-border px-3 [&>nav]:mx-0 [&>nav]:border-b-0 [&>[role=tablist]]:border-b-0">{tabs}</div>}
+      {/* The strip scrolls inside the card. Without the containment its whole unscrolled width counts as
+          the card's narrowest width, and the grids above grow past the screen (1,548px on the approvals
+          inbox, found by the browser suite's sideways-scroll check). */}
+      {tabs && <div className={cn("border-t border-ac-border px-3 [&>nav]:mx-0 [&>nav]:border-b-0 [&>[role=tablist]]:border-b-0", headerTabsClass)}>{tabs}</div>}
     </div>
   );
 }
@@ -72,6 +75,8 @@ export function PageHeader({
 // Tabs (Main.dc.html .ac-tabs / .ac-tab, refinement R2): 46px tabs with a 15px icon at stroke 1.8, an
 // optional count chip, and an inset rounded underline that slides in. Every tab strip uses these
 // classes, the link tabs below and the in-page button tabs alike, so they look and move the same.
+/** A header card's tab row: as wide as the card, never the other way round. */
+export const headerTabsClass = "min-w-0 contain-inline-size";
 export const tabStripClass = "-mx-1 flex gap-0.5 overflow-x-auto overflow-y-hidden border-b border-ac-border px-1 [scrollbar-width:none]";
 export function tabClass(on: boolean, loading = false) {
   return cn(
@@ -383,7 +388,9 @@ export function NoAccess({ what }: { what: string }) {
 
 /** The standard page frame: header bar, then a centred column. */
 /** The page container (UX-A-006; Main.dc.html .ac-page): 1280px, 24px top, 28px sides, 56px bottom,
- * 20px between blocks; 16px on phones. */
+ * 20px between blocks; 16px on phones. Each block of a page is as wide as the page: without
+ * `min-w-0` a block is at least as wide as its longest unbroken content (a select's longest option,
+ * a one-line name), and the page grows past a phone's screen (found by the browser suite). */
 export function PageMain({ children, wide = false }: { children: ReactNode; /** Full width, for wide tables (UX-B-008). */ wide?: boolean }) {
-  return <main className={cn("ac-page mx-auto grid w-full content-start", !wide && "max-w-[1280px]", "gap-5 px-7 pt-6 pb-14 max-md:px-4 max-md:pt-4 max-md:pb-10")}>{children}</main>;
+  return <main className={cn("ac-page mx-auto grid w-full content-start [&>*]:min-w-0", !wide && "max-w-[1280px]", "gap-5 px-7 pt-6 pb-14 max-md:px-4 max-md:pt-4 max-md:pb-10")}>{children}</main>;
 }

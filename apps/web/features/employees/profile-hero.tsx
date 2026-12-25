@@ -19,7 +19,7 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Copy } from "lucide-react";
-import { IconTip, buttonClass } from "@/components/app/kit";
+import { IconTip, buttonClass, headerTabsClass } from "@/components/app/kit";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toasts } from "@/components/app/toast";
 import { cn } from "@/lib/utils";
@@ -129,10 +129,12 @@ export function ProfileHero({
         <span aria-hidden="true" className={cn("pointer-events-none absolute inset-0", bandDots)} />
         <span
           aria-hidden="true"
+          data-bleed=""
           className={cn(orb, "-top-[60px] right-[12%] size-[260px] bg-[radial-gradient(circle,color-mix(in_srgb,var(--ac-primary-fg)_22%,transparent),transparent_65%)]")}
         />
         <span
           aria-hidden="true"
+          data-bleed=""
           className={cn(
             orb,
             "-right-10 -bottom-[90px] size-[220px] bg-[radial-gradient(circle,color-mix(in_srgb,var(--ac-c4)_35%,transparent),transparent_65%)] [animation-direction:reverse] [animation-duration:12s]",
@@ -206,7 +208,7 @@ export function ProfileHero({
           ))}
         </ul>
       )}
-      {tabs && <div className="border-t border-ac-border px-3">{tabs}</div>}
+      {tabs && <div className={cn("border-t border-ac-border px-3", headerTabsClass)}>{tabs}</div>}
     </section>
   );
 }

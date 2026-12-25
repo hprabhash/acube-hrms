@@ -202,7 +202,7 @@ export function TeamAppraisals({ api, today = "", tabs }: { api: ApiClient; toda
               setSelf(e.target.value as SelfState | "");
               setPage(0);
             }}
-            className={cn(inputClass, "h-8 w-auto text-[13px]")}
+            className={cn(inputClass, "h-8 w-auto max-w-full text-[13px]")}
           >
             <option value="">Any self-review</option>
             {(Object.keys(SELF_WORDS) as SelfState[]).map((k) => (

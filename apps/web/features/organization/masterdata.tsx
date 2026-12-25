@@ -41,7 +41,7 @@ export function MasterDataPanel({ api, canManage }: { api: ApiClient; canManage:
   const groups = groupLists(data.data, query, data.routing.length);
   const list = data.data.find((l) => l.key === current);
   return (
-    <div className="flex flex-wrap items-start gap-5">
+    <div className="flex min-w-0 flex-wrap items-start gap-5">
       <nav aria-label="Master data" className={cn(cardClass, "flex min-w-0 flex-[1_1_300px] flex-col overflow-hidden md:max-w-[340px]")}>
         <div className="flex items-center gap-2.5 border-b border-ac-border px-5 py-4">
           <div className="min-w-0 flex-1">
