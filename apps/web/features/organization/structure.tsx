@@ -4,7 +4,7 @@
 // Lists come from the API; people with organization.structure.manage add and edit records.
 // Each edit sends the row's version as If-Match, so a change made meanwhile is refused.
 import { useMemo, useState } from "react";
-import { Building2, Pencil, Plus } from "lucide-react";
+import { BadgeCheck, CalendarDays, Layers, LayoutGrid, Pencil, Plus } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { EmptyState, ErrorState, LoadingRows, StatusPill, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
@@ -92,7 +92,8 @@ function stateRulesWords(b: Branch): string {
  * (attendance.manage) the drawer's "Default shift". Without attendance rights the shifts are
  * not read, so the shift row and field stay hidden.
  */
-export function BranchesPanel({ api, canManage, canSetShift = false }: { api: ApiClient; canManage: boolean; canSetShift?: boolean }) {
+/** canOpenHolidays: holidays.calendar.manage, for the footer's Holiday list link (UX-B-026). */
+export function BranchesPanel({ api, canManage, canSetShift = false, canOpenHolidays = false }: { api: ApiClient; canManage: boolean; canSetShift?: boolean; canOpenHolidays?: boolean }) {
   const [state, reload] = useLoad(() => listBranches(api), [api]);
   const [shiftList] = useLoad(() => listShifts(api), [api]);
   const shifts = shiftList.kind === "ok" ? shiftList.data.data : null;
@@ -195,15 +196,27 @@ export function BranchesPanel({ api, canManage, canSetShift = false }: { api: Ap
                   </div>
                 )}
               </dl>
-              {canManage && (
-                <div className="flex flex-wrap justify-end gap-2 border-t border-ac-border px-4 py-3">
-                  <button type="button" className={buttonClass} aria-label={`Change head of ${b.name}`} onClick={() => setHeadOf(b)}>
-                    Change head
-                  </button>
-                  <button type="button" className={buttonClass} onClick={() => ed.change(b)}>
-                    <Pencil aria-hidden="true" className="size-4" />
-                    Edit branch <span className="sr-only">{b.name}</span>
-                  </button>
+              {/* The tinted footer (Organisation.dc.html L1083-1101): Holiday list on the left, 28px
+                  buttons on the right (UX-B-026). */}
+              {(canManage || canOpenHolidays) && (
+                <div className="mt-auto flex flex-wrap items-center gap-2 rounded-b-[10px] border-t border-ac-border bg-ac-surface-2 px-4 py-2.5">
+                  {canOpenHolidays && (
+                    <a href="/organisation/holidays" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ac-link hover:underline">
+                      <CalendarDays aria-hidden="true" className="size-4" />
+                      Holiday list <span className="sr-only">{b.name}</span>
+                    </a>
+                  )}
+                  {canManage && (
+                    <span className="ml-auto flex flex-wrap gap-2">
+                      <button type="button" className={cn(buttonClass, "h-7 px-2.5 text-[12px]")} aria-label={`Change head of ${b.name}`} onClick={() => setHeadOf(b)}>
+                        Change head
+                      </button>
+                      <button type="button" className={cn(buttonClass, "h-7 px-2.5 text-[12px]")} onClick={() => ed.change(b)}>
+                        <Pencil aria-hidden="true" className="size-3.5" />
+                        Edit branch <span className="sr-only">{b.name}</span>
+                      </button>
+                    </span>
+                  )}
                 </div>
               )}
             </li>
@@ -507,29 +520,36 @@ export function GradesPanel({ api, canManage, refresh = 0, onChanged }: Linked) 
   );
 }
 
+// The shared table's look (Organisation.dc.html L2457-2460; UX-B-027): the 11px/600 uppercase header
+// row on surface-2, a 30px lead tile per row (a grid for departments, a badge for designations and
+// grades, not the branch building), and 28px Edit buttons.
+const recordTh = "bg-ac-surface-2 px-4 py-[9px] text-[11px] font-semibold tracking-[.06em] text-ac-muted uppercase";
+const LEADS = { departments: LayoutGrid, designations: BadgeCheck, grades: Layers } as const;
+
 function RecordTable({
   caption,
   headings,
   rows,
 }: {
-  caption: string;
+  caption: "Departments" | "Designations" | "Grades";
   headings: string[];
   rows: { id: string; name: string; editLabel?: string; cells: React.ReactNode[]; onEdit?: () => void }[];
 }) {
   const editable = rows.some((r) => r.onEdit);
+  const Lead = LEADS[caption.toLowerCase() as keyof typeof LEADS];
   return (
     <div className={cn(cardClass, "overflow-x-auto")}>
       <table className="w-full min-w-[480px] border-collapse text-left text-[13px]">
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="border-b border-ac-border text-[12px] text-ac-muted">
+          <tr className="border-b border-ac-border">
             {headings.map((h) => (
-              <th key={h} scope="col" className="px-4 py-2.5 font-medium">
+              <th key={h} scope="col" className={recordTh}>
                 {h}
               </th>
             ))}
             {editable && (
-              <th scope="col" className="px-4 py-2.5">
+              <th scope="col" className={recordTh}>
                 <span className="sr-only">Actions</span>
               </th>
             )}
@@ -539,8 +559,10 @@ function RecordTable({
           {rows.map((r) => (
             <tr key={r.id} className="border-b border-ac-border last:border-0">
               <th scope="row" className="px-4 py-3 font-semibold text-ac-fg">
-                <span className="flex items-center gap-2">
-                  <Building2 aria-hidden="true" className="size-4 shrink-0 text-ac-muted" />
+                <span className="flex items-center gap-2.5">
+                  <span aria-hidden="true" className="grid size-[30px] shrink-0 place-items-center rounded-lg bg-ac-primary-soft text-ac-primary-soft-fg">
+                    <Lead className="size-4" />
+                  </span>
                   {r.name}
                 </span>
               </th>
@@ -552,8 +574,8 @@ function RecordTable({
               {editable && (
                 <td className="px-4 py-2 text-right">
                   {r.onEdit && (
-                    <button type="button" className={buttonClass} onClick={r.onEdit} aria-label={r.editLabel ?? `Edit ${r.name}`}>
-                      <Pencil aria-hidden="true" className="size-4" />
+                    <button type="button" className={cn(buttonClass, "h-7 px-2.5 text-[12px]")} onClick={r.onEdit} aria-label={r.editLabel ?? `Edit ${r.name}`}>
+                      <Pencil aria-hidden="true" className="size-3.5" />
                       Edit
                     </button>
                   )}

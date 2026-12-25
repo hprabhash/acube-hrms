@@ -57,17 +57,17 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
 
   // Profile, then edit with the record's version.
   await expect(main.getByRole("heading", { level: 2, name: `Lata ${last}` })).toBeVisible();
-  await main.getByRole("button", { name: "Edit details" }).click();
-  const edit = page.getByRole("dialog", { name: "Edit details" });
+  await main.getByRole("button", { name: "Edit profile" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit profile" });
   await edit.getByLabel(/Preferred name/).fill("Lata J");
   await edit.getByLabel(/Mobile/).fill("+91 90000 12345");
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(main.getByRole("heading", { level: 2, name: "Lata J" })).toBeVisible();
   await expect(main.getByRole("list", { name: "Key facts" })).toContainText("+91 90000 12345");
   // A second edit uses the new version, so it is accepted too.
-  await main.getByRole("button", { name: "Edit details" }).click();
-  await page.getByRole("dialog", { name: "Edit details" }).getByLabel(/Preferred name/).fill("");
-  await page.getByRole("dialog", { name: "Edit details" }).getByRole("button", { name: "Save" }).click();
+  await main.getByRole("button", { name: "Edit profile" }).click();
+  await page.getByRole("dialog", { name: "Edit profile" }).getByLabel(/Preferred name/).fill("");
+  await page.getByRole("dialog", { name: "Edit profile" }).getByRole("button", { name: "Save" }).click();
   await expect(main.getByRole("heading", { level: 2, name: `Lata ${last}` })).toBeVisible();
 
   // Position: a date before the current one is refused; a later one is scheduled.
@@ -145,11 +145,11 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   // Invitation (S6b): refused without a work email, sent once one is added.
   await main.getByRole("button", { name: "Send invitation" }).click();
   await expect(main.getByRole("alert")).toContainText("Add a work email");
-  await main.getByRole("button", { name: "Edit details" }).click();
+  await main.getByRole("button", { name: "Edit profile" }).click();
   const email = `lata.${last.toLowerCase()}@${c.prefix === "ATS-" ? "tenant-a" : "tenant-b"}.example`;
-  await page.getByRole("dialog", { name: "Edit details" }).getByLabel(/Work email/).fill(email);
-  await page.getByRole("dialog", { name: "Edit details" }).getByLabel("Gender (optional)").selectOption("female");
-  await page.getByRole("dialog", { name: "Edit details" }).getByRole("button", { name: "Save" }).click();
+  await page.getByRole("dialog", { name: "Edit profile" }).getByLabel(/Work email/).fill(email);
+  await page.getByRole("dialog", { name: "Edit profile" }).getByLabel("Gender (optional)").selectOption("female");
+  await page.getByRole("dialog", { name: "Edit profile" }).getByRole("button", { name: "Save" }).click();
   await expect(main.getByRole("list", { name: "Key facts" })).toContainText(email);
   await main.getByRole("tab", { name: "Overview" }).click();
   await expect(main.getByRole("region", { name: "Personal details" })).toContainText("Female");

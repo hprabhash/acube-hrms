@@ -5,7 +5,7 @@
 // never optimistic. A grant may come back granted (201), as a request for a second approval
 // (202), or refused with its reason (403).
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Check, Info, Lock, TriangleAlert } from "lucide-react";
+import { Check, Info, Lock, Search, TriangleAlert } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Label } from "@/components/ui/label";
 import {
@@ -160,6 +160,7 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"create" | "details" | "retire" | null>(null);
+  const [find, setFind] = useState("");
 
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading roles" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -168,6 +169,8 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
   const roles = [...state.data.roles.filter((r) => r.status !== "retired"), ...state.data.roles.filter((r) => r.status === "retired")];
   if (roles.length === 0) return <EmptyState title="No roles yet" />;
   const role = roles.find((r) => r.id === selected) ?? roles[0]!;
+  const needle = find.trim().toLowerCase();
+  const shownRoles = needle ? roles.filter((r) => r.name.toLowerCase().includes(needle)) : roles;
   const active = role.status !== "retired";
   const catalogue = new Map(perms.map((p) => [p.code, p]));
   const use = new Set(role.permissions.map((p) => p.code));
@@ -223,8 +226,10 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
   }
 
   return (
-    <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-      <section aria-labelledby="roles-h" className={cn(cardClass, "min-w-0")}>
+    // The role library (Roles.dc.html L1094-1140; UX-B-034): 290px, sticky under the top bar on wide
+    // screens, with a search over the role names.
+    <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[290px_minmax(0,1fr)]">
+      <section aria-labelledby="roles-h" className={cn(cardClass, "min-w-0 lg:sticky lg:top-[84px]")}>
         <div className="flex flex-wrap items-center gap-2 border-b border-ac-border px-5 py-4">
           <div className="grid min-w-0 flex-1">
             <h2 id="roles-h" className="text-[15px] font-semibold text-ac-fg">
@@ -238,8 +243,15 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
             </button>
           )}
         </div>
+        <div className="border-b border-ac-border px-3 py-2.5">
+          <div className="relative">
+            <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ac-muted" />
+            <input type="search" aria-label="Search roles" placeholder="Search roles" value={find} maxLength={60} onChange={(e) => setFind(e.target.value)} className={cn(inputClass, "h-8 pl-8 text-[13px]")} />
+          </div>
+        </div>
+        {shownRoles.length === 0 && <p className="px-5 py-6 text-center text-[13px] text-ac-muted">No role matches</p>}
         <ul aria-label="Roles" className="divide-y divide-ac-border">
-          {roles.map((r) => (
+          {shownRoles.map((r) => (
             <li key={r.id}>
               <button
                 type="button"

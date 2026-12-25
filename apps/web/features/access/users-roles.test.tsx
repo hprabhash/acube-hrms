@@ -105,6 +105,18 @@ describe("RolesPanel", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("finds a role by name in the role library (UX-B-034)", async () => {
+    const user = userEvent.setup();
+    const { api } = server();
+    render(<RolesPanel api={api} />);
+    const list = await screen.findByRole("list", { name: "Roles" });
+    await user.type(screen.getByRole("searchbox", { name: "Search roles" }), "hr");
+    expect(within(list).getAllByRole("listitem").map((li) => li.querySelector("button")?.textContent)).toEqual([expect.stringContaining("HRVersion 4")]);
+    await user.clear(screen.getByRole("searchbox", { name: "Search roles" }));
+    await user.type(screen.getByRole("searchbox", { name: "Search roles" }), "zz");
+    expect(screen.getByText("No role matches")).toBeTruthy();
+  });
+
   it("offers no editing without access.roles.assign", async () => {
     const { api } = server();
     render(<RolesPanel api={api} />);

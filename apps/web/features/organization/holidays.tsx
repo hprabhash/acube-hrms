@@ -12,7 +12,7 @@ import { useMemo, useState } from "react";
 import { CalendarCheck, CalendarDays, CalendarPlus, Copy, MoveRight, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, SelectField, StatusPill, TextField, buttonClass, cardClass, dangerClass, primaryClass } from "@/components/app/kit";
+import { Busy, EmptyState, ErrorState, FormDialog, IconTip, LoadingRows, SelectField, StatusPill, TextField, buttonClass, cardClass, dangerClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage, type Result } from "@/lib/api-result";
@@ -49,8 +49,8 @@ const TYPES: { value: Holiday["type"]; label: string }[] = [
   { value: "regional", label: "Regional" },
   { value: "company", label: "Company" },
 ];
-/** The type label, with the tentative or optional mark (D-25 (1) to (3)). */
-const marks = (h: Holiday) => `${TYPES.find((t) => t.value === h.type)?.label ?? "Company"}${h.tentative ? " · tentative" : h.optional ? " · optional" : ""}`;
+/** The type label (D-25 (1)); tentative and optional show as their own badges (D-25 (2), (3)). */
+const typeLabel = (h: Holiday) => TYPES.find((t) => t.value === h.type)?.label ?? "Company";
 const KINDS = [
   { value: "holiday", label: "Holiday, for everyone" },
   { value: "optional", label: "Optional holiday, chosen by employees" },
@@ -98,7 +98,15 @@ function HolidayRow({ h, actions, settle, choose }: { h: Holiday; actions?: RowA
           {longDate.format(day(h.date))}
           {isWeekend(h.date) && <span className="text-ac-warning"> · falls on a weekend, no extra day off</span>}
         </span>
-        <span className={cn("text-[12px]", h.tentative ? "text-ac-warning" : "text-ac-muted")}>{marks(h)}</span>
+        {/* The type badge and a dashed Tentative badge (Holidays.dc.html L1144-1172; UX-B-031). */}
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-xs bg-ac-surface-2 px-1.5 text-[11px] leading-[18px] font-semibold text-ac-fg-2">{typeLabel(h)}</span>
+          {h.tentative ? (
+            <span className="rounded-xs border border-dashed border-ac-warning px-1.5 text-[11px] leading-[16px] font-semibold text-ac-warning">Tentative</span>
+          ) : h.optional ? (
+            <span className="rounded-xs bg-ac-primary-soft px-1.5 text-[11px] leading-[18px] font-semibold text-ac-primary-soft-fg">Optional</span>
+          ) : null}
+        </span>
       </div>
       {h.optional && h.choice && (
         <span className={cn("shrink-0 text-[12px]", h.choice === "approved" ? "text-ac-success" : "text-ac-muted")}>
@@ -124,22 +132,25 @@ function HolidayRow({ h, actions, settle, choose }: { h: Holiday; actions?: RowA
         </div>
       )}
       {actions && (
+        // 32px ghost icon buttons with tooltips (Holidays.dc.html L1166-1170; UX-B-031).
         <div className="flex shrink-0 gap-1">
-          <button type="button" className={cn(buttonClass, "px-2.5")} aria-label={`Edit ${h.name}`} onClick={() => actions.onEdit(h)}>
-            <Pencil aria-hidden="true" className="size-4" />
-            <span className="max-sm:sr-only">Edit</span>
-          </button>
-          <button type="button" className={cn(buttonClass, "px-2.5")} aria-label={`Remove ${h.name}`} onClick={() => actions.onRemove(h)}>
-            <Trash2 aria-hidden="true" className="size-4" />
-            <span className="max-sm:sr-only">Remove</span>
-          </button>
+          <IconTip tip="Edit">
+            <button type="button" className={cn(buttonClass, "w-8 border-transparent bg-transparent px-0")} aria-label={`Edit ${h.name}`} onClick={() => actions.onEdit(h)}>
+              <Pencil aria-hidden="true" className="size-4" />
+            </button>
+          </IconTip>
+          <IconTip tip="Delete">
+            <button type="button" className={cn(buttonClass, "w-8 border-transparent bg-transparent px-0 hover:text-ac-error")} aria-label={`Delete ${h.name}`} onClick={() => actions.onRemove(h)}>
+              <Trash2 aria-hidden="true" className="size-4" />
+            </button>
+          </IconTip>
         </div>
       )}
     </li>
   );
 }
 
-function MonthList({ year, holidays, actions, settle }: { year: number; holidays: readonly Holiday[]; actions?: RowActions; settle?: SettleActions }) {
+function MonthList({ year, holidays, actions, settle, choose }: { year: number; holidays: readonly Holiday[]; actions?: RowActions; settle?: SettleActions; choose?: (h: Holiday) => ((h: Holiday) => void) | undefined }) {
   return (
     <ul aria-label={`Holidays in ${year}`} className={cn(cardClass, "overflow-hidden")}>
       {byMonth(holidays).map(([month, hs]) => (
@@ -152,7 +163,7 @@ function MonthList({ year, holidays, actions, settle }: { year: number; holidays
           </h3>
           <ul className="divide-y divide-ac-border border-b border-ac-border">
             {hs.map((h) => (
-              <HolidayRow key={h.id} h={h} actions={actions} settle={settle} />
+              <HolidayRow key={h.id} h={h} actions={actions} settle={settle} choose={choose?.(h)} />
             ))}
           </ul>
         </li>
@@ -269,10 +280,34 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
         </EmptyState>
       ) : (
         <>
-          <div className={cn(cardClass, "flex flex-wrap items-center gap-3 px-4 py-3 text-[13px] text-ac-fg")}>
-            <StatusPill status={cal.status} />
-            <span>
-              {year} calendar · {scopeName} · {cal.holidays.length} {cal.holidays.length === 1 ? "holiday" : "holidays"}
+          {/* The status card (Holidays.dc.html L1090-1111; UX-B-029): a tone tile, the title and pill,
+              the counts, then the note row. */}
+          <section aria-label={`${year} calendar status`} className={cn(cardClass, "grid overflow-hidden")}>
+            <div className="flex flex-wrap items-center gap-3 px-4 py-3.5">
+              <span aria-hidden="true" className={cn("grid size-9 shrink-0 place-items-center rounded-[9px]", cal.status === "draft" ? "bg-ac-warning-soft text-ac-warning" : "bg-ac-success-soft text-ac-success")}>
+                {cal.status === "draft" ? <Pencil className="size-4" /> : <CalendarCheck className="size-4" />}
+              </span>
+              <h2 className="min-w-0 flex-1 text-[15px] font-semibold break-words text-ac-fg">
+                {year} calendar · {scopeName}
+              </h2>
+              <StatusPill status={cal.status} />
+            </div>
+            <dl className="grid grid-cols-3 border-t border-ac-border">
+              {(
+                [
+                  ["Holidays", cal.holidays.length],
+                  ["Tentative", tentativeCount],
+                  ["Optional", optionalCount],
+                ] as const
+              ).map(([k, v]) => (
+                <div key={k} className="flex flex-col-reverse gap-0.5 border-ac-border px-4 py-3 not-last:border-r">
+                  <dt className="text-[12px] text-ac-muted">{k}</dt>
+                  <dd className="text-[18px] leading-6 font-bold text-ac-fg tabular-nums">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="border-t border-ac-border bg-ac-surface-2 px-4 py-2.5 text-[13px] text-ac-fg-2">
+              {cal.holidays.length} {cal.holidays.length === 1 ? "holiday" : "holidays"}
               {tentativeCount > 0 && ` · ${tentativeCount} tentative`}
               {optionalCount > 0 && ` · ${optionalCount} optional`}
               {cal.status === "draft"
@@ -280,8 +315,8 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
                 : cal.publishedAt
                   ? ` · published ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone }).format(new Date(cal.publishedAt))}`
                   : ""}
-            </span>
-          </div>
+            </p>
+          </section>
           {cal.holidays.length === 0 ? (
             <EmptyState title="No holidays yet">Add the holidays this calendar observes, then publish it.</EmptyState>
           ) : (
@@ -369,7 +404,7 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
           )}
           <Dialog open={removing !== null} onOpenChange={(o) => !busy && !o && setRemoving(null)}>
             <DialogContent>
-              <DialogTitle>Remove {removing?.name}?</DialogTitle>
+              <DialogTitle>Delete {removing?.name}?</DialogTitle>
               <DialogDescription>
                 {removing && longDate.format(day(removing.date))} will no longer be a holiday in this draft. You can add it again before publishing.
               </DialogDescription>
@@ -386,8 +421,8 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
                     setRemoving(null);
                   }}
                 >
-                  <Busy busy={busy} label="Removing…">
-                    Remove
+                  <Busy busy={busy} label="Deleting…">
+                    Delete
                   </Busy>
                 </button>
               </div>
@@ -527,9 +562,10 @@ export function MyHolidays({ api, year, today }: { api: ApiClient; year: number;
             </span>
           </p>
         )}
-        <button type="button" className={cn(buttonClass, "ml-auto")} onClick={addToCalendar}>
+        {/* The viewer's primary action (Holidays.dc.html L1083-1085; UX-B-032). */}
+        <button type="button" className={cn(primaryClass, "ml-auto")} onClick={addToCalendar}>
           <CalendarPlus aria-hidden="true" className="size-4" />
-          Add to calendar
+          Add to my calendar
         </button>
       </div>
       {hasOptional && allowance && (
@@ -539,11 +575,8 @@ export function MyHolidays({ api, year, today }: { api: ApiClient; year: number;
             : `You have chosen ${allowance.chosen} of ${allowance.limit} optional holidays this year.`}
         </p>
       )}
-      <ul aria-label={`Holidays in ${year}`} className={cn(cardClass, "divide-y divide-ac-border overflow-hidden")}>
-        {all.map((h) => (
-          <HolidayRow key={h.id} h={h} choose={canChoose && h.date > today ? choose : undefined} />
-        ))}
-      </ul>
+      {/* Grouped by month for every role (Holidays.dc.html L1140-1143; UX-B-032). */}
+      <MonthList year={year} holidays={all} choose={(h) => (canChoose && h.date > today ? choose : undefined)} />
     </div>
   );
 }

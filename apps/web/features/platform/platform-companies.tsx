@@ -6,7 +6,7 @@
 // data", X-23), and the trial and seats set by hand (Z-50a, D-33). Suspend and reactivate ask for a reason and wait for the server (§0.5).
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { Building2, CircleAlert, LayoutGrid, Plus, Rows3, Search, ShieldOff, ShieldCheck, Send } from "lucide-react";
+import { Building2, CircleAlert, LayoutGrid, MailWarning, Plus, Rows3, Search, ShieldOff, ShieldCheck, Send } from "lucide-react";
 import { RadioGroup } from "@/components/app/radio-group";
 import { buttonClass, Busy, cardClass, dangerClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, PageMain, primaryClass, SelectField, TabIcon, tabClass, TabLinks, tabStripClass, TextField } from "@/components/app/kit";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -103,31 +103,40 @@ export function CompaniesView({
 
   return (
     <>
-      <div className={cn(cardClass, "grid gap-4 p-5")}>
-        <PageHeader
-          title="Companies"
-          description="Companies on the platform. The platform never opens a company's data; billing and branding are not part of it."
-          actions={
-            <button type="button" className={primaryClass} onClick={() => setAdding(true)}>
-              <Plus aria-hidden="true" className="size-4" />
-              Add company
-            </button>
-          }
-        />
-        <dl className="grid grid-cols-3 gap-3 max-md:grid-cols-1">
-          {[
-            ["Companies", companies.length, `${count("active")} active`],
-            ["Suspended", count("suspended"), "Sign-in blocked, data kept"],
-            ["First admin pending", companies.filter((c) => healthFor(c, health).firstAdminPending).length, "Invited, not yet accepted"],
-          ].map(([label, value, sub]) => (
-            <div key={label as string} className="grid gap-0.5 rounded-lg border border-ac-border p-3">
-              <dt className="text-[12px] font-medium text-ac-muted">{label}</dt>
-              <dd className="text-[22px] leading-7 font-bold text-ac-fg tabular-nums">{value}</dd>
-              <dd className="text-[12px] text-ac-muted">{sub}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      <PageHeader
+        title="Companies"
+        description="Companies on the platform. The platform never opens a company's data; billing and branding are not part of it."
+        actions={
+          <button type="button" className={primaryClass} onClick={() => setAdding(true)}>
+            <Plus aria-hidden="true" className="size-4" />
+            Add company
+          </button>
+        }
+        // The stats inside the header card, each with a tinted 34px icon tile and the value and its
+        // sub on one baseline (Companies.dc.html L1086-1097; UX-B-045).
+        stats={
+          <dl className="grid grid-cols-3 border-t border-ac-border max-md:grid-cols-1">
+            {(
+              [
+                ["Companies", companies.length, `${count("active")} active`, Building2, "bg-ac-primary-soft text-ac-primary-soft-fg"],
+                ["Suspended", count("suspended"), "Sign-in blocked, data kept", ShieldOff, "bg-ac-warning-soft text-ac-warning"],
+                ["First admin pending", companies.filter((c) => healthFor(c, health).firstAdminPending).length, "Invited, not yet accepted", MailWarning, "bg-ac-surface-2 text-ac-fg-2"],
+              ] as const
+            ).map(([label, value, sub, Icon, tone]) => (
+              <div key={label} className="grid grid-cols-[34px_minmax(0,1fr)] items-center gap-x-3 border-ac-border px-5 py-3.5 not-last:border-r max-md:not-last:border-r-0 max-md:not-last:border-b">
+                <dt className="col-start-2 text-[12px] font-medium text-ac-muted">{label}</dt>
+                <dd className="col-start-2 flex flex-wrap items-baseline gap-x-2">
+                  <span className="text-[22px] leading-7 font-bold text-ac-fg tabular-nums">{value}</span>
+                  <span className="text-[12px] text-ac-muted">{sub}</span>
+                </dd>
+                <dd aria-hidden="true" className={cn("col-start-1 row-span-2 row-start-1 grid size-[34px] place-items-center rounded-[9px]", tone)}>
+                  <Icon className="size-4" />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        }
+      />
 
       <section aria-label="Company list" className={cn(cardClass, "grid gap-3 p-4")}>
         <div className="flex flex-wrap items-center gap-2">
@@ -135,7 +144,8 @@ export function CompaniesView({
             <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ac-muted" />
             <input type="search" aria-label="Search companies" placeholder="Search companies" value={query} onChange={(e) => setQuery(e.target.value)} className={cn(inputClass, "pl-9")} />
           </div>
-          <RadioGroup aria-label="Status" className="flex rounded-lg border border-ac-border p-0.5">
+          {/* The tseg segment: a surface-2 track with a raised card pill (Companies.dc.html; UX-B-046). */}
+          <RadioGroup aria-label="Status" className="flex gap-0.5 rounded-lg bg-ac-surface-2 p-[3px]">
             {(["all", "active", "suspended"] as const).map((s) => (
               <button
                 key={s}
@@ -143,7 +153,7 @@ export function CompaniesView({
                 role="radio"
                 aria-checked={status === s}
                 onClick={() => setStatus(s)}
-                className={cn("inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50", status === s ? "bg-ac-hover font-semibold text-ac-fg" : "text-ac-muted hover:text-ac-fg")}
+                className={cn("inline-flex h-[26px] items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium outline-none ac-hit transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50", status === s ? "bg-ac-card font-semibold text-ac-fg shadow-(--ac-shadow)" : "text-ac-muted hover:text-ac-fg")}
               >
                 {s === "all" ? "All" : s === "active" ? "Active" : "Suspended"}
                 <span className="text-[12px] text-ac-muted">{count(s)}</span>
@@ -212,7 +222,7 @@ export function CompaniesView({
                       <HealthPill company={healthFor(c, health)} />
                     </td>
                     <td className="px-3 py-2.5 text-right">
-                      <button type="button" className={buttonClass} aria-label={`Open ${c.name}`} onClick={() => setOpen(c.id)}>
+                      <button type="button" className={cn(buttonClass, "h-7 border-transparent bg-transparent px-2.5 text-[12px]")} aria-label={`Open ${c.name}`} onClick={() => setOpen(c.id)}>
                         Open
                       </button>
                     </td>
@@ -250,7 +260,7 @@ export function CompaniesView({
             ))}
           </ul>
         )}
-        <p className="text-[12px] text-ac-muted">
+        <p className="-mx-4 -mb-4 border-t border-ac-border px-4 py-2.5 text-[12px] text-ac-muted">
           Showing {shown.length} of {companies.length}
         </p>
       </section>
@@ -499,7 +509,7 @@ function CompanySheet({
                   document.getElementById(`${tabsId}-tab-${next}`)?.focus();
                 }
               }}
-              className={cn(tabClass(tab === x), "h-10")}
+              className={cn(tabClass(tab === x), "h-9 max-[900px]:h-11")}
             >
               <TabIcon icon={icon} />
               {label}

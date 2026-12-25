@@ -39,7 +39,7 @@ test("an administrator finds a change in the audit log and reads their notificat
   const first = events.getByRole("row").nth(1);
   await expect(first).toContainText("client.created", { timeout: 15_000 });
   await expect(first).toContainText("Pranav Projects");
-  await first.getByRole("button", { name: "Details of client.created" }).click();
+  await first.getByRole("button", { name: "View client.created" }).click();
   const detail = page.getByRole("dialog", { name: "client.created" });
   await expect(detail).toContainText("client ·");
   await page.keyboard.press("Escape");

@@ -6,7 +6,7 @@
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { Download } from "lucide-react";
-import { buttonClass } from "@/components/app/kit";
+import { buttonClass, primaryClass } from "@/components/app/kit";
 import { failMessage, type Result } from "@/lib/api-result";
 import { downloadLink } from "./documents-client";
 import { exportRefusal } from "./export-messages";
@@ -30,6 +30,7 @@ export function ExportFileButton({
   label = "Export CSV",
   disabled = false,
   rows = "rows",
+  primary = false,
 }: {
   api: ApiClient;
   /** Asks the API to make the file. */
@@ -41,6 +42,8 @@ export function ExportFileButton({
   disabled?: boolean;
   /** What the export counts, for the row limit's words (export-messages.ts). */
   rows?: string;
+  /** The screen's main action (UX-E-418: the report's Excel export is the primary button). */
+  primary?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -55,7 +58,7 @@ export function ExportFileButton({
     <div className="grid justify-items-end gap-1">
       <button
         type="button"
-        className={buttonClass}
+        className={primary ? primaryClass : buttonClass}
         disabled={busy || disabled}
         onClick={async () => {
           setBusy(true);

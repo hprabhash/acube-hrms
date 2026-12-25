@@ -81,7 +81,10 @@ describe("Holiday types and tentative dates (Z-35a)", () => {
     const { container } = editor(server([org27, chennai27]), 2027);
     const list = await screen.findByRole("list", { name: "Holidays in 2027" });
     expect(within(list).getByText("National")).toBeTruthy();
-    expect(within(list).getByText("Festival · tentative")).toBeTruthy();
+    // UX-B-031: the type and the tentative state are badges, the tentative one dashed.
+    const idul = within(within(list).getByText("Idul Fitr").closest("li")!);
+    expect(idul.getByText("Festival")).toBeTruthy();
+    expect(idul.getByText("Tentative").className).toMatch(/border-dashed/);
     expect(screen.getByText(/1 tentative/)).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
   });
@@ -139,7 +142,10 @@ describe("Holiday types and tentative dates (Z-35a)", () => {
     const a = routedApi((c) => (c.url === "/me/holidays" ? [200, { data: published26.holidays }] : [500]));
     render(<MyHolidays api={a.api} year={2026} today="2026-06-01" />);
     const list = await screen.findByRole("list", { name: "Holidays in 2026" });
-    expect(within(list).getByText("Festival · tentative")).toBeTruthy();
+    // UX-B-031: the type and the tentative state are badges, the tentative one dashed.
+    const deepavali = within(within(list).getByText("Deepavali").closest("li")!);
+    expect(deepavali.getByText("Festival")).toBeTruthy();
+    expect(deepavali.getByText("Tentative").className).toMatch(/border-dashed/);
   });
 });
 
@@ -151,7 +157,9 @@ describe("Optional holidays (Z-35b)", () => {
   it("marks optional holidays in the calendar and counts them", async () => {
     editor(server([withOptional]), 2027);
     const list = await screen.findByRole("list", { name: "Holidays in 2027" });
-    expect(within(list).getByText("Festival · optional")).toBeTruthy();
+    const row = within(within(list).getByText("Maha Shivaratri").closest("li")!);
+    expect(row.getByText("Festival")).toBeTruthy();
+    expect(row.getByText("Optional")).toBeTruthy();
     expect(screen.getByText(/1 optional/)).toBeTruthy();
   });
 

@@ -7,22 +7,24 @@ import { TabIcon, tabClass, tabStripClass } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
 
 const SECTIONS = [
+  // The design's self-view order (Profile.dc.html L2598-2601), then the app's own Notifications and
+  // Security last (UX-B-021).
   { id: "overview", label: "Overview", href: "/me/profile", icon: "gauge" },
+  { id: "skills", label: "Skills", href: "/me/profile/skills", icon: "target" },
   { id: "bank", label: "Bank & IDs", href: "/me/profile/bank", icon: "lock" },
   { id: "family", label: "Family", href: "/me/profile/family", icon: "heart" },
   { id: "education", label: "Education", href: "/me/profile/education", icon: "book" },
-  { id: "skills", label: "Skills", href: "/me/profile/skills", icon: "target" },
   { id: "documents", label: "Documents", href: "/me/profile/documents", icon: "folder" },
   { id: "separation", label: "Separation", href: "/me/profile/separation", icon: "undo" },
   { id: "notifications", label: "Notifications", href: "/me/profile/notifications", icon: "bell" },
-  { id: "security", label: "Security", href: "/me/profile/security", icon: "shield" },
+  { id: "security", label: "Security", href: "/me/profile/security", icon: "ushield" },
 ] as const;
 
 export function MyProfileHeader({ current, name, company }: { current: (typeof SECTIONS)[number]["id"]; name: string; company: string }) {
   return (
-    <header className="min-w-0 rounded-xl border border-ac-border bg-ac-card">
-      <div className="grid gap-1 px-5 pt-5 pb-4">
-        <h1 className="text-[22px] leading-7 font-bold break-words text-ac-fg">My profile</h1>
+    <header className="min-w-0 rounded-[14px] border border-ac-border bg-ac-card shadow-(--ac-shadow)">
+      <div className="grid gap-1 px-5 py-[18px]">
+        <h1 className="text-[24px] leading-8 font-semibold tracking-[-.01em] break-words text-ac-fg">My profile</h1>
         <p className="text-[13px] break-words text-ac-muted">
           {name} · {company}
         </p>

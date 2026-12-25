@@ -96,7 +96,7 @@ test("my holidays download as a calendar file", async ({ page }) => {
   await page.goto("/holidays?year=2026");
   const main = page.getByRole("main");
   await expect(main.getByText("Republic Day").first()).toBeVisible({ timeout: 15_000 });
-  const [download] = await Promise.all([page.waitForEvent("download"), main.getByRole("button", { name: "Add to calendar" }).click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), main.getByRole("button", { name: "Add to my calendar" }).click()]);
   expect(download.suggestedFilename()).toBe("Holidays_2026.ics");
   const path = await download.path();
   const text = (await import("node:fs")).readFileSync(path!, "utf8");
@@ -118,8 +118,8 @@ test("a draft holiday's edit and remove dialogs", async ({ page }, info) => {
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-holiday-edit.png` });
   await edit.getByRole("button", { name: "Cancel" }).click();
-  await main.getByRole("button", { name: "Remove Republic Day" }).click();
-  const remove = page.getByRole("dialog", { name: "Remove Republic Day?" });
+  await main.getByRole("button", { name: "Delete Republic Day" }).click();
+  const remove = page.getByRole("dialog", { name: "Delete Republic Day?" });
   await expect(remove).toContainText("Monday, 26 January 2026");
   await expectClean(page);
 });

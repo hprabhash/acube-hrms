@@ -95,7 +95,7 @@ describe("HolidayCalendarEditor", () => {
     expect(screen.queryByRole("button", { name: "Add holiday" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Publish/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Edit / })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Remove / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Delete / })).toBeNull();
   });
 
   // IMP-223 (KL-71): a draft's holiday can be corrected or removed.
@@ -123,15 +123,15 @@ describe("HolidayCalendarEditor", () => {
     expect(put.body).toEqual({ date: "2027-08-15", name: "Independence Day", type: "company", tentative: false });
   });
 
-  it("removes a draft holiday after confirming", async () => {
+  it("deletes a draft holiday after confirming", async () => {
     const user = userEvent.setup();
     const a = server([draft]);
     editor(a);
-    await user.click(await screen.findByRole("button", { name: "Remove Republic Day" }));
-    const dialog = screen.getByRole("dialog", { name: "Remove Republic Day?" });
+    await user.click(await screen.findByRole("button", { name: "Delete Republic Day" }));
+    const dialog = screen.getByRole("dialog", { name: "Delete Republic Day?" });
     expect(within(dialog).getByText(/Tuesday, 26 January 2027/)).toBeTruthy();
     expect(await axeViolations(dialog)).toEqual([]);
-    await user.click(within(dialog).getByRole("button", { name: "Remove" }));
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("No holidays yet")).toBeTruthy();
     expect(a.calls.some((c) => c.method === "DELETE" && c.url === "/holiday-calendars/c27/holidays/h3")).toBe(true);
   });
@@ -215,7 +215,9 @@ describe("MyHolidays", () => {
     const { api, calls } = routedApi(() => [200, { data: published.holidays }]);
     const { container } = render(<MyHolidays api={api} year={2026} today="2026-03-01" />);
     const list = await screen.findByRole("list", { name: "Holidays in 2026" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    // UX-B-032: grouped by month, so each month is a list item holding its holidays' list.
+    expect(within(list).getAllByRole("heading", { level: 3 }).length).toBeGreaterThan(0);
+    expect(within(list).getAllByRole("listitem").filter((li) => !li.querySelector("h3"))).toHaveLength(2);
     expect(container.textContent).toMatch("Next: Independence Day on Saturday, 15 August 2026");
     expect(calls[0]).toMatchObject({ url: "/me/holidays", search: "?year=2026" });
     expect(await axeViolations(container)).toEqual([]);
@@ -233,7 +235,7 @@ describe("MyHolidays", () => {
     try {
       const { api } = routedApi(() => [200, { data: published.holidays }]);
       render(<MyHolidays api={api} year={2026} today="2026-03-01" />);
-      await user.click(await screen.findByRole("button", { name: "Add to calendar" }));
+      await user.click(await screen.findByRole("button", { name: "Add to my calendar" }));
       expect((await screen.findByRole("status", { name: "Calendar file downloaded" })).textContent).toContain("Holidays_2026.ics downloaded. Open it to add every holiday to Outlook or Google Calendar.");
       expect(blobs[0]!.type).toBe("text/calendar;charset=utf-8");
       const text = await blobs[0]!.text();

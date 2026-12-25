@@ -6,7 +6,7 @@
 // nothing here is optimistic.
 import { dropParam, onQuickAction } from "@/features/shell/header-logic";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { BadgeCheck, CalendarDays, CircleAlert, IdCard, Mail, Phone, UserRound } from "lucide-react";
+import { BadgeCheck, CalendarDays, CircleAlert, IdCard, Mail, Pencil, Phone, Plus, Undo2, UserRound } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import {
   Busy,
@@ -14,6 +14,7 @@ import {
   ErrorState,
   FormDialog,
   LoadingRows,
+  PageHeader,
   SelectField,
   StatusPill,
   TabIcon,
@@ -118,13 +119,14 @@ const initials = (name: string) =>
     .join("")
     .toUpperCase();
 
-export function Avatar({ name, size = "md" }: { name: string; size?: "md" | "lg" }) {
+/** sm is the design's 30px table avatar (Employees.dc.html L2232; UX-B-013). */
+export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" }) {
   return (
     <span
       aria-hidden="true"
       className={cn(
         "grid shrink-0 place-items-center rounded-full bg-ac-primary-soft font-semibold text-ac-primary-soft-fg",
-        size === "lg" ? "size-16 text-[20px]" : "size-9 text-[12px]",
+        size === "lg" ? "size-16 text-[20px]" : size === "sm" ? "size-[30px] text-[11px]" : "size-9 text-[12px]",
       )}
     >
       {initials(name)}
@@ -154,7 +156,9 @@ function employeeFieldMessage(code: string | undefined, label: string): string |
   return fieldMessage(code, label);
 }
 
-export const thClass = "px-4 py-2.5 text-left text-[12px] font-semibold tracking-wide text-ac-muted uppercase";
+// The design's table header row (Main.dc.html .tbl th: surface-2, 11px/600, .06em, uppercase, 9px 16px;
+// UX-B-009, UX-E-106, UX-E-419). Every table that uses it gets the tinted row.
+export const thClass = "bg-ac-surface-2 px-4 py-[9px] text-left text-[11px] font-semibold tracking-[.06em] text-ac-muted uppercase";
 export const tdClass = "px-4 py-3 align-middle";
 
 type Choices = {
@@ -183,12 +187,15 @@ export function EmployeeDirectory({
   canViewRecords,
   canManage,
   startAdding = false,
+  header,
 }: {
   api: ApiClient;
   canViewRecords: boolean;
   canManage: boolean;
   /** Opened from the top bar's quick action (IMP-075); only for someone who may add. */
   startAdding?: boolean;
+  /** The page header (UX-B-010): the directory draws it so Add employee sits beside the title. */
+  header?: { title: string; description?: ReactNode; actions?: ReactNode };
 }) {
   const [query, setQuery] = useState<Query>({});
   const [text, setText] = useState("");
@@ -262,23 +269,26 @@ export function EmployeeDirectory({
 
   const rows = page.kind === "ok" ? [...page.data.data, ...more.rows] : [];
 
+  // Add employee beside the title (Employees.dc.html L2228, plus icon); inside the card only when
+  // the page draws no header.
+  const addButton = canManage ? (
+    <button type="button" className={primaryClass} onClick={() => setAdding(true)}>
+      <Plus aria-hidden="true" className="size-4" />
+      Add employee
+    </button>
+  ) : null;
   return (
-    <section aria-labelledby="directory-h" className={cn(cardClass, "min-w-0")}>
+    <>
+    {header && (
+      <PageHeader
+        title={header.title}
+        description={header.description}
+        actions={header.actions || addButton ? <>{header.actions}{addButton}</> : undefined}
+      />
+    )}
+    <section aria-label="Directory" className={cn(cardClass, "min-w-0")}>
       <div className="grid gap-3 border-b border-ac-border px-5 py-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="directory-h" className="text-[15px] font-semibold text-ac-fg">
-            Directory
-          </h2>
-          {canManage && (
-            <button
-              type="button"
-              className={primaryClass}
-              onClick={() => setAdding(true)}
-            >
-              Add employee
-            </button>
-          )}
-        </div>
+        {!header && addButton && <div className="flex justify-end">{addButton}</div>}
         <div role="group" aria-label="Status" className="flex flex-wrap gap-1.5">
           {STATUSES.map((s) => (
             <button
@@ -346,10 +356,6 @@ export function EmployeeDirectory({
         <div className="p-5">
           <ErrorState message={failMessage(page)} onRetry={reload} />
         </div>
-      ) : rows.length === 0 ? (
-        <div className="p-5">
-          <EmptyState title="No one matches">Try another name, status or branch.</EmptyState>
-        </div>
       ) : (
         <>
           <ScrollRegion label="Employees, scrollable">
@@ -361,14 +367,28 @@ export function EmployeeDirectory({
                       {h}
                     </th>
                   ))}
+                  {canViewRecords && (
+                    <th scope="col" className={cn(thClass, "w-[92px]")}>
+                      <span className="sr-only">Open</span>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-ac-border">
+                {/* No match is a row inside the table (Employees.dc.html L1184), not a second card (UX-B-049). */}
+                {rows.length === 0 && (
+                  <tr>
+                    <td colSpan={canViewRecords ? 7 : 6} className="px-4 py-10 text-center">
+                      <p className="text-[13px] font-semibold text-ac-fg">No one matches</p>
+                      <p className="mt-1 text-[12px] text-ac-muted">Try another name, status or branch.</p>
+                    </td>
+                  </tr>
+                )}
                 {rows.map((x) => (
                   <tr key={x.id}>
                     <th scope="row" className={cn(tdClass, "text-left font-normal")}>
                       <span className="flex items-center gap-3">
-                        <Avatar name={x.displayName} />
+                        <Avatar name={x.displayName} size="sm" />
                         <span className="grid min-w-0">
                           {canViewRecords ? (
                             <a href={`/hr/employees/${x.id}`} className="font-medium break-words text-ac-link hover:underline">
@@ -396,6 +416,13 @@ export function EmployeeDirectory({
                     <td className={tdClass}>
                       <EmployeeStatusPill status={x.status} />
                     </td>
+                    {canViewRecords && (
+                      <td className={cn(tdClass, "text-right")}>
+                        <a href={`/hr/employees/${x.id}`} aria-label={`View ${x.displayName}`} className={cn(buttonClass, "h-7 border-transparent bg-transparent px-2.5 text-[12px]")}>
+                          View
+                        </a>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -429,6 +456,7 @@ export function EmployeeDirectory({
         />
       )}
     </section>
+    </>
   );
 }
 
@@ -679,15 +707,17 @@ export function EmployeeProfile({
   const [record, setRecord] = useState<{ x: Employee; etag?: string } | null>(null);
   const tabs: { id: Tab; label: string; icon: TabIconName }[] = [
     { id: "overview", label: "Overview", icon: "gauge" },
+    // The design's order (Profile.dc.html L2598-2601: Overview, Employment, Skills, Bank & IDs,
+    // Family, Education, Documents, Separation); the app's own tabs follow Documents (UX-B-018).
     { id: "employment", label: "Employment", icon: "brief" },
+    ...(skills ? [{ id: "skills" as const, label: "Skills", icon: "target" as const }] : []),
     ...(canViewBank || canManageBank ? [{ id: "bank" as const, label: "Bank & IDs", icon: "lock" as const }] : []),
     ...(family ? [{ id: "family" as const, label: "Family", icon: "heart" as const }] : []),
     ...(education ? [{ id: "education" as const, label: "Education", icon: "book" as const }] : []),
-    ...(skills ? [{ id: "skills" as const, label: "Skills", icon: "target" as const }] : []),
+    ...(documents ? [{ id: "documents" as const, label: "Documents", icon: "folder" as const }] : []),
     ...(travel ? [{ id: "travel" as const, label: "Passport & visas", icon: "plane" as const }] : []),
     ...(leave ? [{ id: "leave" as const, label: "Leave", icon: "palm" as const }] : []),
     ...(attendance ? [{ id: "attendance" as const, label: "Attendance", icon: "clock" as const }] : []),
-    ...(documents ? [{ id: "documents" as const, label: "Documents", icon: "folder" as const }] : []),
     ...(assets ? [{ id: "assets" as const, label: "Assets", icon: "laptop" as const }] : []),
     ...(separation ? [{ id: "separation" as const, label: "Separation", icon: "undo" as const }] : []),
   ];
@@ -758,19 +788,35 @@ export function EmployeeProfile({
           </div>
           <div className="flex flex-wrap gap-2">
             {canInvite && (x.signInStatus === "none" || x.signInStatus === "invited") && (
-              <button type="button" className={x.signInStatus === "invited" ? buttonClass : primaryClass} disabled={inviting} onClick={sendInvitation}>
+              <button type="button" className={canManage ? buttonClass : x.signInStatus === "invited" ? buttonClass : primaryClass} disabled={inviting} onClick={sendInvitation}>
                 <Busy busy={inviting} label="Sending…">
+                  <Mail aria-hidden="true" className="size-4" />
                   {x.signInStatus === "invited" ? "Resend invitation" : "Send invitation"}
                 </Busy>
+              </button>
+            )}
+            {/* Profile.dc.html L2605: Initiate exit (undo) for exit managers, opening the Separation tab. */}
+            {separation && (
+              <button
+                type="button"
+                className={buttonClass}
+                onClick={() => {
+                  setTab("separation");
+                  refs.current.separation?.focus();
+                }}
+              >
+                <Undo2 aria-hidden="true" className="size-4" />
+                Initiate exit
               </button>
             )}
             {canManage && (
               <button
                 type="button"
-                className={buttonClass}
+                className={primaryClass}
                 onClick={() => setEditing(true)}
               >
-                Edit details
+                <Pencil aria-hidden="true" className="size-4" />
+                Edit profile
               </button>
             )}
           </div>
@@ -921,12 +967,14 @@ function Overview({ x }: { x: Employee }) {
     ["Permanent address", addressLine(c?.permanentAddress, c?.permanentCity, c?.permanentPin)],
     ["Emergency contact", dash([emergency, c?.emergencyContactPhone].filter(Boolean).join(" · "))],
   ];
-  const list = (items: [string, ReactNode][], cols: string) => (
-    <dl className={cn("grid grid-cols-1 gap-x-6 gap-y-4 px-5 py-5 sm:grid-cols-2", cols)}>
+  // Bordered key/value cells (Profile.dc.html L1133-1148, UX-B-023): auto-fit 200px columns, each
+  // cell ruled right and below; the negative margins tuck the outer rules under the card's edge.
+  const list = (items: [string, ReactNode][]) => (
+    <dl className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] overflow-hidden rounded-b-[10px]">
       {items.map(([k, v]) => (
-        <div key={k} className="grid min-w-0 grid-cols-1 gap-0.5">
+        <div key={k} className="-mr-px -mb-px grid min-w-0 grid-cols-1 gap-0.5 border-r border-b border-ac-border px-5 py-3">
           <dt className="text-[12px] text-ac-muted">{k}</dt>
-          <dd className="text-[14px] break-words text-ac-fg">{v}</dd>
+          <dd className="text-[13px] font-medium break-words text-ac-fg">{v}</dd>
         </div>
       ))}
     </dl>
@@ -934,21 +982,21 @@ function Overview({ x }: { x: Employee }) {
   return (
     <div className="grid min-w-0 gap-4">
       <section aria-labelledby="about-h" className={cardClass}>
-        <div className="border-b border-ac-border px-5 py-4">
-          <h3 id="about-h" className="text-[15px] font-semibold text-ac-fg">
+        <div className="border-b border-ac-border px-5 py-3.5">
+          <h3 id="about-h" className="text-[14px] font-semibold text-ac-fg">
             Personal details
           </h3>
         </div>
-        {list(rows, "lg:grid-cols-4")}
+        {list(rows)}
       </section>
       {c && (
         <section aria-labelledby="contact-h" className={cardClass}>
-          <div className="border-b border-ac-border px-5 py-4">
-            <h3 id="contact-h" className="text-[15px] font-semibold text-ac-fg">
+          <div className="border-b border-ac-border px-5 py-3.5">
+            <h3 id="contact-h" className="text-[14px] font-semibold text-ac-fg">
               Contact details
             </h3>
           </div>
-          {list(contact, "")}
+          {list(contact)}
         </section>
       )}
     </div>
@@ -960,7 +1008,7 @@ function invitationProblem(f: Fail): string {
   if (f.kind === "conflict") {
     switch (f.code) {
       case "no_work_email":
-        return "Add a work email before sending an invitation: Edit details, then Work email.";
+        return "Add a work email before sending an invitation: Edit profile, then Work email.";
       case "already_signed_in":
         return "This person already signs in. Nothing was sent.";
       case "invitation_refused":
@@ -2033,7 +2081,7 @@ function EditDialog({
   }
 
   return (
-    <FormDialog open onOpenChange={(o) => !o && onClose()} title="Edit details" description={`${employee.displayName} · ${employee.employeeCode}`} submitLabel="Save" busy={busy} problem={problem} onSubmit={submit}>
+    <FormDialog open onOpenChange={(o) => !o && onClose()} title="Edit profile" description={`${employee.displayName} · ${employee.employeeCode}`} submitLabel="Save" busy={busy} problem={problem} onSubmit={submit}>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label="First name" value={f.firstName} maxLength={100} onChange={set("firstName")} error={errors.firstName} />
         <TextField label="Last name" value={f.lastName} maxLength={100} onChange={set("lastName")} error={errors.lastName} />

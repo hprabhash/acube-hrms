@@ -16,13 +16,13 @@ function useApi(csrfToken: string) {
 
 /** canManageAll: organization.structure.manage for every branch, which grades and the lists need
  * (KL-118); branches, departments and designations take canManage. */
-export function StructureScreen({ csrfToken, tab, canManage, canManageAll, canSetShift = false }: { csrfToken: string; tab: StructureTab; canManage: boolean; canManageAll: boolean; canSetShift?: boolean }) {
+export function StructureScreen({ csrfToken, tab, canManage, canManageAll, canSetShift = false, canOpenHolidays = false }: { csrfToken: string; tab: StructureTab; canManage: boolean; canManageAll: boolean; canSetShift?: boolean; canOpenHolidays?: boolean }) {
   const api = useApi(csrfToken);
   if (tab === "departments") return <DepartmentsPanel api={api} canManage={canManage} />;
   // IMP-145: "Designations & grades" shows both; "Master data" the lists.
   if (tab === "designations") return <DesignationsAndGrades api={api} canManage={canManage} canManageAll={canManageAll} />;
   if (tab === "lists") return <MasterDataPanel api={api} canManage={canManageAll} />;
-  return <BranchesPanel api={api} canManage={canManage} canSetShift={canSetShift} />;
+  return <BranchesPanel api={api} canManage={canManage} canSetShift={canSetShift} canOpenHolidays={canOpenHolidays} />;
 }
 
 /** Organisation › Org chart (ORG-007): the reporting structure from the directory. */

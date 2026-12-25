@@ -4,10 +4,11 @@
 // audit.view for all branches (IMP-065). Records are append-only. With audit.export, the filtered
 // period (the last 30 days when none is chosen) is exported to CSV in the background (Z-09a; owner
 // decision D-08): the file is the starter's alone, through a 5-minute link, for 24 hours.
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Download, Lock } from "lucide-react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { ChevronDown, ChevronUp, Code, Download, FileText, Info, Lock } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { EmptyState, ErrorState, LoadingRows, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { EmptyState, ErrorState, IconTip, LoadingRows, TextField, buttonClass, cardClass, primaryClass, tabClass, tabStripClass } from "@/components/app/kit";
+import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -60,6 +61,17 @@ function zonedDate(at: Date, timeZone: string, days = 0) {
 const exportProblem = (code: string | undefined) => exportRefusal(code, "events");
 
 type ExportState = { kind: "idle" } | { kind: "working" } | { kind: "ready"; op: Operation } | { kind: "problem"; message: string };
+
+// The action in words and its module (Audit.dc.html L2304; UX-B-041), read from the action code
+// itself: "employee.bank_account_added" is "Employee bank account added" in the Employee module.
+// Words only; the code stays beside them, and nothing is inferred beyond its spelling.
+const sentence = (t: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+export function actionWords(action: string): string {
+  return sentence(action.replace(/[._]+/g, " ").trim());
+}
+export function moduleWords(action: string): string {
+  return sentence((action.split(".")[0] ?? "").replace(/_+/g, " ").trim()) || "—";
+}
 
 export function AuditLog({
   api,
@@ -242,7 +254,7 @@ export function AuditLog({
             <table aria-label="Audit events" className="w-full min-w-[760px] text-[13px]">
               <thead className="bg-ac-muted-bg">
                 <tr>
-                  {["Time", "Actor", "Action", "Record", "Request ID"].map((h) => (
+                  {["Time", "Actor", "Action", "Module", "Record", "Request ID"].map((h) => (
                     <th key={h} scope="col" className={thClass}>
                       {h}
                     </th>
@@ -262,12 +274,16 @@ export function AuditLog({
                       <span className="block font-medium break-words text-ac-fg">{actorName(e)}</span>
                       <span className="text-[12px] text-ac-muted">{e.actor.type === "user" ? "User" : e.actor.type === "platform" ? "Platform" : "Database"}</span>
                     </td>
-                    <td className={cn(tdClass, "font-mono text-[12px] break-all text-ac-fg")}>{e.action}</td>
+                    <td className={tdClass}>
+                      <span className="block font-medium break-words text-ac-fg">{actionWords(e.action)}</span>
+                      <span className="font-mono text-[11px] break-all text-ac-muted">{e.action}</span>
+                    </td>
+                    <td className={cn(tdClass, "text-ac-fg-2")}>{moduleWords(e.action)}</td>
                     <td className={cn(tdClass, "text-ac-fg-2")}>{e.entityType}</td>
                     <td className={cn(tdClass, "font-mono text-[12px] break-all text-ac-fg-2")}>{e.requestId ?? "—"}</td>
                     <td className={cn(tdClass, "text-right")}>
-                      <button type="button" className={buttonClass} aria-label={`Details of ${e.action}`} onClick={() => setOpen(e)}>
-                        Details
+                      <button type="button" className={cn(buttonClass, "h-7 border-transparent bg-transparent px-2.5 text-[12px]")} aria-label={`View ${e.action}`} onClick={() => setOpen(e)}>
+                        View
                       </button>
                     </td>
                   </tr>
@@ -289,37 +305,109 @@ export function AuditLog({
           </div>
         </section>
       )}
-      <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
-        {open && (
-          <DialogContent>
-            <DialogTitle className="font-mono">{open.action}</DialogTitle>
-            <DialogDescription>{stamp(open.occurredAt, timeZone)} · database time</DialogDescription>
+      {open && <EventSheet event={open} events={items} timeZone={timeZone} onPick={setOpen} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+// The event's side sheet (Audit.dc.html L1393-1420; UX-B-042): an icon tile and the action, Overview
+// and Raw tabs, and previous and next over the events on screen. The design's Changes, Source and
+// Related tabs need before and after values, the client and linked events, which the event does
+// not carry.
+function EventSheet({ event, events, timeZone, onPick, onClose }: { event: AuditEvent; events: readonly AuditEvent[]; timeZone: string; onPick: (e: AuditEvent) => void; onClose: () => void }) {
+  const [tab, setTab] = useState<"overview" | "raw">("overview");
+  const tabsId = useId();
+  const at = events.findIndex((e) => e.id === event.id);
+  const prev = at > 0 ? events[at - 1] : undefined;
+  const next = at >= 0 && at < events.length - 1 ? events[at + 1] : undefined;
+  const tabs = [
+    ["overview", "Overview", Info],
+    ["raw", "Raw", Code],
+  ] as const;
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className={cn(drawerClass, "sm:max-w-[520px]")}>
+        <div className="flex items-start gap-3 border-b border-ac-border px-5 pt-4 pr-12 pb-3">
+          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-ac-primary-soft text-ac-primary-soft-fg">
+            <FileText className="size-4" />
+          </span>
+          <div className="grid min-w-0 flex-1 gap-0.5">
+            <DialogTitle className="font-mono text-[15px] leading-[22px] font-semibold break-all text-ac-fg">{event.action}</DialogTitle>
+            <DialogDescription className="text-[12px] text-ac-muted">
+              {actionWords(event.action)} · {moduleWords(event.action)} · {stamp(event.occurredAt, timeZone)} · database time
+            </DialogDescription>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 border-b border-ac-border px-3">
+          <div role="tablist" aria-label="Event" className={cn(tabStripClass, "mx-0 flex-1 border-b-0")}>
+            {tabs.map(([id, label, Icon]) => (
+              <button
+                key={id}
+                id={`${tabsId}-tab-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                aria-controls={`${tabsId}-pane`}
+                tabIndex={tab === id ? 0 : -1}
+                onClick={() => setTab(id)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    const other = tab === "overview" ? "raw" : "overview";
+                    setTab(other);
+                    document.getElementById(`${tabsId}-tab-${other}`)?.focus();
+                  }
+                }}
+                className={cn(tabClass(tab === id), "h-9 max-[900px]:h-11")}
+              >
+                <Icon aria-hidden="true" className="size-[15px]" strokeWidth={1.8} />
+                {label}
+              </button>
+            ))}
+          </div>
+          <IconTip tip="Previous event">
+            <button type="button" aria-label="Previous event" disabled={!prev} onClick={() => prev && onPick(prev)} className={cn(buttonClass, "w-8 px-0")}>
+              <ChevronUp aria-hidden="true" className="size-4" />
+            </button>
+          </IconTip>
+          <IconTip tip="Next event">
+            <button type="button" aria-label="Next event" disabled={!next} onClick={() => next && onPick(next)} className={cn(buttonClass, "w-8 px-0")}>
+              <ChevronDown aria-hidden="true" className="size-4" />
+            </button>
+          </IconTip>
+        </div>
+        <div role="tabpanel" id={`${tabsId}-pane`} aria-labelledby={`${tabsId}-tab-${tab}`} className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-5 py-4">
+          {tab === "overview" ? (
             <dl className="grid grid-cols-[minmax(0,140px)_1fr] gap-x-4 gap-y-2 text-[13px]">
               <dt className="text-ac-muted">Actor</dt>
               <dd className="break-words text-ac-fg">
-                {actorName(open)} ({open.actor.type})
+                {actorName(event)} ({event.actor.type})
               </dd>
               <dt className="text-ac-muted">Record</dt>
               <dd className="font-mono text-[12px] break-all text-ac-fg">
-                {open.entityType}
-                {open.entityId ? ` · ${open.entityId}` : ""}
+                {event.entityType}
+                {event.entityId ? ` · ${event.entityId}` : ""}
               </dd>
               <dt className="text-ac-muted">Request ID</dt>
-              <dd className="font-mono text-[12px] break-all text-ac-fg">{open.requestId ?? "—"}</dd>
-              {Object.entries(open.details).map(([k, v]) => (
+              <dd className="font-mono text-[12px] break-all text-ac-fg">{event.requestId ?? "—"}</dd>
+              {Object.entries(event.details).map(([k, v]) => (
                 <div key={k} className="contents">
                   <dt className="text-ac-muted">{k}</dt>
                   <dd className="break-words text-ac-fg">{detailText(v)}</dd>
                 </div>
               ))}
             </dl>
-            <p className="flex items-start gap-2 rounded-lg bg-ac-primary-soft px-3 py-2 text-[12px] text-ac-fg">
-              <Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-              Tokens, passwords, codes and full account numbers never appear in audit details.
-            </p>
-          </DialogContent>
-        )}
-      </Dialog>
-    </div>
+          ) : (
+            <pre className="overflow-x-auto rounded-lg border border-ac-border bg-ac-surface-2 p-3 font-mono text-[12px] leading-5 whitespace-pre-wrap break-all text-ac-fg">
+              {JSON.stringify(event.details, null, 2)}
+            </pre>
+          )}
+          <p className="flex items-start gap-2 rounded-lg bg-ac-primary-soft px-3 py-2 text-[12px] text-ac-fg">
+            <Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+            Tokens, passwords, codes and full account numbers never appear in audit details.
+          </p>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -22,6 +22,33 @@ const event = (id: string, over: Record<string, unknown> = {}) => ({
 });
 
 describe("AuditLog", () => {
+  it("opens an event in a side sheet with Overview and Raw tabs, and steps to the next event (UX-B-042)", async () => {
+    const { api } = routedApi((c) => (c.url === "/audit-events" ? [200, page([event("a1"), event("a2", { action: "user.sessions_revoked" })])] : [500]));
+    const user = userEvent.setup();
+    render(<AuditLog api={api} timeZone="Asia/Kolkata" />);
+    const table = await screen.findByRole("table", { name: "Audit events" });
+    await user.click(within(table).getByRole("button", { name: "View employee.updated" }));
+    let sheet = await screen.findByRole("dialog", { name: "employee.updated" });
+    expect(within(sheet).getByRole("tab", { name: "Overview" }).getAttribute("aria-selected")).toBe("true");
+    await user.click(within(sheet).getByRole("tab", { name: "Raw" }));
+    expect(within(sheet).getByRole("tabpanel").textContent).toContain('"fields"');
+    expect(within(sheet).getByRole("button", { name: "Previous event" })).toHaveProperty("disabled", true);
+    await user.click(within(sheet).getByRole("button", { name: "Next event" }));
+    sheet = await screen.findByRole("dialog", { name: "user.sessions_revoked" });
+    expect(within(sheet).getByRole("button", { name: "Next event" })).toHaveProperty("disabled", true);
+  });
+
+  it("shows the action in words with its code, the module from the action, and a View button (UX-B-041)", async () => {
+    const { api } = routedApi((c) => (c.url === "/audit-events" ? [200, page([event("a1")])] : [500]));
+    render(<AuditLog api={api} timeZone="Asia/Kolkata" />);
+    const table = await screen.findByRole("table", { name: "Audit events" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Time", "Actor", "Action", "Module", "Record", "Request ID", "Details"]);
+    const row = within(table).getAllByRole("row")[1]!;
+    expect(within(row).getByText("Employee updated")).toBeTruthy();
+    expect(within(row).getByText("employee.updated")).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "View employee.updated" }).textContent).toBe("View");
+  });
+
   it("lists events, filters by action and shows an event's details", async () => {
     const { api, calls } = routedApi((c) =>
       c.url === "/audit-events"
@@ -37,7 +64,7 @@ describe("AuditLog", () => {
     expect(screen.getByText("Audit records can't be edited or deleted.")).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
 
-    await user.click(within(rows[1]!).getByRole("button", { name: "Details of employee.updated" }));
+    await user.click(within(rows[1]!).getByRole("button", { name: "View employee.updated" }));
     const dialog = await screen.findByRole("dialog", { name: "employee.updated" });
     expect(dialog.textContent).toMatch(/Divya Natarajan.*req_7Hk2p9/);
     expect(dialog.textContent).toContain("firstName, mobilePhone");

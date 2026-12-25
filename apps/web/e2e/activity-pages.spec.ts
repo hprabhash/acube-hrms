@@ -14,7 +14,7 @@ test("the audit log and an event's details", async ({ page }, info) => {
   await expect(main.getByRole("table", { name: "Audit events" })).toContainText("project.assignment_updated", { timeout: 15_000 });
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-audit.png`, fullPage: true });
-  await main.getByRole("button", { name: "Details of project.assignment_updated" }).click();
+  await main.getByRole("button", { name: "View project.assignment_updated" }).click();
   await expect(page.getByRole("dialog", { name: "project.assignment_updated" })).toContainText("allocationPercent");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-audit-event.png` });

@@ -1,7 +1,7 @@
 "use client";
 // Client entry points for the employee pages: each builds the browser API client with the
 // session's CSRF token.
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { BankAccountImport, EmployeeImport } from "./employee-import";
 import { createApiClient } from "@acube/api-client";
 import { EmployeeAttendance } from "@/features/attendance/employee-attendance";
@@ -21,8 +21,20 @@ function useApi(csrfToken: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
 }
 
-export function DirectoryScreen({ csrfToken, canViewRecords, canManage, startAdding }: { csrfToken: string; canViewRecords: boolean; canManage: boolean; startAdding?: boolean }) {
-  return <EmployeeDirectory api={useApi(csrfToken)} canViewRecords={canViewRecords} canManage={canManage} startAdding={startAdding} />;
+export function DirectoryScreen({
+  csrfToken,
+  canViewRecords,
+  canManage,
+  startAdding,
+  header,
+}: {
+  csrfToken: string;
+  canViewRecords: boolean;
+  canManage: boolean;
+  startAdding?: boolean;
+  header?: { title: string; description?: ReactNode; actions?: ReactNode };
+}) {
+  return <EmployeeDirectory api={useApi(csrfToken)} canViewRecords={canViewRecords} canManage={canManage} startAdding={startAdding} header={header} />;
 }
 
 export function ProfileScreen({
