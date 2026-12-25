@@ -9,5 +9,6 @@ SELECT pg_temp.assert_eq((SELECT scope || ' ' || delegation_policy || ' ' || sen
 SELECT pg_temp.assert_eq((SELECT string_agg(role_key || ':' || grant_kind, ',' ORDER BY role_key, grant_kind) FROM app.default_role_permissions WHERE permission_code = 'timesheets.settings.manage'),
   'hr:use,org_admin:may_assign,org_admin:use', 'HR and org admins by default');
 SELECT pg_temp.assert_eq((SELECT pg_get_expr(polqual, polrelid) FROM pg_policy WHERE polname = 'timesheet_settings_update'),
-  'app.bound_user_all_scope(''timesheets.settings.manage''::text)', 'only the new permission changes the settings');
+  -- 00255: the same check, made once per statement (a scalar subquery).
+  '( SELECT app.bound_user_all_scope(''timesheets.settings.manage''::text) AS bound_user_all_scope)', 'only the new permission changes the settings');
 SELECT pg_temp.assert_eq((SELECT owner_permission FROM app.policy_setting_areas WHERE key = 'timesheets'), 'timesheets.settings.manage', 'it owns the timesheets area');

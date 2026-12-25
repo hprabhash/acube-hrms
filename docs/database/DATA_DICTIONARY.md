@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00254
+- **Schema version:** migration 00255
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 228 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 780 functions of schema `app`.
@@ -351,8 +351,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `organization_legal_details_select` (restrictive, SELECT, to acube_app); using `(app.current_user_has_permission('organization.settings.view'::text) OR app.current_user_has_permission('organization.settings.manage'::text))`
-- `organization_legal_details_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('organization.settings.manage'::text)`; with check `app.bound_user_all_scope('organization.settings.manage'::text)`
+- `organization_legal_details_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.current_user_has_permission('organization.settings.view'::text) AS current_user_has_permission) OR ( SELECT app.current_user_has_permission('organization.settings.manage'::text) AS current_user_has_permission))`
+- `organization_legal_details_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -388,7 +388,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `legal_texts_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('organization.settings.manage'::text)`; with check `app.bound_user_all_scope('organization.settings.manage'::text)`
+- `legal_texts_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -2388,7 +2388,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `aadhaar_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('employees.records.manage'::text)`; with check `app.bound_user_all_scope('employees.records.manage'::text)`
+- `aadhaar_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('employees.records.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('employees.records.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -2422,7 +2422,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `employee_record_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('employees.records.manage'::text)`; with check `app.bound_user_all_scope('employees.records.manage'::text)`
+- `employee_record_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('employees.records.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('employees.records.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -2563,9 +2563,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `files_insert` (restrictive, INSERT, to acube_app); with check `(uploaded_by_user_id = app.current_user_id())`
-- `files_select` (restrictive, SELECT, to acube_app); using `((uploaded_by_user_id = app.current_user_id()) OR app.bound_user_reads_file(purpose, id))`
-- `files_update` (restrictive, UPDATE, to acube_app); using `(uploaded_by_user_id = app.current_user_id())`; with check `(uploaded_by_user_id = app.current_user_id())`
+- `files_insert` (restrictive, INSERT, to acube_app); with check `(uploaded_by_user_id = ( SELECT app.current_user_id() AS current_user_id))`
+- `files_select` (restrictive, SELECT, to acube_app); using `((uploaded_by_user_id = ( SELECT app.current_user_id() AS current_user_id)) OR app.bound_user_reads_file(purpose, id))`
+- `files_update` (restrictive, UPDATE, to acube_app); using `(uploaded_by_user_id = ( SELECT app.current_user_id() AS current_user_id))`; with check `(uploaded_by_user_id = ( SELECT app.current_user_id() AS current_user_id))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -2645,7 +2645,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `employee_documents_insert` (restrictive, INSERT, to acube_app); with check `((uploaded_by = app.current_user_id()) AND (app.bound_user_is_employee(employee_id) OR app.bound_user_covers_employee('employees.documents.manage'::text, employee_id)))`
+- `employee_documents_insert` (restrictive, INSERT, to acube_app); with check `((uploaded_by = ( SELECT app.current_user_id() AS current_user_id)) AND (app.bound_user_is_employee(employee_id) OR app.bound_user_covers_employee('employees.documents.manage'::text, employee_id)))`
 - `employee_documents_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_reads_employee_documents(employee_id) AND ((document_type <> 'aadhaar_card'::text) OR app.bound_user_reads_aadhaar_card(employee_id)))`
 - `employee_documents_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_covers_employee('employees.documents.manage'::text, employee_id)`; with check `app.bound_user_covers_employee('employees.documents.manage'::text, employee_id)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
@@ -2812,10 +2812,10 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `employee_family_members_delete` (restrictive, DELETE, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_family_members_insert` (restrictive, INSERT, to acube_app); with check `((app.current_user_id() IS NOT NULL) AND (created_by = app.current_user_id()) AND (updated_by = app.current_user_id()) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_family_members_select` (restrictive, SELECT, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_family_members_update` (restrictive, UPDATE, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`; with check `(updated_by = app.current_user_id())`
+- `employee_family_members_delete` (restrictive, DELETE, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_family_members_insert` (restrictive, INSERT, to acube_app); with check `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (created_by = ( SELECT app.current_user_id() AS current_user_id)) AND (updated_by = ( SELECT app.current_user_id() AS current_user_id)) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_family_members_select` (restrictive, SELECT, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_family_members_update` (restrictive, UPDATE, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`; with check `(updated_by = ( SELECT app.current_user_id() AS current_user_id))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ### `employee_nominations`
@@ -2856,9 +2856,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `employee_nominations_delete` (restrictive, DELETE, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_nominations_insert` (restrictive, INSERT, to acube_app); with check `((app.current_user_id() IS NOT NULL) AND (created_by = app.current_user_id()) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_nominations_select` (restrictive, SELECT, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_nominations_delete` (restrictive, DELETE, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_nominations_insert` (restrictive, INSERT, to acube_app); with check `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (created_by = ( SELECT app.current_user_id() AS current_user_id)) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_nominations_select` (restrictive, SELECT, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -2910,10 +2910,10 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `employee_skills_delete` (restrictive, DELETE, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_skills_insert` (restrictive, INSERT, to acube_app); with check `((app.current_user_id() IS NOT NULL) AND (created_by = app.current_user_id()) AND (updated_by = app.current_user_id()) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_skills_select` (restrictive, SELECT, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.bound_user_manages_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_skills_update` (restrictive, UPDATE, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`; with check `(updated_by = app.current_user_id())`
+- `employee_skills_delete` (restrictive, DELETE, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_skills_insert` (restrictive, INSERT, to acube_app); with check `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (created_by = ( SELECT app.current_user_id() AS current_user_id)) AND (updated_by = ( SELECT app.current_user_id() AS current_user_id)) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_skills_select` (restrictive, SELECT, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.bound_user_manages_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_skills_update` (restrictive, UPDATE, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`; with check `(updated_by = ( SELECT app.current_user_id() AS current_user_id))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -2968,10 +2968,10 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `employee_certifications_delete` (restrictive, DELETE, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_certifications_insert` (restrictive, INSERT, to acube_app); with check `((app.current_user_id() IS NOT NULL) AND (created_by = app.current_user_id()) AND (updated_by = app.current_user_id()) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_certifications_select` (restrictive, SELECT, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.bound_user_manages_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_certifications_update` (restrictive, UPDATE, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`; with check `(updated_by = app.current_user_id())`
+- `employee_certifications_delete` (restrictive, DELETE, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_certifications_insert` (restrictive, INSERT, to acube_app); with check `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (created_by = ( SELECT app.current_user_id() AS current_user_id)) AND (updated_by = ( SELECT app.current_user_id() AS current_user_id)) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_certifications_select` (restrictive, SELECT, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.bound_user_manages_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_certifications_update` (restrictive, UPDATE, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`; with check `(updated_by = ( SELECT app.current_user_id() AS current_user_id))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -3023,10 +3023,10 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `employee_passports_delete` (restrictive, DELETE, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_passports_insert` (restrictive, INSERT, to acube_app); with check `((app.current_user_id() IS NOT NULL) AND (created_by = app.current_user_id()) AND (updated_by = app.current_user_id()) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_passports_select` (restrictive, SELECT, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_passports_update` (restrictive, UPDATE, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`; with check `(updated_by = app.current_user_id())`
+- `employee_passports_delete` (restrictive, DELETE, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_passports_insert` (restrictive, INSERT, to acube_app); with check `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (created_by = ( SELECT app.current_user_id() AS current_user_id)) AND (updated_by = ( SELECT app.current_user_id() AS current_user_id)) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_passports_select` (restrictive, SELECT, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_passports_update` (restrictive, UPDATE, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`; with check `(updated_by = ( SELECT app.current_user_id() AS current_user_id))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -3075,10 +3075,10 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `employee_visas_delete` (restrictive, DELETE, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_visas_insert` (restrictive, INSERT, to acube_app); with check `((app.current_user_id() IS NOT NULL) AND (created_by = app.current_user_id()) AND (updated_by = app.current_user_id()) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_visas_select` (restrictive, SELECT, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_visas_update` (restrictive, UPDATE, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`; with check `(updated_by = app.current_user_id())`
+- `employee_visas_delete` (restrictive, DELETE, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_visas_insert` (restrictive, INSERT, to acube_app); with check `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (created_by = ( SELECT app.current_user_id() AS current_user_id)) AND (updated_by = ( SELECT app.current_user_id() AS current_user_id)) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_visas_select` (restrictive, SELECT, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_visas_update` (restrictive, UPDATE, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`; with check `(updated_by = ( SELECT app.current_user_id() AS current_user_id))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -3115,10 +3115,10 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `employee_nomination_filings_delete` (restrictive, DELETE, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_nomination_filings_insert` (restrictive, INSERT, to acube_app); with check `((app.current_user_id() IS NOT NULL) AND (submitted_by = app.current_user_id()) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_nomination_filings_select` (restrictive, SELECT, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_nomination_filings_update` (restrictive, UPDATE, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`; with check `(((verified_by IS NULL) AND (submitted_by = app.current_user_id())) OR ((verified_by = app.current_user_id()) AND (NOT app.bound_user_is_employee(employee_id)) AND app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_nomination_filings_delete` (restrictive, DELETE, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_nomination_filings_insert` (restrictive, INSERT, to acube_app); with check `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (submitted_by = ( SELECT app.current_user_id() AS current_user_id)) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_nomination_filings_select` (restrictive, SELECT, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_nomination_filings_update` (restrictive, UPDATE, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`; with check `(((verified_by IS NULL) AND (submitted_by = ( SELECT app.current_user_id() AS current_user_id))) OR ((verified_by = ( SELECT app.current_user_id() AS current_user_id)) AND (NOT app.bound_user_is_employee(employee_id)) AND app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ### `employee_qualifications`
@@ -3161,10 +3161,10 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `employee_qualifications_delete` (restrictive, DELETE, to acube_app); using `((app.current_user_id() IS NOT NULL) AND app.current_user_covers_employee('employees.records.manage'::text, employee_id))`
-- `employee_qualifications_insert` (restrictive, INSERT, to acube_app); with check `((app.current_user_id() IS NOT NULL) AND (created_by = app.current_user_id()) AND (updated_by = app.current_user_id()) AND app.current_user_covers_employee('employees.records.manage'::text, employee_id))`
-- `employee_qualifications_select` (restrictive, SELECT, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_qualifications_update` (restrictive, UPDATE, to acube_app); using `((app.current_user_id() IS NOT NULL) AND app.current_user_covers_employee('employees.records.manage'::text, employee_id))`; with check `(updated_by = app.current_user_id())`
+- `employee_qualifications_delete` (restrictive, DELETE, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND app.current_user_covers_employee('employees.records.manage'::text, employee_id))`
+- `employee_qualifications_insert` (restrictive, INSERT, to acube_app); with check `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (created_by = ( SELECT app.current_user_id() AS current_user_id)) AND (updated_by = ( SELECT app.current_user_id() AS current_user_id)) AND app.current_user_covers_employee('employees.records.manage'::text, employee_id))`
+- `employee_qualifications_select` (restrictive, SELECT, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_qualifications_update` (restrictive, UPDATE, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND app.current_user_covers_employee('employees.records.manage'::text, employee_id))`; with check `(updated_by = ( SELECT app.current_user_id() AS current_user_id))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -3219,10 +3219,10 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `employee_previous_employment_delete` (restrictive, DELETE, to acube_app); using `((app.current_user_id() IS NOT NULL) AND app.current_user_covers_employee('employees.records.manage'::text, employee_id))`
-- `employee_previous_employment_insert` (restrictive, INSERT, to acube_app); with check `((app.current_user_id() IS NOT NULL) AND (created_by = app.current_user_id()) AND (updated_by = app.current_user_id()) AND app.current_user_covers_employee('employees.records.manage'::text, employee_id))`
-- `employee_previous_employment_select` (restrictive, SELECT, to acube_app); using `((app.current_user_id() IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
-- `employee_previous_employment_update` (restrictive, UPDATE, to acube_app); using `((app.current_user_id() IS NOT NULL) AND app.current_user_covers_employee('employees.records.manage'::text, employee_id))`; with check `(updated_by = app.current_user_id())`
+- `employee_previous_employment_delete` (restrictive, DELETE, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND app.current_user_covers_employee('employees.records.manage'::text, employee_id))`
+- `employee_previous_employment_insert` (restrictive, INSERT, to acube_app); with check `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (created_by = ( SELECT app.current_user_id() AS current_user_id)) AND (updated_by = ( SELECT app.current_user_id() AS current_user_id)) AND app.current_user_covers_employee('employees.records.manage'::text, employee_id))`
+- `employee_previous_employment_select` (restrictive, SELECT, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND (app.bound_user_is_employee(employee_id) OR app.current_user_covers_employee('employees.records.view'::text, employee_id) OR app.current_user_covers_employee('employees.records.manage'::text, employee_id)))`
+- `employee_previous_employment_update` (restrictive, UPDATE, to acube_app); using `((( SELECT app.current_user_id() AS current_user_id) IS NOT NULL) AND app.current_user_covers_employee('employees.records.manage'::text, employee_id))`; with check `(updated_by = ( SELECT app.current_user_id() AS current_user_id))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -3514,7 +3514,7 @@ Constraints and indexes:
 Row-level security policies:
 
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
-- `write_permission_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('attendance.manage'::text) AS bound_user_all_scope)`; with check `(( SELECT app.bound_user_all_scope('attendance.manage'::text) AS bound_user_all_scope) AND ((safeguards_confirmed_by IS NULL) OR (safeguards_confirmed_by = app.current_user_id())))`
+- `write_permission_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('attendance.manage'::text) AS bound_user_all_scope)`; with check `(( SELECT app.bound_user_all_scope('attendance.manage'::text) AS bound_user_all_scope) AND ((safeguards_confirmed_by IS NULL) OR (safeguards_confirmed_by = ( SELECT app.current_user_id() AS current_user_id))))`
 
 Triggers:
 
@@ -3816,7 +3816,7 @@ Row-level security policies:
 
 - `overtime_approvals_delete` (restrictive, DELETE, to acube_app); using `(app.bound_user_manages_employee(employee_id) AND (NOT app.bound_user_is_employee(employee_id)))`
 - `overtime_approvals_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_manages_employee(employee_id) AND (NOT app.bound_user_is_employee(employee_id)) AND (approved_by_user_id = ( SELECT app.current_user_id() AS current_user_id)))`
-- `overtime_approvals_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_manages_employee(employee_id) OR app.bound_user_covers_employee('attendance.view'::text, employee_id) OR app.bound_user_covers_employee('attendance.manage'::text, employee_id) OR app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text))`
+- `overtime_approvals_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_manages_employee(employee_id) OR app.bound_user_covers_employee('attendance.view'::text, employee_id) OR app.bound_user_covers_employee('attendance.manage'::text, employee_id) OR ( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope))`
 - `overtime_approvals_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_manages_employee(employee_id) AND (NOT app.bound_user_is_employee(employee_id)))`; with check `(app.bound_user_manages_employee(employee_id) AND (NOT app.bound_user_is_employee(employee_id)) AND (approved_by_user_id = ( SELECT app.current_user_id() AS current_user_id)))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
@@ -4065,7 +4065,7 @@ Constraints and indexes:
 Row-level security policies:
 
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
-- `timesheet_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('timesheets.settings.manage'::text)`; with check `app.bound_user_all_scope('timesheets.settings.manage'::text)`
+- `timesheet_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('timesheets.settings.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('timesheets.settings.manage'::text) AS bound_user_all_scope)`
 
 Triggers:
 
@@ -4173,8 +4173,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `leave_types_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('leave.manage'::text)`
-- `leave_types_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('leave.manage'::text)`; with check `app.bound_user_all_scope('leave.manage'::text)`
+- `leave_types_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('leave.manage'::text) AS bound_user_all_scope)`
+- `leave_types_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('leave.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('leave.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -4205,7 +4205,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `leave_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('leave.manage'::text)`; with check `app.bound_user_all_scope('leave.manage'::text)`
+- `leave_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('leave.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('leave.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -4483,7 +4483,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `leave_policy_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('leave.manage'::text)`; with check `app.bound_user_all_scope('leave.manage'::text)`
+- `leave_policy_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('leave.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('leave.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -4563,7 +4563,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `leave_year_closings_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_all_scope('leave.manage'::text) AND (closed_by = ( SELECT app.current_user_id() AS current_user_id)))`
+- `leave_year_closings_insert` (restrictive, INSERT, to acube_app); with check `(( SELECT app.bound_user_all_scope('leave.manage'::text) AS bound_user_all_scope) AND (closed_by = ( SELECT app.current_user_id() AS current_user_id)))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -4609,7 +4609,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `leave_year_closing_lines_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('leave.manage'::text)`
+- `leave_year_closing_lines_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('leave.manage'::text) AS bound_user_all_scope)`
 - `leave_year_closing_lines_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('leave.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('leave.view'::text) AS bound_user_all_scope) OR ((employee_id IN ( SELECT app.bound_user_employees() AS bound_user_employees)) OR (employee_id IN ( SELECT app.bound_user_covered_employees('leave.view'::text) AS bound_user_covered_employees)) OR (employee_id IN ( SELECT app.bound_user_covered_employees('leave.manage'::text) AS bound_user_covered_employees)) OR (employee_id IN ( SELECT app.bound_user_reports() AS bound_user_reports))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
@@ -4911,8 +4911,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `asset_settings_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('assets.view'::text) OR app.bound_user_all_scope('assets.manage'::text))`
-- `asset_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('assets.manage'::text)`; with check `app.bound_user_all_scope('assets.manage'::text)`
+- `asset_settings_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('assets.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('assets.manage'::text) AS bound_user_all_scope))`
+- `asset_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('assets.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('assets.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -4949,8 +4949,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `accessory_categories_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('assets.manage'::text)`
-- `accessory_categories_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('assets.manage'::text)`; with check `app.bound_user_all_scope('assets.manage'::text)`
+- `accessory_categories_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('assets.manage'::text) AS bound_user_all_scope)`
+- `accessory_categories_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('assets.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('assets.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -4992,9 +4992,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `accessory_items_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('assets.manage'::text)`
-- `accessory_items_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('assets.view'::text) OR app.bound_user_all_scope('assets.manage'::text) OR (EXISTS ( SELECT 1 FROM accessory_assignments x WHERE ((x.tenant_id = accessory_items.tenant_id) AND (x.item_id = accessory_items.id) AND app.bound_user_is_employee(x.employee_id)))))`
-- `accessory_items_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('assets.manage'::text)`; with check `app.bound_user_all_scope('assets.manage'::text)`
+- `accessory_items_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('assets.manage'::text) AS bound_user_all_scope)`
+- `accessory_items_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('assets.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('assets.manage'::text) AS bound_user_all_scope) OR (EXISTS ( SELECT 1 FROM accessory_assignments x WHERE ((x.tenant_id = accessory_items.tenant_id) AND (x.item_id = accessory_items.id) AND app.bound_user_is_employee(x.employee_id)))))`
+- `accessory_items_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('assets.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('assets.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -5047,9 +5047,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `accessory_assignments_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_all_scope('assets.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)))`
-- `accessory_assignments_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('assets.view'::text) OR app.bound_user_all_scope('assets.manage'::text) OR app.bound_user_is_employee(employee_id))`
-- `accessory_assignments_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_all_scope('assets.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)))`; with check `(app.bound_user_all_scope('assets.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)))`
+- `accessory_assignments_insert` (restrictive, INSERT, to acube_app); with check `(( SELECT app.bound_user_all_scope('assets.manage'::text) AS bound_user_all_scope) AND (NOT app.bound_user_is_employee(employee_id)))`
+- `accessory_assignments_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('assets.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('assets.manage'::text) AS bound_user_all_scope) OR app.bound_user_is_employee(employee_id))`
+- `accessory_assignments_update` (restrictive, UPDATE, to acube_app); using `(( SELECT app.bound_user_all_scope('assets.manage'::text) AS bound_user_all_scope) AND (NOT app.bound_user_is_employee(employee_id)))`; with check `(( SELECT app.bound_user_all_scope('assets.manage'::text) AS bound_user_all_scope) AND (NOT app.bound_user_is_employee(employee_id)))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -5221,8 +5221,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `accessory_part_returns_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('assets.manage'::text)`
-- `accessory_part_returns_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('assets.view'::text) OR app.bound_user_all_scope('assets.manage'::text) OR (EXISTS ( SELECT 1 FROM accessory_assignments x WHERE ((x.tenant_id = accessory_part_returns.tenant_id) AND (x.id = accessory_part_returns.assignment_id) AND app.bound_user_is_employee(x.employee_id)))))`
+- `accessory_part_returns_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('assets.manage'::text) AS bound_user_all_scope)`
+- `accessory_part_returns_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('assets.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('assets.manage'::text) AS bound_user_all_scope) OR (EXISTS ( SELECT 1 FROM accessory_assignments x WHERE ((x.tenant_id = accessory_part_returns.tenant_id) AND (x.id = accessory_part_returns.assignment_id) AND app.bound_user_is_employee(x.employee_id)))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -5293,9 +5293,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_settings_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.settings.manage'::text)`
-- `payroll_settings_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.settings.manage'::text) OR app.bound_user_all_scope('payroll.salary.manage'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text))`
-- `payroll_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('payroll.settings.manage'::text)`; with check `app.bound_user_all_scope('payroll.settings.manage'::text)`
+- `payroll_settings_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`
+- `payroll_settings_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope))`
+- `payroll_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -5339,9 +5339,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `salary_components_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.settings.manage'::text)`
-- `salary_components_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.settings.manage'::text) OR app.bound_user_all_scope('payroll.salary.manage'::text) OR app.bound_user_all_scope('payroll.salary.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR (EXISTS ( SELECT 1 FROM (employee_salary_lines l JOIN employee_salaries s ON (((s.tenant_id = l.tenant_id) AND (s.id = l.salary_id)))) WHERE ((l.tenant_id = salary_components.tenant_id) AND (l.component_id = salary_components.id) AND app.bound_user_is_employee(s.employee_id)))))`
-- `salary_components_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('payroll.settings.manage'::text)`; with check `app.bound_user_all_scope('payroll.settings.manage'::text)`
+- `salary_components_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`
+- `salary_components_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR (EXISTS ( SELECT 1 FROM (employee_salary_lines l JOIN employee_salaries s ON (((s.tenant_id = l.tenant_id) AND (s.id = l.salary_id)))) WHERE ((l.tenant_id = salary_components.tenant_id) AND (l.component_id = salary_components.id) AND app.bound_user_is_employee(s.employee_id)))))`
+- `salary_components_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -5382,9 +5382,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `salary_structures_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.salary.manage'::text)`
-- `salary_structures_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.salary.manage'::text) OR app.bound_user_all_scope('payroll.salary.view'::text) OR app.bound_user_all_scope('payroll.settings.manage'::text) OR (EXISTS ( SELECT 1 FROM employee_salaries s WHERE ((s.tenant_id = salary_structures.tenant_id) AND (s.structure_id = salary_structures.id) AND app.bound_user_is_employee(s.employee_id)))))`
-- `salary_structures_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('payroll.salary.manage'::text)`; with check `app.bound_user_all_scope('payroll.salary.manage'::text)`
+- `salary_structures_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope)`
+- `salary_structures_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope) OR (EXISTS ( SELECT 1 FROM employee_salaries s WHERE ((s.tenant_id = salary_structures.tenant_id) AND (s.structure_id = salary_structures.id) AND app.bound_user_is_employee(s.employee_id)))))`
+- `salary_structures_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -5424,10 +5424,10 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `salary_structure_lines_delete` (restrictive, DELETE, to acube_app); using `app.bound_user_all_scope('payroll.salary.manage'::text)`
-- `salary_structure_lines_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.salary.manage'::text)`
-- `salary_structure_lines_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.salary.manage'::text) OR app.bound_user_all_scope('payroll.salary.view'::text) OR app.bound_user_all_scope('payroll.settings.manage'::text))`
-- `salary_structure_lines_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('payroll.salary.manage'::text)`; with check `app.bound_user_all_scope('payroll.salary.manage'::text)`
+- `salary_structure_lines_delete` (restrictive, DELETE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope)`
+- `salary_structure_lines_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope)`
+- `salary_structure_lines_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope))`
+- `salary_structure_lines_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -5463,10 +5463,10 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `grade_ctc_bands_delete` (restrictive, DELETE, to acube_app); using `app.bound_user_all_scope('payroll.settings.manage'::text)`
-- `grade_ctc_bands_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.settings.manage'::text)`
-- `grade_ctc_bands_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.salary.view'::text) OR app.bound_user_all_scope('payroll.salary.manage'::text) OR app.bound_user_all_scope('payroll.settings.manage'::text))`
-- `grade_ctc_bands_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('payroll.settings.manage'::text)`; with check `app.bound_user_all_scope('payroll.settings.manage'::text)`
+- `grade_ctc_bands_delete` (restrictive, DELETE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`
+- `grade_ctc_bands_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`
+- `grade_ctc_bands_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.salary.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope))`
+- `grade_ctc_bands_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -5523,8 +5523,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `employee_salaries_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_all_scope('payroll.salary.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)))`
-- `employee_salaries_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.salary.manage'::text) OR app.bound_user_all_scope('payroll.salary.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_is_employee(employee_id))`
+- `employee_salaries_insert` (restrictive, INSERT, to acube_app); with check `(( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope) AND (NOT app.bound_user_is_employee(employee_id)))`
+- `employee_salaries_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR app.bound_user_is_employee(employee_id))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -5559,8 +5559,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `employee_salary_lines_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_all_scope('payroll.salary.manage'::text) AND (EXISTS ( SELECT 1 FROM employee_salaries s WHERE ((s.tenant_id = employee_salary_lines.tenant_id) AND (s.id = employee_salary_lines.salary_id) AND (NOT app.bound_user_is_employee(s.employee_id))))))`
-- `employee_salary_lines_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.salary.manage'::text) OR app.bound_user_all_scope('payroll.salary.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR (EXISTS ( SELECT 1 FROM employee_salaries s WHERE ((s.tenant_id = employee_salary_lines.tenant_id) AND (s.id = employee_salary_lines.salary_id) AND app.bound_user_is_employee(s.employee_id)))))`
+- `employee_salary_lines_insert` (restrictive, INSERT, to acube_app); with check `(( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope) AND (EXISTS ( SELECT 1 FROM employee_salaries s WHERE ((s.tenant_id = employee_salary_lines.tenant_id) AND (s.id = employee_salary_lines.salary_id) AND (NOT app.bound_user_is_employee(s.employee_id))))))`
+- `employee_salary_lines_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR (EXISTS ( SELECT 1 FROM employee_salaries s WHERE ((s.tenant_id = employee_salary_lines.tenant_id) AND (s.id = employee_salary_lines.salary_id) AND app.bound_user_is_employee(s.employee_id)))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -5628,9 +5628,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_runs_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_all_scope('payroll.runs.manage'::text) AND (status = 'draft'::text))`
-- `payroll_runs_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text) OR ((status = 'disbursed'::text) AND app.bound_user_paid_in(id)))`
-- `payroll_runs_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text))`; with check `CASE WHEN (status = 'approved'::text) THEN app.bound_user_all_scope('payroll.runs.approve'::text) ELSE app.bound_user_all_scope('payroll.runs.manage'::text) END`
+- `payroll_runs_insert` (restrictive, INSERT, to acube_app); with check `(( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) AND (status = 'draft'::text))`
+- `payroll_runs_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope) OR ((status = 'disbursed'::text) AND app.bound_user_paid_in(id)))`
+- `payroll_runs_update` (restrictive, UPDATE, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope))`; with check `CASE WHEN (status = 'approved'::text) THEN ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope) ELSE ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) END`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -5738,9 +5738,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_run_lines_delete` (restrictive, DELETE, to acube_app); using `app.bound_user_all_scope('payroll.runs.manage'::text)`
-- `payroll_run_lines_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.runs.manage'::text)`
-- `payroll_run_lines_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text) OR (app.bound_user_is_employee(employee_id) AND (EXISTS ( SELECT 1 FROM payroll_runs p WHERE ((p.tenant_id = payroll_run_lines.tenant_id) AND (p.id = payroll_run_lines.run_id) AND (p.status = 'disbursed'::text))))))`
+- `payroll_run_lines_delete` (restrictive, DELETE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
+- `payroll_run_lines_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
+- `payroll_run_lines_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope) OR (app.bound_user_is_employee(employee_id) AND (EXISTS ( SELECT 1 FROM payroll_runs p WHERE ((p.tenant_id = payroll_run_lines.tenant_id) AND (p.id = payroll_run_lines.run_id) AND (p.status = 'disbursed'::text))))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -5784,9 +5784,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_run_line_items_delete` (restrictive, DELETE, to acube_app); using `app.bound_user_all_scope('payroll.runs.manage'::text)`
-- `payroll_run_line_items_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.runs.manage'::text)`
-- `payroll_run_line_items_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text) OR (EXISTS ( SELECT 1 FROM (payroll_run_lines l JOIN payroll_runs p ON (((p.tenant_id = l.tenant_id) AND (p.id = l.run_id)))) WHERE ((l.tenant_id = payroll_run_line_items.tenant_id) AND (l.id = payroll_run_line_items.line_id) AND (p.status = 'disbursed'::text) AND app.bound_user_is_employee(l.employee_id)))))`
+- `payroll_run_line_items_delete` (restrictive, DELETE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
+- `payroll_run_line_items_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
+- `payroll_run_line_items_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope) OR (EXISTS ( SELECT 1 FROM (payroll_run_lines l JOIN payroll_runs p ON (((p.tenant_id = l.tenant_id) AND (p.id = l.run_id)))) WHERE ((l.tenant_id = payroll_run_line_items.tenant_id) AND (l.id = payroll_run_line_items.line_id) AND (p.status = 'disbursed'::text) AND app.bound_user_is_employee(l.employee_id)))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -5830,9 +5830,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_run_line_salaries_delete` (restrictive, DELETE, to acube_app); using `app.bound_user_all_scope('payroll.runs.manage'::text)`
-- `payroll_run_line_salaries_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.runs.manage'::text)`
-- `payroll_run_line_salaries_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text) OR (EXISTS ( SELECT 1 FROM (payroll_run_lines l JOIN payroll_runs p ON (((p.tenant_id = l.tenant_id) AND (p.id = l.run_id)))) WHERE ((l.tenant_id = payroll_run_line_salaries.tenant_id) AND (l.id = payroll_run_line_salaries.line_id) AND (p.status = 'disbursed'::text) AND app.bound_user_is_employee(l.employee_id)))))`
+- `payroll_run_line_salaries_delete` (restrictive, DELETE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
+- `payroll_run_line_salaries_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
+- `payroll_run_line_salaries_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope) OR (EXISTS ( SELECT 1 FROM (payroll_run_lines l JOIN payroll_runs p ON (((p.tenant_id = l.tenant_id) AND (p.id = l.run_id)))) WHERE ((l.tenant_id = payroll_run_line_salaries.tenant_id) AND (l.id = payroll_run_line_salaries.line_id) AND (p.status = 'disbursed'::text) AND app.bound_user_is_employee(l.employee_id)))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -5868,10 +5868,10 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_run_lop_delete` (restrictive, DELETE, to acube_app); using `(app.bound_user_all_scope('payroll.runs.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)))`
-- `payroll_run_lop_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_all_scope('payroll.runs.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)))`
-- `payroll_run_lop_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text))`
-- `payroll_run_lop_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_all_scope('payroll.runs.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)))`; with check `(app.bound_user_all_scope('payroll.runs.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)))`
+- `payroll_run_lop_delete` (restrictive, DELETE, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) AND (NOT app.bound_user_is_employee(employee_id)))`
+- `payroll_run_lop_insert` (restrictive, INSERT, to acube_app); with check `(( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) AND (NOT app.bound_user_is_employee(employee_id)))`
+- `payroll_run_lop_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope))`
+- `payroll_run_lop_update` (restrictive, UPDATE, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) AND (NOT app.bound_user_is_employee(employee_id)))`; with check `(( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) AND (NOT app.bound_user_is_employee(employee_id)))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -5914,9 +5914,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_run_variable_delete` (restrictive, DELETE, to acube_app); using `(app.bound_user_all_scope('payroll.runs.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)))`
-- `payroll_run_variable_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_all_scope('payroll.runs.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)))`
-- `payroll_run_variable_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text))`
+- `payroll_run_variable_delete` (restrictive, DELETE, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) AND (NOT app.bound_user_is_employee(employee_id)))`
+- `payroll_run_variable_insert` (restrictive, INSERT, to acube_app); with check `(( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) AND (NOT app.bound_user_is_employee(employee_id)))`
+- `payroll_run_variable_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -5965,9 +5965,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_run_arrears_delete` (restrictive, DELETE, to acube_app); using `app.bound_user_all_scope('payroll.runs.manage'::text)`
-- `payroll_run_arrears_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.runs.manage'::text)`
-- `payroll_run_arrears_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text))`
+- `payroll_run_arrears_delete` (restrictive, DELETE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
+- `payroll_run_arrears_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
+- `payroll_run_arrears_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -6011,9 +6011,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_run_leave_adjustments_delete` (restrictive, DELETE, to acube_app); using `app.bound_user_all_scope('payroll.runs.manage'::text)`
-- `payroll_run_leave_adjustments_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.runs.manage'::text)`
-- `payroll_run_leave_adjustments_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text))`
+- `payroll_run_leave_adjustments_delete` (restrictive, DELETE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
+- `payroll_run_leave_adjustments_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
+- `payroll_run_leave_adjustments_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -6056,9 +6056,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_run_leave_encashments_delete` (restrictive, DELETE, to acube_app); using `app.bound_user_all_scope('payroll.runs.manage'::text)`
-- `payroll_run_leave_encashments_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.runs.manage'::text)`
-- `payroll_run_leave_encashments_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text))`
+- `payroll_run_leave_encashments_delete` (restrictive, DELETE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
+- `payroll_run_leave_encashments_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
+- `payroll_run_leave_encashments_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -6093,9 +6093,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_run_holds_delete` (restrictive, DELETE, to acube_app); using `(app.bound_user_all_scope('payroll.runs.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)))`
-- `payroll_run_holds_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_all_scope('payroll.runs.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)))`
-- `payroll_run_holds_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text))`
+- `payroll_run_holds_delete` (restrictive, DELETE, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) AND (NOT app.bound_user_is_employee(employee_id)))`
+- `payroll_run_holds_insert` (restrictive, INSERT, to acube_app); with check `(( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) AND (NOT app.bound_user_is_employee(employee_id)))`
+- `payroll_run_holds_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -6130,8 +6130,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_hold_releases_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_all_scope('payroll.runs.approve'::text) AND (NOT app.bound_user_is_employee(employee_id)) AND (EXISTS ( SELECT 1 FROM (payroll_run_lines l JOIN payroll_runs r ON (((r.tenant_id = l.tenant_id) AND (r.id = l.run_id)))) WHERE ((l.tenant_id = payroll_hold_releases.tenant_id) AND (l.run_id = payroll_hold_releases.run_id) AND (l.employee_id = payroll_hold_releases.employee_id) AND l.held AND (l.net > (0)::numeric) AND (r.status = ANY (ARRAY['approved'::text, 'disbursed'::text])) AND (r.computed_by IS DISTINCT FROM app.current_user_id())))) AND app.payroll_release_has_bank(employee_id))`
-- `payroll_hold_releases_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text))`
+- `payroll_hold_releases_insert` (restrictive, INSERT, to acube_app); with check `(( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope) AND (NOT app.bound_user_is_employee(employee_id)) AND (EXISTS ( SELECT 1 FROM (payroll_run_lines l JOIN payroll_runs r ON (((r.tenant_id = l.tenant_id) AND (r.id = l.run_id)))) WHERE ((l.tenant_id = payroll_hold_releases.tenant_id) AND (l.run_id = payroll_hold_releases.run_id) AND (l.employee_id = payroll_hold_releases.employee_id) AND l.held AND (l.net > (0)::numeric) AND (r.status = ANY (ARRAY['approved'::text, 'disbursed'::text])) AND (r.computed_by IS DISTINCT FROM ( SELECT app.current_user_id() AS current_user_id))))) AND app.payroll_release_has_bank(employee_id))`
+- `payroll_hold_releases_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -6182,9 +6182,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_run_unlocks_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.runs.manage'::text)`
-- `payroll_run_unlocks_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text))`
-- `payroll_run_unlocks_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_all_scope('payroll.runs.approve'::text) AND (requested_by IS DISTINCT FROM app.current_user_id()))`; with check `app.bound_user_all_scope('payroll.runs.approve'::text)`
+- `payroll_run_unlocks_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
+- `payroll_run_unlocks_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope))`
+- `payroll_run_unlocks_update` (restrictive, UPDATE, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope) AND (requested_by IS DISTINCT FROM ( SELECT app.current_user_id() AS current_user_id)))`; with check `( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -6226,8 +6226,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_bank_advices_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_all_scope('payroll.runs.manage'::text) AND (EXISTS ( SELECT 1 FROM payroll_runs r WHERE ((r.tenant_id = payroll_bank_advices.tenant_id) AND (r.id = payroll_bank_advices.run_id) AND (r.status = ANY (ARRAY['approved'::text, 'disbursed'::text]))))))`
-- `payroll_bank_advices_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text))`
+- `payroll_bank_advices_insert` (restrictive, INSERT, to acube_app); with check `(( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) AND (EXISTS ( SELECT 1 FROM payroll_runs r WHERE ((r.tenant_id = payroll_bank_advices.tenant_id) AND (r.id = payroll_bank_advices.run_id) AND (r.status = ANY (ARRAY['approved'::text, 'disbursed'::text]))))))`
+- `payroll_bank_advices_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -6283,8 +6283,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_ytd_openings_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_all_scope('payroll.runs.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)) AND (created_by = app.current_user_id()))`
-- `payroll_ytd_openings_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text))`
+- `payroll_ytd_openings_insert` (restrictive, INSERT, to acube_app); with check `(( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) AND (NOT app.bound_user_is_employee(employee_id)) AND (created_by = ( SELECT app.current_user_id() AS current_user_id)))`
+- `payroll_ytd_openings_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ### `payroll_bank_advice_payments`
@@ -6314,8 +6314,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_bank_advice_payments_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_all_scope('payroll.runs.manage'::text) AND (EXISTS ( SELECT 1 FROM payroll_bank_advices a WHERE ((a.tenant_id = payroll_bank_advice_payments.tenant_id) AND (a.id = payroll_bank_advice_payments.advice_id) AND (a.created_at = now())))))`
-- `payroll_bank_advice_payments_select` (restrictive, SELECT, to acube_app); using `app.bound_user_all_scope('payroll.runs.manage'::text)`
+- `payroll_bank_advice_payments_insert` (restrictive, INSERT, to acube_app); with check `(( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) AND (EXISTS ( SELECT 1 FROM payroll_bank_advices a WHERE ((a.tenant_id = payroll_bank_advice_payments.tenant_id) AND (a.id = payroll_bank_advice_payments.advice_id) AND (a.created_at = now())))))`
+- `payroll_bank_advice_payments_select` (restrictive, SELECT, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -6367,8 +6367,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `statutory_output_settings_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.settings.manage'::text) OR app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text))`
-- `statutory_output_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('payroll.settings.manage'::text)`; with check `app.bound_user_all_scope('payroll.settings.manage'::text)`
+- `statutory_output_settings_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope))`
+- `statutory_output_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -6550,8 +6550,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `tax_declaration_windows_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('payroll.settings.manage'::text)`; with check `app.bound_user_all_scope('payroll.settings.manage'::text)`
-- `tax_declaration_windows_write` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.settings.manage'::text)`
+- `tax_declaration_windows_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`
+- `tax_declaration_windows_write` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -6648,9 +6648,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `tax_declarations_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_is_employee(employee_id) OR (app.bound_user_all_scope('payroll.salary.manage'::text) AND (NOT app.bound_user_is_employee(employee_id))))`
-- `tax_declarations_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_reads_declarations())`
-- `tax_declarations_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_all_scope('payroll.salary.manage'::text))`; with check `(app.bound_user_is_employee(employee_id) OR (app.bound_user_all_scope('payroll.salary.manage'::text) AND (NOT app.bound_user_is_employee(employee_id))))`
+- `tax_declarations_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_is_employee(employee_id) OR (( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope) AND (NOT app.bound_user_is_employee(employee_id))))`
+- `tax_declarations_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ( SELECT app.bound_user_reads_declarations() AS bound_user_reads_declarations))`
+- `tax_declarations_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope))`; with check `(app.bound_user_is_employee(employee_id) OR (( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope) AND (NOT app.bound_user_is_employee(employee_id))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -6753,7 +6753,7 @@ Constraints and indexes:
 Row-level security policies:
 
 - `tax_declaration_submissions_insert` (restrictive, INSERT, to acube_app); with check `false`
-- `tax_declaration_submissions_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_reads_declarations())`
+- `tax_declaration_submissions_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ( SELECT app.bound_user_reads_declarations() AS bound_user_reads_declarations))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -6792,8 +6792,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `tax_declaration_changes_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_all_scope('payroll.salary.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)))`
-- `tax_declaration_changes_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_reads_declarations())`
+- `tax_declaration_changes_insert` (restrictive, INSERT, to acube_app); with check `(( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope) AND (NOT app.bound_user_is_employee(employee_id)))`
+- `tax_declaration_changes_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ( SELECT app.bound_user_reads_declarations() AS bound_user_reads_declarations))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -6855,8 +6855,8 @@ Constraints and indexes:
 Row-level security policies:
 
 - `tax_proofs_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_is_employee(employee_id)`
-- `tax_proofs_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_reads_declarations())`
-- `tax_proofs_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_all_scope('payroll.salary.manage'::text))`; with check `(app.bound_user_is_employee(employee_id) OR app.bound_user_all_scope('payroll.salary.manage'::text))`
+- `tax_proofs_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ( SELECT app.bound_user_reads_declarations() AS bound_user_reads_declarations))`
+- `tax_proofs_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope))`; with check `(app.bound_user_is_employee(employee_id) OR ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -6900,7 +6900,7 @@ Constraints and indexes:
 Row-level security policies:
 
 - `tax_proof_files_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_is_employee(employee_id)`
-- `tax_proof_files_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_all_scope('payroll.salary.view'::text) OR app.bound_user_all_scope('payroll.salary.manage'::text))`
+- `tax_proof_files_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ( SELECT app.bound_user_all_scope('payroll.salary.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -6946,7 +6946,7 @@ Constraints and indexes:
 Row-level security policies:
 
 - `tax_proof_events_insert` (restrictive, INSERT, to acube_app); with check `false`
-- `tax_proof_events_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_all_scope('payroll.salary.view'::text) OR app.bound_user_all_scope('payroll.salary.manage'::text))`
+- `tax_proof_events_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ( SELECT app.bound_user_all_scope('payroll.salary.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -6983,8 +6983,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `tax_proof_reminders_insert` (restrictive, INSERT, to acube_app); with check `((sent_by = app.current_user_id()) AND app.bound_user_all_scope('payroll.salary.manage'::text))`
-- `tax_proof_reminders_select` (restrictive, SELECT, to acube_app); using `app.bound_user_reads_declarations()`
+- `tax_proof_reminders_insert` (restrictive, INSERT, to acube_app); with check `((sent_by = ( SELECT app.current_user_id() AS current_user_id)) AND ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope))`
+- `tax_proof_reminders_select` (restrictive, SELECT, to acube_app); using `( SELECT app.bound_user_reads_declarations() AS bound_user_reads_declarations)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ## Loans and advances
@@ -7033,8 +7033,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `loan_settings_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.settings.manage'::text) OR app.bound_user_all_scope('payroll.salary.manage'::text) OR app.bound_user_all_scope('payroll.salary.view'::text))`
-- `loan_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('payroll.settings.manage'::text)`; with check `app.bound_user_all_scope('payroll.settings.manage'::text)`
+- `loan_settings_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.view'::text) AS bound_user_all_scope))`
+- `loan_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -7111,8 +7111,8 @@ Constraints and indexes:
 Row-level security policies:
 
 - `employee_loans_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_is_employee(employee_id)`
-- `employee_loans_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_reads_declarations())`
-- `employee_loans_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_all_scope('payroll.salary.manage'::text))`; with check `(app.bound_user_is_employee(employee_id) OR app.bound_user_all_scope('payroll.salary.manage'::text))`
+- `employee_loans_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ( SELECT app.bound_user_reads_declarations() AS bound_user_reads_declarations))`
+- `employee_loans_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope))`; with check `(app.bound_user_is_employee(employee_id) OR ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -7152,9 +7152,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `loan_perquisite_terms_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.salary.manage'::text)`
-- `loan_perquisite_terms_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_reads_declarations() OR (EXISTS ( SELECT 1 FROM employee_loans l WHERE ((l.tenant_id = loan_perquisite_terms.tenant_id) AND (l.id = loan_perquisite_terms.loan_id) AND app.bound_user_is_employee(l.employee_id)))))`
-- `loan_perquisite_terms_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('payroll.salary.manage'::text)`; with check `app.bound_user_all_scope('payroll.salary.manage'::text)`
+- `loan_perquisite_terms_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope)`
+- `loan_perquisite_terms_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_reads_declarations() AS bound_user_reads_declarations) OR (EXISTS ( SELECT 1 FROM employee_loans l WHERE ((l.tenant_id = loan_perquisite_terms.tenant_id) AND (l.id = loan_perquisite_terms.loan_id) AND app.bound_user_is_employee(l.employee_id)))))`
+- `loan_perquisite_terms_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -7196,8 +7196,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_run_loan_recoveries_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.runs.manage'::text)`
-- `payroll_run_loan_recoveries_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text) OR app.bound_user_reads_declarations() OR (app.bound_user_is_employee(employee_id) AND (EXISTS ( SELECT 1 FROM payroll_runs p WHERE ((p.tenant_id = payroll_run_loan_recoveries.tenant_id) AND (p.id = payroll_run_loan_recoveries.run_id) AND (p.status = 'disbursed'::text))))))`
+- `payroll_run_loan_recoveries_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
+- `payroll_run_loan_recoveries_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_reads_declarations() AS bound_user_reads_declarations) OR (app.bound_user_is_employee(employee_id) AND (EXISTS ( SELECT 1 FROM payroll_runs p WHERE ((p.tenant_id = payroll_run_loan_recoveries.tenant_id) AND (p.id = payroll_run_loan_recoveries.run_id) AND (p.status = 'disbursed'::text))))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -7233,8 +7233,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `claim_settings_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.settings.manage'::text) OR app.bound_user_all_scope('payroll.salary.manage'::text) OR app.bound_user_all_scope('payroll.salary.view'::text))`
-- `claim_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('payroll.settings.manage'::text)`; with check `app.bound_user_all_scope('payroll.settings.manage'::text)`
+- `claim_settings_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.view'::text) AS bound_user_all_scope))`
+- `claim_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -7306,8 +7306,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `claim_types_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.settings.manage'::text)`
-- `claim_types_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('payroll.settings.manage'::text)`; with check `app.bound_user_all_scope('payroll.settings.manage'::text)`
+- `claim_types_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`
+- `claim_types_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('payroll.settings.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -7414,8 +7414,8 @@ Constraints and indexes:
 Row-level security policies:
 
 - `reimbursement_claims_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_is_employee(employee_id)`
-- `reimbursement_claims_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ((approval_request_id IS NOT NULL) AND app.bound_user_approves(approval_request_id)) OR app.bound_user_reads_declarations())`
-- `reimbursement_claims_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ((approval_request_id IS NOT NULL) AND app.bound_user_approves(approval_request_id)) OR app.bound_user_all_scope('payroll.salary.manage'::text))`; with check `(app.bound_user_is_employee(employee_id) OR ((approval_request_id IS NOT NULL) AND app.bound_user_approves(approval_request_id)) OR app.bound_user_all_scope('payroll.salary.manage'::text))`
+- `reimbursement_claims_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ((approval_request_id IS NOT NULL) AND app.bound_user_approves(approval_request_id)) OR ( SELECT app.bound_user_reads_declarations() AS bound_user_reads_declarations))`
+- `reimbursement_claims_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ((approval_request_id IS NOT NULL) AND app.bound_user_approves(approval_request_id)) OR ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope))`; with check `(app.bound_user_is_employee(employee_id) OR ((approval_request_id IS NOT NULL) AND app.bound_user_approves(approval_request_id)) OR ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -7461,7 +7461,7 @@ Constraints and indexes:
 Row-level security policies:
 
 - `reimbursement_claim_files_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_is_employee(employee_id)`
-- `reimbursement_claim_files_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_all_scope('payroll.salary.view'::text) OR app.bound_user_all_scope('payroll.salary.manage'::text) OR (EXISTS ( SELECT 1 FROM reimbursement_claims c WHERE ((c.tenant_id = reimbursement_claim_files.tenant_id) AND (c.id = reimbursement_claim_files.claim_id) AND (c.approval_request_id IS NOT NULL) AND app.bound_user_approves(c.approval_request_id)))))`
+- `reimbursement_claim_files_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ( SELECT app.bound_user_all_scope('payroll.salary.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope) OR (EXISTS ( SELECT 1 FROM reimbursement_claims c WHERE ((c.tenant_id = reimbursement_claim_files.tenant_id) AND (c.id = reimbursement_claim_files.claim_id) AND (c.approval_request_id IS NOT NULL) AND app.bound_user_approves(c.approval_request_id)))))`
 - `reimbursement_claim_files_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_is_employee(employee_id)`; with check `app.bound_user_is_employee(employee_id)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
@@ -7505,8 +7505,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_run_claim_payments_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.runs.manage'::text)`
-- `payroll_run_claim_payments_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text) OR app.bound_user_reads_declarations() OR (app.bound_user_is_employee(employee_id) AND (EXISTS ( SELECT 1 FROM payroll_runs p WHERE ((p.tenant_id = payroll_run_claim_payments.tenant_id) AND (p.id = payroll_run_claim_payments.run_id) AND (p.status = 'disbursed'::text))))))`
+- `payroll_run_claim_payments_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
+- `payroll_run_claim_payments_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_reads_declarations() AS bound_user_reads_declarations) OR (app.bound_user_is_employee(employee_id) AND (EXISTS ( SELECT 1 FROM payroll_runs p WHERE ((p.tenant_id = payroll_run_claim_payments.tenant_id) AND (p.id = payroll_run_claim_payments.run_id) AND (p.status = 'disbursed'::text))))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -7627,7 +7627,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `approval_settings_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_all_scope('organization.settings.manage'::text) OR app.bound_user_all_scope('leave.manage'::text))`; with check `(app.bound_user_all_scope('organization.settings.manage'::text) OR app.bound_user_all_scope('leave.manage'::text))`
+- `approval_settings_update` (restrictive, UPDATE, to acube_app); using `(( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('leave.manage'::text) AS bound_user_all_scope))`; with check `(( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('leave.manage'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -7672,7 +7672,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `approval_delegations_insert` (restrictive, INSERT, to acube_app); with check `((from_user_id = ( SELECT app.current_user_id() AS current_user_id)) AND (app.current_user_has_permission('approvals.decide'::text) OR app.current_user_has_permission('leave.manage'::text)))`
+- `approval_delegations_insert` (restrictive, INSERT, to acube_app); with check `((from_user_id = ( SELECT app.current_user_id() AS current_user_id)) AND (( SELECT app.current_user_has_permission('approvals.decide'::text) AS current_user_has_permission) OR ( SELECT app.current_user_has_permission('leave.manage'::text) AS current_user_has_permission)))`
 - `approval_delegations_select` (restrictive, SELECT, to acube_app); using `((from_user_id = ( SELECT app.current_user_id() AS current_user_id)) OR (to_user_id = ( SELECT app.current_user_id() AS current_user_id)))`
 - `approval_delegations_update` (restrictive, UPDATE, to acube_app); using `(from_user_id = ( SELECT app.current_user_id() AS current_user_id))`; with check `(from_user_id = ( SELECT app.current_user_id() AS current_user_id))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
@@ -7765,8 +7765,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `client_scope_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('projects.master.manage'::text)`
-- `client_scope_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('projects.master.manage'::text)`
+- `client_scope_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('projects.master.manage'::text) AS bound_user_all_scope)`
+- `client_scope_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('projects.master.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -7918,8 +7918,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `staffing_requests_insert` (restrictive, INSERT, to acube_app); with check `((requested_by_user_id = app.current_user_id()) AND (project_id IN ( SELECT app.bound_user_managed_projects() AS bound_user_managed_projects)))`
-- `staffing_requests_select` (restrictive, SELECT, to acube_app); using `((requested_by_user_id = app.current_user_id()) OR app.bound_user_covers_project('projects.assignments.manage'::text, ( SELECT p.manager_employee_id FROM projects p WHERE ((p.tenant_id = staffing_requests.tenant_id) AND (p.id = staffing_requests.project_id)))))`
+- `staffing_requests_insert` (restrictive, INSERT, to acube_app); with check `((requested_by_user_id = ( SELECT app.current_user_id() AS current_user_id)) AND (project_id IN ( SELECT app.bound_user_managed_projects() AS bound_user_managed_projects)))`
+- `staffing_requests_select` (restrictive, SELECT, to acube_app); using `((requested_by_user_id = ( SELECT app.current_user_id() AS current_user_id)) OR app.bound_user_covers_project('projects.assignments.manage'::text, ( SELECT p.manager_employee_id FROM projects p WHERE ((p.tenant_id = staffing_requests.tenant_id) AND (p.id = staffing_requests.project_id)))))`
 - `staffing_requests_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_covers_project('projects.assignments.manage'::text, ( SELECT p.manager_employee_id FROM projects p WHERE ((p.tenant_id = staffing_requests.tenant_id) AND (p.id = staffing_requests.project_id))))`; with check `app.bound_user_covers_project('projects.assignments.manage'::text, ( SELECT p.manager_employee_id FROM projects p WHERE ((p.tenant_id = staffing_requests.tenant_id) AND (p.id = staffing_requests.project_id))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
@@ -7962,9 +7962,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `rate_scope_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('projects.billing.manage'::text)`
-- `rate_scope_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('projects.billing.view'::text) OR app.bound_user_all_scope('projects.billing.manage'::text))`
-- `rate_scope_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('projects.billing.manage'::text)`
+- `rate_scope_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('projects.billing.manage'::text) AS bound_user_all_scope)`
+- `rate_scope_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('projects.billing.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('projects.billing.manage'::text) AS bound_user_all_scope))`
+- `rate_scope_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('projects.billing.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ### `project_settings`
@@ -8008,8 +8008,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `project_settings_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('projects.master.manage'::text)`
-- `project_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('projects.master.manage'::text)`; with check `app.bound_user_all_scope('projects.master.manage'::text)`
+- `project_settings_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('projects.master.manage'::text) AS bound_user_all_scope)`
+- `project_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('projects.master.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('projects.master.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -8077,9 +8077,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `announcements_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('announcements.manage'::text)`
-- `announcements_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('announcements.manage'::text) OR ((app.announcement_state(status, publish_at) = 'published'::text) AND app.bound_user_in_audience(audience_kind, branch_id, department_id)))`
-- `announcements_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('announcements.manage'::text)`; with check `app.bound_user_all_scope('announcements.manage'::text)`
+- `announcements_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('announcements.manage'::text) AS bound_user_all_scope)`
+- `announcements_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('announcements.manage'::text) AS bound_user_all_scope) OR ((app.announcement_state(status, publish_at) = 'published'::text) AND app.bound_user_in_audience(audience_kind, branch_id, department_id)))`
+- `announcements_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('announcements.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('announcements.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -8116,8 +8116,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `announcement_reads_insert` (restrictive, INSERT, to acube_app); with check `((user_id = app.current_user_id()) AND (EXISTS ( SELECT 1 FROM announcements a WHERE ((a.tenant_id = announcement_reads.tenant_id) AND (a.id = announcement_reads.announcement_id) AND (app.announcement_state(a.status, a.publish_at) = 'published'::text) AND app.bound_user_in_audience(a.audience_kind, a.branch_id, a.department_id)))))`
-- `announcement_reads_select` (restrictive, SELECT, to acube_app); using `((user_id = app.current_user_id()) OR app.bound_user_all_scope('announcements.manage'::text))`
+- `announcement_reads_insert` (restrictive, INSERT, to acube_app); with check `((user_id = ( SELECT app.current_user_id() AS current_user_id)) AND (EXISTS ( SELECT 1 FROM announcements a WHERE ((a.tenant_id = announcement_reads.tenant_id) AND (a.id = announcement_reads.announcement_id) AND (app.announcement_state(a.status, a.publish_at) = 'published'::text) AND app.bound_user_in_audience(a.audience_kind, a.branch_id, a.department_id)))))`
+- `announcement_reads_select` (restrictive, SELECT, to acube_app); using `((user_id = ( SELECT app.current_user_id() AS current_user_id)) OR ( SELECT app.bound_user_all_scope('announcements.manage'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -8179,7 +8179,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `policy_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('policies.manage'::text)`; with check `app.bound_user_all_scope('policies.manage'::text)`
+- `policy_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('policies.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('policies.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -8225,9 +8225,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `policy_documents_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('policies.manage'::text)`
-- `policy_documents_select` (restrictive, SELECT, to acube_app); using `((NOT archived) OR app.bound_user_all_scope('policies.manage'::text))`
-- `policy_documents_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('policies.manage'::text)`; with check `app.bound_user_all_scope('policies.manage'::text)`
+- `policy_documents_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('policies.manage'::text) AS bound_user_all_scope)`
+- `policy_documents_select` (restrictive, SELECT, to acube_app); using `((NOT archived) OR ( SELECT app.bound_user_all_scope('policies.manage'::text) AS bound_user_all_scope))`
+- `policy_documents_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('policies.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('policies.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -8284,8 +8284,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `policy_document_versions_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('policies.manage'::text)`
-- `policy_document_versions_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('policies.manage'::text) OR (EXISTS ( SELECT 1 FROM policy_documents d WHERE ((d.tenant_id = policy_document_versions.tenant_id) AND (d.id = policy_document_versions.document_id)))))`
+- `policy_document_versions_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('policies.manage'::text) AS bound_user_all_scope)`
+- `policy_document_versions_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('policies.manage'::text) AS bound_user_all_scope) OR (EXISTS ( SELECT 1 FROM policy_documents d WHERE ((d.tenant_id = policy_document_versions.tenant_id) AND (d.id = policy_document_versions.document_id)))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -8324,7 +8324,7 @@ Constraints and indexes:
 Row-level security policies:
 
 - `policy_acknowledgements_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_is_employee(employee_id)`
-- `policy_acknowledgements_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_all_scope('policies.manage'::text))`
+- `policy_acknowledgements_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ( SELECT app.bound_user_all_scope('policies.manage'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -8363,8 +8363,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `policy_reminders_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('policies.manage'::text)`
-- `policy_reminders_select` (restrictive, SELECT, to acube_app); using `app.bound_user_all_scope('policies.manage'::text)`
+- `policy_reminders_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('policies.manage'::text) AS bound_user_all_scope)`
+- `policy_reminders_select` (restrictive, SELECT, to acube_app); using `( SELECT app.bound_user_all_scope('policies.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -8400,7 +8400,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `policy_reminder_runs_select` (restrictive, SELECT, to acube_app); using `app.bound_user_all_scope('policies.manage'::text)`
+- `policy_reminder_runs_select` (restrictive, SELECT, to acube_app); using `( SELECT app.bound_user_all_scope('policies.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -8440,7 +8440,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `policy_version_chapters_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('policies.manage'::text)`
+- `policy_version_chapters_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('policies.manage'::text) AS bound_user_all_scope)`
 - `policy_version_chapters_select` (restrictive, SELECT, to acube_app); using `(EXISTS ( SELECT 1 FROM policy_document_versions v WHERE ((v.tenant_id = policy_version_chapters.tenant_id) AND (v.id = policy_version_chapters.version_id))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
@@ -8482,7 +8482,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `policy_version_drafts_all` (restrictive, ALL, to acube_app); using `app.bound_user_all_scope('policies.manage'::text)`; with check `(app.bound_user_all_scope('policies.manage'::text) AND (updated_by = app.current_user_id()))`
+- `policy_version_drafts_all` (restrictive, ALL, to acube_app); using `( SELECT app.bound_user_all_scope('policies.manage'::text) AS bound_user_all_scope)`; with check `(( SELECT app.bound_user_all_scope('policies.manage'::text) AS bound_user_all_scope) AND (updated_by = ( SELECT app.current_user_id() AS current_user_id)))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ### `policy_draft_chapters`
@@ -8515,7 +8515,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `policy_draft_chapters_all` (restrictive, ALL, to acube_app); using `app.bound_user_all_scope('policies.manage'::text)`; with check `app.bound_user_all_scope('policies.manage'::text)`
+- `policy_draft_chapters_all` (restrictive, ALL, to acube_app); using `( SELECT app.bound_user_all_scope('policies.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('policies.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ### `policy_chapter_reads`
@@ -8646,7 +8646,7 @@ Constraints and indexes:
 Row-level security policies:
 
 - `onboarding_offers_insert` (restrictive, INSERT, to acube_app); with check `(EXISTS ( SELECT 1 FROM onboardings o WHERE ((o.tenant_id = onboarding_offers.tenant_id) AND (o.id = onboarding_offers.onboarding_id) AND app.bound_user_covers_joiner('onboarding.manage'::text, o.employee_id))))`
-- `onboarding_offers_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.salary.manage'::text) OR app.bound_user_all_scope('payroll.salary.view'::text) OR (EXISTS ( SELECT 1 FROM onboardings o WHERE ((o.tenant_id = onboarding_offers.tenant_id) AND (o.id = onboarding_offers.onboarding_id) AND app.bound_user_covers_joiner('onboarding.manage'::text, o.employee_id)))))`
+- `onboarding_offers_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.view'::text) AS bound_user_all_scope) OR (EXISTS ( SELECT 1 FROM onboardings o WHERE ((o.tenant_id = onboarding_offers.tenant_id) AND (o.id = onboarding_offers.onboarding_id) AND app.bound_user_covers_joiner('onboarding.manage'::text, o.employee_id)))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -8689,8 +8689,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `onboarding_templates_delete` (restrictive, DELETE, to acube_app); using `app.bound_user_all_scope('onboarding.manage'::text)`
-- `onboarding_templates_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('onboarding.manage'::text)`
+- `onboarding_templates_delete` (restrictive, DELETE, to acube_app); using `( SELECT app.bound_user_all_scope('onboarding.manage'::text) AS bound_user_all_scope)`
+- `onboarding_templates_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('onboarding.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ### `onboarding_items`
@@ -8800,8 +8800,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `onboarding_settings_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('onboarding.manage'::text)`
-- `onboarding_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('onboarding.manage'::text)`; with check `app.bound_user_all_scope('onboarding.manage'::text)`
+- `onboarding_settings_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('onboarding.manage'::text) AS bound_user_all_scope)`
+- `onboarding_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('onboarding.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('onboarding.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -8875,9 +8875,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `helpdesk_tickets_insert` (restrictive, INSERT, to acube_app); with check `(requester_user_id = app.current_user_id())`
-- `helpdesk_tickets_select` (restrictive, SELECT, to acube_app); using `((requester_user_id = app.current_user_id()) OR app.bound_user_handles_ticket(category, branch_id))`
-- `helpdesk_tickets_update` (restrictive, UPDATE, to acube_app); using `((requester_user_id = app.current_user_id()) OR app.bound_user_handles_ticket(category, branch_id))`; with check `((requester_user_id = app.current_user_id()) OR app.bound_user_handles_ticket(category, branch_id))`
+- `helpdesk_tickets_insert` (restrictive, INSERT, to acube_app); with check `(requester_user_id = ( SELECT app.current_user_id() AS current_user_id))`
+- `helpdesk_tickets_select` (restrictive, SELECT, to acube_app); using `((requester_user_id = ( SELECT app.current_user_id() AS current_user_id)) OR app.bound_user_handles_ticket(category, branch_id))`
+- `helpdesk_tickets_update` (restrictive, UPDATE, to acube_app); using `((requester_user_id = ( SELECT app.current_user_id() AS current_user_id)) OR app.bound_user_handles_ticket(category, branch_id))`; with check `((requester_user_id = ( SELECT app.current_user_id() AS current_user_id)) OR app.bound_user_handles_ticket(category, branch_id))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -8920,9 +8920,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `helpdesk_messages_insert` (restrictive, INSERT, to acube_app); with check `((author_user_id = app.current_user_id()) AND (EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_messages.tenant_id) AND (t.id = helpdesk_messages.ticket_id)))))`
-- `helpdesk_messages_note_insert` (restrictive, INSERT, to acube_app); with check `((kind <> 'note'::text) OR (EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_messages.tenant_id) AND (t.id = helpdesk_messages.ticket_id) AND (t.requester_user_id IS DISTINCT FROM app.current_user_id()) AND app.bound_user_handles_ticket(t.category, t.branch_id)))))`
-- `helpdesk_messages_note_select` (restrictive, SELECT, to acube_app); using `((kind <> 'note'::text) OR (EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_messages.tenant_id) AND (t.id = helpdesk_messages.ticket_id) AND (t.requester_user_id IS DISTINCT FROM app.current_user_id()) AND app.bound_user_handles_ticket(t.category, t.branch_id)))))`
+- `helpdesk_messages_insert` (restrictive, INSERT, to acube_app); with check `((author_user_id = ( SELECT app.current_user_id() AS current_user_id)) AND (EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_messages.tenant_id) AND (t.id = helpdesk_messages.ticket_id)))))`
+- `helpdesk_messages_note_insert` (restrictive, INSERT, to acube_app); with check `((kind <> 'note'::text) OR (EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_messages.tenant_id) AND (t.id = helpdesk_messages.ticket_id) AND (t.requester_user_id IS DISTINCT FROM ( SELECT app.current_user_id() AS current_user_id)) AND app.bound_user_handles_ticket(t.category, t.branch_id)))))`
+- `helpdesk_messages_note_select` (restrictive, SELECT, to acube_app); using `((kind <> 'note'::text) OR (EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_messages.tenant_id) AND (t.id = helpdesk_messages.ticket_id) AND (t.requester_user_id IS DISTINCT FROM ( SELECT app.current_user_id() AS current_user_id)) AND app.bound_user_handles_ticket(t.category, t.branch_id)))))`
 - `helpdesk_messages_select` (restrictive, SELECT, to acube_app); using `(EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_messages.tenant_id) AND (t.id = helpdesk_messages.ticket_id))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
@@ -9038,8 +9038,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `helpdesk_settings_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('organization.settings.manage'::text)`
-- `helpdesk_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('organization.settings.manage'::text)`; with check `app.bound_user_all_scope('organization.settings.manage'::text)`
+- `helpdesk_settings_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`
+- `helpdesk_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -9078,7 +9078,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `helpdesk_ticket_ratings_select` (restrictive, SELECT, to acube_app); using `(EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_ticket_ratings.tenant_id) AND (t.id = helpdesk_ticket_ratings.ticket_id) AND ((t.requester_user_id = app.current_user_id()) OR app.bound_user_handles_ticket(t.category, t.branch_id)))))`
+- `helpdesk_ticket_ratings_select` (restrictive, SELECT, to acube_app); using `(EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_ticket_ratings.tenant_id) AND (t.id = helpdesk_ticket_ratings.ticket_id) AND ((t.requester_user_id = ( SELECT app.current_user_id() AS current_user_id)) OR app.bound_user_handles_ticket(t.category, t.branch_id)))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -9117,7 +9117,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `helpdesk_ticket_files_insert` (restrictive, INSERT, to acube_app); with check `(EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_ticket_files.tenant_id) AND (t.id = helpdesk_ticket_files.ticket_id) AND ((t.requester_user_id = app.current_user_id()) OR app.bound_user_handles_ticket(t.category, t.branch_id)))))`
+- `helpdesk_ticket_files_insert` (restrictive, INSERT, to acube_app); with check `(EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_ticket_files.tenant_id) AND (t.id = helpdesk_ticket_files.ticket_id) AND ((t.requester_user_id = ( SELECT app.current_user_id() AS current_user_id)) OR app.bound_user_handles_ticket(t.category, t.branch_id)))))`
 - `helpdesk_ticket_files_select` (restrictive, SELECT, to acube_app); using `(EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_ticket_files.tenant_id) AND (t.id = helpdesk_ticket_files.ticket_id))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
@@ -9217,7 +9217,7 @@ Constraints and indexes:
 Row-level security policies:
 
 - `exit_cases_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_covers_employee('exits.manage'::text, employee_id) OR (app.bound_user_is_employee(employee_id) AND (status = 'submitted'::text)))`
-- `exit_cases_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('exits.manage'::text) AS bound_user_all_scope) OR ((employee_id IN ( SELECT app.bound_user_covered_employees('exits.manage'::text) AS bound_user_covered_employees)) OR (employee_id IN ( SELECT app.bound_user_employees() AS bound_user_employees)) OR (employee_id IN ( SELECT app.bound_user_reports() AS bound_user_reports)) OR app.bound_user_approves(approval_request_id) OR ((confirmed_at IS NOT NULL) AND ((employee_id IN ( SELECT app.bound_user_covered_employees('exits.clear.it'::text) AS bound_user_covered_employees)) OR (employee_id IN ( SELECT app.bound_user_covered_employees('exits.clear.finance'::text) AS bound_user_covered_employees)) OR app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text)))))`
+- `exit_cases_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('exits.manage'::text) AS bound_user_all_scope) OR ((employee_id IN ( SELECT app.bound_user_covered_employees('exits.manage'::text) AS bound_user_covered_employees)) OR (employee_id IN ( SELECT app.bound_user_employees() AS bound_user_employees)) OR (employee_id IN ( SELECT app.bound_user_reports() AS bound_user_reports)) OR app.bound_user_approves(approval_request_id) OR ((confirmed_at IS NOT NULL) AND ((employee_id IN ( SELECT app.bound_user_covered_employees('exits.clear.it'::text) AS bound_user_covered_employees)) OR (employee_id IN ( SELECT app.bound_user_covered_employees('exits.clear.finance'::text) AS bound_user_covered_employees)) OR ( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.approve'::text) AS bound_user_all_scope)))))`
 - `exit_cases_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_covers_employee('exits.manage'::text, employee_id) OR app.bound_user_is_employee(employee_id) OR app.bound_user_approves(approval_request_id))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
@@ -9357,8 +9357,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `exit_settings_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('exits.manage'::text)`
-- `exit_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('exits.manage'::text)`; with check `app.bound_user_all_scope('exits.manage'::text)`
+- `exit_settings_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('exits.manage'::text) AS bound_user_all_scope)`
+- `exit_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('exits.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('exits.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -9446,8 +9446,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `settlements_delete` (restrictive, DELETE, to acube_app); using `app.bound_user_all_scope('payroll.runs.manage'::text)`
-- `settlements_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.runs.manage'::text)`
+- `settlements_delete` (restrictive, DELETE, to acube_app); using `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
+- `settlements_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
 - `settlements_select` (restrictive, SELECT, to acube_app); using `app.bound_user_reads_settlement(run_id, employee_id)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
@@ -9492,7 +9492,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `settlement_lines_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.runs.manage'::text)`
+- `settlement_lines_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.runs.manage'::text) AS bound_user_all_scope)`
 - `settlement_lines_select` (restrictive, SELECT, to acube_app); using `(EXISTS ( SELECT 1 FROM settlements s WHERE ((s.tenant_id = settlement_lines.tenant_id) AND (s.run_id = settlement_lines.run_id))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
@@ -9616,10 +9616,10 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `saved_reports_delete` (restrictive, DELETE, to acube_app); using `((owner_user_id = app.current_user_id()) AND app.current_user_has_permission('reports.view'::text))`
-- `saved_reports_insert` (restrictive, INSERT, to acube_app); with check `((owner_user_id = app.current_user_id()) AND app.current_user_has_permission('reports.view'::text))`
-- `saved_reports_select` (restrictive, SELECT, to acube_app); using `(app.current_user_has_permission('reports.view'::text) AND ((owner_user_id = app.current_user_id()) OR app.bound_user_holds_report_share(id)))`
-- `saved_reports_update` (restrictive, UPDATE, to acube_app); using `((owner_user_id = app.current_user_id()) AND app.current_user_has_permission('reports.view'::text))`; with check `(owner_user_id = app.current_user_id())`
+- `saved_reports_delete` (restrictive, DELETE, to acube_app); using `((owner_user_id = ( SELECT app.current_user_id() AS current_user_id)) AND ( SELECT app.current_user_has_permission('reports.view'::text) AS current_user_has_permission))`
+- `saved_reports_insert` (restrictive, INSERT, to acube_app); with check `((owner_user_id = ( SELECT app.current_user_id() AS current_user_id)) AND ( SELECT app.current_user_has_permission('reports.view'::text) AS current_user_has_permission))`
+- `saved_reports_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.current_user_has_permission('reports.view'::text) AS current_user_has_permission) AND ((owner_user_id = ( SELECT app.current_user_id() AS current_user_id)) OR app.bound_user_holds_report_share(id)))`
+- `saved_reports_update` (restrictive, UPDATE, to acube_app); using `((owner_user_id = ( SELECT app.current_user_id() AS current_user_id)) AND ( SELECT app.current_user_has_permission('reports.view'::text) AS current_user_has_permission))`; with check `(owner_user_id = ( SELECT app.current_user_id() AS current_user_id))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -9826,7 +9826,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `appraisal_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('appraisals.manage'::text)`; with check `app.bound_user_all_scope('appraisals.manage'::text)`
+- `appraisal_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('appraisals.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('appraisals.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -9885,8 +9885,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `appraisal_cycles_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('appraisals.manage'::text)`
-- `appraisal_cycles_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('appraisals.manage'::text)`; with check `app.bound_user_all_scope('appraisals.manage'::text)`
+- `appraisal_cycles_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('appraisals.manage'::text) AS bound_user_all_scope)`
+- `appraisal_cycles_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('appraisals.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('appraisals.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -10031,7 +10031,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `appraisal_reminder_runs_select` (restrictive, SELECT, to acube_app); using `app.current_user_has_permission('appraisals.manage'::text)`
+- `appraisal_reminder_runs_select` (restrictive, SELECT, to acube_app); using `( SELECT app.current_user_has_permission('appraisals.manage'::text) AS current_user_has_permission)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -10070,8 +10070,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `appraisal_nudges_insert` (restrictive, INSERT, to acube_app); with check `app.current_user_has_permission('appraisals.manage'::text)`
-- `appraisal_nudges_select` (restrictive, SELECT, to acube_app); using `app.current_user_has_permission('appraisals.manage'::text)`
+- `appraisal_nudges_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.current_user_has_permission('appraisals.manage'::text) AS current_user_has_permission)`
+- `appraisal_nudges_select` (restrictive, SELECT, to acube_app); using `( SELECT app.current_user_has_permission('appraisals.manage'::text) AS current_user_has_permission)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -10151,7 +10151,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `retention_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('organization.settings.manage'::text)`; with check `app.bound_user_all_scope('organization.settings.manage'::text)`
+- `retention_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -10286,7 +10286,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `retention_runs_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('organization.settings.view'::text) OR app.bound_user_all_scope('organization.settings.manage'::text))`
+- `retention_runs_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('organization.settings.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -10342,9 +10342,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `erasure_requests_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('employees.erasure.manage'::text)`
-- `erasure_requests_select` (restrictive, SELECT, to acube_app); using `app.bound_user_all_scope('employees.erasure.manage'::text)`
-- `erasure_requests_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('employees.erasure.manage'::text)`; with check `app.bound_user_all_scope('employees.erasure.manage'::text)`
+- `erasure_requests_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('employees.erasure.manage'::text) AS bound_user_all_scope)`
+- `erasure_requests_select` (restrictive, SELECT, to acube_app); using `( SELECT app.bound_user_all_scope('employees.erasure.manage'::text) AS bound_user_all_scope)`
+- `erasure_requests_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('employees.erasure.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('employees.erasure.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -10506,9 +10506,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `notification_settings_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('organization.settings.manage'::text)`
-- `notification_settings_select` (restrictive, SELECT, to acube_app); using `app.bound_user_all_scope('organization.settings.manage'::text)`
-- `notification_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('organization.settings.manage'::text)`; with check `app.bound_user_all_scope('organization.settings.manage'::text)`
+- `notification_settings_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`
+- `notification_settings_select` (restrictive, SELECT, to acube_app); using `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`
+- `notification_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -10550,9 +10550,9 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `notification_templates_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('organization.settings.manage'::text)`
-- `notification_templates_select` (restrictive, SELECT, to acube_app); using `app.bound_user_all_scope('organization.settings.manage'::text)`
-- `notification_templates_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('organization.settings.manage'::text)`; with check `app.bound_user_all_scope('organization.settings.manage'::text)`
+- `notification_templates_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`
+- `notification_templates_select` (restrictive, SELECT, to acube_app); using `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`
+- `notification_templates_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -10590,8 +10590,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `email_sender_settings_select` (restrictive, SELECT, to acube_app); using `app.bound_user_all_scope('organization.settings.manage'::text)`
-- `email_sender_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('organization.settings.manage'::text)`; with check `app.bound_user_all_scope('organization.settings.manage'::text)`
+- `email_sender_settings_select` (restrictive, SELECT, to acube_app); using `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`
+- `email_sender_settings_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -10631,7 +10631,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `email_test_sends_select` (restrictive, SELECT, to acube_app); using `app.bound_user_all_scope('organization.settings.manage'::text)`
+- `email_test_sends_select` (restrictive, SELECT, to acube_app); using `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ### `audit_events`
@@ -10677,8 +10677,8 @@ Row-level security policies:
 
 - `audit_actor` (restrictive, INSERT, to acube_app); with check `((actor_type = 'user'::text) AND (actor_user_id = ( SELECT app.current_user_id() AS current_user_id)))`
 - `audit_application_actions` (restrictive, INSERT, to acube_app); with check `(EXISTS ( SELECT 1 FROM app.application_audit_actions a WHERE (a.action = audit_events.action)))`
-- `audit_containment_hidden` (restrictive, SELECT, to acube_app); using `((entity_id IS NULL) OR (entity_id IS DISTINCT FROM app.current_user_id()) OR (NOT (((action = 'account_action.requested'::text) AND ((details ->> 'action'::text) ~~ 'contain\_%'::text)) OR ((action = 'user.action_refused'::text) AND ((details ->> 'reason_code'::text) = 'no_eligible_approver'::text)) OR (action ~~ 'company\_suspension.%'::text))))`
-- `audit_reader` (restrictive, SELECT, to acube_app); using `app.bound_user_all_scope('audit.view'::text)`
+- `audit_containment_hidden` (restrictive, SELECT, to acube_app); using `((entity_id IS NULL) OR (entity_id IS DISTINCT FROM ( SELECT app.current_user_id() AS current_user_id)) OR (NOT (((action = 'account_action.requested'::text) AND ((details ->> 'action'::text) ~~ 'contain\_%'::text)) OR ((action = 'user.action_refused'::text) AND ((details ->> 'reason_code'::text) = 'no_eligible_approver'::text)) OR (action ~~ 'company\_suspension.%'::text))))`
+- `audit_reader` (restrictive, SELECT, to acube_app); using `( SELECT app.bound_user_all_scope('audit.view'::text) AS bound_user_all_scope)`
 - `audit_reserved_actions` (restrictive, INSERT, to acube_app); with check `(NOT (EXISTS ( SELECT 1 FROM app.database_audit_actions r WHERE (r.action = audit_events.action))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
