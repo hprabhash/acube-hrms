@@ -279,9 +279,17 @@ describe("AttendanceCorrections", () => {
     expect(screen.queryByRole("link", { name: "Asha A" })).toBeNull();
     expect(screen.getByRole("link", { name: "Meena K" })).toBeTruthy();
     await user.clear(screen.getByRole("searchbox", { name: "Search people" }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Type" }), "Missed check-in");
-    expect(await screen.findByText("No corrections match the search or type.")).toBeTruthy();
-    await user.selectOptions(screen.getByRole("combobox", { name: "Type" }), "");
+    // The type is picked in the Filter tool, where the branch is too (features/attendance/corrections-branch.test.tsx).
+    screen.getByRole("button", { name: "Filter" }).focus();
+    await user.keyboard("{Enter}");
+    (await screen.findByRole("menuitem", { name: /Type/ })).focus();
+    await user.keyboard("{ArrowRight}");
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: /^Missed check-in/ }));
+    await user.keyboard("{Escape}{Escape}");
+    expect(await screen.findByText("No corrections match the search or filters.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Filter, 1 applied" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Clear filters" }));
+    expect(await screen.findByRole("link", { name: "Asha A" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "All" }));
     expect(calls.at(-1)?.search).not.toContain("status=");
     expect(await axeViolations(container)).toEqual([]);

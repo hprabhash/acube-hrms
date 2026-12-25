@@ -6,9 +6,15 @@
 // A row opens the request's side sheet (MyAssets.dc.html L2645-2661; UX-E-120, UX-E-122): Overview and
 // Activity, and the same stage actions as the row. The design's bulk select is not drawn: the API
 // moves one request at a time (POST /asset-requests/{id}/advance) and has no bulk operation.
+// The queue shows Open, Closed or All (L2641; UX-E-121), with the counts and the header KPIs
+// (L2627; UX-E-119) the API sends beside the list. Open and closed are the code's own: a stage
+// with a next move is open; rejected, closed and cancelled are finished (OPEN_STAGES). Left out:
+// Export (owner decision D-08), the insight row (no weekly, quarterly or resolution-time data),
+// and the SLA and loaner figures (no such data).
 import { useState } from "react";
+import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
-import { Check, CircleCheck, PackageCheck, Send, X } from "lucide-react";
+import { Check, CircleCheck, Clock, Inbox, ListChecks, PackageCheck, Plus, Search, Send, Wrench, X } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -19,27 +25,36 @@ import {
   TextField,
   buttonClass,
   cardClass,
+  inputClass,
   primaryClass,
 } from "@/components/app/kit";
+import { FilterMenu, type FilterField, type FilterValue } from "@/components/app/filter-menu";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { toasts } from "@/components/app/toast";
 import { Avatar, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
+import { HkKpi, KpiStrip } from "@/features/helpdesk/helpdesk-parts";
 import { RequestStatusPill, StageTrack } from "./my-assets";
 import { sheetButton } from "./record-sheet";
 import { KIND_ICON, RequestSheet } from "./request-sheet";
+import { Figure, FilterChips } from "./table-parts";
 import {
+  CLOSED_STAGES,
   KIND_WORDS,
   NEXT_STAGES,
+  OPEN_STAGES,
   REQUEST_STATUS_WORDS,
+  STAGES,
   STAGE_ACTIONS,
   URGENCY_WORDS,
   advanceRequest,
   listRequests,
   longDay,
   type AssetRequest,
+  type AssetRequestKind,
   type AssetRequestStatus,
+  type RequestPage,
 } from "./assets-client";
 
 // The stage buttons' icons (L2636; UX-E-120): Approve Check, Reject X, Send to vendor Send.
@@ -51,14 +66,16 @@ const STAGE_ICON: Partial<Record<AssetRequestStatus, typeof Check>> = {
   closed: CircleCheck,
 };
 
-const FILTERS: { id: AssetRequestStatus | ""; label: string }[] = [
-  { id: "submitted", label: "New" },
-  { id: "approved", label: "Approved" },
-  { id: "with_vendor", label: "With vendor" },
-  { id: "ready", label: "Ready" },
-  { id: "closed", label: "Closed" },
-  { id: "", label: "All" },
+// The segment (L2641): the stages each option lists.
+type Segment = "open" | "closed" | "all";
+const SEGMENTS: { id: Segment; label: string; stages: readonly AssetRequestStatus[] }[] = [
+  { id: "open", label: "Open", stages: OPEN_STAGES },
+  { id: "closed", label: "Closed", stages: CLOSED_STAGES },
+  { id: "all", label: "All", stages: STAGES },
 ];
+const KINDS = Object.keys(KIND_WORDS) as AssetRequestKind[];
+type StageCounts = NonNullable<RequestPage["statusCounts"]>;
+const sumOf = (counts: StageCounts, stages: readonly AssetRequestStatus[]) => stages.reduce((n, s) => n + counts[s], 0);
 
 export function AssetRequests({
   api,
@@ -69,11 +86,20 @@ export function AssetRequests({
   canManage: boolean;
   myEmployeeId: string | null;
 }) {
-  const [status, setStatus] = useState<AssetRequestStatus | "">("submitted");
-  const [state, reload] = useLoad(
-    () => listRequests(api, status ? { status } : {}),
-    [api, status],
-  );
+  const [segment, setSegment] = useState<Segment>("open");
+  // The stages picked in the Filter menu, within the segment; none lists all of the segment's.
+  const [filter, setFilter] = useState<FilterValue>({});
+  const [typed, setTyped] = useState("");
+  const inSegment = SEGMENTS.find((s) => s.id === segment)!.stages;
+  const picked = inSegment.filter((s) => filter.stage?.includes(s));
+  // What the API is asked for: the stages picked, else the segment's; All asks for every stage by naming none.
+  const stages = picked.length > 0 ? picked : segment === "all" ? [] : inSegment;
+  const key = stages.join(",");
+  // The answer carries the stages it was asked with: the counts beside the rows are those rows'.
+  const [state, reload] = useLoad(async () => {
+    const r = await listRequests(api, { stages });
+    return r.kind === "ok" ? { ...r, data: { ...r.data, key, stages } } : r;
+  }, [api, key]);
   const [more, setMore] = useState<{
     key: string;
     data: AssetRequest[];
@@ -87,87 +113,145 @@ export function AssetRequests({
   // The open sheet keeps the request as last read, so it stays open when a move takes the request
   // out of the stage the list shows.
   const [opened, setOpened] = useState<AssetRequest | null>(null);
-  const extra = more?.key === status ? more : null;
+  const extra = more?.key === key ? more : null;
   const rows =
     state.kind === "ok" ? [...state.data.data, ...(extra?.data ?? [])] : [];
+  // The search (L2641 "Search requests") is over the requests loaded: the API has no search here.
+  const q = typed.trim().toLowerCase();
+  const shown = q
+    ? rows.filter((r) =>
+        [r.employee.displayName, r.employee.employeeCode, KIND_WORDS[r.kind], r.details, r.asset?.tag ?? "", r.asset?.name ?? ""].some((t) => t.toLowerCase().includes(q)),
+      )
+    : rows;
   const stagesFor = (q: AssetRequest) => (canManage && q.employee.id !== myEmployeeId ? (NEXT_STAGES[q.status] ?? []) : []);
-  const next = extra
-    ? extra.next
-    : state.kind === "ok"
-      ? state.data.nextCursor
+  // While another segment's or stage's answer is on its way the rows are still the last one's, and
+  // their next page is not this one's: Show more waits for the answer.
+  const fresh = state.kind === "ok" && state.data.key === key;
+  const next =
+    state.kind === "ok" && state.data.key === key
+      ? extra
+        ? extra.next
+        : state.data.nextCursor
       : null;
+  // The counts the API sent with the rows on screen (left out by an API that does not count):
+  // every request in reach by stage, and the listed stages' requests by kind.
+  const counts = state.kind === "ok" ? state.data.statusCounts : undefined;
+  const kinds = state.kind === "ok" ? state.data.kindCounts : undefined;
+  // "of M": the requests in the stages these rows were asked with. Shown only when it agrees with
+  // the rows: never fewer than are listed, and exactly as many once every page is loaded.
+  const matching = state.kind === "ok" && counts ? sumOf(counts, state.data.stages.length > 0 ? state.data.stages : STAGES) : undefined;
+  const total = fresh && matching !== undefined && (next ? rows.length <= matching : rows.length === matching) ? matching : undefined;
+  const fields: FilterField[] = [
+    { id: "stage", label: "Stage", icon: ListChecks, options: inSegment.map((s) => ({ value: s, label: REQUEST_STATUS_WORDS[s], count: counts?.[s] })) },
+  ];
 
   async function showMore() {
     if (!next) return;
-    setMore({ key: status, data: extra?.data ?? [], next, busy: true });
-    const r = await listRequests(api, {
-      ...(status ? { status } : {}),
-      cursor: next,
-    });
+    setMore({ key, data: extra?.data ?? [], next, busy: true });
+    const r = await listRequests(api, { stages, cursor: next });
     if (r.kind === "signed_out") return goToSignIn();
     setMore(
       r.kind === "ok"
         ? {
-            key: status,
+            key,
             data: [...(extra?.data ?? []), ...r.data.data],
             next: r.data.nextCursor,
             busy: false,
           }
-        : { key: status, data: extra?.data ?? [], next, busy: false },
+        : { key, data: extra?.data ?? [], next, busy: false },
     );
   }
 
   return (
     <div className="grid gap-6">
-      {/* The header card (MyAssets admin L1374-1390; UX-E-119). Its KPIs and insight row need
-          counts across stages that the list API does not give (it pages one stage by cursor). */}
+      {/* The header card (MyAssets admin L1374-1390; UX-E-119) with the KPIs the stage counts give.
+          The tiles hold their shape while the first answer is on its way and when the list cannot
+          be read; an API that sends no counts gets no strip. */}
       <PageHeader
         title="Asset requests"
         description="What people have asked IT for. IT moves each request through its stages; there is no approval chain yet."
+        // "Assign asset" (L2617) goes to the inventory, where a device is handed over; for those who may.
+        actions={
+          canManage ? (
+            <Link href="/assets" className={primaryClass}>
+              <Plus aria-hidden="true" className="size-4" />
+              Assign asset
+            </Link>
+          ) : undefined
+        }
+        stats={state.kind === "ok" && !counts ? undefined : <RequestKpis counts={state.kind === "loading" ? "loading" : (counts ?? null)} />}
       />
       <section
         aria-labelledby="requests-h"
         className={cn(cardClass, "min-w-0")}
       >
-        <div className="grid gap-3 px-5 py-4">
-          <h2 id="requests-h" className="text-[15px] font-semibold text-ac-fg">
+        {/* One toolbar row (.tblbar; UX-E-121): search, the Stage filter and Open / Closed / All. */}
+        <div className="flex flex-wrap items-center gap-2 px-5 py-4">
+          <h2 id="requests-h" className="mr-2 text-[15px] font-semibold text-ac-fg">
             Requests to IT
           </h2>
+          <span className="relative max-[720px]:w-full">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ac-muted"
+            />
+            <input
+              type="search"
+              aria-label="Search requests"
+              placeholder="Search requests"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              className={cn(inputClass, "h-8 w-[220px] max-w-full pl-8 text-[13px] max-[720px]:w-full")}
+            />
+          </span>
+          <FilterMenu fields={fields} value={filter} onChange={setFilter} />
           <div
             role="group"
-            aria-label="Stage"
-            className="flex w-fit flex-wrap gap-1 rounded-lg border border-ac-border p-0.5"
+            aria-label="Show"
+            className="ml-auto flex gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0"
           >
-            {FILTERS.map((f) => (
+            {SEGMENTS.map((s) => (
               <button
-                key={f.label}
+                key={s.id}
                 type="button"
-                aria-pressed={status === f.id}
+                aria-pressed={segment === s.id}
                 onClick={() => {
-                  setStatus(f.id);
+                  setSegment(s.id);
+                  setFilter({});
                 }}
                 className={cn(
-                  "rounded-md px-2.5 py-1 text-[12px] font-medium",
-                  status === f.id
-                    ? "bg-ac-primary-soft text-ac-fg"
-                    : "text-ac-muted hover:text-ac-fg",
+                  "inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] text-ac-fg-2 outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                  segment === s.id && "bg-ac-card font-semibold text-ac-fg shadow-xs",
                 )}
               >
-                {f.label}
+                {s.label}
+                {counts && (
+                  <>
+                    {" "}
+                    <span className="text-[11px] font-normal text-ac-muted tabular-nums">{sumOf(counts, s.stages)}</span>
+                  </>
+                )}
               </button>
             ))}
           </div>
         </div>
+        <FilterChips fields={fields} value={filter} onChange={setFilter} />
         {state.kind === "loading" ? (
           <LoadingRows rows={4} label="Loading requests" />
         ) : state.kind !== "ok" ? (
           <ErrorState message={failMessage(state)} onRetry={reload} />
-        ) : rows.length === 0 ? (
+        ) : shown.length === 0 ? (
           <div className="border-t border-ac-border">
             <EmptyState title="No requests">
-              {status === "submitted"
-                ? "Nothing new is waiting for IT."
-                : "No requests at this stage."}
+              {rows.length > 0
+                ? "No requests match the search."
+                : picked.length > 0
+                  ? "No requests at the stages picked."
+                  : segment === "open"
+                    ? "Nothing is open with IT."
+                    : segment === "closed"
+                      ? "No request has been finished yet."
+                      : "Nobody has asked IT for anything yet."}
             </EmptyState>
           </div>
         ) : (
@@ -196,7 +280,7 @@ export function AssetRequests({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((q) => {
+                {shown.map((q) => {
                   const own = q.employee.id === myEmployeeId;
                   const stages = stagesFor(q);
                   const review = stages.length > 0 && q.status === "submitted";
@@ -301,18 +385,37 @@ export function AssetRequests({
             </table>
           </ScrollRegion>
         )}
-        {state.kind === "ok" && next && (
-          <div className="flex justify-center border-t border-ac-border px-5 py-3">
-            <button
-              type="button"
-              className={buttonClass}
-              disabled={extra?.busy}
-              onClick={() => void showMore()}
-            >
-              <Busy busy={!!extra?.busy} label="Loading…">
-                Show more
-              </Busy>
-            </button>
+        {/* The table foot (.tfoot): "Showing n of M" from the stage counts, the listed stages' requests
+            by type, and Show more (the list pages by cursor). A search counts against what is loaded. */}
+        {state.kind === "ok" && rows.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-ac-border px-5 py-2.5">
+            <div className="grid gap-0.5">
+              <p className="text-[12px] text-ac-muted tabular-nums">
+                {q ? `Showing ${shown.length} of the ${rows.length} loaded` : total === undefined ? `Showing ${rows.length}` : `Showing ${rows.length} of ${total}`}
+              </p>
+              {q && next && <p className="text-[12px] text-ac-muted">The search covers the requests loaded so far. Show more to search the rest.</p>}
+            </div>
+            {kinds && fresh && !q && (
+              <ul aria-label="By type" className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-ac-muted">
+                {KINDS.map((k) => (
+                  <li key={k}>
+                    {KIND_WORDS[k]} <span className="font-semibold text-ac-fg-2 tabular-nums">{kinds[k]}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {next && (
+              <button
+                type="button"
+                className={buttonClass}
+                disabled={extra?.busy}
+                onClick={() => void showMore()}
+              >
+                <Busy busy={!!extra?.busy} label="Loading…">
+                  Show more
+                </Busy>
+              </button>
+            )}
           </div>
         )}
       </section>
@@ -357,6 +460,22 @@ export function AssetRequests({
         />
       )}
     </div>
+  );
+}
+
+/** The header KPIs (kpis L2627; UX-E-119): the figures the stage counts give. The design's second
+ * lines (branches, the oldest request, vendors' names) and its "Loaners out" tile have no data; in
+ * that tile's place stands the count of requests ready for pickup. */
+function RequestKpis({ counts }: { counts: StageCounts | "loading" | null }) {
+  const figure = (of: (c: StageCounts) => number) => <Figure value={counts === "loading" ? "loading" : counts ? of(counts) : null} />;
+  const sub = (words: string) => (counts === null ? "Not available" : words);
+  return (
+    <KpiStrip label="Requests at a glance">
+      <HkKpi icon={Inbox} tone="primary" label="Open requests" value={figure((c) => sumOf(c, OPEN_STAGES))} sub={sub("With IT now")} />
+      <HkKpi icon={Clock} tone="warning" label="Awaiting review" value={figure((c) => c.submitted)} sub={sub("Submitted, not yet decided")} />
+      <HkKpi icon={Wrench} tone="info" label={REQUEST_STATUS_WORDS.with_vendor} value={figure((c) => c.with_vendor)} sub={sub("Sent to a vendor")} />
+      <HkKpi icon={PackageCheck} tone="success" label={REQUEST_STATUS_WORDS.ready} value={figure((c) => c.ready)} sub={sub("Waiting to be collected")} />
+    </KpiStrip>
   );
 }
 

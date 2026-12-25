@@ -565,7 +565,8 @@ describe("AssetRequests", () => {
       <AssetRequests api={api} canManage myEmployeeId="e1" />,
     );
     const table = await screen.findByRole("table", { name: "Requests to IT" });
-    expect(calls[0]?.search).toContain("status=submitted");
+    // The queue opens on the open requests (UX-E-121): the submitted ones and those IT is working on.
+    expect(new URLSearchParams(calls[0]?.search).getAll("statuses")).toEqual(["submitted", "approved", "with_vendor", "ready"]);
     expect(table.textContent).toContain("High urgency");
     expect(within(table).getByText("Your own request")).toBeTruthy();
     // One's own request has no stage buttons; its row still opens the Details sheet (UX-E-120).
@@ -635,9 +636,16 @@ describe("AssetRequests", () => {
         : [500],
     );
     render(<AssetRequests api={api} canManage={false} myEmployeeId={null} />);
+    // UX-E-121: the stage is picked in the Filter menu, under Open / Closed / All.
+    await screen.findByRole("table", { name: "Requests to IT" });
+    screen.getByRole("button", { name: "Filter" }).focus();
+    await userEvent.keyboard("{Enter}");
+    (await screen.findByRole("menuitem", { name: /Stage/ })).focus();
+    await userEvent.keyboard("{ArrowRight}");
     await userEvent.click(
-      await screen.findByRole("button", { name: "With vendor" }),
+      await screen.findByRole("menuitemcheckbox", { name: "With vendor" }),
     );
+    await userEvent.keyboard("{Escape}{Escape}");
     const table = await screen.findByRole("table", { name: "Requests to IT" });
     expect(table.textContent).toContain("At the service centre");
     // A viewer has no stage buttons, only the row's Details (UX-E-120).

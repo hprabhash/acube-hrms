@@ -341,6 +341,8 @@ export function PayrollRunPage({
                 <span className="inline-flex items-center gap-1.5">
                   <Users aria-hidden="true" className="size-3.5" />
                   {run.totals.employees} {run.totals.employees === 1 ? "employee" : "employees"}
+                  {/* The branches the run's people belong to (.pr-meta L1008; UX-D-023), when the API counts them. */}
+                  {run.counts.branches !== undefined && ` · ${run.counts.branches} ${run.counts.branches === 1 ? "branch" : "branches"}`}
                 </span>
               )}
             </div>

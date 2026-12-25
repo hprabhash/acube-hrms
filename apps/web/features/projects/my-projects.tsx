@@ -5,9 +5,10 @@
 // by client. No permission is needed: everyone sees their own.
 // MyProjects.dc.html (UX-C-039 to 042): the header card with Log time and four figures, the project
 // cards, Hours by client as a donut with its legend, the career timeline, and the All projects table
-// with its search, segment and filters, and the Details sheet (my-project-sheet.tsx). Left out
-// (recorded in the audit): Export history (no export of one's own projects), and the project manager
-// and the 8-week sparkline on a card.
+// with its search, segment and filters, and the Details sheet (my-project-sheet.tsx), opened from a
+// card or a table row. A card names the project manager and draws the last eight weeks when the
+// hours read sends them. Left out (recorded in the audit): Export history (no export of one's own
+// projects).
 import { useRef, useState } from "react";
 import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
@@ -19,7 +20,7 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { formatDate, listMyAssignments, myProjectHours, period, type Assignment } from "./projects-client";
-import { MyProjectSheet, hoursText, type HoursRow } from "./my-project-sheet";
+import { MyProjectSheet, hoursText, weekLabel, weeksInWords, type HoursRow } from "./my-project-sheet";
 
 type When = "current" | "upcoming" | "past";
 
@@ -37,6 +38,8 @@ const WHEN_LABEL: Record<When, { status: string; label: string }> = {
 
 // The export's project colours, in order (MyProjects.dc.html p.bg; the chart palette tokens).
 const COLOURS = ["bg-ac-c1", "bg-ac-c2", "bg-ac-c3", "bg-ac-c4", "bg-ac-c5", "bg-ac-c6"];
+// The same colours at 35%, for the sparkline's earlier weeks (L2290).
+const FADED = ["bg-ac-c1/35", "bg-ac-c2/35", "bg-ac-c3/35", "bg-ac-c4/35", "bg-ac-c5/35", "bg-ac-c6/35"];
 const STROKES = ["var(--ac-c1)", "var(--ac-c2)", "var(--ac-c3)", "var(--ac-c4)", "var(--ac-c5)", "var(--ac-c6)"];
 
 const initials = (name: string) =>
@@ -62,6 +65,13 @@ export function MyProjects({ api, today }: { api: ApiClient; today: string }) {
   // Z-91c: loaded on its own, so the projects stay when the hours cannot be read.
   const [hours] = useLoad(() => myProjectHours(api), [api]);
   const rows: readonly HoursRow[] | null = hours.kind === "ok" ? hours.data.data : null;
+  // The Details sheet, opened from a card or a table row; focus goes back to the button that opened it.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const openDetails = (id: string, from: HTMLButtonElement) => {
+    opener.current = from;
+    setOpenId(id);
+  };
   if (state.kind === "loading")
     return (
       <div className="grid gap-5">
@@ -83,6 +93,7 @@ export function MyProjects({ api, today }: { api: ApiClient; today: string }) {
   const clients = new Set(all.map((a) => a.project.client.id)).size;
   const sum = (k: "totalHours" | "monthHours") => (rows ? hoursText(rows.reduce((n, r) => n + r[k], 0)) : "–");
   const hoursOf = (projectId: string) => rows?.find((r) => r.project.id === projectId);
+  const open = all.find((a) => a.id === openId);
   return (
     <div className="grid gap-5">
       <PageHeader
@@ -111,7 +122,7 @@ export function MyProjects({ api, today }: { api: ApiClient; today: string }) {
                   const h = hoursOf(a.project.id);
                   const pct = Math.max(0, Math.min(100, Number(a.allocationPercent)));
                   return (
-                    <li key={a.id} className={cn(cardClass, "grid content-start gap-4 p-[18px]")}>
+                    <li key={a.id} className={cn(cardClass, "flex flex-col gap-4 p-[18px]")}>
                       <div className="flex items-start gap-3">
                         <span aria-hidden="true" className={cn("grid size-[42px] flex-none place-items-center rounded-[11px] text-[13px] font-bold text-white", COLOURS[i % COLOURS.length])}>
                           {initials(a.project.name)}
@@ -157,11 +168,37 @@ export function MyProjects({ api, today }: { api: ApiClient; today: string }) {
                             <dd className="font-medium text-ac-fg">—</dd>
                           )}
                         </div>
+                        {/* The project manager comes with the hours, and only for a project that has
+                            one (L1047); its line keeps its place while the hours are on their way. */}
+                        {h?.managerName ? (
+                          <div className="col-span-2 grid gap-0.5">
+                            <dt className="text-[12px] text-ac-muted">Project manager</dt>
+                            <dd className="flex min-w-0 items-center gap-1.5 font-medium text-ac-fg">
+                              <span aria-hidden="true" className="grid size-[18px] flex-none place-items-center rounded-full bg-ac-primary-soft text-[8px] font-bold text-ac-primary-soft-fg">
+                                {initials(h.managerName)}
+                              </span>
+                              <span className="min-w-0 break-words">{h.managerName}</span>
+                            </dd>
+                          </div>
+                        ) : (
+                          hours.kind === "loading" && <div data-pending="" aria-hidden="true" className="ac-shimmer col-span-2 h-[39px] w-2/3 rounded" />
+                        )}
                       </dl>
-                      <Link href="/timesheets" className={cn(buttonClass, "w-full border-ac-border-strong")} aria-label={`Log time on ${a.project.name}`}>
-                        <Clock aria-hidden="true" className="size-4" />
-                        Log time
-                      </Link>
+                      {/* The last eight weeks of the person's hours (L1051), when the hours read sends them. */}
+                      {h?.weeks && h.weeks.length > 0 ? (
+                        <Sparkline name={a.project.name} weeks={h.weeks} colour={i % COLOURS.length} />
+                      ) : (
+                        hours.kind === "loading" && <div data-pending="" aria-hidden="true" className="ac-shimmer h-[34px] rounded" />
+                      )}
+                      <div className="mt-auto flex gap-2">
+                        <Link href="/timesheets" className={cn(buttonClass, "flex-1 border-ac-border-strong")} aria-label={`Log time on ${a.project.name}`}>
+                          <Clock aria-hidden="true" className="size-4" />
+                          Log time
+                        </Link>
+                        <button type="button" className={cn(buttonClass, "flex-1 border-ac-border-strong")} aria-label={`Details for ${a.project.name}`} onClick={(e) => openDetails(a.id, e.currentTarget)}>
+                          Details
+                        </button>
+                      </div>
                     </li>
                   );
                 })}
@@ -172,9 +209,30 @@ export function MyProjects({ api, today }: { api: ApiClient; today: string }) {
             {rows && rows.length > 0 && <HoursByClient rows={rows} />}
             <Career all={all} today={today} />
           </div>
-          <AllProjects all={all} today={today} rows={rows} />
+          <AllProjects all={all} today={today} rows={rows} onDetails={openDetails} />
         </>
       )}
+      {open && <MyProjectSheet assignment={open} hours={rows ? hoursOf(open.project.id) : null} status={{ ...WHEN_LABEL[when(open, today)], when: when(open, today) }} onClose={() => setOpenId(null)} onClosed={() => opener.current?.focus()} />}
+    </div>
+  );
+}
+
+/** A card's sparkline (L1051-1053): the person's hours on the project in each of the last eight
+ * weeks, oldest first, the latest in the project's full colour. One image whose name gives every
+ * week's figure; each bar grows from its foot once (.ac-grow-y). */
+function Sparkline({ name, weeks, colour }: { name: string; weeks: NonNullable<HoursRow["weeks"]>; colour: number }) {
+  const most = Math.max(1, ...weeks.map((w) => w.hours));
+  return (
+    <div role="img" aria-label={`Your hours on ${name} in the last ${weeks.length} weeks: ${weeksInWords(weeks)}`} className="flex h-[34px] items-end gap-1">
+      {weeks.map((w, i) => (
+        <span
+          key={w.weekStart}
+          data-bar=""
+          title={`Week of ${weekLabel(w.weekStart)} · ${hoursText(w.hours)}`}
+          className={cn("ac-grow-y block min-h-0.5 flex-1 rounded-t-[3px] rounded-b-[1px]", i === weeks.length - 1 ? COLOURS[colour] : FADED[colour])}
+          style={{ height: `${Math.round((w.hours / most) * 100)}%` }}
+        />
+      ))}
     </div>
   );
 }
@@ -288,13 +346,11 @@ const count = <T,>(list: readonly T[], key: (x: T) => string | undefined) => {
 };
 
 /** All projects (UX-C-042): search, the All, Current and Past segment, the filters by client, status
- * and project manager, the Client and Hours columns, and Details, which opens the sheet. */
-function AllProjects({ all, today, rows }: { all: readonly Assignment[]; today: string; rows: readonly HoursRow[] | null }) {
+ * and project manager, the Client and Hours columns, and Details, which opens the sheet (the page owns it). */
+function AllProjects({ all, today, rows, onDetails }: { all: readonly Assignment[]; today: string; rows: readonly HoursRow[] | null; onDetails: (assignmentId: string, from: HTMLButtonElement) => void }) {
   const [query, setQuery] = useState("");
   const [seg, setSeg] = useState<(typeof SEGMENTS)[number]["id"]>("all");
   const [filter, setFilter] = useState<FilterValue>({});
-  const [openId, setOpenId] = useState<string | null>(null);
-  const opener = useRef<HTMLButtonElement | null>(null);
   const q = query.trim().toLowerCase();
   const hoursOf = (a: Assignment) => rows?.find((r) => r.project.id === a.project.id);
   // The project manager comes with the hours, and only for a project that has one.
@@ -316,7 +372,6 @@ function AllProjects({ all, today, rows }: { all: readonly Assignment[]; today: 
     { id: "status", label: "Status", icon: CircleCheckBig, options: (["current", "upcoming", "past"] as const).filter((w) => statuses.has(w)).map((w) => ({ value: w, label: WHEN_LABEL[w].label, count: statuses.get(w) })) },
     ...(managers.size > 0 ? [{ id: "manager", label: "Project manager", icon: User, options: [...managers].sort(([x], [y]) => x.localeCompare(y)).map(([name, n]) => ({ value: name, label: name, count: n })) }] : []),
   ];
-  const open = all.find((a) => a.id === openId);
   return (
     <section aria-labelledby="all-h" className={cn(cardClass, "min-w-0 overflow-hidden")}>
       <div className="flex flex-wrap items-center gap-2 border-b border-ac-border px-4 py-3">
@@ -389,10 +444,7 @@ function AllProjects({ all, today, rows }: { all: readonly Assignment[]; today: 
                         type="button"
                         className={buttonClass}
                         aria-label={`Details for ${a.project.name}`}
-                        onClick={(e) => {
-                          opener.current = e.currentTarget;
-                          setOpenId(a.id);
-                        }}
+                        onClick={(e) => onDetails(a.id, e.currentTarget)}
                       >
                         Details
                       </button>
@@ -404,7 +456,6 @@ function AllProjects({ all, today, rows }: { all: readonly Assignment[]; today: 
           </table>
         </ScrollRegion>
       )}
-      {open && <MyProjectSheet assignment={open} hours={rows ? hoursOf(open) : null} status={{ ...WHEN_LABEL[when(open, today)], when: when(open, today) }} onClose={() => setOpenId(null)} onClosed={() => opener.current?.focus()} />}
     </section>
   );
 }

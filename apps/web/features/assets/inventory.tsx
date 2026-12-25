@@ -8,7 +8,7 @@ import Link from "next/link";
 import { fullLoad } from "@/lib/full-load";
 import { useEffect, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { ArrowLeft, ArrowRightLeft, CalendarClock, CircleAlert, Pencil, Plus, QrCode as QrCodeIcon, Search, Undo2, Upload, UserRoundPlus, Wrench, Save } from "lucide-react";
+import { Archive, ArrowLeft, ArrowRightLeft, CalendarClock, CircleAlert, Laptop, Pencil, Plus, QrCode as QrCodeIcon, Search, ShieldAlert, Undo2, Upload, UserRoundPlus, Wrench, Save } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -18,14 +18,18 @@ import {
   PageHeader,
   SelectField,
   StatusPill,
-  TabLinks,
+  TabCount,
+  TabIcon,
   TextField,
   buttonClass,
   cardClass,
   inputClass,
   primaryClass,
+  tabClass,
+  tabStripClass,
 } from "@/components/app/kit";
-import { goToSignIn, useLoad } from "@/components/app/use-load";
+import type { TabIconName } from "@/components/app/tab-icons";
+import { goToSignIn, useLoad, type Loaded } from "@/components/app/use-load";
 import { FormDrawer, Segmented } from "@/components/app/form-drawer";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -38,14 +42,18 @@ import {
 } from "@/features/employees/employees";
 import { PersonPicker } from "@/features/employees/person-picker";
 import { listBranches, type Branch } from "@/features/organization/org-client";
+import { HkKpi, KpiStrip } from "@/features/helpdesk/helpdesk-parts";
 import { dueWords } from "./held-assets";
 import { MaintenanceLog } from "./maintenance";
 import { CategoryIcon, WarrantyBar } from "./my-assets";
 import { AssetDirectory, type DirectoryStart } from "./asset-directory";
+import { Figure, Pending } from "./table-parts";
 import {
   ASSET_STATUS_WORDS,
   CATEGORY_WORDS,
   CONDITION_WORDS,
+  SUMMARY_DAYS,
+  assetSummary,
   assetTone,
   assignAsset,
   createAsset,
@@ -60,6 +68,7 @@ import {
   type AssetCategory,
   type AssetDetail,
   type AssetStatus,
+  type AssetSummary,
   type AssetWrite,
   type HandoverCondition,
   type ReturnCondition,
@@ -114,7 +123,22 @@ export function AssetInventory({
     ...(q ? { q } : {}),
   };
   const qkey = JSON.stringify(query);
-  const [state, reload] = useLoad(() => listAssets(api, query), [api, qkey]);
+  // The answer carries the filters it was asked with: while a new filter's answer is on its way the
+  // rows on screen are still the old filter's, and no total is put beside them.
+  const [state, reload] = useLoad(async () => {
+    const r = await listAssets(api, query);
+    return r.kind === "ok" ? { ...r, data: { ...r.data, key: qkey } } : r;
+  }, [api, qkey]);
+  // The inventory's figures (GET /asset-summary; UX-E-100, 101, 105, 107), a read of their own:
+  // the list never waits for it, and a failure leaves the list as it is, without figures.
+  const [summary] = useLoad(() => assetSummary(api), [api]);
+  // With a branch chosen, that branch's figures count what the list shows; kept with the branch
+  // they are for, so one branch's counts are never put beside another's rows.
+  const [branchSummary] = useLoad<{ branchId: string; summary: AssetSummary } | null>(async () => {
+    if (!branchId) return { kind: "ok", data: null };
+    const r = await assetSummary(api, branchId);
+    return r.kind === "ok" ? { kind: "ok", data: { branchId, summary: r.data } } : r;
+  }, [api, branchId]);
   const [more, setMore] = useState<{
     key: string;
     data: Asset[];
@@ -130,6 +154,30 @@ export function AssetInventory({
     : state.kind === "ok"
       ? state.data.nextCursor
       : null;
+  // The figures that count what the list on screen lists: the branch's when one is chosen, else the
+  // whole inventory's. The summary counts by status and by branch only, so with a type or a search
+  // on it cannot answer, and nothing is shown.
+  const scope: AssetSummary | "loading" | null =
+    category || q
+      ? null
+      : branchId
+        ? branchSummary.kind === "ok" && branchSummary.data?.branchId === branchId
+          ? branchSummary.data.summary
+          : branchSummary.kind === "ok" || branchSummary.kind === "loading"
+            ? "loading"
+            : null
+        : summary.kind === "ok"
+          ? summary.data
+          : summary.kind === "loading"
+            ? "loading"
+            : null;
+  const counted = scope !== null && scope !== "loading" ? scope : null;
+  const countOf = (s: AssetStatus | "") => (counted ? (s ? counted.byStatus[s] : counted.total) : undefined);
+  // "of M" only when M is the count of exactly these filters, the rows are these filters' rows, and
+  // the two agree: never more rows than M, and M itself once every page is loaded.
+  const matching = countOf(status);
+  const fresh = state.kind === "ok" && state.data.key === qkey;
+  const total = fresh && matching !== undefined && (next ? rows.length <= matching : rows.length === matching) ? matching : undefined;
 
   async function showMore() {
     if (!next) return;
@@ -150,9 +198,10 @@ export function AssetInventory({
 
   return (
     <div className="grid gap-6">
-      {/* The header card (Assets.dc.html .ig-hcard L1027-1042; UX-E-100, 101, 103): the design's
-          actions and the Devices / Software licences tabs. The KPI strip needs counts the list
-          API does not give (it pages by cursor), so it waits for a summary read (recorded). */}
+      {/* The header card (AssetInventory.dc.html .ig-hcard L1027-1042; UX-E-100, 101, 103): the
+          design's actions, the KPI strip and the Devices / Software licences tabs with their counts.
+          The figures are the whole inventory's (GET /asset-summary), whatever the table's filters.
+          No book value and no vendor figures (D-27). */}
       <PageHeader
         title="Asset inventory"
         description="Company devices, who holds them and their warranty. Loss or damage is recorded with a note and handled by HR case by case; nothing is deducted from pay."
@@ -186,7 +235,8 @@ export function AssetInventory({
             )}
           </>
         }
-        tabs={<AssetTabs current="devices" />}
+        stats={<InventoryKpis summary={summary} />}
+        tabs={<AssetTabs current="devices" counts={tabCounts(summary)} />}
       />
     <section aria-label="Devices" className={cn(cardClass, "min-w-0")}>
       {/* One toolbar row (.tblbar L1045-1070; UX-E-104, 105): the inline search, the Type and
@@ -240,20 +290,32 @@ export function AssetInventory({
           aria-label="Status"
           className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0"
         >
-          {STATUS_FILTERS.map((f) => (
-            <button
-              key={f.label}
-              type="button"
-              aria-pressed={status === f.id}
-              onClick={() => setStatus(f.id)}
-              className={cn(
-                "inline-flex h-[26px] items-center rounded-[7px] px-2.5 text-[12px] text-ac-fg-2 outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                status === f.id && "bg-ac-card font-semibold text-ac-fg shadow-xs",
-              )}
-            >
-              {f.label}
-            </button>
-          ))}
+          {STATUS_FILTERS.map((f) => {
+            const n = countOf(f.id);
+            return (
+              <button
+                key={f.label}
+                type="button"
+                aria-pressed={status === f.id}
+                onClick={() => setStatus(f.id)}
+                className={cn(
+                  "inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] text-ac-fg-2 outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                  status === f.id && "bg-ac-card font-semibold text-ac-fg shadow-xs",
+                )}
+              >
+                {f.label}
+                {/* The count of this status under the branch on screen (.tseg L1062; UX-E-105). */}
+                {n !== undefined ? (
+                  <>
+                    {" "}
+                    <span className="text-[11px] font-normal text-ac-muted tabular-nums">{n}</span>
+                  </>
+                ) : (
+                  scope === "loading" && <Pending className="h-3 w-4" />
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
       {state.kind === "loading" ? (
@@ -353,11 +415,12 @@ export function AssetInventory({
           </table>
         </ScrollRegion>
       )}
-      {/* The table footer (.tfoot L1333-1339; UX-E-107): the count shown. The API pages by cursor
-          with no total, so "of M" and page buttons wait for a count; Show more loads the next page. */}
+      {/* The table footer (.tfoot L1333-1339; UX-E-107): "Showing n of M", M from the summary when it
+          counts the same filters. The list pages by cursor, so Show more loads the next page and the
+          design's page buttons are not drawn. */}
       {state.kind === "ok" && rows.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ac-border px-4 py-2.5">
-          <p className="text-[12px] text-ac-muted">{`Showing ${rows.length}`}</p>
+          <p className="text-[12px] text-ac-muted tabular-nums">{total === undefined ? `Showing ${rows.length}` : `Showing ${rows.length} of ${total}`}</p>
           {next && (
             <button
               type="button"
@@ -386,19 +449,75 @@ export function AssetInventory({
   );
 }
 
-/** The Assets tabs (.ac-tabs L1040-1042, data L2267; UX-E-101): Devices and Software licences.
- * The design's Vendors tab is not built (D-27). Counts wait for a count read (recorded). */
-export function AssetTabs({ current }: { current: "devices" | "licences" }) {
+/** The KPI strip of the header card (.hk-stats L1037, kpis L2270; UX-E-100): devices, in stock, in
+ * repair and warranties ending in the days asked. Each tile keeps its shape while the summary is on
+ * its way; when it cannot be read the tiles say so and show no figure. The design's second lines
+ * (book value, laptops ready, vendors) have no data; these are the summary's own. */
+function InventoryKpis({ summary }: { summary: Loaded<AssetSummary> }) {
+  const s = summary.kind === "ok" ? summary.data : null;
+  const pending = summary.kind === "loading";
+  const figure = (n: number | undefined) => <Figure value={pending ? "loading" : (n ?? null)} />;
+  // A line of the summary's own waits as an empty line of the same height; a fixed line is there from the start.
+  const sub = (ready: string | undefined, fixed?: string) => (s ? (ready ?? fixed ?? "") : pending ? (fixed ?? "\u00a0") : "Not available");
   return (
-    <TabLinks
-      label="Asset sections"
-      current={current}
-      tabs={[
-        { id: "devices", label: "Devices", href: "/assets", icon: "laptop" },
-        { id: "licences", label: "Software licences", href: "/assets/licences", icon: "package" },
-      ]}
-    />
+    <KpiStrip label="Inventory at a glance">
+      <HkKpi icon={Laptop} tone="primary" label="Devices" value={figure(s?.total)} sub={sub(s ? `${s.byStatus.assigned.toLocaleString("en-IN")} assigned to people` : undefined)} />
+      <HkKpi icon={Archive} tone="success" label="In stock" value={figure(s?.byStatus.in_stock)} sub={sub(undefined, "Ready to hand over")} />
+      <HkKpi icon={Wrench} tone="warning" label="In repair" value={figure(s?.byStatus.in_repair)} sub={sub(undefined, "Not available to hand over")} />
+      <HkKpi
+        icon={ShieldAlert}
+        tone="error"
+        label={`Warranty ending · ${s?.withinDays ?? SUMMARY_DAYS} days`}
+        value={figure(s?.warrantyEndingSoon)}
+        sub={sub(s ? (s.warrantyEnded > 0 ? `${s.warrantyEnded.toLocaleString("en-IN")} already ended` : "None has ended") : undefined)}
+        subTone={s && s.warrantyEnded > 0 ? "warning" : undefined}
+      />
+    </KpiStrip>
   );
+}
+
+/** The tab pills' counts: on their way, read, or none (the summary could not be read). */
+export type AssetTabCounts = { devices: number; licences: number } | "loading";
+const tabCounts = (summary: Loaded<AssetSummary>): AssetTabCounts | undefined =>
+  summary.kind === "loading" ? "loading" : summary.kind === "ok" ? { devices: summary.data.total, licences: summary.data.licences } : undefined;
+
+const ASSET_TABS: { id: "devices" | "licences"; label: string; href: string; icon: TabIconName }[] = [
+  { id: "devices", label: "Devices", href: "/assets", icon: "laptop" },
+  { id: "licences", label: "Software licences", href: "/assets/licences", icon: "package" },
+];
+
+/** The Assets tabs (.ac-tabs L1040-1042, data L2267; UX-E-101): Devices and Software licences, each
+ * with its count pill when the counts are given. The design's Vendors tab is not built (D-27).
+ * Drawn from the kit's tab pieces, as TabLinks is, so a pill can hold its place while its count is
+ * on its way. */
+export function AssetTabs({ current, counts }: { current: "devices" | "licences"; counts?: AssetTabCounts }) {
+  return (
+    <nav aria-label="Asset sections" className={tabStripClass}>
+      {ASSET_TABS.map((t) => (
+        <Link key={t.id} href={t.href} aria-current={t.id === current ? "page" : undefined} className={tabClass(t.id === current)}>
+          <TabIcon icon={t.icon} />
+          {t.label}
+          {counts === "loading" ? (
+            <Pending className="h-[18px] w-7 rounded-[9px]" />
+          ) : (
+            counts && (
+              <>
+                {" "}
+                <TabCount n={counts[t.id]} />
+              </>
+            )
+          )}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** The Assets tabs with their counts, for a page that draws only the tabs (Software licences):
+ * it reads the summary itself. */
+export function CountedAssetTabs({ api, current }: { api: ApiClient; current: "devices" | "licences" }) {
+  const [summary] = useLoad(() => assetSummary(api), [api]);
+  return <AssetTabs current={current} counts={tabCounts(summary)} />;
 }
 
 function AssetDialog({

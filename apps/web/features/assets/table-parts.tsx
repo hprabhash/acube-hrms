@@ -87,3 +87,22 @@ export function TableFoot({ shown, total, at, pages, onPage }: { shown: number; 
     </div>
   );
 }
+
+/** The place of a figure whose read has not answered yet: a shimmer of the figure's size, so the
+ * tile, pill or segment keeps its shape (UX-E-100, 101, 105, 119). It says nothing by itself. */
+export function Pending({ className }: { className?: string }) {
+  return <span data-pending="" aria-hidden="true" className={cn("ac-shimmer inline-block rounded align-middle", className)} />;
+}
+
+/** A KPI's figure: the number the API sent, a shimmer in its place while the read is on its way,
+ * or a dash when there is none to show. Never a number of the screen's own making. */
+export function Figure({ value }: { value: number | "loading" | null }) {
+  if (value === "loading")
+    return (
+      <>
+        <Pending className="h-[18px] w-10" />
+        <span className="sr-only">Loading</span>
+      </>
+    );
+  return value === null ? "—" : value.toLocaleString("en-IN");
+}

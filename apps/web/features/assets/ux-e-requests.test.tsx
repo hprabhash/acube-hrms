@@ -218,9 +218,17 @@ describe("AssetRequests sheet (UX-E-120, UX-E-122)", () => {
 
   it("shows a viewer and one's own request as Details with no actions", async () => {
     const user = userEvent.setup();
-    const { api } = it_([request({ employee: arjun, status: "with_vendor", resolutionNote: "At the service centre" })]);
+    const { api, calls } = it_([request({ employee: arjun, status: "with_vendor", resolutionNote: "At the service centre" })]);
     render(<AssetRequests api={api} canManage={false} myEmployeeId={null} />);
-    await user.click(await screen.findByRole("button", { name: "With vendor" }));
+    // UX-E-121: the stage is picked in the Filter menu, under Open / Closed / All.
+    await screen.findByRole("table", { name: "Requests to IT" });
+    screen.getByRole("button", { name: "Filter" }).focus();
+    await user.keyboard("{Enter}");
+    (await screen.findByRole("menuitem", { name: /Stage/ })).focus();
+    await user.keyboard("{ArrowRight}");
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: "With vendor" }));
+    await user.keyboard("{Escape}{Escape}");
+    await waitFor(() => expect(calls.some((c) => c.search.includes("status=with_vendor"))).toBe(true));
     const table = await screen.findByRole("table", { name: "Requests to IT" });
     await user.click(within(table).getByRole("button", { name: "Details of Arjun S's repair request" }));
     const sheet = await screen.findByRole("dialog", { name: "Lenovo ThinkPad T14" });

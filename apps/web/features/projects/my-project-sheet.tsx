@@ -30,7 +30,10 @@ export type HoursRow = {
 export const hoursText = (h: number) => `${h.toLocaleString("en-IN", { maximumFractionDigits: 2 })} h`;
 
 const weekDay = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-const weekLabel = (iso: string) => weekDay.format(new Date(`${iso}T00:00:00Z`));
+/** "30 Nov" for a week's Monday. */
+export const weekLabel = (iso: string) => weekDay.format(new Date(`${iso}T00:00:00Z`));
+/** The weeks' figures in words, for a chart's name: "week of 23 Nov 9 h, week of 30 Nov 10 h". */
+export const weeksInWords = (weeks: readonly { weekStart: string; hours: number }[]) => weeks.map((w) => `week of ${weekLabel(w.weekStart)} ${hoursText(w.hours)}`).join(", ");
 
 const initials = (name: string) =>
   name
@@ -208,7 +211,7 @@ function Weeks({ weeks }: { weeks: readonly { weekStart: string; hours: number }
   return (
     <section className="grid gap-2">
       <h3 className="text-[13px] font-semibold text-ac-fg">Weekly hours</h3>
-      <div role="img" aria-label={`Your hours in the last ${weeks.length} weeks: ${weeks.map((w) => `week of ${weekLabel(w.weekStart)} ${hoursText(w.hours)}`).join(", ")}`} className="grid gap-1.5">
+      <div role="img" aria-label={`Your hours in the last ${weeks.length} weeks: ${weeksInWords(weeks)}`} className="grid gap-1.5">
         <div className="flex h-24 items-end gap-1.5">
           {weeks.map((w, i) => (
             <span key={w.weekStart} className="flex h-full flex-1 flex-col justify-end gap-1">
