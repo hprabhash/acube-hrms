@@ -1,8 +1,9 @@
 // System pages (ADM-003; SystemPages.dc.html of the 2026-12-12 design): what people see
 // when a page is out of reach, missing or broken. Each state names itself, says what
-// happened in plain words and always offers a way back. Buttons the design shows for
-// modules not built yet (help desk "Request access", "Report a broken link",
-// "Contact support") are left out rather than linked to nothing (IMP-085).
+// happened in plain words and always offers a way back. The design's help desk actions
+// ("Request access", "Report a broken link", "Contact support") were left out while the help desk
+// was not built (IMP-085); it is now (HELP-001), so inside the app they open it (UX-A-043 to 045).
+// Outside the app shell, where the visitor may not be signed in, they are still left out.
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -23,7 +24,7 @@ describe("NoAccess (403)", () => {
     expect(screen.getByRole("heading", { level: 2, name: "You don't have access to payroll runs" })).toBeTruthy();
     expect(alert.textContent).toMatch(/organisation administrator/);
     expect(screen.getByRole("link", { name: "Go to your dashboard" }).getAttribute("href")).toBe("/");
-    expect(screen.queryByRole("link", { name: /Request access/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "Request access" }).getAttribute("href")).toBe("/helpdesk");
     expect(await axeViolations(container)).toEqual([]);
   });
 });
@@ -38,6 +39,11 @@ describe("NotFoundState (404)", () => {
     expect(screen.getByRole("link", { name: "Go to your dashboard" }).getAttribute("href")).toBe("/");
     expect(screen.queryByRole("link", { name: /Report a broken link/ })).toBeNull();
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("inside the app, offers to report the broken link to the help desk", () => {
+    render(<NotFoundState withSearch />);
+    expect(screen.getByRole("link", { name: "Report a broken link" }).getAttribute("href")).toBe("/helpdesk");
   });
 
   it("suggests search only where the search box is on the page", () => {
@@ -67,6 +73,19 @@ describe("ServerErrorState (500)", () => {
     expect(retry).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("link", { name: "Go to your dashboard" }).getAttribute("href")).toBe("/");
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("inside the app, copies the error ID and offers the help desk", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const error = Object.assign(new Error("x"), { digest: "4031985526" });
+    render(<ServerErrorState error={error} retry={() => {}} inShell />);
+    await user.click(screen.getByRole("button", { name: "Copy error ID" }));
+    expect(writeText).toHaveBeenCalledWith("4031985526");
+    expect((await screen.findByRole("status")).textContent).toBe("Error ID copied");
+    expect(screen.getByRole("link", { name: "Contact support" }).getAttribute("href")).toBe("/helpdesk");
+    expect(screen.queryByRole("link", { name: "Go to your dashboard" })).toBeNull();
   });
 
   it("leaves the error ID out when there is none", () => {

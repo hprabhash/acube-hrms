@@ -19,7 +19,7 @@ export function ActivateHelp() {
         <FormTile>
           <UserPlus size={19} strokeWidth={1.75} />
         </FormTile>
-        <h1 className="text-[22px] leading-7 font-bold text-ac-fg">Activate your account</h1>
+        <h1 className="text-[22px] leading-7 font-[650] tracking-[-.015em] text-ac-fg">Activate your account</h1>
         <p className="mt-[3px] text-[13px] text-ac-muted">New joiners activate from the invitation their HR team emails them.</p>
       </div>
       <ol aria-label="How to activate" className="m-0 grid list-none gap-2.5 p-0">

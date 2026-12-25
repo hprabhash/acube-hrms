@@ -341,9 +341,17 @@ export function NoAccess({ what }: { what: string }) {
       title={`You don't have access to ${what}`}
       level={2}
       actions={
-        <Link href="/" className={primaryClass}>
-          Go to your dashboard
-        </Link>
+        <>
+          <Link href="/" className={primaryClass}>
+            Go to your dashboard
+          </Link>
+          {/* UX-A-045: the design's "Request access" opens the help desk, which every signed-in
+              user can reach; NoAccess renders only inside the app. No "logged for security" foot:
+              a refused page view is not audited. */}
+          <Link href="/helpdesk" className={buttonClass}>
+            Request access
+          </Link>
+        </>
       }
     >
       <p>If you need it for your work, ask your organisation administrator for access.</p>

@@ -91,7 +91,7 @@ export function AcceptInvitationForm({
           <UserPlus size={19} strokeWidth={1.75} />
         </FormTile>
         <p className="text-[13px] font-medium text-ac-muted">Welcome to ACUBE</p>
-        <h1 className="text-[22px] leading-7 font-bold text-ac-fg">Join {invitation.organizationName}</h1>
+        <h1 className="text-[22px] leading-7 font-[650] tracking-[-.015em] text-ac-fg">Join {invitation.organizationName}</h1>
         <p className="text-[14px] text-ac-muted">
           Invitation for <span className="font-medium text-ac-fg">{invitation.email}</span>
           {" · "}expires {formatDateTime(invitation.expiresAt, ZONE)}

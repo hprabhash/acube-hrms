@@ -11,7 +11,7 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
       <title>Something went wrong · ACUBE HRMS</title>
       <AppHeader title="Something went wrong" />
       <PageMain>
-        <ServerErrorState error={error} retry={retry} />
+        <ServerErrorState error={error} retry={retry} inShell />
       </PageMain>
     </>
   );

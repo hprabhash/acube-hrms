@@ -1,14 +1,15 @@
 "use client";
 // The 404, 500, 503, 401 and offline states of SystemPages.dc.html (ADM-003, IMP-085,
 // IMP-127). The design's
-// "Report a broken link" and "Contact support" open the help desk, which is not built
-// yet, so they are left out rather than linked to nothing. "Our team has been alerted
+// "Report a broken link" and "Contact support" open the help desk (HELP-001) inside the app; outside
+// it the visitor may not be signed in, so they are left out there (UX-A-043, UX-A-044). "Our team has been alerted
 // automatically" and "Your data is safe" are left out too: nothing alerts anyone yet, and a write
 // can fail part-way.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Clock, Search, Server, Settings, WifiOff } from "lucide-react";
-import { Busy, buttonClass, primaryClass } from "@/components/app/kit";
+import { useState } from "react";
+import { Clock, Copy, Search, Server, Settings, WifiOff } from "lucide-react";
+import { Busy, IconTip, buttonClass, primaryClass } from "@/components/app/kit";
 import { SystemState } from "@/components/app/system-state";
 
 export function NotFoundState({ withSearch = false }: { withSearch?: boolean }) {
@@ -21,9 +22,16 @@ export function NotFoundState({ withSearch = false }: { withSearch?: boolean }) 
       kicker="Page not found"
       title="We couldn't find that page"
       actions={
-        <Link href="/" className={primaryClass}>
-          Go to your dashboard
-        </Link>
+        <>
+          <Link href="/" className={primaryClass}>
+            Go to your dashboard
+          </Link>
+          {withSearch && (
+            <Link href="/helpdesk" className={buttonClass}>
+              Report a broken link
+            </Link>
+          )}
+        </>
       }
       foot={pathname ? `Requested ${pathname}` : undefined}
     >
@@ -36,7 +44,7 @@ export function NotFoundState({ withSearch = false }: { withSearch?: boolean }) 
 }
 
 /** Shows only the digest: a raw message can carry server details (Next.js hides them in production too). */
-export function ServerErrorState({ error, retry }: { error: unknown; retry: () => void }) {
+export function ServerErrorState({ error, retry, inShell = false }: { error: unknown; retry: () => void; inShell?: boolean }) {
   const digest =
     error instanceof Error && typeof (error as Error & { digest?: unknown }).digest === "string"
       ? (error as Error & { digest: string }).digest
@@ -53,9 +61,15 @@ export function ServerErrorState({ error, retry }: { error: unknown; retry: () =
           <button type="button" className={primaryClass} onClick={retry}>
             Try again
           </button>
-          <Link href="/" className={buttonClass}>
-            Go to your dashboard
-          </Link>
+          {inShell ? (
+            <Link href="/helpdesk" className={buttonClass}>
+              Contact support
+            </Link>
+          ) : (
+            <Link href="/" className={buttonClass}>
+              Go to your dashboard
+            </Link>
+          )}
         </>
       }
     >
@@ -64,9 +78,35 @@ export function ServerErrorState({ error, retry }: { error: unknown; retry: () =
         <p className="mx-auto inline-flex h-[34px] items-center gap-2.5 rounded-[9px] border border-ac-border bg-ac-surface-2 px-3 text-[12.5px]">
           <span className="text-ac-muted">Error ID</span>
           <code className="font-mono text-ac-fg">{digest}</code>
+          {inShell && <CopyErrorId id={digest} />}
         </p>
       )}
     </SystemState>
+  );
+}
+
+/** The design's 26px copy button beside the error ID (SystemPages.dc.html L1327), with a polite
+ * confirmation in place of the design's toast. */
+function CopyErrorId({ id }: { id: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <>
+      <IconTip tip="Copy error ID">
+        <button
+          type="button"
+          aria-label="Copy error ID"
+          onClick={() => {
+            void navigator.clipboard?.writeText(id).then(() => setCopied(true), () => setCopied(false));
+          }}
+          className="-mr-1.5 inline-grid size-[26px] place-items-center rounded-xs text-ac-muted transition-colors duration-(--duration-fast) hover:bg-ac-hover hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:outline-none"
+        >
+          <Copy aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
+        </button>
+      </IconTip>
+      <span role="status" className="sr-only">
+        {copied ? "Error ID copied" : ""}
+      </span>
+    </>
   );
 }
 
