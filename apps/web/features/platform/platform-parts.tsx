@@ -2,6 +2,7 @@
 // Shared pieces of the platform screens (IMP-130): the API client for the platform session, loading
 // with a signed-out answer sent to the platform's own sign-in (never the company sign-in), dates,
 // and the company health pill.
+import { fullLoad } from "@/lib/full-load";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { LogIn } from "lucide-react";
@@ -36,7 +37,7 @@ export function usePlatformLoad<T>(load: () => Promise<Load<T>>): { state: Loadi
     void load().then((r) => {
       if (n !== seq.current) return;
       setState(r);
-      if (r.kind === "signed_out") window.location.assign("/platform/sign-in");
+      if (r.kind === "signed_out") fullLoad("/platform/sign-in");
     });
   }, [load]);
   useEffect(() => run(), [run]);

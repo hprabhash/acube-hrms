@@ -3,6 +3,7 @@
 // reloads at "/", so the server reads the new session; there is no return-to
 // parameter, so a link cannot send anyone elsewhere (IMP-054). "Continue with
 // Google" appears once the server says it offers Google (IMP-149).
+import { fullLoad } from "@/lib/full-load";
 import { useEffect, useMemo, useState } from "react";
 import { createApiClient } from "@acube/api-client";
 import { getSignInMethods } from "@/features/security/google-client";
@@ -31,7 +32,7 @@ export function SignInClient({ problem, twoStepFirst = false }: { problem?: "goo
       google={google}
       problem={problem}
       twoStepFirst={twoStepFirst}
-      onSignedIn={() => window.location.assign("/")}
+      onSignedIn={() => fullLoad("/")}
     />
   );
 }

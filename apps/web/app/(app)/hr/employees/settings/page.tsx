@@ -1,6 +1,7 @@
 // HR › Employees › Records settings (Z-41c2, IMP-342): the certification reminder days. Read by
 // employee records holders, changed by records managers for all branches; an org admin can lock
 // them in Admin › Policy settings. The API checks again.
+import Link from "next/link";
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
@@ -18,9 +19,9 @@ export default async function RecordSettingsPage() {
       <AppHeader title="Records settings" />
       <PageMain>
         <p className="text-[13px]">
-          <a href="/hr/employees" className="text-ac-link hover:underline">
+          <Link href="/hr/employees" className="text-ac-link hover:underline">
             ← Employees
-          </a>
+          </Link>
         </p>
         <PageHeader title="Records settings" description="How the company keeps employee records: when people are reminded that a certification expires." />
         {can("employees.records.view", "employees.records.manage") ? (

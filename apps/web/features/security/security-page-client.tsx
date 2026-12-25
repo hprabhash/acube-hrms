@@ -2,10 +2,11 @@
 // Wires My profile · Security to the same-origin API. A finished change that
 // alters the session reloads the page, so the new session cookie, CSRF token and
 // two-step state come from the server; the message rides in the query once.
+import { fullLoad } from "@/lib/full-load";
 import { useEffect, useMemo } from "react";
 
 // Module-level, so its identity never changes: the lists reload when it does (L5).
-const goToSignIn = () => window.location.assign("/sign-in");
+const goToSignIn = () => fullLoad("/sign-in");
 import { createApiClient } from "@acube/api-client";
 import {
   changeMyPassword,
@@ -72,7 +73,7 @@ export function SecurityPageClient({
       notice={notice}
       googleReturned={googleReturned}
       onRedirect={(url) => window.location.assign(url)}
-      onDone={(done: SecurityDone) => window.location.assign(`/me/profile/security?done=${done}`)}
+      onDone={(done: SecurityDone) => fullLoad(`/me/profile/security?done=${done}`)}
       onSignedOut={goToSignIn}
     />
   );

@@ -4,6 +4,7 @@
 // off with a reason. This is the recovery for a company whose org admins are all outside the list.
 // The platform never sees the ranges, and learns only whether the list was on. The ranges are kept,
 // and the company's audit log shows the switch-off with the reason.
+import { fullLoad } from "@/lib/full-load";
 import { useId, useState, type FormEvent } from "react";
 import { Network } from "lucide-react";
 import { buttonClass, Busy, dangerClass, inputClass } from "@/components/app/kit";
@@ -38,7 +39,7 @@ export function NetworkRecovery({ companyName, run }: { companyName: string; run
       setReason("");
       return;
     }
-    if (out.kind === "signed_out") return window.location.assign("/platform/sign-in");
+    if (out.kind === "signed_out") return fullLoad("/platform/sign-in");
     setProblem(PROBLEM[out.kind] ?? "Something went wrong. Try again.");
   }
 

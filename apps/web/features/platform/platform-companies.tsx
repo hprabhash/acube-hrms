@@ -4,6 +4,7 @@
 // BR-PLAT-001), the add-company drawer (02-08-c1 fields plus the contract's address name), and
 // the company sheet with Overview and Settings (no billing, X-24; no branding, X-25; no "View
 // data", X-23), and the trial and seats set by hand (Z-50a, D-33). Suspend and reactivate ask for a reason and wait for the server (§0.5).
+import { fullLoad } from "@/lib/full-load";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Building2, CircleAlert, LayoutGrid, MailWarning, Plus, Rows3, Search, ShieldOff, ShieldCheck, Send } from "lucide-react";
@@ -335,7 +336,7 @@ function AddCompany({ create, onClose, onCreated }: { create: CompaniesActions["
       case "refused":
         return setProblem("The company could not be created. Check the first administrator's email and try again.");
       case "signed_out":
-        return window.location.assign("/platform/sign-in");
+        return fullLoad("/platform/sign-in");
       default:
         return setProblem("Something went wrong. Check your connection and try again.");
     }
@@ -465,7 +466,7 @@ function CompanySheet({
     if (out.kind === "ok") return void toasts.success({ title: "Invitation re-issued", description: "A new invitation is emailed to the first administrator. The earlier link no longer works." });
     if (out.kind === "not_available")
       return setProblem("Re-issue not available. It is allowed once an hour, only while no administrator is active and the company is not suspended.");
-    if (out.kind === "signed_out") return window.location.assign("/platform/sign-in");
+    if (out.kind === "signed_out") return fullLoad("/platform/sign-in");
     setProblem(out.kind === "not_found" ? "This company no longer exists." : "Something went wrong. Try again.");
   }
 
@@ -632,7 +633,7 @@ function StatusDialog({
     const out = await run(company.id, to, r);
     setBusy(false);
     if (out.kind === "ok") return onDone(out.tenant);
-    if (out.kind === "signed_out") return window.location.assign("/platform/sign-in");
+    if (out.kind === "signed_out") return fullLoad("/platform/sign-in");
     setProblem(
       out.kind === "no_change"
         ? `${company.name} is already ${suspend ? "suspended" : "active"}. Nothing was changed.`

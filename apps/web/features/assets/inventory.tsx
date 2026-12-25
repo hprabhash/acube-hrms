@@ -4,6 +4,8 @@
 // returns, and Edit, Hand over and Record return for assets.manage holders. Provisional
 // rules (IMP-069): custody only; loss or damage is recorded with a note, never a deduction (AST-005,
 // BR-AST-001; owner decision 2026-12-16 item 16).
+import Link from "next/link";
+import { fullLoad } from "@/lib/full-load";
 import { useEffect, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { ArrowLeft, ArrowRightLeft, CalendarClock, CircleAlert, Pencil, Plus, QrCode as QrCodeIcon, Search, Undo2, Upload, UserRoundPlus, Wrench, Save } from "lucide-react";
@@ -156,20 +158,20 @@ export function AssetInventory({
         actions={
           <>
             {/* Z-37c (D-27 (8)): the warranty and refresh due report. */}
-            <a href="/assets/due" className={buttonClass}>
+            <Link href="/assets/due" className={buttonClass}>
               <CalendarClock aria-hidden="true" className="size-4" />
               Due dates
-            </a>
+            </Link>
             {/* Z-37d (D-27 (9), (10)): labels for anyone with asset access; the import for IT. */}
-            <a href="/assets/labels" className={buttonClass}>
+            <Link href="/assets/labels" className={buttonClass}>
               <QrCodeIcon aria-hidden="true" className="size-4" />
               Labels
-            </a>
+            </Link>
             {canManage && (
-              <a href="/assets/import" className={buttonClass}>
+              <Link href="/assets/import" className={buttonClass}>
                 <Upload aria-hidden="true" className="size-4" />
                 Import CSV
-              </a>
+              </Link>
             )}
             {canManage && (
               <button
@@ -374,7 +376,7 @@ export function AssetInventory({
           api={api}
           onClose={() => setAdding(false)}
           onDone={(a) => {
-            window.location.assign(`/assets/${a.id}`);
+            fullLoad(`/assets/${a.id}`);
           }}
         />
       )}
@@ -694,13 +696,13 @@ export function AssetPage({
   };
   return (
     <div className="grid gap-6">
-      <a
+      <Link
         href="/assets"
         className="flex w-fit items-center gap-1 text-[13px] text-ac-link hover:underline"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
         All devices
-      </a>
+      </Link>
       <section
         aria-labelledby="device-h"
         className={cn(cardClass, "grid gap-4 p-5")}

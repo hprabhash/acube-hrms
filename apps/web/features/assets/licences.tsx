@@ -4,6 +4,7 @@
 // viewers read and IT writes in the branches their grant covers. IT managing the licence's branch is
 // warned once a set number of days before it expires (the assets settings, 30 by default). An
 // employee sees the software they have a seat of on My assets. The API checks again.
+import Link from "next/link";
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { AppWindow, ArrowLeft, Pencil, Plus, UserRoundPlus } from "lucide-react";
@@ -353,13 +354,13 @@ export function LicencePage({
       : undefined;
   return (
     <div className="grid gap-6">
-      <a
+      <Link
         href="/assets/licences"
         className="flex w-fit items-center gap-1 text-[13px] text-ac-link hover:underline"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
         All licences
-      </a>
+      </Link>
       <section aria-labelledby="licence-h" className={cn(cardClass, "grid gap-4 p-5")}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">

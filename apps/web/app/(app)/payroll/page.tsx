@@ -1,5 +1,6 @@
 // Payroll runs (PAY-005; Payroll.dc.html; matrix row "Payroll runs"): every month's run, with a
 // Settlements tab for the full-and-final settlements (IMP-126b).
+import Link from "next/link";
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
@@ -25,9 +26,9 @@ export default async function PayrollRunsPage() {
             {/* Z-43e (IMP-356): the tax year's pay before ACUBE, for those who run payroll. */}
             {canAll("payroll.runs.manage") && (
               <p className="text-[13px]">
-                <a href="/payroll/ytd-import" className="text-ac-link hover:underline">
+                <Link href="/payroll/ytd-import" className="text-ac-link hover:underline">
                   Import year-to-date figures
-                </a>
+                </Link>
               </p>
             )}
             <PayrollRunsScreen

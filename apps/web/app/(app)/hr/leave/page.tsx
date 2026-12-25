@@ -1,5 +1,6 @@
 // Leave policy (06-03; LVE-007; IMP-155): leave types, weekly offs and everyone's requests, and on
 // the Policy tab the leave policy's values and the year's close (owner decisions 2026-12-16).
+import Link from "next/link";
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
@@ -28,9 +29,9 @@ export default async function LeavePolicyPage({ searchParams }: { searchParams: 
             {/* Z-43d (IMP-355): opening balances from a CSV file, for those who adjust balances. */}
             {can("leave.manage") && (
               <p className="text-[13px]">
-                <a href="/hr/leave/import" className="text-ac-link hover:underline">
+                <Link href="/hr/leave/import" className="text-ac-link hover:underline">
                   Import opening balances
-                </a>
+                </Link>
               </p>
             )}
             {tab === "policy" ? (

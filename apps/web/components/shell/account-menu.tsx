@@ -3,6 +3,7 @@
 // 2026-12-12, Main.dc.html; IMP-075): the user, My profile, Notifications, the
 // theme, Help & support (the help desk; Z-51a) and Sign out. Sign out ends the session at the API (AUTH-011), then goes
 // to sign-in; if the API did not end it, the menu says so instead of pretending.
+import { fullLoad } from "@/lib/full-load";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { useTheme } from "next-themes";
@@ -97,7 +98,7 @@ export function AccountMenu({
     setLeaving(true);
     setFailed(false);
     if (await signOut(createApiClient({ getCsrfToken: () => csrfToken })))
-      return window.location.assign("/sign-in");
+      return fullLoad("/sign-in");
     setLeaving(false); // the session is still live: say so rather than pretend
     setFailed(true);
   }

@@ -4,6 +4,7 @@
 // one report's card with their leave balances and month of attendance. The API chooses the people
 // and the fields: no pay, bank, tax, statutory number, Aadhaar, personal contact or document.
 // The system keeps no photos, so initials stand in for one (IMP-238).
+import Link from "next/link";
 import { useState } from "react";
 import { Mail, Phone } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
@@ -84,9 +85,9 @@ export function MyTeamList({ api }: { api: ApiClient }) {
 export function TeamMemberDetail({ api, employeeId, today, timeZone }: { api: ApiClient; employeeId: string; today: string; timeZone: string }) {
   const [member, reload] = useLoad(() => getMember(api, employeeId), [api, employeeId]);
   const back = (
-    <a href="/team/members" className="text-[13px] font-medium text-ac-link hover:underline">
+    <Link href="/team/members" className="text-[13px] font-medium text-ac-link hover:underline">
       Back to My team
-    </a>
+    </Link>
   );
   if (member.kind === "loading") return <LoadingRows rows={4} label="Loading" />;
   if (member.kind === "not_found")

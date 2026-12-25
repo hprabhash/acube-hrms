@@ -6,6 +6,7 @@
 // attrition rate give way to its counts, and attrition to "exited in the last 12 months", because
 // there is no agreed headcount base (IMP-124 as built). "Record separation" opens HR's start form
 // here instead of the design's pointer to the profile (L2346), recorded.
+import Link from "next/link";
 import { useState } from "react";
 import {
   ChartLine,
@@ -62,13 +63,13 @@ export function HrExits({
         action={
           manages ? (
             <>
-              <a
+              <Link
                 href="/hr/exits/settings"
                 className={cn(buttonClass, "h-8 border-ac-border-strong")}
               >
                 <Settings aria-hidden="true" className="size-4" />
                 Exit settings
-              </a>
+              </Link>
               <button
                 type="button"
                 className={cn(primaryClass, "h-8 px-3.5")}

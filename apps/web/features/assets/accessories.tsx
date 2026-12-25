@@ -6,6 +6,8 @@
 // Consumables are not tracked. Assets › Accessories › Settings holds the categories and the
 // low-stock mark (area assets: versioned, audited, lockable by an org admin). The employee sees
 // what they hold on My assets.
+import Link from "next/link";
+import { fullLoad } from "@/lib/full-load";
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { ArrowLeft, CircleAlert, Lock, Pencil, Plus, Settings, UserRoundPlus } from "lucide-react";
@@ -113,10 +115,10 @@ export function AccessoryStock({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a href="/assets/accessories/settings" className={buttonClass}>
+          <Link href="/assets/accessories/settings" className={buttonClass}>
             <Settings aria-hidden="true" className="size-4" />
             Settings
-          </a>
+          </Link>
           {canManage && (
             <button
               type="button"
@@ -200,7 +202,7 @@ export function AccessoryStock({
         <AccessoryDialog
           api={api}
           onClose={() => setAdding(false)}
-          onDone={(a) => window.location.assign(`/assets/accessories/${a.id}`)}
+          onDone={(a) => fullLoad(`/assets/accessories/${a.id}`)}
         />
       )}
     </section>
@@ -377,13 +379,13 @@ export function AccessoryPage({
   };
   return (
     <div className="grid gap-6">
-      <a
+      <Link
         href="/assets/accessories"
         className="flex w-fit items-center gap-1 text-[13px] text-ac-link hover:underline"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
         All accessories
-      </a>
+      </Link>
       <section
         aria-labelledby="accessory-h"
         className={cn(cardClass, "grid gap-4 p-5")}

@@ -1,5 +1,6 @@
 // Employees (03-02; HR-002, HR-004): the company directory, and adding a person. Records holders
 // find the Aadhaar notice from here (IMP-171).
+import Link from "next/link";
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { IdCard, Landmark, Settings, Upload } from "lucide-react";
@@ -27,28 +28,28 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Se
     <>
       {records && (
         <>
-          <a href="/hr/employees/aadhaar" className={ghost}>
+          <Link href="/hr/employees/aadhaar" className={ghost}>
             <IdCard aria-hidden="true" className="size-4" />
             Aadhaar notice
-          </a>
-          <a href="/hr/employees/settings" className={ghost}>
+          </Link>
+          <Link href="/hr/employees/settings" className={ghost}>
             <Settings aria-hidden="true" className="size-4" />
             Records settings
-          </a>
+          </Link>
         </>
       )}
       {can("employees.records.manage") && (
-        <a href="/hr/employees/import" className={ghost}>
+        <Link href="/hr/employees/import" className={ghost}>
           <Upload aria-hidden="true" className="size-4" />
           Import employees
-        </a>
+        </Link>
       )}
       {/* Z-43b (IMP-353): bank managers import accounts on the same page. */}
       {can("employees.bank.manage") && (
-        <a href="/hr/employees/import#bank-account-import" className={ghost}>
+        <Link href="/hr/employees/import#bank-account-import" className={ghost}>
           <Landmark aria-hidden="true" className="size-4" />
           Import bank accounts
-        </a>
+        </Link>
       )}
     </>
   );

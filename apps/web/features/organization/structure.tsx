@@ -3,6 +3,7 @@
 // grades IMP-145).
 // Lists come from the API; people with organization.structure.manage add and edit records.
 // Each edit sends the row's version as If-Match, so a change made meanwhile is refused.
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { BadgeCheck, CalendarDays, Layers, LayoutGrid, Pencil, Plus, Search } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
@@ -202,10 +203,10 @@ export function BranchesPanel({ api, canManage, canSetShift = false, canOpenHoli
               {(canManage || canOpenHolidays) && (
                 <div className="mt-auto flex flex-wrap items-center gap-2 rounded-b-[10px] border-t border-ac-border bg-ac-surface-2 px-4 py-2.5">
                   {canOpenHolidays && (
-                    <a href="/organisation/holidays" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ac-link hover:underline">
+                    <Link href="/organisation/holidays" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ac-link hover:underline">
                       <CalendarDays aria-hidden="true" className="size-4" />
                       Holiday list <span className="sr-only">{b.name}</span>
-                    </a>
+                    </Link>
                   )}
                   {canManage && (
                     <span className="ml-auto flex flex-wrap gap-2">

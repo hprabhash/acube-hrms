@@ -2,6 +2,7 @@
 // Wires the accept-invitation screen to the same-origin API. The token is read from the
 // fragment once and removed from the address bar; the invitation is checked before anything
 // about it is shown.
+import { fullLoad } from "@/lib/full-load";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createApiClient } from "@acube/api-client";
 import { acceptInvitation, inspectInvitation, type InspectOutcome } from "./invitation-client";
@@ -11,7 +12,7 @@ import { FAILED, limitedProblem, tokenFromHash } from "./password-reset-forms";
 
 // Z-51f (KL-100): a new joiner goes on to "Get ready for day one"; that page sends a privileged
 // invitee to set up two-step first (Z-13, KL-68; 16-03-c1).
-const goHome = () => window.location.assign("/welcome");
+const goHome = () => fullLoad("/welcome");
 
 export function InvitationClient() {
   const api = useMemo(() => createApiClient(), []);

@@ -3,6 +3,7 @@
 // administrators set them by hand with a reason (there is no billing in the product, X-24): the
 // trial's last day (30 days from today suggested), and the seat limit (blank for none). The
 // server works out the state: the trial, 14 days of grace, then read-only.
+import { fullLoad } from "@/lib/full-load";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { CircleAlert } from "lucide-react";
 import { Busy, buttonClass, inputClass, primaryClass, TextField } from "@/components/app/kit";
@@ -51,7 +52,7 @@ export function TrialSeats({ company, actions }: { company: Tenant; actions: Lim
     void actions.getLimits(company.id).then((r) => {
       if (!live) return;
       if (r.kind === "ok") setLimitsState(r.limits);
-      else if (r.kind === "signed_out") window.location.assign("/platform/sign-in");
+      else if (r.kind === "signed_out") fullLoad("/platform/sign-in");
       else setFailed(true);
     });
     return () => {
@@ -140,7 +141,7 @@ function LimitsDialog({
     const out = await run(company.id, { trialEndsOn: trial || null, seatLimit: n, reason: reason.trim() });
     setBusy(false);
     if (out.kind === "ok") return onDone(out.limits);
-    if (out.kind === "signed_out") return window.location.assign("/platform/sign-in");
+    if (out.kind === "signed_out") return fullLoad("/platform/sign-in");
     setProblem(
       out.kind === "invalid"
         ? "Not saved. The trial can end at most ten years from today."

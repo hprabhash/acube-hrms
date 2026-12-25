@@ -3,6 +3,7 @@
 // as a date tile with how far off it is, then the two after it, and a link to the holiday calendar.
 // The holidays are the caller's branch's (GET /me/holidays), this year's and next year's; an optional
 // holiday counts once it is chosen and approved (Z-35b), as on the dashboard.
+import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
 import { ErrorState, LoadingRows, cardClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
@@ -40,9 +41,9 @@ export function UpcomingHolidays({ api, today }: { api: ApiClient; today: string
           </h2>
           <p className="text-[12px] text-ac-muted">Your branch&apos;s holiday calendar</p>
         </div>
-        <a href="/holidays" className="text-[13px] font-medium text-ac-link hover:underline">
+        <Link href="/holidays" className="text-[13px] font-medium text-ac-link hover:underline">
           Calendar
-        </a>
+        </Link>
       </div>
       {state.kind === "loading" ? (
         <LoadingRows rows={2} label="Loading holidays" />

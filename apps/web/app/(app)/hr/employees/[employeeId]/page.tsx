@@ -1,5 +1,6 @@
 // An employee's profile (01-02 for HR; HR-001, HR-016): details and position history, with
 // edits and position changes for records managers. The API limits it to the caller's branches.
+import Link from "next/link";
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageMain } from "@/components/app/kit";
@@ -16,9 +17,9 @@ export default async function EmployeePage({ params }: { params: Promise<{ emplo
       <AppHeader title="Employee" />
       <PageMain>
         <p className="text-[13px]">
-          <a href="/hr/employees" className="text-ac-link hover:underline">
+          <Link href="/hr/employees" className="text-ac-link hover:underline">
             ← Employees
-          </a>
+          </Link>
         </p>
         {can("employees.records.view") ? (
           <ProfileScreen

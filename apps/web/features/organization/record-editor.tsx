@@ -2,6 +2,7 @@
 // One add/edit dialog for organization records (branches, departments, designations):
 // fields are described, values are kept as text, and the API's refusals land on the field
 // they name or in the dialog's message.
+import { fullLoad } from "@/lib/full-load";
 import { useEffect, useState } from "react";
 import { FormDialog, SelectField, TextField } from "@/components/app/kit";
 import { fieldMessage } from "@/components/app/use-load";
@@ -120,7 +121,7 @@ export function RecordEditor<T>({
       return;
     }
     if (r.kind === "signed_out") {
-      window.location.assign("/sign-in");
+      fullLoad("/sign-in");
       return;
     }
     if (r.kind === "conflict") {

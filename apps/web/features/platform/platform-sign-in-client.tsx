@@ -2,6 +2,7 @@
 // Wires the platform sign-in to the same-origin API. Each new platform session brings its own CSRF
 // token, kept here for the next call. After sign-in the whole page loads /platform, so the server
 // reads the verified session; there is no return-to parameter.
+import { fullLoad } from "@/lib/full-load";
 import { useMemo, useRef } from "react";
 import { createApiClient } from "@acube/api-client";
 import { confirmEnrolment, platformSignOut, signIn, startEnrolment, verifyTwoStep } from "./platform-client";
@@ -32,5 +33,5 @@ export function PlatformSignInClient({ resume }: { resume?: PlatformSession }) {
       },
     };
   }, []);
-  return <PlatformSignIn actions={actions} resume={resume} onDone={() => window.location.assign("/platform")} />;
+  return <PlatformSignIn actions={actions} resume={resume} onDone={() => fullLoad("/platform")} />;
 }

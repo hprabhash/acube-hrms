@@ -1,4 +1,5 @@
 // Salary structures and employees' salaries (PAY-003, PAY-004; Salary.dc.html).
+import Link from "next/link";
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
@@ -20,9 +21,9 @@ export default async function SalaryStructuresPage() {
         {/* Z-43c (IMP-354): salaries from a CSV file, for those who record them. */}
         {canAll("payroll.salary.manage") && (
           <p className="text-[13px]">
-            <a href="/payroll/salary/import" className="text-ac-link hover:underline">
+            <Link href="/payroll/salary/import" className="text-ac-link hover:underline">
               Import salaries
-            </a>
+            </Link>
           </p>
         )}
         {canAll("payroll.salary.view", "payroll.salary.manage") ? (
