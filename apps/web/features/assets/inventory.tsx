@@ -41,6 +41,7 @@ import { listBranches, type Branch } from "@/features/organization/org-client";
 import { dueWords } from "./held-assets";
 import { MaintenanceLog } from "./maintenance";
 import { CategoryIcon, WarrantyBar } from "./my-assets";
+import { AssetDirectory, type DirectoryStart } from "./asset-directory";
 import {
   ASSET_STATUS_WORDS,
   CATEGORY_WORDS,
@@ -642,7 +643,29 @@ function writeOf(d: AssetDetail): AssetWrite {
   };
 }
 
+/** One device with the asset directory beside it from 900px (Assets.dc.html L1015-1016; UX-E-109).
+ * The design's "IT assets" header card is not drawn here: its four figures (tagged, assigned, in
+ * stock, in repair) need fleet totals, and the list read pages by cursor without them. */
 export function AssetPage({
+  directory,
+  ...device
+}: {
+  api: ApiClient;
+  assetId: string;
+  canManage: boolean;
+  today: string;
+  /** The directory's search and category, from the page's address. */
+  directory?: DirectoryStart;
+}) {
+  return (
+    <div className="grid items-start gap-5 min-[900px]:grid-cols-[minmax(260px,330px)_minmax(0,1fr)]">
+      <AssetDirectory api={device.api} currentId={device.assetId} start={directory} />
+      <AssetDevice {...device} />
+    </div>
+  );
+}
+
+function AssetDevice({
   api,
   assetId,
   canManage,

@@ -17,7 +17,8 @@ import type { TicketDetail } from "./helpdesk-client";
 export const attachTicketFile = (api: ApiClient, ticketId: string, fileId: string) =>
   call<TicketDetail>(() => api.POST("/tickets/{ticketId}/attachments", { params: { path: { ticketId } }, body: { fileId } }));
 
-const REFUSED: Record<string, string> = {
+/** The API's refusals of an attachment, in words; the queued files of a new ticket or a reply use them too. */
+export const ATTACH_REFUSED: Record<string, string> = {
   attachment_limit: "This ticket already has five files.",
   not_active: "This ticket no longer takes files. Refresh the page.",
 };
@@ -57,7 +58,7 @@ export function TicketAttachments({
     setBusy(false);
     if (res.kind === "signed_out") return goToSignIn();
     if (res.kind === "ok") return onAttached(res.data);
-    setProblem((res.kind === "conflict" && res.code && REFUSED[res.code]) || failMessage(res));
+    setProblem((res.kind === "conflict" && res.code && ATTACH_REFUSED[res.code]) || failMessage(res));
   }
 
   async function open(id: string) {

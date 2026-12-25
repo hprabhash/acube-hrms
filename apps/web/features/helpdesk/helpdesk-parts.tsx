@@ -5,9 +5,11 @@
 // the category tile (CI L2309), the person cell (L1341), the SLA meter (L1349, `.tmeter` L528),
 // and the tickets table in the kit's table pattern (L1074-1371): search, Filter with chips, the
 // status segment, Sort and Group (UX-E-200), and "Showing n of N" with page buttons (UX-E-201).
-// The design's card view is not drawn: the table is the only view (recorded, UX-E-200).
-import { useId, useMemo, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, CircleCheck, IndianRupee, Laptop, Layers, Search, TriangleAlert, User, Warehouse, X } from "lucide-react";
+// The Table / Card view toggle (.tview L1097-1099) draws the same tickets as cards (.tcards L1182,
+// .tcard L1258): the ticket, then its other columns as labelled lines, then Open. The choice is kept
+// in this browser, per table, as the design keeps it.
+import { useId, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, CircleCheck, IndianRupee, Laptop, Layers, LayoutGrid, Search, Table as TableIcon, TriangleAlert, User, Warehouse, X } from "lucide-react";
 import { buttonClass, IconTip, inputClass } from "@/components/app/kit";
 import { FilterMenu, type FilterField as FilterMenuField, type FilterValue } from "@/components/app/filter-menu";
 import { RadioGroup } from "@/components/app/radio-group";
@@ -219,6 +221,43 @@ function sorted(rows: readonly Ticket[], by: SortBy): Ticket[] {
 /** The page size of the tickets table (.tfoot L1364-1369). */
 export const PAGE_SIZE = 25;
 
+// The view a table was last left in (the design's store("acube.view." + key)), read without an effect.
+type View = "table" | "cards";
+const viewListeners = new Set<() => void>();
+function watchView(onChange: () => void) {
+  viewListeners.add(onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    viewListeners.delete(onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+function readView(key: string): View {
+  try {
+    return window.localStorage.getItem(key) === "cards" ? "cards" : "table";
+  } catch {
+    return "table";
+  }
+}
+function writeView(key: string, view: View) {
+  try {
+    window.localStorage.setItem(key, view);
+  } catch {
+    // Storage is off: the choice lasts for this visit only, through the listeners below.
+  }
+  viewListeners.forEach((l) => l());
+}
+
+/** One labelled line of a ticket's card (.tckv). */
+function CardLine({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-2">
+      <dt className="text-[12px] text-ac-muted">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </div>
+  );
+}
+
 export function TicketTable({
   viewer,
   title,
@@ -244,6 +283,12 @@ export function TicketTable({
   const [sortBy, setSortBy] = useState<SortBy>("default");
   const [groupBy, setGroupBy] = useState<GroupBy>("none");
   const [page, setPage] = useState(0);
+  const viewKey = `acube.view.tickets.${viewer}`;
+  const view = useSyncExternalStore(
+    watchView,
+    () => readView(viewKey),
+    (): View => "table",
+  );
   const shown = useMemo(
     () => sorted(applyFilters(rows, filters).filter((t) => inSegment(t.status, seg) && matches(t, q)), sortBy),
     [rows, filters, seg, q, sortBy],
@@ -323,7 +368,8 @@ export function TicketTable({
             </option>
           ))}
         </select>
-        <RadioGroup aria-label="Status" className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0">
+        <div className="ml-auto flex flex-wrap items-center gap-2 max-[720px]:ml-0">
+        <RadioGroup aria-label="Status" className="flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5">
           {SEGMENTS.map(([s, words]) => (
             <button
               key={s}
@@ -341,6 +387,31 @@ export function TicketTable({
             </button>
           ))}
         </RadioGroup>
+        {/* The view toggle (.tview L1097-1099; UX-E-200): two pressed buttons, each with its tooltip. */}
+        <div role="group" aria-label="View" className="flex gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5">
+          {(
+            [
+              ["table", "Table view", TableIcon],
+              ["cards", "Card view", LayoutGrid],
+            ] as const
+          ).map(([v, words, Icon]) => (
+            <IconTip key={v} tip={words}>
+              <button
+                type="button"
+                aria-label={words}
+                aria-pressed={view === v}
+                onClick={() => writeView(viewKey, v)}
+                className={cn(
+                  "grid h-[26px] w-[30px] place-items-center rounded-[7px] text-ac-muted outline-none ac-hit transition-colors duration-(--duration-fast) hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                  view === v && "bg-ac-card text-ac-fg shadow-(--ac-shadow)",
+                )}
+              >
+                <Icon aria-hidden="true" className="size-[15px]" />
+              </button>
+            </IconTip>
+          ))}
+        </div>
+        </div>
       </div>
       {filters.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
@@ -386,6 +457,69 @@ export function TicketTable({
         <div className="border-t border-ac-border px-4 py-10 text-center">
           <p className="text-[13px] font-semibold text-ac-fg">Nothing matches</p>
           <p className="mt-0.5 text-[12px] text-ac-muted">Try a different filter or search.</p>
+        </div>
+      ) : view === "cards" ? (
+        // The cards (.tcards L1182, .tcard L1258): the ticket, its other columns as labelled lines, Open.
+        <div className="grid gap-4 border-t border-ac-border bg-linear-to-b from-ac-surface-2 to-transparent to-[240px] p-4">
+          {grouped.map(([g, list]) => {
+            const groupWords = groupBy === "none" ? "" : filterValueWords(groupBy, g, viewer);
+            return (
+              <div key={g || "all"} className="grid gap-2.5">
+                {groupBy !== "none" && (
+                  <h3 className="text-[12px] font-semibold text-ac-fg-2">
+                    {groupWords} <span className="font-normal text-ac-muted tabular-nums">{list.length}</span>
+                  </h3>
+                )}
+                <ul aria-label={groupWords ? `${title}, cards: ${groupWords}` : `${title}, cards`} className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3.5">
+                  {list.map((t) => (
+                    <li key={t.id} className="min-w-0">
+                      <article
+                        aria-label={t.number}
+                        className="flex h-full min-w-0 flex-col gap-3 rounded-xl border border-ac-border bg-ac-card p-3.5 text-[13px] shadow-(--ac-shadow) transition-[translate,border-color,box-shadow] duration-(--duration-popover) ease-(--ease-out) hover:border-ac-border-strong motion-safe:hover:-translate-y-0.5"
+                      >
+                        <span className="flex min-w-0 items-start gap-[11px]">
+                          <CategoryTile category={t.category} />
+                          <span className="grid min-w-0">
+                            <span className="line-clamp-2 font-semibold break-words text-ac-fg">{t.subject}</span>
+                            <span className="truncate text-[12px] text-ac-muted">{`${t.number} · ${CATEGORY_WORDS[t.category]}`}</span>
+                          </span>
+                        </span>
+                        <dl className="grid gap-2 border-t border-ac-border pt-3">
+                          {handler && (
+                            <CardLine label="Requested by">
+                              <span className="block truncate text-ac-fg">{t.requester.name}</span>
+                            </CardLine>
+                          )}
+                          <CardLine label="Priority">
+                            <PriorityBadge priority={t.priority} />
+                          </CardLine>
+                          {handler && (
+                            <CardLine label="SLA">
+                              <SlaMeter ticket={t} />
+                            </CardLine>
+                          )}
+                          <CardLine label={handler ? "Assignee" : "Assigned to"}>
+                            <span className={cn("block truncate", t.assignee ? "text-ac-fg" : "text-ac-muted")}>{t.assignee?.name ?? "Unassigned"}</span>
+                          </CardLine>
+                          <CardLine label="Status">
+                            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <StatusPill status={t.status} viewer={viewer} />
+                              <span className="truncate text-[11.5px] text-ac-muted">{`Updated ${updatedWords(t.updatedAt, timeZone)}`}</span>
+                            </span>
+                          </CardLine>
+                        </dl>
+                        <div className="mt-auto flex justify-end">
+                          <button type="button" aria-label={`Open ${t.number}`} className={cn(buttonClass, "h-7 border-ac-border-strong px-2.5 text-[12px] font-semibold")} onClick={() => onOpen(t, shown)}>
+                            Open
+                          </button>
+                        </div>
+                      </article>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="overflow-x-auto">

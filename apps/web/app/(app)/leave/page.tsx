@@ -19,7 +19,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Search
       <AppHeader title="Leave" />
       <PageMain>
         {/* The header card with the actions and the balances band is drawn by the screen (UX-C-035). */}
-        <MyLeaveScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} startApplying={apply === "1" && session.employee != null} />
+        <MyLeaveScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} timeZone={session.organization.timezone} startApplying={apply === "1" && session.employee != null} />
       </PageMain>
     </>
   );

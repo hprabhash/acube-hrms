@@ -226,11 +226,15 @@ describe("MyAssets", () => {
       calls.find((c) => c.method === "POST" && c.url === "/me/asset-requests")
         ?.body,
     ).toMatchObject({ kind: "new_item", assetId: null });
+    // UX-E-116: Withdraw is in the request's Details sheet (MyAssets.dc.html L2653).
     await userEvent.click(
-      await screen.findByRole("button", { name: "Cancel repair request" }),
+      await screen.findByRole("button", { name: "Details of repair request, raised 10 Dec 2026" }),
     );
-    expect((await screen.findByRole("status", { name: "Request cancelled" })).textContent).toContain(
-      "Request cancelled.",
+    await userEvent.click(
+      within(await screen.findByRole("dialog", { name: "Lenovo ThinkPad T14" })).getByRole("button", { name: "Withdraw" }),
+    );
+    expect((await screen.findByRole("status", { name: "Request withdrawn" })).textContent).toContain(
+      "Your repair request is cancelled.",
     );
   });
 
@@ -242,9 +246,12 @@ describe("MyAssets", () => {
     );
     render(<MyAssets api={a} today="2026-12-12" />);
     await userEvent.click(
-      await screen.findByRole("button", { name: "Cancel repair request" }),
+      await screen.findByRole("button", { name: "Details of repair request, raised 10 Dec 2026" }),
     );
-    expect((await screen.findByRole("alert", { name: "Couldn't cancel the request" })).textContent).toContain(
+    await userEvent.click(
+      within(await screen.findByRole("dialog", { name: "Lenovo ThinkPad T14" })).getByRole("button", { name: "Withdraw" }),
+    );
+    expect((await screen.findByRole("alert", { name: "Couldn't withdraw the request" })).textContent).toContain(
       "IT has already picked this request up",
     );
 
@@ -561,9 +568,13 @@ describe("AssetRequests", () => {
     expect(calls[0]?.search).toContain("status=submitted");
     expect(table.textContent).toContain("High urgency");
     expect(within(table).getByText("Your own request")).toBeTruthy();
+    // One's own request has no stage buttons; its row still opens the Details sheet (UX-E-120).
     expect(
-      within(table).queryByRole("button", { name: /Asha A's/ }),
+      within(table).queryByRole("button", { name: /^(Approve|Reject|Send to vendor|Mark ready for pickup|Close): Asha A's/ }),
     ).toBeNull();
+    expect(
+      within(table).getAllByRole("button", { name: /Asha A's/ }).map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Details of Asha A's new item request"]);
     expect(await axeViolations(container)).toEqual([]);
     await userEvent.click(
       within(table).getByRole("button", {
@@ -629,7 +640,10 @@ describe("AssetRequests", () => {
     );
     const table = await screen.findByRole("table", { name: "Requests to IT" });
     expect(table.textContent).toContain("At the service centre");
-    expect(within(table).queryByRole("button")).toBeNull();
+    // A viewer has no stage buttons, only the row's Details (UX-E-120).
+    expect(
+      within(table).getAllByRole("button").map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Details of Arjun S's repair request"]);
     expect(calls.some((c) => c.search.includes("status=with_vendor"))).toBe(
       true,
     );

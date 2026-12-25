@@ -121,8 +121,14 @@ describe("MyLeave", () => {
     expect(within(cells).getAllByRole("listitem")[1]!.textContent).toContain("no limit");
     const table = await screen.findByRole("table");
     expect(within(table).getByText("Release week")).toBeTruthy();
-    // Pending can be cancelled; the past approved one and the rejected one cannot.
-    expect(within(table).getAllByRole("button")).toHaveLength(1);
+    // Pending can be cancelled; the past approved one and the rejected one cannot. Every request has
+    // its Details (UX-C-037), so the buttons are named rather than counted.
+    expect(within(table).getAllByRole("button").map((x) => x.getAttribute("aria-label"))).toEqual([
+      "Cancel casual leave for Mon 21 – Tue 22 Dec",
+      "Details for casual leave Mon 21 – Tue 22 Dec, pending",
+      "Details for casual leave Thu 12 – Fri 13 Nov, approved",
+      "Details for casual leave Mon 21 – Tue 22 Dec, rejected",
+    ]);
     expect(await axeViolations(container)).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Cancel casual leave for Mon 21 – Tue 22 Dec" }));
     expect((await screen.findByRole("status", { name: "Leave cancelled" })).textContent).toContain("is cancelled");

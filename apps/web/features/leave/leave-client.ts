@@ -143,6 +143,9 @@ export const adjust = (api: ApiClient, employeeId: string, body: Schemas["LeaveA
 // ---- Approvals ----
 export const inbox = async (api: ApiClient, cursor?: string) =>
   page<ApprovalRequest>(await call(() => api.GET("/approvals/inbox", { params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } } })));
+/** One approval with its steps (UX-C-037): who approves each, who decided it, when and with what comment. */
+export const getApproval = (api: ApiClient, requestId: string) =>
+  call<ApprovalRequest>(() => api.GET("/approvals/requests/{requestId}", { params: { path: { requestId } } }));
 /** Z-31b (D-21): one decision for up to 50 steps; each item's outcome comes back. */
 export const decideInBulk = (api: ApiClient, decision: "approve" | "reject", items: { requestId: string; stepId: string }[], comment?: string) =>
   call<{ data: { requestId: string; stepId: string; outcome: "decided" | "refused"; code: string | null; message: string | null }[] }>(() =>

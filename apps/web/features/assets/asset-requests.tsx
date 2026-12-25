@@ -3,9 +3,12 @@
 // request on: approve or reject (a reason), send to the vendor, mark ready, close. Provisional
 // rules (IMP-069): IT decides itself; no manager or finance step (X-27); one cannot move one's
 // own request.
+// A row opens the request's side sheet (MyAssets.dc.html L2645-2661; UX-E-120, UX-E-122): Overview and
+// Activity, and the same stage actions as the row. The design's bulk select is not drawn: the API
+// moves one request at a time (POST /asset-requests/{id}/advance) and has no bulk operation.
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { Check, CircleCheck, PackageCheck, Plus, RefreshCw, Send, Undo2, Wrench, X } from "lucide-react";
+import { Check, CircleCheck, PackageCheck, Send, X } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -16,6 +19,7 @@ import {
   TextField,
   buttonClass,
   cardClass,
+  primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
@@ -23,6 +27,8 @@ import { cn } from "@/lib/utils";
 import { toasts } from "@/components/app/toast";
 import { Avatar, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { RequestStatusPill, StageTrack } from "./my-assets";
+import { sheetButton } from "./record-sheet";
+import { KIND_ICON, RequestSheet } from "./request-sheet";
 import {
   KIND_WORDS,
   NEXT_STAGES,
@@ -36,8 +42,6 @@ import {
   type AssetRequestStatus,
 } from "./assets-client";
 
-// The type tile (L2635): Wrench, RefreshCw, Plus, and Undo2 for a return.
-const KIND_ICON = { repair: Wrench, replacement: RefreshCw, new_item: Plus, return: Undo2 } as const;
 // The stage buttons' icons (L2636; UX-E-120): Approve Check, Reject X, Send to vendor Send.
 const STAGE_ICON: Partial<Record<AssetRequestStatus, typeof Check>> = {
   approved: Check,
@@ -80,9 +84,13 @@ export function AssetRequests({
     request: AssetRequest;
     to: AssetRequestStatus;
   } | null>(null);
+  // The open sheet keeps the request as last read, so it stays open when a move takes the request
+  // out of the stage the list shows.
+  const [opened, setOpened] = useState<AssetRequest | null>(null);
   const extra = more?.key === status ? more : null;
   const rows =
     state.kind === "ok" ? [...state.data.data, ...(extra?.data ?? [])] : [];
+  const stagesFor = (q: AssetRequest) => (canManage && q.employee.id !== myEmployeeId ? (NEXT_STAGES[q.status] ?? []) : []);
   const next = extra
     ? extra.next
     : state.kind === "ok"
@@ -190,8 +198,8 @@ export function AssetRequests({
               <tbody>
                 {rows.map((q) => {
                   const own = q.employee.id === myEmployeeId;
-                  const stages =
-                    canManage && !own ? (NEXT_STAGES[q.status] ?? []) : [];
+                  const stages = stagesFor(q);
+                  const review = stages.length > 0 && q.status === "submitted";
                   return (
                     <tr
                       key={q.id}
@@ -275,6 +283,15 @@ export function AssetRequests({
                               Your own request
                             </span>
                           )}
+                          {/* C.btn L2645: "Review" while it waits for IT's decision, else "Details". */}
+                          <button
+                            type="button"
+                            className={buttonClass}
+                            aria-label={`${review ? "Review" : "Details of"} ${q.employee.displayName}'s ${KIND_WORDS[q.kind].toLowerCase()} request`}
+                            onClick={() => setOpened(q)}
+                          >
+                            {review ? "Review" : "Details"}
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -299,6 +316,28 @@ export function AssetRequests({
           </div>
         )}
       </section>
+      {opened && (
+        <RequestSheet
+          request={opened}
+          viewer="it"
+          onClose={() => setOpened(null)}
+          actions={
+            stagesFor(opened).length > 0
+              ? stagesFor(opened).map((to, i, all) => {
+                  const Icon = STAGE_ICON[to];
+                  // The design's primary action is the one that moves the request on (L2648-2651).
+                  const primary = to !== "rejected" && (all.length === 1 || to === "approved" || (opened.status === "approved" && to === "with_vendor"));
+                  return (
+                    <button key={to} type="button" className={cn(primary ? primaryClass : buttonClass, sheetButton)} onClick={() => setMoving({ request: opened, to })}>
+                      {Icon && <Icon aria-hidden="true" className="size-3.5" />}
+                      {STAGE_ACTIONS[to]}
+                    </button>
+                  );
+                })
+              : undefined
+          }
+        />
+      )}
       {moving && (
         <AdvanceDialog
           api={api}
@@ -307,6 +346,7 @@ export function AssetRequests({
           onClose={() => setMoving(null)}
           onDone={(q) => {
             setMoving(null);
+            setOpened((o) => (o?.id === q.id ? q : o));
             toasts.success({
               title: "Request updated",
               description: `${q.employee.displayName}'s request is now: ${REQUEST_STATUS_WORDS[q.status].toLowerCase()}.`,

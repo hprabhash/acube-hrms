@@ -470,4 +470,70 @@ describe("the export's layout (UX-E-401 to 413)", () => {
     await user.type(screen.getByRole("searchbox", { name: "Search team" }), "ravi");
     expect(within(table()).queryByText("Asha A")).toBeNull();
   });
+
+  it("sorts the team's reviews from the Sort menu (UX-E-408)", async () => {
+    const zoya = { employeeId: "e3", employeeCode: "ATS-000003", name: "Zoya Z", department: "Design" };
+    const list = [
+      appraisal({ id: "a1", employee: ravi, stage: "manager_review", canRate: true }),
+      appraisal({ id: "a2", employee: zoya, stage: "hr_review", rating: { ...rating, rating: 5, label: "Far exceeded" } }),
+      appraisal({ id: "a3", employee: asha, stage: "signed_off", rating: { ...rating, rating: 2, label: "Partly met" } }),
+      appraisal({ id: "a0", employee: asha, cycle: cycle({ id: "c0", year: 2025, status: "closed" }), stage: "signed_off", rating }),
+    ];
+    const { api: a } = api((c) => (c.url === "/team/appraisals" ? [200, { data: list }] : undefined));
+    const user = userEvent.setup();
+    const { container } = render(<TeamAppraisals api={a} today="2027-01-20" />);
+    await screen.findByRole("heading", { level: 1, name: "Team appraisals" });
+    await user.click(within(screen.getByRole("radiogroup", { name: "Show" })).getByRole("radio", { name: /^All\s*4$/ }));
+    const names = () =>
+      within(screen.getByRole("region", { name: "Team appraisals table" }))
+        .getAllByRole("row")
+        .slice(1)
+        .map((r) => /View (.+)$/.exec(within(r).getByRole("button", { name: /^View / }).getAttribute("aria-label")!)![1] + " " + /\b20\d\d\b/.exec(r.textContent!)![0]);
+    // The list as the API orders it: the newest cycle first.
+    expect(names()).toEqual(["Ravi K 2026", "Zoya Z 2026", "Asha A 2026", "Asha A 2025"]);
+    expect(screen.getByText("Showing 4 of 4")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+    // Each choice closes the menu, so it is opened again for the next one.
+    const pick = async (item: string) => {
+      await user.click(screen.getByRole("button", { name: /^Sort: / }));
+      await user.click(await screen.findByRole("menuitemradio", { name: item }));
+    };
+    expect(screen.getByRole("button", { name: "Sort: Cycle, descending" })).toBeTruthy();
+    await pick("Employee");
+    await pick("Ascending");
+    expect(screen.getByRole("button", { name: "Sort: Employee, ascending" })).toBeTruthy();
+    expect(names()).toEqual(["Asha A 2026", "Asha A 2025", "Ravi K 2026", "Zoya Z 2026"]);
+    await pick("Your rating");
+    // The lowest rating first; the one not rated yet stays last in either direction.
+    expect(names()).toEqual(["Asha A 2026", "Asha A 2025", "Zoya Z 2026", "Ravi K 2026"]);
+    await pick("Descending");
+    expect(names()).toEqual(["Zoya Z 2026", "Asha A 2025", "Asha A 2026", "Ravi K 2026"]);
+    await pick("Status");
+    await pick("Ascending");
+    // Needs your rating, Rated, then Signed off.
+    expect(names()).toEqual(["Ravi K 2026", "Zoya Z 2026", "Asha A 2026", "Asha A 2025"]);
+    await pick("Cycle");
+    expect(names()).toEqual(["Asha A 2025", "Ravi K 2026", "Zoya Z 2026", "Asha A 2026"]);
+  });
+
+  it("pages a long team list 25 at a time (UX-E-408)", async () => {
+    const list = Array.from({ length: 30 }, (_, i) =>
+      appraisal({ id: `a${i}`, employee: { employeeId: `e${i}`, employeeCode: `ATS-0001${String(i).padStart(2, "0")}`, name: `Person ${String(i).padStart(2, "0")}`, department: null }, stage: "self_review" }),
+    );
+    const { api: a } = api((c) => (c.url === "/team/appraisals" ? [200, { data: list }] : undefined));
+    const user = userEvent.setup();
+    render(<TeamAppraisals api={a} today="2027-01-20" />);
+    await screen.findByRole("heading", { level: 1, name: "Team appraisals" });
+    const rows = () => within(screen.getByRole("region", { name: "Team appraisals table" })).getAllByRole("row").length - 1;
+    expect(rows()).toBe(25);
+    expect(screen.getByText("Showing 25 of 30")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Previous page" }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(rows()).toBe(5);
+    expect(screen.getByText("Showing 5 of 30")).toBeTruthy();
+    // A search starts again from the first page.
+    await user.type(screen.getByRole("searchbox", { name: "Search team" }), "Person 0");
+    expect(rows()).toBe(10);
+    expect(screen.getByText("Showing 10 of 10")).toBeTruthy();
+  });
 });

@@ -38,6 +38,7 @@ import {
   type TicketMessage,
 } from "./helpdesk-client";
 import { TicketAttachments } from "./ticket-attachments";
+import { FileQueue, sendQueue, TICKET_FILE_LIMIT, useFileQueue } from "./file-queue";
 import {
   activityWords,
   CATEGORY_WORDS,
@@ -479,6 +480,13 @@ export function TicketSheet({
         <MessageDialog
           kind={modal}
           detail={d}
+          api={api}
+          putFetch={putFetch}
+          onAttached={(next) => {
+            // The files are on the ticket whether or not the reply then goes out: show them.
+            setFresh({ of: state, data: next });
+            onChanged();
+          }}
           send={(text) =>
             modal === "reply"
               ? replyToTicket(api, t.id, text)
@@ -540,8 +548,34 @@ const WORDS: Record<MessageKind, { title: (d: TicketDetail) => string; descripti
   },
 };
 
-function MessageDialog({ kind, detail, send, onClose, onDone }: { kind: MessageKind; detail: TicketDetail; send: (text: string) => Promise<Result<TicketDetail>>; onClose: () => void; onDone: (d: TicketDetail) => void }) {
+function MessageDialog({
+  kind,
+  detail,
+  api,
+  putFetch,
+  onAttached,
+  send,
+  onClose,
+  onDone,
+}: {
+  kind: MessageKind;
+  detail: TicketDetail;
+  api: ApiClient;
+  putFetch?: typeof fetch;
+  /** The ticket after a reply's files were attached to it. */
+  onAttached: (d: TicketDetail) => void;
+  send: (text: string) => Promise<Result<TicketDetail>>;
+  onClose: () => void;
+  onDone: (d: TicketDetail) => void;
+}) {
   const [text, setText] = useState("");
+  // "Attach a file" on a reply (L2336; UX-E-203), while the ticket takes files: the chosen files are
+  // attached to the ticket first, then the reply is sent, so a reply never goes out saying "see the
+  // file" without it. A file that fails holds the reply back with its reason beside it.
+  const queue = useFileQueue();
+  const takesFiles = kind === "reply" && detail.actions.includes("attach");
+  // Room left on the ticket: its files (those just attached from here are among them) and the ones still queued.
+  const room = TICKET_FILE_LIMIT - (detail.attachments?.length ?? 0) - queue.items.filter((q) => q.state !== "attached").length;
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -556,6 +590,15 @@ function MessageDialog({ kind, detail, send, onClose, onDone }: { kind: MessageK
     setProblem(null);
     if (messageError(kind, text)) return focusFirstError();
     setBusy(true);
+    if (queue.items.some((q) => q.state !== "attached")) {
+      const out = await sendQueue(api, detail.ticket.id, queue.items, queue.patch, putFetch);
+      if (out.signedOut) return goToSignIn();
+      if (out.detail) onAttached(out.detail);
+      if (out.failed > 0) {
+        setBusy(false);
+        return setProblem("The reply was not sent: a file couldn't be attached. Remove it or try again.");
+      }
+    }
     const r = await send(text.trim());
     setBusy(false);
     if (r.kind === "ok") return onDone(r.data);
@@ -594,6 +637,7 @@ function MessageDialog({ kind, detail, send, onClose, onDone }: { kind: MessageK
             {error}
           </p>
         )}
+        {takesFiles && <FileQueue label="Attach a file" items={queue.items} room={room} disabled={busy} onAdd={queue.add} onRemove={queue.remove} />}
       </div>
     </FormDialog>
   );

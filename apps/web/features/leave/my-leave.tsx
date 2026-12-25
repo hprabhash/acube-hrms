@@ -3,7 +3,8 @@
 // for the year with the days carried forward, their requests with cancel, Apply leave with a
 // live day count and the balance after (and the maternity facts the policy needs), and work
 // from home with this month's days against the company's cap (owner decisions 2026-12-16,
-// items 4, 5, 21, 30). Attachments and the team's absences are not built here.
+// items 4, 5, 21, 30). Every request opens its Details sheet (request-sheet.tsx; UX-C-037): the
+// approval steps, the request's facts and its history, with Cancel request and Apply again.
 import { dropParam, onQuickAction } from "@/features/shell/header-logic";
 import { useEffect, useState, type ReactNode } from "react";
 import type { ApiClient } from "@acube/api-client";
@@ -56,6 +57,7 @@ import { wfhMonthUsed, wfhProblem } from "./leave-policy-logic";
 import { CompOffSection } from "./comp-off";
 import { MyEncashment } from "./encashment";
 import { AttachCertificate, LeaveDocumentLinks } from "./leave-documents";
+import { LeaveRequestSheet } from "./request-sheet";
 import { MaternityBenefits } from "./maternity-benefits";
 import { TeamAwayCard } from "./team-away";
 import { UpcomingHolidays } from "./upcoming-holidays";
@@ -160,10 +162,13 @@ export function MyLeave({
   api,
   today,
   startApplying = false,
+  timeZone = "UTC",
   putFetch,
 }: {
   api: ApiClient;
   today: string;
+  /** The company's time zone, for the times in a request's Details; the page always passes it. */
+  timeZone?: string;
   /** Opened from the top bar's quick action (IMP-075). */
   startApplying?: boolean;
   /** For tests: the certificate upload's PUT to the signed URL (Z-30a2). */
@@ -173,6 +178,9 @@ export function MyLeave({
   const [balances, reloadBalances] = useLoad(() => myBalances(api, year), [api, year]);
   const [requests, reloadRequests] = useLoad(() => allPages((c) => myRequests(api, c)), [api]);
   const [applying, setApplying] = useState(startApplying);
+  // The request whose Details sheet is open, and the type "Apply again" starts Apply leave with.
+  const [openedId, setOpenedId] = useState<string | null>(null);
+  const [againType, setAgainType] = useState<string | undefined>(undefined);
   const [wfh, reloadWfh] = useLoad(() => myWorkFromHome(api), [api]);
   const [requestingWfh, setRequestingWfh] = useState(false);
   // The quick action's ?apply=1 has done its work: a reload should not reopen the dialog.
@@ -217,6 +225,7 @@ export function MyLeave({
     if (res.kind === "signed_out") return goToSignIn();
     if (res.kind === "ok") {
       toasts.success({ title: "Leave cancelled", description: `Your ${r.leaveType.name.toLowerCase()} for ${dateRange(r)} is cancelled.` });
+      setOpenedId((id) => (id === r.id ? null : id));
       return reload();
     }
     toasts.error({
@@ -232,6 +241,9 @@ export function MyLeave({
     (r) => !q || [r.leaveType.name, r.reason ?? "", dateRange(r)].some((t) => t.toLowerCase().includes(q)),
   );
   const counts = (s: LeaveRequest["status"]) => all.filter((r) => r.status === s).length;
+  // Pending leave, or approved leave that has not started, can be cancelled; the server decides again.
+  const canCancel = (r: LeaveRequest) => r.status === "pending" || (r.status === "approved" && r.startDate > today);
+  const opened = openedId ? (all.find((r) => r.id === openedId) ?? null) : null;
 
   return (
     <div className="grid gap-5">
@@ -341,7 +353,7 @@ export function MyLeave({
               </thead>
               <tbody>
                 {shown.map((r) => {
-                  const cancellable = r.status === "pending" || (r.status === "approved" && r.startDate > today);
+                  const cancellable = canCancel(r);
                   // Z-30a2: a certificate is attached to pending or approved leave only.
                   const open = r.status === "pending" || r.status === "approved";
                   return (
@@ -395,6 +407,9 @@ export function MyLeave({
                             </Busy>
                           </button>
                         )}
+                        <button type="button" className={buttonClass} aria-label={`Details for ${r.leaveType.name.toLowerCase()} ${dateRange(r)}, ${STATUS_LABEL[r.status].toLowerCase()}`} onClick={() => setOpenedId(r.id)}>
+                          Details
+                        </button>
                         </div>
                       </td>
                     </tr>
@@ -435,14 +450,38 @@ export function MyLeave({
         />
       )}
 
+      {opened && (
+        <LeaveRequestSheet
+          key={opened.id}
+          api={api}
+          request={opened}
+          badge={<RequestStatus status={opened.status} secondStep={opened.secondStep} />}
+          timeZone={timeZone}
+          cancellable={canCancel(opened)}
+          cancelling={cancelling === opened.id}
+          onCancel={() => void doCancel(opened)}
+          onApplyAgain={() => {
+            setAgainType(opened.leaveType.id);
+            setOpenedId(null);
+            setApplying(true);
+          }}
+          onClose={() => setOpenedId(null)}
+        />
+      )}
+
       {applying && (
         <ApplyDialog
           api={api}
           today={today}
           balances={balances.kind === "ok" ? balances.data : []}
-          onClose={() => setApplying(false)}
+          startType={againType}
+          onClose={() => {
+            setApplying(false);
+            setAgainType(undefined);
+          }}
           onApplied={(r) => {
             setApplying(false);
+            setAgainType(undefined);
             toasts.success({
               title: "Leave requested",
               description: `Your ${r.leaveType.name.toLowerCase()} for ${dateRange(r)} (${daysLabel(r.days)}) is waiting for approval.`,
@@ -460,18 +499,21 @@ function ApplyDialog({
   api,
   today,
   balances,
+  startType,
   onClose,
   onApplied,
 }: {
   api: ApiClient;
   today: string;
   balances: LeaveBalance[];
+  /** "Apply again" from a request's Details: the type to start with, if it is still active. */
+  startType?: string;
   onClose: () => void;
   onApplied: (r: LeaveRequest) => void;
 }) {
   const [types] = useLoad(() => listTypes(api), [api]);
   const active: LeaveType[] = types.kind === "ok" ? types.data.filter((t) => t.status === "active") : [];
-  const [typeId, setTypeId] = useState("");
+  const [typeId, setTypeId] = useState(startType ?? "");
   const [start, setStart] = useState(today);
   const [end, setEnd] = useState(today);
   const [startHalf, setStartHalf] = useState<StartHalf>("full");
@@ -484,7 +526,7 @@ function ApplyDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [count, setCount] = useState<{ key: string; value: DayCount | null; note?: string } | null>(null);
-  const chosen = typeId || active[0]?.id || "";
+  const chosen = (active.some((t) => t.id === typeId) ? typeId : active[0]?.id) || "";
   const kind = active.find((t) => t.id === chosen)?.kind ?? "regular";
   const maternity = kind === "maternity";
   // Maternity, miscarriage, tubectomy and illness from pregnancy run in calendar days (IMP-154).

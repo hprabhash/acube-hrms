@@ -2,9 +2,11 @@
 // My assets (11-01; AST-002, AST-003): the devices I hold, each with its warranty and an
 // Acknowledge button until I confirm I received it, and my requests to IT with their stage.
 // Provisional rules (IMP-069): IT moves requests itself; no approval chain (X-27).
+// The request history (MyAssets.dc.html L1079-1372; UX-E-116) has the kit's Filter (type, status) and
+// Sort, a Details sheet per request with Withdraw while IT has not picked it up, and the table foot.
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { ChevronRight, Clock, Laptop, Monitor, Package, Plus, RefreshCw, Search, Shield, Smartphone, Tablet, TriangleAlert, Undo2, Wrench, Check, Send } from "lucide-react";
+import { ChevronRight, CircleCheck, Clock, Laptop, Layers, Monitor, Package, Plus, RefreshCw, Search, Shield, Smartphone, Tablet, TriangleAlert, Undo2, Wrench, Check, Send } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -21,11 +23,17 @@ import {
 } from "@/components/app/kit";
 import { HkKpi, KpiStrip } from "@/features/helpdesk/helpdesk-parts";
 import { FormDrawer, Segmented, TextAreaField } from "@/components/app/form-drawer";
+import { FilterMenu, type FilterField, type FilterValue } from "@/components/app/filter-menu";
+import { SortMenu, type SortValue } from "@/components/app/sort-menu";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { toasts } from "@/components/app/toast";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
+import { allPages } from "@/features/leave/leave-client";
+import { sheetButton } from "./record-sheet";
+import { RequestSheet } from "./request-sheet";
+import { FilterChips, TableFoot, pageOf } from "./table-parts";
 import {
   CATEGORY_WORDS,
   CONDITION_WORDS,
@@ -44,6 +52,7 @@ import {
   type AssetCategory,
   type AssetRequest,
   type AssetRequestKind,
+  type AssetRequestStatus,
   type MyAsset,
   type Urgency,
 } from "./assets-client";
@@ -156,9 +165,28 @@ const TILES: { kind: AssetRequestKind; icon: typeof Plus; title: string; sub: st
   { kind: "return", icon: Undo2, title: "Return a device", sub: "Hand a device back to IT" },
 ];
 
+// Sort (.tblbar L1083): the day raised, the type and the stage.
+const SORTS = [
+  { value: "raised", label: "Raised" },
+  { value: "kind", label: "Type" },
+  { value: "status", label: "Stage" },
+];
+const KINDS: AssetRequestKind[] = ["repair", "replacement", "new_item", "return"];
+const STAGES: AssetRequestStatus[] = [...TRACK, "rejected", "cancelled"];
+function sortRequests(rows: readonly AssetRequest[], sort: SortValue): AssetRequest[] {
+  const key = (r: AssetRequest): string | number => (sort.by === "kind" ? KIND_WORDS[r.kind] : sort.by === "status" ? STAGES.indexOf(r.status) : r.createdAt);
+  const dir = sort.dir === "asc" ? 1 : -1;
+  return [...rows].sort((x, y) => {
+    const a = key(x);
+    const b = key(y);
+    return a < b ? -dir : a > b ? dir : 0;
+  });
+}
+
 export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
   const [devices, reloadDevices] = useLoad(() => myAssets(api), [api]);
-  const [requests, reloadRequests] = useLoad(() => myRequests(api), [api]);
+  // Every page of the person's own requests, so the counts, the search and the foot cover them all.
+  const [requests, reloadRequests] = useLoad(() => allPages((c) => myRequests(api, c)), [api]);
   const [busy, setBusy] = useState<string | null>(null);
   const [asking, setAsking] = useState<{
     kind: AssetRequestKind;
@@ -166,6 +194,10 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
   } | null>(null);
   const [tab, setTab] = useState<"open" | "closed" | "all">("open");
   const [q, setQ] = useState("");
+  const [filters, setFilters] = useState<FilterValue>({});
+  const [sort, setSort] = useState<SortValue>({ by: "raised", dir: "desc" });
+  const [page, setPage] = useState(0);
+  const [openedId, setOpenedId] = useState<string | null>(null);
 
   // Outcomes are toasts (D-68).
   async function doAcknowledge(m: MyAsset) {
@@ -183,16 +215,19 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
     reloadDevices();
   }
 
-  async function doCancel(q: AssetRequest) {
+  // Withdraw (L2653): the API's cancel, offered in the sheet while the request is only submitted.
+  async function doWithdraw(q: AssetRequest) {
     setBusy(q.id);
     const r = await cancelRequest(api, q.id);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "ok") toasts.success({ title: "Request cancelled", description: "Request cancelled." });
-    else
+    if (r.kind === "ok") {
+      setOpenedId(null);
+      toasts.success({ title: "Request withdrawn", description: `Your ${KIND_WORDS[q.kind].toLowerCase()} request is cancelled.` });
+    } else
       toasts.error({
-        title: "Couldn't cancel the request",
-        description: r.kind === "conflict" ? "IT has already picked this request up, so it can't be cancelled." : failMessage(r),
+        title: "Couldn't withdraw the request",
+        description: r.kind === "conflict" ? "IT has already picked this request up, so it can't be withdrawn." : failMessage(r),
       });
     reloadRequests();
   }
@@ -204,14 +239,26 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
   const inTab = (t: "open" | "closed" | "all", r: AssetRequest) =>
     t === "all" ? true : t === "open" ? isOpen(r) : !isOpen(r);
   const needle = q.trim().toLowerCase();
-  const shown = allRequests.filter(
-    (r) =>
-      inTab(tab, r) &&
-      (!needle ||
-        [KIND_WORDS[r.kind], r.details, r.asset?.tag ?? "", r.asset?.name ?? ""].some((x) =>
-          x.toLowerCase().includes(needle),
-        )),
+  const passes = (r: AssetRequest) => (!filters.kind?.length || filters.kind.includes(r.kind)) && (!filters.status?.length || filters.status.includes(r.status));
+  const shown = sortRequests(
+    allRequests.filter(
+      (r) =>
+        inTab(tab, r) &&
+        passes(r) &&
+        (!needle ||
+          [KIND_WORDS[r.kind], r.details, r.asset?.tag ?? "", r.asset?.name ?? ""].some((x) =>
+            x.toLowerCase().includes(needle),
+          )),
+    ),
+    sort,
   );
+  const paged = pageOf(shown, page);
+  // The Filter's fields (L2643): Type (layers) and Status (the approve mark), each value with its count.
+  const filterFields: FilterField[] = [
+    { id: "kind", label: "Type", icon: Layers, options: KINDS.map((k) => ({ value: k, label: KIND_WORDS[k], count: allRequests.filter((r) => r.kind === k).length })) },
+    { id: "status", label: "Status", icon: CircleCheck, options: STAGES.map((s) => ({ value: s, label: REQUEST_STATUS_WORDS[s], count: allRequests.filter((r) => r.status === s).length })) },
+  ];
+  const opened = allRequests.find((r) => r.id === openedId) ?? null;
   const openRequests = allRequests.filter(isOpen);
   const ask = (kind: AssetRequestKind, assetId?: string) =>
     setAsking({ kind, ...(assetId ? { assetId } : held.length === 1 && kind !== "new_item" ? { assetId: held[0]!.asset.id } : {}) });
@@ -388,10 +435,22 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
               aria-label="Search requests"
               placeholder="Search requests"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setPage(0);
+              }}
               className={cn(inputClass, "h-8 w-[220px] max-w-full pl-8 text-[13px] max-[720px]:w-full")}
             />
           </span>
+          <FilterMenu
+            fields={filterFields}
+            value={filters}
+            onChange={(v) => {
+              setFilters(v);
+              setPage(0);
+            }}
+          />
+          <SortMenu options={SORTS} value={sort} onChange={setSort} />
           <div
             role="group"
             aria-label="Show"
@@ -402,7 +461,10 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
                 key={t}
                 type="button"
                 aria-pressed={tab === t}
-                onClick={() => setTab(t)}
+                onClick={() => {
+                  setTab(t);
+                  setPage(0);
+                }}
                 className={cn(
                   "inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] text-ac-fg-2 outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
                   tab === t && "bg-ac-card font-semibold text-ac-fg shadow-xs",
@@ -416,6 +478,14 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
             ))}
           </div>
         </div>
+        <FilterChips
+          fields={filterFields}
+          value={filters}
+          onChange={(v) => {
+            setFilters(v);
+            setPage(0);
+          }}
+        />
         {requests.kind === "loading" ? (
           <LoadingRows rows={2} label="Loading your requests" />
         ) : requests.kind !== "ok" ? (
@@ -428,8 +498,8 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
         ) : shown.length === 0 ? (
           <div className="border-t border-ac-border">
             <EmptyState title="No requests">
-              {needle
-                ? "Nothing matches. Search for something else."
+              {needle || Object.keys(filters).length > 0
+                ? "Nothing matches. Try a different search or filter."
                 : tab === "open"
                   ? "Nothing open. Ask IT for something when you need it."
                   : "Nothing here yet."}
@@ -461,7 +531,7 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
                 </tr>
               </thead>
               <tbody>
-                {shown.map((q) => (
+                {paged.rows.map((q) => (
                   <tr
                     key={q.id}
                     className="border-b border-ac-border align-top last:border-0"
@@ -501,17 +571,15 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
                       </div>
                     </td>
                     <td className={cn(tdClass, "text-right")}>
-                      {q.status === "submitted" && (
-                        <button
-                          type="button"
-                          className={buttonClass}
-                          disabled={busy === q.id}
-                          aria-label={`Cancel ${KIND_WORDS[q.kind].toLowerCase()} request`}
-                          onClick={() => void doCancel(q)}
-                        >
-                          Cancel
-                        </button>
-                      )}
+                      {/* The row's action (C.btn L2645): Details opens the sheet, where Withdraw is. */}
+                      <button
+                        type="button"
+                        className={cn(buttonClass, "h-7 px-2.5 text-[12px] font-semibold")}
+                        aria-label={`Details of ${KIND_WORDS[q.kind].toLowerCase()} request, raised ${longDay(q.createdAt.slice(0, 10))}`}
+                        onClick={() => setOpenedId(q.id)}
+                      >
+                        Details
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -519,6 +587,8 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
             </table>
           </ScrollRegion>
         )}
+        {/* The table foot (.tfoot L1366): the count, and the page buttons past one page. */}
+        {requests.kind === "ok" && shown.length > 0 && <TableFoot shown={paged.rows.length} total={shown.length} at={paged.at} pages={paged.pages} onPage={setPage} />}
       </section>
 
       </div>
@@ -568,6 +638,22 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
         )}
       </aside>
       </div>
+      {opened && (
+        <RequestSheet
+          request={opened}
+          viewer="requester"
+          onClose={() => setOpenedId(null)}
+          actions={
+            opened.status === "submitted" ? (
+              <button type="button" className={cn(buttonClass, sheetButton)} disabled={busy === opened.id} onClick={() => void doWithdraw(opened)}>
+                <Busy busy={busy === opened.id} label="Withdrawing" icon={Undo2} iconClassName="size-3.5">
+                  Withdraw
+                </Busy>
+              </button>
+            ) : undefined
+          }
+        />
+      )}
       {asking && (
         <AskDialog
           api={api}

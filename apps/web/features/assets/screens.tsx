@@ -116,11 +116,14 @@ export function AssetScreen({
   assetId,
   canManage,
   today,
+  directory,
 }: {
   csrfToken: string;
   assetId: string;
   canManage: boolean;
   today: string;
+  /** The asset directory's search and category, from the address (UX-E-109). */
+  directory?: { q?: string; category?: string };
 }) {
   return (
     <AssetPage
@@ -128,6 +131,7 @@ export function AssetScreen({
       assetId={assetId}
       canManage={canManage}
       today={today}
+      directory={directory}
     />
   );
 }

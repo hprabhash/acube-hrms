@@ -7,13 +7,18 @@
 // strip of the open cycle; the table's toolbar with "Search team", the To review / All segment
 // (To review first when anyone waits) and a self-review filter; the columns Employee (avatar),
 // Self-review, Your rating and Status with the design's header row; the overall rating as chips.
-// Not drawn: "Remind pending" (the API reminds from HR's cycle page only), sorting and paging (one
-// appraiser's list), and "Recommend for promotion" (outside the owner's simple appraisal).
+// Sort (L1178; UX-E-408) orders the list by cycle (the API's order: the newest first), employee,
+// the caller's rating (not rated last) or status; the foot pages it 25 at a time, since the list
+// holds every cycle the caller appraised in.
+// Not drawn: "Remind pending" (the API reminds from HR's cycle page only) and "Recommend for
+// promotion" (outside the owner's simple appraisal).
 import { useMemo, useState, type ReactNode } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { Search, Star } from "lucide-react";
 import { EmptyState, ErrorState, FormDialog, LoadingRows, PageHeader, StatusPill, buttonClass, cardClass, inputClass } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
+import { SortMenu, type SortValue } from "@/components/app/sort-menu";
+import { TableFoot, pageOf } from "@/features/assets/table-parts";
 import { Avatar } from "@/features/helpdesk/helpdesk-parts";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
@@ -56,6 +61,30 @@ function statusWords(a: Appraisal): [string, BadgeTone] {
   return ["Waiting", "neu"];
 }
 const toReview = (a: Appraisal) => a.canRate && !a.rating;
+
+const SORTS = [
+  { value: "cycle", label: "Cycle" },
+  { value: "employee", label: "Employee" },
+  { value: "rating", label: "Your rating" },
+  { value: "status", label: "Status" },
+];
+// Status in the order the appraiser works through it.
+const STATUS_RANK: Record<string, number> = { "Needs your rating": 0, Waiting: 1, Rated: 2, "Signed off": 3 };
+/** The list in the chosen order. Ties keep the API's order (open cycles first, then by name), and an
+ * appraisal with no rating stays after the rated ones in either direction. */
+function sortTeam(list: readonly Appraisal[], sort: SortValue): Appraisal[] {
+  const dir = sort.dir === "asc" ? 1 : -1;
+  const cmp = (a: Appraisal, b: Appraisal): number => {
+    if (sort.by === "employee") return dir * a.employee.name.localeCompare(b.employee.name);
+    if (sort.by === "rating") {
+      if (!a.rating || !b.rating) return a.rating ? -1 : b.rating ? 1 : 0;
+      return dir * (a.rating.rating - b.rating.rating);
+    }
+    if (sort.by === "status") return dir * ((STATUS_RANK[statusWords(a)[0]] ?? 0) - (STATUS_RANK[statusWords(b)[0]] ?? 0));
+    return dir * (a.cycle.year - b.cycle.year);
+  };
+  return [...list].sort(cmp);
+}
 
 function RateDialog({ api, a, onOpenChange, onSaved }: { api: ApiClient; a: Appraisal; onOpenChange: (o: boolean) => void; onSaved: (a: Appraisal) => void }) {
   const [rating, setRating] = useState(a.rating ? String(a.rating.rating) : "");
@@ -107,6 +136,8 @@ export function TeamAppraisals({ api, today = "", tabs }: { api: ApiClient; toda
   const [q, setQ] = useState("");
   const [seg, setSeg] = useState<"todo" | "all" | null>(null);
   const [self, setSelf] = useState<SelfState | "">("");
+  const [sort, setSort] = useState<SortValue>({ by: "cycle", dir: "desc" });
+  const [page, setPage] = useState(0);
   const list = useMemo(() => (state.kind === "ok" ? state.data.data : []), [state]);
   const open = list.find((a) => a.cycle.status === "open")?.cycle ?? list[0]?.cycle;
   const header = (
@@ -126,12 +157,17 @@ export function TeamAppraisals({ api, today = "", tabs }: { api: ApiClient; toda
     // To review first while anyone waits for the caller's rating (L1170-1196), else everyone.
     const segment = seg ?? (waiting > 0 ? "todo" : "all");
     const needle = q.trim().toLowerCase();
-    const shown = list.filter(
-      (a) =>
-        (segment === "all" || toReview(a)) &&
-        (!self || selfState(a) === self) &&
-        (!needle || `${a.employee.name} ${a.employee.employeeCode} ${a.employee.department ?? ""}`.toLowerCase().includes(needle)),
+    const matching = sortTeam(
+      list.filter(
+        (a) =>
+          (segment === "all" || toReview(a)) &&
+          (!self || selfState(a) === self) &&
+          (!needle || `${a.employee.name} ${a.employee.employeeCode} ${a.employee.department ?? ""}`.toLowerCase().includes(needle)),
+      ),
+      sort,
     );
+    const paged = pageOf(matching, page);
+    const shown = paged.rows;
     const seen = list.find((a) => a.id === viewing) ?? null;
     const th = "px-3 py-2.5 text-[11px] font-semibold tracking-[.06em] text-ac-muted uppercase";
     body = (
@@ -152,14 +188,22 @@ export function TeamAppraisals({ api, today = "", tabs }: { api: ApiClient; toda
               aria-label="Search team"
               placeholder="Search team"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setPage(0);
+              }}
               className={cn(inputClass, "h-8 w-[250px] max-w-full pl-8 text-[13px] max-[720px]:w-full")}
             />
           </span>
           <label className="sr-only" htmlFor="team-self-filter">
             Self-review
           </label>
-          <select id="team-self-filter" value={self} onChange={(e) => setSelf(e.target.value as SelfState | "")} className={cn(inputClass, "h-8 w-auto text-[13px]")}>
+          <select id="team-self-filter" value={self} onChange={(e) => {
+              setSelf(e.target.value as SelfState | "");
+              setPage(0);
+            }}
+            className={cn(inputClass, "h-8 w-auto text-[13px]")}
+          >
             <option value="">Any self-review</option>
             {(Object.keys(SELF_WORDS) as SelfState[]).map((k) => (
               <option key={k} value={k}>
@@ -167,6 +211,14 @@ export function TeamAppraisals({ api, today = "", tabs }: { api: ApiClient; toda
               </option>
             ))}
           </select>
+          <SortMenu
+            options={SORTS}
+            value={sort}
+            onChange={(v) => {
+              setSort(v);
+              setPage(0);
+            }}
+          />
           <RadioGroup aria-label="Show" className="ml-auto flex gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0">
             {(
               [
@@ -179,7 +231,10 @@ export function TeamAppraisals({ api, today = "", tabs }: { api: ApiClient; toda
                 type="button"
                 role="radio"
                 aria-checked={segment === k}
-                onClick={() => setSeg(k)}
+                onClick={() => {
+                  setSeg(k);
+                  setPage(0);
+                }}
                 className={cn(
                   "inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] text-ac-fg-2 outline-none ac-hit hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
                   segment === k && "bg-ac-card font-semibold text-ac-fg shadow-xs",
@@ -271,6 +326,7 @@ export function TeamAppraisals({ api, today = "", tabs }: { api: ApiClient; toda
             </tbody>
           </table>
         </div>
+        {matching.length > 0 && <TableFoot shown={shown.length} total={matching.length} at={paged.at} pages={paged.pages} onPage={setPage} />}
         {seen && (
           <section aria-label={`${seen.employee.name}'s appraisal`} className="m-4 rounded-lg border border-ac-border px-4 py-3">
             {!seen.cycle.selfReviewEnabled || seen.selfReview || seen.stage !== "self_review" ? null : (
