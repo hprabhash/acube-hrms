@@ -4,7 +4,8 @@
 // page's tabs along its bottom edge.
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
-import { PageHeader, TabLinks, tabClass } from "@/components/app/kit";
+import { act, fireEvent } from "@testing-library/react";
+import { IconTip, PageHeader, TabLinks, tabClass } from "@/components/app/kit";
 import { TAB_ICONS } from "@/components/app/tab-icons";
 import { SETTINGS_TABS, INTEGRATIONS_TABS } from "@/features/notifications/settings-tabs";
 import { LEAVE_POLICY_TABS } from "@/features/leave/leave-policy-tabs";
@@ -64,5 +65,26 @@ describe("PageHeader", () => {
     expect(card).not.toBeNull();
     expect(within(card as HTMLElement).getByRole("navigation", { name: "Settings sections" })).toBeTruthy();
     expect(within(card as HTMLElement).getByRole("button", { name: "Audit log" })).toBeTruthy();
+  });
+});
+
+// UX-A-004: icon-only buttons show the design's styled tooltip on keyboard focus too, and keep their
+// accessible name (the tooltip adds no second name).
+describe("IconTip", () => {
+  it("shows its text when the control is focused, in the popover style", async () => {
+    render(
+      <IconTip tip="Switch to dark theme">
+        <button type="button" aria-label="Switch to dark theme">
+          x
+        </button>
+      </IconTip>,
+    );
+    const button = screen.getByRole("button", { name: "Switch to dark theme" });
+    await act(async () => {
+      fireEvent.focus(button);
+    });
+    const tip = await screen.findByRole("tooltip");
+    expect(tip.textContent).toBe("Switch to dark theme");
+    expect(document.querySelector('[data-slot="tooltip-content"]')?.className).toContain("bg-ac-popover");
   });
 });

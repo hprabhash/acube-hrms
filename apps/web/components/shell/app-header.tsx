@@ -130,9 +130,11 @@ export function AppHeader({ title }: { title: string }) {
           <span className="max-sm:sr-only">{quick.label}</span>
         </Link>
       )}
-      <button type="button" onClick={toggleTheme} aria-label={dark ? "Switch to light theme" : "Switch to dark theme"} className={ghost}>
-        {dark ? <Sun aria-hidden="true" className="size-4" strokeWidth={1.75} /> : <Moon aria-hidden="true" className="size-4" strokeWidth={1.75} />}
-      </button>
+      <IconTip tip={dark ? "Switch to light theme" : "Switch to dark theme"}>
+        <button type="button" onClick={toggleTheme} aria-label={dark ? "Switch to light theme" : "Switch to dark theme"} className={ghost}>
+          {dark ? <Sun aria-hidden="true" className="size-4" strokeWidth={1.75} /> : <Moon aria-hidden="true" className="size-4" strokeWidth={1.75} />}
+        </button>
+      </IconTip>
       <HeaderBell />
       <span className="ml-0.5">
         <AccountMenu user={shell.user} csrfToken={shell.csrfToken} onShortcuts={() => setShowKeys(true)} />
