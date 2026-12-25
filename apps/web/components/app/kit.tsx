@@ -363,5 +363,5 @@ export function NoAccess({ what }: { what: string }) {
 /** The page container (UX-A-006; Main.dc.html .ac-page): 1280px, 24px top, 28px sides, 56px bottom,
  * 20px between blocks; 16px on phones. */
 export function PageMain({ children }: { children: ReactNode }) {
-  return <main className="mx-auto grid w-full max-w-[1280px] content-start gap-5 px-7 pt-6 pb-14 max-md:px-4 max-md:pt-4 max-md:pb-10">{children}</main>;
+  return <main className="ac-page mx-auto grid w-full max-w-[1280px] content-start gap-5 px-7 pt-6 pb-14 max-md:px-4 max-md:pt-4 max-md:pb-10">{children}</main>;
 }

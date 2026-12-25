@@ -27,6 +27,7 @@
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-enter: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-glide: cubic-bezier(0.32, 0.72, 0, 1); /* drawers and the sidebar */
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1); /* switch thumb (Main.dc.html .sw::after) */
 }
 
 @keyframes ac-enter {
@@ -148,6 +149,26 @@
 
 /* Routine control feedback: colour and shadow only, never layout. */
 @utility transition-control {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-standard);
+}
+
+/* Page entrance (UX-F-009; Main.dc.html .ac-page > *): each block of a page rises 6px into place,
+ * 40ms apart. The dashboard keeps its own entrance (.ac-dash .enter). */
+.ac-page > :not(.ac-dash) {
+  animation: ac-page-up var(--duration-page) var(--ease-enter) backwards;
+}
+.ac-page > :nth-child(2) { animation-delay: 40ms; }
+.ac-page > :nth-child(3) { animation-delay: 80ms; }
+.ac-page > :nth-child(n + 4) { animation-delay: 120ms; }
+@keyframes ac-page-up {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+/* Hover and press feedback eases everywhere (UX-F-010): interactive elements that name no
+ * transition of their own get the colour transition; any utility class overrides this (:where). */
+:where(a, button, summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"], tbody tr) {
   transition-property: color, background-color, border-color, box-shadow, opacity;
   transition-duration: var(--duration-fast);
   transition-timing-function: var(--ease-standard);
