@@ -71,7 +71,9 @@ func TestPayslipEmployeeFacts(t *testing.T) {
 		nov.JoiningDate != "2026-01-05" {
 		t.Fatalf("November's position and joining: %+v", nov)
 	}
-	if nov.Uan == nil || *nov.Uan != "•••• •••• 0777" || nov.BankAccount == nil || *nov.BankAccount != "••••4417" {
+	// No bank advice paid this run, so the payslip names no account (migration 00253; the account an
+	// advice paid is in TestPayslipPaidAccountAndReleasedHold).
+	if nov.Uan == nil || *nov.Uan != "•••• •••• 0777" || nov.BankAccount != nil {
 		t.Fatalf("November's masked identifiers: %v %v", nov.Uan, nov.BankAccount)
 	}
 	if !strings.HasPrefix(nov.NetInWords, "Rupees ") || !strings.HasSuffix(nov.NetInWords, " only") || strings.ContainsAny(nov.NetInWords, "0123456789") {

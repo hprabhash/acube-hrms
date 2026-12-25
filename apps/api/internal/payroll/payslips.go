@@ -22,6 +22,8 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/pdf"
 )
 
+// A payslip is on hold while its salary is held and not released (migration 00253): the employee
+// cannot read the releases, so the database answers that one fact for their own line.
 func (h *Handlers) ListMyPayslips(ctx context.Context, _ api.ListMyPayslipsRequestObject) (api.ListMyPayslipsResponseObject, error) {
 	out := api.PayslipList{Data: []api.PayslipSummary{}}
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
@@ -30,7 +32,7 @@ func (h *Handlers) ListMyPayslips(ctx context.Context, _ api.ListMyPayslipsReque
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT l.id, r.kind, r.label, to_char(r.period, 'YYYY-MM'), r.pay_date, l.gross::text, l.deductions::text,
-			l.net::text, l.tds::text, l.held
+			l.net::text, l.tds::text, l.held AND NOT app.payslip_own_hold_released(l.id)
 			FROM payroll_run_lines l JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
 			WHERE l.employee_id = $1 AND r.status = 'disbursed' AND l.error IS DISTINCT FROM 'no_salary'
 			ORDER BY r.period DESC, r.pay_date DESC, r.kind DESC`, me)
@@ -115,7 +117,8 @@ func readOwnPayslip(ctx context.Context, tx db.Tx, b db.Binding, lineID openapi_
 	var paid, lop, kind string
 	// UX-D-003: the designation and department of the position in force at the month's end, as the branch.
 	rows, err := tx.Query(ctx, `SELECT l.id, r.kind, r.label, to_char(r.period, 'YYYY-MM'), r.pay_date, e.id, e.employee_code, `+personName+`, br.name,
-		l.period_days, l.paid_days::text, l.lop_days::text, l.gross::text, l.deductions::text, l.net::text, l.tds::text, l.held,
+		l.period_days, l.paid_days::text, l.lop_days::text, l.gross::text, l.deductions::text, l.net::text, l.tds::text,
+		l.held AND NOT app.payslip_own_hold_released(l.id),
 		l.taxable::text, l.projected_taxable::text, l.loan_perquisite::text, l.pf_employer_epf::text, l.pf_eps::text, l.pf_edli::text,
 		l.esi_employer::text, l.lwf_employer::text, '•••••' || l.pan_last5, r.id::text, coalesce(br.bid, ''),
 		br.designation, br.department, e.joining_date
@@ -153,8 +156,9 @@ func readOwnPayslip(ctx context.Context, tx db.Tx, b db.Binding, lineID openapi_
 	}
 	out.PayDate, out.Kind, out.JoiningDate = openapi_types.Date{Time: pay}, api.PayrollRunKind(kind), openapi_types.Date{Time: joined}
 	out.NetInWords = amountInWords(out.Net)
-	// UX-D-003, UX-D-005 (migration 00251): only the last four digits of the UAN and the credited
-	// account leave the database; they are masked here, never sent whole.
+	// UX-D-003, UX-D-005 (migrations 00251, 00253): only the last four digits of the UAN and the
+	// credited account leave the database; they are masked here, never sent whole. The account is the
+	// one the run's bank advice paid, so a payslip no advice paid names none.
 	var uan, account *string
 	if err := tx.QueryRow(ctx, `SELECT x.uan_last4, x.account_last4 FROM (SELECT 1) one LEFT JOIN app.payslip_own_identifiers($1) x ON true`,
 		out.LineId).Scan(&uan, &account); err != nil {

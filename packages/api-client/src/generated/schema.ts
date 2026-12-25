@@ -18169,7 +18169,7 @@ export type components = {
             readonly templateHraPercent?: components["schemas"]["Percent-2"];
         };
         readonly Payslip: {
-            /** @description The account the net pay was credited to, masked to its last four digits ("••••4417"): the account the run's bank advice paid, or without one the employee's primary account; null when neither is known. Never the account number (UX-D-005). */
+            /** @description The account the net pay was credited to, masked to its last four digits ("••••4417"): the account the run's latest bank advice batch paid the employee into; null when no advice paid the line (the primary account on file is not named). Never the account number (UX-D-005). */
             readonly bankAccount: string | null;
             readonly branch: string | null;
             readonly deductions: components["schemas"]["Rupees"];
@@ -18186,6 +18186,7 @@ export type components = {
                 readonly lwf: components["schemas"]["Rupees"];
             };
             readonly gross: components["schemas"]["Rupees"];
+            /** @description As PayslipSummary.held; false once the hold was released. */
             readonly held: boolean;
             /** @description The company's legal details as of the run's approval (IMP-174); null fields print as "Not set". */
             readonly issuer: components["schemas"]["LegalDetailsOnDocument"];
@@ -18247,7 +18248,7 @@ export type components = {
         readonly PayslipSummary: {
             readonly deductions: components["schemas"]["Rupees"];
             readonly gross: components["schemas"]["Rupees"];
-            /** @description The salary was computed and taxed but held, not paid to the bank. */
+            /** @description The salary was computed and taxed but held, not paid to the bank, and the hold has not been released. */
             readonly held: boolean;
             readonly kind: components["schemas"]["PayrollRunKind"];
             /** @description The off-cycle run's name; null for the monthly payslip. */

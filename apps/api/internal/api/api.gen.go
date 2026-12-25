@@ -14388,7 +14388,7 @@ type PayrollSettingsWrite struct {
 
 // Payslip defines model for Payslip.
 type Payslip struct {
-	// BankAccount The account the net pay was credited to, masked to its last four digits ("••••4417"): the account the run's bank advice paid, or without one the employee's primary account; null when neither is known. Never the account number (UX-D-005).
+	// BankAccount The account the net pay was credited to, masked to its last four digits ("••••4417"): the account the run's latest bank advice batch paid the employee into; null when no advice paid the line (the primary account on file is not named). Never the account number (UX-D-005).
 	BankAccount *string `json:"bankAccount"`
 	Branch      *string `json:"branch"`
 
@@ -14420,7 +14420,9 @@ type Payslip struct {
 
 	// Gross Indian rupees as a decimal string, like "40000.00".
 	Gross Rupees `json:"gross"`
-	Held  bool   `json:"held"`
+
+	// Held As PayslipSummary.held; false once the hold was released.
+	Held bool `json:"held"`
 
 	// Issuer The company's legal details as of the run's approval (IMP-174); null fields print as "Not set".
 	Issuer LegalDetailsOnDocument `json:"issuer"`
@@ -14511,7 +14513,7 @@ type PayslipSummary struct {
 	// Gross Indian rupees as a decimal string, like "40000.00".
 	Gross Rupees `json:"gross"`
 
-	// Held The salary was computed and taxed but held, not paid to the bank.
+	// Held The salary was computed and taxed but held, not paid to the bank, and the hold has not been released.
 	Held bool `json:"held"`
 
 	// Kind regular: the month's run, one a month. off_cycle: one-time pay (a bonus, a correction) outside it (IMP-092), any number a month; its inputs are one-time pay and holds only. settlement: one exit's full-and-final settlement (IMP-125), opened, computed and approved under /payroll/settlements; never created here (422 /kind).

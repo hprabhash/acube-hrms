@@ -1,8 +1,11 @@
--- Migration 00251 (UX-D-003, UX-D-005): app.payslip_own_identifiers(line), the last four digits of the
--- UAN and of the credited bank account for the bound user's own payslip line in a paid run. The paid
--- account is the one the run's latest bank advice batch paid; without one, the primary account. No row
--- for someone else's line, a run not yet paid, or another company's session. Red first: before 00251
--- there is no such function. Synthetic data.
+-- Migrations 00251 and 00253 (UX-D-003, UX-D-005; review of 2026-12-25): app.payslip_own_identifiers(line),
+-- the last four digits of the UAN and of the credited bank account for the bound user's own payslip line
+-- in a paid run. The account is the one the run's latest bank advice batch paid them into; when no advice
+-- paid the line there is none (00253: the primary account on file today is not where a past month was
+-- credited). No row for someone else's line, a run not yet paid, or another company's session.
+-- app.payslip_own_hold_released(line) (00253): whether the hold on the bound user's own held line was
+-- released; false for anyone else's line. Red first: before 00253 the account falls back to the primary
+-- one and there is no release function. Synthetic data.
 \i db/tests/_assertions.sql
 
 \set A '''00000000-0000-7000-8000-00000000000a'''
@@ -62,8 +65,8 @@ EXCEPTION WHEN OTHERS THEN
 END
 $$;
 
--- Without a bank advice: the primary account.
-BEGIN; SELECT pg_temp.assert_eq(pg_temp.ids(:ashaT, :lAsha), '0777 4417', 'own paid line: the UAN and the primary account, last four only'); COMMIT;
+-- Without a bank advice: no account. The primary account on file is not said to have been credited.
+BEGIN; SELECT pg_temp.assert_eq(pg_temp.ids(:ashaT, :lAsha), '0777 -', 'own paid line no advice paid: the UAN, and no account'); COMMIT;
 BEGIN; SELECT pg_temp.assert_eq(pg_temp.ids(:ashaT, :lRavi), 'none', 'not someone else''s line'); COMMIT;
 BEGIN; SELECT pg_temp.assert_eq(pg_temp.ids(:ashaT, :lOpen), 'none', 'not a run before it is paid'); COMMIT;
 BEGIN; SELECT pg_temp.assert_eq(pg_temp.ids(:raviT, :lRavi), '- -', 'own line without a UAN or an account: nulls'); COMMIT;
@@ -79,8 +82,42 @@ INSERT INTO payroll_bank_advice_payments (tenant_id, advice_id, employee_id, ban
 SET session_replication_role = origin;
 BEGIN; SELECT pg_temp.assert_eq(pg_temp.ids(:ashaT, :lAsha), '0777 9012', 'the account the bank advice paid'); COMMIT;
 
+-- 00253: a released hold. Ravi's line is held; nobody reads a release of someone else's line.
+CREATE FUNCTION pg_temp.released(tok text, line uuid) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v text;
+BEGIN
+  SET LOCAL ROLE acube_app;
+  PERFORM app.bind_session(tok);
+  SELECT coalesce(app.payslip_own_hold_released(line)::text, 'null') INTO v;
+  RESET ROLE;
+  RETURN v;
+EXCEPTION WHEN OTHERS THEN
+  RESET ROLE;
+  RETURN 'error ' || SQLSTATE;
+END
+$$;
+SET session_replication_role = replica;
+UPDATE payroll_run_lines SET held = true WHERE tenant_id = :A AND id = :lRavi;
+SET session_replication_role = origin;
+BEGIN; SELECT pg_temp.assert_eq(pg_temp.released(:raviT, :lRavi), 'false', 'a held line not released'); COMMIT;
+SET session_replication_role = replica;
+INSERT INTO payroll_hold_releases (tenant_id, run_id, employee_id, reason, released_by) VALUES (:A, :paid, :ravi, 'Bank details received', :uChk);
+SET session_replication_role = origin;
+BEGIN; SELECT pg_temp.assert_eq(pg_temp.released(:raviT, :lRavi), 'true', 'own held line once released'); COMMIT;
+BEGIN; SELECT pg_temp.assert_eq(pg_temp.released(:ashaT, :lRavi), 'false', 'not someone else''s release'); COMMIT;
+BEGIN; SELECT pg_temp.assert_eq(pg_temp.released(:bT, :lRavi), 'false', 'nor another company''s session'); COMMIT;
+BEGIN; SELECT pg_temp.assert_eq(pg_temp.released(:ashaT, :lAsha), 'false', 'a line never held'); COMMIT;
+BEGIN; SELECT pg_temp.assert_eq(pg_temp.released(:ashaT, :lOpen), 'false', 'a run not yet paid'); COMMIT;
+-- A released hold with no advice yet names no account; the advice that pays it does.
+BEGIN; SELECT pg_temp.assert_eq(pg_temp.ids(:raviT, :lRavi), '- -', 'released, not yet in an advice: no account'); COMMIT;
+
 -- Grants: acube_app only; a definer with a fixed search path.
 SELECT pg_temp.assert_eq(has_function_privilege('acube_platform', 'app.payslip_own_identifiers(uuid)', 'EXECUTE')::text, 'false', 'not for the platform');
 SELECT pg_temp.assert_eq(has_function_privilege('acube_auth', 'app.payslip_own_identifiers(uuid)', 'EXECUTE')::text, 'false', 'not for auth');
 SELECT pg_temp.assert_eq((SELECT prosecdef::text || ' ' || array_to_string(proconfig, ';') FROM pg_proc WHERE oid = 'app.payslip_own_identifiers(uuid)'::regprocedure),
   'true search_path=pg_catalog, pg_temp', 'a definer with a fixed search path');
+SELECT pg_temp.assert_eq(has_function_privilege('acube_platform', 'app.payslip_own_hold_released(uuid)', 'EXECUTE')::text, 'false', 'the release read: not for the platform');
+SELECT pg_temp.assert_eq(has_function_privilege('acube_auth', 'app.payslip_own_hold_released(uuid)', 'EXECUTE')::text, 'false', 'the release read: not for auth');
+SELECT pg_temp.assert_eq(has_function_privilege('acube_app', 'app.payslip_own_hold_released(uuid)', 'EXECUTE')::text, 'true', 'the release read: for the app');
+SELECT pg_temp.assert_eq((SELECT prosecdef::text || ' ' || array_to_string(proconfig, ';') FROM pg_proc WHERE oid = 'app.payslip_own_hold_released(uuid)'::regprocedure),
+  'true search_path=pg_catalog, pg_temp', 'the release read: a definer with a fixed search path');
