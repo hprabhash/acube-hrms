@@ -6,6 +6,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Fail, Result } from "@/lib/api-result";
 import { connectionState, noteSignedOut, onRecovered } from "@/lib/connection";
 
+// Refetches of data already on screen (a filter, search or tab change, or a reload), counted for
+// the shell's refresh bar (UX-F-045). The data stays while they run, so nothing shifts.
+let refreshing = 0;
+const refreshListeners = new Set<(n: number) => void>();
+function noteRefresh(delta: number) {
+  refreshing = Math.max(0, refreshing + delta);
+  refreshListeners.forEach((l) => l(refreshing));
+}
+/** Calls `listener` with the number of refetches running; returns the unsubscribe. */
+export function onRefreshing(listener: (n: number) => void): () => void {
+  refreshListeners.add(listener);
+  listener(refreshing);
+  return () => refreshListeners.delete(listener);
+}
+
 export type Loaded<T> = { kind: "loading" } | { kind: "ok"; data: T; etag?: string } | Fail;
 
 /** Ends the screen's work after a 401: the shell's 401 stage, or sign-in where there is no shell. */
@@ -20,11 +35,16 @@ export function useLoad<T>(load: () => Promise<Result<T>>, deps: readonly unknow
   const [state, setState] = useState<Loaded<T>>({ kind: "loading" });
   const seq = useRef(0);
   const failedWhileDown = useRef(false);
+  const shown = useRef(false); // data is on screen
   const run = useCallback(() => {
     const n = ++seq.current;
     setState((s) => (s.kind === "ok" ? s : { kind: "loading" }));
+    const refetch = shown.current;
+    if (refetch) noteRefresh(1);
     void load().then((r) => {
+      if (refetch) noteRefresh(-1);
       if (n !== seq.current) return;
+      shown.current = r.kind === "ok";
       if (r.kind === "signed_out") goToSignIn();
       // Only a failure while ACUBE was down loads again on recovery: a 500 on a working
       // connection would fail again, and two such loads could keep rerunning each other.

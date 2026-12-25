@@ -5,6 +5,7 @@
 // bell and the account menu on the avatar. Below 640px the crumbs keep only the page
 // and the search and quick action keep their names for assistive technology only.
 import Link from "next/link";
+import { RefreshBar } from "@/components/app/refresh-bar";
 import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
@@ -155,6 +156,7 @@ export function AppHeader({ title }: { title: string }) {
           else if (id === "toggle-sidebar") toggleSidebar();
         }}
       />
+      <RefreshBar />
     </header>
     <PageArt />
     </>
