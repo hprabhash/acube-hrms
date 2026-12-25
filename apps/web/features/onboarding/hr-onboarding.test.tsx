@@ -429,22 +429,22 @@ describe("HrOnboarding", () => {
 
     // Mark done swaps to Undo in the same row.
     await userEvent.click(await within(sheet).findByRole("button", { name: "Mark done: Release letter from previous employer" }));
-    expect(await within(sheet).findByRole("status", { name: "Release letter from previous employer done" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "Release letter from previous employer done" })).toBeTruthy();
     expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Undo Release letter from previous employer" }));
 
     // Undo swaps back to Mark done.
     await userEvent.click(within(sheet).getByRole("button", { name: "Undo Proof of age" }));
-    expect(await within(sheet).findByRole("status", { name: "Proof of age marked not done" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "Proof of age marked not done" })).toBeTruthy();
     expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Mark done: Proof of age" }));
 
     // Send reminder stays where it was.
     await userEvent.click(within(sheet).getByRole("button", { name: "Send reminder" }));
-    expect((await within(sheet).findByRole("status", { name: "Reminder recorded for Rahul" })).textContent).toContain("nothing is emailed to their personal address yet");
+    expect((await screen.findByRole("status", { name: "Reminder recorded for Rahul" })).textContent).toContain("nothing is emailed to their personal address yet");
     expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Send reminder" }));
 
     // A move that is not the last keeps focus on "Move to next stage".
     await userEvent.click(within(sheet).getByRole("button", { name: "Move to next stage" }));
-    expect(await within(sheet).findByRole("status", { name: "Rahul Menon moved to IT setup" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "Rahul Menon moved to IT setup" })).toBeTruthy();
     expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Move to next stage" }));
   });
 
@@ -460,7 +460,7 @@ describe("HrOnboarding", () => {
     await userEvent.click(within(await screen.findByRole("region", { name: "Pipeline" })).getByRole("button", { name: "Rahul Menon" }));
     const sheet = await screen.findByRole("dialog", { name: "Rahul Menon" });
     await userEvent.click(await within(sheet).findByRole("button", { name: "Verify Proof of age" }));
-    expect(await within(sheet).findByRole("status", { name: "Proof of age verified" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "Proof of age verified" })).toBeTruthy();
     const row = within(sheet).getByRole("listitem", { name: "Proof of age" });
     expect(within(row).queryByRole("button")).toBeNull();
     expect(document.activeElement).toBe(row);
@@ -478,7 +478,7 @@ describe("HrOnboarding", () => {
     await userEvent.click(within(await screen.findByRole("region", { name: "Pipeline" })).getByRole("button", { name: "Aditi Kulkarni" }));
     const sheet = await screen.findByRole("dialog", { name: "Aditi Kulkarni" });
     await userEvent.click(await within(sheet).findByRole("button", { name: "Move to next stage" }));
-    expect(await within(sheet).findByRole("status", { name: "Aditi Kulkarni moved to Joined" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "Aditi Kulkarni moved to Joined" })).toBeTruthy();
     expect(document.activeElement).toBe(within(sheet).getByRole("link", { name: "Open profile" }));
   });
 

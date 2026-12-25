@@ -111,7 +111,7 @@ describe("HelpdeskQueue", () => {
     const actions = await within(sheet).findByRole("group", { name: "Actions" });
     expect(within(actions).getAllByRole("button").map((b) => b.textContent)).toEqual(["Assign to me", "Ask requester", "Add a reply", "Resolve"]);
     await userEvent.click(within(actions).getByRole("button", { name: "Assign to me" }));
-    expect(await within(sheet).findByRole("status", { name: "Assigned to you" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "Assigned to you" })).toBeTruthy();
     expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/tickets/q1/assign"]);
     expect(within(sheet).getByText("In progress")).toBeTruthy();
     // Focus leaves the removed button for the next action.
@@ -135,7 +135,7 @@ describe("HelpdeskQueue", () => {
     expect(within(ask).getByText("Question is required.")).toBeTruthy();
     await userEvent.type(within(ask).getByRole("textbox", { name: /^Question/ }), "Which model do they need?");
     await userEvent.click(within(ask).getByRole("button", { name: "Ask" }));
-    const said = await within(sheet).findByRole("status", { name: "Asked Tara for details" });
+    const said = await screen.findByRole("status", { name: "Asked Tara for details" });
     expect(said.textContent).toContain("Tara gets a notification.");
     expect(calls.find((c) => c.url === "/tickets/q1/ask")?.body).toEqual({ message: "Which model do they need?" });
     expect(within(sheet).getByText("Waiting on requester")).toBeTruthy();
@@ -157,7 +157,7 @@ describe("HelpdeskQueue", () => {
     const form = screen.getByRole("dialog", { name: "Resolve HD-2026-0011" });
     await userEvent.type(within(form).getByRole("textbox", { name: /^Resolution note/ }), "Card re-encoded at reception.");
     await userEvent.click(within(form).getByRole("button", { name: "Resolve ticket" }));
-    const said = await within(sheet).findByRole("status", { name: "Resolved" });
+    const said = await screen.findByRole("status", { name: "Resolved" });
     expect(said.textContent).toContain("Priya Venkatesh can reopen it until 22 Dec 2026, 11:30.");
     expect(calls.find((c) => c.url === "/tickets/q2/resolve")?.body).toEqual({ note: "Card re-encoded at reception." });
     await waitFor(() => expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Reopen" })));
@@ -171,7 +171,7 @@ describe("HelpdeskQueue", () => {
     const sheet = await screen.findByRole("dialog", { name: "Access card not working at gate 2" });
     await userEvent.click(await within(sheet).findByRole("button", { name: "Resolve" }));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Resolve HD-2026-0011" })).getByRole("button", { name: "Resolve ticket" }));
-    expect(await within(sheet).findByRole("status", { name: "Resolved" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "Resolved" })).toBeTruthy();
     expect(calls.find((c) => c.url === "/tickets/q2/resolve")?.body).toEqual({});
   });
 

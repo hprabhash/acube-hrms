@@ -36,7 +36,7 @@ describe("internal notes and ratings (Z-44a)", () => {
     expect(within(d).getByText("Note is required.")).toBeTruthy();
     await userEvent.type(within(d).getByRole("textbox", { name: /^Note/ }), "Laptop ordered; arrives Friday.");
     await userEvent.click(within(d).getByRole("button", { name: "Add note" }));
-    const said = await within(s).findByRole("status", { name: "Note added" });
+    const said = await screen.findByRole("status", { name: "Note added" });
     expect(said.textContent).toContain("The requester doesn't see it.");
     expect(calls.find((c) => c.url === "/tickets/q1/notes")?.body).toEqual({ body: "Laptop ordered; arrives Friday." });
     await userEvent.click(within(s).getByRole("tab", { name: /Conversation/ }));
@@ -63,7 +63,7 @@ describe("internal notes and ratings (Z-44a)", () => {
     await userEvent.type(within(d).getByRole("textbox", { name: /^Comment/ }), "Quick, thank you.");
     expect(await axeViolations(container.ownerDocument.body)).toEqual([]);
     await userEvent.click(within(d).getByRole("button", { name: "Send rating" }));
-    await within(s).findByRole("status", { name: "Thanks for rating" });
+    await screen.findByRole("status", { name: "Thanks for rating" });
     expect(calls.find((c) => c.url === "/tickets/t1/rating")?.body).toEqual({ score: 4, comment: "Quick, thank you." });
     expect(within(s).queryByRole("button", { name: "Rate the help" })).toBeNull();
     expect(within(s).getByText("4 of 5 · Quick, thank you.")).toBeTruthy();

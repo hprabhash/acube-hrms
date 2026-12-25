@@ -5,6 +5,7 @@
 // pattern, and the confirmation message with an optional action (the design's toast with Undo,
 // L1326-1350, L1972), shown in place like the other module screens' messages.
 import { useId, type Ref } from "react";
+import { toasts } from "@/components/app/toast";
 import { Megaphone } from "lucide-react";
 import { buttonClass } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
@@ -71,30 +72,10 @@ export const ghostSmall = cn(buttonClass, "h-7 border-ac-border-strong px-2.5 te
 
 export type Flash = { title: string; detail?: string; action?: { label: string; run: () => void } } | null;
 
-export function FlashMessage({ flash, actionRef }: { flash: NonNullable<Flash>; actionRef?: Ref<HTMLButtonElement> }) {
-  const id = useId();
-  return (
-    <div role="status" aria-labelledby={id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-      <p className="min-w-0 flex-1 break-words">
-        <b id={id} className="font-semibold">
-          {flash.title}
-        </b>
-        {flash.detail && (
-          <>
-            <span aria-hidden="true" className="text-ac-fg-2">
-              {" · "}
-            </span>
-            <span className="text-ac-fg-2">{flash.detail}</span>
-          </>
-        )}
-      </p>
-      {flash.action && (
-        <button ref={actionRef} type="button" className={ghostSmall} onClick={flash.action.run}>
-          {flash.action.label}
-        </button>
-      )}
-    </div>
-  );
+/** Shows a Flash as a success toast (D-68); its action becomes the toast's action. */
+export function toastFlash(flash: Flash) {
+  if (!flash) return;
+  toasts.success({ title: flash.title, description: flash.detail, actions: flash.action ? [{ label: flash.action.label, onClick: flash.action.run }] : undefined });
 }
 
 export function Problem({ children }: { children: string }) {

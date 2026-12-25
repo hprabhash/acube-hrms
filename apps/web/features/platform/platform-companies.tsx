@@ -442,8 +442,6 @@ function CompanySheet({
   const [tab, setTab] = useState<"overview" | "settings">("overview");
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  // Re-issue fires inside the open sheet, where a modal hides the toaster, so its outcome stays here.
-  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const tabsId = useId();
   const suspended = c.status === "suspended";
@@ -451,10 +449,9 @@ function CompanySheet({
   async function reissue() {
     setBusy(true);
     setProblem(null);
-    setNotice(null);
     const out = await actions.reissue(c.id);
     setBusy(false);
-    if (out.kind === "ok") return setNotice("A new invitation is emailed to the first administrator. The earlier link no longer works.");
+    if (out.kind === "ok") return void toasts.success({ title: "Invitation re-issued", description: "A new invitation is emailed to the first administrator. The earlier link no longer works." });
     if (out.kind === "not_available")
       return setProblem("Re-issue not available. It is allowed once an hour, only while no administrator is active and the company is not suspended.");
     if (out.kind === "signed_out") return window.location.assign("/platform/sign-in");
@@ -514,11 +511,6 @@ function CompanySheet({
             <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
               <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
               {problem}
-            </p>
-          )}
-          {notice && (
-            <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-              {notice}
             </p>
           )}
           {tab === "overview" ? (

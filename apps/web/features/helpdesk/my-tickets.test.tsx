@@ -225,7 +225,7 @@ describe("MyTickets", () => {
     expect(within(reply).getByText("Message is required.")).toBeTruthy();
     await userEvent.type(within(reply).getByRole("textbox", { name: /^Message/ }), "Attached to my email.");
     await userEvent.click(within(reply).getByRole("button", { name: "Send reply" }));
-    expect((await within(sheet).findByRole("status", { name: "Reply sent" })).textContent).toContain("The help desk gets a notification.");
+    expect((await screen.findByRole("status", { name: "Reply sent" })).textContent).toContain("The help desk gets a notification.");
     expect(screen.queryByRole("dialog", { name: "Add a reply" })).toBeNull();
     expect(calls.find((c) => c.url === "/tickets/t2/messages")?.body).toEqual({ body: "Attached to my email." });
     expect(within(sheet).getByText("In progress")).toBeTruthy();
@@ -247,7 +247,7 @@ describe("MyTickets", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Open HD-2026-0001" }));
     const sheet = await screen.findByRole("dialog", { name: "VPN disconnects every 20 minutes" });
     await userEvent.click(await within(sheet).findByRole("button", { name: "Close ticket" }));
-    expect(await within(sheet).findByRole("status", { name: "HD-2026-0001 closed" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "HD-2026-0001 closed" })).toBeTruthy();
     expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/tickets/t1/close"]);
     await waitFor(() => expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Reopen" })));
   });

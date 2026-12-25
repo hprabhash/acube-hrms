@@ -326,7 +326,7 @@ describe("HrExits", () => {
       await within(sheet).findByRole("button", { name: "Mark HR cleared" }),
     );
     expect(
-      await within(sheet).findByRole("status", { name: "HR cleared" }),
+      await screen.findByRole("status", { name: "HR cleared" }),
     ).toBeTruthy();
     expect(
       calls.find((c) => c.url === "/hr/exits/x1/clearance/hr")?.body,
@@ -344,7 +344,7 @@ describe("HrExits", () => {
     );
     await userEvent.click(within(dialog).getByRole("button", { name: "Flag" }));
     expect(
-      await within(sheet).findByRole("status", { name: "HR flagged" }),
+      await screen.findByRole("status", { name: "HR flagged" }),
     ).toBeTruthy();
     expect(flagged).toBe(true);
     expect(
@@ -402,7 +402,7 @@ describe("HrExits", () => {
       within(dialog).getByRole("button", { name: "Confirm" }),
     );
     expect(
-      await within(sheet).findByRole("status", { name: "Exit confirmed" }),
+      await screen.findByRole("status", { name: "Exit confirmed" }),
     ).toBeTruthy();
     const post = calls.find((c) => c.url === "/hr/exits/x2/confirm")!;
     expect(post.headers.get("If-Match")).toBe('"1"');
@@ -496,7 +496,7 @@ describe("HrExits", () => {
       within(dialog).getByRole("button", { name: "Save interview" }),
     );
     expect(
-      await within(sheet).findByRole("status", {
+      await screen.findByRole("status", {
         name: "Exit interview saved",
       }),
     ).toBeTruthy();

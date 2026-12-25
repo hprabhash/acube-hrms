@@ -47,7 +47,7 @@ import {
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import {
-  FlashMessage,
+  toastFlash,
   Problem,
   type Flash,
 } from "@/features/announcements/announcement-parts";
@@ -156,7 +156,6 @@ export function ExitSheet({
         : null;
   const [tab, setTab] = useState<Tab>("clearance");
   const [busy, setBusy] = useState<string | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [modal, setModal] = useState<Modal>(null);
   const tabsId = useId();
@@ -166,7 +165,6 @@ export function ExitSheet({
 
   useEffect(() => {
     setTab("clearance");
-    setFlash(null);
     setProblem(null);
   }, [id]);
 
@@ -182,7 +180,7 @@ export function ExitSheet({
   function done(next: Exit, said: Flash, key: string) {
     setFresh({ of: state, data: next });
     setProblem(null);
-    setFlash(said);
+    toastFlash(said);
     setModal(null);
     refocus(key);
     reload();
@@ -192,7 +190,6 @@ export function ExitSheet({
   async function clear(item: ClearanceItem, to: "cleared" | "pending") {
     const key = `${to}-${item.team}`;
     setBusy(key);
-    setFlash(null);
     setProblem(null);
     const r = await changeClearance(api, id, item.team, to, null);
     setBusy(null);
@@ -586,7 +583,6 @@ export function ExitSheet({
               tabIndex={0}
               className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-5 py-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:ring-inset"
             >
-              {flash && <FlashMessage flash={flash} />}
               {problem && <Problem>{problem}</Problem>}
               {body}
             </div>

@@ -19,7 +19,7 @@ import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { FlashMessage, Problem, type Flash } from "@/features/announcements/announcement-parts";
+import { toastFlash, Problem, type Flash } from "@/features/announcements/announcement-parts";
 import { money } from "@/features/payroll/payroll-logic";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import { fieldInput, fieldLabel, PersonFind, personOption, Req, usePeople } from "./joiner-form";
@@ -177,7 +177,6 @@ export function OnboardingSheet({
   const x = fresh && fresh.of === state ? fresh.data : state.kind === "ok" ? state.data : null;
   const [tab, setTab] = useState<Tab>("checklist");
   const [busy, setBusy] = useState<string | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [editing, setEditing] = useState(!!startEditing);
   const [withdrawing, setWithdrawing] = useState(false);
@@ -185,19 +184,18 @@ export function OnboardingSheet({
   // Moving to another joiner starts on their checklist, with nothing said yet.
   useEffect(() => {
     setTab("checklist");
-    setFlash(null);
     setProblem(null);
   }, [id]);
 
   function say(f: Flash) {
     setProblem(null);
-    setFlash(f);
+    toastFlash(f);
   }
 
   // The controls are disabled while an action runs and some are replaced by its answer ("Mark
   // done" by "Undo", "Move to next stage" by "Open profile"), so focus is placed again once the
   // answer is drawn: on the same control if it is still there, else on what took its place, else
-  // the heading. The outcome is said by the status message (FlashMessage) or the alert (Problem).
+  // the heading. The outcome is said by a toast or the alert (Problem).
   const focusAfter = useFocusAfter();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const remindRef = useRef<HTMLButtonElement>(null);
@@ -210,7 +208,6 @@ export function OnboardingSheet({
   async function run(what: "remind" | "advance", act: () => Promise<Result<Onboarding>>, words: (d: Onboarding) => Flash) {
     if (!x) return;
     setBusy(what);
-    setFlash(null);
     setProblem(null);
     const r = await act();
     setBusy(null);
@@ -226,7 +223,6 @@ export function OnboardingSheet({
   async function act(it: Item, a: ItemAction) {
     if (!x) return;
     setBusy(`item:${it.key}`);
-    setFlash(null);
     setProblem(null);
     const r = await changeItem(api, x.id, it.key, a);
     setBusy(null);
@@ -440,7 +436,6 @@ export function OnboardingSheet({
             tabIndex={0}
             className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-5 py-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:ring-inset"
           >
-            {flash && <FlashMessage flash={flash} />}
             {problem && <Problem>{problem}</Problem>}
             {body}
           </div>

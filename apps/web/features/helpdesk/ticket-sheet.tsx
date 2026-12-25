@@ -20,7 +20,7 @@ import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { FlashMessage, Problem, type Flash } from "@/features/announcements/announcement-parts";
+import { toastFlash, Problem, type Flash } from "@/features/announcements/announcement-parts";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import {
   addTicketNote,
@@ -164,7 +164,6 @@ export function TicketSheet({
   const d = fresh && fresh.of === state ? fresh.data : state.kind === "ok" ? state.data : null;
   const [tab, setTab] = useState<Tab>("details");
   const [busy, setBusy] = useState<TicketAction | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [modal, setModal] = useState<Modal>(null);
   const tabsId = useId();
@@ -172,7 +171,6 @@ export function TicketSheet({
   // Moving to another ticket starts on its details, with nothing said yet.
   useEffect(() => {
     setTab("details");
-    setFlash(null);
     setProblem(null);
   }, [id]);
 
@@ -188,7 +186,7 @@ export function TicketSheet({
   function done(a: TicketAction, next: TicketDetail, said: Flash) {
     setFresh({ of: state, data: next });
     setProblem(null);
-    setFlash(said);
+    toastFlash(said);
     refocus(a);
     reload();
     onChanged();
@@ -196,7 +194,6 @@ export function TicketSheet({
 
   async function run(a: TicketAction, act: () => Promise<Result<TicketDetail>>, said: (n: TicketDetail) => Flash) {
     setBusy(a);
-    setFlash(null);
     setProblem(null);
     const r = await act();
     setBusy(null);
@@ -414,7 +411,6 @@ export function TicketSheet({
             tabIndex={0}
             className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-5 py-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:ring-inset"
           >
-            {flash && <FlashMessage flash={flash} />}
             {problem && <Problem>{problem}</Problem>}
             {body}
           </div>
