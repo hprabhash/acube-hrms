@@ -127,6 +127,8 @@
   body {
     background: var(--ac-canvas);
     background-image: var(--ac-canvas-grad);
+    /* The export's canvas is fixed (Main.dc.html .ac-app::before), so the gutter strip matches it. */
+    background-attachment: fixed;
     color: var(--ac-fg);
     font-family: var(--font-sans);
     font-size: 13px;
@@ -147,12 +149,26 @@
 
 /* Shell (component spec §22; design-implementation-guide §3). Tokens only. */
 @layer components {
+  /* UX-A-007 (Main.dc.html L38-43, L104-105): 12px canvas gutters (app-shell.tsx, sidebar.tsx);
+   * the top bar and the body read as two bordered panels. The body takes the export's 135°
+   * --ac-body-g1 → --ac-body-g2 wash; the border is drawn above the page (::after) so full-bleed
+   * strips never hide it. Only the x axis is clipped, so the sticky top bar can sit in the gutter. */
   .acube-panel {
-    background: var(--ac-bg);
-    background-image: var(--ac-bg-grad);
+    isolation: isolate;
+    background-color: var(--ac-bg);
+    background-image: linear-gradient(135deg, var(--ac-body-g1) 0%, transparent 38%, transparent 66%, var(--ac-body-g2) 100%);
+    background-repeat: no-repeat;
     border-radius: var(--radius-2xl);
     box-shadow: var(--ac-panel-shadow);
-    overflow: clip;
+    overflow-x: clip;
+  }
+  .acube-panel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--ac-border);
+    border-radius: inherit;
+    pointer-events: none;
   }
   @media (max-width: 899.98px) {
     .acube-panel {
@@ -163,7 +179,100 @@
       min-height: calc(100svh - 16px);
     }
   }
+  /* The canvas strip above the sticky top bar (the export's .ac-headwrap): in the gutter at rest,
+   * it hides the page scrolling up behind the bar once the bar is stuck 12px (8px) from the top. */
+  .acube-gutter {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: 12px;
+    margin-top: -12px;
+    background-color: var(--ac-canvas);
+    background-image: var(--ac-canvas-grad);
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    pointer-events: none;
+  }
+  @media (max-width: 899.98px) {
+    .acube-gutter {
+      height: 8px;
+      margin-top: -8px;
+    }
+  }
+  /* The top bar (.ac-head): its own border and 14px top corners, and the shadow seam over the body. */
+  .acube-head {
+    border: 1px solid var(--ac-border);
+    border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+    box-shadow: 0 10px 24px -18px color-mix(in srgb, var(--ac-logo-ink) 35%, transparent);
+  }
+  .dark .acube-head {
+    box-shadow: 0 10px 24px -18px color-mix(in srgb, var(--ac-canvas) 70%, transparent);
+  }
+  /* Stuck, the bar's rounded corners show the canvas behind them, as the export's head wrap does:
+   * canvas painted only outside the 14px corner curves (the mask), so the bar and its border stay.
+   * Only when the bar opens the panel (no banner above it), so a banner never meets canvas corners. */
+  .acube-gutter + [role="status"].sr-only + [data-connection-page] > [data-app-header]:first-child::before {
+    content: "";
+    position: absolute;
+    inset: -1px -1px auto;
+    height: var(--radius-2xl);
+    background-color: var(--ac-canvas);
+    background-image: var(--ac-canvas-grad);
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    --ac-corner: transparent calc(var(--radius-2xl) - 0.5px), var(--ac-canvas) var(--radius-2xl);
+    mask:
+      radial-gradient(circle at 100% 100%, var(--ac-corner)) left top / var(--radius-2xl) var(--radius-2xl) no-repeat,
+      radial-gradient(circle at 0 100%, var(--ac-corner)) right top / var(--radius-2xl) var(--radius-2xl) no-repeat;
+    pointer-events: none;
+  }
+  /* UX-A-005 (Main.dc.html L1020 .ac-art): the page art in the body's top-right corner, behind the
+   * page (z-index -1 in the panel's stacking context), aria-hidden and still under reduced motion. */
+  .acube-art {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: -1;
+    width: 640px;
+    max-width: 70%;
+    height: 320px;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .acube-art .float {
+    animation: ac-art-float 7s ease-in-out infinite;
+  }
+  .acube-art .float2 {
+    animation: ac-art-float 9s ease-in-out infinite reverse;
+  }
+  /* UX-A-046 (SystemPages.dc.html L988-996): the system stage's line art, behind its content. */
+  .acube-stage-art {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .acube-stage-art .spin {
+    transform-origin: 450px 200px;
+    animation: ac-art-spin 60s linear infinite;
+  }
+  .acube-stage-art .spin.rev {
+    animation-direction: reverse;
+    animation-duration: 90s;
+  }
+  .acube-stage-art .spin.slow {
+    animation-duration: 140s;
+  }
+  .acube-stage-art .float {
+    animation: ac-art-float-8 6s ease-in-out infinite;
+  }
+  .acube-stage-art .float2 {
+    animation: ac-art-float-8 8s ease-in-out infinite reverse;
+  }
   .acube-nav-tile {
+    position: relative;
     display: inline-flex;
     flex-shrink: 0;
     align-items: center;
@@ -178,13 +287,16 @@
     position: relative;
     color: var(--ac-fg-2);
   }
+  /* Hover (candidate §22, X-30; Main.dc.html L805-806): the row on --ac-surface-2, the label --ac-fg,
+   * the tile a card with a 1px border ring and a primary icon. */
   .acube-nav-item:hover {
     background: var(--ac-surface-2);
-    color: var(--ac-fg-2);
+    color: var(--ac-fg);
   }
   .acube-nav-item:hover .acube-nav-tile {
     background: var(--ac-card);
     border-color: var(--ac-border);
+    box-shadow: 0 1px 2px var(--ac-scrim);
     color: var(--ac-primary);
   }
   .acube-nav-item[data-active="true"] {
@@ -203,20 +315,65 @@
     );
     color: var(--ac-fg);
   }
+  /* UX-A-008 (Main.dc.html L810): the bar hugs the sidebar's edge, 12px left of the item (the
+   * content's 4px and the group's 8px), 9px from top and bottom, rounded on its open side. */
   .acube-nav-item[data-active="true"]::before {
     content: "";
     position: absolute;
-    left: 0;
-    top: 8px;
-    bottom: 8px;
+    left: -12px;
+    top: 9px;
+    bottom: 9px;
     width: 3px;
-    border-radius: 3px;
+    border-radius: 0 3px 3px 0;
     background: var(--ac-primary);
   }
   .acube-nav-item[data-active="true"] .acube-nav-tile {
     background: var(--ac-primary);
+    border-color: transparent;
     color: var(--ac-primary-fg);
-    box-shadow: var(--ac-shadow);
+    box-shadow: 0 2px 6px -1px color-mix(in srgb, var(--ac-primary) 55%, transparent);
+  }
+  /* The count badge (candidate §22; Main.dc.html L811-812). */
+  .acube-nav-badge {
+    background: color-mix(in srgb, var(--ac-primary) 14%, transparent);
+    color: var(--ac-primary-soft-fg);
+  }
+  .acube-nav-item[data-active="true"] .acube-nav-badge {
+    background: var(--ac-primary);
+    color: var(--ac-primary-fg);
+  }
+  /* Collapsed (Main.dc.html L59-81): the item fills the 38px column with the tile 5px in, as the
+   * export's .nv; the 7px count dot shows at the tile's corner; each group label becomes a divider. */
+  [data-collapsible="icon"] .acube-nav-item {
+    width: 100% !important;
+    height: 38px !important;
+    padding: 0 0 0 5px !important;
+  }
+  .acube-nav-dot {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    display: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ac-primary);
+    box-shadow: 0 0 0 2px var(--ac-sidebar);
+  }
+  [data-collapsible="icon"] .acube-nav-dot {
+    display: block;
+  }
+  .acube-nav-group {
+    position: relative;
+  }
+  [data-collapsible="icon"] .acube-nav-group::after {
+    content: "";
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    top: 50%;
+    height: 1px;
+    background: var(--ac-border);
   }
 }
 
@@ -229,7 +386,10 @@
   [data-slot="sidebar"],
   [data-slot="sidebar-gap"],
   [data-slot="sidebar-container"],
-  [data-app-header] {
+  [data-app-header],
+  .acube-gutter,
+  .acube-art,
+  [data-slot="sidebar-inset"]::after {
     display: none !important;
   }
   [data-slot="sidebar-wrapper"],

@@ -165,7 +165,10 @@ test("the selected item shows its 3px primary bar", async ({ page }) => {
       };
     });
   expect(bar.width).toBe("3px");
-  expect(Number.parseFloat(bar.left)).toBeGreaterThanOrEqual(0); // inside the row, so the button's overflow does not clip it
+  // UX-A-008 (Main.dc.html L810): the bar hugs the sidebar's edge, 12px left of the row, so the
+  // row no longer clips its overflow.
+  expect(bar.left).toBe("-12px");
+  expect(bar.overflow).toBe("visible");
 });
 
 test("the top bar: breadcrumbs, search, the quick action, theme and account", async ({ page }, info) => {

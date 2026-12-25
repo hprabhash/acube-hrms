@@ -105,6 +105,32 @@
   --ac-exit-x: 100%;
 }
 
+/* Decorative art (the page art, UX-A-005; the system stage, UX-A-046): a slow 6-8px drift and
+ * slow turns, as the export's acfloat and spSpin. The reduced-motion rule below stills them. */
+@keyframes ac-art-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes ac-art-float-8 {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+@keyframes ac-art-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* Motion kinds: a component names its kind once instead of picking numbers. */
 @utility motion-dialog {
   --ac-motion: var(--duration-dialog);

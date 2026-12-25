@@ -17,6 +17,7 @@ import { AccountMenu } from "./account-menu";
 import { CrumbIcon } from "./icons";
 import { CommandPalette, paletteLabel } from "./command-palette";
 import { Kbd } from "./kbd";
+import { PageArt } from "./page-art";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { useShell } from "./shell-context";
 
@@ -63,7 +64,10 @@ export function AppHeader({ title }: { title: string }) {
   }, [resolvedTheme, setTheme]);
 
   return (
-    <header data-app-header="" className="sticky top-0 z-10 flex min-h-[60px] shrink-0 items-center gap-2 border-b border-ac-border bg-ac-card py-2.5 pr-4 pl-3 max-sm:pr-3">
+    <>
+    {/* UX-A-007 (Main.dc.html .ac-head): its own bordered panel with 14px top corners and the shadow
+        seam (globals.css .acube-head), stuck 12px from the top (8px below 900px) under the canvas strip. */}
+    <header data-app-header="" className="acube-head sticky top-3 z-10 flex min-h-[60px] shrink-0 items-center gap-2 bg-ac-card py-2.5 pr-4 pl-3 max-md:top-2 max-sm:pr-3">
       <SidebarToggle />
       <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-ac-border" />
       <nav aria-label="Breadcrumb" className="mr-2 min-w-0">
@@ -152,6 +156,8 @@ export function AppHeader({ title }: { title: string }) {
         }}
       />
     </header>
+    <PageArt />
+    </>
   );
 }
 
