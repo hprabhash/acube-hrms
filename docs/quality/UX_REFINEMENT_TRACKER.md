@@ -38,6 +38,8 @@ Each audit traced most of its findings to a few shared components. Fixing these 
 | Item | Finding | Status |
 | --- | --- | --- |
 | Q-1 Web lint gate | `pnpm lint` (ESLint 10) lints no TypeScript file. The shared config `packages/eslint-config/base.js` names no `.ts` or `.tsx` files, and ESLint 10 lints only JavaScript unless told otherwise. Naming them makes the Babel parser fail on `.tsx` (2026-12-25 trial: 602 parse errors). A proper fix adds typescript-eslint, a new development dependency, so it was not done in this refinement. Type checking (`tsc --noEmit`) is unaffected and remains the gate | Open: needs a decision on the dependency |
+| Q-3 Toasts over a modal | An open Radix dialog hid the toaster from assistive technology and blocked its pointer events, so a toast fired over a sheet was not announced. The toaster is now excluded from the modal's aria-hidden, keeps pointer events, and a click in it is not an outside click (ea544d8a) | Fixed |
+| Q-4 Data dictionary | The generator stopped on migration 00250's tables; groups and classes added, the dictionary regenerated at 00251 (4b71173b) | Fixed |
 | Q-2 Sidebar icons | Five export icons are already taken by another item, and the menu keeps one icon per item. Team (UsersRound), Team reports (ChartColumnBig), Holiday calendar (CalendarDays), Loans & advances (HandCoins) and Audit log (ScrollText) keep theirs | Recorded |
 
 ## Owner decisions taken for this refinement
@@ -46,6 +48,7 @@ Each audit traced most of its findings to a few shared components. Fixing these 
 | --- | --- | --- |
 | D-66 Employee handbook as HTML | HTML reader with chapters, contents, search, print and a PDF per version; versions kept, never overwritten | 2026-12-25 |
 | D-67 Handbook chapter reads | Recorded so employees see their own progress, and acknowledging waits for the updated chapters; HR sees only acknowledged or not | 2026-12-25 |
+| D-68 Toasts | One toast per action, from loading to a detailed success or error, with actions such as Undo; written in the kit (Sonner's runtime style element is refused by the nonce CSP); top centre at 440px as the export draws it | 2026-12-25 |
 
 ## Performance (phase 6)
 
@@ -53,10 +56,14 @@ See [performance/BASELINE_2026-12-25.md](performance/BASELINE_2026-12-25.md). Th
 
 | Item | Before | After | Status |
 | --- | --- | --- | --- |
-| `/attendance/flags` p50 / p95 | 1164 / 2256 ms | 330 / 474 ms (request memo) | In progress: the remaining cost is about 550 database round trips; batching is next |
-| `/attendance/overtime` p50 / p95 | 254 / 461 ms | 138 / 193 ms | In progress |
+| `/attendance/flags` p50 / p95 | 1164 / 2256 ms | 208 to 368 / 384 to 868 ms under load (memo, then batching: about 500 round trips to 10, 6758c58a) | In progress: the time is now inside `app.employee_shift_days`; a set-based version is next |
+| `/attendance/overtime` p50 / p95 | 254 / 461 ms | 74 to 125 / 129 to 266 ms under load | In progress |
+| The other 14 reads over 75 ms (tax proofs, payroll lists and reports, policies, saved reports, approvals inbox, runs, my attendance days) | see the baseline | | In progress |
 
 ## Progress log
 
 - 2026-12-25: audit done (344 findings); motion system R1 started; attendance memo committed.
 - 2026-12-25: the R1 to R6 shared foundations committed (87267594); the handbook database layer (00250) and its tests pass; the timesheet and the handbook API are in progress.
+- 2026-12-25: shared foundations and the shell. The kit's metrics (pill, card, page container) and the shell are now the export's: page art, panels and gutters, the sidebar states, wordmark, account menu, palette, glass, shortcuts dialog and the system stage (2bc3506c, 576cea96). One motion feel: page entrance, sidebar glide, spring switch, eased hovers (a58fbedb). Busy buttons give focus back (3f745cfa); refetches show a sweep and mark the page busy (099c5d03); a dialog's problem no longer moves its fields (a59e90bd).
+- 2026-12-25: features. The timesheet rebuilt to the export (9f230104, 323b4bb0). The HTML versioned handbook: database, API, PDF per version, reader, draft editor and publishing (5c20cce0, 902e93cf, c0260d3c). The payslip: API facts, PDF, the library and the slip (53262bac, 5fbfe2e9). Toasts in every module (d6f098e5, 04094b3a, cba054ec). Design conflicts recorded under IMP-074 (017bfe81).
+- 2026-12-25: module audit rows are being closed by module (dashboards and reports; people, organisation and administration; time and projects; payroll; assets, help desk and announcements; onboarding, exits, appraisals and policies), and the slow reads by one backend pass.
