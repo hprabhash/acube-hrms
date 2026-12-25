@@ -32,6 +32,9 @@
 - Logo sub-label: kept at the export's 9.5px inside the `aria-hidden` logo; the candidate's 12px minimum (X-29) applies to readable text.
 - Help icon: the export draws an info glyph, so Info stays (the audit row misread it as CircleHelp).
 - Timesheet week target: the export's donut "x% of 40 h" and "Left to log" need a weekly target the API does not have; left out rather than invented.
+- Profile hero (UX-B-016): on the light band the glass buttons use the ink token at 45%, not the export's white at 12%, so their white text keeps 4.5:1 (candidate contrast rules). The "Online" dot and the "Verified by HR" mark are not drawn: the product records neither presence nor such a verification. The band's warm glow needs a colour no token has, so the nearest tokens are used.
+- Toasts for assistive technology (D-68; review of 2026-12-25): a toast keeps one live region through its phases, filled after it is on the page, and is reached with Alt+T over an open dialog; the export draws none of this, and accessibility wins.
+- Form drawer: its problem sits beside its buttons and a click outside does not close it (Cancel, Close and Escape do); the export closes a drawer on the scrim. A long form is not thrown away by a stray click (usability and accessibility win).
 
 ## Route map
 
