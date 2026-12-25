@@ -13,10 +13,7 @@ export default async function AssetRequestsPage() {
     <>
       <AppHeader title="Asset requests" />
       <PageMain>
-        <PageHeader
-          title="Asset requests"
-          description="What people have asked IT for. IT moves each request through its stages; there is no approval chain yet."
-        />
+        {/* The header card is drawn by the screen (UX-E-119). */}
         {can("assets.view", "assets.manage") ? (
           <AssetRequestsScreen
             csrfToken={session.csrfToken}
@@ -24,7 +21,10 @@ export default async function AssetRequestsPage() {
             myEmployeeId={session.employee?.id ?? null}
           />
         ) : (
-          <NoAccess what="asset requests" />
+          <>
+            <PageHeader title="Asset requests" />
+            <NoAccess what="asset requests" />
+          </>
         )}
       </PageMain>
     </>

@@ -50,7 +50,7 @@ import {
   type Field,
   type When,
 } from "./announcement-logic";
-import { ghostSmall, PinnedChip, PostIcon, postCardClass, Problem, Segment, StatusBadge } from "./announcement-parts";
+import { ghostSmall, PinnedChip, PostIcon, postCardClass, Problem, Segment, segOptionClass, segTrackClass, StatusBadge } from "./announcement-parts";
 import { toasts } from "@/components/app/toast";
 
 // IMP-136: a post published now notifies its readers (IMP-135); one that comes out on its own at
@@ -327,11 +327,8 @@ function AnnouncementForm({
   );
   const label = "text-[13px] font-semibold text-ac-fg";
   const field = cn(inputClass, "h-[38px] bg-ac-surface-2");
-  const chip = (on: boolean) =>
-    cn(
-      "h-8 rounded-lg border px-2.5 text-[12.5px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-      on ? "border-ac-primary bg-ac-primary-soft font-semibold text-ac-primary-soft-fg" : "border-ac-border-strong bg-ac-card text-ac-fg-2 hover:text-ac-fg",
-    );
+  // The design's joined choice control (.seg; UX-E-208).
+  const chip = segOptionClass;
   const aud = draft.audience;
   const whens: [When, string][] = [
     ["now", "Publish now"],
@@ -380,7 +377,7 @@ function AnnouncementForm({
                 aria-labelledby={ids.who}
                 aria-invalid={aud.kind !== "department" && shown.audience ? true : undefined}
                 aria-describedby={aud.kind !== "department" ? described("audience") : undefined}
-                className="flex flex-wrap gap-1.5"
+                className={segTrackClass}
               >
                 <button type="button" role="radio" aria-checked={aud.kind === "all"} onClick={() => set({ audience: { kind: "all" } })} className={chip(aud.kind === "all")}>
                   All branches
@@ -435,7 +432,7 @@ function AnnouncementForm({
               <span id={ids.when} className={label}>
                 When{req}
               </span>
-              <RadioGroup aria-labelledby={ids.when} className="flex flex-wrap gap-1.5">
+              <RadioGroup aria-labelledby={ids.when} className={segTrackClass}>
                 {whens.map(([w, words]) => (
                   <button key={w} type="button" role="radio" aria-checked={draft.when === w} onClick={() => set({ when: w })} className={chip(draft.when === w)}>
                     {words}

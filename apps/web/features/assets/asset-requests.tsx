@@ -5,12 +5,14 @@
 // own request.
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
+import { Check, CircleCheck, PackageCheck, Plus, RefreshCw, Send, Undo2, Wrench, X } from "lucide-react";
 import {
   Busy,
   EmptyState,
   ErrorState,
   FormDialog,
   LoadingRows,
+  PageHeader,
   TextField,
   buttonClass,
   cardClass,
@@ -19,7 +21,7 @@ import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { toasts } from "@/components/app/toast";
-import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
+import { Avatar, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { RequestStatusPill, StageTrack } from "./my-assets";
 import {
   KIND_WORDS,
@@ -33,6 +35,17 @@ import {
   type AssetRequest,
   type AssetRequestStatus,
 } from "./assets-client";
+
+// The type tile (L2635): Wrench, RefreshCw, Plus, and Undo2 for a return.
+const KIND_ICON = { repair: Wrench, replacement: RefreshCw, new_item: Plus, return: Undo2 } as const;
+// The stage buttons' icons (L2636; UX-E-120): Approve Check, Reject X, Send to vendor Send.
+const STAGE_ICON: Partial<Record<AssetRequestStatus, typeof Check>> = {
+  approved: Check,
+  rejected: X,
+  with_vendor: Send,
+  ready: PackageCheck,
+  closed: CircleCheck,
+};
 
 const FILTERS: { id: AssetRequestStatus | ""; label: string }[] = [
   { id: "submitted", label: "New" },
@@ -97,7 +110,13 @@ export function AssetRequests({
   }
 
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-6">
+      {/* The header card (MyAssets admin L1374-1390; UX-E-119). Its KPIs and insight row need
+          counts across stages that the list API does not give (it pages one stage by cursor). */}
+      <PageHeader
+        title="Asset requests"
+        description="What people have asked IT for. IT moves each request through its stages; there is no approval chain yet."
+      />
       <section
         aria-labelledby="requests-h"
         className={cn(cardClass, "min-w-0")}
@@ -179,15 +198,21 @@ export function AssetRequests({
                       className="border-b border-ac-border align-top last:border-0"
                     >
                       <td className={tdClass}>
-                        <span className="font-medium text-ac-fg">
-                          {q.employee.displayName}
-                        </span>
-                        <span className="block text-[12px] text-ac-muted">
-                          {q.employee.employeeCode}
-                        </span>
+                        <div className="flex items-center gap-2.5">
+                          <Avatar name={q.employee.displayName} />
+                          <div className="grid min-w-0">
+                            <span className="font-medium text-ac-fg">
+                              {q.employee.displayName}
+                            </span>
+                            <span className="text-[12px] text-ac-muted">
+                              {q.employee.employeeCode}
+                            </span>
+                          </div>
+                        </div>
                       </td>
                       <td className={cn(tdClass, "max-w-[300px]")}>
-                        <span className="font-medium text-ac-fg">
+                        <span className="flex items-center gap-2 font-medium text-ac-fg">
+                          <KindTile kind={q.kind} />
                           {KIND_WORDS[q.kind]}
                         </span>
                         <span className="block text-[12px] break-words text-ac-fg-2">
@@ -214,7 +239,7 @@ export function AssetRequests({
                             {q.asset.tag}
                           </a>
                         ) : (
-                          <span className="text-ac-muted">New</span>
+                          <span className="text-ac-muted">Not yet assigned</span>
                         )}
                       </td>
                       <td className={tdClass}>
@@ -238,6 +263,10 @@ export function AssetRequests({
                               aria-label={`${STAGE_ACTIONS[to]}: ${q.employee.displayName}'s ${KIND_WORDS[q.kind].toLowerCase()} request`}
                               onClick={() => setMoving({ request: q, to })}
                             >
+                              {(() => {
+                                const Icon = STAGE_ICON[to];
+                                return Icon ? <Icon aria-hidden="true" className="size-[15px]" /> : null;
+                              })()}
                               {STAGE_ACTIONS[to]}
                             </button>
                           ))}
@@ -288,6 +317,15 @@ export function AssetRequests({
         />
       )}
     </div>
+  );
+}
+
+function KindTile({ kind }: { kind: AssetRequest["kind"] }) {
+  const Icon = KIND_ICON[kind];
+  return (
+    <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-[8px] bg-ac-primary-soft text-ac-primary-soft-fg">
+      <Icon className="size-3.5" />
+    </span>
   );
 }
 

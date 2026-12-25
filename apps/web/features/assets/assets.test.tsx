@@ -211,7 +211,7 @@ describe("MyAssets", () => {
     });
     render(<MyAssets api={a} today="2026-12-12" />);
     await userEvent.click(
-      await screen.findByRole("button", { name: "Ask IT for something" }),
+      await screen.findByRole("button", { name: "Request accessory" }),
     );
     const dialog = await screen.findByRole("dialog", { name: "Ask IT" });
     expect(within(dialog).queryByLabelText(/^Device/)).toBeNull();
@@ -289,7 +289,7 @@ describe("AssetInventory", () => {
     await screen.findByText("Samsung Galaxy A54");
     expect(calls.some((c) => c.search.includes("status=in_stock"))).toBe(true);
     await userEvent.type(
-      screen.getByRole("searchbox", { name: "Search" }),
+      screen.getByRole("searchbox", { name: "Search devices" }),
       "dell",
     );
     await new Promise((r) => setTimeout(r, 400));
@@ -310,8 +310,8 @@ describe("AssetInventory", () => {
     expect(
       await screen.findByText("Add the first device to start the inventory."),
     ).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Add device" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add device" });
+    await userEvent.click(screen.getByRole("button", { name: "Add asset" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add asset" });
     await userEvent.type(within(dialog).getByLabelText(/^Tag/), "l");
     await userEvent.type(within(dialog).getByLabelText(/^Name/), "Galaxy");
     await userEvent.type(
@@ -323,7 +323,7 @@ describe("AssetInventory", () => {
       "2026-04-01",
     );
     await userEvent.click(
-      within(dialog).getByRole("button", { name: "Add device" }),
+      within(dialog).getByRole("button", { name: "Add asset" }),
     );
     expect(
       within(dialog).getByText(
@@ -339,7 +339,7 @@ describe("AssetInventory", () => {
     await userEvent.type(within(dialog).getByLabelText(/^Tag/), "ap-9");
     await userEvent.clear(within(dialog).getByLabelText(/^Warranty ends/));
     await userEvent.click(
-      within(dialog).getByRole("button", { name: "Add device" }),
+      within(dialog).getByRole("button", { name: "Add asset" }),
     );
     expect(
       await within(dialog).findByText("Another device already has this tag."),
@@ -353,11 +353,11 @@ describe("AssetInventory", () => {
     });
   });
 
-  it("offers no Add device without assets.manage", async () => {
+  it("offers no Add asset without assets.manage", async () => {
     const { api } = routedApi(() => [200, page([laptop])]);
     render(<AssetInventory api={api} canManage={false} today="2026-12-12" />);
     await screen.findByRole("table", { name: "Devices" });
-    expect(screen.queryByRole("button", { name: "Add device" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add asset" })).toBeNull();
   });
 });
 
@@ -396,7 +396,7 @@ describe("AssetPage", () => {
     const { container } = render(
       <AssetPage api={api} assetId="a1" canManage today="2026-12-12" />,
     );
-    const handovers = await screen.findByRole("table", { name: "Handovers" });
+    const handovers = await screen.findByRole("list", { name: "Handovers" });
     expect(handovers.textContent).toContain("Still held");
     expect(handovers.textContent).toContain("Scratched lid");
     expect(screen.getByText("Asha A · ATS-000001")).toBeTruthy();
@@ -528,7 +528,7 @@ describe("AssetPage", () => {
     render(
       <AssetPage api={api} assetId="a1" canManage={false} today="2026-12-12" />,
     );
-    await screen.findByRole("table", { name: "Handovers" });
+    await screen.findByRole("list", { name: "Handovers" });
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Record return" })).toBeNull();
     render(<AssetPage api={api} assetId="zz" canManage today="2026-12-12" />);

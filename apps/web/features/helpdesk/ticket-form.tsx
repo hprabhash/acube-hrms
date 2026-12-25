@@ -1,8 +1,9 @@
 "use client";
 // "Raise a ticket" (Tickets.dc.html L1375-1439, drawerVals L2170-2205, form L2332-2335): the kit's
-// right-hand drawer with Team and Priority as segmented choices, the subject and the details. The
-// design's attachment switch is left out until uploads exist, and its "Urgent tickets also page
-// the on-call person" note is dropped, because paging is not built (KL-109). The checks are the
+// right-hand drawer with Team and Priority as the design's joined choice control (.seg; UX-E-208),
+// the subject and the details. Files are attached from the ticket's sheet once it exists: an upload
+// goes to a ticket's ID (Z-44b, ticket-attachments.tsx), so the form has no picker (UX-E-203). The
+// "Urgent tickets also page the on-call person" note is dropped: paging is not built (KL-109). The checks are the
 // design's required fields (L2176) plus the lengths the API refuses.
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Check } from "lucide-react";
@@ -14,7 +15,7 @@ import { goToSignIn } from "@/components/app/use-load";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { Problem } from "@/features/announcements/announcement-parts";
+import { Problem, segOptionClass, segTrackClass } from "@/features/announcements/announcement-parts";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import { raiseTicket, type Category, type Priority, type TicketDetail } from "./helpdesk-client";
 import { CATEGORIES, CATEGORY_WORDS, formErrors, PRIORITIES, PRIORITY, serverErrors, toInput, type Draft, type DraftErrors, type DraftField } from "./helpdesk-logic";
@@ -36,7 +37,7 @@ function Segmented<T extends string>({ labelId, values, words, value, onChange, 
       aria-labelledby={labelId}
       aria-invalid={invalid ? true : undefined}
       aria-describedby={describedBy}
-      className="grid grid-cols-2 gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 min-[420px]:grid-cols-4"
+      className={cn(segTrackClass, "grid w-full grid-cols-2 min-[420px]:grid-cols-4")}
     >
       {values.map((v) => (
         <button
@@ -45,10 +46,7 @@ function Segmented<T extends string>({ labelId, values, words, value, onChange, 
           role="radio"
           aria-checked={value === v}
           onClick={() => onChange(v)}
-          className={cn(
-            "h-[30px] rounded-[7px] px-2 text-[12.5px] text-ac-fg-2 outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-            value === v && "bg-ac-card font-semibold text-ac-fg shadow-xs",
-          )}
+          className={segOptionClass(value === v)}
         >
           {words(v)}
         </button>

@@ -6,7 +6,7 @@
 // line says what the figure counts. "Raise a ticket" (L2305) files the handler's own ticket,
 // which they follow under Help desk.
 import { useState } from "react";
-import { CircleAlert, CircleCheck, Clock, Inbox, Plus, User } from "lucide-react";
+import { CircleCheck, Clock, Inbox, Plus, User } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { ErrorState, LoadingRows, primaryClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
@@ -71,7 +71,6 @@ export function HelpdeskQueue({ api, timeZone, queues }: { api: ApiClient; timeZ
           onOpen={sheet.open}
           empty={
             <>
-              <CircleAlert aria-hidden="true" className="mx-auto mb-1.5 size-5 text-ac-muted" />
               <p className="text-[13px] font-semibold text-ac-fg">No tickets in your queue</p>
               <p className="mt-0.5 text-[12px] text-ac-muted">{`Tickets raised to ${handled.join(", ")} appear here.`}</p>
             </>

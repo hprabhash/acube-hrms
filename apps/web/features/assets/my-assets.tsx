@@ -2,29 +2,41 @@
 // My assets (11-01; AST-002, AST-003): the devices I hold, each with its warranty and an
 // Acknowledge button until I confirm I received it, and my requests to IT with their stage.
 // Provisional rules (IMP-069): IT moves requests itself; no approval chain (X-27).
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import {
+  ChevronRight,
+  Clock,
   Laptop,
   Monitor,
   Package,
   Plus,
+  RefreshCw,
+  Search,
+  Shield,
   Smartphone,
   Tablet,
+  TriangleAlert,
+  Undo2,
+  Wrench,
 } from "lucide-react";
 import {
   Busy,
   EmptyState,
   ErrorState,
   FormDialog,
+  IconTip,
   LoadingRows,
+  PageHeader,
   SelectField,
   StatusPill,
-  TextField,
   buttonClass,
   cardClass,
+  inputClass,
   primaryClass,
 } from "@/components/app/kit";
+import { Label } from "@/components/ui/label";
+import { HkKpi, KpiStrip } from "@/features/helpdesk/helpdesk-parts";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -88,40 +100,38 @@ export function RequestStatusPill({
   );
 }
 
-/** The design's stage tracker: Submitted → Approved → With vendor → Ready → Closed. */
+/** The design's stage indicator (C.stage L2643; UX-E-117): a five-segment bar for Submitted →
+ * Approved → With vendor → Ready → Closed, each segment named for screen readers, and the next step
+ * under it. The status pill beside it carries the label. */
 export function StageTrack({ status }: { status: AssetRequest["status"] }) {
   if (status === "rejected" || status === "cancelled") return null;
   const at = TRACK.indexOf(status);
+  const next = TRACK[at + 1];
   return (
-    <ol
-      aria-label="Stages"
-      className="flex flex-wrap items-center gap-1 text-[11px]"
-    >
-      {TRACK.map((s, i) => (
-        <li
-          key={s}
-          className={cn(
-            "flex items-center gap-1",
-            i <= at ? "text-ac-fg" : "text-ac-muted",
-          )}
-        >
-          <span
-            aria-hidden="true"
-            className={cn(
-              "size-2 rounded-full",
-              i <= at ? "bg-ac-primary" : "bg-ac-border",
-            )}
-          />
-          {REQUEST_STATUS_WORDS[s]}
-          {i <= at && <span className="sr-only"> (reached)</span>}
-          {i < TRACK.length - 1 && (
-            <span aria-hidden="true" className="mx-0.5 text-ac-muted">
-              ›
+    <div className="grid gap-1">
+      <ol aria-label="Stages" className="flex items-center gap-0.5">
+        {TRACK.map((s, i) => (
+          <li key={s} className="flex">
+            <span
+              aria-hidden="true"
+              className={cn(
+                "block h-1.5 w-6 rounded-full",
+                i <= at ? "bg-ac-primary" : "bg-ac-surface-2",
+              )}
+            />
+            <span className="sr-only">
+              {REQUEST_STATUS_WORDS[s]}
+              {i <= at ? " (reached)" : ""}
             </span>
-          )}
-        </li>
-      ))}
-    </ol>
+          </li>
+        ))}
+      </ol>
+      {next && (
+        <span className="text-[11.5px] text-ac-muted">
+          Next: {REQUEST_STATUS_WORDS[next]}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -154,6 +164,14 @@ export function WarrantyBar({
   );
 }
 
+// The quick tiles (L1072), one per request kind.
+const TILES: { kind: AssetRequestKind; icon: typeof Plus; title: string; sub: string }[] = [
+  { kind: "new_item", icon: Plus, title: "Request accessory", sub: "A new item, like a headset or a hub" },
+  { kind: "repair", icon: Wrench, title: "Repair a device", sub: "Something you hold is not working" },
+  { kind: "replacement", icon: Laptop, title: "Replace a device", sub: "Swap one you hold for another" },
+  { kind: "return", icon: Undo2, title: "Return a device", sub: "Hand a device back to IT" },
+];
+
 export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
   const [devices, reloadDevices] = useLoad(() => myAssets(api), [api]);
   const [requests, reloadRequests] = useLoad(() => myRequests(api), [api]);
@@ -163,6 +181,7 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
     assetId?: string;
   } | null>(null);
   const [tab, setTab] = useState<"open" | "closed" | "all">("open");
+  const [q, setQ] = useState("");
 
   // Outcomes are toasts (D-68).
   async function doAcknowledge(m: MyAsset) {
@@ -198,12 +217,60 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
   const allRequests = requests.kind === "ok" ? requests.data.data : [];
   const isOpen = (q: AssetRequest) =>
     !["closed", "rejected", "cancelled"].includes(q.status);
-  const shown = allRequests.filter((q) =>
-    tab === "all" ? true : tab === "open" ? isOpen(q) : !isOpen(q),
+  const inTab = (t: "open" | "closed" | "all", r: AssetRequest) =>
+    t === "all" ? true : t === "open" ? isOpen(r) : !isOpen(r);
+  const needle = q.trim().toLowerCase();
+  const shown = allRequests.filter(
+    (r) =>
+      inTab(tab, r) &&
+      (!needle ||
+        [KIND_WORDS[r.kind], r.details, r.asset?.tag ?? "", r.asset?.name ?? ""].some((x) =>
+          x.toLowerCase().includes(needle),
+        )),
   );
+  const openRequests = allRequests.filter(isOpen);
+  const ask = (kind: AssetRequestKind, assetId?: string) =>
+    setAsking({ kind, ...(assetId ? { assetId } : held.length === 1 && kind !== "new_item" ? { assetId: held[0]!.asset.id } : {}) });
+  // The header KPIs (L2618; UX-E-113), from the devices and requests already loaded.
+  const loaded = devices.kind === "ok";
+  const nextWarranty = held
+    .filter((m) => m.asset.warrantyEnd && m.asset.warrantyEnd >= today)
+    .sort((x, y) => (x.asset.warrantyEnd! < y.asset.warrantyEnd! ? -1 : 1))[0];
+  const nextRefresh = held
+    .filter((m) => m.asset.category === "laptop" && m.asset.refreshOn)
+    .sort((x, y) => (x.asset.refreshOn! < y.asset.refreshOn! ? -1 : 1))[0];
 
   return (
     <div className="grid gap-6">
+      {/* The header card (MyAssets.dc.html L1052-1065; UX-E-113): the two actions and four KPIs. */}
+      <PageHeader
+        title="My assets"
+        description="Devices and accessories the company has handed to you, and what you have asked IT for."
+        actions={
+          <>
+            <button type="button" className={buttonClass} onClick={() => ask("new_item")}>
+              <Plus aria-hidden="true" className="size-[15px]" />
+              Request accessory
+            </button>
+            <button type="button" className={primaryClass} onClick={() => ask("repair")}>
+              <TriangleAlert aria-hidden="true" className="size-[15px]" />
+              Report an issue
+            </button>
+          </>
+        }
+        stats={
+          <KpiStrip label="Your assets at a glance">
+            <HkKpi icon={Laptop} tone="primary" label="Assigned to you" value={loaded ? held.length : "—"} sub={held.some((m) => !m.acknowledgedAt) ? "Some wait for your acknowledgement" : "Devices you hold"} subTone={held.some((m) => !m.acknowledgedAt) ? "warning" : undefined} />
+            <HkKpi icon={Clock} tone="warning" label="Open requests" value={requests.kind === "ok" ? openRequests.length : "—"} sub="With IT now" />
+            <HkKpi icon={Shield} tone="success" label="Next warranty end" value={nextWarranty ? longDay(nextWarranty.asset.warrantyEnd!) : "None"} sub={nextWarranty ? nextWarranty.asset.tag : "No warranty running"} />
+            <HkKpi icon={RefreshCw} tone="info" label="Laptop refresh" value={nextRefresh ? longDay(nextRefresh.asset.refreshOn!) : "Not set"} sub={nextRefresh ? nextRefresh.asset.tag : "IT sets the refresh date"} />
+          </KpiStrip>
+        }
+      />
+      {/* Two columns (.ma-grid L1066; UX-E-114): the devices and requests, and beside them the quick
+          tiles and the latest open request. The design's loaner tile has no request kind (D-27). */}
+      <div className="grid items-start gap-6 min-[1100px]:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid min-w-0 gap-6">
       <section aria-labelledby="held-h" className={cn(cardClass, "min-w-0")}>
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
           <div className="grid gap-0.5">
@@ -215,14 +282,6 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
               its row.
             </p>
           </div>
-          <button
-            type="button"
-            className={primaryClass}
-            onClick={() => setAsking({ kind: "new_item" })}
-          >
-            <Plus aria-hidden="true" className="size-4" />
-            Ask IT for something
-          </button>
         </div>
         {devices.kind === "loading" ? (
           <LoadingRows rows={2} label="Loading your devices" />
@@ -248,22 +307,23 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
             {held.map((m) => (
               <li
                 key={m.custodyId}
-                className="grid gap-3 px-5 py-4 md:grid-cols-[minmax(0,1fr)_200px_auto] md:items-center"
+                className="grid gap-3 px-5 py-4 md:grid-cols-[minmax(0,1fr)_180px_auto] md:items-center"
               >
+                {/* The device row (.ma-row L830, L1068; UX-E-115). */}
                 <div className="flex min-w-0 items-start gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-ac-primary-soft text-ac-primary">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-linear-to-br from-ac-primary-soft to-ac-surface-2 text-ac-primary">
                     <CategoryIcon category={m.asset.category} />
                   </span>
                   <div className="grid min-w-0 gap-0.5">
                     <span className="font-semibold break-words text-ac-fg">
                       {m.asset.name}
                     </span>
-                    <span className="text-[12px] text-ac-muted">
-                      {CATEGORY_WORDS[m.asset.category]} ·{" "}
-                      <span className="font-mono">{m.asset.tag}</span>
-                      {m.asset.serialNumber && (
-                        <> · Serial {m.asset.serialNumber}</>
-                      )}
+                    <span className="flex flex-wrap items-center gap-1.5 text-[12px] text-ac-muted">
+                      <span className="rounded-[5px] border border-ac-border px-1.5 font-mono text-[11.5px] leading-[18px] text-ac-fg-2">
+                        {m.asset.tag}
+                      </span>
+                      {CATEGORY_WORDS[m.asset.category]}
+                      {m.asset.serialNumber && <> · Serial {m.asset.serialNumber}</>}
                     </span>
                     <span className="text-[12px] text-ac-muted">
                       Since {longDay(m.assignedOn)} · handed over{" "}
@@ -298,16 +358,26 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
                       </Busy>
                     </button>
                   )}
-                  <button
-                    type="button"
-                    className={buttonClass}
-                    aria-label={`Report a problem with ${m.asset.tag}`}
-                    onClick={() =>
-                      setAsking({ kind: "repair", assetId: m.asset.id })
-                    }
-                  >
-                    Report a problem
-                  </button>
+                  <IconTip tip="Report a problem">
+                    <button
+                      type="button"
+                      className={cn(buttonClass, "w-8 px-0")}
+                      aria-label={`Report a problem with ${m.asset.tag}`}
+                      onClick={() => ask("repair", m.asset.id)}
+                    >
+                      <Wrench aria-hidden="true" className="size-[15px]" />
+                    </button>
+                  </IconTip>
+                  <IconTip tip="Ask for a replacement">
+                    <button
+                      type="button"
+                      className={cn(buttonClass, "w-8 px-0")}
+                      aria-label={`Ask for a replacement of ${m.asset.tag}`}
+                      onClick={() => ask("replacement", m.asset.id)}
+                    >
+                      <RefreshCw aria-hidden="true" className="size-[15px]" />
+                    </button>
+                  </IconTip>
                 </div>
               </li>
             ))}
@@ -319,14 +389,29 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
         aria-labelledby="requests-h"
         className={cn(cardClass, "min-w-0")}
       >
-        <div className="flex flex-wrap items-end justify-between gap-3 px-5 py-4">
-          <h2 id="requests-h" className="text-[15px] font-semibold text-ac-fg">
+        {/* The request history toolbar (L1079; UX-E-116): search and Open / Closed / All with counts. */}
+        <div className="flex flex-wrap items-center gap-2 px-5 py-4">
+          <h2 id="requests-h" className="mr-2 text-[15px] font-semibold text-ac-fg">
             My requests
           </h2>
+          <span className="relative max-[720px]:w-full">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ac-muted"
+            />
+            <input
+              type="search"
+              aria-label="Search requests"
+              placeholder="Search requests"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              className={cn(inputClass, "h-8 w-[220px] max-w-full pl-8 text-[13px] max-[720px]:w-full")}
+            />
+          </span>
           <div
             role="group"
             aria-label="Show"
-            className="flex gap-1 rounded-lg border border-ac-border p-0.5"
+            className="ml-auto flex gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0"
           >
             {(["open", "closed", "all"] as const).map((t) => (
               <button
@@ -335,13 +420,14 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
                 aria-pressed={tab === t}
                 onClick={() => setTab(t)}
                 className={cn(
-                  "rounded-md px-2.5 py-1 text-[12px] font-medium capitalize",
-                  tab === t
-                    ? "bg-ac-primary-soft text-ac-fg"
-                    : "text-ac-muted hover:text-ac-fg",
+                  "inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] text-ac-fg-2 outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                  tab === t && "bg-ac-card font-semibold text-ac-fg shadow-xs",
                 )}
               >
-                {t}
+                {t === "open" ? "Open" : t === "closed" ? "Closed" : "All"}{" "}
+                <span className="text-[11px] text-ac-muted tabular-nums">
+                  {allRequests.filter((r) => inTab(t, r)).length}
+                </span>
               </button>
             ))}
           </div>
@@ -358,9 +444,11 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
         ) : shown.length === 0 ? (
           <div className="border-t border-ac-border">
             <EmptyState title="No requests">
-              {tab === "open"
-                ? "Nothing open. Ask IT for something when you need it."
-                : "Nothing here yet."}
+              {needle
+                ? "Nothing matches. Search for something else."
+                : tab === "open"
+                  ? "Nothing open. Ask IT for something when you need it."
+                  : "Nothing here yet."}
             </EmptyState>
           </div>
         ) : (
@@ -376,6 +464,9 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
                   </th>
                   <th scope="col" className={thClass}>
                     Device
+                  </th>
+                  <th scope="col" className={thClass}>
+                    Raised
                   </th>
                   <th scope="col" className={thClass}>
                     Stage
@@ -399,8 +490,7 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
                         {q.details}
                       </span>
                       <span className="block text-[12px] text-ac-muted">
-                        {URGENCY_WORDS[q.urgency]} urgency · asked{" "}
-                        {longDay(q.createdAt.slice(0, 10))}
+                        {URGENCY_WORDS[q.urgency]} urgency
                       </span>
                     </td>
                     <td className={tdClass}>
@@ -411,6 +501,9 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
                       ) : (
                         <span className="text-ac-muted">—</span>
                       )}
+                    </td>
+                    <td className={cn(tdClass, "whitespace-nowrap")}>
+                      {longDay(q.createdAt.slice(0, 10))}
                     </td>
                     <td className={tdClass}>
                       <div className="grid justify-items-start gap-1">
@@ -444,6 +537,53 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
         )}
       </section>
 
+      </div>
+      <aside aria-label="Help with your assets" className="grid min-w-0 gap-6">
+        {/* "Need something?" (L1072): a tile per request kind. */}
+        <section aria-labelledby="need-h" className={cn(cardClass, "min-w-0")}>
+          <h2 id="need-h" className="px-5 pt-4 pb-2 text-[15px] font-semibold text-ac-fg">
+            Need something?
+          </h2>
+          <ul className="grid gap-1 px-2 pb-2">
+            {TILES.map(({ kind, icon: Icon, title, sub }) => (
+              <li key={kind}>
+                <button
+                  type="button"
+                  onClick={() => ask(kind)}
+                  className="flex w-full items-center gap-3 rounded-[8px] px-3 py-2.5 text-left outline-none ac-hit hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
+                >
+                  <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-[8px] bg-ac-primary-soft text-ac-primary-soft-fg">
+                    <Icon className="size-4" />
+                  </span>
+                  <span className="grid min-w-0 flex-1">
+                    <span className="text-[13px] font-semibold text-ac-fg">{title}</span>
+                    <span className="text-[12px] text-ac-muted">{sub}</span>
+                  </span>
+                  <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-ac-muted" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+        {/* "Open request" (L1073): the latest request still with IT. */}
+        {openRequests[0] && (
+          <section aria-labelledby="open-h" className={cn(cardClass, "grid min-w-0 gap-2 p-5")}>
+            <h2 id="open-h" className="text-[15px] font-semibold text-ac-fg">
+              Open request
+            </h2>
+            <p className="text-[13px] font-medium text-ac-fg">
+              {KIND_WORDS[openRequests[0].kind]}
+              {openRequests[0].asset && <span className="font-normal text-ac-muted"> · {openRequests[0].asset.tag}</span>}
+            </p>
+            <p className="text-[12px] break-words text-ac-fg-2">{openRequests[0].details}</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <RequestStatusPill status={openRequests[0].status} />
+              <StageTrack status={openRequests[0].status} />
+            </div>
+          </section>
+        )}
+      </aside>
+      </div>
       {asking && (
         <AskDialog
           api={api}
@@ -488,6 +628,7 @@ function AskDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const needsDevice = kind !== "new_item";
+  const detailsId = useId();
 
   async function submit() {
     const e: typeof errors = {};
@@ -554,15 +695,31 @@ function AskDialog({
             onChange={(e) => setAssetId(e.target.value)}
           />
         ))}
-      <TextField
-        label="Details"
-        value={details}
-        required
-        maxLength={1000}
-        error={errors.details}
-        hint="What is wrong, or what you need it for."
-        onChange={(e) => setDetails(e.target.value)}
-      />
+      {/* Details as a textarea (L2663; UX-E-118). */}
+      <div className="grid gap-1.5">
+        <Label htmlFor={detailsId} className="text-[13px] text-ac-fg">
+          Details
+        </Label>
+        <textarea
+          id={detailsId}
+          rows={4}
+          value={details}
+          required
+          maxLength={1000}
+          aria-invalid={errors.details ? true : undefined}
+          aria-describedby={`${detailsId}-h${errors.details ? ` ${detailsId}-e` : ""}`}
+          onChange={(e) => setDetails(e.target.value)}
+          className={cn(inputClass, "h-auto min-h-[92px] resize-y py-2 leading-normal")}
+        />
+        <p id={`${detailsId}-h`} className="text-[12px] text-ac-muted">
+          What is wrong, or what you need it for.
+        </p>
+        {errors.details && (
+          <p id={`${detailsId}-e`} className="text-[12px] text-ac-error">
+            {errors.details}
+          </p>
+        )}
+      </div>
       <SelectField
         label="Urgency"
         value={urgency}

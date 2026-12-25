@@ -1,6 +1,6 @@
 "use client";
 // Asset inventory (11-03, 11-02; AST-001, AST-003, AST-004): every device with its status and
-// holder, search and filters, Add device; one device's page with its details, handovers and
+// holder, search and filters, Add asset; one device's page with its details, handovers and
 // returns, and Edit, Hand over and Record return for assets.manage holders. Provisional
 // rules (IMP-069): custody only; loss or damage is recorded with a note, never a deduction (AST-005,
 // BR-AST-001; owner decision 2026-12-16 item 16).
@@ -8,13 +8,17 @@ import { useEffect, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import {
   ArrowLeft,
+  ArrowRightLeft,
   CalendarClock,
   CircleAlert,
   PencilLine,
   Plus,
   QrCode as QrCodeIcon,
   Search,
+  Undo2,
   Upload,
+  UserRoundPlus,
+  Wrench,
 } from "lucide-react";
 import {
   Busy,
@@ -22,11 +26,14 @@ import {
   ErrorState,
   FormDialog,
   LoadingRows,
+  PageHeader,
   SelectField,
   StatusPill,
+  TabLinks,
   TextField,
   buttonClass,
   cardClass,
+  inputClass,
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
@@ -151,27 +158,29 @@ export function AssetInventory({
   }
 
   return (
-    <section aria-labelledby="inventory-h" className={cn(cardClass, "min-w-0")}>
-      <div className="grid gap-3 px-5 py-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="inventory-h" className="text-[15px] font-semibold text-ac-fg">
-            Devices
-          </h2>
-          <div className="flex flex-wrap gap-2">
+    <div className="grid gap-6">
+      {/* The header card (Assets.dc.html .ig-hcard L1027-1042; UX-E-100, 101, 103): the design's
+          actions and the Devices / Software licences tabs. The KPI strip needs counts the list
+          API does not give (it pages by cursor), so it waits for a summary read (recorded). */}
+      <PageHeader
+        title="Asset inventory"
+        description="Company devices, who holds them and their warranty. Loss or damage is recorded with a note and handled by HR case by case; nothing is deducted from pay."
+        actions={
+          <>
             {/* Z-37c (D-27 (8)): the warranty and refresh due report. */}
             <a href="/assets/due" className={buttonClass}>
-              <CalendarClock aria-hidden="true" className="size-4" />
+              <CalendarClock aria-hidden="true" className="size-[15px]" />
               Due dates
             </a>
             {/* Z-37d (D-27 (9), (10)): labels for anyone with asset access; the import for IT. */}
             <a href="/assets/labels" className={buttonClass}>
-              <QrCodeIcon aria-hidden="true" className="size-4" />
+              <QrCodeIcon aria-hidden="true" className="size-[15px]" />
               Labels
             </a>
             {canManage && (
               <a href="/assets/import" className={buttonClass}>
-                <Upload aria-hidden="true" className="size-4" />
-                Import
+                <Upload aria-hidden="true" className="size-[15px]" />
+                Import CSV
               </a>
             )}
             {canManage && (
@@ -180,63 +189,65 @@ export function AssetInventory({
                 className={primaryClass}
                 onClick={() => setAdding(true)}
               >
-                <Plus aria-hidden="true" className="size-4" />
-                Add device
+                <Plus aria-hidden="true" className="size-[15px]" />
+                Add asset
               </button>
             )}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="relative grid min-w-[220px] flex-1 gap-1 text-[12px] font-medium text-ac-fg-2">
-            Search
-            <span className="relative">
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ac-muted"
-              />
-              <input
-                type="search"
-                value={typed}
-                placeholder="Tag, name, serial or holder"
-                onChange={(e) => setTyped(e.target.value)}
-                className="h-9 w-full rounded-lg border border-ac-border bg-ac-card pr-3 pl-9 text-[13px] text-ac-fg outline-none focus-visible:ring-2 focus-visible:ring-ac-primary"
-              />
-            </span>
-          </label>
-          <div className="w-[170px]">
-            <SelectField
-              label="Type"
-              value={category}
-              options={[
-                { value: "", label: "All types" },
-                ...Object.entries(CATEGORY_WORDS).map(([value, label]) => ({
-                  value,
-                  label,
-                })),
-              ]}
-              onChange={(e) =>
-                setCategory(e.target.value as AssetCategory | "")
-              }
-            />
-          </div>
-          {branches.length > 0 && (
-            <div className="w-[190px]">
-              <SelectField
-                label="Branch"
-                value={branchId}
-                options={[
-                  { value: "", label: "All branches" },
-                  ...branches.map((b) => ({ value: b.id, label: b.name })),
-                ]}
-                onChange={(e) => setBranchId(e.target.value)}
-              />
-            </div>
-          )}
-        </div>
+          </>
+        }
+        tabs={<AssetTabs current="devices" />}
+      />
+    <section aria-label="Devices" className={cn(cardClass, "min-w-0")}>
+      {/* One toolbar row (.tblbar L1045-1070; UX-E-104, 105): the inline search, the Type and
+          Branch filters and the status segment. Sort, group and the card view are not built:
+          the API sorts the list itself and pages by cursor (recorded). */}
+      <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+        <span className="relative max-[720px]:w-full">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ac-muted"
+          />
+          <input
+            type="search"
+            aria-label="Search devices"
+            value={typed}
+            placeholder="Search tag, name, serial or holder"
+            onChange={(e) => setTyped(e.target.value)}
+            className={cn(inputClass, "h-8 w-[250px] max-w-full pl-8 text-[13px] max-[720px]:w-full")}
+          />
+        </span>
+        <select
+          aria-label="Type"
+          value={category}
+          onChange={(e) => setCategory(e.target.value as AssetCategory | "")}
+          className={cn(inputClass, "h-8 w-auto text-[13px]")}
+        >
+          <option value="">All types</option>
+          {Object.entries(CATEGORY_WORDS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        {branches.length > 0 && (
+          <select
+            aria-label="Branch"
+            value={branchId}
+            onChange={(e) => setBranchId(e.target.value)}
+            className={cn(inputClass, "h-8 w-auto text-[13px]")}
+          >
+            <option value="">All branches</option>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        )}
         <div
           role="group"
           aria-label="Status"
-          className="flex w-fit flex-wrap gap-1 rounded-lg border border-ac-border p-0.5"
+          className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0"
         >
           {STATUS_FILTERS.map((f) => (
             <button
@@ -245,10 +256,8 @@ export function AssetInventory({
               aria-pressed={status === f.id}
               onClick={() => setStatus(f.id)}
               className={cn(
-                "rounded-md px-2.5 py-1 text-[12px] font-medium",
-                status === f.id
-                  ? "bg-ac-primary-soft text-ac-fg"
-                  : "text-ac-muted hover:text-ac-fg",
+                "inline-flex h-[26px] items-center rounded-[7px] px-2.5 text-[12px] text-ac-fg-2 outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                status === f.id && "bg-ac-card font-semibold text-ac-fg shadow-xs",
               )}
             >
               {f.label}
@@ -353,18 +362,23 @@ export function AssetInventory({
           </table>
         </ScrollRegion>
       )}
-      {state.kind === "ok" && next && (
-        <div className="flex justify-center border-t border-ac-border px-5 py-3">
-          <button
-            type="button"
-            className={buttonClass}
-            disabled={extra?.busy}
-            onClick={() => void showMore()}
-          >
-            <Busy busy={!!extra?.busy} label="Loading…">
-              Show more
-            </Busy>
-          </button>
+      {/* The table footer (.tfoot L1333-1339; UX-E-107): the count shown. The API pages by cursor
+          with no total, so "of M" and page buttons wait for a count; Show more loads the next page. */}
+      {state.kind === "ok" && rows.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ac-border px-4 py-2.5">
+          <p className="text-[12px] text-ac-muted">{`Showing ${rows.length}`}</p>
+          {next && (
+            <button
+              type="button"
+              className={buttonClass}
+              disabled={extra?.busy}
+              onClick={() => void showMore()}
+            >
+              <Busy busy={!!extra?.busy} label="Loading…">
+                Show more
+              </Busy>
+            </button>
+          )}
         </div>
       )}
       {adding && (
@@ -377,6 +391,22 @@ export function AssetInventory({
         />
       )}
     </section>
+    </div>
+  );
+}
+
+/** The Assets tabs (.ac-tabs L1040-1042, data L2267; UX-E-101): Devices and Software licences.
+ * The design's Vendors tab is not built (D-27). Counts wait for a count read (recorded). */
+export function AssetTabs({ current }: { current: "devices" | "licences" }) {
+  return (
+    <TabLinks
+      label="Asset sections"
+      current={current}
+      tabs={[
+        { id: "devices", label: "Devices", href: "/assets", icon: "laptop" },
+        { id: "licences", label: "Software licences", href: "/assets/licences", icon: "package" },
+      ]}
+    />
   );
 }
 
@@ -484,13 +514,13 @@ function AssetDialog({
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={asset ? `Edit ${asset.tag}` : "Add device"}
+      title={asset ? `Edit ${asset.tag}` : "Add asset"}
       description={
         asset
           ? "Change the device's details."
           : "A new device starts in stock. Hand it over from its page."
       }
-      submitLabel={asset ? "Save" : "Add device"}
+      submitLabel={asset ? "Save" : "Add asset"}
       busy={busy}
       problem={problem}
       onSubmit={() => void submit()}
@@ -602,6 +632,26 @@ function AssetDialog({
   );
 }
 
+// A bordered field of the detail grid (L1035-1046; UX-E-112).
+const fieldCell = "-mt-px -ml-px grid gap-0.5 border-t border-l border-ac-border px-4 py-3";
+
+/** The write body of a device as it stands, for a change of one field. */
+function writeOf(d: AssetDetail): AssetWrite {
+  return {
+    tag: d.tag,
+    category: d.category,
+    name: d.name,
+    serialNumber: d.serialNumber,
+    purchaseDate: d.purchaseDate,
+    purchaseValue: d.purchaseValue,
+    vendor: d.vendor,
+    warrantyEnd: d.warrantyEnd,
+    refreshOn: d.refreshOn,
+    notes: d.notes,
+    branchId: d.branch?.id ?? null,
+  };
+}
+
 export function AssetPage({
   api,
   assetId,
@@ -617,6 +667,7 @@ export function AssetPage({
   const [dialog, setDialog] = useState<
     "edit" | "assign" | "return" | "transfer" | null
   >(null);
+  const [repairing, setRepairing] = useState(false);
   if (state.kind === "loading")
     return <LoadingRows rows={4} label="Loading the device" />;
   if (state.kind !== "ok")
@@ -631,6 +682,22 @@ export function AssetPage({
       />
     );
   const a = state.data;
+  const current = a.custody.find((c) => !c.returnedOn) ?? null;
+  // Send for repair (UX-E-110): the device's own fields with the status in repair.
+  async function sendForRepair(d: AssetDetail) {
+    setRepairing(true);
+    const r = await replaceAsset(api, d.id, { ...writeOf(d), status: "in_repair" });
+    setRepairing(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") {
+      toasts.success({ title: "Sent for repair", description: `${d.tag} is now in repair.` });
+      reload();
+    } else
+      toasts.error({
+        title: "Couldn't send the device for repair",
+        description: r.kind === "conflict" ? "Someone holds this device: record its return first." : failMessage(r),
+      });
+  }
   // Outcomes are toasts (D-68).
   const done = (title: string, text: string) => {
     setDialog(null);
@@ -652,21 +719,25 @@ export function AssetPage({
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
-            <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-ac-primary-soft text-ac-primary">
+            <span className="grid size-11 shrink-0 place-items-center rounded-[10px] bg-ac-primary-soft text-ac-primary">
               <CategoryIcon category={a.category} />
             </span>
-            <div className="grid min-w-0 gap-1">
+            {/* The detail head (L1035-1046; UX-E-112): the bordered mono tag chip, a 22px pill and a
+                20/28 heading. */}
+            <div className="grid min-w-0 gap-1.5">
+              <p className="flex flex-wrap items-center gap-2 text-[12px] text-ac-muted">
+                <span className="rounded-[5px] border border-ac-border px-1.5 font-mono text-[11.5px] leading-5 text-ac-fg-2">
+                  {a.tag}
+                </span>
+                {CATEGORY_WORDS[a.category]}
+                <AssetStatusPill status={a.status} />
+              </p>
               <h2
                 id="device-h"
-                className="text-[18px] font-semibold break-words text-ac-fg"
+                className="text-[20px] leading-7 font-semibold tracking-[-.01em] break-words text-ac-fg"
               >
                 {a.name}
               </h2>
-              <p className="flex flex-wrap items-center gap-2 text-[13px] text-ac-muted">
-                <span className="font-mono">{a.tag}</span> ·{" "}
-                {CATEGORY_WORDS[a.category]}{" "}
-                <AssetStatusPill status={a.status} />
-              </p>
             </div>
           </div>
           {canManage && (
@@ -676,15 +747,30 @@ export function AssetPage({
                 className={buttonClass}
                 onClick={() => setDialog("edit")}
               >
-                <PencilLine aria-hidden="true" className="size-4" />
+                <PencilLine aria-hidden="true" className="size-[15px]" />
                 Edit
               </button>
+              {/* Send for repair (L1055-1060; UX-E-110, IMP-323): an in-stock device only; a held
+                  device is returned first (the API refuses otherwise). */}
+              {a.status === "in_stock" && (
+                <button
+                  type="button"
+                  className={buttonClass}
+                  disabled={repairing}
+                  onClick={() => void sendForRepair(a)}
+                >
+                  <Busy busy={repairing} label="Sending…" icon={Wrench}>
+                    Send for repair
+                  </Busy>
+                </button>
+              )}
               {a.status === "in_stock" && (
                 <button
                   type="button"
                   className={primaryClass}
                   onClick={() => setDialog("assign")}
                 >
+                  <UserRoundPlus aria-hidden="true" className="size-[15px]" />
                   Hand over
                 </button>
               )}
@@ -694,6 +780,7 @@ export function AssetPage({
                   className={buttonClass}
                   onClick={() => setDialog("transfer")}
                 >
+                  <ArrowRightLeft aria-hidden="true" className="size-[15px]" />
                   Transfer
                 </button>
               )}
@@ -703,13 +790,14 @@ export function AssetPage({
                   className={primaryClass}
                   onClick={() => setDialog("return")}
                 >
+                  <Undo2 aria-hidden="true" className="size-[15px]" />
                   Record return
                 </button>
               )}
             </div>
           )}
         </div>
-        <dl className="grid gap-x-6 gap-y-3 text-[13px] sm:grid-cols-2 lg:grid-cols-3">
+        <dl className="grid overflow-hidden rounded-[10px] border border-ac-border text-[13px] sm:grid-cols-2 lg:grid-cols-3">
           {[
             [
               "Held by",
@@ -724,19 +812,19 @@ export function AssetPage({
             ["Value", rupees(a.purchaseValue)],
             ["Refresh due", a.refreshOn ? longDay(a.refreshOn) : "—"],
           ].map(([k, v]) => (
-            <div key={k} className="grid gap-0.5">
+            <div key={k} className={fieldCell}>
               <dt className="text-[12px] text-ac-muted">{k}</dt>
               <dd className="break-words text-ac-fg">{v}</dd>
             </div>
           ))}
-          <div className="grid gap-0.5">
+          <div className={fieldCell}>
             <dt className="text-[12px] text-ac-muted">Warranty</dt>
             <dd>
               <WarrantyBar asset={a} today={today} />
             </dd>
           </div>
           {a.notes && (
-            <div className="grid gap-0.5 sm:col-span-2 lg:col-span-3">
+            <div className={cn(fieldCell, "sm:col-span-2 lg:col-span-3")}>
               <dt className="text-[12px] text-ac-muted">Notes</dt>
               <dd className="break-words text-ac-fg">{a.notes}</dd>
             </div>
@@ -744,12 +832,49 @@ export function AssetPage({
         </dl>
       </section>
 
+      {/* Current custody (L1071; UX-E-111): who holds the device now. */}
+      {current && (
+        <section aria-labelledby="current-h" className={cn(cardClass, "grid gap-3 p-5")}>
+          <h2 id="current-h" className="text-[15px] font-semibold text-ac-fg">
+            Current custody
+          </h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <Avatar name={current.employee.displayName} />
+            <div className="grid min-w-0">
+              <span className="font-medium text-ac-fg">{current.employee.displayName}</span>
+              <span className="text-[12px] text-ac-muted">
+                {current.employee.employeeCode} · Since {longDay(current.assignedOn)} · handed over{" "}
+                {CONDITION_WORDS[current.conditionOut].toLowerCase()}
+              </span>
+            </div>
+            <span className="ml-auto">
+              {current.acknowledgedAt ? (
+                <StatusPill status="approved" label="Acknowledged" />
+              ) : (
+                <StatusPill status="pending" label="Not yet acknowledged" />
+              )}
+            </span>
+          </div>
+          {dueWords(current.dueOn, today) && (
+            <p
+              className={cn(
+                "text-[12px]",
+                dueWords(current.dueOn, today)?.overdue ? "font-medium text-ac-error" : "text-ac-muted",
+              )}
+            >
+              {dueWords(current.dueOn, today)?.text}
+            </p>
+          )}
+        </section>
+      )}
+
+      {/* Assignment and recovery history (L1088; UX-E-111): a timeline built from custody[]. */}
       <section aria-labelledby="custody-h" className={cn(cardClass, "min-w-0")}>
         <h2
           id="custody-h"
           className="px-5 py-4 text-[15px] font-semibold text-ac-fg"
         >
-          Handovers
+          Assignment and recovery history
         </h2>
         {a.custody.length === 0 ? (
           <div className="border-t border-ac-border">
@@ -759,95 +884,48 @@ export function AssetPage({
             </EmptyState>
           </div>
         ) : (
-          <ScrollRegion label="Handovers, scrollable">
-            <table
-              aria-label="Handovers"
-              className="w-full min-w-[720px] border-t border-ac-border text-[13px]"
-            >
-              <thead>
-                <tr className="border-b border-ac-border">
-                  <th scope="col" className={thClass}>
-                    Holder
-                  </th>
-                  <th scope="col" className={thClass}>
-                    Handed over
-                  </th>
-                  <th scope="col" className={thClass}>
-                    Acknowledged
-                  </th>
-                  <th scope="col" className={thClass}>
-                    Returned
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {a.custody.map((c) => (
-                  <tr
-                    key={c.id}
-                    className="border-b border-ac-border align-top last:border-0"
-                  >
-                    <td className={tdClass}>
-                      <div className="flex items-center gap-3">
-                        <Avatar name={c.employee.displayName} />
-                        <div className="grid min-w-0">
-                          <span className="font-medium text-ac-fg">
-                            {c.employee.displayName}
-                          </span>
-                          <span className="text-[12px] text-ac-muted">
-                            {c.employee.employeeCode}
-                          </span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className={tdClass}>
-                      {longDay(c.assignedOn)}
-                      <span className="block text-[12px] text-ac-muted">
-                        {CONDITION_WORDS[c.conditionOut]}
-                      </span>
-                      {!c.returnedOn && dueWords(c.dueOn, today) && (
-                        <span
-                          className={cn(
-                            "block text-[12px]",
-                            dueWords(c.dueOn, today)?.overdue
-                              ? "font-medium text-ac-error"
-                              : "text-ac-muted",
-                          )}
-                        >
-                          {dueWords(c.dueOn, today)?.text}
-                        </span>
+          <ol aria-label="Handovers" className="grid gap-0 border-t border-ac-border px-5 py-4">
+            {a.custody.map((c, i) => (
+              <li key={c.id} className="relative grid grid-cols-[30px_minmax(0,1fr)] gap-3 pb-5 last:pb-0">
+                {i < a.custody.length - 1 && (
+                  <span aria-hidden="true" className="absolute top-[34px] bottom-1 left-[14px] w-px bg-ac-border" />
+                )}
+                <Avatar name={c.employee.displayName} />
+                <div className="grid min-w-0 gap-0.5 text-[13px]">
+                  <span className="font-medium text-ac-fg">
+                    {c.employee.displayName}
+                    <span className="font-normal text-ac-muted"> · {c.employee.employeeCode}</span>
+                  </span>
+                  <span className="text-ac-fg-2">
+                    Handed over {longDay(c.assignedOn)} · {CONDITION_WORDS[c.conditionOut]}
+                    {" · "}
+                    {c.acknowledgedAt ? `Acknowledged ${longDay(c.acknowledgedAt.slice(0, 10))}` : "Not yet acknowledged"}
+                  </span>
+                  {!c.returnedOn && dueWords(c.dueOn, today) && (
+                    <span
+                      className={cn(
+                        "text-[12px]",
+                        dueWords(c.dueOn, today)?.overdue ? "font-medium text-ac-error" : "text-ac-muted",
                       )}
-                    </td>
-                    <td className={tdClass}>
-                      {c.acknowledgedAt ? (
-                        longDay(c.acknowledgedAt.slice(0, 10))
-                      ) : (
-                        <StatusPill status="pending" label="Not yet" />
+                    >
+                      {dueWords(c.dueOn, today)?.text}
+                    </span>
+                  )}
+                  {c.returnedOn ? (
+                    <span className="text-ac-fg-2">
+                      Returned {longDay(c.returnedOn)}
+                      {c.conditionIn ? ` · ${CONDITION_WORDS[c.conditionIn]}` : ""}
+                      {c.returnNote && (
+                        <span className="block text-[12px] break-words text-ac-muted">{c.returnNote}</span>
                       )}
-                    </td>
-                    <td className={cn(tdClass, "max-w-[260px]")}>
-                      {c.returnedOn ? (
-                        <>
-                          {longDay(c.returnedOn)}
-                          <span className="block text-[12px] text-ac-muted">
-                            {c.conditionIn
-                              ? CONDITION_WORDS[c.conditionIn]
-                              : ""}
-                          </span>
-                          {c.returnNote && (
-                            <span className="block text-[12px] break-words text-ac-muted">
-                              {c.returnNote}
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-ac-muted">Still held</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollRegion>
+                    </span>
+                  ) : (
+                    <span className="text-[12px] text-ac-muted">Still held</span>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
         )}
       </section>
 

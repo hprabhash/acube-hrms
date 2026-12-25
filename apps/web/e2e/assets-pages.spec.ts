@@ -51,8 +51,8 @@ test("asset inventory and a device", async ({ page }, info) => {
     path: `${EVIDENCE}/${info.project.name}-inventory.png`,
     fullPage: true,
   });
-  await main.getByRole("button", { name: "Add device" }).click();
-  await expect(page.getByRole("dialog", { name: "Add device" })).toBeVisible();
+  await main.getByRole("button", { name: "Add asset" }).click();
+  await expect(page.getByRole("dialog", { name: "Add asset" })).toBeVisible();
   await expectClean(page);
   await page.screenshot({
     path: `${EVIDENCE}/${info.project.name}-add-device.png`,
@@ -62,7 +62,7 @@ test("asset inventory and a device", async ({ page }, info) => {
     .getByRole("button", { name: "Cancel" })
     .click();
   await table.getByRole("link", { name: "Lenovo ThinkPad T14 Gen 4" }).click();
-  const handovers = main.getByRole("table", { name: "Handovers" });
+  const handovers = main.getByRole("list", { name: "Handovers" });
   await expect(handovers).toContainText("Scratched lid", { timeout: 15_000 });
   // Z-37a (D-27 (1), (4)): the branch and the day it is due back.
   await expect(main).toContainText("Chennai head office");

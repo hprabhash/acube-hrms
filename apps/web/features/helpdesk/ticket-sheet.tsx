@@ -10,7 +10,7 @@
 // The confirmations say who gets a notification (IMP-135: a handler's reply or question goes to the
 // requester; the requester's reply to the assignee, else the team).
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronUp, LifeBuoy, Mail, MessageSquare, Pause, RotateCcw, Star, StickyNote, User, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, LifeBuoy, Mail, Pause, Star, StickyNote, Undo2, User, X } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFirstErrorFocus } from "@/components/app/first-error-focus";
 import { useFocusAfter } from "@/components/app/focus-after";
@@ -46,6 +46,7 @@ import {
   PRIORITY,
   progressSteps,
   slaWords,
+  statusWords,
   ticketRefusal,
   updatedWords,
   whenWords,
@@ -53,7 +54,13 @@ import {
   type Step,
   type Viewer,
 } from "./helpdesk-logic";
-import { StatusPill } from "./helpdesk-parts";
+import { SOFT, type Neighbour } from "./helpdesk-parts";
+
+/** The sheet's status badge (L1450): 20px, rectangular, no dot. */
+function SheetBadge({ status, viewer }: { status: TicketDetail["ticket"]["status"]; viewer: Viewer }) {
+  const [label, tone] = statusWords(status, viewer);
+  return <span className={cn("inline-flex h-5 shrink-0 items-center rounded-[4px] px-1.5 text-[11.5px] font-semibold whitespace-nowrap", SOFT[tone])}>{label}</span>;
+}
 
 /** Who is told of a reply or a question (IMP-135; helpdesk.go AddTicketMessage, AskRequester). */
 const toldOf = (viewer: Viewer, requester: string) => (viewer === "requester" ? "The help desk gets a notification." : `${firstName(requester)} gets a notification.`);
@@ -150,7 +157,7 @@ export function TicketSheet({
   api: ApiClient;
   id: string;
   timeZone: string;
-  position: { index: number; total: number };
+  position: { index: number; total: number; prev?: Neighbour; next?: Neighbour };
   onMove: (by: -1 | 1) => void;
   onClose: () => void;
   /** The ticket changed: reload the list. */
@@ -214,63 +221,66 @@ export function TicketSheet({
   const viewer: Viewer = d?.viewerRole ?? "requester";
   const t = d?.ticket;
 
+  // The sheet's buttons (L1455-1456; UX-E-210): 30px, 14px icons, weight 600. Below 900px the kit's
+  // 44px touch area still applies (candidate accessibility.md).
+  const sheetBtn = "h-[30px] font-semibold [&_svg]:size-3.5";
   function button(a: TicketAction): ReactNode {
     if (!t) return null;
     const common = { "data-act": a, type: "button" as const, disabled: busy !== null };
     switch (a) {
       case "assign":
         return (
-          <button {...common} key={a} className={cn(buttonClass, "h-8")} onClick={() => void run(a, () => assignTicket(api, t.id), () => ({ title: "Assigned to you" }))}>
+          <button {...common} key={a} className={cn(buttonClass, sheetBtn)} onClick={() => void run(a, () => assignTicket(api, t.id), () => ({ title: "Assigned to you" }))}>
             <User aria-hidden="true" className="size-4" />
             Assign to me
           </button>
         );
       case "ask":
         return (
-          <button {...common} key={a} className={cn(buttonClass, "h-8")} onClick={() => setModal("ask")}>
+          <button {...common} key={a} className={cn(buttonClass, sheetBtn)} onClick={() => setModal("ask")}>
             <Mail aria-hidden="true" className="size-4" />
             Ask requester
           </button>
         );
       case "reply":
         return (
-          <button {...common} key={a} className={cn(viewer === "requester" ? primaryClass : buttonClass, "h-8")} onClick={() => setModal("reply")}>
-            <MessageSquare aria-hidden="true" className="size-4" />
+          <button {...common} key={a} className={cn(viewer === "requester" ? primaryClass : buttonClass, sheetBtn)} onClick={() => setModal("reply")}>
+            <Mail aria-hidden="true" className="size-4" />
             Add a reply
           </button>
         );
       case "note":
         return (
-          <button {...common} key={a} className={cn(buttonClass, "h-8")} onClick={() => setModal("note")}>
+          <button {...common} key={a} className={cn(buttonClass, sheetBtn)} onClick={() => setModal("note")}>
             <StickyNote aria-hidden="true" className="size-4" />
             Add internal note
           </button>
         );
       case "rate":
         return (
-          <button {...common} key={a} className={cn(buttonClass, "h-8")} onClick={() => setModal("rate")}>
+          <button {...common} key={a} className={cn(buttonClass, sheetBtn)} onClick={() => setModal("rate")}>
             <Star aria-hidden="true" className="size-4" />
             Rate the help
           </button>
         );
       case "resolve":
         return (
-          <button {...common} key={a} className={cn(primaryClass, "h-8")} onClick={() => setModal("resolve")}>
+          <button {...common} key={a} className={cn(primaryClass, sheetBtn)} onClick={() => setModal("resolve")}>
             <Check aria-hidden="true" className="size-4" />
             Resolve
           </button>
         );
       case "close":
         return (
-          <button {...common} key={a} className={cn(buttonClass, "h-8")} onClick={() => void run(a, () => closeTicket(api, t.id), () => ({ title: `${t.number} closed` }))}>
+          <button {...common} key={a} className={cn(buttonClass, sheetBtn)} onClick={() => void run(a, () => closeTicket(api, t.id), () => ({ title: `${t.number} closed` }))}>
             <X aria-hidden="true" className="size-4" />
             Close ticket
           </button>
         );
       case "reopen":
         return (
-          <button {...common} key={a} className={cn(buttonClass, "h-8")} onClick={() => void run(a, () => reopenTicket(api, t.id), () => ({ title: `${t.number} reopened` }))}>
-            <RotateCcw aria-hidden="true" className="size-4" />
+          <button {...common} key={a} className={cn(buttonClass, sheetBtn)} onClick={() => void run(a, () => reopenTicket(api, t.id), () => ({ title: `${t.number} reopened` }))}>
+            <Undo2 aria-hidden="true" className="size-4" />
             Reopen
           </button>
         );
@@ -356,7 +366,9 @@ export function TicketSheet({
       <Dialog open onOpenChange={(o) => !o && onClose()}>
         <DialogContent onKeyDown={keys} className={cn(drawerClass, "sm:max-w-[480px]")}>
           <div className="flex items-start gap-3 border-b border-ac-border px-5 pt-4 pr-12 pb-3">
-            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-ac-primary-soft text-ac-primary-soft-fg">
+            {/* The sheet head (L1448-1450; UX-E-209): a bordered neutral tile and a 20px rectangular
+                status badge with no dot. */}
+            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-ac-border bg-ac-surface-2 text-ac-fg-2">
               <LifeBuoy className="size-[18px]" />
             </span>
             <div className="grid min-w-0 flex-1 gap-1">
@@ -364,7 +376,7 @@ export function TicketSheet({
                 <DialogTitle ref={titleRef} tabIndex={-1} className="pr-0 break-words outline-none">
                   {t?.subject ?? "Ticket"}
                 </DialogTitle>
-                {t && <StatusPill status={t.status} viewer={viewer} />}
+                {t && <SheetBadge status={t.status} viewer={viewer} />}
               </div>
               <DialogDescription asChild>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -396,7 +408,7 @@ export function TicketSheet({
                 aria-controls={`${tabsId}-pane`}
                 tabIndex={tab === x ? 0 : -1}
                 onClick={() => setTab(x)}
-                className={cn(tabClass(tab === x), "h-10")}
+                className={cn(tabClass(tab === x), "h-9")}
               >
                 <TabIcon icon={icon} />
                 {label}
@@ -414,15 +426,34 @@ export function TicketSheet({
             {problem && <Problem>{problem}</Problem>}
             {body}
           </div>
-          <div className="flex items-center gap-2 border-t border-ac-border px-5 py-2.5 text-[12px] text-ac-muted">
-            <span className="flex-1 tabular-nums">
-              {position.index + 1} of {position.total}
-            </span>
-            <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Previous ticket" disabled={position.index === 0} onClick={() => onMove(-1)}>
-              <ChevronUp aria-hidden="true" className="size-3.5" />
+          {/* Previous and Next (.shnav L1589-1592; UX-E-204): cards naming the neighbouring tickets,
+              with Alt+Up and Alt+Down kept. */}
+          <div className="grid grid-cols-2 gap-2 border-t border-ac-border px-5 py-2.5">
+            <button
+              type="button"
+              aria-label={position.prev ? `Previous ticket: ${position.prev.subject}` : "Previous ticket"}
+              disabled={position.index === 0}
+              onClick={() => onMove(-1)}
+              className="flex min-w-0 items-center gap-2 rounded-[8px] border border-ac-border px-2.5 py-1.5 text-left outline-none ac-hit hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-50"
+            >
+              <ChevronLeft aria-hidden="true" className="size-3.5 shrink-0 text-ac-muted" />
+              <span className="grid min-w-0">
+                <span className="text-[11px] text-ac-muted">Previous</span>
+                <span className="truncate text-[12.5px] font-semibold text-ac-fg">{position.prev?.subject ?? "None"}</span>
+              </span>
             </button>
-            <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Next ticket" disabled={position.index >= position.total - 1} onClick={() => onMove(1)}>
-              <ChevronDown aria-hidden="true" className="size-3.5" />
+            <button
+              type="button"
+              aria-label={position.next ? `Next ticket: ${position.next.subject}` : "Next ticket"}
+              disabled={position.index >= position.total - 1}
+              onClick={() => onMove(1)}
+              className="flex min-w-0 items-center justify-end gap-2 rounded-[8px] border border-ac-border px-2.5 py-1.5 text-right outline-none ac-hit hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-50"
+            >
+              <span className="grid min-w-0">
+                <span className="text-[11px] text-ac-muted">Next</span>
+                <span className="truncate text-[12.5px] font-semibold text-ac-fg">{position.next?.subject ?? "None"}</span>
+              </span>
+              <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-ac-muted" />
             </button>
           </div>
         </DialogContent>

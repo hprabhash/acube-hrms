@@ -57,15 +57,15 @@ test("a device from inventory to the employee and back", async ({
   const admin = await as(browser, c.admin);
   await admin.goto("/assets");
   await admin
-    .getByRole("button", { name: "Add device" })
+    .getByRole("button", { name: "Add asset" })
     .click({ timeout: 15_000 });
-  let dialog = admin.getByRole("dialog", { name: "Add device" });
+  let dialog = admin.getByRole("dialog", { name: "Add asset" });
   await dialog.getByLabel(/^Tag/).fill(tag.toLowerCase());
   await dialog.getByLabel(/^Name/).fill(name);
   await dialog.getByLabel(/^Purchase date/).fill("2026-01-10");
   await dialog.getByLabel(/^Value in rupees/).fill("75000");
   await dialog.getByLabel(/^Warranty ends/).fill("2029-01-09");
-  await dialog.getByRole("button", { name: "Add device" }).click();
+  await dialog.getByRole("button", { name: "Add asset" }).click();
   const main = admin.getByRole("main");
   await expect(main.getByRole("heading", { name })).toBeVisible({
     timeout: 15_000,
@@ -81,7 +81,7 @@ test("a device from inventory to the employee and back", async ({
   await expect(admin.getByRole("status", { name: "Device assigned" })).toContainText(
     `Handed ${tag} to ${c.name}`,
   );
-  await expect(main.getByRole("table", { name: "Handovers" })).toContainText(
+  await expect(main.getByRole("list", { name: "Handovers" })).toContainText(
     "Not yet",
   );
 
@@ -123,7 +123,7 @@ test("a device from inventory to the employee and back", async ({
   await admin.getByRole("searchbox", { name: "Search" }).fill(tag);
   await admin.getByRole("link", { name }).click({ timeout: 15_000 });
   await expect(
-    admin.getByRole("main").getByRole("table", { name: "Handovers" }),
+    admin.getByRole("main").getByRole("list", { name: "Handovers" }),
   ).not.toContainText("Not yet", { timeout: 15_000 });
   await admin.getByRole("button", { name: "Record return" }).click();
   dialog = admin.getByRole("dialog", { name: `Record the return of ${tag}` });
@@ -134,7 +134,7 @@ test("a device from inventory to the employee and back", async ({
   );
   await expect(admin.getByRole("main")).toContainText("In stock");
   await expect(
-    admin.getByRole("main").getByRole("table", { name: "Handovers" }),
+    admin.getByRole("main").getByRole("list", { name: "Handovers" }),
   ).toContainText("Returned for repair");
 
   // The employee no longer holds it, and sees the request approved with IT's note.

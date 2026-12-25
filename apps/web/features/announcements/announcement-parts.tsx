@@ -86,6 +86,19 @@ export function Problem({ children }: { children: string }) {
   );
 }
 
+// ---- The drawers' choice control (Main.dc.html .seg L199-203; UX-E-208) ----
+
+/** One joined control with dividers; the chosen option sits on the card with an inset ring. Used
+ * by the help desk's and the announcements' drawers. */
+export const segTrackClass =
+  "flex w-fit max-w-full flex-wrap overflow-hidden rounded-[8px] border border-ac-border-strong bg-ac-surface-2 divide-x divide-ac-border";
+export function segOptionClass(on: boolean) {
+  return cn(
+    "h-8 px-3 text-[12.5px] outline-none ac-hit transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:ring-inset",
+    on ? "bg-ac-card font-semibold text-ac-fg ring-1 ring-ac-primary ring-inset" : "text-ac-fg-2 hover:bg-ac-hover hover:text-ac-fg",
+  );
+}
+
 // ---- A segment (the kit's pattern, as in the claims table) ----
 
 export function Segment<T extends string>({ label, options, value, onChange }: { label: string; options: [T, string][]; value: T; onChange: (v: T) => void }) {

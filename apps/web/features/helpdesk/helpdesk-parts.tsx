@@ -4,11 +4,11 @@
 // L652-660), the status and priority badges (STT and PRT L2288, badge L1343, `.tstat` L662-665),
 // the category tile (CI L2309), the person cell (L1341), the SLA meter (L1349, `.tmeter` L528),
 // and the tickets table in the kit's table pattern (L1074-1371): search, Filter with chips, the
-// status segment and "Showing n of N". Sort, group, the card view and paging are not drawn: the
-// lists are one person's tickets or one team's queue (recorded).
-import { useId, useMemo, useState, type ReactNode } from "react";
-import { Building2, Filter as FilterIcon, IndianRupee, Monitor, Search, User, X } from "lucide-react";
-import { buttonClass, inputClass } from "@/components/app/kit";
+// status segment, Sort and Group (UX-E-200), and "Showing n of N" with page buttons (UX-E-201).
+// The design's card view is not drawn: the table is the only view (recorded, UX-E-200).
+import { Fragment, useId, useMemo, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, CircleCheck, Filter as FilterIcon, IndianRupee, Laptop, Layers, Search, TriangleAlert, User, Warehouse, X } from "lucide-react";
+import { buttonClass, IconTip, inputClass } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { avatarColour, initials } from "@/components/shell/account-menu";
 import { cn } from "@/lib/utils";
@@ -77,7 +77,9 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
   );
 }
 
-const CATEGORY_ICON = { it: Monitor, hr: User, payroll: IndianRupee, facilities: Building2 } as const;
+// The category icons (CI L2309; UX-E-206): IT is the laptop; Facilities' building with a peaked
+// roof has no lucide twin, so the nearest, Warehouse, stands in (recorded).
+const CATEGORY_ICON = { it: Laptop, hr: User, payroll: IndianRupee, facilities: Warehouse } as const;
 
 /** The category tile (`.tent-lead` L525, CI L2309): 34px, 9px radius, in the category's tone. */
 export function CategoryTile({ category }: { category: Category }) {
@@ -186,7 +188,35 @@ export function SlaMeter({ ticket }: { ticket: Ticket }) {
 // ---- The tickets table ----
 
 const OPTIONS: Record<FilterField, readonly string[]> = { category: CATEGORIES, priority: PRIORITIES, status: STATUSES };
+// The filter fields' icons (L2314; UX-E-202): layers, alert and circle-check.
+const FIELD_ICON: Record<FilterField, typeof Layers> = { category: Layers, priority: TriangleAlert, status: CircleCheck };
 const th = "px-3 py-2 font-semibold";
+
+// Sort and Group (.tblbar L1083, L1086; UX-E-200), over the tickets already loaded.
+type SortBy = "default" | "priority" | "newest" | "oldest";
+type GroupBy = "none" | FilterField;
+const SORTS: [SortBy, string][] = [
+  ["default", "Recently updated"],
+  ["priority", "Priority"],
+  ["newest", "Newest first"],
+  ["oldest", "Oldest first"],
+];
+const GROUPS: [GroupBy, string][] = [
+  ["none", "No grouping"],
+  ["status", "Status"],
+  ["category", "Team"],
+  ["priority", "Priority"],
+];
+const RANK: Record<Priority, number> = { urgent: 0, high: 1, normal: 2, low: 3 };
+function sorted(rows: readonly Ticket[], by: SortBy): Ticket[] {
+  const list = [...rows];
+  if (by === "priority") list.sort((a, b) => RANK[a.priority] - RANK[b.priority]);
+  if (by === "newest") list.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+  if (by === "oldest") list.sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+  return list;
+}
+/** The page size of the tickets table (.tfoot L1364-1369). */
+export const PAGE_SIZE = 25;
 
 export function TicketTable({
   viewer,
@@ -210,21 +240,42 @@ export function TicketTable({
   const [seg, setSeg] = useState<Segment>("open");
   const [filters, setFilters] = useState<Filter[]>([]);
   const [filtering, setFiltering] = useState(false);
-  const shown = useMemo(() => applyFilters(rows, filters).filter((t) => inSegment(t.status, seg) && matches(t, q)), [rows, filters, seg, q]);
-  const count = (s: Segment) => rows.filter((t) => inSegment(t.status, s)).length;
   const handler = viewer === "handler";
+  const [sortBy, setSortBy] = useState<SortBy>("default");
+  const [groupBy, setGroupBy] = useState<GroupBy>("none");
+  const [page, setPage] = useState(0);
+  const shown = useMemo(
+    () => sorted(applyFilters(rows, filters).filter((t) => inSegment(t.status, seg) && matches(t, q)), sortBy),
+    [rows, filters, seg, q, sortBy],
+  );
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const at = Math.min(page, pages - 1);
+  const pageRows = shown.slice(at * PAGE_SIZE, (at + 1) * PAGE_SIZE);
+  // Groups keep the sort inside them, in the field's own order.
+  const grouped: [string, Ticket[]][] =
+    groupBy === "none"
+      ? [["", pageRows]]
+      : (OPTIONS[groupBy] as readonly string[])
+          .map((v): [string, Ticket[]] => [v, pageRows.filter((t) => t[groupBy] === v)])
+          .filter(([, list]) => list.length > 0);
+  const cols = handler ? 7 : 5;
+  const count = (s: Segment) => rows.filter((t) => inSegment(t.status, s)).length;
 
-  const setFilter = (field: FilterField, value: string) =>
+  const setFilter = (field: FilterField, value: string) => {
+    setPage(0);
     setFilters((fs) => {
       const rest = fs.filter((f) => f.field !== field);
       return value ? [...rest, { field, value, not: fs.find((f) => f.field === field)?.not ?? false }] : rest;
     });
+  };
   const flip = (field: FilterField) => setFilters((fs) => fs.map((f) => (f.field === field ? { ...f, not: !f.not } : f)));
 
   return (
     <section aria-labelledby={`${id}-h`} className="min-w-0 overflow-hidden rounded-[10px] border border-ac-border bg-ac-card shadow-xs">
       <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-        <h2 id={`${id}-h`} className="mr-2 text-[15px] font-semibold text-ac-fg">
+        {/* The design names the table by aria-label only (L1074; UX-E-211): the heading stays for
+            screen readers, which the candidate's heading outline asks for. */}
+        <h2 id={`${id}-h`} className="sr-only">
           {title}
         </h2>
         <span className="relative max-[720px]:w-full">
@@ -234,7 +285,7 @@ export function TicketTable({
             aria-label="Search tickets"
             placeholder="Search tickets"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => (setQ(e.target.value), setPage(0))}
             className={cn(inputClass, "h-8 w-[250px] max-w-full pl-8 text-[13px] max-[720px]:w-full")}
           />
         </span>
@@ -250,6 +301,20 @@ export function TicketTable({
           Filter
           {filters.length > 0 && <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ac-primary px-1 text-[11px] font-semibold text-ac-primary-fg tabular-nums">{filters.length}</span>}
         </button>
+        <select aria-label="Sort" value={sortBy} onChange={(e) => (setSortBy(e.target.value as SortBy), setPage(0))} className={cn(inputClass, "h-8 w-auto border-transparent bg-transparent text-[13px] text-ac-fg-2 hover:bg-ac-hover")}>
+          {SORTS.map(([v, words]) => (
+            <option key={v} value={v}>
+              {`Sort: ${words}`}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Group" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)} className={cn(inputClass, "h-8 w-auto border-transparent bg-transparent text-[13px] text-ac-fg-2 hover:bg-ac-hover")}>
+          {GROUPS.map(([v, words]) => (
+            <option key={v} value={v}>
+              {v === "none" ? words : `Group: ${words}`}
+            </option>
+          ))}
+        </select>
         <RadioGroup aria-label="Status" className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0">
           {SEGMENTS.map(([s, words]) => (
             <button
@@ -257,7 +322,7 @@ export function TicketTable({
               type="button"
               role="radio"
               aria-checked={seg === s}
-              onClick={() => setSeg(s)}
+              onClick={() => (setSeg(s), setPage(0))}
               className={cn(
                 "inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] text-ac-fg-2 outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
                 seg === s && "bg-ac-card font-semibold text-ac-fg shadow-xs",
@@ -273,7 +338,11 @@ export function TicketTable({
         <div id={`${id}-filters`} role="group" aria-label="Filters" className="flex flex-wrap gap-3 px-4 pb-3">
           {(Object.keys(OPTIONS) as FilterField[]).map((field) => (
             <div key={field} className="grid gap-1">
-              <label htmlFor={`${id}-f-${field}`} className="text-[12px] font-medium text-ac-fg-2">
+              <label htmlFor={`${id}-f-${field}`} className="flex items-center gap-1.5 text-[12px] font-medium text-ac-fg-2">
+                {(() => {
+                  const Icon = FIELD_ICON[field];
+                  return <Icon aria-hidden="true" className="size-3.5 text-ac-muted" />;
+                })()}
                 {FILTER_WORDS[field]}
               </label>
               <select
@@ -301,7 +370,11 @@ export function TicketTable({
             const op = f.not ? "is not" : "is";
             return (
               <span key={f.field} role="group" aria-label={`Filter: ${label} ${op} ${value}`} className="inline-flex h-[30px] items-center overflow-hidden rounded-lg border border-ac-border bg-ac-card text-[12px]">
-                <span className="pr-1 pl-2.5 text-ac-muted">{label}</span>
+                {(() => {
+                  const Icon = FIELD_ICON[f.field];
+                  return <Icon aria-hidden="true" className="ml-2.5 size-3.5 text-ac-muted" />;
+                })()}
+                <span className="pr-1 pl-1.5 text-ac-muted">{label}</span>
                 <button
                   type="button"
                   aria-label={`Operator ${op}. Switch to ${f.not ? "is" : "is not"}`}
@@ -366,8 +439,17 @@ export function TicketTable({
                 </th>
               </tr>
             </thead>
-            <tbody>
-              {shown.map((t) => (
+            {grouped.map(([g, list]) => (
+            <tbody key={g || "all"}>
+              {groupBy !== "none" && (
+                <tr className="border-b border-ac-border bg-ac-surface-2/60">
+                  <th scope="rowgroup" colSpan={cols} className="py-1.5 pl-4 text-left text-[12px] font-semibold text-ac-fg-2">
+                    {filterValueWords(groupBy, g, viewer)}{" "}
+                    <span className="font-normal text-ac-muted tabular-nums">{list.length}</span>
+                  </th>
+                </tr>
+              )}
+              {list.map((t) => (
                 <tr key={t.id} className="border-b border-ac-border last:border-b-0 hover:bg-ac-hover">
                   <td className="py-2.5 pr-3 pl-4">
                     <span className="flex min-w-0 items-center gap-[11px]">
@@ -415,23 +497,48 @@ export function TicketTable({
                 </tr>
               ))}
             </tbody>
+            ))}
           </table>
         </div>
       )}
-      {rows.length > 0 && <p className="border-t border-ac-border px-4 py-2.5 text-[12px] text-ac-muted">{`Showing ${shown.length} of ${rows.length}`}</p>}
+      {rows.length > 0 && (
+        <div className="flex items-center justify-between gap-2 border-t border-ac-border px-4 py-2">
+          <p className="text-[12px] text-ac-muted">{`Showing ${pageRows.length} of ${rows.length}`}</p>
+          {pages > 1 && (
+            <div className="flex items-center gap-1">
+              <IconTip tip="Previous page">
+                <button type="button" aria-label="Previous page" disabled={at === 0} onClick={() => setPage(at - 1)} className={cn(buttonClass, "h-7 w-7 px-0")}>
+                  <ChevronLeft aria-hidden="true" className="size-3.5" />
+                </button>
+              </IconTip>
+              <span className="px-1 text-[12px] text-ac-muted tabular-nums">{`${at + 1} / ${pages}`}</span>
+              <IconTip tip="Next page">
+                <button type="button" aria-label="Next page" disabled={at >= pages - 1} onClick={() => setPage(at + 1)} className={cn(buttonClass, "h-7 w-7 px-0")}>
+                  <ChevronRight aria-hidden="true" className="size-3.5" />
+                </button>
+              </IconTip>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
 
+/** A neighbour in the list a ticket was opened from, for the sheet's Previous and Next cards. */
+export type Neighbour = { number: string; subject: string };
+
 /** The open ticket: its ID and the list it was opened from, so previous and next follow that list. */
 export function useOpened() {
-  const [opened, setOpened] = useState<{ ids: string[]; index: number } | null>(null);
+  const [opened, setOpened] = useState<{ list: Neighbour[]; ids: string[]; index: number } | null>(null);
   return {
     id: opened ? (opened.ids[opened.index] ?? null) : null,
-    position: opened ? { index: opened.index, total: opened.ids.length } : { index: 0, total: 0 },
+    position: opened
+      ? { index: opened.index, total: opened.ids.length, prev: opened.list[opened.index - 1], next: opened.list[opened.index + 1] }
+      : { index: 0, total: 0 },
     open: (t: Ticket, list: readonly Ticket[]) => {
       const ids = list.map((x) => x.id);
-      setOpened({ ids, index: Math.max(0, ids.indexOf(t.id)) });
+      setOpened({ ids, list: list.map((x) => ({ number: x.number, subject: x.subject })), index: Math.max(0, ids.indexOf(t.id)) });
     },
     move: (by: -1 | 1) => setOpened((o) => (o ? { ...o, index: Math.min(o.ids.length - 1, Math.max(0, o.index + by)) } : o)),
     close: () => setOpened(null),
