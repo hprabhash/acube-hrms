@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"regexp"
 	"runtime"
 	"slices"
 	"sort"
@@ -92,7 +93,11 @@ func TestReadLatency(t *testing.T) {
 	s := e.SignIn("asha@tenant-a.example")
 
 	var rs []result
+	only := regexp.MustCompile(os.Getenv("ACUBE_PERF_ONLY")) // empty matches every endpoint
 	for _, p := range readPaths(t) {
+		if !only.MatchString(p) {
+			continue
+		}
 		url := "/api/v1" + p + query[p]
 		e.Exec(`DELETE FROM app.rate_limit_counters`)
 		// Warm up: the first request pays for connection setup and plan caching.

@@ -220,8 +220,15 @@ func readMonth(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 // correctionWindow is how many days back a correction may go: the company's attendance setting
 // (KL-119; owner decision D-22b (3); IMP-388), 60 days by default.
 func correctionWindow(ctx context.Context, tx db.Tx) (int, error) {
+	m := memoOf(ctx)
+	if m != nil && m.window != nil {
+		return *m.window, nil
+	}
 	var days int
 	err := tx.QueryRow(ctx, `SELECT correction_days FROM attendance_settings WHERE tenant_id = app.current_tenant_id()`).Scan(&days)
+	if err == nil && m != nil {
+		m.window = &days
+	}
 	return days, err
 }
 

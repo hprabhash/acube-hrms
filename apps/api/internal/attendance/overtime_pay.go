@@ -90,6 +90,7 @@ func overtimeRow(ctx context.Context, tx db.Tx, p api.PersonRef, first time.Time
 const approverName = `nullif(btrim(coalesce(nullif(btrim(m.preferred_name), ''), m.first_name || ' ' || m.last_name)), '')`
 
 func overtimeOf(ctx context.Context, tx db.Tx, month *string, who string) (api.OvertimeMonth, error) {
+	ctx = withMemo(ctx)
 	out := api.OvertimeMonth{Data: []api.OvertimeRow{}}
 	first, err := firstOf(ctx, tx, month)
 	if err != nil {

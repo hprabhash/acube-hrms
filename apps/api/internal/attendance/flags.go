@@ -91,6 +91,7 @@ func frozen(d time.Time, closed *time.Time) bool { return closed != nil && !d.Af
 // removed, and a new one is added open. Decided flags and days in an approved payroll month are
 // left as they are.
 func syncFlags(ctx context.Context, tx db.Tx, b db.Binding, from, to time.Time, closed *time.Time, only *openapi_types.UUID) error {
+	ctx = withMemo(ctx)
 	q := `SELECT e.id FROM employees e WHERE app.bound_user_covers_employee('attendance.manage', e.id)
 		AND e.joining_date <= $1 AND (e.exit_date IS NULL OR e.exit_date >= $2)`
 	args := []any{to, from}
