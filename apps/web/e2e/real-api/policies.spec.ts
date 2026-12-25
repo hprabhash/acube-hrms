@@ -44,7 +44,9 @@ test("HR publishes a policy, Devi acknowledges it and HR sees it", async ({ brow
   await pub.locator('input[type="file"]').setInputFiles({ name: "code-of-conduct.pdf", mimeType: "application/pdf", buffer: samplePdf(title) });
   await pub.getByLabel("What changed (optional)").fill("First edition.");
   await pub.getByRole("button", { name: "Publish" }).click();
-  await expect(detail.getByRole("status")).toContainText("Version 1 is published.", { timeout: 30_000 });
+  await expect(detail.getByText(/^Version 1 is published\./)).toBeVisible({ timeout: 30_000 });
+  // D-66: the document opens on its Read tab; who has not acknowledged is the Acknowledgements tab.
+  await detail.getByRole("tab", { name: /Acknowledgements/ }).click();
   await expect(detail).toContainText("People who haven't acknowledged");
 
   // Devi reads it and acknowledges it.
@@ -61,6 +63,7 @@ test("HR publishes a policy, Devi acknowledges it and HR sees it", async ({ brow
   await hr.reload();
   await hm.getByRole("button", { name: new RegExp(title) }).click({ timeout: 15_000 });
   const again = hm.getByRole("region", { name: title });
+  await again.getByRole("tab", { name: /Acknowledgements/ }).click({ timeout: 15_000 });
   await again.getByRole("button", { name: "Show everyone" }).click({ timeout: 15_000 });
   await expect(again.getByRole("row").filter({ hasText: "Devi D" })).toContainText("Acknowledged");
 

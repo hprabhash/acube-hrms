@@ -31,10 +31,14 @@ test("HR: documents, who has not acknowledged, and publishing", async ({ page },
   const main = page.getByRole("main");
   await main.getByRole("button", { name: /Employee handbook/ }).click({ timeout: 15_000 });
   const detail = main.getByRole("region", { name: "Employee handbook" });
+  // D-66: the document opens on its Read tab (a PDF-only version here); the other tabs follow.
+  await expect(detail.getByText("This version is an uploaded PDF.")).toBeVisible({ timeout: 15_000 });
+  await detail.getByRole("tab", { name: /Acknowledgements/ }).click();
   await expect(detail.getByText("People who haven't acknowledged (2)")).toBeVisible({ timeout: 15_000 });
   await expect(main.getByRole("region", { name: /Policies settings/ })).toContainText("Provisional");
-  // Z-38b: each version's audience; version 2 is for two branches.
-  await expect(detail.getByText("For branches: Chennai head office, Bengaluru").first()).toBeVisible();
+  // Z-38b: each version's audience, on the Versions tab; version 2 is for two branches.
+  await detail.getByRole("tab", { name: /Versions/ }).click();
+  await expect(detail.getByText(/for branches: Chennai head office, Bengaluru/).first()).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-hr.png`, fullPage: true });
   await detail.getByRole("button", { name: "Publish new version" }).click();

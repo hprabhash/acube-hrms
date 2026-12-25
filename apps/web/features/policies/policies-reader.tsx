@@ -3,37 +3,30 @@
 // "Please acknowledge version 4.2" L1031-1044): the company's policy documents, each with its latest
 // version as a PDF to open, and the acknowledgement of each new version: a checkbox, then
 // Acknowledge; once done, when. Documents waiting for the reader come first. The API decides what
-// each person sees and checks every acknowledgement again.
+// each person sees and checks every acknowledgement again. D-66, D-67: a version written as chapters
+// is read in the app (handbook-reader.tsx) and acknowledged there, once every updated chapter is
+// read; a version that is only a PDF keeps Open PDF and the checkbox here.
 import { useId, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { CircleAlert, CircleCheck, FileText } from "lucide-react";
+import { BookOpen, CircleAlert, CircleCheck, FileText } from "lucide-react";
 import { Busy, EmptyState, ErrorState, LoadingRows, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { downloadLink } from "@/features/files/documents-client";
-import { isWebUrl } from "@/features/files/file-parts";
 import { formatSize } from "@/features/files/upload";
 import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
 import { formatDate } from "@/features/security/format";
 import { todayIn } from "@/features/notifications/notifications-logic";
-import { CONFLICTS, acknowledgePolicy, categoryLabel, dueLine, myPolicies, teamPolicies, type PolicyFeedItem } from "./policies-client";
+import { HandbookReader } from "./handbook-reader";
+import { useOpenPdf } from "./open-pdf";
+import { CONFLICTS, acknowledgePolicy, categoryLabel, dueLine, myPolicies, teamPolicies, versionName, type PolicyFeedItem, type PolicyVersion } from "./policies-client";
 
-/** Opens a document's PDF through a short-lived link (only an http(s) one). */
-export function useOpenPdf(api: ApiClient, openUrl: (url: string) => void) {
-  const [opening, setOpening] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  async function open(fileId: string) {
-    setProblem(null);
-    setOpening(fileId);
-    const r = await downloadLink(api, fileId);
-    setOpening(null);
-    if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "ok" && isWebUrl(r.data.url)) return openUrl(r.data.url);
-    setProblem(r.kind === "ok" ? "The download link could not be opened." : failMessage(r));
-  }
-  return { opening, problem, open };
-}
+export { useOpenPdf };
+
+/** Whether a version is written as chapters, to read in the app (D-66). */
+const hasText = (v: PolicyVersion) => (v.chapterCount ?? 0) > 0;
+const short = (v: PolicyVersion) => String(v.label || v.versionNumber);
+type Reading = { documentId: string; versionId: string; askedVersionId?: string };
 
 function PolicyCard({
   item,
@@ -42,6 +35,7 @@ function PolicyCard({
   opening,
   onOpen,
   onAcknowledged,
+  onRead,
   api,
 }: {
   item: PolicyFeedItem;
@@ -50,6 +44,7 @@ function PolicyCard({
   opening: string | null;
   onOpen: (fileId: string) => void;
   onAcknowledged: (p: PolicyFeedItem) => void;
+  onRead: (versionId: string) => void;
   api: ApiClient;
 }) {
   const id = useId();
@@ -76,7 +71,7 @@ function PolicyCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid min-w-0 gap-1">
           <p className="text-[12px] font-medium text-ac-muted">
-            {categoryLabel(item.category)} · Version {inForce.versionNumber} ·{" "}
+            {categoryLabel(item.category)} · {versionName(inForce)} ·{" "}
             {inForce.effectiveFrom <= today ? `in force since ${dayLabel(inForce.effectiveFrom)}` : `effective ${dayLabel(inForce.effectiveFrom)}`}
           </p>
           <h2 id={`${id}-t`} className="text-[16px] leading-6 font-semibold break-words text-ac-fg">
@@ -84,13 +79,20 @@ function PolicyCard({
           </h2>
           {item.description && <p className="text-[13px] break-words text-ac-fg-2">{item.description}</p>}
         </div>
+        <div className="flex flex-wrap gap-2">
+        {hasText(inForce) && (
+          <button type="button" className={buttonClass} onClick={() => onRead(inForce.id)} aria-label={`Read: ${item.title}, version ${short(inForce)}`}>
+            <BookOpen aria-hidden="true" className="size-4" />
+            Read
+          </button>
+        )}
         {inForce.file && (
         <button
           type="button"
           className={buttonClass}
           disabled={opening === inForce.file!.id}
           onClick={() => onOpen(inForce.file!.id)}
-          aria-label={`Open PDF: ${item.title}, version ${inForce.versionNumber}`}
+          aria-label={`Open PDF: ${item.title}, version ${short(inForce)}`}
         >
           <FileText aria-hidden="true" className="size-4" />
           <Busy busy={opening === inForce.file!.id} label="Opening…">
@@ -98,6 +100,7 @@ function PolicyCard({
           </Busy>
         </button>
         )}
+        </div>
       </div>
       <p className="text-[12px] text-ac-muted">
         {inForce.file ? `${inForce.file.originalName} · ${formatSize(inForce.file.sizeBytes)} · ` : ""}published {formatDate(inForce.publishedAt, timeZone)}
@@ -107,15 +110,21 @@ function PolicyCard({
         <section aria-labelledby={`${id}-u`} className="grid gap-2 rounded-lg border border-ac-border px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 id={`${id}-u`} className="text-[14px] font-semibold text-ac-fg">
-              Version {item.upcoming.versionNumber} takes effect on {dayLabel(item.upcoming.effectiveFrom)}
+              {versionName(item.upcoming)} takes effect on {dayLabel(item.upcoming.effectiveFrom)}
             </h3>
+            {hasText(item.upcoming) && !waiting && (
+              <button type="button" className={buttonClass} onClick={() => onRead(item.upcoming!.id)} aria-label={`Read: ${item.title}, version ${short(item.upcoming)}`}>
+                <BookOpen aria-hidden="true" className="size-4" />
+                Read
+              </button>
+            )}
             {item.upcoming.file && (
             <button
               type="button"
               className={buttonClass}
               disabled={opening === item.upcoming.file!.id}
               onClick={() => onOpen(item.upcoming!.file!.id)}
-              aria-label={`Open PDF: ${item.title}, version ${item.upcoming.versionNumber}`}
+              aria-label={`Open PDF: ${item.title}, version ${short(item.upcoming)}`}
             >
               <FileText aria-hidden="true" className="size-4" />
               <Busy busy={opening === item.upcoming.file!.id} label="Opening…">
@@ -125,14 +134,14 @@ function PolicyCard({
             )}
           </div>
           <p className="text-[12px] text-ac-muted">
-            Version {inForce.versionNumber} stays in force until then.
+            {versionName(inForce)} stays in force until then.
             {item.upcoming.changeSummary ? ` What changed: ${item.upcoming.changeSummary}` : ""}
           </p>
         </section>
       )}
       {waiting && (
         <div className="grid gap-3 rounded-lg border border-ac-warning/40 bg-ac-warning-soft px-4 py-3">
-          <p className="text-[14px] font-semibold text-ac-fg">Please acknowledge version {v.versionNumber}</p>
+          <p className="text-[14px] font-semibold text-ac-fg">Please acknowledge version {short(v)}</p>
           {v.dueOn && (
             <p className={cn("text-[13px]", v.dueOn < today ? "font-medium text-ac-error" : "text-ac-fg-2")}>{dueLine(v.dueOn, today)}</p>
           )}
@@ -147,6 +156,15 @@ function PolicyCard({
               {problem}
             </p>
           )}
+          {hasText(v) ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="min-w-0 flex-[1_1_240px] text-[13px] text-ac-fg-2">Read the updated chapters in the app, then acknowledge it there.</p>
+              <button type="button" className={primaryClass} onClick={() => onRead(v.id)} aria-label={`Read and acknowledge: ${item.title}`}>
+                <BookOpen aria-hidden="true" className="size-4" />
+                Read and acknowledge
+              </button>
+            </div>
+          ) : (
           <form
             className="flex flex-wrap items-center gap-3"
             onSubmit={(e) => {
@@ -157,7 +175,7 @@ function PolicyCard({
             <label className="flex min-w-0 items-start gap-2 text-[13px] text-ac-fg">
               <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-ac-primary" checked={agree} disabled={busy} onChange={(e) => setAgree(e.target.checked)} />
               <span>
-                I have read and understood version {v.versionNumber} of {item.title}.
+                I have read and understood version {short(v)} of {item.title}.
               </span>
             </label>
             <button type="submit" className={primaryClass} disabled={!agree || busy}>
@@ -166,12 +184,13 @@ function PolicyCard({
               </Busy>
             </button>
           </form>
+          )}
         </div>
       )}
       {item.acknowledgementRequired && item.acknowledgedAt && (
         <p role="status" className="flex items-start gap-2 rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
           <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-success" />
-          You acknowledged version {v.versionNumber} on {formatDate(item.acknowledgedAt, timeZone)}.
+          You acknowledged version {short(v)} on {formatDate(item.acknowledgedAt, timeZone)}.
         </p>
       )}
     </li>
@@ -220,7 +239,23 @@ export function PoliciesReader({
   const today = givenToday ?? todayIn(timeZone);
   const [state, reload] = useLoad(() => myPolicies(api), [api]);
   const [done, setDone] = useState<Record<string, PolicyFeedItem>>({});
+  const [reading, setReading] = useState<Reading | null>(null);
   const pdf = useOpenPdf(api, openUrl);
+  if (reading)
+    return (
+      <HandbookReader
+        key={`${reading.documentId}-${reading.versionId}`}
+        api={api}
+        documentId={reading.documentId}
+        versionId={reading.versionId}
+        askedVersionId={reading.askedVersionId}
+        timeZone={timeZone}
+        today={today}
+        openUrl={openUrl}
+        onBack={() => setReading(null)}
+        onAcknowledged={(next) => setDone((d) => ({ ...d, [next.id]: next }))}
+      />
+    );
   if (state.kind === "loading") return <LoadingRows rows={3} label="Loading policies" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
   const items = state.data.data.map((p) => done[p.id] ?? p);
@@ -251,6 +286,13 @@ export function PoliciesReader({
             opening={pdf.opening}
             onOpen={(fileId) => void pdf.open(fileId)}
             onAcknowledged={(next) => setDone((d) => ({ ...d, [next.id]: next }))}
+            onRead={(versionId) =>
+              setReading({
+                documentId: p.id,
+                versionId,
+                askedVersionId: p.acknowledgementRequired ? (p.upcoming ?? p.current).id : undefined,
+              })
+            }
           />
         ))}
       </ul>

@@ -162,6 +162,10 @@ function hrApi(over: (c: { url: string; method: string; body: unknown; headers: 
     if (c.url === "/hr/policies" && c.method === "GET") return [200, { data: [doc(), doc({ id: "d2", title: "Travel guideline", archived: true, acknowledgementRequired: false })] }];
     if (c.url === "/hr/policies/d1") return [200, { document: doc(), history: [version(2, { acknowledgements: 1 }), version(1, { acknowledgements: 2 })], people, lastRemindedAt: null }, { etag: '"3"' }];
     if (c.url === "/policy-document-settings") return [200, SETTINGS, { etag: '"100"' }];
+    // D-66: the Read tab reads the version (a PDF-only one here) and the Versions tab their statuses.
+    if (c.url === "/policies/d1/versions/v2")
+      return [200, { documentId: "d1", documentTitle: "Employee handbook", acknowledgementRequired: true, acknowledgedAt: null, version: { ...version(2), status: "current" }, chapters: [], readCount: 0, changedUnread: 0 }];
+    if (c.url === "/policies/d1/versions") return [200, { documentId: "d1", title: "Employee handbook", data: [{ ...version(2), status: "current" }, { ...version(1), status: "superseded" }] }];
     if (c.url === "/policy-settings")
       return [200, { data: locked ? [{ area: "policies", lock: { reason: "Legal review", lockedBy: "Arun Admin", lockedAt: "2026-12-17T08:00:00Z" } }] : [] }];
     return [500];
@@ -176,12 +180,17 @@ describe("HrPolicies", () => {
     expect(await screen.findByText("1 document in use · 2 acknowledgements are waiting")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /Employee handbook/ }));
     const detail = await screen.findByRole("region", { name: "Employee handbook" });
+    // D-66: the document opens on its Read tab (Handbook.dc.html); who has not acknowledged is its own tab.
+    await user.click(within(detail).getByRole("tab", { name: /Acknowledgements/ }));
     expect(within(detail).getByText("People who haven't acknowledged (2)")).toBeTruthy();
     expect(within(detail).getByText("Ravi K")).toBeTruthy();
     expect(within(detail).queryByText("Asha A")).toBeNull();
     await user.click(within(detail).getByRole("button", { name: "Show everyone" }));
     expect(within(detail).getByText("Asha A")).toBeTruthy();
-    expect(within(detail).getByText("Version 1 · effective 1 Jan 2027")).toBeTruthy();
+    // D-66: the versions are a table on the Versions tab.
+    await user.click(within(detail).getByRole("tab", { name: /Versions/ }));
+    expect(within(within(detail).getByRole("table", { name: "Versions" })).getAllByRole("row")).toHaveLength(3);
+    await user.click(within(detail).getByRole("tab", { name: /Acknowledgements/ }));
     expect(await axeViolations(container)).toEqual([]);
     await user.click(within(detail).getByRole("button", { name: "Remind 2 waiting" }));
     expect(await within(detail).findByText("2 people were reminded in the app.")).toBeTruthy();

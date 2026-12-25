@@ -36,7 +36,22 @@ const POLICY_VERSION = (n, acks) => ({
       ? { kind: "branches", targets: [{ id: "0190a0a0-0000-7000-8000-0000000b0001", name: "Chennai head office" }, { id: "0190a0a0-0000-7000-8000-0000000b0002", name: "Bengaluru" }] }
       : { kind: "everyone", targets: [] },
   file: { id: `0190a0a0-0000-7000-8000-000000000f0${n}`, purpose: "policy_document", originalName: `Employee-handbook-v${n}.pdf`, contentType: "application/pdf", sizeBytes: 182044, status: "ready", rejectionReason: null, createdAt: "2026-12-15T05:30:00Z" },
+  // D-66: a label and title per version, and its chapters; these are PDF-only versions.
+  label: null,
+  title: "Employee handbook",
+  chapterCount: 0,
   acknowledgements: acks,
+});
+// D-66: a PDF-only version's text, as the reader and HR's Read tab ask for it.
+const POLICY_TEXT = (n, status) => ({
+  documentId: "0190a0a0-0000-7000-8000-000000000d01",
+  documentTitle: "Employee handbook",
+  acknowledgementRequired: true,
+  acknowledgedAt: null,
+  version: { ...POLICY_VERSION(n), status },
+  chapters: [],
+  readCount: 0,
+  changedUnread: 0,
 });
 const POLICY_DOC = (id, title, category, versions, acknowledged) => ({
   id,
@@ -2321,7 +2336,15 @@ Object.assign(LISTS, {
       { employeeId: "01937000-0000-7000-8000-0000000d0107", employeeCode: "ATS-000107", name: "Priya Venkatesh", department: "People", acknowledgedAt: "2026-12-17T05:30:00Z", lastAcknowledgedVersion: 2 },
     ],
     lastRemindedAt: null,
+    draft: null,
   },
+  "/api/v1/policies/0190a0a0-0000-7000-8000-000000000d01/versions": {
+    documentId: "0190a0a0-0000-7000-8000-000000000d01",
+    title: "Employee handbook",
+    data: [{ ...POLICY_VERSION(2), status: "upcoming" }, { ...POLICY_VERSION(1), status: "current" }],
+  },
+  "/api/v1/policies/0190a0a0-0000-7000-8000-000000000d01/versions/0190a0a0-0000-7000-8000-000000000e02": POLICY_TEXT(2, "upcoming"),
+  "/api/v1/policies/0190a0a0-0000-7000-8000-000000000d01/versions/0190a0a0-0000-7000-8000-000000000e01": POLICY_TEXT(1, "current"),
   // Z-38a: Divya, who reports to the signed-in manager, is still waiting on the handbook.
   "/api/v1/hr/policy-audiences": {
     branches: [{ id: "0190a0a0-0000-7000-8000-0000000b0002", name: "Bengaluru" }, { id: "0190a0a0-0000-7000-8000-0000000b0001", name: "Chennai head office" }],
