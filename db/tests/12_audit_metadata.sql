@@ -22,7 +22,9 @@ SELECT pg_temp.assert_eq((SELECT string_agg(r || ':' || p.proname, ',' ORDER BY 
     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'app',
          unnest(ARRAY['acube_app', 'acube_auth', 'acube_platform']) r
    WHERE p.proname LIKE '%audit%' AND has_function_privilege(r, p.oid, 'EXECUTE')),
-  'acube_platform:platform_list_audit_events', 'audit functions any runtime role can execute');
+  -- 00254: audit_summary_today reads two counts of the bound company's day for an all-branch audit.view
+  -- holder (db test 265); it writes nothing.
+  'acube_app:audit_summary_today,acube_platform:platform_list_audit_events', 'audit functions any runtime role can execute');
 
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('a', 64)) \gset
