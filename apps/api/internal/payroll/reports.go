@@ -161,8 +161,11 @@ func salaryStructureOf(ctx context.Context, tx db.Tx, b db.Binding) (api.SalaryS
 		for i, id := range salaries {
 			at[id] = i
 		}
-		rows, err = tx.Query(ctx, `SELECT l.salary_id, c.code, c.name, c.kind, l.monthly_amount::text
-			FROM employee_salary_lines l JOIN salary_components c ON c.tenant_id = l.tenant_id AND c.id = l.component_id
+		// The components are read once (MATERIALIZED), not once per line: each read runs their row
+		// security again (performance follow-up 3).
+		rows, err = tx.Query(ctx, `WITH components AS MATERIALIZED (SELECT tenant_id, id, code, name, kind FROM salary_components)
+			SELECT l.salary_id, c.code, c.name, c.kind, l.monthly_amount::text
+			FROM employee_salary_lines l JOIN components c ON c.tenant_id = l.tenant_id AND c.id = l.component_id
 			WHERE l.salary_id = ANY ($1::uuid[]) ORDER BY l.salary_id, c.kind DESC, c.code`, salaries)
 		if err != nil {
 			return err

@@ -530,9 +530,14 @@ func scanClaims(ctx context.Context, tx db.Tx, rows pgx.Rows) ([]claimRow, error
 	for i, r := range list {
 		ids[i], at[r.claim.Id] = r.claim.Id, i
 	}
-	frows, err := tx.Query(ctx, `SELECT x.claim_id, `+files.InfoColumns+` FROM reimbursement_claim_files x
-		JOIN files f ON f.tenant_id = x.tenant_id AND f.id = x.file_id
-		WHERE x.claim_id = ANY($1) AND x.removed_at IS NULL ORDER BY x.created_at, f.id`, ids)
+	// The bills and then their files are each read once (MATERIALIZED), the files by their ids (an
+	// index condition): a join the planner ran as a loop read every file of the company, under its
+	// row security, once per bill (performance follow-up 3).
+	frows, err := tx.Query(ctx, `WITH x AS MATERIALIZED (SELECT tenant_id, claim_id, file_id, created_at FROM reimbursement_claim_files
+		    WHERE claim_id = ANY($1) AND removed_at IS NULL),
+		f AS MATERIALIZED (SELECT f.tenant_id, `+files.InfoColumns+` FROM files f WHERE f.id = ANY (ARRAY(SELECT file_id FROM x)))
+		SELECT x.claim_id, `+files.InfoColumns+` FROM x JOIN f ON f.tenant_id = x.tenant_id AND f.id = x.file_id
+		ORDER BY x.created_at, f.id`, ids)
 	if err != nil {
 		return nil, err
 	}

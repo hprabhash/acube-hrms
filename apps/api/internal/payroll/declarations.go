@@ -445,9 +445,15 @@ func (h *Handlers) ListTaxDeclarations(ctx context.Context, req api.ListTaxDecla
 		if out.Window, err = readWindow(ctx, tx, year); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, coalesce(d.status, 'not_started'), d.regime,
+		// The year's declarations are read once (MATERIALIZED), not once per employee: each read runs
+		// their row security again (performance follow-up 3).
+		rows, err := tx.Query(ctx, `WITH d AS MATERIALIZED (SELECT tenant_id, employee_id, status, regime, updated_at,
+			  c80_fixed_deposit, c80_tuition, c80_nsc, c80_nss, c80_post_office, c80_infra_bonds, c80_nsc_interest, c80_life_insurance,
+			  c80_elss, c80_nhb, c80_home_principal, c80_ppf, c80_pension_80ccc, d80dd, d80ddb, d80e, d80g, home_loan_interest
+			  FROM tax_declarations WHERE tax_year = $1)
+			SELECT e.id, e.employee_code, `+personName+`, coalesce(d.status, 'not_started'), d.regime,
 			coalesce(`+c80Sum+` + d80dd + d80ddb + d80e + d80g + home_loan_interest, 0)::text, d.updated_at
-			FROM employees e LEFT JOIN tax_declarations d ON d.tenant_id = e.tenant_id AND d.employee_id = e.id AND d.tax_year = $1
+			FROM employees e LEFT JOIN d ON d.tenant_id = e.tenant_id AND d.employee_id = e.id
 			WHERE `+employedIn+` ORDER BY e.employee_code`, year)
 		if err != nil {
 			return err

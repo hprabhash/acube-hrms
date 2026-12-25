@@ -57,7 +57,9 @@ func taxDeclarationsOf(ctx context.Context, tx db.Tx, b db.Binding, taxYear *int
 			return err
 		}
 
-		rows, err := tx.Query(ctx, `WITH latest AS (
+		// MATERIALIZED: the latest submissions are read once, not once per employee; each read runs
+		// their row security again (performance follow-up 3).
+		rows, err := tx.Query(ctx, `WITH latest AS MATERIALIZED (
 			  SELECT DISTINCT ON (employee_id) tenant_id, employee_id, regime, submitted_at, `+c80Sum+` AS c80,
 			         rent_monthly * 12 AS rent, d80dd, d80ddb, d80e, d80g, home_loan_interest AS loan, d80d_self, d80d_parents, d80ccd_nps
 			  FROM tax_declaration_submissions WHERE tax_year = $1

@@ -94,16 +94,22 @@ func readProofs(ctx context.Context, tx db.Tx, where string, args ...any) ([]pro
 		return out, err
 	}
 	ids := make([]openapi_types.UUID, len(out))
+	rounds := make([]int32, len(out))
 	at := map[openapi_types.UUID]int{}
 	for i, p := range out {
-		ids[i], at[p.Id] = p.Id, i
+		ids[i], rounds[i], at[p.Id] = p.Id, int32(p.Round), i
 	}
 	// Row security shows a file to its uploader and to salary readers (migration 00059); a run
-	// manager reads the amounts only.
-	frows, err := tx.Query(ctx, `SELECT x.proof_id, `+files.InfoColumns+` FROM tax_proof_files x
-		JOIN tax_proofs p ON p.tenant_id = x.tenant_id AND p.id = x.proof_id AND p.round = x.round
-		JOIN files f ON f.tenant_id = x.tenant_id AND f.id = x.file_id
-		WHERE x.proof_id = ANY ($1) ORDER BY x.created_at, x.id`, ids)
+	// manager reads the amounts only. The files of each proof's current round, the round just read
+	// with the proof (performance follow-up 3: the proofs are not read again for it).
+	// The proof files and then the files are each read once (MATERIALIZED), the files by their ids
+	// (an index condition): a join the planner ran as a loop read every file of the company, under
+	// its row security, once per proof file.
+	frows, err := tx.Query(ctx, `WITH x AS MATERIALIZED (SELECT x.tenant_id, x.id, x.proof_id, x.file_id, x.created_at FROM tax_proof_files x
+		    JOIN unnest($1::uuid[], $2::int[]) AS r (id, round) ON x.proof_id = r.id AND x.round = r.round),
+		f AS MATERIALIZED (SELECT f.tenant_id, `+files.InfoColumns+` FROM files f WHERE f.id = ANY (ARRAY(SELECT file_id FROM x)))
+		SELECT x.proof_id, `+files.InfoColumns+` FROM x JOIN f ON f.tenant_id = x.tenant_id AND f.id = x.file_id
+		ORDER BY x.created_at, x.id`, ids, rounds)
 	if err != nil {
 		return nil, err
 	}
@@ -150,6 +156,46 @@ func yearClosed(ctx context.Context, tx db.Tx, year int) (bool, error) {
 }
 
 // ---- The employee ----
+
+// myDeclared is the declared amount of every section and 80C item ("section:item", all included)
+// for the employee and year, read in one statement from the latest submission, as
+// app.tax_proof_declared gives each (performance follow-up 3: it was one statement per key).
+func myDeclared(ctx context.Context, tx db.Tx, employee openapi_types.UUID, year int) (map[string]string, error) {
+	var sections, items []string
+	for _, s := range proofSections {
+		if s != api.C80 {
+			sections, items = append(sections, string(s)), append(items, "")
+			continue
+		}
+		for _, x := range proofItems {
+			sections, items = append(sections, "c80"), append(items, x.db)
+		}
+	}
+	rows, err := tx.Query(ctx, `SELECT k.section, k.item, `+declaredFrom("l", "k.section", "k.item")+`::text
+		FROM unnest($3::text[], $4::text[]) AS k (section, item)
+		LEFT JOIN LATERAL (SELECT s FROM tax_declaration_submissions s
+		    WHERE s.tenant_id = app.current_tenant_id() AND s.employee_id = $1 AND s.tax_year = $2
+		    ORDER BY s.submitted_at DESC, s.id DESC LIMIT 1) l ON true`, employee, year, sections, items)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[string]string, len(sections))
+	for rows.Next() {
+		var section, item, declared string
+		if err := rows.Scan(&section, &item, &declared); err != nil {
+			return nil, err
+		}
+		out[section+":"+item] = declared
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(out) != len(sections) {
+		return nil, fmt.Errorf("payroll: %d declared amounts for %d keys", len(out), len(sections))
+	}
+	return out, nil
+}
 
 func (h *Handlers) ListMyTaxProofs(ctx context.Context, req api.ListMyTaxProofsRequestObject) (api.ListMyTaxProofsResponseObject, error) {
 	var out api.MyTaxProofs
@@ -202,13 +248,14 @@ func (h *Handlers) ListMyTaxProofs(ctx context.Context, req api.ListMyTaxProofsR
 			}
 			byKey[k] = &proofs[i].TaxProof
 		}
+		amounts, err := myDeclared(ctx, tx, me, year)
+		if err != nil {
+			return err
+		}
 		out.Items = []api.MyTaxProofItem{}
 		for _, s := range proofSections {
 			if s != api.C80 {
-				item := api.MyTaxProofItem{Section: s, Proof: byKey[key{s, ""}]}
-				if err := tx.QueryRow(ctx, `SELECT app.tax_proof_declared($1, $2, $3, '')::text`, me, year, string(s)).Scan(&item.Declared); err != nil {
-					return err
-				}
+				item := api.MyTaxProofItem{Section: s, Proof: byKey[key{s, ""}], Declared: amounts[string(s)+":"]}
 				out.Items = append(out.Items, item)
 				continue
 			}
@@ -216,10 +263,7 @@ func (h *Handlers) ListMyTaxProofs(ctx context.Context, req api.ListMyTaxProofsR
 			// dropped one), the items-as-one proof from before 00128, else one entry with no item.
 			c80 := 0
 			for _, x := range proofItems {
-				var declared string
-				if err := tx.QueryRow(ctx, `SELECT app.tax_proof_declared($1, $2, 'c80', $3)::text`, me, year, x.db).Scan(&declared); err != nil {
-					return err
-				}
+				declared := amounts["c80:"+x.db]
 				p := byKey[key{api.C80, x.db}]
 				if d, err := paise(declared); err != nil {
 					return err
@@ -390,8 +434,12 @@ func (h *Handlers) ListTaxProofs(ctx context.Context, req api.ListTaxProofsReque
 			return err
 		}
 		c.ToReview, c.Done = c.Submitted+c.NeedsInfo, c.Verified+c.Rejected
+		today, err := leave.BusinessDate(ctx, tx)
+		if err != nil {
+			return err
+		}
 		// Z-21g: who a reminder would reach, and the last one sent.
-		people, err := outstanding(ctx, tx, year)
+		people, err := outstandingOn(ctx, tx, year, today)
 		if err != nil {
 			return err
 		}
@@ -406,15 +454,14 @@ func (h *Handlers) ListTaxProofs(ctx context.Context, req api.ListTaxProofsReque
 		if req.Params.Section != nil {
 			section = module.Ptr(string(*req.Params.Section))
 		}
-		today, err := leave.BusinessDate(ctx, tx)
-		if err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx, `SELECT p.id, e.id, e.employee_code, `+personName+`, br.name, p.section, p.item,
-			app.tax_proof_declared(p.employee_id, p.tax_year, p.section, p.item)::text, p.claimed_amount::text, p.verified_amount::text, p.status,
+		// Each latest submission is read once for the list (performance follow-up 3).
+		rows, err := tx.Query(ctx, `WITH latest AS MATERIALIZED (`+latestSubmissions+`)
+			SELECT p.id, e.id, e.employee_code, `+personName+`, br.name, p.section, p.item,
+			`+declaredFrom("l", "p.section", "p.item")+`::text, p.claimed_amount::text, p.verified_amount::text, p.status,
 			p.submitted_at, p.reviewed_at,
 			(SELECT count(*) FROM tax_proof_files x WHERE x.tenant_id = p.tenant_id AND x.proof_id = p.id AND x.round = p.round)::int
 			FROM tax_proofs p JOIN employees e ON e.tenant_id = p.tenant_id AND e.id = p.employee_id
+			LEFT JOIN latest l ON (l.s).tenant_id = p.tenant_id AND l.employee_id = p.employee_id
 			LEFT JOIN LATERAL (SELECT bb.name FROM employee_positions ep JOIN branches bb ON bb.tenant_id = ep.tenant_id AND bb.id = ep.branch_id
 			    WHERE ep.tenant_id = e.tenant_id AND ep.employee_id = e.id AND ep.effective_from <= $4
 			    ORDER BY ep.effective_from DESC LIMIT 1) br ON true

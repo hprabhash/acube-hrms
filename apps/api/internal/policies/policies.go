@@ -158,7 +158,11 @@ const versionCols = `v.id, v.version_number, v.effective_from, v.due_on, v.audie
 	coalesce(f.id, v.id), coalesce(f.purpose, ''), coalesce(f.original_name, ''), coalesce(f.content_type, ''), coalesce(f.status, ''), coalesce(f.size_bytes, 0),
 	f.checksum_sha256, f.rejection_reason, f.uploaded_by_user_id, coalesce(f.created_at, v.published_at)`
 
-const versionJoins = ` LEFT JOIN files f ON f.tenant_id = v.tenant_id AND f.id = v.file_id
+// The file is read in a lateral subquery, so its id is a condition on the file read rather than a
+// join condition: a join the planner ran as a loop read every file of the company, under its row
+// security, once per version (performance follow-up 3). LIMIT 1 keeps the planner from turning the
+// subquery back into that join; ids are unique, so it is at most one row either way.
+const versionJoins = ` LEFT JOIN LATERAL (SELECT ` + files.InfoColumns + ` FROM files f WHERE f.tenant_id = v.tenant_id AND f.id = v.file_id LIMIT 1) f ON true
 	LEFT JOIN users pu ON pu.tenant_id = v.tenant_id AND pu.id = v.published_by `
 
 // ackCount counts every acknowledgement of version v.

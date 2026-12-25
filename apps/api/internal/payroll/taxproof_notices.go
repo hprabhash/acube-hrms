@@ -47,6 +47,20 @@ func proofKeys() string {
 	return strings.Join(rows, ", ")
 }
 
+// latestSubmissions is each employee's latest submission of the tax year ($1), read once under row
+// security for the whole statement: s is the row, for app.tax_submission_declared (00252), which is
+// app.tax_proof_declared's CASE without its read. tax_proof_declared took the same latest row
+// (submitted_at, then id, the later first), once per call (performance follow-up 3).
+const latestSubmissions = `SELECT DISTINCT ON (s.employee_id) s.employee_id, s
+	FROM tax_declaration_submissions s WHERE s.tenant_id = app.current_tenant_id() AND s.tax_year = $1
+	ORDER BY s.employee_id, s.submitted_at DESC, s.id DESC`
+
+// declaredFrom is a proof's declared amount from a latestSubmissions row l, as tax_proof_declared
+// gives it (0 without a submission).
+func declaredFrom(l, section, item string) string {
+	return `coalesce(app.tax_submission_declared(` + l + `.s, ` + section + `, ` + item + `), 0)::numeric(12, 2)`
+}
+
 // outstanding lists the employees, still employed today, with something declared for the year and
 // no proof of it under review or verified (one sent back or rejected counts as outstanding). A
 // proof of the 80C items as one, from before Z-21f, covers every 80C item.
@@ -55,17 +69,25 @@ func outstanding(ctx context.Context, tx db.Tx, year int) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	return outstandingOn(ctx, tx, year, today)
+}
+
+// outstandingOn is outstanding with the business date already read. Each latest submission and
+// each proof of the year is read once (MATERIALIZED), not once per employee and section.
+func outstandingOn(ctx context.Context, tx db.Tx, year int, today time.Time) ([]string, error) {
 	var out []string
-	err = tx.QueryRow(ctx, `WITH keys (section, item) AS (VALUES `+proofKeys()+`)
+	err := tx.QueryRow(ctx, `WITH keys (section, item) AS (VALUES `+proofKeys()+`),
+		latest AS MATERIALIZED (`+latestSubmissions+`),
+		proved AS MATERIALIZED (SELECT p.tenant_id, p.employee_id, p.section, p.item FROM tax_proofs p
+		  WHERE p.tax_year = $1 AND p.status IN ('submitted', 'verified'))
 		SELECT coalesce(array_agg(e.id::text ORDER BY e.employee_code), '{}')
-		  FROM employees e
+		  FROM employees e JOIN latest l ON (l.s).tenant_id = e.tenant_id AND l.employee_id = e.id
 		 WHERE (e.exit_date IS NULL OR e.exit_date >= $2)
-		   AND EXISTS (SELECT 1 FROM tax_declaration_submissions s WHERE s.tenant_id = e.tenant_id AND s.employee_id = e.id AND s.tax_year = $1)
 		   AND EXISTS (SELECT 1 FROM keys k
-		     WHERE app.tax_proof_declared(e.id, $1, k.section, k.item) > 0
-		       AND NOT EXISTS (SELECT 1 FROM tax_proofs p
-		         WHERE p.tenant_id = e.tenant_id AND p.employee_id = e.id AND p.tax_year = $1 AND p.section = k.section
-		           AND (p.item = k.item OR (k.section = 'c80' AND p.item = 'all')) AND p.status IN ('submitted', 'verified')))`,
+		     WHERE `+declaredFrom("l", "k.section", "k.item")+` > 0
+		       AND NOT EXISTS (SELECT 1 FROM proved p
+		         WHERE p.tenant_id = e.tenant_id AND p.employee_id = e.id AND p.section = k.section
+		           AND (p.item = k.item OR (k.section = 'c80' AND p.item = 'all'))))`,
 		year, today).Scan(&out)
 	return out, err
 }
