@@ -387,7 +387,7 @@ describe("work from home and carried days", () => {
     await user.type(within(dialog).getByLabelText("Expected delivery date"), "2027-04-01");
     await user.clear(within(dialog).getByLabelText("Surviving children"));
     await user.type(within(dialog).getByLabelText("Surviving children"), "1");
-    await user.click(within(dialog).getByRole("button", { name: "Apply" }));
+    await user.click(within(dialog).getByRole("button", { name: "Submit request" }));
     expect((await within(dialog).findByText(/days worked that the leave policy sets/)).textContent).toBeTruthy();
     expect(calls.find((c) => c.method === "POST" && c.url === "/me/leave/requests")!.body).toMatchObject({
       leaveTypeId: "t8",

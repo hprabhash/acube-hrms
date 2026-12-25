@@ -4,8 +4,9 @@
 // marks or work from home: those rules are open (BR-ATT-001, BR-DATA-001; IMP-067).
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { LogIn, LogOut, PencilLine } from "lucide-react";
-import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, StatusPill, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { Check, LogIn, LogOut, Pencil } from "lucide-react";
+import { FormSheet, Segmented, TextAreaField } from "@/features/leave/form-sheet";
+import { Busy, EmptyState, ErrorState, LoadingRows, StatusPill, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
@@ -26,7 +27,10 @@ import {
   correctionTimes,
   requestCorrection,
   shortDay,
+  CORRECTION_FIXES,
+  type AttendanceDay,
   type Correction,
+  type CorrectionFix,
 } from "./attendance-client";
 import { DayPanel, MonthCalendar, MonthStats } from "./month-view";
 
@@ -148,23 +152,26 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
                 setSelected(m === today.slice(0, 7) ? today : `${m}-01`);
               }}
             />
-            {day ? (
-              <DayPanel
-                day={day}
-                today={today}
-                timeZone={timeZone}
-                action={
-                  correctable(day.date) && day.correction !== "pending" ? (
-                    <button type="button" className={buttonClass} onClick={() => setCorrecting(day.date)}>
-                      <PencilLine aria-hidden="true" className="size-4" />
-                      Request correction
-                    </button>
-                  ) : null
-                }
-              />
-            ) : (
-              <p className={cn(cardClass, "p-5 text-[13px] text-ac-muted")}>Select a day to see its check-ins.</p>
-            )}
+            <aside aria-label="Day detail" className="grid min-w-0 content-start gap-4">
+              {day ? (
+                <DayPanel
+                  day={day}
+                  today={today}
+                  timeZone={timeZone}
+                  action={
+                    correctable(day.date) && day.correction !== "pending" ? (
+                      <button type="button" className={cn(buttonClass, "w-full border-ac-border-strong")} onClick={() => setCorrecting(day.date)}>
+                        <Pencil aria-hidden="true" className="size-[15px]" />
+                        Request correction
+                      </button>
+                    ) : null
+                  }
+                />
+              ) : (
+                <p className={cn(cardClass, "p-5 text-[13px] text-ac-muted")}>Select a day to see its check-ins.</p>
+              )}
+              <AttendanceRules days={days.data.data} today={today} correctionDays={windowDays} />
+            </aside>
           </div>
         </>
       )}
@@ -178,7 +185,7 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
             <p className="text-[12px] text-ac-muted">Missed a check-in or check-out? Ask for a correction; your approver decides it.</p>
           </div>
           <button type="button" className={buttonClass} onClick={() => setCorrecting(today)}>
-            <PencilLine aria-hidden="true" className="size-4" />
+            <Pencil aria-hidden="true" className="size-[15px]" />
             Request correction
           </button>
         </div>
@@ -272,6 +279,42 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
   );
 }
 
+// "What needs fixing?" leads the reason the approver reads (CORRECTION_FIXES; UX-C-029).
+const FIXES = CORRECTION_FIXES;
+type Fix = CorrectionFix;
+
+/** The correction form as the export's right drawer (UX-C-029). */
+/**
+ * Attendance rules (Attendance.dc.html L1071-1074; UX-C-026): what the person's month is read against,
+ * from what their month carries: the shift, how far back a correction may go, and that late marks are
+ * recorded only. Grace time, the geofence and the half-day threshold are company settings the API
+ * gives HR only (attendance.view), so they are named, not shown (recorded in the audit).
+ */
+function AttendanceRules({ days, today, correctionDays }: { days: readonly AttendanceDay[]; today: string; correctionDays: number }) {
+  const shift = (days.find((d) => d.date === today) ?? days.find((d) => d.shift))?.shift ?? null;
+  const rows: [string, string][] = [
+    ["Shift", shift ? `${shift.name} · ${shift.startTime}–${shift.endTime}` : "No shift assigned"],
+    ["Corrections", `Up to ${correctionDays} days back`],
+    ["Late marks", "Recorded only, never leave or pay"],
+  ];
+  return (
+    <section aria-labelledby="rules-h" className={cn(cardClass, "grid gap-3 px-5 py-[18px]")}>
+      <h2 id="rules-h" className="text-[15px] font-semibold text-ac-fg">
+        Attendance rules
+      </h2>
+      <dl className="grid gap-2.5 text-[13px]">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-3">
+            <dt className="text-ac-muted">{k}</dt>
+            <dd className="text-right font-semibold text-ac-fg">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="rounded-lg bg-ac-surface-2 px-3 py-2.5 text-[12px] text-ac-fg-2">Grace time, half days and the office location are set by HR. Ask HR if a day looks wrong.</p>
+    </section>
+  );
+}
+
 function CorrectionDialog({
   api,
   today,
@@ -289,19 +332,21 @@ function CorrectionDialog({
   onDone: (c: Correction) => void;
 }) {
   const [workDate, setWorkDate] = useState(date);
+  const [fix, setFix] = useState<Fix | "">("");
   const [checkIn, setCheckIn] = useState("09:00");
   const [checkOut, setCheckOut] = useState("18:00");
   // Z-32b (D-22b (7)): a night shift's check-out falls the next day; the day stays the shift's start.
   const [nextDay, setNextDay] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [errors, setErrors] = useState<Partial<Record<"workDate" | "checkIn" | "checkOut" | "reason", string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<"workDate" | "fix" | "checkIn" | "checkOut" | "reason", string>>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const min = daysBefore(today, windowDays);
 
   async function submit() {
     const e: typeof errors = {};
     if (!workDate || workDate > today || workDate < min) e.workDate = `Choose today or a day in the last ${windowDays} days.`;
+    if (!fix) e.fix = "Choose what needs fixing.";
     if (!/^\d{2}:(00|15|30|45)$/.test(checkIn)) e.checkIn = "Use a time in 15-minute steps, before check-out.";
     if (!/^\d{2}:(00|15|30|45)$/.test(checkOut)) e.checkOut = "Use a time in 15-minute steps, after check-in.";
     else if (!e.checkIn && !nextDay && checkOut <= checkIn)
@@ -312,7 +357,7 @@ function CorrectionDialog({
     setProblem(null);
     if (Object.keys(e).length) return;
     setBusy(true);
-    const r = await requestCorrection(api, { workDate, checkIn, checkOut, ...(nextDay ? { checkOutNextDay: true } : {}), reason: reason.trim() });
+    const r = await requestCorrection(api, { workDate, checkIn, checkOut, ...(nextDay ? { checkOutNextDay: true } : {}), reason: `${fix}: ${reason.trim()}` });
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") return onDone(r.data);
@@ -322,30 +367,35 @@ function CorrectionDialog({
   }
 
   return (
-    <FormDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
+    <FormSheet
       title="Request correction"
-      description="Give the times you actually started and finished. Once approved, they replace the day's check-ins."
-      submitLabel="Send for approval"
+      description="Goes to your approver for approval. Once approved, the times replace the day's check-ins."
+      submitLabel="Send request"
+      submitIcon={<Check aria-hidden="true" className="size-[15px]" />}
       busy={busy}
+      problem={problem}
+      onClose={onClose}
       onSubmit={() => void submit()}
     >
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
       <TextField label="Day" type="date" value={workDate} min={min} max={today} required error={errors.workDate} onChange={(e) => setWorkDate(e.target.value)} />
+      <Segmented label="What needs fixing?" required value={fix} options={FIXES.map((f) => ({ value: f, label: f }))} error={errors.fix} onChange={setFix} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <TextField label="Check-in" type="time" step={900} value={checkIn} required error={errors.checkIn} onChange={(e) => setCheckIn(e.target.value)} />
-        <TextField label="Check-out" type="time" step={900} value={checkOut} required error={errors.checkOut} onChange={(e) => setCheckOut(e.target.value)} />
+        <TextField label="Correct check-in" type="time" step={900} value={checkIn} required error={errors.checkIn} onChange={(e) => setCheckIn(e.target.value)} />
+        <TextField label="Correct check-out" type="time" step={900} value={checkOut} required error={errors.checkOut} onChange={(e) => setCheckOut(e.target.value)} />
       </div>
       <label className="flex items-center gap-2 text-[13px] text-ac-fg">
         <input type="checkbox" className="size-4 accent-ac-primary" checked={nextDay} onChange={(e) => setNextDay(e.target.checked)} />
         Check-out is the next day (night shift)
       </label>
-      <TextField label="Reason" value={reason} required maxLength={500} error={errors.reason} onChange={(e) => setReason(e.target.value)} />
-    </FormDialog>
+      <TextAreaField
+        label="Reason"
+        required
+        value={reason}
+        maxLength={480}
+        placeholder="e.g. Phone battery died before check-out"
+        error={errors.reason}
+        onChange={setReason}
+      />
+    </FormSheet>
   );
 }

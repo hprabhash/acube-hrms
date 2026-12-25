@@ -66,13 +66,14 @@ test("an employee checks in and out, and a correction is approved", async ({ bro
   const max = (await dialog.getByLabel("Day", { exact: true }).getAttribute("max")) ?? "";
   const day = minus(max, 2 + (Date.now() % 40));
   await dialog.getByLabel("Day", { exact: true }).fill(day);
-  await dialog.getByLabel("Check-in", { exact: true }).fill("09:15");
-  await dialog.getByLabel("Check-out", { exact: true }).fill("08:00");
+  await dialog.getByLabel("Correct check-in", { exact: true }).fill("09:15");
+  await dialog.getByLabel("Correct check-out", { exact: true }).fill("08:00");
+  await dialog.getByRole("radio", { name: "Missed check-in" }).check();
   await dialog.getByLabel("Reason").fill(`Client visit ${run}`);
-  await dialog.getByRole("button", { name: "Send for approval" }).click();
+  await dialog.getByRole("button", { name: "Send request" }).click();
   await expect(dialog).toContainText("Check-out comes after check-in.");
-  await dialog.getByLabel("Check-out", { exact: true }).fill("18:15");
-  await dialog.getByRole("button", { name: "Send for approval" }).click();
+  await dialog.getByLabel("Correct check-out", { exact: true }).fill("18:15");
+  await dialog.getByRole("button", { name: "Send request" }).click();
   await expect(emp.getByRole("status").filter({ hasText: "is waiting for approval" }).first()).toBeVisible();
   await expect(main.getByRole("table", { name: "My corrections" }).getByRole("row", { name: new RegExp(`Client visit ${run}`) })).toContainText("Pending");
 

@@ -114,6 +114,29 @@ describe("ResourcePlanner", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("offers Request a person for managed projects and shows the open demand (UX-C-043, UX-C-044)", async () => {
+    const { api } = fake(PLANNER, (c) =>
+      c.url === "/pm/dashboard"
+        ? [200, { projects: [{ id: "p1", code: "POS", name: "POS Modernisation", managedByMe: true }, { id: "p2", code: "X", name: "Other", managedByMe: false }] }]
+        : c.url === "/staffing-requests"
+          ? [200, { data: [{ id: "s1", status: "open" }, { id: "s2", status: "fulfilled" }, { id: "s3", status: "open" }] }]
+          : undefined,
+    );
+    render(<ResourcePlanner api={api} today={TODAY} canEdit canRequest />);
+    await screen.findByRole("heading", { level: 1, name: "Resource planner" });
+    expect(await screen.findByRole("button", { name: "Request a person" })).toBeTruthy();
+    const kpis = screen.getByRole("region", { name: "Figures for December 2026" });
+    expect((await within(kpis).findByText("Open demand")).nextSibling?.textContent).toBe("2");
+  });
+
+  it("offers no Request a person without managed projects", async () => {
+    const { api } = fake(PLANNER, (c) => (c.url === "/pm/dashboard" ? [403, { status: 403 }] : undefined));
+    render(<ResourcePlanner api={api} today={TODAY} canEdit={false} canRequest />);
+    await screen.findByRole("heading", { level: 1, name: "Resource planner" });
+    expect(screen.queryByRole("button", { name: "Request a person" })).toBeNull();
+    expect(screen.getByText("People")).toBeTruthy();
+  });
+
   it("moves between months within twelve either way", async () => {
     const { api, calls } = fake();
     render(<ResourcePlanner api={api} today={TODAY} canEdit />);

@@ -8,7 +8,7 @@
 // and PAN change requests (employee.bank_change, employee.pan_change; IMP-143) are reviewed in a
 // sheet first, masked, and never approved unseen. IMP-159: an item is marked Overdue past the
 // company's reminder days, "Escalated to you" for HR, and "For <approver>" for a delegate.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { Check, CircleAlert, X } from "lucide-react";
 import {
@@ -17,11 +17,17 @@ import {
   ErrorState,
   FormDialog,
   LoadingRows,
+  PageHeader,
+  TabCount,
+  TabIcon,
   TextField,
   buttonClass,
   cardClass,
   primaryClass,
+  tabClass,
+  tabStripClass,
 } from "@/components/app/kit";
+import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage, type Result } from "@/lib/api-result";
@@ -67,6 +73,7 @@ import {
 import { LeaveDocumentLinks } from "./leave-documents";
 import { wfhRange } from "./my-leave";
 import { inboxBadges } from "@/features/approvals/approvals-logic";
+import { TimesheetReview, dangerOutlineClass } from "./timesheet-review";
 
 type Item = {
   approval: ApprovalRequest;
@@ -99,56 +106,69 @@ function bulkable(item: Item): boolean {
   if (item.approval.requestType === "timesheet.week") return !!item.week;
   return !!item.correction;
 }
-const KINDS: { id: Kind; label: string; empty: string }[] = [
+// Approvals.dc.html L1012, script L1630 (UX-C-018): Timesheets, Leave and Work from home first, each
+// with its icon and count chip; the types the export does not draw follow with icons of their own.
+const KINDS: { id: Kind; label: string; icon: TabIconName; empty: string }[] = [
+  {
+    id: "timesheet.week",
+    label: "Timesheets",
+    icon: "sheet",
+    empty:
+      "When someone you approve for submits a timesheet week, it appears here.",
+  },
   {
     id: "leave.request",
     label: "Leave",
+    icon: "cal",
     empty:
       "When someone you approve for applies for leave, the request appears here.",
   },
   {
     id: "wfh.request",
     label: "Work from home",
-    empty: "When someone you approve for asks to work from home, the request appears here.",
+    icon: "home",
+    empty:
+      "When someone you approve for asks to work from home, the request appears here.",
   },
   {
     id: "comp_off.request",
     label: "Compensatory off",
-    empty: "When someone you approve for asks for compensatory off for a day they worked, it appears here.",
-  },
-  {
-    id: "timesheet.week",
-    label: "Timesheets",
+    icon: "refresh",
     empty:
-      "When someone you approve for submits a timesheet week, it appears here.",
+      "When someone you approve for asks for compensatory off for a day they worked, it appears here.",
   },
   {
     id: "attendance.correction",
     label: "Attendance corrections",
+    icon: "clock",
     empty:
       "When someone you approve for asks to correct a day, it appears here.",
   },
   {
     id: "exit.resignation",
     label: "Resignations",
+    icon: "logout",
     empty:
       "When someone who reports to you resigns, it appears here for you to accept.",
   },
   {
     id: "employee.bank_change",
     label: "Bank changes",
+    icon: "wallet",
     empty:
       "When someone you approve for asks to change their bank account, it appears here.",
   },
   {
     id: "employee.pan_change",
     label: "PAN corrections",
+    icon: "file",
     empty:
       "When someone you approve for asks to correct their PAN, it appears here.",
   },
   {
     id: "employee.detail_change",
     label: "Details changes",
+    icon: "user",
     empty:
       "When someone asks HR to change their legal name, date of birth, gender or permanent address, it appears here.",
   },
@@ -234,7 +254,8 @@ export function ApprovalsInbox({
     if (r.kind === "ok") setRetried((x) => ({ ...x, [item.approval.id]: r.data }));
     else toasts.error({ title: "Couldn't load the change", description: failMessage(r) });
   }
-  const [kind, setKind] = useState<Kind>("leave.request");
+  // The tab chosen; until one is, the first with something waiting, Timesheets when nothing is (UX-C-018).
+  const [chosenKind, setKind] = useState<Kind | null>(null);
 
   async function approve(item: Item) {
     const step = item.approval.steps.find((s) => s.status === "pending");
@@ -258,11 +279,26 @@ export function ApprovalsInbox({
     reload();
   }
 
+  const header = (tabs?: ReactNode) => (
+    <PageHeader title="Approvals" description="Requests waiting for your decision. Rejecting needs a reason, which the person sees." tabs={tabs} />
+  );
   if (state.kind === "loading")
-    return <LoadingRows rows={4} label="Loading approvals" />;
+    return (
+      <div className="grid gap-5">
+        {header()}
+        <LoadingRows rows={4} label="Loading approvals" />
+      </div>
+    );
   if (state.kind !== "ok")
-    return <ErrorState message={failMessage(state)} onRetry={reload} />;
+    return (
+      <div className="grid gap-5">
+        {header()}
+        <ErrorState message={failMessage(state)} onRetry={reload} />
+      </div>
+    );
   const all = state.data.map((i) => (retried[i.approval.id] ? { ...i, change: retried[i.approval.id] } : i));
+  const count = (k: Kind) => all.filter((i) => i.approval.requestType === k).length;
+  const kind: Kind = chosenKind ?? KINDS.find((k) => count(k.id) > 0)?.id ?? "timesheet.week";
   const items = all.filter((i) => i.approval.requestType === kind);
   const current = KINDS.find((k) => k.id === kind) ?? KINDS[0];
   const eligible = items.filter(bulkable);
@@ -271,35 +307,27 @@ export function ApprovalsInbox({
   const toggle = (id: string) => setSelected((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
 
   return (
-    <div className="grid gap-6">
-      <div
-        role="group"
-        aria-label="Request types"
-        className={cn(cardClass, "flex gap-1 overflow-x-auto px-3")}
-      >
-        {KINDS.map((k) => (
-          <button
-            key={k.id}
-            type="button"
-            aria-pressed={kind === k.id}
-            onClick={() => {
-              setKind(k.id);
-              setSelected([]);
-            }}
-            className={cn(
-              "-mb-px flex shrink-0 items-center gap-2 border-b-2 px-2 py-3 text-[13px]",
-              kind === k.id
-                ? "border-ac-primary font-semibold text-ac-fg"
-                : "border-transparent text-ac-muted hover:text-ac-fg",
-            )}
-          >
-            {k.label}{" "}
-            <span className="text-[12px] text-ac-muted">
-              {all.filter((i) => i.approval.requestType === k.id).length}
-            </span>
-          </button>
-        ))}
-      </div>
+    <div className="grid gap-5">
+      {header(
+        // In-page tabs: they switch the list without a navigation (aria-pressed buttons in a group).
+        <div role="group" aria-label="Request types" className={cn(tabStripClass, "mx-0 border-b-0 px-0")}>
+          {KINDS.map((k) => (
+            <button
+              key={k.id}
+              type="button"
+              aria-pressed={kind === k.id}
+              onClick={() => {
+                setKind(k.id);
+                setSelected([]);
+              }}
+              className={tabClass(kind === k.id)}
+            >
+              <TabIcon icon={k.icon} />
+              {k.label} <TabCount n={count(k.id)} />
+            </button>
+          ))}
+        </div>,
+      )}
       {problem && (
         <p
           role="alert"
@@ -312,64 +340,91 @@ export function ApprovalsInbox({
           {problem}
         </p>
       )}
-      {showBulk && (
-        <div className={cn(cardClass, "flex flex-wrap items-center gap-3 px-4 py-3")}>
-          <label className="flex items-center gap-2 text-[13px] text-ac-fg">
-            <input
-              type="checkbox"
-              className="size-4 accent-ac-primary"
-              aria-label="Select all"
-              disabled={eligible.length === 0}
-              checked={eligible.length > 0 && chosen.length === eligible.length}
-              onChange={(e) => setSelected(e.target.checked ? eligible.map((i) => i.approval.id) : [])}
-            />
-            Select all
-          </label>
-          <div className="ml-auto flex flex-wrap gap-2">
-            {chosen.length > 0 && (
-              <button
-                type="button"
-                className={buttonClass}
-                onClick={() => {
-                  setProblem(null);
-                  setBulk("reject");
-                }}
-              >
-                <X aria-hidden="true" className="size-4" />
-                {`Reject ${chosen.length} selected`}
-              </button>
-            )}
-            <button
-              type="button"
-              className={primaryClass}
-              disabled={chosen.length === 0}
-              onClick={() => {
-                setProblem(null);
-                setBulk("approve");
-              }}
-            >
-              <Check aria-hidden="true" className="size-4" />
-              {chosen.length > 0 ? `Approve ${chosen.length} selected` : "Select requests to approve"}
-            </button>
-          </div>
-          {items.some((i) => i.leave?.certificateMissing) && (
-            <p className="basis-full text-[12px] text-ac-muted">Leave with a missing certificate is decided on its own.</p>
-          )}
-        </div>
-      )}
       {items.length === 0 ? (
         <EmptyState title="Nothing waiting for you">
           {current?.empty}
         </EmptyState>
+      ) : kind === "timesheet.week" ? (
+        <TimesheetReview
+          items={items}
+          timeZone={timeZone}
+          name={who}
+          describe={describe}
+          submitted={submitted}
+          busy={busy}
+          selected={selected}
+          bulkable={bulkable}
+          onToggle={toggle}
+          onToggleAll={(on) => setSelected(on ? eligible.map((i) => i.approval.id) : [])}
+          onBulkApprove={() => {
+            setProblem(null);
+            setBulk("approve");
+          }}
+          onApprove={(i) => void approve(i)}
+          onReturn={(i) => {
+            setProblem(null);
+            setRejecting(i);
+          }}
+        />
       ) : (
-        <ul aria-label="Waiting for your decision" className="grid gap-3">
+        // One card with a header and divided rows (Approvals.dc.html L1166-1185; UX-C-022).
+        <section aria-labelledby="req-list-h" className={cn(cardClass, "min-w-0 overflow-hidden rounded-[14px]")}>
+          <div className="grid gap-0.5 border-b border-ac-border px-5 py-4">
+            <h2 id="req-list-h" className="text-[15px] font-semibold text-ac-fg">
+              {current?.label} requests
+            </h2>
+            <p className="text-[12px] text-ac-muted">Decide each request. The person sees your decision and any reason.</p>
+          </div>
+          {showBulk && (
+            <div className="flex flex-wrap items-center gap-3 border-b border-ac-border px-5 py-3">
+              <label className="flex items-center gap-2 text-[13px] text-ac-fg">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-ac-primary"
+                  aria-label="Select all"
+                  disabled={eligible.length === 0}
+                  checked={eligible.length > 0 && chosen.length === eligible.length}
+                  onChange={(e) => setSelected(e.target.checked ? eligible.map((i) => i.approval.id) : [])}
+                />
+                Select all
+              </label>
+              <div className="ml-auto flex flex-wrap gap-2">
+                {chosen.length > 0 && (
+                  <button
+                    type="button"
+                    className={dangerOutlineClass}
+                    onClick={() => {
+                      setProblem(null);
+                      setBulk("reject");
+                    }}
+                  >
+                    <X aria-hidden="true" className="size-4" />
+                    {`Reject ${chosen.length} selected`}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={primaryClass}
+                  disabled={chosen.length === 0}
+                  onClick={() => {
+                    setProblem(null);
+                    setBulk("approve");
+                  }}
+                >
+                  <Check aria-hidden="true" className="size-4" />
+                  {chosen.length > 0 ? `Approve ${chosen.length} selected` : "Select requests to approve"}
+                </button>
+              </div>
+              {items.some((i) => i.leave?.certificateMissing) && (
+                <p className="basis-full text-[12px] text-ac-muted">Leave with a missing certificate is decided on its own.</p>
+              )}
+            </div>
+          )}
+        <ul aria-label="Waiting for your decision" className="divide-y divide-ac-border">
           {items.map((item) => (
             <li
               key={item.approval.id}
-              className={cn(
-                cardClass,
-                "grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center",
-              )}
+              className="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
             >
               <div className="flex min-w-0 items-start gap-3">
                 {showBulk &&
@@ -429,8 +484,6 @@ export function ApprovalsInbox({
                         Try loading it again
                       </button>
                     </p>
-                  ) : item.week ? (
-                    <WeekDetail week={item.week} />
                   ) : item.exit ? (
                     <>
                       <p className="text-[13px] text-ac-fg">
@@ -555,7 +608,7 @@ export function ApprovalsInbox({
               <div className="flex flex-wrap gap-2 sm:justify-end">
                 <button
                   type="button"
-                  className={buttonClass}
+                  className={dangerOutlineClass}
                   // Never decided unseen: a work-from-home request needs its dates loaded.
                   disabled={busy === item.approval.id || (item.approval.requestType === "wfh.request" && !item.wfh) || (item.approval.requestType === "comp_off.request" && !item.compOff)}
                   aria-label={`Reject ${describe(item)}`}
@@ -584,6 +637,7 @@ export function ApprovalsInbox({
             </li>
           ))}
         </ul>
+        </section>
       )}
       {accepting && (
         <AcceptDialog
@@ -839,6 +893,8 @@ function RejectDialog({
   onClose: () => void;
   onDone: (text: string, ok: boolean) => void;
 }) {
+  // A rejected week goes back to draft (IMP-068 4): for timesheets the action is "Return for correction" (UX-C-020).
+  const week = item.approval.requestType === "timesheet.week";
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -857,7 +913,7 @@ function RejectDialog({
     );
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "ok") return onDone(`Rejected ${describe(item)}.`, true);
+    if (r.kind === "ok") return onDone(week ? `Returned ${describe(item)} for correction.` : `Rejected ${describe(item)}.`, true);
     if (r.kind === "invalid")
       return setError("Keep the reason to 2,000 characters.");
     onDone(
@@ -871,9 +927,9 @@ function RejectDialog({
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title="Reject request"
-      description={`Reject ${describe(item)}. The reason is shown to them.`}
-      submitLabel="Reject"
+      title={week ? "Return for correction" : "Reject request"}
+      description={week ? `Return ${describe(item)} to draft for correction. The reason is shown to them.` : `Reject ${describe(item)}. The reason is shown to them.`}
+      submitLabel={week ? "Return for correction" : "Reject"}
       tone="danger"
       busy={busy}
       onSubmit={() => void submit()}
@@ -887,54 +943,5 @@ function RejectDialog({
         onChange={(e) => setComment(e.target.value)}
       />
     </FormDialog>
-  );
-}
-
-/** A submitted week: totals by day, then its entries on request. */
-function WeekDetail({ week }: { week: TimesheetWeek }) {
-  const total = week.entries.reduce((n, e) => n + e.actualHours, 0);
-  return (
-    <>
-      <p className="text-[13px] text-ac-fg">
-        Timesheet for {weekLabel(week.weekStart)} ·{" "}
-        <strong>{hrs(total)}</strong> · {week.entries.length}{" "}
-        {week.entries.length === 1 ? "entry" : "entries"}
-      </p>
-      <ul
-        aria-label={`Hours by day, ${weekLabel(week.weekStart)}`}
-        className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-ac-muted"
-      >
-        {weekDays(week.weekStart).map((d) => (
-          <li key={d}>
-            {dayLabel(d).slice(0, 3)}{" "}
-            <span className="font-medium text-ac-fg">
-              {hrs(
-                week.entries
-                  .filter((e) => e.workDate === d)
-                  .reduce((n, e) => n + e.actualHours, 0),
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <details className="text-[12px]">
-        <summary className="w-fit cursor-pointer text-ac-link">
-          Show entries
-        </summary>
-        <ul className="mt-1 grid gap-1">
-          {week.entries.map((e) => (
-            <li key={e.id} className="break-words text-ac-fg-2">
-              {dayLabel(e.workDate)} · {e.project.name} ({e.client.name}) ·{" "}
-              {e.jiraRef ? `${e.jiraRef} · ` : ""}
-              {e.title} ·{" "}
-              <strong className="text-ac-fg">{hrs(e.actualHours)}</strong>{" "}
-              <span className="text-ac-muted">
-                (est {hrs(e.estimatedHours)})
-              </span>
-            </li>
-          ))}
-        </ul>
-      </details>
-    </>
   );
 }

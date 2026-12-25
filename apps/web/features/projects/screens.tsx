@@ -48,8 +48,8 @@ export function PmDashboardScreen({ csrfToken, today, week }: { csrfToken: strin
   return <PmDashboard api={useApi(csrfToken)} today={today} initialWeek={week} />;
 }
 
-export function ResourcePlannerScreen({ csrfToken, today, month, canEdit }: { csrfToken: string; today: string; month?: string; canEdit: boolean }) {
-  return <ResourcePlanner api={useApi(csrfToken)} today={today} initialMonth={month} canEdit={canEdit} />;
+export function ResourcePlannerScreen({ csrfToken, today, month, canEdit, canRequest }: { csrfToken: string; today: string; month?: string; canEdit: boolean; canRequest?: boolean }) {
+  return <ResourcePlanner api={useApi(csrfToken)} today={today} initialMonth={month} canEdit={canEdit} canRequest={canRequest} />;
 }
 
 // Z-36 (D-26 (8)): the company's project income.

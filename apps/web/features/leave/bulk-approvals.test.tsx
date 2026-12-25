@@ -127,7 +127,8 @@ describe("bulk decisions in the inbox", () => {
     });
     const user = userEvent.setup();
     render(<ApprovalsInbox api={api} timeZone="Asia/Kolkata" />);
-    // The leave tab is empty: no toolbar.
+    // The leave tab is empty: no toolbar. (The inbox opens on the first tab with something waiting.)
+    await user.click(await screen.findByRole("button", { name: /^Leave/ }));
     expect(await screen.findByText("Nothing waiting for you")).toBeTruthy();
     expect(screen.queryByRole("checkbox", { name: "Select all" })).toBeNull();
     await user.click(screen.getByRole("button", { name: /Bank changes/ }));

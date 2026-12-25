@@ -1,0 +1,347 @@
+"use client";
+// The Timesheets tab of Approvals as the export's review (Approvals.dc.html L1019-1160; UX-C-019,
+// UX-C-020): a metrics strip, the queue of submitted weeks with select-all and "Approve n", and the
+// selected week's detail: who and when, actual, estimated and variance, hours by project and by day,
+// the entries table with its total row, the approval history, and the decision buttons. Every figure
+// comes from the weeks in the queue. Left out (IMP-074): "Approved hours · last 6 weeks" and the
+// median turnaround, which need a history the inbox does not return. A rejected week goes back to
+// draft (IMP-068 4), so the reject action is labelled "Return for correction".
+import { useState } from "react";
+import { Check, Undo2 } from "lucide-react";
+import { Busy, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { cn } from "@/lib/utils";
+import { Avatar } from "@/features/employees/employees";
+import { inboxBadges } from "@/features/approvals/approvals-logic";
+import { dayLabel, hrs, weekDays, weekLabel, type TimesheetWeek } from "@/features/timesheets/timesheets-client";
+import type { ApprovalRequest } from "./leave-client";
+
+export type ReviewItem = { approval: ApprovalRequest; week?: TimesheetWeek | null };
+
+/** The danger outline of the export's Reject (error border and text on the card). */
+export const dangerOutlineClass = cn(buttonClass, "border-ac-error/50 text-ac-error hover:bg-ac-error-soft");
+
+const total = (w: TimesheetWeek, k: "actualHours" | "estimatedHours") => w.entries.reduce((n, e) => n + e[k], 0);
+
+/** "+1.5 h" or "−2 h" or "0 h": actual less estimated. */
+export function varianceWords(w: TimesheetWeek): string {
+  const v = total(w, "actualHours") - total(w, "estimatedHours");
+  return v > 0 ? `+${hrs(v)}` : v < 0 ? `−${hrs(-v)}` : hrs(0);
+}
+
+/** Hours by project, most first. */
+export function projectHours(w: TimesheetWeek): { name: string; client: string; hours: number }[] {
+  const m = new Map<string, { name: string; client: string; hours: number }>();
+  for (const e of w.entries) {
+    const x = m.get(e.project.id) ?? { name: e.project.name, client: e.client.name, hours: 0 };
+    x.hours += e.actualHours;
+    m.set(e.project.id, x);
+  }
+  return [...m.values()].sort((a, b) => b.hours - a.hours);
+}
+
+export function TimesheetReview<T extends ReviewItem>({
+  items,
+  timeZone,
+  name,
+  describe,
+  submitted,
+  busy,
+  selected,
+  bulkable,
+  onToggle,
+  onToggleAll,
+  onBulkApprove,
+  onApprove,
+  onReturn,
+}: {
+  items: T[];
+  timeZone: string;
+  name: (item: T) => string;
+  describe: (item: T) => string;
+  submitted: (at: string, timeZone: string) => string;
+  busy: string | null;
+  selected: string[];
+  bulkable: (item: T) => boolean;
+  onToggle: (id: string) => void;
+  onToggleAll: (on: boolean) => void;
+  onBulkApprove: () => void;
+  onApprove: (item: T) => void;
+  onReturn: (item: T) => void;
+}) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = items.find((i) => i.approval.id === openId) ?? items[0];
+  const eligible = items.filter(bulkable);
+  const chosen = eligible.filter((i) => selected.includes(i.approval.id));
+  const weeks = items.flatMap((i) => (i.week ? [i.week] : []));
+  const metrics = [
+    { label: "Weeks waiting", value: String(items.length), note: "Submitted and waiting for you" },
+    { label: "Hours to review", value: hrs(weeks.reduce((n, w) => n + total(w, "actualHours"), 0)), note: "Actual hours in those weeks" },
+    { label: "Over estimate", value: String(weeks.filter((w) => total(w, "actualHours") > total(w, "estimatedHours")).length), note: "Weeks with more hours than estimated" },
+    { label: "Overdue", value: String(items.filter((i) => i.approval.overdue).length), note: "Past the company's reminder days" },
+  ];
+
+  return (
+    <>
+      <section aria-label="Timesheet metrics" className={cn(cardClass, "grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] overflow-hidden rounded-[14px]")}>
+        {metrics.map((m) => (
+          <div key={m.label} className="grid content-start gap-1 border-ac-border px-5 py-4 not-last:border-r max-sm:border-b">
+            <span className="text-[12px] font-medium text-ac-muted">{m.label}</span>
+            <span className="num text-[24px] leading-[30px] font-semibold text-ac-fg">{m.value}</span>
+            <span className="text-[11px] leading-4 text-ac-muted">{m.note}</span>
+          </div>
+        ))}
+      </section>
+      <div className="flex flex-wrap items-start gap-5">
+        <section aria-labelledby="queue-h" className={cn(cardClass, "min-w-0 flex-[1_1_320px] overflow-hidden rounded-[14px]")}>
+          <div className="flex items-center gap-2.5 border-b border-ac-border px-4 py-3">
+            <input
+              id="queue-all"
+              type="checkbox"
+              className="size-4 accent-ac-primary"
+              aria-label="Select all"
+              disabled={eligible.length === 0}
+              checked={eligible.length > 0 && chosen.length === eligible.length}
+              onChange={(e) => onToggleAll(e.target.checked)}
+            />
+            <h2 id="queue-h" className="flex-1 text-[13px] font-semibold text-ac-fg">
+              Submitted weeks <span className="font-normal text-ac-muted">· {items.length} pending</span>
+            </h2>
+          </div>
+          <ul aria-label="Waiting for your decision">
+            {items.map((item) => {
+              const on = item.approval.id === open?.approval.id;
+              const badges = inboxBadges(item.approval);
+              return (
+                <li
+                  key={item.approval.id}
+                  className={cn("flex items-center gap-2.5 border-b border-ac-border pl-4 last:border-b-0", on && "bg-ac-primary-soft/60 shadow-[inset_3px_0_0_var(--ac-primary)]")}
+                >
+                  {bulkable(item) ? (
+                    <input
+                      type="checkbox"
+                      className="size-4 shrink-0 accent-ac-primary"
+                      aria-label={`Select ${describe(item)}`}
+                      checked={selected.includes(item.approval.id)}
+                      onChange={() => onToggle(item.approval.id)}
+                    />
+                  ) : (
+                    <span aria-hidden="true" className="size-4 shrink-0" />
+                  )}
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    aria-label={`Open ${describe(item)}`}
+                    onClick={() => setOpenId(item.approval.id)}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 py-3 pr-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
+                  >
+                    <Avatar name={name(item)} />
+                    <span className="grid min-w-0 flex-1">
+                      <span className="truncate text-[13px] font-semibold text-ac-fg">{name(item)}</span>
+                      <span className="truncate text-[12px] text-ac-muted">{item.week ? weekLabel(item.week.weekStart) : "Week not loaded"}</span>
+                      {badges.length > 0 && (
+                        <span className="mt-0.5 flex flex-wrap gap-1">
+                          {badges.map((b) => (
+                            <span key={b} className={cn("rounded-[4px] px-1.5 text-[11px] leading-[18px] font-medium text-ac-fg", b === "Overdue" ? "bg-ac-warning-soft" : "bg-ac-surface-2")}>
+                              {b}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </span>
+                    {item.week && <span className="num text-[13px] font-semibold text-ac-fg">{hrs(total(item.week, "actualHours"))}</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="grid gap-1.5 border-t border-ac-border px-4 py-3">
+            <button type="button" className={primaryClass} disabled={chosen.length === 0} onClick={onBulkApprove}>
+              <Check aria-hidden="true" className="size-[15px]" />
+              {chosen.length > 0 ? `Approve ${chosen.length} selected` : "Select requests to approve"}
+            </button>
+            <p className="text-[12px] text-ac-muted">Weeks over their estimate are worth a look before approving in bulk.</p>
+          </div>
+        </section>
+        {open && (
+          <WeekPane
+            item={open}
+            who={name(open)}
+            label={describe(open)}
+            submittedAt={submitted(open.approval.submittedAt, timeZone)}
+            busy={busy === open.approval.id}
+            timeZone={timeZone}
+            submitted={submitted}
+            onApprove={() => onApprove(open)}
+            onReturn={() => onReturn(open)}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
+function WeekPane({
+  item,
+  who,
+  label,
+  submittedAt,
+  busy,
+  timeZone,
+  submitted,
+  onApprove,
+  onReturn,
+}: {
+  item: ReviewItem;
+  who: string;
+  label: string;
+  submittedAt: string;
+  busy: boolean;
+  timeZone: string;
+  submitted: (at: string, timeZone: string) => string;
+  onApprove: () => void;
+  onReturn: () => void;
+}) {
+  const week = item.week;
+  const notes = week?.entries.filter((e) => e.note) ?? [];
+  const decided = item.approval.steps.filter((s) => s.decidedAt);
+  return (
+    <section aria-label={label} className={cn(cardClass, "grid min-w-0 flex-[2_1_520px] overflow-hidden rounded-[14px]")}>
+      <div className="flex flex-wrap items-center gap-3 border-b border-ac-border px-5 py-4">
+        <span className="[&>span]:size-11 [&>span]:text-[14px]">
+          <Avatar name={who} />
+        </span>
+        <div className="grid min-w-0 flex-1">
+          <h2 className="truncate text-[15px] font-semibold text-ac-fg">{who}</h2>
+          <p className="text-[12px] text-ac-muted">
+            {week ? `Timesheet for ${weekLabel(week.weekStart)}` : "Timesheet week"} · submitted {submittedAt}
+          </p>
+        </div>
+      </div>
+      {!week ? (
+        <p className="px-5 py-4 text-[13px] text-ac-muted">The week&apos;s entries could not be loaded. Refresh the page to decide it.</p>
+      ) : (
+        <div className="grid gap-4 px-5 py-4">
+          <p className="text-[13px] text-ac-fg">
+            Timesheet for {weekLabel(week.weekStart)} · <strong>{hrs(total(week, "actualHours"))}</strong> · {week.entries.length} {week.entries.length === 1 ? "entry" : "entries"}
+          </p>
+          <dl className="grid grid-cols-3 gap-3">
+            {(
+              [
+                ["Actual", hrs(total(week, "actualHours"))],
+                ["Estimated", hrs(total(week, "estimatedHours"))],
+                ["Variance", varianceWords(week)],
+              ] as const
+            ).map(([k, v]) => (
+              <div key={k} className="grid gap-0.5 rounded-md bg-ac-surface-2 px-3 py-2">
+                <dt className="text-[12px] text-ac-muted">{k}</dt>
+                <dd className={cn("num text-[18px] font-semibold", k === "Variance" && v.startsWith("+") ? "text-ac-warning" : "text-ac-fg")}>{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <ul aria-label="Hours by project" className="flex flex-wrap gap-1.5">
+            {projectHours(week).map((p) => (
+              <li key={p.name} className="rounded-[4px] bg-ac-surface-2 px-2 py-0.5 text-[12px] text-ac-fg-2">
+                {p.client} · {p.name} <span className="num font-semibold text-ac-fg">{hrs(p.hours)}</span>
+              </li>
+            ))}
+          </ul>
+          <ul aria-label={`Hours by day, ${weekLabel(week.weekStart)}`} className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-ac-muted">
+            {weekDays(week.weekStart).map((d) => (
+              <li key={d}>
+                {dayLabel(d).slice(0, 3)}{" "}
+                <span className="font-medium text-ac-fg">{hrs(week.entries.filter((e) => e.workDate === d).reduce((n, e) => n + e.actualHours, 0))}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="overflow-x-auto rounded-md border border-ac-border">
+            <table aria-label={`Entries, ${weekLabel(week.weekStart)}`} className="w-full min-w-[640px] text-[13px]">
+              <thead>
+                <tr className="border-b border-ac-border bg-ac-surface-2 text-left text-[11px] font-semibold tracking-[.06em] text-ac-muted uppercase">
+                  <th scope="col" className="px-3 py-2">Date</th>
+                  <th scope="col" className="px-3 py-2">Client · project</th>
+                  <th scope="col" className="px-3 py-2">Jira</th>
+                  <th scope="col" className="px-3 py-2">Description</th>
+                  <th scope="col" className="px-3 py-2 text-right">Est.</th>
+                  <th scope="col" className="px-3 py-2 text-right">Actual</th>
+                </tr>
+              </thead>
+              <tbody>
+                {week.entries.map((e) => {
+                  const over = e.actualHours > e.estimatedHours;
+                  return (
+                    <tr key={e.id} className="border-b border-ac-border">
+                      <td className="px-3 py-2 whitespace-nowrap text-ac-fg">{dayLabel(e.workDate)}</td>
+                      <td className="px-3 py-2 text-ac-fg">
+                        {e.client.name} · {e.project.name}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-[12px] text-ac-fg-2">{e.jiraRef ?? "–"}</td>
+                      <td className="px-3 py-2 break-words text-ac-fg-2">{e.title}</td>
+                      <td className="num px-3 py-2 text-right text-ac-muted">{hrs(e.estimatedHours)}</td>
+                      <td className={cn("num px-3 py-2 text-right font-semibold", over ? "text-ac-error" : "text-ac-fg")}>
+                        {hrs(e.actualHours)}
+                        {over && <span className="sr-only"> (over the estimate)</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-ac-border-strong font-semibold">
+                  <th scope="row" colSpan={4} className="px-3 py-2 text-left text-ac-fg">
+                    Total
+                  </th>
+                  <td className="num px-3 py-2 text-right text-ac-muted">{hrs(total(week, "estimatedHours"))}</td>
+                  <td className="num px-3 py-2 text-right text-ac-fg">{hrs(total(week, "actualHours"))}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          {notes.length > 0 && (
+            <div className="grid gap-1">
+              <h3 className="text-[13px] font-semibold text-ac-fg">Employee notes</h3>
+              <ul className="grid gap-1 text-[13px] text-ac-fg-2">
+                {notes.map((e) => (
+                  <li key={e.id} className="break-words">
+                    {dayLabel(e.workDate)}: {e.note}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div className="grid gap-1.5">
+            <h3 className="text-[13px] font-semibold text-ac-fg">Approval history</h3>
+            <ol aria-label="Approval history" className="grid gap-2 border-l border-ac-border pl-3 text-[12px] text-ac-muted">
+              <li>
+                <span className="font-medium text-ac-fg">Submitted</span> by {item.approval.requestedBy.displayName} · {submitted(item.approval.submittedAt, timeZone)}
+              </li>
+              {decided.map((s) => (
+                <li key={s.id}>
+                  <span className="font-medium text-ac-fg">{s.status === "approved" ? "Approved" : s.status === "rejected" ? "Returned" : "Skipped"}</span> by{" "}
+                  {(s.decidedBy ?? s.approver).displayName} · {submitted(s.decidedAt!, timeZone)}
+                </li>
+              ))}
+              <li>
+                <span className="font-medium text-ac-fg">Waiting</span> for your decision
+              </li>
+            </ol>
+          </div>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ac-border bg-ac-surface-2 px-5 py-3">
+        <p className="text-[12px] text-ac-muted">Approving locks the week. Returning it sends it back to draft with your reason.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={dangerOutlineClass} disabled={busy || !week} aria-label={`Return ${label} for correction`} onClick={onReturn}>
+            <Undo2 aria-hidden="true" className="size-[15px]" />
+            Return for correction
+          </button>
+          <button type="button" className={primaryClass} disabled={busy || !week} aria-label={`Approve ${label}`} onClick={onApprove}>
+            <Busy busy={busy} label="Approving…">
+              <Check aria-hidden="true" className="size-[15px]" />
+              Approve
+            </Busy>
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}

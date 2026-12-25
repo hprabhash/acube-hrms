@@ -85,6 +85,33 @@ function myLeaveApi(over: (c: Call) => [number, unknown?] | null = () => null) {
 }
 
 describe("MyLeave", () => {
+  it("draws the header card with the balances band, the WFH allowance, the aside and a request search (UX-C-035 to 037)", async () => {
+    const { api } = myLeaveApi((c) => {
+      if (c.url === "/me/work-from-home") return [200, { data: [], monthlyCap: 4 }];
+      if (c.url === "/me/holidays")
+        return [200, { data: c.search.includes("2026") ? [{ id: "h1", date: "2026-12-25", name: "Christmas", optional: false, tentative: false, type: "national" }] : [{ id: "h2", date: "2027-01-26", name: "Republic Day", optional: false, tentative: false, type: "national" }] }];
+      if (c.url === "/me/team-away") return [200, { entries: [] }];
+      return null;
+    });
+    const user = userEvent.setup();
+    render(<MyLeave api={api} today="2026-12-11" />);
+    expect(screen.getByRole("heading", { level: 1, name: "Leave & work from home" })).toBeTruthy();
+    const cells = await screen.findByRole("list", { name: "Balances for 2026" });
+    expect((await within(cells).findByText("Work from home")).closest("li")!.textContent).toContain("4 of 4 days left");
+    const holidays = await screen.findByRole("region", { name: "Upcoming holidays" });
+    expect(within(screen.getByRole("complementary", { name: "Holidays and your team" })).getByRole("region", { name: "Upcoming holidays" })).toBe(holidays);
+    expect(await within(holidays).findByText("Next holiday · in 14 days")).toBeTruthy();
+    expect(within(holidays).getByText("Christmas")).toBeTruthy();
+    expect(within(holidays).getByText("Republic Day")).toBeTruthy();
+    const table = await screen.findByRole("table", { name: "My requests" });
+    expect(within(table).getAllByRole("row")).toHaveLength(4);
+    await user.type(screen.getByRole("searchbox", { name: "Search requests" }), "nov");
+    expect(within(screen.getByRole("table", { name: "My requests" })).getAllByRole("row")).toHaveLength(2);
+    await user.clear(screen.getByRole("searchbox", { name: "Search requests" }));
+    await user.type(screen.getByRole("searchbox", { name: "Search requests" }), "zzz");
+    expect(screen.getByText("No requests match the search.")).toBeTruthy();
+  });
+
   it("shows balances, requests with their decisions, and cancels only what may be cancelled", async () => {
     const { api, calls } = myLeaveApi((c) => (c.url === "/me/leave/requests/r1/cancel" ? [200, req("r1", { status: "cancelled" })] : null));
     const user = userEvent.setup();
@@ -139,7 +166,7 @@ describe("MyLeave", () => {
     expect(within(dialog).getByText(/Christmas/)).toBeTruthy();
     expect(within(dialog).getByText("5 days left after this.")).toBeTruthy();
     await user.type(within(dialog).getByLabelText("Reason (optional)"), "Year-end trip");
-    await user.click(within(dialog).getByRole("button", { name: "Apply" }));
+    await user.click(within(dialog).getByRole("button", { name: "Submit request" }));
     expect((await screen.findByRole("status", { name: "Leave requested" })).textContent).toContain("is waiting for approval");
     const post = calls.find((c) => c.method === "POST" && c.url === "/me/leave/requests")!;
     expect(post.body).toMatchObject({ leaveTypeId: "t1", startDate: "2026-12-11", endDate: "2026-12-26", reason: "Year-end trip" });
@@ -158,7 +185,7 @@ describe("MyLeave", () => {
       await user.click(await screen.findByRole("button", { name: "Apply leave" }));
       const dialog = await screen.findByRole("dialog");
       await within(dialog).findByText("3 days");
-      await user.click(within(dialog).getByRole("button", { name: "Apply" }));
+      await user.click(within(dialog).getByRole("button", { name: "Submit request" }));
       expect((await within(dialog).findByRole("alert")).textContent).toContain(text);
       unmount();
     }
@@ -426,7 +453,7 @@ describe("review CL-S10-1", () => {
     await user.type(within(dialog).getByLabelText("To"), "2026-12-11");
     expect((within(dialog).getByLabelText("Day") as HTMLSelectElement).value).toBe("second_half");
     await within(dialog).findByText("3 days");
-    await user.click(within(dialog).getByRole("button", { name: "Apply" }));
+    await user.click(within(dialog).getByRole("button", { name: "Submit request" }));
     await screen.findByRole("status", { name: "Leave requested" });
     expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ startHalf: "second_half", endHalf: "full" });
   });

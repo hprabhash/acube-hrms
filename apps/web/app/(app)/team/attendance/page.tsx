@@ -3,7 +3,8 @@
 // and needs the viewer's own employee record, since direct reports belong to an employee.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
-import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
+import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
+import { attendanceTabs } from "@/features/attendance/attendance-tabs";
 import { TeamAttendanceScreen } from "@/features/attendance/screens";
 import { businessDate, pageSession } from "@/lib/page-access";
 
@@ -16,7 +17,11 @@ export default async function TeamAttendancePage() {
     <>
       <AppHeader title="Team attendance" />
       <PageMain>
-        <PageHeader title="Team attendance" description="Your direct reports' days worked, leave, marks and flags for HR, month by month." />
+        <PageHeader
+          title="Team attendance"
+          description="Your direct reports' days worked, leave, marks and flags for HR, month by month."
+          tabs={allowed ? <TabLinks label="Attendance views" tabs={attendanceTabs} current="team" /> : undefined}
+        />
         {allowed ? <TeamAttendanceScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} /> : <NoAccess what="team attendance" />}
       </PageMain>
     </>

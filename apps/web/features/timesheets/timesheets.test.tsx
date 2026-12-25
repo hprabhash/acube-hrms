@@ -460,21 +460,27 @@ describe("Approvals: timesheets", () => {
     });
     const user = userEvent.setup();
     render(<ApprovalsInbox api={api} timeZone={TZ} />);
-    expect(await screen.findByText("Nothing waiting for you")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: /^Timesheets 1/ }));
+    // Timesheets is the first tab and opens by default when weeks are waiting (UX-C-018).
+    const tab = await screen.findByRole("button", { name: /^Timesheets 1/ });
+    expect(tab.getAttribute("aria-pressed")).toBe("true");
     const list = screen.getByRole("list", {
       name: "Waiting for your decision",
     });
-    expect(list.textContent).toContain(
+    expect(within(list).getByRole("button", { name: "Open Asha A's timesheet for 30 Nov – 6 Dec 2026" }).getAttribute("aria-pressed")).toBe("true");
+    // The queue and the selected week's detail (UX-C-019).
+    const pane = screen.getByRole("region", { name: "Asha A's timesheet for 30 Nov – 6 Dec 2026" });
+    expect(pane.textContent).toContain(
       "Timesheet for 30 Nov – 6 Dec 2026 · 8 h · 2 entries",
     );
     expect(
-      within(list).getByRole("list", {
+      within(pane).getByRole("list", {
         name: "Hours by day, 30 Nov – 6 Dec 2026",
       }).textContent,
     ).toContain("Tue 3.5 h");
+    expect(within(pane).getByRole("table", { name: "Entries, 30 Nov – 6 Dec 2026" })).toBeTruthy();
+    expect(within(pane).getByRole("button", { name: "Return Asha A's timesheet for 30 Nov – 6 Dec 2026 for correction" })).toBeTruthy();
     await user.click(
-      within(list).getByRole("button", {
+      within(pane).getByRole("button", {
         name: "Approve Asha A's timesheet for 30 Nov – 6 Dec 2026",
       }),
     );

@@ -7,15 +7,15 @@ import { routedApi } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 import { MyProjects } from "./my-projects";
 
-const assignment = (id: string, project: { id: string; code: string; name: string }, startDate = "2026-04-01", endDate: string | null = null) => ({
+const assignment = (id: string, project: { id: string; code: string; name: string; client: { id: string; code: string; name: string } }, startDate = "2026-04-01", endDate: string | null = null) => ({
   id, project, employee: { id: "e2", employeeCode: "ATS-000102", displayName: "Divya Natarajan" },
   startDate, endDate, allocationPercent: "50.00", billable: true, roleOnProject: "Developer", version: '"1"',
 });
-const portal = { id: "p1", code: "NW-PORTAL", name: "Customer portal rebuild" };
-const fleet = { id: "p2", code: "BP-TRACK", name: "Fleet tracking app" };
-const old = { id: "p3", code: "OLD", name: "Old work" };
 const kaveri = { id: "c1", code: "KAV", name: "Kaveri Retail" };
 const orbis = { id: "c2", code: "ORB", name: "Orbis Freight" };
+const portal = { id: "p1", code: "NW-PORTAL", name: "Customer portal rebuild", client: kaveri };
+const fleet = { id: "p2", code: "BP-TRACK", name: "Fleet tracking app", client: orbis };
+const old = { id: "p3", code: "OLD", name: "Old work", client: kaveri };
 
 function api(hoursFail = false) {
   return routedApi((c) => {
@@ -42,7 +42,11 @@ describe("My projects hours", () => {
     const fleetCard = screen.getByRole("heading", { level: 3, name: "Fleet tracking app" }).closest("li")!;
     expect(within(fleetCard as HTMLElement).getByText("12 h this month")).toBeTruthy();
     const summary = screen.getByRole("list", { name: "Summary" });
-    expect(summary.textContent).toMatch(/Projects so far3458\.5 h logged in all/);
+    // The header card's figures (UX-C-039): this month's and all-time hours.
+    expect(summary.textContent).toMatch(/Hours this month53\.5 h/);
+    expect(summary.textContent).toMatch(/Total hours logged458\.5 h/);
+    // The card's hours: all time, then this month (UX-C-040).
+    expect(portalCard.textContent).toContain("326.5 h");
     const byClient = screen.getByRole("region", { name: "Hours by client" });
     expect(within(byClient).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Kaveri Retail446.5 h", "Orbis Freight12 h"]);
     expect(await axeViolations(container)).toEqual([]);

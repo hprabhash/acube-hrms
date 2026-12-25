@@ -14,6 +14,8 @@ test("the inbox's marks, the delegations and the delegation dialog", async ({ pa
   await page.goto("/team/approvals");
   const main = page.getByRole("main");
   const list = main.getByRole("list", { name: "Waiting for your decision" });
+  // The inbox opens on the first tab with something waiting (Timesheets first, UX-C-018).
+  await main.getByRole("button", { name: /^Leave/ }).click({ timeout: 15_000 });
   await expect(list.getByText("Overdue").first()).toBeVisible({ timeout: 15_000 });
   await expect(list.getByText("Escalated to you")).toBeVisible();
   // The third waiting item (a timesheet week) is held by delegation.

@@ -8,13 +8,13 @@
 // Readers get "View" and a read-only drawer. Never a rate. Thresholds are provisional defaults
 // until saved, and their source is shown (X-32).
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Gauge, TriangleAlert, Armchair, Users } from "lucide-react";
+import { ChartLine, ChevronLeft, ChevronRight, CircleCheck, Clock, TriangleAlert, Users, UserPlus } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { ErrorState, LoadingRows, NoAccess, PageHeader, SelectField, TextField, buttonClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { failMessage } from "@/lib/api-result";
+import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import { HkKpi, KpiStrip } from "@/features/helpdesk/helpdesk-parts";
@@ -35,18 +35,47 @@ import {
   type PlannerRow,
   type Tone,
 } from "./planner-logic";
-import { createAssignmentKeyed, formatDate, getResourcePlanner, listAllAssignments, listAllProjects, updateAssignment, type Assignment, type Project } from "./projects-client";
+import { createAssignmentKeyed, formatDate, getPmDashboard, getResourcePlanner, listAllAssignments, listAllProjects, listStaffingRequests, updateAssignment, type Assignment, type Project } from "./projects-client";
+import { RequestPerson } from "./staffing";
 import { Busy } from "@/components/app/busy";
 
 const RANGE = 12;
 const BG: Record<Tone, string> = { c1: "bg-ac-c1", c2: "bg-ac-c2", c3: "bg-ac-c3", c4: "bg-ac-c4", c5: "bg-ac-c5", c6: "bg-ac-c6", other: "bg-ac-muted" };
 const GRID = "grid grid-cols-[minmax(200px,1.2fr)_minmax(220px,2.4fr)_172px_76px] items-center gap-4 max-[720px]:grid-cols-[minmax(0,1fr)_auto] max-[720px]:gap-x-3 max-[720px]:gap-y-2";
 
-export function ResourcePlanner({ api, today, canEdit, initialMonth }: { api: ApiClient; today: string; canEdit: boolean; initialMonth?: string }) {
+export function ResourcePlanner({
+  api,
+  today,
+  canEdit,
+  initialMonth,
+  canRequest = false,
+}: {
+  api: ApiClient;
+  today: string;
+  canEdit: boolean;
+  initialMonth?: string;
+  /** The viewer has an employee record, so may manage projects and ask HR for a person (D-61 (d)). */
+  canRequest?: boolean;
+}) {
   // A month from the address beyond the API's range would 422 and strand the page: open the current one.
   const [month, setMonth] = useState<string | undefined>(initialMonth && Math.abs(monthsBetween(today.slice(0, 7), initialMonth)) <= RANGE ? initialMonth : undefined);
   const [state, reload] = useLoad(() => getResourcePlanner(api, month), [api, month]);
   const [open, setOpen] = useState<PlannerRow | null>(null);
+  // UX-C-043: "Request a person" for the projects the viewer manages (the PM dashboard's list; a 403
+  // means none). UX-C-044: "Open demand", the open staffing requests, for those who see the queue
+  // (projects.assignments.manage); others keep the People figure.
+  const [managed] = useLoad(
+    (): Promise<Result<{ id: string; code: string; name: string }[]>> =>
+      canRequest
+        ? getPmDashboard(api).then((r) => (r.kind === "ok" ? { kind: "ok", data: r.data.projects.filter((p) => p.managedByMe).map((p) => ({ id: p.id, code: p.code, name: p.name })) } : r))
+        : Promise.resolve({ kind: "forbidden" }),
+    [api, canRequest],
+  );
+  const [demand] = useLoad(
+    (): Promise<Result<number>> =>
+      canEdit ? listStaffingRequests(api).then((r) => (r.kind === "ok" ? { kind: "ok", data: r.data.data.filter((x) => x.status === "open").length } : r)) : Promise.resolve({ kind: "forbidden" }),
+    [api, canEdit],
+  );
   useEffect(() => {
     if (state.kind === "signed_out") goToSignIn();
   }, [state.kind]);
@@ -68,7 +97,11 @@ export function ResourcePlanner({ api, today, canEdit, initialMonth }: { api: Ap
   const away = monthsBetween(current, shown);
   return (
     <div className="grid gap-5">
-      <Header d={d}>
+      <Header
+        d={d}
+        openDemand={demand.kind === "ok" ? demand.data : null}
+        action={managed.kind === "ok" ? <RequestPerson api={api} today={today} projects={managed.data} /> : null}
+      >
         <button type="button" aria-label="Previous month" className={cn(buttonClass, "w-9 px-0")} disabled={away <= -RANGE} onClick={() => setMonth(shiftMonth(shown, -1))}>
           <ChevronLeft aria-hidden="true" className="size-4" />
         </button>
@@ -98,7 +131,7 @@ export function ResourcePlanner({ api, today, canEdit, initialMonth }: { api: Ap
   );
 }
 
-function Header({ d, children }: { d: PlannerData; children: ReactNode }) {
+function Header({ d, children, action, openDemand }: { d: PlannerData; children: ReactNode; action?: ReactNode; openDemand: number | null }) {
   const k = d.kpis;
   const s = d.settings;
   return (
@@ -110,19 +143,27 @@ function Header({ d, children }: { d: PlannerData; children: ReactNode }) {
           </h1>
           <p className="mt-1 text-[13px] text-ac-muted">Who is on which project, at what allocation, for the month. Spot over-allocation and the bench early.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">{children}</div>
+        <div className="flex flex-wrap items-center gap-2">
+          {children}
+          {action}
+        </div>
       </div>
       <KpiStrip label={`Figures for ${monthLabel(d.month.month)}`}>
+        {/* The export's tone icons (Resources script; UX-C-044): circle-check or clock, triangle-alert, chart-line. */}
         <HkKpi
-          icon={Gauge}
+          icon={k.plannedUtilisationPercent !== null && k.plannedUtilisationPercent >= s.targetPercent ? CircleCheck : Clock}
           tone={k.plannedUtilisationPercent !== null && k.plannedUtilisationPercent >= s.targetPercent ? "success" : "warning"}
           label="Planned utilisation"
           value={k.plannedUtilisationPercent === null ? "—" : `${k.plannedUtilisationPercent}%`}
           sub={`Target ${s.targetPercent}%`}
         />
         <HkKpi icon={TriangleAlert} tone="error" label="Over-allocated" value={k.overAllocatedCount} sub={`Above ${s.overAllocatedAbovePercent}%`} subTone={k.overAllocatedCount > 0 ? "error" : undefined} />
-        <HkKpi icon={Armchair} tone="primary" label="On the bench" value={k.benchCount} sub={`Below ${s.benchBelowPercent}% allocated`} />
-        <HkKpi icon={Users} tone="info" label="People" value={k.people} sub={d.scope === "all" ? "Active in the month" : "On your projects"} />
+        <HkKpi icon={ChartLine} tone="primary" label="On the bench" value={k.benchCount} sub={`Below ${s.benchBelowPercent}% allocated`} />
+        {openDemand !== null ? (
+          <HkKpi icon={UserPlus} tone="info" label="Open demand" value={openDemand} sub={`Staffing requests open · ${k.people} people in the month`} />
+        ) : (
+          <HkKpi icon={Users} tone="info" label="People" value={k.people} sub={d.scope === "all" ? "Active in the month" : "On your projects"} />
+        )}
       </KpiStrip>
     </section>
   );

@@ -5,15 +5,17 @@
 // from home with this month's days against the company's cap (owner decisions 2026-12-16,
 // items 4, 5, 21, 30). Attachments and the team's absences are not built here.
 import { dropParam, onQuickAction } from "@/features/shell/header-logic";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { CalendarDays, HeartPulse, House, Sun, Wallet } from "lucide-react";
+import { CalendarDays, Check, HeartPulse, House, Search, Sun, Wallet } from "lucide-react";
+import { FormSheet, TextAreaField } from "./form-sheet";
 import {
   Busy,
   EmptyState,
   ErrorState,
   FormDialog,
   LoadingRows,
+  PageHeader,
   SelectField,
   StatusPill,
   TextField,
@@ -56,6 +58,7 @@ import { MyEncashment } from "./encashment";
 import { AttachCertificate, LeaveDocumentLinks } from "./leave-documents";
 import { MaternityBenefits } from "./maternity-benefits";
 import { TeamAwayCard } from "./team-away";
+import { UpcomingHolidays } from "./upcoming-holidays";
 
 const STATUS_LABEL: Record<LeaveRequest["status"], string> = {
   pending: "Pending",
@@ -71,50 +74,85 @@ export function RequestStatus({ status, secondStep }: { status: LeaveRequest["st
   );
 }
 
+/** The request's lead icon, toned by type as the export's (Leave script; UX-C-037): sick in error,
+ * casual (sun) in warning, unpaid (wallet) neutral, other leave (calendar) in primary. */
 export function TypeIcon({ code, paid }: { code: string; paid: boolean }) {
-  const Icon = !paid ? Wallet : code.startsWith("S") ? HeartPulse : code.startsWith("C") ? Sun : CalendarDays;
+  const [Icon, tone] = !paid
+    ? [Wallet, "bg-ac-surface-2 text-ac-fg-2"]
+    : code.startsWith("S")
+      ? [HeartPulse, "bg-ac-error-soft text-ac-error"]
+      : code.startsWith("C")
+        ? [Sun, "bg-ac-warning-soft text-ac-warning"]
+        : [CalendarDays, "bg-ac-primary-soft text-ac-primary"];
   return (
-    <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-ac-primary-soft text-ac-primary">
+    <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-lg", tone)}>
       <Icon size={16} strokeWidth={1.75} />
     </span>
   );
 }
 
-export function BalanceCells({ balances, label }: { balances: LeaveBalance[]; label: string }) {
-  if (balances.length === 0)
+/** The balances band (Leave.dc.html .lv-bal, L743-745; UX-C-035): auto-fit cells of 170px or more, the
+ * days left at 22px/700, "of N days left", a 5px bar on surface-2 and a note. `extra` adds cells after
+ * the leave types (My leave's work-from-home allowance). */
+export function BalanceCells({ balances, label, extra }: { balances: LeaveBalance[]; label: string; extra?: ReactNode }) {
+  if (balances.length === 0 && !extra)
     return <p className="px-5 py-4 text-[13px] text-ac-muted">No leave types are set up yet. HR adds them in Leave policy.</p>;
   return (
-    <ul aria-label={label} className="grid divide-ac-border sm:grid-cols-2 sm:divide-x lg:grid-cols-4 max-sm:divide-y">
+    <ul aria-label={label} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] overflow-hidden">
       {balances.map((b) => {
         const total = b.allowance == null ? null : Number(b.allowance) + Number(b.adjusted);
         const left = b.available == null ? null : Number(b.available);
         const pct = total && left != null ? Math.max(0, Math.min(100, (left / total) * 100)) : 0;
         return (
-          <li key={b.leaveType.id} className="grid content-start gap-1.5 px-5 py-4">
-            <p className="text-[13px] font-medium text-ac-fg">{b.leaveType.name}</p>
+          <li key={b.leaveType.id} className={balanceCellClass}>
+            <p className="truncate text-[12.5px] font-semibold text-ac-fg-2">{b.leaveType.name}</p>
             {left == null ? (
-              <p className="text-[13px] text-ac-muted">
-                <span className="text-[22px] font-bold text-ac-fg">{b.taken}</span> taken · no limit
+              <p className="text-[12px] text-ac-muted">
+                <span className="num text-[22px] leading-[1.1] font-bold text-ac-fg">{b.taken}</span> taken · no limit
               </p>
             ) : (
-              <p className="text-[13px] text-ac-muted">
-                <span className="text-[22px] font-bold text-ac-fg">{b.available}</span> of {total} days left
+              <p className="text-[12px] text-ac-muted">
+                <span className="num text-[22px] leading-[1.1] font-bold text-ac-fg">{b.available}</span> of {total} days left
               </p>
             )}
-            {left != null && (
-              <div aria-hidden="true" className="h-1.5 rounded-full bg-ac-border">
-                <div className="h-1.5 rounded-full bg-ac-primary" style={{ width: `${pct}%` }} />
-              </div>
-            )}
-            <p className="text-[12px] text-ac-muted">
+            {left != null && <BalanceBar pct={pct} />}
+            <p className="truncate text-[11.5px] text-ac-muted">
               {Number(b.pending) > 0 ? `${daysLabel(b.pending)} waiting for approval` : `${daysLabel(b.taken)} taken`}
               {Number(b.adjusted) !== 0 && ` · adjusted ${Number(b.adjusted) > 0 ? "+" : ""}${b.adjusted}`}
             </p>
-            {Number(b.carriedForward) > 0 && <p className="text-[12px] text-ac-muted">{daysLabel(b.carriedForward)} carried forward from last year</p>}
+            {Number(b.carriedForward) > 0 && <p className="text-[11.5px] text-ac-muted">{daysLabel(b.carriedForward)} carried forward from last year</p>}
           </li>
         );
       })}
+      {extra}
     </ul>
+  );
+}
+
+const balanceCellClass = "-ml-px grid content-start gap-2 border-l border-ac-border px-5 py-3.5 max-sm:border-b";
+function BalanceBar({ pct, tone = "bg-ac-primary" }: { pct: number; tone?: string }) {
+  return (
+    <div aria-hidden="true" className="h-[5px] overflow-hidden rounded-[3px] bg-ac-surface-2">
+      <div className={cn("h-full rounded-[3px]", tone)} style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+/** The work-from-home cell of the balances band, when the company sets a monthly cap (UX-C-035). */
+function WfhCell({ state, today }: { state: Loaded<WorkFromHomeList>; today: string }) {
+  if (state.kind !== "ok" || state.data.monthlyCap == null) return null;
+  const cap = state.data.monthlyCap;
+  const used = wfhMonthUsed(state.data.data, today);
+  const left = Math.max(0, cap - used);
+  return (
+    <li className={balanceCellClass}>
+      <p className="truncate text-[12.5px] font-semibold text-ac-fg-2">Work from home</p>
+      <p className="text-[12px] text-ac-muted">
+        <span className="num text-[22px] leading-[1.1] font-bold text-ac-fg">{left}</span> of {cap} days left
+      </p>
+      <BalanceBar pct={cap ? (left / cap) * 100 : 0} tone="bg-ac-c4" />
+      <p className="truncate text-[11.5px] text-ac-muted">This month · {used} used</p>
+    </li>
   );
 }
 
@@ -147,6 +185,8 @@ export function MyLeave({
   // as the row's button, which the server refuses once the request is decided or has started.
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [filter, setFilter] = useState<LeaveRequest["status"] | "all">("all");
+  // "Search requests" (Leave script tbl; UX-C-037): over the type, the reason and the dates.
+  const [query, setQuery] = useState("");
 
   const reload = () => {
     reloadBalances();
@@ -187,38 +227,51 @@ export function MyLeave({
   }
 
   const all = requests.kind === "ok" ? requests.data.data : [];
-  const shown = filter === "all" ? all : all.filter((r) => r.status === filter);
+  const q = query.trim().toLowerCase();
+  const shown = (filter === "all" ? all : all.filter((r) => r.status === filter)).filter(
+    (r) => !q || [r.leaveType.name, r.reason ?? "", dateRange(r)].some((t) => t.toLowerCase().includes(q)),
+  );
   const counts = (s: LeaveRequest["status"]) => all.filter((r) => r.status === s).length;
 
   return (
-    <div className="grid gap-6">
-      <section aria-labelledby="bal-h" className={cn(cardClass, "min-w-0")}>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ac-border px-5 py-4">
-          <div className="grid gap-0.5">
-            <h2 id="bal-h" className="text-[15px] font-semibold text-ac-fg">
-              Your balances · {year}
-            </h2>
-            <p className="text-[12px] text-ac-muted">The leave year runs January to December. Weekly offs and your branch's holidays are not counted.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
+    <div className="grid gap-5">
+      {/* One header card (Leave.dc.html L1004-1029; UX-C-035): the title, Request WFH and Apply leave top
+          right, and the year's balances as the card's bottom band, with the WFH allowance when capped. */}
+      <PageHeader
+        title="Leave & work from home"
+        description={`Your balances for ${year}, requests and days from home. The leave year runs January to December; weekly offs and your branch's holidays are not counted.`}
+        actions={
+          <>
             <button type="button" className={buttonClass} onClick={() => setRequestingWfh(true)}>
-              <House aria-hidden="true" className="size-4" />
+              <House aria-hidden="true" className="size-[15px]" />
               Request WFH
             </button>
             <button type="button" className={primaryClass} onClick={() => setApplying(true)}>
-              <CalendarDays aria-hidden="true" className="size-4" />
+              <CalendarDays aria-hidden="true" className="size-[15px]" />
               Apply leave
             </button>
+          </>
+        }
+        stats={
+          <div className="border-t border-ac-border">
+            {balances.kind === "loading" ? (
+              <div className="p-3">
+                <LoadingRows rows={1} label="Loading your balances" />
+              </div>
+            ) : balances.kind !== "ok" ? (
+              <div className="p-3">
+                <ErrorState message={balances.kind === "conflict" ? "Your account is not linked to an employee record. Ask HR to link it." : failMessage(balances)} onRetry={reloadBalances} />
+              </div>
+            ) : (
+              <BalanceCells balances={balances.data} label={`Balances for ${year}`} extra={<WfhCell state={wfh} today={today} />} />
+            )}
           </div>
-        </div>
-        {balances.kind === "loading" ? (
-          <LoadingRows rows={1} label="Loading your balances" />
-        ) : balances.kind !== "ok" ? (
-          <ErrorState message={balances.kind === "conflict" ? "Your account is not linked to an employee record. Ask HR to link it." : failMessage(balances)} onRetry={reloadBalances} />
-        ) : (
-          <BalanceCells balances={balances.data} label={`Balances for ${year}`} />
-        )}
-      </section>
+        }
+      />
+      {/* Two columns (L1030, L1325; UX-C-036): the requests, then the aside with Upcoming holidays and
+          Who's away this week. */}
+      <div className="flex flex-wrap items-start gap-5">
+      <div className="grid min-w-0 flex-[999_1_620px] gap-5">
 
       <section aria-labelledby="req-h" className={cn(cardClass, "min-w-0")}>
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
@@ -226,6 +279,18 @@ export function MyLeave({
             My requests
           </h2>
           {all.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+            <label className="relative">
+              <span className="sr-only">Search requests</span>
+              <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-[15px] -translate-y-1/2 text-ac-muted" />
+              <input
+                type="search"
+                value={query}
+                placeholder="Search requests"
+                onChange={(e) => setQuery(e.target.value)}
+                className="h-8 w-[200px] rounded-xs border border-ac-input bg-ac-card pr-2.5 pl-8 text-[13px] text-ac-fg outline-none placeholder:text-ac-muted focus-visible:border-ac-ring focus-visible:ring-[3px] focus-visible:ring-ac-ring/30 max-md:h-11"
+              />
+            </label>
             <div role="group" aria-label="Show" className="flex flex-wrap gap-1 rounded-lg border border-ac-border p-0.5">
               {(["all", "pending", "approved", "rejected", "cancelled"] as const).map((f) => (
                 <button
@@ -242,6 +307,7 @@ export function MyLeave({
                 </button>
               ))}
             </div>
+            </div>
           )}
         </div>
         {requests.kind === "loading" ? (
@@ -251,7 +317,7 @@ export function MyLeave({
         ) : shown.length === 0 ? (
           <div className="border-t border-ac-border">
             <EmptyState title={all.length === 0 ? "No leave requests yet" : "Nothing here"}>
-              {all.length === 0 ? "When you apply for leave, your requests and their decisions appear here." : "No requests have this status."}
+              {all.length === 0 ? "When you apply for leave, your requests and their decisions appear here." : q ? "No requests match the search." : "No requests have this status."}
             </EmptyState>
           </div>
         ) : (
@@ -341,11 +407,16 @@ export function MyLeave({
       </section>
 
       <WorkFromHomeSection state={wfh} today={today} cancelling={cancelling} onCancel={(r) => void doCancelWfh(r)} onRetry={reloadWfh} />
-      {/* LVE-006 (IMP-384): the design's "Who's away this week · Your team", for every employee. */}
-      <TeamAwayCard api={api} today={today} />
       <CompOffSection api={api} today={today} />
       <MyEncashment api={api} />
       <MaternityBenefits api={api} />
+      </div>
+      <aside aria-label="Holidays and your team" className="grid min-w-0 flex-[1_0_300px] content-start gap-4 lg:max-w-[360px]">
+        <UpcomingHolidays api={api} today={today} />
+        {/* LVE-006 (IMP-384): the design's "Who's away this week · Your team", for every employee. */}
+        <TeamAwayCard api={api} today={today} />
+      </aside>
+      </div>
 
       {requestingWfh && (
         <WfhDialog
@@ -494,15 +565,18 @@ function ApplyDialog({
     );
   }
 
+  // The export's right drawer (Leave script drawerVals apply; UX-C-038). The type stays a select: a
+  // company has any number of leave types, and work from home has its own form with its monthly cap.
+  // The half-day choices stay selects: a request may start in the afternoon and end at noon.
   return (
-    <FormDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
+    <FormSheet
       title="Apply leave"
       description="Your request goes to your reporting manager, or to HR if your manager can't approve."
-      submitLabel="Apply"
+      submitLabel="Submit request"
+      submitIcon={<Check aria-hidden="true" className="size-[15px]" />}
       busy={busy}
       problem={problem}
+      onClose={onClose}
       onSubmit={() => void submit()}
     >
       {types.kind === "loading" ? (
@@ -601,7 +675,7 @@ function ApplyDialog({
           />
         )}
       </div>
-      <TextField label="Reason (optional)" value={reason} maxLength={500} error={errors.reason} onChange={(e) => setReason(e.target.value)} />
+      <TextAreaField label="Reason (optional)" value={reason} maxLength={500} placeholder="e.g. Family function in Madurai" error={errors.reason} onChange={setReason} />
       <div aria-live="polite" className="grid gap-1 rounded-lg bg-ac-primary-soft px-3 py-2 text-[13px] text-ac-fg">
         {days == null ? (
           <span className="text-ac-muted">{count?.key === key && count.note ? count.note : "Counting days…"}</span>
@@ -630,7 +704,7 @@ function ApplyDialog({
           </>
         )}
       </div>
-    </FormDialog>
+    </FormSheet>
   );
 }
 

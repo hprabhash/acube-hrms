@@ -57,7 +57,7 @@ test("an employee's own leave shows on their team's week, without its type", asy
   await apply.getByLabel("To").fill(day);
   await expect(apply.getByText("1 day", { exact: true })).toBeVisible({ timeout: 15_000 });
   await apply.getByLabel("Reason (optional)").fill(`Team week ${run}`);
-  await apply.getByRole("button", { name: "Apply" }).click();
+  await apply.getByRole("button", { name: "Submit request" }).click();
   // Outcomes are toasts (D-68), outside the page's main region; the newest is first.
   await expect(emp.getByRole("status", { name: "Leave requested" }).first()).toContainText("is waiting for approval");
 

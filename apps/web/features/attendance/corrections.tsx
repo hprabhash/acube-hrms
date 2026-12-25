@@ -9,7 +9,8 @@ import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { Avatar, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
-import { correctionTimes, listCorrections, shortDay, type Correction, type CorrectionStatus } from "./attendance-client";
+import { Search } from "lucide-react";
+import { CORRECTION_FIXES, correctionFix, correctionTimes, listCorrections, shortDay, type Correction, type CorrectionStatus } from "./attendance-client";
 import { CorrectionStatusPill } from "./my-attendance";
 
 const FILTERS: { id: CorrectionStatus | ""; label: string }[] = [
@@ -22,9 +23,18 @@ const FILTERS: { id: CorrectionStatus | ""; label: string }[] = [
 export function AttendanceCorrections({ api }: { api: ApiClient }) {
   const [status, setStatus] = useState<CorrectionStatus | "">("pending");
   const [state, reload] = useLoad(() => listCorrections(api, status ? { status } : {}), [api, status]);
+  // The toolbar's search and Type filter (AttendanceAdmin tbl, L2267-2272; UX-C-033), over the rows loaded.
+  const [query, setQuery] = useState("");
+  const [type, setType] = useState("");
   const [more, setMore] = useState<{ status: string; data: Correction[]; next: string | null; busy: boolean } | null>(null);
   const extra = more?.status === status ? more : null;
-  const rows = state.kind === "ok" ? [...state.data.data, ...(extra?.data ?? [])] : [];
+  const loaded = state.kind === "ok" ? [...state.data.data, ...(extra?.data ?? [])] : [];
+  const q = query.trim().toLowerCase();
+  const rows = loaded.filter(
+    (c) =>
+      (!q || c.employee.displayName.toLowerCase().includes(q) || c.employee.employeeCode.toLowerCase().includes(q)) &&
+      (!type || (type === "none" ? correctionFix(c.reason).fix === null : correctionFix(c.reason).fix === type)),
+  );
   const next = extra ? extra.next : state.kind === "ok" ? state.data.nextCursor : null;
 
   async function showMore() {
@@ -44,6 +54,34 @@ export function AttendanceCorrections({ api }: { api: ApiClient }) {
           </h2>
           <p className="text-[12px] text-ac-muted">Each correction is decided by the person's approver in Approvals.</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <label className="relative">
+          <span className="sr-only">Search people</span>
+          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-[15px] -translate-y-1/2 text-ac-muted" />
+          <input
+            type="search"
+            value={query}
+            placeholder="Search people"
+            onChange={(e) => setQuery(e.target.value)}
+            className="h-8 w-[200px] rounded-xs border border-ac-input bg-ac-card pr-2.5 pl-8 text-[13px] text-ac-fg outline-none placeholder:text-ac-muted focus-visible:border-ac-ring focus-visible:ring-[3px] focus-visible:ring-ac-ring/30 max-md:h-11"
+          />
+        </label>
+        <label className="flex items-center gap-1.5 text-[12px] text-ac-muted">
+          Type
+          <select
+            value={type}
+            onChange={(e) => setType(e.target.value)}
+            className="h-8 rounded-xs border border-ac-input bg-ac-card px-2 text-[13px] text-ac-fg outline-none focus-visible:border-ac-ring focus-visible:ring-[3px] focus-visible:ring-ac-ring/30 max-md:h-11"
+          >
+            <option value="">All types</option>
+            {CORRECTION_FIXES.map((f) => (
+              <option key={f} value={f}>
+                {f}
+              </option>
+            ))}
+            <option value="none">Not given</option>
+          </select>
+        </label>
         <div role="group" aria-label="Show" className="flex flex-wrap gap-1 rounded-lg border border-ac-border p-0.5">
           {FILTERS.map((f) => (
             <button
@@ -57,6 +95,7 @@ export function AttendanceCorrections({ api }: { api: ApiClient }) {
             </button>
           ))}
         </div>
+        </div>
       </div>
       {state.kind === "loading" ? (
         <LoadingRows rows={4} label="Loading corrections" />
@@ -64,7 +103,9 @@ export function AttendanceCorrections({ api }: { api: ApiClient }) {
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : rows.length === 0 ? (
         <div className="border-t border-ac-border">
-          <EmptyState title="No corrections">{status ? "No corrections have this status." : "Nobody has asked for a correction yet."}</EmptyState>
+          <EmptyState title="No corrections">
+            {loaded.length > 0 ? "No corrections match the search or type." : status ? "No corrections have this status." : "Nobody has asked for a correction yet."}
+          </EmptyState>
         </div>
       ) : (
         <ScrollRegion label="Corrections, scrollable">
@@ -76,6 +117,9 @@ export function AttendanceCorrections({ api }: { api: ApiClient }) {
                 </th>
                 <th scope="col" className={thClass}>
                   Day
+                </th>
+                <th scope="col" className={thClass}>
+                  Type
                 </th>
                 <th scope="col" className={thClass}>
                   Times asked for
@@ -104,10 +148,13 @@ export function AttendanceCorrections({ api }: { api: ApiClient }) {
                   </td>
                   <td className={tdClass}>{shortDay(c.workDate)}</td>
                   <td className={tdClass}>
+                    <FixBadge reason={c.reason} />
+                  </td>
+                  <td className={tdClass}>
                     {correctionTimes(c)}
                   </td>
                   <td className={cn(tdClass, "max-w-[280px]")}>
-                    <span className="line-clamp-2 break-words">{c.reason}</span>
+                    <span className="line-clamp-2 break-words">{correctionFix(c.reason).rest}</span>
                   </td>
                   <td className={tdClass}>
                     <div className="grid justify-items-start gap-0.5">
@@ -131,5 +178,21 @@ export function AttendanceCorrections({ api }: { api: ApiClient }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** The correction's type as the export's badge: a missed punch in warning, the others in info. */
+function FixBadge({ reason }: { reason: string }) {
+  const { fix } = correctionFix(reason);
+  if (!fix) return <span className="text-ac-muted">Not given</span>;
+  return (
+    <span
+      className={cn(
+        "inline-flex h-[22px] items-center rounded-[4px] px-2 text-[12px] font-medium whitespace-nowrap",
+        fix.startsWith("Missed") ? "bg-ac-warning-soft text-ac-warning" : "bg-ac-info-soft text-ac-info",
+      )}
+    >
+      {fix}
+    </span>
   );
 }

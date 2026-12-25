@@ -163,24 +163,37 @@ describe("ProjectDetail", () => {
   });
 });
 
+const KAVERI = { id: "c1", code: "KAV", name: "Kaveri Retail" };
+const ORBIS = { id: "c2", code: "ORB", name: "Orbis Freight" };
+
 describe("MyProjects", () => {
   it("splits current, upcoming and past, and sums today's allocation", async () => {
     // Z-91c: My projects also asks for /me/project-hours (its own test); here only the assignments answer.
     const { api } = routedApi((c) => c.url === "/me/project-hours" ? [404] : [
       200,
       page([
-        assignment("a1"),
-        assignment("a2", { project: { id: "p2", code: "BP-TRACK", name: "Fleet tracking app" }, allocationPercent: "50.00", roleOnProject: null }),
-        assignment("a3", { project: { id: "p3", code: "OLD", name: "Old work" }, startDate: "2025-01-01", endDate: "2025-12-31" }),
+        assignment("a1", { project: { id: "p1", code: "NW-PORTAL", name: "Customer portal rebuild", client: KAVERI } }),
+        assignment("a2", { project: { id: "p2", code: "BP-TRACK", name: "Fleet tracking app", client: ORBIS }, allocationPercent: "50.00", roleOnProject: null }),
+        assignment("a3", { project: { id: "p3", code: "OLD", name: "Old work", client: KAVERI }, startDate: "2025-01-01", endDate: "2025-12-31" }),
       ]),
     ]);
     const { container } = render(<MyProjects api={api} today="2026-12-11" />);
     const summary = await screen.findByRole("list", { name: "Summary" });
-    expect(summary.textContent).toMatch(/Working on now2/);
-    expect(summary.textContent).toMatch(/Allocated now110%.*More than 100%/);
-    expect(summary.textContent).toMatch(/Projects so far3/);
+    // The export's figures in the header card (UX-C-039): active projects with today's allocation, and clients served.
+    expect(summary.textContent).toMatch(/Active projects2110% allocated: more than 100%/);
+    expect(summary.textContent).toMatch(/Clients served2Across 3 projects so far/);
+    expect(screen.getByRole("link", { name: "Log time" }).getAttribute("href")).toBe("/timesheets");
     const all = screen.getByRole("table", { name: "All my projects" });
-    expect(within(all).getAllByRole("row")[3]!.textContent).toMatch(/Old work.*1 Jan 2025 – 31 Dec 2025.*Past/);
+    expect(within(all).getAllByRole("row")[3]!.textContent).toMatch(/Old work.*Kaveri Retail.*1 Jan 2025 – 31 Dec 2025.*Past/);
+    // UX-C-042: the All, Current and Past segment and the search.
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Past" }));
+    expect(within(screen.getByRole("table", { name: "All my projects" })).getAllByRole("row")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "All" }));
+    await user.type(screen.getByRole("searchbox", { name: "Search projects or clients" }), "orbis");
+    expect(within(screen.getByRole("table", { name: "All my projects" })).getAllByRole("row")[1]!.textContent).toMatch(/Fleet tracking app/);
+    // UX-C-041: the career timeline, newest first.
+    expect(within(screen.getByRole("list", { name: "Your projects over time" })).getAllByRole("listitem")[2]!.textContent).toMatch(/Old work/);
     expect(await axeViolations(container)).toEqual([]);
   });
 

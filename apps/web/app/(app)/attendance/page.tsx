@@ -1,20 +1,36 @@
 // Attendance (06-01; ATT-001, ATT-003, ATT-005): check in and out, the month's days, corrections.
 import type { Metadata } from "next";
+import Link from "next/link";
+import { CalendarDays } from "lucide-react";
 import { AppHeader } from "@/components/shell/app-header";
-import { PageHeader, PageMain } from "@/components/app/kit";
+import { PageHeader, PageMain, TabLinks, primaryClass } from "@/components/app/kit";
+import { attendanceTabs } from "@/features/attendance/attendance-tabs";
 import { MyAttendanceScreen } from "@/features/attendance/screens";
 import { businessDate, pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Attendance" };
 
 export default async function AttendancePage() {
-  const { session } = await pageSession();
+  const { session, can } = await pageSession();
   const timeZone = session.organization.timezone;
   return (
     <>
       <AppHeader title="Attendance" />
       <PageMain>
-        <PageHeader title="Attendance" description="Your check-ins, hours and what each day was. Select a day to see its check-ins." />
+        {/* Attendance.dc.html L1004-1019 (UX-C-023, UX-C-024): Apply leave or WFH in the header, and the
+            My attendance | My team tabs for those who may see their team. "Download report" waits for an
+            own-month export (recorded in the audit). */}
+        <PageHeader
+          title="Attendance"
+          description="Your check-ins, hours and what each day was. Select a day to see its check-ins."
+          actions={
+            <Link href="/leave" className={primaryClass}>
+              <CalendarDays aria-hidden="true" className="size-[15px]" />
+              Apply leave or WFH
+            </Link>
+          }
+          tabs={session.employee != null && (can("approvals.decide") || can("leave.manage")) ? <TabLinks label="Attendance views" tabs={attendanceTabs} current="mine" /> : undefined}
+        />
         <MyAttendanceScreen csrfToken={session.csrfToken} today={businessDate(timeZone)} timeZone={timeZone} />
       </PageMain>
     </>

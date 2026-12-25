@@ -232,18 +232,24 @@ test("an employee logs and submits a week, and the administrator approves it", a
   await admin
     .getByRole("button", { name: /^Timesheets/ })
     .click({ timeout: 15_000 });
-  const item = admin
+  // The queue and the selected week's detail (UX-C-019): open the employee's week, check its
+  // entries, approve it from the detail pane.
+  // Earlier runs may have left weeks of the same person: open each until this run's entry shows.
+  const opens = admin
     .getByRole("list", { name: "Waiting for your decision" })
-    .getByRole("listitem")
-    .filter({ hasText: c.name })
-    .filter({
-      has: admin.getByRole("button", {
-        name: new RegExp(`^Approve ${c.name}'s timesheet for`),
-      }),
-    });
-  await item.getByText("Show entries").first().click();
-  const mine = item.filter({ hasText: `Reconcile ledger ${run}` });
-  await mine
+    .getByRole("button", { name: new RegExp(`^Open ${c.name}'s timesheet for`) });
+  await expect(opens.first()).toBeVisible();
+  const pane = admin.getByRole("region", {
+    name: new RegExp(`^${c.name}'s timesheet for`),
+  });
+  for (let i = 0, n = await opens.count(); i < n; i++) {
+    await opens.nth(i).click();
+    if ((await pane.getByText(`Reconcile ledger ${run}`).count()) > 0) break;
+  }
+  await expect(pane.getByRole("table", { name: /^Entries/ })).toContainText(
+    `Reconcile ledger ${run}`,
+  );
+  await pane
     .getByRole("button", {
       name: new RegExp(`^Approve ${c.name}'s timesheet for`),
     })

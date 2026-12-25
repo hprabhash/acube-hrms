@@ -43,6 +43,8 @@ test("the approvals inbox", async ({ page }, info) => {
   test.setTimeout(60_000);
   await signInAs(page, "e2e-admin");
   await page.goto("/team/approvals");
+  // The inbox opens on the first tab with something waiting (Timesheets first, UX-C-018).
+  await page.getByRole("main").getByRole("button", { name: /^Leave/ }).click({ timeout: 15_000 });
   const list = page.getByRole("list", { name: "Waiting for your decision" });
   await expect(list).toContainText("Meenakshi Sundaram Ramachandran Venkataraghavan", { timeout: 15_000 });
   // The inbox's own items: since Z-30a2 an item may hold its own list of documents.

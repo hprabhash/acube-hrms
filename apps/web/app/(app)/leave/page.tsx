@@ -2,7 +2,7 @@
 // home"): the signed-in person's balances, requests, Apply leave and Request WFH.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
-import { PageHeader, PageMain } from "@/components/app/kit";
+import { PageMain } from "@/components/app/kit";
 import { MyLeaveScreen } from "@/features/leave/screens";
 import { businessDate, pageSession } from "@/lib/page-access";
 
@@ -18,7 +18,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Search
     <>
       <AppHeader title="Leave" />
       <PageMain>
-        <PageHeader title="Leave & work from home" description="Your balances, requests and days from home. Weekly offs and your branch's holidays are left out automatically." />
+        {/* The header card with the actions and the balances band is drawn by the screen (UX-C-035). */}
         <MyLeaveScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} startApplying={apply === "1" && session.employee != null} />
       </PageMain>
     </>

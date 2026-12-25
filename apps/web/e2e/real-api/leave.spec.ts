@@ -60,7 +60,7 @@ test("an employee applies for leave and the administrator decides", async ({ bro
   await apply.getByLabel("To").fill("2027-01-06");
   await expect(apply.getByText("3 days", { exact: true })).toBeVisible({ timeout: 15_000 });
   await apply.getByLabel("Reason (optional)").fill(`Trip ${run}`);
-  await apply.getByRole("button", { name: "Apply" }).click();
+  await apply.getByRole("button", { name: "Submit request" }).click();
   await expect(emp.getByRole("status", { name: "Leave requested" }).first()).toContainText("is waiting for approval");
   // Overlapping dates are refused, with words.
   await emp.getByRole("button", { name: "Apply leave" }).click();
@@ -69,17 +69,19 @@ test("an employee applies for leave and the administrator decides", async ({ bro
   await apply.getByLabel("From").fill("2027-01-06");
   await apply.getByLabel("To").fill("2027-01-06");
   await expect(apply.getByText("1 day counted")).toBeVisible({ timeout: 15_000 });
-  await apply.getByRole("button", { name: "Apply" }).click();
+  await apply.getByRole("button", { name: "Submit request" }).click();
   await expect(apply.getByRole("alert")).toContainText("already have leave");
   // A second, separate day.
   await apply.getByLabel("From").fill("2027-01-11");
   await apply.getByLabel("To").fill("2027-01-11");
   await expect(apply.getByText("1 day counted")).toBeVisible({ timeout: 15_000 });
-  await apply.getByRole("button", { name: "Apply" }).click();
+  await apply.getByRole("button", { name: "Submit request" }).click();
   await expect(emp.getByRole("status", { name: "Leave requested" }).first()).toContainText("is waiting for approval");
 
   // The administrator decides: reject needs a reason.
   await admin.goto("/team/approvals");
+  // The inbox opens on the first tab with something waiting (Timesheets first, UX-C-018).
+  await admin.getByRole("main").getByRole("button", { name: /^Leave/ }).click({ timeout: 15_000 });
   const inbox = admin.getByRole("list", { name: "Waiting for your decision" });
   await expect(inbox).toContainText(`Trip ${run}`, { timeout: 15_000 });
   await inbox.getByRole("button", { name: `Reject ${c.name}'s ${typeName.toLowerCase()} for Mon 11 Jan` }).click();

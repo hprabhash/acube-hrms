@@ -99,7 +99,10 @@ describe("MyAttendance", () => {
     const { container } = render(<MyAttendance api={api} today="2026-12-10" timeZone={TZ} />);
     expect(await screen.findByText(/You haven't checked in today/)).toBeTruthy();
     const stats = await screen.findByRole("list", { name: "This month" });
-    expect(within(stats).getByText("Days worked").nextSibling?.textContent).toBe("1");
+    // The export's figures (UX-C-025): Days present and Work from home; "No record" is an addition.
+    expect(within(stats).getByText("Days present").nextSibling?.textContent).toBe("1");
+    expect(within(stats).getByText("Work from home").nextSibling?.textContent).toBe("0");
+    expect(within(stats).getByText("No record")).toBeTruthy();
     expect(within(stats).getByText("On leave").nextSibling?.textContent).toBe("1");
     expect(within(stats).getByText("Average day").nextSibling?.textContent).toBe("9h 30m");
     const days = screen.getByRole("list", { name: "Days of December 2026" });
@@ -110,6 +113,11 @@ describe("MyAttendance", () => {
     expect(within(panel).getByRole("list", { name: "Punches" }).textContent).toContain("09:00");
     expect(within(panel).getByText("9h 30m")).toBeTruthy();
     expect(within(panel).getByText("09:00 – 18:30")).toBeTruthy();
+    // UX-C-026: the rules the month is read against, from what the month carries.
+    const rules = screen.getByRole("region", { name: "Attendance rules" });
+    expect(within(rules).getByText("Up to 60 days back")).toBeTruthy();
+    // UX-C-027: the export's legend wording, with Holiday and No record as additions.
+    expect(screen.getByRole("list", { name: "Key" }).textContent).toBe("PresentLate or left earlyWFHLeaveHolidayNo record");
     expect(await axeViolations(container)).toEqual([]);
   });
 
@@ -152,22 +160,25 @@ describe("MyAttendance", () => {
     await user.click(within(screen.getByRole("region", { name: "Wednesday, 2 December" })).getByRole("button", { name: "Request correction" }));
     const dialog = await screen.findByRole("dialog", { name: "Request correction" });
     expect((within(dialog).getByLabelText("Day") as HTMLInputElement).value).toBe("2026-12-02");
-    await user.clear(within(dialog).getByLabelText("Check-out"));
-    await user.type(within(dialog).getByLabelText("Check-out"), "08:00");
-    await user.click(within(dialog).getByRole("button", { name: "Send for approval" }));
+    await user.clear(within(dialog).getByLabelText("Correct check-out"));
+    await user.type(within(dialog).getByLabelText("Correct check-out"), "08:00");
+    await user.click(within(dialog).getByRole("button", { name: "Send request" }));
     expect(await within(dialog).findByText("Check-out comes after check-in.")).toBeTruthy();
     expect(within(dialog).getByText("Say what happened, for your approver.")).toBeTruthy();
+    expect(within(dialog).getByText("Choose what needs fixing.")).toBeTruthy();
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
-    await user.clear(within(dialog).getByLabelText("Check-in"));
-    await user.type(within(dialog).getByLabelText("Check-in"), "09:15");
-    await user.clear(within(dialog).getByLabelText("Check-out"));
-    await user.type(within(dialog).getByLabelText("Check-out"), "18:15");
+    // UX-C-029: the export's segmented "What needs fixing?"; the API has no field, so it leads the reason.
+    await user.click(within(dialog).getByRole("radio", { name: "Missed check-in" }));
+    await user.clear(within(dialog).getByLabelText("Correct check-in"));
+    await user.type(within(dialog).getByLabelText("Correct check-in"), "09:15");
+    await user.clear(within(dialog).getByLabelText("Correct check-out"));
+    await user.type(within(dialog).getByLabelText("Correct check-out"), "18:15");
     await user.type(within(dialog).getByLabelText("Reason"), "Client visit");
-    await user.click(within(dialog).getByRole("button", { name: "Send for approval" }));
+    await user.click(within(dialog).getByRole("button", { name: "Send request" }));
     expect(await within(dialog).findByText("A correction for this day is already waiting for a decision.")).toBeTruthy();
-    await user.click(within(dialog).getByRole("button", { name: "Send for approval" }));
+    await user.click(within(dialog).getByRole("button", { name: "Send request" }));
     expect((await screen.findByRole("status", { name: "Correction requested" })).textContent).toContain("Your correction for 2 Dec 2026 (09:15 – 18:15) is waiting for approval.");
-    expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({ workDate: "2026-12-02", checkIn: "09:15", checkOut: "18:15", reason: "Client visit" });
+    expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({ workDate: "2026-12-02", checkIn: "09:15", checkOut: "18:15", reason: "Missed check-in: Client visit" });
   });
 
   // Z-32b (owner decision D-22b (3), (7)): a night shift's correction ends the next day; a day in
@@ -190,24 +201,25 @@ describe("MyAttendance", () => {
     await user.click(within(days).getByRole("button", { name: /Wednesday, 2 December/ }));
     await user.click(within(screen.getByRole("region", { name: "Wednesday, 2 December" })).getByRole("button", { name: "Request correction" }));
     const dialog = await screen.findByRole("dialog", { name: "Request correction" });
-    await user.clear(within(dialog).getByLabelText("Check-in"));
-    await user.type(within(dialog).getByLabelText("Check-in"), "22:00");
-    await user.clear(within(dialog).getByLabelText("Check-out"));
-    await user.type(within(dialog).getByLabelText("Check-out"), "06:00");
+    await user.clear(within(dialog).getByLabelText("Correct check-in"));
+    await user.type(within(dialog).getByLabelText("Correct check-in"), "22:00");
+    await user.clear(within(dialog).getByLabelText("Correct check-out"));
+    await user.type(within(dialog).getByLabelText("Correct check-out"), "06:00");
     await user.type(within(dialog).getByLabelText("Reason"), "Night shift, phone died");
-    await user.click(within(dialog).getByRole("button", { name: "Send for approval" }));
+    await user.click(within(dialog).getByRole("radio", { name: "Missed check-out" }));
+    await user.click(within(dialog).getByRole("button", { name: "Send request" }));
     expect(await within(dialog).findByText("Check-out comes after check-in.")).toBeTruthy();
     await user.click(within(dialog).getByLabelText("Check-out is the next day (night shift)"));
-    await user.click(within(dialog).getByRole("button", { name: "Send for approval" }));
+    await user.click(within(dialog).getByRole("button", { name: "Send request" }));
     expect(await within(dialog).findByText("The payroll for this month is approved, so its days can no longer be corrected.")).toBeTruthy();
-    await user.click(within(dialog).getByRole("button", { name: "Send for approval" }));
+    await user.click(within(dialog).getByRole("button", { name: "Send request" }));
     expect((await screen.findByRole("status", { name: "Correction requested" })).textContent).toContain("Your correction for 2 Dec 2026 (22:00 – 06:00 next day) is waiting for approval.");
     expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({
       workDate: "2026-12-02",
       checkIn: "22:00",
       checkOut: "06:00",
       checkOutNextDay: true,
-      reason: "Night shift, phone died",
+      reason: "Missed check-out: Night shift, phone died",
     });
   });
 
@@ -262,6 +274,14 @@ describe("AttendanceCorrections", () => {
     await user.click(screen.getByRole("button", { name: "Show more" }));
     expect(await screen.findByRole("link", { name: "Meena K" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    // UX-C-033: search people and filter by type, over the rows loaded.
+    await user.type(screen.getByRole("searchbox", { name: "Search people" }), "meena");
+    expect(screen.queryByRole("link", { name: "Asha A" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Meena K" })).toBeTruthy();
+    await user.clear(screen.getByRole("searchbox", { name: "Search people" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Type" }), "Missed check-in");
+    expect(await screen.findByText("No corrections match the search or type.")).toBeTruthy();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Type" }), "");
     await user.click(screen.getByRole("button", { name: "All" }));
     expect(calls.at(-1)?.search).not.toContain("status=");
     expect(await axeViolations(container)).toEqual([]);
@@ -288,8 +308,10 @@ describe("Approvals inbox with corrections", () => {
     });
     const user = userEvent.setup();
     render(<ApprovalsInbox api={api} timeZone={TZ} />);
-    expect(await screen.findByText("Nothing waiting for you")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: /Attendance corrections 1/ }));
+    // The inbox opens on the first tab with something waiting (UX-C-018).
+    const tab = await screen.findByRole("button", { name: /Attendance corrections 1/ });
+    expect(tab.getAttribute("aria-pressed")).toBe("true");
+    await user.click(tab);
     expect(screen.getByText("Forgot to check in")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Approve Arjun S's correction for 7 Dec 2026" }));
     expect((await screen.findByRole("status", { name: "Request approved" })).textContent).toContain("Approved Arjun S's correction for 7 Dec 2026.");
