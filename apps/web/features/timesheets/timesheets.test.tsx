@@ -202,7 +202,8 @@ describe("MyTimesheet", () => {
     await user.type(within(dialog).getByLabelText("Estimated hours"), "3");
     await user.type(within(dialog).getByLabelText("Actual hours"), "3.5");
     await user.click(within(dialog).getByRole("button", { name: "Save entry" }));
-    expect((await screen.findByRole("status")).textContent).toBe(
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Entry added" })).textContent).toContain(
       "Added “Fix GST rounding” on Wed 2 Dec.",
     );
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({
@@ -281,12 +282,61 @@ describe("MyTimesheet", () => {
     await user.click(
       within(dialog).getByRole("button", { name: "Submit for approval" }),
     );
-    expect((await screen.findByRole("status")).textContent).toBe(
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Timesheet submitted" })).textContent).toContain(
       "Submitted 30 Nov – 6 Dec 2026 for approval to Karthik Raman.",
     );
     expect(calls.some((c) => c.url.endsWith("/submit"))).toBe(true);
     expect(await screen.findByText("Awaiting approval")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Add entry/ })).toBeNull();
+  });
+
+  it("recalls a just-submitted week from the toast (the design's Recall)", async () => {
+    let submitted = false;
+    const { api, calls } = timesheetApi((c) => {
+      if (c.method === "POST" && c.url === "/me/timesheets/2026-11-30/submit") {
+        submitted = true;
+        return [200, week({ status: "submitted", approvalRequestId: "a1" })];
+      }
+      if (c.method === "POST" && c.url === "/me/timesheets/2026-11-30/withdraw") {
+        submitted = false;
+        return [200, week()];
+      }
+      if (submitted && c.url === "/me/timesheets/2026-11-30") return [200, week({ status: "submitted", approvalRequestId: "a1" })];
+      return null;
+    });
+    const user = userEvent.setup();
+    render(<MyTimesheet api={api} today="2026-12-01" timeZone={TZ} />);
+    await user.click(await screen.findByRole("button", { name: "Submit week" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Submit for approval" }));
+    const toast = await screen.findByRole("status", { name: "Timesheet submitted" });
+    await user.click(within(toast).getByRole("button", { name: "Recall" }));
+    expect((await screen.findByRole("status", { name: "Timesheet recalled" })).textContent).toContain("back in draft");
+    expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/withdraw"))).toBe(true);
+  });
+
+  it("deletes a draft entry and puts it back with Undo", async () => {
+    const { api, calls } = timesheetApi((c) => {
+      if (c.method === "DELETE" && c.url === "/me/timesheet-entries/x1") return [204];
+      if (c.method === "POST" && c.url === "/me/timesheets/2026-11-30/entries") return [201, entry("x7")];
+      return null;
+    });
+    const user = userEvent.setup();
+    render(<MyTimesheet api={api} today="2026-12-01" timeZone={TZ} />);
+    const row = await screen.findByRole("button", { name: "Delete “Refactor tender reconciliation” on Mon 30 Nov" });
+    await user.click(row);
+    const toast = await screen.findByRole("status", { name: "Entry deleted" });
+    expect(toast.textContent).toContain("Deleted “Refactor tender reconciliation” from Mon 30 Nov.");
+    await user.click(within(toast).getByRole("button", { name: "Undo" }));
+    expect(await screen.findByRole("status", { name: "Entry restored" })).toBeTruthy();
+    expect(calls.find((c) => c.method === "POST" && c.url === "/me/timesheets/2026-11-30/entries")?.body).toEqual({
+      projectId: "p1",
+      workDate: "2026-11-30",
+      title: "Refactor tender reconciliation",
+      jiraRef: "KRT-1042",
+      estimatedHours: 4,
+      actualHours: 4.5,
+    });
   });
 
   it("shows a returned week's reason, and copies last week into an empty week", async () => {

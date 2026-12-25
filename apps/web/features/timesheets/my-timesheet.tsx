@@ -31,6 +31,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { runToast, toasts } from "@/components/app/toast";
 import {
   Dialog,
   DialogContent,
@@ -57,6 +58,7 @@ import {
   submitWeek,
   sumHours,
   withdrawWeek,
+  addEntry,
   weekDays,
   weekLabel,
   type TimesheetEntry,
@@ -124,8 +126,6 @@ export function MyTimesheet({
   const [week, reloadWeek] = useLoad(() => myWeek(api, ws), [api, ws]);
   const [projects] = useLoad(() => myProjects(api, ws), [api, ws]);
   const [recent, reloadRecent] = useLoad(() => myWeeks(api), [api]);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [copying, setCopying] = useState(false);
@@ -135,57 +135,109 @@ export function MyTimesheet({
   const go = (monday: string) => {
     setWs(monday);
     setSelected(mondayOf(today) === monday ? today : monday);
-    setMessage(null);
-    setProblem(null);
   };
   const reload = () => {
     reloadWeek();
     reloadRecent();
   };
 
+  // Outcomes are toasts (D-68); a deleted entry can be put back from the toast (Undo), which adds
+  // it again with the same fields (it gets a new id).
   async function doDelete(e: TimesheetEntry) {
-    setMessage(null);
-    setProblem(null);
     setDeleting(e.id);
     const r = await deleteEntry(api, e.id);
     setDeleting(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok")
-      setMessage(`Deleted “${e.title}” from ${dayLabel(e.workDate)}.`);
+      toasts.success({
+        title: "Entry deleted",
+        description: `Deleted “${e.title}” from ${dayLabel(e.workDate)}.`,
+        actions: [{ label: "Undo", onClick: () => void undoDelete(e) }],
+      });
     else
-      setProblem(
-        r.kind === "conflict"
-          ? "This week can't change now: it is waiting for approval or approved."
-          : failMessage(r),
-      );
+      toasts.error({
+        title: "Couldn't delete the entry",
+        description:
+          r.kind === "conflict"
+            ? "This week can't change now: it is waiting for approval or approved."
+            : failMessage(r),
+      });
+    reload();
+  }
+
+  async function undoDelete(e: TimesheetEntry) {
+    await runToast(
+      () =>
+        addEntry(api, mondayOf(e.workDate), {
+          projectId: e.project.id,
+          workDate: e.workDate,
+          title: e.title,
+          jiraRef: e.jiraRef,
+          estimatedHours: e.estimatedHours,
+          actualHours: e.actualHours,
+          ...(e.donePercent != null ? { donePercent: e.donePercent } : {}),
+          ...(e.note ? { note: e.note } : {}),
+        }),
+      {
+        loading: { title: "Restoring the entry…" },
+        done: (r) => {
+          if (r.kind === "signed_out") {
+            goToSignIn();
+            return null;
+          }
+          return r.kind === "ok"
+            ? { phase: "success", title: "Entry restored", description: `“${e.title}” is back on ${dayLabel(e.workDate)}.` }
+            : { phase: "error", title: "Couldn't restore the entry", description: failMessage(r) };
+        },
+      },
+    );
+    reload();
+  }
+
+  async function recall(weekStart: string) {
+    await runToast(() => withdrawWeek(api, weekStart), {
+      loading: { title: "Recalling the timesheet…" },
+      done: (r) => {
+        if (r.kind === "signed_out") {
+          goToSignIn();
+          return null;
+        }
+        if (r.kind === "ok") return { phase: "success", title: "Timesheet recalled", description: "Week withdrawn. It is back in draft." };
+        return {
+          phase: "error",
+          title: "Couldn't recall the timesheet",
+          description: r.kind === "conflict" ? "Your approver has already acted on this week, so it can't be withdrawn." : failMessage(r),
+        };
+      },
+    });
     reload();
   }
 
   async function doCopy() {
-    setMessage(null);
-    setProblem(null);
     setCopying(true);
     const r = await copyLastWeek(api, ws);
     setCopying(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
       const n = r.data.entries.length;
-      setMessage(
-        n === 0
-          ? "Nothing was copied: last week's projects aren't assigned to you this week."
-          : `Copied ${n} ${n === 1 ? "entry" : "entries"} from last week, with actual hours at zero. Fill in the hours you worked.`,
-      );
+      toasts.success({
+        title: n === 0 ? "Nothing copied" : "Last week copied",
+        description:
+          n === 0
+            ? "Nothing was copied: last week's projects aren't assigned to you this week."
+            : `Copied ${n} ${n === 1 ? "entry" : "entries"} from last week, with actual hours at zero. Fill in the hours you worked.`,
+      });
     } else if (r.kind === "conflict") {
-      setProblem(
+      const description =
         r.code === "nothing_to_copy"
           ? "Last week has no entries to copy."
           : r.code === "week_not_empty"
             ? "This week already has entries, so last week isn't copied."
             : r.code === "no_employee_record"
               ? NO_RECORD
-              : "This week can't change now: it is waiting for approval or approved.",
-      );
-    } else setProblem(failMessage(r));
+              : "This week can't change now: it is waiting for approval or approved.";
+      toasts.error({ title: "Couldn't copy last week", description });
+    } else toasts.error({ title: "Couldn't copy last week", description: failMessage(r) });
     reload();
   }
 
@@ -386,27 +438,6 @@ export function MyTimesheet({
           </span>
         </p>
       )}
-      {message && (
-        <p
-          role="status"
-          className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p
-          role="alert"
-          className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          <CircleAlert
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-ac-error"
-          />
-          {problem}
-        </p>
-      )}
-
       {week.kind === "loading" ? (
         <LoadingRows rows={5} label="Loading your week" />
       ) : week.kind !== "ok" || !w ? (
@@ -476,11 +507,11 @@ export function MyTimesheet({
           onClose={() => setEditing(null)}
           onDone={(e, added) => {
             setEditing(null);
-            setProblem(null);
             setSelected(e.workDate);
-            setMessage(
-              `${added ? "Added" : "Saved"} “${e.title}” on ${dayLabel(e.workDate)}.`,
-            );
+            toasts.success({
+              title: added ? "Entry added" : "Entry saved",
+              description: `${added ? "Added" : "Saved"} “${e.title}” on ${dayLabel(e.workDate)}.`,
+            });
             reload();
           }}
         />
@@ -492,8 +523,7 @@ export function MyTimesheet({
           onClose={() => setWithdrawing(false)}
           onDone={() => {
             setWithdrawing(false);
-            setProblem(null);
-            setMessage("Week withdrawn. It is back in draft.");
+            toasts.success({ title: "Week withdrawn", description: "Week withdrawn. It is back in draft." });
             reload();
           }}
         />
@@ -505,10 +535,13 @@ export function MyTimesheet({
           onClose={() => setConfirming(false)}
           onDone={(after) => {
             setConfirming(false);
-            setProblem(null);
-            setMessage(
-              `Submitted ${weekLabel(after.weekStart)} for approval${after.approver ? ` to ${after.approver}` : ""}.`,
-            );
+            // The design's toast: "Timesheet submitted" with Recall (the withdraw, while the
+            // approver has not acted).
+            toasts.success({
+              title: "Timesheet submitted",
+              description: `Submitted ${weekLabel(after.weekStart)} for approval${after.approver ? ` to ${after.approver}` : ""}.`,
+              actions: [{ label: "Recall", onClick: () => void recall(after.weekStart) }],
+            });
             reload();
           }}
         />

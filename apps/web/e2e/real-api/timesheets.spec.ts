@@ -170,8 +170,9 @@ test("an employee logs and submits a week, and the administrator approves it", a
   await expect(dialog).toContainText("A day holds at most 12 hours");
   await dialog.getByLabel("Actual hours").fill("2.5");
   await dialog.getByRole("button", { name: "Save entry" }).click();
+  // Outcomes are toasts (D-68), outside the page's main region.
   await expect(
-    main
+    emp
       .getByRole("status")
       .filter({ hasText: `Added “Reconcile ledger ${run}”` }),
   ).toBeVisible();
@@ -198,7 +199,7 @@ test("an employee logs and submits a week, and the administrator approves it", a
   await long.getByLabel("Actual hours").fill("9.5");
   await long.getByRole("button", { name: "Save entry" }).click();
   await expect(
-    main.getByRole("status").filter({ hasText: `Close ledger ${run}` }),
+    emp.getByRole("status").filter({ hasText: `Close ledger ${run}` }),
   ).toBeVisible();
   await main.getByRole("button", { name: "Submit week" }).click();
   const early = emp.getByRole("alertdialog", { name: /^Submit timesheet for / });
@@ -220,7 +221,7 @@ test("an employee logs and submits a week, and the administrator approves it", a
   const confirm = emp.getByRole("alertdialog", { name: /^Submit timesheet for / });
   await confirm.getByRole("button", { name: "Submit for approval" }).click();
   await expect(
-    main.getByRole("status").filter({ hasText: "for approval" }),
+    emp.getByRole("status").filter({ hasText: "for approval" }),
   ).toBeVisible();
   await expect(main.getByText("Awaiting approval").first()).toBeVisible();
   await expect(main.getByText("Submitted late").first()).toBeVisible();

@@ -190,7 +190,8 @@ describe("MyTimesheet: the design's week table", () => {
     ).toBeTruthy();
     await user.type(within(sheet).getByLabelText("Actual hours"), "2");
     await user.click(within(sheet).getByRole("button", { name: "Save entry" }));
-    expect((await screen.findByRole("status")).textContent).toBe(
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Entry added" })).textContent).toContain(
       "Added “Refactor tender reconciliation” on Tue 1 Dec.",
     );
     expect(calls.filter((c) => c.method === "PUT")).toHaveLength(0);
