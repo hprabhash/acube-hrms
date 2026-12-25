@@ -30,8 +30,9 @@ const (
 	maxChapterName = 150
 )
 
-// labelPattern is a version label such as "4" or "4.2" or "4.2.1" (the database's check).
-var labelPattern = regexp.MustCompile(`^[0-9]{1,4}(\.[0-9]{1,4}){0,2}$`)
+// labelPattern is a version label such as "4" or "4.2" or "4.2.1" (the database's check). No
+// leading zeros, so "4.02" and "4.2" can never be two versions that look alike.
+var labelPattern = regexp.MustCompile(`^(0|[1-9][0-9]{0,3})(\.(0|[1-9][0-9]{0,3})){0,2}$`)
 
 var (
 	rawTag   = regexp.MustCompile(`<[A-Za-z/!?]`)
@@ -70,7 +71,7 @@ func checkChapters(in []api.PolicyChapterInput) ([]chapterIn, error) {
 	for i, c := range in {
 		at := fmt.Sprintf("/chapters/%d", i)
 		title := strings.TrimSpace(c.Title)
-		if n := utf8.RuneCountInString(title); n < 1 || n > maxChapterName || !plainText(title, false) {
+		if n := utf8.RuneCountInString(title); n < 1 || n > maxChapterName || !plainText(title, false) || rawTag.MatchString(title) {
 			return nil, module.Invalid(at+"/title", "invalid", fmt.Sprintf("Give the chapter a title of 1 to %d characters.", maxChapterName))
 		}
 		body, err := checkBody(c.Body, at+"/body")
@@ -100,15 +101,36 @@ func checkBody(raw, pointer string) (string, error) {
 	if rawTag.MatchString(body) {
 		return "", module.Invalid(pointer, "html", `The text is plain: remove the HTML ("<" followed by a letter). Use the handbook's markup instead.`)
 	}
-	for _, m := range linkSpan.FindAllStringSubmatch(body, -1) {
-		if !safeLink(m[2]) {
-			return "", module.Invalid(pointer, "link", "Links go to an http or https address, or to a page of the app starting with /.")
+	for _, target := range linkTargets(body) {
+		if !safeLink(target) {
+			return "", module.Invalid(pointer, "link", "Links go to an https address, or to a page of the app starting with /.")
 		}
 	}
 	return body, nil
 }
 
-// safeLink is an http(s) address or a path of the app ("/x", never "//host").
+// linkTargets is what follows every "](" up to the next ")" or line end, each "](" on its own.
+// Checking every one, not only the spans one scan finds, means no way of splitting the text (on
+// "**" or otherwise) can turn up a link target that was never checked (security review of D-66).
+func linkTargets(body string) []string {
+	var out []string
+	for i := 0; ; {
+		at := strings.Index(body[i:], "](")
+		if at < 0 {
+			return out
+		}
+		start := i + at + 2
+		end := strings.IndexAny(body[start:], ")\n")
+		if end < 0 {
+			end = len(body) - start
+		}
+		out = append(out, body[start:start+end])
+		i = start
+	}
+}
+
+// safeLink is an https address or a path of the app ("/x", never "//host"). Plain http is refused:
+// the handbook links only to encrypted addresses.
 func safeLink(target string) bool {
 	t := strings.TrimSpace(target)
 	if t == "" || strings.ContainsAny(t, " \"'<>\\") {
@@ -117,8 +139,6 @@ func safeLink(target string) bool {
 	l := strings.ToLower(t)
 	switch {
 	case strings.HasPrefix(l, "https://") && len(l) > len("https://"):
-		return true
-	case strings.HasPrefix(l, "http://") && len(l) > len("http://"):
 		return true
 	case strings.HasPrefix(t, "/") && !strings.HasPrefix(t, "//"):
 		return true

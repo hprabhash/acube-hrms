@@ -73,16 +73,21 @@ func TestCheckChapters(t *testing.T) {
 		t.Fatalf("normalised: %+v %v", ok, err)
 	}
 	for body, want := range map[string]string{
-		"<script>x</script>":            "/chapters/0/body html",
-		"a </p> b":                      "/chapters/0/body html",
-		"<!-- x -->":                    "/chapters/0/body html",
-		"[x](javascript:alert(1))":      "/chapters/0/body link",
-		"[x](//evil.example)":           "/chapters/0/body link",
-		"[x](data:text/html,1)":         "/chapters/0/body link",
-		"   \n ":                        "/chapters/0/body invalid",
-		strings.Repeat("a", 100001):     "/chapters/0/body invalid",
-		"bell \a":                       "/chapters/0/body invalid",
-		"1 < 2 and [ok](https://x.y/z)": "",
+		"<script>x</script>":       "/chapters/0/body html",
+		"a </p> b":                 "/chapters/0/body html",
+		"<!-- x -->":               "/chapters/0/body html",
+		"[x](javascript:alert(1))": "/chapters/0/body link",
+		"[x](//evil.example)":      "/chapters/0/body link",
+		"[x](data:text/html,1)":    "/chapters/0/body link",
+		// Security review of 5c20cce0: a link hidden from a whole-line scan by "**".
+		"[a](https://ok**[b](javascript:alert(1))": "/chapters/0/body link",
+		"[a](https://ok**[b](data:text/html,x)":    "/chapters/0/body link",
+		"[x](http://plain.example)":                "/chapters/0/body link",
+		"[x](  javascript:alert(1))":               "/chapters/0/body link",
+		"   \n ":                                   "/chapters/0/body invalid",
+		strings.Repeat("a", 100001):                "/chapters/0/body invalid",
+		"bell \a":                                  "/chapters/0/body invalid",
+		"1 < 2 and [ok](https://x.y/z)":            "",
 	} {
 		_, err := checkChapters([]api.PolicyChapterInput{{Title: "T", Body: body}})
 		if got := pointerOf(t, err); got != want {
@@ -95,11 +100,18 @@ func TestCheckChapters(t *testing.T) {
 	}()); got != "/chapters/1/title invalid" {
 		t.Fatal(got)
 	}
+	// No raw HTML is stored anywhere: titles and change notes are checked too.
+	tag := "<b>x</b>"
+	for _, c := range []api.PolicyChapterInput{{Title: "<img src=x>", Body: "b"}, {Title: "T", Body: "b", ChangeNote: &tag}} {
+		if _, err := checkChapters([]api.PolicyChapterInput{c}); err == nil {
+			t.Errorf("raw HTML in %+v was accepted", c)
+		}
+	}
 	many := make([]api.PolicyChapterInput, 201)
 	if got := pointerOf(t, func() error { _, err := checkChapters(many); return err }()); got != "/chapters too_many" {
 		t.Fatal(got)
 	}
-	for label, valid := range map[string]bool{"4": true, "4.2": true, "10.0.1": true, "v4": false, "4.": false, "1.2.3.4": false} {
+	for label, valid := range map[string]bool{"4": true, "4.2": true, "10.0.1": true, "v4": false, "4.": false, "1.2.3.4": false, "0.9": true, "04.2": false, "4.02": false, "4.0": true} {
 		if _, err := checkLabel(&label); (err == nil) != valid {
 			t.Errorf("label %q: %v", label, err)
 		}

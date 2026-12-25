@@ -455,7 +455,9 @@ hr-policy-versions:
       /chapters. An optional label such as "4.2", unique per document (409 version_label_taken), its
       effective date (422 /effectiveFrom: within a year either side of today) and an optional summary
       of changes up to 500 (422 /changeSummary). The chapters are written with the version, never
-      later, and the document's draft, if any, is removed in the same transaction. Everyone is asked
+      later. While the document has a draft, the publish names the draft's current version
+      (draftVersion; 409 draft_pending without it, 409 draft_changed when it is stale) and the draft
+      is removed in the same transaction. Everyone is asked
       to acknowledge again. With notify (the default), the employees are told in the app; never by
       email. An archived document is 409 document_archived.
     security: *unsafe

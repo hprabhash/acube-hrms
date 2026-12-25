@@ -265,7 +265,7 @@ PolicyVersionInput:
       description: A ready PDF of purpose policy_document the caller uploaded (422 /fileId otherwise).
     versionLabel:
       type: [string, "null"]
-      pattern: '^[0-9]{1,4}(\.[0-9]{1,4}){0,2}$'
+      pattern: '^(0|[1-9][0-9]{0,3})(\.(0|[1-9][0-9]{0,3})){0,2}$'
       description: The label people see, such as "4.2"; unique per document (409 version_label_taken).
     chapters:
       type: array
@@ -273,6 +273,13 @@ PolicyVersionInput:
       items:
         $ref: "#/PolicyChapterInput"
       description: The version's text in order (D-66); the chapters are numbered from 1 in this order.
+    draftVersion:
+      type: [string, "null"]
+      maxLength: 24
+      description: >-
+        The version (ETag) of the document's draft this publish comes from. While a draft is pending,
+        a publish that does not name its current version is 409 draft_pending, so nobody's draft is
+        dropped unseen; naming a draft that has since changed or gone is 409 draft_changed.
     effectiveFrom:
       type: string
       format: date
@@ -594,7 +601,7 @@ PolicyDraftInput:
   properties:
     versionLabel:
       type: [string, "null"]
-      pattern: '^[0-9]{1,4}(\.[0-9]{1,4}){0,2}$'
+      pattern: '^(0|[1-9][0-9]{0,3})(\.(0|[1-9][0-9]{0,3})){0,2}$'
       description: A label not yet published for the document (409 version_label_taken).
     changeSummary:
       type: [string, "null"]

@@ -15271,6 +15271,9 @@ type PolicyVersionInput struct {
 	// Chapters The version's text in order (D-66); the chapters are numbered from 1 in this order.
 	Chapters *[]PolicyChapterInput `json:"chapters,omitempty"`
 
+	// DraftVersion The version (ETag) of the document's draft this publish comes from. While a draft is pending, a publish that does not name its current version is 409 draft_pending, so nobody's draft is dropped unseen; naming a draft that has since changed or gone is 409 draft_changed.
+	DraftVersion *string `json:"draftVersion"`
+
 	// DueOn When the acknowledgement is due, from today to a year ahead (422 /dueOn out_of_range). Left out or null, the policies settings' days after today. Only for a document asking for acknowledgement (422 /dueOn not_required).
 	DueOn         *openapi_types.Date `json:"dueOn"`
 	EffectiveFrom openapi_types.Date  `json:"effectiveFrom"`

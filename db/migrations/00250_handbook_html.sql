@@ -23,7 +23,8 @@
 -- 1.
 ALTER TABLE policy_document_versions ALTER COLUMN file_id DROP NOT NULL;
 ALTER TABLE policy_document_versions
-  ADD COLUMN version_label text CHECK (version_label IS NULL OR version_label ~ '^[0-9]{1,4}(\.[0-9]{1,4}){0,2}$'),
+  -- No leading zeros, so "4.01" and "4.1" are never two labels that read alike.
+  ADD COLUMN version_label text CHECK (version_label IS NULL OR version_label ~ '^(0|[1-9][0-9]{0,3})(\.(0|[1-9][0-9]{0,3})){0,2}$'),
   ADD COLUMN title text CHECK (title IS NULL OR length(btrim(title)) BETWEEN 1 AND 150),
   ADD CONSTRAINT policy_document_versions_label_unique UNIQUE (tenant_id, document_id, version_label);
 COMMENT ON COLUMN policy_document_versions.file_id IS 'The version''s PDF, if one was uploaded (D-66: optional when the version has chapters).';
@@ -147,7 +148,7 @@ CREATE TABLE policy_version_drafts (
   id             uuid PRIMARY KEY DEFAULT uuidv7(),
   tenant_id      uuid NOT NULL REFERENCES tenants (id),
   document_id    uuid NOT NULL,
-  version_label  text CHECK (version_label IS NULL OR version_label ~ '^[0-9]{1,4}(\.[0-9]{1,4}){0,2}$'),
+  version_label  text CHECK (version_label IS NULL OR version_label ~ '^(0|[1-9][0-9]{0,3})(\.(0|[1-9][0-9]{0,3})){0,2}$'),
   change_summary text CHECK (change_summary IS NULL OR length(btrim(change_summary)) BETWEEN 1 AND 500),
   updated_by     uuid NOT NULL,
   updated_at     timestamptz NOT NULL DEFAULT now(),

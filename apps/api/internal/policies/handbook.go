@@ -485,3 +485,28 @@ func (h *Handlers) DiscardPolicyDraft(ctx context.Context, req api.DiscardPolicy
 	}
 	return api.DiscardPolicyDraft204Response{}, nil
 }
+
+// settleDraft removes the document's draft as this version is published, but only the draft the
+// publisher saw: with a draft pending, the publish names its current version (409 draft_pending
+// otherwise, 409 draft_changed when stale or gone), so nobody's draft is dropped unseen.
+func settleDraft(ctx context.Context, tx db.Tx, documentID openapi_types.UUID, seen *string) error {
+	var version int
+	err := tx.QueryRow(ctx, `SELECT version FROM policy_version_drafts WHERE tenant_id = app.current_tenant_id() AND document_id = $1 FOR UPDATE`, documentID).Scan(&version)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		if seen != nil && *seen != "" {
+			return module.Conflict("draft_changed", "The draft you were publishing was discarded or published meanwhile. Reload the page.")
+		}
+		return nil
+	case err != nil:
+		return err
+	}
+	if seen == nil || *seen == "" {
+		return module.Conflict("draft_pending", "This document has a draft. Publish it from the draft, or discard the draft first.")
+	}
+	if *seen != etag(version) {
+		return module.Conflict("draft_changed", "The draft changed since you opened it. Reload it before publishing.")
+	}
+	_, err = tx.Exec(ctx, `DELETE FROM policy_version_drafts WHERE tenant_id = app.current_tenant_id() AND document_id = $1`, documentID)
+	return err
+}

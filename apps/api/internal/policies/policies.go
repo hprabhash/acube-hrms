@@ -134,6 +134,9 @@ func optionalText(s *string, pointer, message string) (*string, error) {
 	if utf8.RuneCountInString(t) > 500 || !plainText(t, true) {
 		return nil, module.Invalid(pointer, "invalid", message)
 	}
+	if rawTag.MatchString(t) {
+		return nil, module.Invalid(pointer, "html", `The text is plain: remove the HTML ("<" followed by a letter).`)
+	}
 	return &t, nil
 }
 
@@ -782,7 +785,7 @@ func (h *Handlers) PublishPolicyVersion(ctx context.Context, req api.PublishPoli
 				return err
 			}
 		}
-		if _, err := tx.Exec(ctx, `DELETE FROM policy_version_drafts WHERE tenant_id = app.current_tenant_id() AND document_id = $1`, req.DocumentId); err != nil {
+		if err := settleDraft(ctx, tx, req.DocumentId, in.DraftVersion); err != nil {
 			return err
 		}
 		details := map[string]string{"versionNumber": strconv.Itoa(number), "chapters": strconv.Itoa(len(chapters)), "pdf": strconv.FormatBool(in.FileId != nil)}

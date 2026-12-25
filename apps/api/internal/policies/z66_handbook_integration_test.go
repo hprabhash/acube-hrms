@@ -150,8 +150,17 @@ func TestHandbookHTMLVersions(t *testing.T) {
 		t.Fatalf("%d draft audits", n)
 	}
 
+	// Publishing never drops a draft silently (security review of D-66): with a draft pending, the
+	// publish names the draft's current version, or it is refused.
+	if s := apitest.Status(t, e.Do(http.MethodPost, publish, hr, map[string]any{"effectiveFrom": day(0), "versionLabel": "1.1", "chapters": []map[string]any{chapter("A", "b", false, nil)}}), 409, "a draft is pending"); !strings.Contains(s, "draft_pending") {
+		t.Fatal(s)
+	}
+	if s := apitest.Status(t, e.Do(http.MethodPost, publish, hr, map[string]any{"effectiveFrom": day(0), "versionLabel": "1.1", "draftVersion": d1.Version, "chapters": []map[string]any{chapter("A", "b", false, nil)}}), 409, "the draft changed since"); !strings.Contains(s, "draft_changed") {
+		t.Fatal(s)
+	}
+
 	// Version 1.0 from chapters, no PDF; the draft goes with it.
-	v1 := apitest.JSON[document](t, e.Do(http.MethodPost, publish, hr, map[string]any{"effectiveFrom": day(0), "versionLabel": "1.0", "changeSummary": "First edition.",
+	v1 := apitest.JSON[document](t, e.Do(http.MethodPost, publish, hr, map[string]any{"effectiveFrom": day(0), "versionLabel": "1.0", "changeSummary": "First edition.", "draftVersion": d2.Version,
 		"chapters": []map[string]any{
 			chapter("Welcome", "Welcome to **ACUBE**.\n\nRead the [leave policy](/policies) and [our site](https://example.com).", false, nil),
 			chapter("Leave", "## Annual leave\n- 18 days a year\n- Carry over 5\n\n1. Apply\n2. Wait\n\n> Ask HR.\n\n| Kind | Days |\n|---|---|\n| Annual | 18 |", false, nil),
@@ -160,6 +169,9 @@ func TestHandbookHTMLVersions(t *testing.T) {
 		t.Fatalf("published: %+v", v1)
 	}
 	apitest.Status(t, e.Do(http.MethodGet, draftURL, hr, nil), 404, "publishing removed the draft")
+	if s := apitest.Status(t, e.Do(http.MethodPost, publish, hr, map[string]any{"effectiveFrom": day(0), "versionLabel": "1.2", "draftVersion": d2.Version, "chapters": []map[string]any{chapter("A", "b", false, nil)}}), 409, "the draft is already gone"); !strings.Contains(s, "draft_changed") {
+		t.Fatal(s)
+	}
 	if s := apitest.Status(t, e.Do(http.MethodPost, publish, hr, map[string]any{"effectiveFrom": day(0), "versionLabel": "1.0", "chapters": []map[string]any{chapter("A", "b", false, nil)}}), 409, "a label once"); !strings.Contains(s, "version_label_taken") {
 		t.Fatal(s)
 	}

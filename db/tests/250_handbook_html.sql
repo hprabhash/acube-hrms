@@ -96,8 +96,15 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$WITH v AS (INSERT INTO po
     VALUES (%1$L, %2$L, current_date, '4.1') RETURNING id),
   c AS (INSERT INTO policy_version_chapters (tenant_id, version_id, ordinal, title, body) SELECT %1$L, v.id, 1, 'Again', 'Again' FROM v RETURNING 1)
   SELECT count(*)::text FROM c$q$, :A, :doc), true), 'error 23505', 'the same label twice is refused');
-SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$INSERT INTO policy_document_versions (tenant_id, document_id, effective_from, version_label)
-  VALUES (%L, %L, current_date, 'v4 final') RETURNING 1$q$, :A, :doc), true), 'error 23514', 'a free-text label is refused');
+-- With chapters, so only the label check can refuse them (the empty-version check is also 23514).
+SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$WITH v AS (INSERT INTO policy_document_versions (tenant_id, document_id, effective_from, version_label)
+    VALUES (%1$L, %2$L, current_date, 'v4 final') RETURNING id),
+  c AS (INSERT INTO policy_version_chapters (tenant_id, version_id, ordinal, title, body) SELECT %1$L, v.id, 1, 'Text', 'Text' FROM v RETURNING 1)
+  SELECT count(*)::text FROM c$q$, :A, :doc), true), 'error 23514', 'a free-text label is refused');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$WITH v AS (INSERT INTO policy_document_versions (tenant_id, document_id, effective_from, version_label)
+    VALUES (%1$L, %2$L, current_date, '4.01') RETURNING id),
+  c AS (INSERT INTO policy_version_chapters (tenant_id, version_id, ordinal, title, body) SELECT %1$L, v.id, 1, 'Text', 'Text' FROM v RETURNING 1)
+  SELECT count(*)::text FROM c$q$, :A, :doc), true), 'error 23514', 'a label with a leading zero is refused, so 4.01 and 4.1 never both exist');
 
 -- 5. The company reads the chapters; another company reads none; only HR for all branches publishes.
 SELECT pg_temp.assert_eq(pg_temp.as_app(:raviT, $q$SELECT string_agg(title, ',' ORDER BY ordinal) FROM policy_version_chapters$q$), 'Code of conduct,Leave', 'an employee reads the chapters');

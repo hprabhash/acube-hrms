@@ -4274,7 +4274,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Publish a new version
-         * @description Publishes the document's next version: its text as chapters (D-66; 1 to 200, each checked as PolicyChapterInput says, 422 /chapters/{i}/...), a ready PDF of purpose policy_document the caller uploaded (the malware scan passed; 422 /fileId otherwise), or both; with neither, 422 /chapters. An optional label such as "4.2", unique per document (409 version_label_taken), its effective date (422 /effectiveFrom: within a year either side of today) and an optional summary of changes up to 500 (422 /changeSummary). The chapters are written with the version, never later, and the document's draft, if any, is removed in the same transaction. Everyone is asked to acknowledge again. With notify (the default), the employees are told in the app; never by email. An archived document is 409 document_archived.
+         * @description Publishes the document's next version: its text as chapters (D-66; 1 to 200, each checked as PolicyChapterInput says, 422 /chapters/{i}/...), a ready PDF of purpose policy_document the caller uploaded (the malware scan passed; 422 /fileId otherwise), or both; with neither, 422 /chapters. An optional label such as "4.2", unique per document (409 version_label_taken), its effective date (422 /effectiveFrom: within a year either side of today) and an optional summary of changes up to 500 (422 /changeSummary). The chapters are written with the version, never later. While the document has a draft, the publish names the draft's current version (draftVersion; 409 draft_pending without it, 409 draft_changed when it is stale) and the draft is removed in the same transaction. Everyone is asked to acknowledge again. With notify (the default), the employees are told in the app; never by email. An archived document is 409 document_archived.
          */
         readonly post: operations["publishPolicyVersion"];
         readonly delete?: never;
@@ -18795,6 +18795,8 @@ export type components = {
             readonly changeSummary?: string | null;
             /** @description The version's text in order (D-66); the chapters are numbered from 1 in this order. */
             readonly chapters?: readonly components["schemas"]["PolicyChapterInput"][];
+            /** @description The version (ETag) of the document's draft this publish comes from. While a draft is pending, a publish that does not name its current version is 409 draft_pending, so nobody's draft is dropped unseen; naming a draft that has since changed or gone is 409 draft_changed. */
+            readonly draftVersion?: string | null;
             /**
              * Format: date
              * @description When the acknowledgement is due, from today to a year ahead (422 /dueOn out_of_range). Left out or null, the policies settings' days after today. Only for a document asking for acknowledgement (422 /dueOn not_required).
