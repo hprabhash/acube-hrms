@@ -76,7 +76,8 @@ Use `Busy` (`apps/web/components/app/busy.tsx`) inside any button whose action r
 - Success is a polite `role="status"` and closes after 6 s; the bar under it shows the time and pauses while the toast is hovered or focused. An error is `role="alert"` and stays until dismissed. At most three show, newest first. Alt+T moves focus to the newest.
 - Look and place are the export's (Timesheet.dc.html L1239-1266): top centre, 440 px, a 34 px tinted icon tile, a glow of the phase's tone, 14 px radius, `--ac-toast-shadow`. It enters with `ac-toast-in` (.38 s), the content fades (`ac-toast-fade`) and the icon pops (`ac-toast-pop`) on a phase change; reduced motion turns these off.
 - Use a toast for the outcome of an action. Keep inline: field errors, a dialog's own refusal, explanatory notes that are page content, and results someone needs to read at length.
-- **Over a dialog or drawer:** the toaster is outside the modal, so it is excluded from the modal's `aria-hidden`, keeps its pointer events, and a click in it does not close the modal (`isInToaster`, used by `dialog.tsx` and `sheet.tsx`).
+- **Over a dialog or drawer:** the toaster is outside the modal, so it is excluded from the modal's `aria-hidden`, keeps its pointer events, and a click in it does not close the modal (`isInToaster`, used by `dialog.tsx` and `sheet.tsx`). `ToasterFocusBranch`, rendered inside every dialog and sheet, names the toaster a branch of the modal's focus scope, so Alt+T reaches a toast from inside a modal. When a toast used from the keyboard goes, focus returns to where it was.
+- **Announcements:** a toast is one live region through its phases, and it is put on the page empty and filled after (`useFilledAfterMount`, `components/app/live.ts`): a polite region inserted already filled is not announced reliably. The busy announcement does the same.
 - Written in the kit rather than on Sonner: Sonner injects its CSS as a runtime `<style>` element, which the nonce-based CSP refuses.
 - Tests: `test/setup.ts` mounts the toaster for every unit test. Find a toast with `screen.findByRole("status", { name: "<title>" })`. In e2e a toast is outside `main`, so query the page.
 
@@ -98,7 +99,7 @@ Use `Busy` (`apps/web/components/app/busy.tsx`) inside any button whose action r
 
 ## Forms and tables (kit)
 
-- **`FormDrawer`** (`components/app/form-drawer.tsx`): a form of more than four fields opens in the export's right drawer (520px), with a title and sub-line, a scrolling body, and a footer with Cancel and the save button. It guards against a second submission as `FormDialog` does. Shorter forms stay in `FormDialog`.
+- **`FormDrawer`** (`components/app/form-drawer.tsx`): a form of more than four fields opens in the export's right drawer (520px), with a title and sub-line, a scrolling body, and a footer with Cancel and the save button. It guards against a second submission as `FormDialog` does. Shorter forms stay in `FormDialog`. A click outside does not close it; Cancel, Close and Escape do (`form-drawer.test.tsx`).
 - **`TextAreaField`, `Segmented`:** a labelled textarea with its hint and error line, and the export's segmented choice as a group of native radios (arrow keys work).
 - **Required fields:** pass `required`; the label gets the red asterisk (`requiredMark`). Do not write "(optional)" in a label.
 - **`TableToolbar`** (`components/app/sort-menu.tsx`): one toolbar row above a table: the search and tools on the left, the segment on the right.
