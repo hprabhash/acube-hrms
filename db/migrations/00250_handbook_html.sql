@@ -234,3 +234,60 @@ DROP TABLE IF EXISTS policy_version_chapters;
 DROP FUNCTION IF EXISTS app.policy_chapter_guard();
 ALTER TABLE policy_document_versions DROP CONSTRAINT IF EXISTS policy_document_versions_label_unique;
 ALTER TABLE policy_document_versions DROP COLUMN IF EXISTS title, DROP COLUMN IF EXISTS version_label;
+-- The guard as 00197 left it: a version always has a ready file its publisher uploaded.
+-- +goose StatementBegin
+CREATE OR REPLACE FUNCTION app.policy_version_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_user uuid := app.current_user_id();
+  v_required boolean;
+  v_today date := app.company_today(NEW.tenant_id);
+BEGIN
+  -- One publisher at a time per document, so the numbers follow each other.
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('policy-version:' || NEW.document_id::text, 0));
+  NEW.version_number := coalesce((SELECT max(v.version_number) FROM public.policy_document_versions v
+                                   WHERE v.tenant_id = NEW.tenant_id AND v.document_id = NEW.document_id), 0) + 1;
+  NEW.published_at := now();
+  -- Z-38a (D-29 (1)): a version asking for acknowledgement is due on a day from today to a year
+  -- ahead, by default the policies settings' days after publishing; one asking for none has no date.
+  SELECT d.acknowledgement_required INTO v_required FROM public.policy_documents d WHERE d.tenant_id = NEW.tenant_id AND d.id = NEW.document_id;
+  IF NOT coalesce(v_required, false) THEN
+    IF NEW.due_on IS NOT NULL THEN
+      RAISE EXCEPTION 'a document asking for no acknowledgement has no due date' USING ERRCODE = '23514';
+    END IF;
+  ELSIF NEW.due_on IS NULL THEN
+    NEW.due_on := v_today + (SELECT s.acknowledgement_days FROM public.policy_settings s WHERE s.tenant_id = NEW.tenant_id);
+  ELSIF NEW.due_on < v_today OR NEW.due_on > v_today + 365 THEN
+    RAISE EXCEPTION 'a due date is from today to a year ahead' USING ERRCODE = '23514';
+  END IF;
+  IF v_user IS NULL THEN
+    RETURN NEW; -- the owner (migrations, seeds); the table's checks still hold
+  END IF;
+  IF NOT app.bound_user_all_scope('policies.manage') THEN
+    RAISE EXCEPTION 'only policies.manage for all branches publishes a version' USING ERRCODE = '42501';
+  END IF;
+  NEW.published_by := v_user;
+  IF EXISTS (SELECT 1 FROM public.policy_documents d WHERE d.tenant_id = NEW.tenant_id AND d.id = NEW.document_id AND d.archived) THEN
+    RAISE EXCEPTION 'an archived document takes no new version' USING ERRCODE = '23514';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.files f WHERE f.tenant_id = NEW.tenant_id AND f.id = NEW.file_id
+                   AND f.uploaded_by_user_id = v_user AND f.purpose = 'policy_document' AND f.status = 'ready') THEN
+    RAISE EXCEPTION 'publish a ready policy_document file you uploaded' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END
+$$;
+-- +goose StatementEnd
+-- A version's file is required again, unless a version published without one is still there: the
+-- teardown does not delete a company's handbook to restore a constraint.
+-- +goose StatementBegin
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.policy_document_versions WHERE file_id IS NULL) THEN
+    ALTER TABLE public.policy_document_versions ALTER COLUMN file_id SET NOT NULL;
+  END IF;
+END
+$$;
+-- +goose StatementEnd
+COMMENT ON COLUMN policy_document_versions.file_id IS NULL;
