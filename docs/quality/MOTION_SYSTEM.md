@@ -66,6 +66,18 @@ Use `Busy` (`apps/web/components/app/busy.tsx`) inside any button whose action r
   - Its submit button uses `aria-disabled`, not `disabled`, so focus stays on it.
 - **Errors in dialogs** appear above the fields. Move them next to the buttons only with a test, because many dialog tests read them by role.
 
+## Outcomes: toasts (D-68)
+
+`components/app/toast.tsx`. One async action is one toast, and its phase changes in place:
+
+- `toasts.loading(content)` returns an id; `toasts.success(content, id)` or `toasts.error(content, id)` replaces that toast. `runToast(work, { loading, done })` does the three steps, and shows a generic error (never the thrown message) if the work throws.
+- Content is `{ title, description?, actions? }`. The title names the outcome ("Timesheet submitted"); the description is the sentence the screen used before. Up to two actions, for example Undo, Recall or Retry; choosing one closes the toast.
+- Success is a polite `role="status"` and closes after 6 s; the bar under it shows the time and pauses while the toast is hovered or focused. An error is `role="alert"` and stays until dismissed. At most three show, newest first. Alt+T moves focus to the newest.
+- Look and place are the export's (Timesheet.dc.html L1239-1266): top centre, 440 px, a 34 px tinted icon tile, a glow of the phase's tone, 14 px radius, `--ac-toast-shadow`. It enters with `ac-toast-in` (.38 s), the content fades (`ac-toast-fade`) and the icon pops (`ac-toast-pop`) on a phase change; reduced motion turns these off.
+- Use a toast for the outcome of an action. Keep inline: field errors, a dialog's own refusal, explanatory notes that are page content, and results someone needs to read at length.
+- Written in the kit rather than on Sonner: Sonner injects its CSS as a runtime `<style>` element, which the nonce-based CSP refuses.
+- Tests: `test/setup.ts` mounts the toaster for every unit test. Find a toast with `screen.findByRole("status", { name: "<title>" })`. In e2e a toast is outside `main`, so query the page.
+
 ## Loading
 
 - `Skeleton` shimmers (the design's `.skel`) and goes still under reduced motion.
