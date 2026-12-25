@@ -63,6 +63,7 @@ import {
   type ResignDraft,
   type ResignErrors,
 } from "./exits-logic";
+import { Busy } from "@/components/app/busy";
 
 const tierWords = (t: ExitTerms["tier"]) =>
   t === "probation" ? "on probation" : "confirmed";
@@ -219,8 +220,9 @@ export function MySeparation({
                       disabled={busy}
                       onClick={() => void withdraw()}
                     >
-                      <Undo2 aria-hidden="true" className="size-[15px]" />
-                      {busy ? "Withdrawing…" : "Withdraw resignation"}
+                      <Busy busy={busy} label="Withdrawing…" icon={Undo2} iconClassName="size-[15px]">
+                        Withdraw resignation
+                      </Busy>
                     </button>
                   ) : (
                     <button
@@ -595,12 +597,9 @@ function ResignForm({
               className={cn(primaryClass, "h-8 px-3.5")}
               disabled={busy}
             >
-              <Check
-                aria-hidden="true"
-                className="size-3.5"
-                strokeWidth={2.25}
-              />
-              {busy ? "Submitting resignation…" : "Submit resignation"}
+              <Busy busy={busy} label="Submitting resignation…" icon={Check} iconClassName="size-3.5" iconStroke={2.25}>
+                Submit resignation
+              </Busy>
             </button>
           </div>
         </form>

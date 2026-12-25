@@ -19,8 +19,9 @@ export default async function NetworkAccessRoute() {
     <>
       <AppHeader title="Network access" />
       <PageMain>
-        <PageHeader title="Settings" description={`Where people of ${session.organization.name} may sign in from.`} />
-        {manage && <TabLinks label="Settings sections" tabs={SETTINGS_TABS} current="network" />}
+        <PageHeader title="Settings" description={`Where people of ${session.organization.name} may sign in from.`}
+          tabs={manage && <TabLinks label="Settings sections" tabs={SETTINGS_TABS} current="network" />}
+        />
         {view ? (
           <IpAllowlistScreen csrfToken={session.csrfToken} canManage={manage} timeZone={session.organization.timezone} />
         ) : (

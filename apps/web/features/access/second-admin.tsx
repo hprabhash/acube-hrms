@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/features/security/format";
 import { cancelSecondAdmin, getSecondAdmin, requestSecondAdmin, type SecondAdminRequest } from "./access-client";
 import { ConfirmDialog } from "./users-roles";
+import { Busy } from "@/components/app/busy";
 
 function Notice({ title, children, tone = "info" }: { title: string; children: ReactNode; tone?: "info" | "warning" | "success" }) {
   return (
@@ -150,7 +151,9 @@ export function SecondAdminPanel({ api, timeZone }: { api: ApiClient; timeZone: 
               )}
               <div>
                 <button type="submit" className={primaryClass} disabled={busy}>
-                  {busy ? "Sending…" : "Send request"}
+                  <Busy busy={busy} label="Sending…">
+                    Send request
+                  </Busy>
                 </button>
               </div>
             </form>

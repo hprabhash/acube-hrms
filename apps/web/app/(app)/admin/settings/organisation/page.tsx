@@ -18,8 +18,9 @@ export default async function OrganisationSettingsPage() {
     <>
       <AppHeader title="Organisation" />
       <PageMain>
-        <PageHeader title="Settings" description={`The legal details of ${session.organization.name}.`} />
-        {holdsForAllBranches(session.permissions, "organization.settings.manage") && <TabLinks label="Settings sections" tabs={SETTINGS_TABS} current="organisation" />}
+        <PageHeader title="Settings" description={`The legal details of ${session.organization.name}.`}
+          tabs={holdsForAllBranches(session.permissions, "organization.settings.manage") && <TabLinks label="Settings sections" tabs={SETTINGS_TABS} current="organisation" />}
+        />
         {can("organization.settings.view") || can("organization.settings.manage") ? (
           <div className="grid gap-5">
             <LegalDetailsScreen csrfToken={session.csrfToken} />

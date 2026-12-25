@@ -15,6 +15,7 @@ import { FlashMessage, Problem, type Flash } from "@/features/announcements/anno
 import { getHelpdeskSettings, saveHelpdeskSettings, type HelpdeskSettings } from "./helpdesk-client";
 import { targetWords } from "./helpdesk-logic";
 import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
+import { Busy } from "@/components/app/busy";
 
 type Key = "urgent" | "high" | "normal" | "low" | "reopenDays" | "dueSoonPercent";
 type Values = Record<Key, string>;
@@ -223,7 +224,9 @@ function SettingsForm({ api, settings, onSaved }: { api: ApiClient; settings: He
       </section>
       <div className="flex justify-end">
         <button type="submit" className={primaryClass} disabled={busy}>
-          {busy ? "Saving…" : "Save settings"}
+          <Busy busy={busy} label="Saving…">
+            Save settings
+          </Busy>
         </button>
       </div>
     </form>

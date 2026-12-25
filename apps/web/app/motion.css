@@ -139,3 +139,75 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ---- Busy actions with zero layout shift (refinement R3; DesignSystem.dc.html L178-186) ----
+ * A busy button keeps its label in the box, so its width and height never change: the label
+ * turns transparent and three dots fill the button over it. A button that names its leading icon
+ * swaps that icon for a spinner of the same size instead. The overlay (`[data-busyov]`) is a
+ * direct child of the button; the rules below key off it, so no call site changes its classes. */
+:where(button, a):has(> [data-busyov]) {
+  position: relative;
+  color: transparent !important;
+  pointer-events: none;
+  opacity: 1 !important; /* busy is not "unavailable": no dimming (DS L182) */
+}
+:where(button, a):has(> [data-busyov]) > svg {
+  opacity: 0;
+}
+[data-busyov] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  animation: ac-enter var(--duration-fast) var(--ease-standard) both;
+  --ac-enter-opacity: 0;
+}
+@utility ac-dots {
+  display: inline-block;
+  width: 22px;
+  height: 10px;
+  --ac-dot: radial-gradient(circle closest-side, var(--busy-c, var(--ac-fg)) 90%, #0000);
+  background:
+    var(--ac-dot) 0% 50%,
+    var(--ac-dot) 50% 50%,
+    var(--ac-dot) 100% 50%;
+  background-size: calc(100% / 3) 60%;
+  background-repeat: no-repeat;
+  animation: ac-dots 1s infinite linear;
+}
+@keyframes ac-dots {
+  20% { background-position: 0% 0%, 50% 50%, 100% 50%; }
+  40% { background-position: 0% 100%, 50% 0%, 100% 50%; }
+  60% { background-position: 0% 50%, 50% 100%, 100% 0%; }
+  80% { background-position: 0% 50%, 50% 50%, 100% 100%; }
+}
+/* The spinner that stands in for a leading icon: 800 ms a turn (DS L219). */
+@utility animate-ac-spin {
+  animation: ac-spin 0.8s linear infinite;
+}
+@keyframes ac-spin {
+  to { transform: rotate(360deg); }
+}
+/* The skeleton shimmer (DS L216). */
+@utility ac-shimmer {
+  background: linear-gradient(90deg, var(--ac-surface-2) 0%, var(--ac-hover) 50%, var(--ac-surface-2) 100%);
+  background-size: 200% 100%;
+  animation: ac-shimmer 1.4s linear infinite;
+}
+@keyframes ac-shimmer {
+  to { background-position: -200% 0; }
+}
+
+/* Touch targets (candidate accessibility.md: 44×44px below 900px). The 32px buttons keep their look;
+ * an invisible band above and below takes the tap. */
+@utility ac-hit {
+  @media (max-width: 899px) and (pointer: coarse) {
+    position: relative;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -6px 0;
+    }
+  }
+}

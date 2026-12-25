@@ -21,6 +21,7 @@ export default async function LeavePolicyPage({ searchParams }: { searchParams: 
         <PageHeader
           title="Leave policy"
           description="The company's leave types, weekly offs and leave policy, and everyone's requests. These are company settings, provisional until the CA or legal adviser confirms them."
+          tabs={allowed ? <TabLinks label="Leave policy sections" tabs={LEAVE_POLICY_TABS} current={tab} /> : undefined}
         />
         {allowed ? (
           <>
@@ -32,7 +33,6 @@ export default async function LeavePolicyPage({ searchParams }: { searchParams: 
                 </a>
               </p>
             )}
-            <TabLinks label="Leave policy sections" tabs={LEAVE_POLICY_TABS} current={tab} />
             {tab === "policy" ? (
               <LeavePolicySettingsScreen
                 csrfToken={session.csrfToken}

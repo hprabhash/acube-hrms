@@ -19,8 +19,9 @@ export default async function RetentionSettingsRoute() {
     <>
       <AppHeader title="Data retention" />
       <PageMain>
-        <PageHeader title="Settings" description={`How long ${session.organization.name} keeps each kind of record.`} />
-        {manage && <TabLinks label="Settings sections" tabs={SETTINGS_TABS} current="retention" />}
+        <PageHeader title="Settings" description={`How long ${session.organization.name} keeps each kind of record.`}
+          tabs={manage && <TabLinks label="Settings sections" tabs={SETTINGS_TABS} current="retention" />}
+        />
         {view ? <RetentionSettingsScreen csrfToken={session.csrfToken} canManage={manage} /> : <NoAccess what="the data retention settings" />}
       </PageMain>
     </>

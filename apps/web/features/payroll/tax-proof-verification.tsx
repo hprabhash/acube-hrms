@@ -13,7 +13,7 @@
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, CircleAlert, Download, Info, Mail, Search, Send, TriangleAlert } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { buttonClass, cardClass, EmptyState, ErrorState, FormDialog, inputClass, LoadingRows, PageHeader, primaryClass, TextField } from "@/components/app/kit";
+import { buttonClass, cardClass, EmptyState, ErrorState, FormDialog, inputClass, LoadingRows, PageHeader, primaryClass, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
@@ -512,13 +512,13 @@ function ProofSheet({
           </div>
         </div>
         {actions && <div className="flex flex-wrap gap-2 border-b border-ac-border px-5 py-3">{actions}</div>}
-        <div role="tablist" aria-label="Proof sections" className="flex gap-1 border-b border-ac-border px-5">
+        <div role="tablist" aria-label="Proof sections" className={cn(tabStripClass, "mx-0 px-5")}>
           {(
             [
-              ["proof", "Proof"],
-              ["docs", "Documents"],
+              ["proof", "Proof", "receipt"],
+              ["docs", "Documents", "folder"],
             ] as const
-          ).map(([t, words]) => (
+          ).map(([t, words, icon]) => (
             <button
               key={t}
               id={`proof-tab-${t}`}
@@ -536,11 +536,9 @@ function ProofSheet({
                   document.getElementById(`proof-tab-${next}`)?.focus();
                 }
               }}
-              className={cn(
-                "-mb-px border-b-2 px-3 py-2.5 text-[13px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                tab === t ? "border-ac-primary text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-              )}
+              className={cn(tabClass(tab === t), "h-10")}
             >
+              <TabIcon icon={icon} />
               {words}
             </button>
           ))}

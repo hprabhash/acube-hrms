@@ -93,12 +93,12 @@ export function ClientsProjects({ api, tab, today, can, initialQuery = "" }: { a
 
   const data = state.kind === "ok" ? state.data : null;
   const tabs = [
-    { id: "projects", label: "Projects", href: "/projects?tab=projects", count: data?.projects.length },
-    { id: "clients", label: "Clients", href: "/projects?tab=clients", count: data?.clients?.length },
-    ...(can.viewAssignments ? [{ id: "assignments", label: "Assignments", href: "/projects?tab=assignments", count: data?.assignments?.length }] : []),
-    ...(can.viewIncome ? [{ id: "income", label: "Income", href: "/projects/income" }] : []),
+    { id: "projects", label: "Projects", icon: "brief" as const, href: "/projects?tab=projects", count: data?.projects.length },
+    { id: "clients", label: "Clients", icon: "org" as const, href: "/projects?tab=clients", count: data?.clients?.length },
+    ...(can.viewAssignments ? [{ id: "assignments", label: "Assignments", icon: "users" as const, href: "/projects?tab=assignments", count: data?.assignments?.length }] : []),
+    ...(can.viewIncome ? [{ id: "income", label: "Income", icon: "rupee" as const, href: "/projects/income" }] : []),
     // Z-52c (KL-121): the dashboard and planner settings, for those who may change them.
-    ...(can.manageClients ? [{ id: "settings", label: "Settings", href: "/projects/settings" }] : []),
+    ...(can.manageClients ? [{ id: "settings", label: "Settings", icon: "gear" as const, href: "/projects/settings" }] : []),
   ];
   const actions: ReactNode[] = [];
   actions.push(
@@ -125,8 +125,9 @@ export function ClientsProjects({ api, tab, today, can, initialQuery = "" }: { a
   const open = data?.projects.find((p) => p.id === sheet);
   return (
     <>
-      <PageHeader title="Clients & projects" description="Projects exist to organise timesheets: who can log time where, for how long, and against what budget." actions={actions} />
-      <TabLinks label="Project sections" current={tab} tabs={tabs} />
+      <PageHeader title="Clients & projects" description="Projects exist to organise timesheets: who can log time where, for how long, and against what budget." actions={actions}
+          tabs={<TabLinks label="Project sections" current={tab} tabs={tabs} />}
+        />
       {flash && <FlashMessage flash={flash} />}
       {state.kind === "loading" && <LoadingRows rows={4} label="Loading projects" />}
       {state.kind !== "loading" && state.kind !== "ok" && state.kind !== "signed_out" && <ErrorState message={failMessage(state)} onRetry={reload} />}

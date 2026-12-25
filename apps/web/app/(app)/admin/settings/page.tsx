@@ -16,8 +16,9 @@ export default async function SettingsPage() {
     <>
       <AppHeader title="Settings" />
       <PageMain>
-        <PageHeader title="Settings" description={`Security settings for ${session.organization.name}.`} />
-        {holdsForAllBranches(session.permissions, "organization.settings.manage") && <TabLinks label="Settings sections" tabs={SETTINGS_TABS} current="security" />}
+        <PageHeader title="Settings" description={`Security settings for ${session.organization.name}.`}
+          tabs={holdsForAllBranches(session.permissions, "organization.settings.manage") && <TabLinks label="Settings sections" tabs={SETTINGS_TABS} current="security" />}
+        />
         {can("organization.settings.view") ? (
           <SecuritySettingsScreen csrfToken={session.csrfToken} canManage={can("organization.settings.manage")} timeZone={session.organization.timezone} />
         ) : (

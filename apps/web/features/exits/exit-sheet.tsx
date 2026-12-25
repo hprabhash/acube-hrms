@@ -32,7 +32,11 @@ import {
   ErrorState,
   LoadingRows,
   primaryClass,
+  TabIcon,
+  tabClass,
+  tabStripClass,
 } from "@/components/app/kit";
+import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import {
   Dialog,
@@ -214,15 +218,15 @@ export function ExitSheet({
       (e.preventDefault(), onMove(1));
   }
 
-  const tabs: [Tab, string][] = [
-    ["clearance", "Clearance"],
+  const tabs: [Tab, string, TabIconName][] = [
+    ["clearance", "Clearance", "checksq"],
     ...(manages
       ? [
-          ["interview", "Exit interview"] as [Tab, string],
-          ["settlement", "Full & final"] as [Tab, string],
+          ["interview", "Exit interview", "chat"] as [Tab, string, TabIconName],
+          ["settlement", "Full & final", "wallet"] as [Tab, string, TabIconName],
         ]
       : []),
-    ["details", "Details"],
+    ["details", "Details", "info"],
   ];
   function tabKeys(e: KeyboardEvent) {
     const i = tabs.findIndex(([t]) => t === tab);
@@ -556,9 +560,9 @@ export function ExitSheet({
               role="tablist"
               aria-label="Exit"
               onKeyDown={tabKeys}
-              className="flex gap-1 overflow-x-auto border-b border-ac-border px-3"
+              className={cn(tabStripClass, "mx-0 px-3")}
             >
-              {tabs.map(([t, label]) => (
+              {tabs.map(([t, label, icon]) => (
                 <button
                   key={t}
                   id={`${tabsId}-tab-${t}`}
@@ -568,13 +572,9 @@ export function ExitSheet({
                   aria-controls={`${tabsId}-pane`}
                   tabIndex={tab === t ? 0 : -1}
                   onClick={() => setTab(t)}
-                  className={cn(
-                    "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-[13px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                    tab === t
-                      ? "border-ac-primary text-ac-fg"
-                      : "border-transparent text-ac-muted hover:text-ac-fg",
-                  )}
+                  className={cn(tabClass(tab === t), "h-10")}
                 >
+                  <TabIcon icon={icon} />
                   {label}
                 </button>
               ))}

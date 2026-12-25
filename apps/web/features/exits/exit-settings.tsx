@@ -37,6 +37,7 @@ import {
   type SettingsDraft,
 } from "./exits-logic";
 import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
+import { Busy } from "@/components/app/busy";
 
 const LETTER_HINT =
   "Placeholders: {name}, {code}, {designation}, {company}, {joined} and {lwd}. Separate paragraphs with a blank line. The letterhead, date, title and signature are added around the wording.";
@@ -456,7 +457,9 @@ function SettingsForm({
       </section>
       <div className="flex justify-end">
         <button type="submit" className={primaryClass} disabled={busy}>
-          {busy ? "Saving…" : "Save settings"}
+          <Busy busy={busy} label="Saving…">
+            Save settings
+          </Busy>
         </button>
       </div>
     </form>

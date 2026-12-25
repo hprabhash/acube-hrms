@@ -14,7 +14,8 @@ import { Check, ChevronDown, ChevronUp, LifeBuoy, Mail, MessageSquare, Pause, Ro
 import type { ApiClient } from "@acube/api-client";
 import { useFirstErrorFocus } from "@/components/app/first-error-focus";
 import { useFocusAfter } from "@/components/app/focus-after";
-import { buttonClass, ErrorState, FormDialog, inputClass, LoadingRows, primaryClass } from "@/components/app/kit";
+import { buttonClass, ErrorState, FormDialog, inputClass, LoadingRows, primaryClass, TabCount, TabIcon, tabClass, tabStripClass } from "@/components/app/kit";
+import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
@@ -336,10 +337,10 @@ export function TicketSheet({
     );
   }
 
-  const tabs: [Tab, string, number | null][] = [
-    ["details", "Details", null],
-    ["conversation", "Conversation", d ? d.messages.length : null],
-    ["activity", "Activity", d ? d.activity.length : null],
+  const tabs: [Tab, string, number | null, TabIconName][] = [
+    ["details", "Details", null, "info"],
+    ["conversation", "Conversation", d ? d.messages.length : null, "chat"],
+    ["activity", "Activity", d ? d.activity.length : null, "clock"],
   ];
   function tabKeys(e: KeyboardEvent) {
     const i = tabs.findIndex(([x]) => x === tab);
@@ -387,8 +388,8 @@ export function TicketSheet({
               {actions.map(button)}
             </div>
           )}
-          <div role="tablist" aria-label="Ticket" onKeyDown={tabKeys} className="flex gap-1 overflow-x-auto border-b border-ac-border px-3">
-            {tabs.map(([x, label, n]) => (
+          <div role="tablist" aria-label="Ticket" onKeyDown={tabKeys} className={cn(tabStripClass, "mx-0 px-3")}>
+            {tabs.map(([x, label, n, icon]) => (
               <button
                 key={x}
                 id={`${tabsId}-tab-${x}`}
@@ -398,13 +399,11 @@ export function TicketSheet({
                 aria-controls={`${tabsId}-pane`}
                 tabIndex={tab === x ? 0 : -1}
                 onClick={() => setTab(x)}
-                className={cn(
-                  "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-[13px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                  tab === x ? "border-ac-primary text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-                )}
+                className={cn(tabClass(tab === x), "h-10")}
               >
+                <TabIcon icon={icon} />
                 {label}
-                {n !== null && <span className="inline-grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ac-surface-2 px-1 text-[11px] font-semibold text-ac-fg-2 tabular-nums">{n}</span>}
+                {n !== null && <TabCount n={n} />}
               </button>
             ))}
           </div>

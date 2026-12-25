@@ -8,7 +8,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import { useSearchParams } from "next/navigation";
 import { Building2, CircleAlert, LayoutGrid, Plus, Rows3, Search, ShieldOff, ShieldCheck, Send } from "lucide-react";
 import { RadioGroup } from "@/components/app/radio-group";
-import { buttonClass, Busy, cardClass, dangerClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, PageMain, primaryClass, SelectField, TabLinks, TextField } from "@/components/app/kit";
+import { buttonClass, Busy, cardClass, dangerClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, PageMain, primaryClass, SelectField, TabIcon, tabClass, TabLinks, tabStripClass, TextField } from "@/components/app/kit";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -478,13 +478,13 @@ function CompanySheet({
             </DialogDescription>
           </div>
         </div>
-        <div role="tablist" aria-label="Company" className="flex gap-1 border-b border-ac-border px-3">
+        <div role="tablist" aria-label="Company" className={cn(tabStripClass, "mx-0 px-3")}>
           {(
             [
-              ["overview", "Overview"],
-              ["settings", "Settings"],
+              ["overview", "Overview", "org"],
+              ["settings", "Settings", "sliders"],
             ] as const
-          ).map(([x, label]) => (
+          ).map(([x, label, icon]) => (
             <button
               key={x}
               id={`${tabsId}-tab-${x}`}
@@ -502,11 +502,9 @@ function CompanySheet({
                   document.getElementById(`${tabsId}-tab-${next}`)?.focus();
                 }
               }}
-              className={cn(
-                "-mb-px border-b-2 px-2 py-3 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                tab === x ? "border-ac-primary font-semibold text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-              )}
+              className={cn(tabClass(tab === x), "h-10")}
             >
+              <TabIcon icon={icon} />
               {label}
             </button>
           ))}
@@ -704,9 +702,9 @@ type PageData = { companies: Tenant[]; health: readonly CompanyHealth[] };
 // The Companies tabs (design 02-07): every company, the second-administrator requests and the
 // company suspension requests (KL-116).
 const COMPANY_TABS = [
-  { id: "all", label: "All companies", href: "/platform/companies" },
-  { id: "second-admin", label: "Second-admin requests", href: "/platform/companies?tab=second-admin" },
-  { id: "suspension", label: "Suspension requests", href: "/platform/companies?tab=suspension" },
+  { id: "all", label: "All companies", icon: "org" as const, href: "/platform/companies" },
+  { id: "second-admin", label: "Second-admin requests", icon: "crown" as const, href: "/platform/companies?tab=second-admin" },
+  { id: "suspension", label: "Suspension requests", icon: "lock" as const, href: "/platform/companies?tab=suspension" },
 ];
 
 export function PlatformCompaniesPage() {

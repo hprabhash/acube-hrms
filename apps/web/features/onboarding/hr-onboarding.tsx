@@ -15,7 +15,8 @@ import Link from "next/link";
 import { FileText, Laptop, Plus, Settings, TriangleAlert, UserRound } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFocusAfter } from "@/components/app/focus-after";
-import { buttonClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass } from "@/components/app/kit";
+import { buttonClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass, TabCount, TabIcon, tabClass, tabStripClass } from "@/components/app/kit";
+import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -104,7 +105,10 @@ export function HrOnboarding({
 
   // The joiner's view only for managers: IT and payroll receive only their own items (IMP-128),
   // so a preview built from them would not be what the joiner sees.
-  const tabs: [View, string, number | undefined][] = [["pipeline", "HR pipeline", waiting], ...(manages ? [["preview", "New joiner's view", undefined] as [View, string, undefined]] : [])];
+  const tabs: [View, string, number | undefined, TabIconName][] = [
+    ["pipeline", "HR pipeline", waiting, "users"],
+    ...(manages ? [["preview", "New joiner's view", undefined, "ucircle"] as [View, string, undefined, TabIconName]] : []),
+  ];
   function tabKeys(e: KeyboardEvent) {
     const i = tabs.findIndex(([t]) => t === view);
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? tabs.length - 1 : 0;
@@ -140,8 +144,8 @@ export function HrOnboarding({
           )
         }
       />
-      <div role="tablist" aria-label="Sections" onKeyDown={tabKeys} className="flex gap-1 overflow-x-auto border-b border-ac-border">
-        {tabs.map(([t, label, n]) => (
+      <div role="tablist" aria-label="Sections" onKeyDown={tabKeys} className={tabStripClass}>
+        {tabs.map(([t, label, n, icon]) => (
           <button
             key={t}
             id={`${tabsId}-${t}`}
@@ -151,16 +155,14 @@ export function HrOnboarding({
             aria-controls={`${tabsId}-pane`}
             tabIndex={view === t ? 0 : -1}
             onClick={() => setView(t)}
-            className={cn(
-              "-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-[13px] font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-              view === t ? "border-ac-primary text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-            )}
+            className={tabClass(view === t)}
           >
+            <TabIcon icon={icon} />
             {label}
             {n !== undefined && (
               <>
                 {" "}
-                <span className="rounded-full bg-ac-surface-2 px-1.5 text-[11px] font-semibold text-ac-fg-2 tabular-nums">{n}</span>
+                <TabCount n={n} />
               </>
             )}
           </button>

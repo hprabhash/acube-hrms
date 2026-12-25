@@ -1,8 +1,6 @@
 "use client";
 // Shared pieces of My profile · Security: cards, buttons, status pills and list states.
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
-import { Loader2 } from "lucide-react";
-import { primaryHover } from "@/components/app/kit";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Notice } from "@/features/auth/form-parts";
@@ -27,24 +25,11 @@ export function ProblemNotice({ problem }: { problem: Problem | null }) {
   );
 }
 
-export const cardClass = "rounded-xl border border-ac-border bg-ac-card";
-export const buttonClass =
-  "h-9 rounded-lg border border-ac-border bg-ac-card px-3 text-[13px] font-medium text-ac-fg shadow-none hover:bg-ac-hover";
-export const primaryClass =
-  `h-9 rounded-lg bg-ac-primary px-3 text-[13px] font-semibold text-ac-primary-fg ${primaryHover}`;
-// The design system has no filled danger button that keeps contrast in dark
-// mode (white on the dark theme's light red fails), so danger uses the soft pair.
-export const dangerClass =
-  "h-9 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 text-[13px] font-semibold text-ac-error hover:bg-ac-error-soft/80";
+// One button family for the app (UX-F-052): the security pages use the kit's classes.
+import { buttonClass, cardClass, dangerClass, primaryClass } from "@/components/app/kit";
+export { buttonClass, cardClass, dangerClass, primaryClass };
 
-export function Busy({ busy, label, children }: { busy: boolean; label: string; children: ReactNode }) {
-  return (
-    <>
-      {busy && <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
-      {busy ? label : children}
-    </>
-  );
-}
+export { Busy } from "@/components/app/busy";
 
 export function Section({
   title,

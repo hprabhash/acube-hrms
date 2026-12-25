@@ -281,7 +281,9 @@ describe("SecuritySettings", () => {
       await fill(user, "Old-Password-1", "Brand-New-Pass-42");
       expect(a.changePassword).toHaveBeenCalledWith({ currentPassword: "Old-Password-1", newPassword: "Brand-New-Pass-42" });
       await waitFor(() => expect(onDone).toHaveBeenCalledWith("password"));
-      expect((within(passwordRegion()).getByRole("button", { name: "Saving…" }) as HTMLButtonElement).disabled).toBe(true);
+      const busy = within(passwordRegion()).getByRole("button", { name: "Save password" }) as HTMLButtonElement;
+      expect(busy.disabled).toBe(true);
+      expect(busy.getAttribute("aria-busy")).toBe("true");
     });
 
     it("marks a wrong current password and keeps focus on it", async () => {

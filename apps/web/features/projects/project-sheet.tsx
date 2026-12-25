@@ -6,7 +6,8 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { CircleAlert, TriangleAlert } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { ErrorState, LoadingRows, buttonClass, primaryClass } from "@/components/app/kit";
+import { ErrorState, LoadingRows, TabIcon, buttonClass, primaryClass, tabClass, tabStripClass } from "@/components/app/kit";
+import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -37,10 +38,10 @@ export function ProjectSheet({
   const [tab, setTab] = useState<Tab>("overview");
   const tl = timeline(p.startDate, p.endDate ?? null, p.status, today);
   const b = budget(p.approvedHours, p.estimatedHours ?? null, p.warnAtPercent);
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "overview", label: "Overview" },
-    { id: "hours", label: "Hours" },
-    ...(team ? [{ id: "team" as const, label: `Team ${team.filter((a) => assignmentState(a, today) !== "ended").length}` }] : []),
+  const tabs: { id: Tab; label: string; icon: TabIconName }[] = [
+    { id: "overview", label: "Overview", icon: "gauge" },
+    { id: "hours", label: "Hours", icon: "clock" },
+    ...(team ? [{ id: "team" as const, label: `Team ${team.filter((a) => assignmentState(a, today) !== "ended").length}`, icon: "users" as const }] : []),
   ];
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -58,7 +59,7 @@ export function ProjectSheet({
           </div>
         </div>
         {actions && <div className="flex flex-wrap gap-2 border-b border-ac-border px-5 py-3">{actions}</div>}
-        <div role="tablist" aria-label="Project sections" className="flex gap-1 border-b border-ac-border px-5">
+        <div role="tablist" aria-label="Project sections" className={cn(tabStripClass, "mx-0 px-5")}>
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -68,11 +69,9 @@ export function ProjectSheet({
               aria-selected={tab === t.id}
               aria-controls="sheet-panel"
               onClick={() => setTab(t.id)}
-              className={cn(
-                "-mb-px border-b-2 px-2 py-2.5 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                tab === t.id ? "border-ac-primary font-semibold text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-              )}
+              className={cn(tabClass(tab === t.id), "h-10")}
             >
+              <TabIcon icon={t.icon} />
               {t.label}
             </button>
           ))}

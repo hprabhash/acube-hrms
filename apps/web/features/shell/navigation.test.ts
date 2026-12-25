@@ -220,12 +220,12 @@ describe("buildMenu", () => {
     const ids = buildMenu([branchPolicies]).flatMap((s) => s.items.map((i) => i.id));
     expect(ids).not.toContain("hr-policies");
     expect(ids).not.toContain("policy-settings");
-    expect(MENU.flatMap((s) => s.items).find((i) => i.id === "my-policies")).toMatchObject({ label: "Policies", href: "/policies", icon: "BookOpen" });
+    expect(MENU.flatMap((s) => s.items).find((i) => i.id === "my-policies")).toMatchObject({ label: "Policies", href: "/policies", icon: "Book" }); // the design's handbook icon (UX-A-002)
   });
 
   it("shows Appraisals to everyone and HR's appraisals under People to appraisals.manage (IMP-183)", () => {
     const items = MENU.flatMap((s) => s.items);
-    expect(items.find((i) => i.id === "appraisals")).toMatchObject({ label: "Appraisals", href: "/appraisals", icon: "Award" });
+    expect(items.find((i) => i.id === "appraisals")).toMatchObject({ label: "Appraisals", href: "/appraisals", icon: "Star" }); // the design's appraisal icon (UX-A-002)
     expect(items.find((i) => i.id === "appraisals")?.anyOf).toBeUndefined();
     expect(shape(["appraisals.manage"]).find(([id]) => id === "people")?.[1]).toContain("hr-appraisals");
     expect(shape([]).find(([id]) => id === "people")).toBeUndefined();

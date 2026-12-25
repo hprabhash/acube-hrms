@@ -16,11 +16,11 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   // The caller's own assignment scope, as the session reports access.roles.assign (KL-77).
   const assign = session.permissions.find((p) => p.code === "access.roles.assign");
   const tabs = [
-    ...(can("access.roles.view") ? [{ id: "roles", label: "Roles & permissions" }] : []),
-    ...(can("users.view") ? [{ id: "people", label: "People" }] : []),
-    ...(can("access.roles.assign") || can("users.manage") ? [{ id: "requests", label: "Security requests" }] : []),
-    ...(can("users.view") ? [{ id: "sessions", label: "Signed in now" }] : []),
-    ...(assign?.scope === "all" ? [{ id: "second-admin", label: "Second administrator" }] : []),
+    ...(can("access.roles.view") ? [{ id: "roles", label: "Roles & permissions", icon: "lock" as const }] : []),
+    ...(can("users.view") ? [{ id: "people", label: "People", icon: "ucircle" as const }] : []),
+    ...(can("access.roles.assign") || can("users.manage") ? [{ id: "requests", label: "Security requests", icon: "ushield" as const }] : []),
+    ...(can("users.view") ? [{ id: "sessions", label: "Signed in now", icon: "users" as const }] : []),
+    ...(assign?.scope === "all" ? [{ id: "second-admin", label: "Second administrator", icon: "crown" as const }] : []),
   ];
   const tab = tabs.find((t) => t.id === raw)?.id ?? tabs[0]?.id;
   const assignScope = { all: assign?.scope === "all", branchIds: assign?.branchIds ?? [] };
@@ -33,10 +33,10 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         <PageHeader
           title="Users & roles"
           description="Grant roles and manage sign-in. The database checks every change; this screen only shows what the server answers."
+          tabs={tab ? <TabLinks label="Users and roles sections" current={tab} tabs={tabs.map((t) => ({ ...t, href: `/admin/users?tab=${t.id}` }))} /> : undefined}
         />
         {tab ? (
           <>
-            <TabLinks label="Users and roles sections" current={tab} tabs={tabs.map((t) => ({ ...t, href: `/admin/users?tab=${t.id}` }))} />
             {tab === "roles" ? (
               <RolesScreen csrfToken={session.csrfToken} canEdit={can("access.roles.assign")} />
             ) : tab === "requests" ? (

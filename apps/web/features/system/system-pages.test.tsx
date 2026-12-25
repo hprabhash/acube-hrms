@@ -103,8 +103,11 @@ describe("UnavailableState (503)", () => {
 
   it("says it is checking while a check is running, and keeps the button usable afterwards", () => {
     const { rerender } = render(<UnavailableState onRetry={() => {}} checking />);
-    const button = screen.getByRole("button", { name: "Checking…" });
+    // Busy keeps the button's name and size (R3) and says so to assistive technology.
+    const button = screen.getByRole("button", { name: "Try again" });
     expect(button.hasAttribute("disabled")).toBe(true);
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(screen.getByRole("status").textContent).toBe("Checking");
     rerender(<UnavailableState onRetry={() => {}} />);
     expect(screen.getByRole("button", { name: "Try again" }).hasAttribute("disabled")).toBe(false);
   });

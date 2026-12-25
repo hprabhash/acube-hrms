@@ -13,7 +13,8 @@ import Link from "next/link";
 import { ArrowRight, Check, ChevronDown, ChevronUp, CircleAlert, Mail, Pause, Pencil, UserX } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFocusAfter } from "@/components/app/focus-after";
-import { buttonClass, ErrorState, FormDialog, LoadingRows, primaryClass, TextField } from "@/components/app/kit";
+import { buttonClass, ErrorState, FormDialog, LoadingRows, primaryClass, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
+import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
@@ -323,9 +324,9 @@ export function OnboardingSheet({
     );
   }
 
-  const tabs: [Tab, string][] = [
-    ["checklist", "Checklist"],
-    ["details", "Details"],
+  const tabs: [Tab, string, TabIconName][] = [
+    ["checklist", "Checklist", "checksq"],
+    ["details", "Details", "info"],
   ];
   function tabKeys(e: KeyboardEvent) {
     const i = tabs.findIndex(([t]) => t === tab);
@@ -413,8 +414,8 @@ export function OnboardingSheet({
               {`Withdrawn${x.withdrawnAt ? ` on ${fullDay(x.withdrawnAt.slice(0, 10))}` : ""}${x.withdrawnReason ? `: ${x.withdrawnReason}` : "."}`}
             </p>
           )}
-          <div role="tablist" aria-label="Record" onKeyDown={tabKeys} className="flex gap-1 border-b border-ac-border px-3">
-            {tabs.map(([t, label]) => (
+          <div role="tablist" aria-label="Record" onKeyDown={tabKeys} className={cn(tabStripClass, "mx-0 px-3")}>
+            {tabs.map(([t, label, icon]) => (
               <button
                 key={t}
                 id={`${tabsId}-tab-${t}`}
@@ -424,11 +425,9 @@ export function OnboardingSheet({
                 aria-controls={`${tabsId}-pane`}
                 tabIndex={tab === t ? 0 : -1}
                 onClick={() => setTab(t)}
-                className={cn(
-                  "-mb-px border-b-2 px-3 py-2.5 text-[13px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                  tab === t ? "border-ac-primary text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-                )}
+                className={cn(tabClass(tab === t), "h-10")}
               >
+                <TabIcon icon={icon} />
                 {label}
               </button>
             ))}

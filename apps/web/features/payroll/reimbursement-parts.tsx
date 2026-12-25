@@ -8,8 +8,9 @@
 // with a claim (IMP-166), each downloadable through a short-lived link.
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, CircleAlert, Download, Receipt, Search, TriangleAlert, X } from "lucide-react";
+import type { TabIconName } from "@/components/app/tab-icons";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { buttonClass, cardClass, dangerClass, FormDialog, inputClass, TextField } from "@/components/app/kit";
+import { buttonClass, cardClass, dangerClass, FormDialog, inputClass, TabCount, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { goToSignIn } from "@/components/app/use-load";
@@ -20,6 +21,7 @@ import { FileChip, isWebUrl } from "@/features/files/file-parts";
 import { formatSize } from "@/features/files/upload";
 import type { Claim } from "./payroll-client";
 import { money, monthName, paise, shortMonth } from "./payroll-logic";
+import { Busy } from "@/components/app/busy";
 
 export type Person = Schemas["RunPeople"];
 export type ClaimRow = { claim: Claim; employee?: Person };
@@ -148,7 +150,7 @@ export function Messages({ flash, problem }: { flash: Flash; problem: string | n
 
 // ---- Header tabs (L1045-1048) ----
 
-export function SectionTabs<T extends string>({ tabs, value, onChange }: { tabs: [T, string][]; value: T; onChange: (t: T) => void }) {
+export function SectionTabs<T extends string>({ tabs, value, onChange }: { tabs: [T, string, TabIconName, number?][]; value: T; onChange: (t: T) => void }) {
   function keys(e: KeyboardEvent) {
     const i = tabs.findIndex(([id]) => id === value);
     const next = e.key === "ArrowRight" ? tabs[(i + 1) % tabs.length] : e.key === "ArrowLeft" ? tabs[(i + tabs.length - 1) % tabs.length] : e.key === "Home" ? tabs[0] : e.key === "End" ? tabs.at(-1) : undefined;
@@ -159,8 +161,8 @@ export function SectionTabs<T extends string>({ tabs, value, onChange }: { tabs:
     }
   }
   return (
-    <div role="tablist" aria-label="Sections" onKeyDown={keys} className="flex gap-1 overflow-x-auto border-b border-ac-border">
-      {tabs.map(([id, label]) => (
+    <div role="tablist" aria-label="Sections" onKeyDown={keys} className={tabStripClass}>
+      {tabs.map(([id, label, icon, count]) => (
         <button
           key={id}
           id={`claims-tab-${id}`}
@@ -170,12 +172,11 @@ export function SectionTabs<T extends string>({ tabs, value, onChange }: { tabs:
           aria-controls={`claims-pane-${id}`}
           tabIndex={value === id ? 0 : -1}
           onClick={() => onChange(id)}
-          className={cn(
-            "-mb-px shrink-0 border-b-2 px-3 py-2.5 text-[13px] font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-            value === id ? "border-ac-primary text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-          )}
+          className={tabClass(value === id)}
         >
+          <TabIcon icon={icon} />
           {label}
+          {count !== undefined && <TabCount n={count} />}
         </button>
       ))}
     </div>
@@ -591,7 +592,9 @@ export function ClaimSheet({
                   <p className="text-ac-fg-2">{`Remove ${asking.name} from this claim? It can't be added back; to add bills, withdraw the claim and claim again.`}</p>
                   <div className="flex gap-2">
                     <button type="button" className={cn(dangerClass, "h-8")} disabled={removing} onClick={() => void remove()}>
-                      {removing ? "Removing…" : "Remove bill"}
+                      <Busy busy={removing} label="Removing…">
+                        Remove bill
+                      </Busy>
                     </button>
                     <button type="button" className={cn(buttonClass, "h-8")} disabled={removing} onClick={() => setAsking(null)}>
                       Keep it

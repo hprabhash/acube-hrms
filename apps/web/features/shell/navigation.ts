@@ -1,4 +1,5 @@
-// The sidebar menu (navigation-flows.md §4, candidate r1; icons from
+// The sidebar menu (navigation-flows.md §4, candidate r1; icons from the design export of
+// 2026-12-12, Main.dc.html NAVSETS, where it names one (UX-A-002); otherwise
 // 04-components/nav-icons.csv). Only modules that are approved and in the
 // contract are listed (IMP-042). Reserved modules (work from home and the rest) are
 // absent until their business rules are approved; payroll joined on provisional rules
@@ -73,7 +74,15 @@ export type IconName =
   | "Award"
   | "Star"
   | "Eraser"
-  | "UsersRound";
+  | "UsersRound"
+  | "ClipboardList"
+  | "SquareKanban"
+  | "Ticket"
+  | "Book"
+  | "CircleCheckBig"
+  | "Building2"
+  | "Stamp"
+  | "ShieldCheck";
 
 export interface MenuItem {
   id: string;
@@ -135,13 +144,13 @@ export const MENU: MenuSection[] = [
         id: "timesheets",
         label: "Timesheets",
         href: "/timesheets",
-        icon: "FileSpreadsheet",
+        icon: "ClipboardList",
       },
       {
         id: "my-projects",
         label: "My projects",
         href: "/me/projects",
-        icon: "FolderKanban",
+        icon: "SquareKanban",
       },
       {
         id: "holidays",
@@ -195,7 +204,7 @@ export const MENU: MenuSection[] = [
         id: "my-reimbursements",
         label: "Reimbursements",
         href: "/reimbursements",
-        icon: "Receipt",
+        icon: "Ticket",
       },
       {
         id: "my-assets",
@@ -218,7 +227,7 @@ export const MENU: MenuSection[] = [
         id: "my-policies",
         label: "Policies",
         href: "/policies",
-        icon: "BookOpen",
+        icon: "Book",
       },
     ],
   },
@@ -258,7 +267,7 @@ export const MENU: MenuSection[] = [
         id: "appraisals",
         label: "Appraisals",
         href: "/appraisals",
-        icon: "Award",
+        icon: "Star",
       },
     ],
   },
@@ -287,7 +296,7 @@ export const MENU: MenuSection[] = [
         id: "approvals",
         label: "Approvals",
         href: "/team/approvals",
-        icon: "ListChecks",
+        icon: "CircleCheckBig",
         anyOf: ["approvals.decide", "leave.manage"],
       },
       {
@@ -407,7 +416,7 @@ export const MENU: MenuSection[] = [
         id: "hr-appraisals",
         label: "Appraisals",
         href: "/hr/appraisals",
-        icon: "Star",
+        icon: "Award",
         anyOf: ["appraisals.manage"],
       },
       {
@@ -450,7 +459,7 @@ export const MENU: MenuSection[] = [
         id: "branches",
         label: "Branches & departments",
         href: "/organisation/structure",
-        icon: "Network",
+        icon: "Building2",
         anyOf: ["organization.structure.view"],
       },
       {
@@ -509,7 +518,7 @@ export const MENU: MenuSection[] = [
         id: "tax-declarations",
         label: "Tax declarations",
         href: "/payroll/declarations",
-        icon: "ReceiptText",
+        icon: "Receipt",
         // Salary readers, and run managers, whose computing reads submissions (00046).
         anyOf: ["payroll.salary.view", "payroll.salary.manage", "payroll.runs.manage"],
         // Scope sweep 2026-12-24: the API needs the code for every branch.
@@ -563,7 +572,7 @@ export const MENU: MenuSection[] = [
         id: "statutory-filings",
         label: "Statutory filings",
         href: "/payroll/statutory",
-        icon: "FileCheck",
+        icon: "Stamp",
         anyOf: ["payroll.runs.manage"],
         allBranches: true,
       },
@@ -645,7 +654,7 @@ export const MENU: MenuSection[] = [
         id: "users-roles",
         label: "Users & roles",
         href: "/admin/users",
-        icon: "ShieldUser",
+        icon: "ShieldCheck",
         anyOf: ["access.roles.view", "users.view"],
       },
       {

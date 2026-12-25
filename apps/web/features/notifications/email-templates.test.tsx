@@ -129,7 +129,10 @@ describe("EmailTemplates", () => {
     render(<EmailTemplates api={client} organization="ATS Technologies" />);
     const editor = await screen.findByRole("region", { name: "Leave request" });
     await user.click(within(editor).getByRole("button", { name: "Send test" }));
-    expect((within(editor).getByRole("button", { name: /Sending/ }) as HTMLButtonElement).disabled).toBe(true);
+    // Busy keeps the button's name and size (R3): it is disabled and marked busy, not relabelled.
+    const sending = within(editor).getByRole("button", { name: "Send test" }) as HTMLButtonElement;
+    expect(sending.disabled).toBe(true);
+    expect(sending.getAttribute("aria-busy")).toBe("true");
     release([200, { delivery: "console" }]);
     expect(await within(editor).findByRole("status", { name: "Test sent to your email" })).toBeTruthy();
   });

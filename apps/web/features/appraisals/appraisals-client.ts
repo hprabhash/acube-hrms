@@ -69,8 +69,8 @@ export const saveSettings = (api: ApiClient, body: AppraisalSettingsPut, etag: s
 
 /** The tabs of the employee's Appraisals page. */
 export const APPRAISAL_TABS = [
-  { id: "mine", label: "My appraisal", href: "/appraisals" },
-  { id: "team", label: "Team reviews", href: "/appraisals/team" },
+  { id: "mine", label: "My appraisal", icon: "user" as const, href: "/appraisals" },
+  { id: "team", label: "Team reviews", icon: "users" as const, href: "/appraisals/team" },
 ];
 
 /** The stages in order, as the stage strip shows them. */

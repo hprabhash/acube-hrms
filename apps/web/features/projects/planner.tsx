@@ -35,6 +35,7 @@ import {
   type Tone,
 } from "./planner-logic";
 import { createAssignmentKeyed, formatDate, getResourcePlanner, listAllAssignments, listAllProjects, updateAssignment, type Assignment, type Project } from "./projects-client";
+import { Busy } from "@/components/app/busy";
 
 const RANGE = 12;
 const BG: Record<Tone, string> = { c1: "bg-ac-c1", c2: "bg-ac-c2", c3: "bg-ac-c3", c4: "bg-ac-c4", c5: "bg-ac-c5", c6: "bg-ac-c6", other: "bg-ac-muted" };
@@ -417,7 +418,9 @@ function AdjustDrawer({
               />
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={cn(primaryClass, "h-8 px-3")} disabled={busy || !Array.isArray(projects)} onClick={() => void saveAdd()}>
-                  {busy ? "Adding…" : "Add assignment"}
+                  <Busy busy={busy} label="Adding…">
+                    Add assignment
+                  </Busy>
                 </button>
                 <button type="button" className={cn(buttonClass, "h-8 px-3")} disabled={busy} onClick={() => begin(null)}>
                   Cancel

@@ -18,10 +18,11 @@ export default async function NotificationSettingsPage() {
     <>
       <AppHeader title="Notifications" />
       <PageMain>
-        <PageHeader title="Settings" description={`What people at ${session.organization.name} are told, and how.`} />
+        <PageHeader title="Settings" description={`What people at ${session.organization.name} are told, and how.`}
+          tabs={manages ? <TabLinks label="Settings sections" tabs={SETTINGS_TABS} current="notifications" /> : undefined}
+        />
         {manages ? (
           <>
-            <TabLinks label="Settings sections" tabs={SETTINGS_TABS} current="notifications" />
             <NotificationSettingsScreen csrfToken={session.csrfToken} />
           </>
         ) : (

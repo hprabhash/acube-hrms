@@ -17,10 +17,11 @@ export default async function EmailTemplatesPage() {
     <>
       <AppHeader title="Email templates" />
       <PageMain>
-        <PageHeader title="Integrations" description="What the portal connects to, as it is today, and the emails it sends." />
+        <PageHeader title="Integrations" description="What the portal connects to, as it is today, and the emails it sends."
+          tabs={manages ? <TabLinks label="Integrations sections" tabs={INTEGRATIONS_TABS} current="email-templates" /> : undefined}
+        />
         {manages ? (
           <>
-            <TabLinks label="Integrations sections" tabs={INTEGRATIONS_TABS} current="email-templates" />
             <EmailTemplatesScreen csrfToken={session.csrfToken} organization={session.organization.name} />
           </>
         ) : (

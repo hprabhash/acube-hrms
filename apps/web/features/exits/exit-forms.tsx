@@ -58,6 +58,7 @@ import {
   type StartDraft,
   type StartErrors,
 } from "./exits-logic";
+import { Busy } from "@/components/app/busy";
 
 export const fieldLabel = "text-[13px] font-semibold text-ac-fg";
 export const fieldInput = cn(inputClass, "h-[38px] bg-ac-surface-2");
@@ -357,12 +358,9 @@ export function StartExitForm({
               className={cn(primaryClass, "h-8 px-3.5")}
               disabled={busy}
             >
-              <Check
-                aria-hidden="true"
-                className="size-3.5"
-                strokeWidth={2.25}
-              />
-              {busy ? "Starting separation…" : "Start separation"}
+              <Busy busy={busy} label="Starting separation…" icon={Check} iconClassName="size-3.5" iconStroke={2.25}>
+                Start separation
+              </Busy>
             </button>
           </div>
         </form>

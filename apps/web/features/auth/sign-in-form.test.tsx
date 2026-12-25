@@ -126,8 +126,11 @@ describe("SignInForm", () => {
     render(<SignInForm actions={a} onSignedIn={() => {}} />);
     await fill(user);
     await user.click(screen.getByRole("button", { name: "Sign in" }));
-    const busy = screen.getByRole("button", { name: "Signing in…" }) as HTMLButtonElement;
+    // The button keeps its name and size while busy (R3): it is marked busy, not relabelled.
+    const busy = screen.getByRole("button", { name: "Sign in" }) as HTMLButtonElement;
+    expect(busy.getAttribute("aria-busy")).toBe("true");
     expect(busy.disabled).toBe(true);
+    expect(screen.getAllByRole("status").some((s) => s.textContent === "Signing in")).toBe(true);
     await user.click(busy);
     expect(a.signIn).toHaveBeenCalledOnce();
     release({ kind: "invalid" });

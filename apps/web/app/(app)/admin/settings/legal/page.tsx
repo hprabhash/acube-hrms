@@ -18,8 +18,9 @@ export default async function LegalSettingsRoute() {
     <>
       <AppHeader title="Privacy and acceptable use" />
       <PageMain>
-        <PageHeader title="Settings" description={`The privacy notice and acceptable use policy of ${session.organization.name}.`} />
-        {manage && <TabLinks label="Settings sections" tabs={SETTINGS_TABS} current="legal" />}
+        <PageHeader title="Settings" description={`The privacy notice and acceptable use policy of ${session.organization.name}.`}
+          tabs={manage && <TabLinks label="Settings sections" tabs={SETTINGS_TABS} current="legal" />}
+        />
         {manage ? <LegalSettingsScreen csrfToken={session.csrfToken} /> : <NoAccess what="the privacy and acceptable use texts" />}
       </PageMain>
     </>

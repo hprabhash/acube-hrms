@@ -16,8 +16,9 @@ export default async function AppraisalsPage() {
     <>
       <AppHeader title="Appraisals" />
       <PageMain>
-        <PageHeader title="Appraisals" description="Your yearly appraisal: your self-review, your manager's rating with comments, and HR's sign-off. No effect on pay." />
-        <TabLinks label="Appraisals" tabs={APPRAISAL_TABS} current="mine" />
+        <PageHeader title="Appraisals" description="Your yearly appraisal: your self-review, your manager's rating with comments, and HR's sign-off. No effect on pay."
+          tabs={<TabLinks label="Appraisals" tabs={APPRAISAL_TABS} current="mine" />}
+        />
         <MyAppraisalsScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} />
       </PageMain>
     </>

@@ -12,7 +12,7 @@ const isNarrow = (page: Page) => (page.viewportSize()?.width ?? 1440) < 900;
 
 async function openMenu(page: Page) {
   if (isNarrow(page)) {
-    await page.getByRole("button", { name: "Toggle navigation" }).click();
+    await page.getByRole("button", { name: "Open navigation" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
   }
   return page.getByRole("navigation", { name: "Main" });
@@ -116,7 +116,8 @@ test("the desktop sidebar collapses to icons and remembers it", async ({
     (await page.locator('[data-slot="sidebar-inner"]').boundingBox())?.width ??
     0;
   expect(Math.round(await width())).toBe(256);
-  await page.getByRole("button", { name: "Toggle navigation" }).click();
+  // UX-A-003: the toggle is named for what it does.
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
   await expect.poll(async () => Math.round(await width())).toBe(64);
   await page.reload();
   await expect.poll(async () => Math.round(await width())).toBe(64);

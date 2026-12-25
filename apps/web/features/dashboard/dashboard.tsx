@@ -367,11 +367,11 @@ function Tile({
  * text sizes (each a non-breaking space), so the tile replaces it without moving anything
  * (NFR-04a: on a phone the tiles stack, and a shorter bar shifted the page by CLS 0.13). */
 function TileLoading({ label }: { label: string }) {
-  const line = "rounded bg-ac-hover text-transparent";
+  const line = "ac-shimmer rounded text-transparent";
   return (
     <div role="status" aria-label={label} className="dtile">
-      <span aria-hidden="true" className="dtile-ic animate-pulse bg-ac-hover" />
-      <span aria-hidden="true" className="grid min-w-0 flex-1 animate-pulse justify-items-start">
+      <span aria-hidden="true" className="dtile-ic ac-shimmer" />
+      <span aria-hidden="true" className="grid min-w-0 flex-1 justify-items-start">
         <span data-tile-line className={cn(line, "w-20 text-[12px]")}>{"\u00a0"}</span>
         <span data-tile-line className={cn(line, "w-16 text-[15px] font-[650]")}>{"\u00a0"}</span>
         <span data-tile-line className={cn(line, "w-28 text-[11px]")}>{"\u00a0"}</span>

@@ -19,10 +19,10 @@ export default async function LeaveEncashmentsPage() {
         <PageHeader
           title="Leave policy"
           description="The company's leave types, weekly offs and leave policy, and everyone's requests. These are company settings, provisional until the CA or legal adviser confirms them."
+          tabs={allowed ? <TabLinks label="Leave policy sections" tabs={LEAVE_POLICY_TABS} current="encashments" /> : undefined}
         />
         {allowed ? (
           <>
-            <TabLinks label="Leave policy sections" tabs={LEAVE_POLICY_TABS} current="encashments" />
             <EncashmentRequestsScreen csrfToken={session.csrfToken} />
           </>
         ) : (

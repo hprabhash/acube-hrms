@@ -8,7 +8,8 @@
 // (IMP-107) are for salary readers.
 import { createContext, useContext, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { cardClass, EmptyState, ErrorState, LoadingRows, SelectField, TextField } from "@/components/app/kit";
+import { cardClass, EmptyState, ErrorState, LoadingRows, SelectField, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
+import type { TabIconName } from "@/components/app/tab-icons";
 import { useLoad, type Loaded } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -26,13 +27,13 @@ import {
 } from "./report-logic";
 
 type Tab = "register" | "department" | "structure" | "declarations" | "ytd" | "gratuity";
-const TABS: { id: Tab; label: string; runs: boolean }[] = [
-  { id: "register", label: "Salary register", runs: true },
-  { id: "department", label: "Cost by department", runs: true },
-  { id: "structure", label: "Salary structure", runs: false },
-  { id: "declarations", label: "Tax declarations", runs: false },
-  { id: "ytd", label: "Year to date", runs: true },
-  { id: "gratuity", label: "Gratuity liability", runs: false },
+const TABS: { id: Tab; label: string; runs: boolean; icon: TabIconName }[] = [
+  { id: "register", label: "Salary register", runs: true, icon: "sheet" },
+  { id: "department", label: "Cost by department", runs: true, icon: "chart" },
+  { id: "structure", label: "Salary structure", runs: false, icon: "layers" },
+  { id: "declarations", label: "Tax declarations", runs: false, icon: "receipt" },
+  { id: "ytd", label: "Year to date", runs: true, icon: "trend" },
+  { id: "gratuity", label: "Gratuity liability", runs: false, icon: "scale" },
 ];
 
 const num = (v: string) => <span className="tabular-nums">{money(v)}</span>;
@@ -75,7 +76,7 @@ export function PayrollReports({
   return (
     <Exporting.Provider value={canExport ? { api, openUrl } : null}>
     <div className="grid min-w-0 gap-4">
-      <div role="tablist" aria-label="Payroll reports" onKeyDown={keyTabs} className="flex gap-1 overflow-x-auto border-b border-ac-border">
+      <div role="tablist" aria-label="Payroll reports" onKeyDown={keyTabs} className={tabStripClass}>
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -89,11 +90,9 @@ export function PayrollReports({
             aria-controls={`report-pane-${t.id}`}
             tabIndex={tab === t.id ? 0 : -1}
             onClick={() => setTab(t.id)}
-            className={cn(
-              "-mb-px shrink-0 border-b-2 px-3 py-2.5 text-[13px] font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-              tab === t.id ? "border-ac-primary text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-            )}
+            className={tabClass(tab === t.id)}
           >
+            <TabIcon icon={t.icon} />
             {t.label}
           </button>
         ))}

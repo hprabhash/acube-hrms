@@ -18,6 +18,7 @@ import { Problem } from "@/features/announcements/announcement-parts";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import { raiseTicket, type Category, type Priority, type TicketDetail } from "./helpdesk-client";
 import { CATEGORIES, CATEGORY_WORDS, formErrors, PRIORITIES, PRIORITY, serverErrors, toInput, type Draft, type DraftErrors, type DraftField } from "./helpdesk-logic";
+import { Busy } from "@/components/app/busy";
 
 export type Preset = { category: Category; subject: string };
 
@@ -180,8 +181,9 @@ export function RaiseTicketForm({ api, preset, onClose, onDone }: { api: ApiClie
               Cancel
             </button>
             <button type="submit" className={cn(primaryClass, "h-8 px-3.5")} disabled={busy}>
-              <Check aria-hidden="true" className="size-3.5" strokeWidth={2.25} />
-              {busy ? "Submitting…" : "Submit ticket"}
+              <Busy busy={busy} label="Submitting…" icon={Check} iconClassName="size-3.5" iconStroke={2.25}>
+                Submit ticket
+              </Busy>
             </button>
           </div>
         </form>

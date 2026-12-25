@@ -18,10 +18,11 @@ export default async function IntegrationsRoute() {
     <>
       <AppHeader title="Integrations" />
       <PageMain>
-        <PageHeader title="Integrations" description="What the portal connects to, as it is today, and the emails it sends." />
+        <PageHeader title="Integrations" description="What the portal connects to, as it is today, and the emails it sends."
+          tabs={manages ? <TabLinks label="Integrations sections" tabs={INTEGRATIONS_TABS} current="integrations" /> : undefined}
+        />
         {manages ? (
           <>
-            <TabLinks label="Integrations sections" tabs={INTEGRATIONS_TABS} current="integrations" />
             <IntegrationsScreen csrfToken={session.csrfToken} />
           </>
         ) : (

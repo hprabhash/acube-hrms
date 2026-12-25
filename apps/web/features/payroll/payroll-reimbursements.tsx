@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { Kpi, Kpis } from "./payroll-reports";
 import { addSuggestedClaimTypes, claimTypes, payrollReimbursements, rejectClaim, sendBackClaim, updateClaimType, verifyClaim, type ClaimType, type PayrollClaim } from "./payroll-client";
 import { money, paise } from "./payroll-logic";
+import type { TabIconName } from "@/components/app/tab-icons";
 import {
   ClaimSheet,
   ClaimsTable,
@@ -34,6 +35,7 @@ import {
   type Flash,
   type RateUnit,
 } from "./reimbursement-parts";
+import { Busy } from "@/components/app/busy";
 
 type List = Schemas["PayrollReimbursements"];
 type Types = Schemas["ClaimTypes"];
@@ -129,17 +131,19 @@ export function PayrollReimbursements({
           Reject
         </button>
         <button type="button" aria-label={`Verify ${r.claim.number}`} className={cn(primaryClass, "h-8")} disabled={busy !== null} onClick={() => void verify(r)}>
-          {busy === r.claim.id ? "Verifying…" : "Verify"}
+          <Busy busy={Boolean(busy === r.claim.id)} label="Verifying…">
+            Verify
+          </Busy>
         </button>
       </>
     ) : canManage && r.claim.status === "approved" && own(r) ? (
       <span className="text-[12px] text-ac-muted">Your claim</span>
     ) : null;
 
-  const tabs: [Tab, string][] = [
-    ["verify", "To verify"],
-    ["all", "All claims"],
-    ...(canReadTypes ? ([["policy", "Policy"]] as [Tab, string][]) : []),
+  const tabs: [Tab, string, TabIconName][] = [
+    ["verify", "To verify", "checksq"],
+    ["all", "All claims", "claim"],
+    ...(canReadTypes ? ([["policy", "Policy", "scale"]] as [Tab, string, TabIconName][]) : []),
   ];
 
   return (
@@ -197,7 +201,9 @@ export function PayrollReimbursements({
                   Reject
                 </button>
                 <button type="button" className={cn(primaryClass, "h-8")} disabled={busy !== null} onClick={() => void verify(sheet.row!)}>
-                  {busy ? "Verifying…" : "Verify for payroll"}
+                  <Busy busy={Boolean(busy)} label="Verifying…">
+                    Verify for payroll
+                  </Busy>
                 </button>
               </>
             ) : undefined

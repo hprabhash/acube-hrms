@@ -16,8 +16,9 @@ export default async function TeamAppraisalsPage() {
     <>
       <AppHeader title="Appraisals" />
       <PageMain>
-        <PageHeader title="Appraisals" description="Rate the people you appraise on the cycle's scale, with comments. HR signs each one off; ratings have no effect on pay." />
-        <TabLinks label="Appraisals" tabs={APPRAISAL_TABS} current="team" />
+        <PageHeader title="Appraisals" description="Rate the people you appraise on the cycle's scale, with comments. HR signs each one off; ratings have no effect on pay."
+          tabs={<TabLinks label="Appraisals" tabs={APPRAISAL_TABS} current="team" />}
+        />
         <TeamAppraisalsScreen csrfToken={session.csrfToken} />
       </PageMain>
     </>

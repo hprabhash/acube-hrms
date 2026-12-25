@@ -16,20 +16,21 @@ export default async function ProjectIncomePage() {
     <>
       <AppHeader title="Clients & projects" />
       <PageMain>
-        <PageHeader title="Project income" />
-        {can("projects.master.view") && d.viewIncome ? (
-          <>
-            <TabLinks
+        <PageHeader title="Project income"
+          tabs={can("projects.master.view") && d.viewIncome ? <TabLinks
               label="Project sections"
               current="income"
               tabs={[
-                { id: "projects", label: "Projects", href: "/projects?tab=projects" },
-                { id: "clients", label: "Clients", href: "/projects?tab=clients" },
-                ...(d.viewAssignments ? [{ id: "assignments", label: "Assignments", href: "/projects?tab=assignments" }] : []),
-                { id: "income", label: "Income", href: "/projects/income" },
-                ...(d.manageClients ? [{ id: "settings", label: "Settings", href: "/projects/settings" }] : []),
+                { id: "projects", label: "Projects", icon: "brief" as const, href: "/projects?tab=projects" },
+                { id: "clients", label: "Clients", icon: "org" as const, href: "/projects?tab=clients" },
+                ...(d.viewAssignments ? [{ id: "assignments", label: "Assignments", icon: "users" as const, href: "/projects?tab=assignments" }] : []),
+                { id: "income", label: "Income", icon: "rupee" as const, href: "/projects/income" },
+                ...(d.manageClients ? [{ id: "settings", label: "Settings", icon: "gear" as const, href: "/projects/settings" }] : []),
               ]}
-            />
+            /> : undefined}
+        />
+        {can("projects.master.view") && d.viewIncome ? (
+          <>
             <IncomeScreen
               csrfToken={session.csrfToken}
               today={businessDate(session.organization.timezone)}

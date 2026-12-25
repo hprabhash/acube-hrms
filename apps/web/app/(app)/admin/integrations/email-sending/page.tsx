@@ -17,10 +17,11 @@ export default async function EmailSendingRoute() {
     <>
       <AppHeader title="Email sending" />
       <PageMain>
-        <PageHeader title="Integrations" description="What the portal connects to, as it is today, and the emails it sends." />
+        <PageHeader title="Integrations" description="What the portal connects to, as it is today, and the emails it sends."
+          tabs={manages ? <TabLinks label="Integrations sections" tabs={INTEGRATIONS_TABS} current="email-sending" /> : undefined}
+        />
         {manages ? (
           <>
-            <TabLinks label="Integrations sections" tabs={INTEGRATIONS_TABS} current="email-sending" />
             <EmailSendingScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} />
           </>
         ) : (

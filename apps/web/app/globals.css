@@ -223,7 +223,43 @@
 
 /* Printing a sheet of asset labels (Z-37d, D-27 (10)): only the sheet is printed, from the top of
    the page, without the app's navigation around it. */
+/* Printing a page (UX-D-007; the handbook's print layout, D-66): only the page itself prints, on
+ * white, without the sidebar, the top bar, banners or anything marked print:hidden. */
 @media print {
+  [data-slot="sidebar"],
+  [data-slot="sidebar-gap"],
+  [data-slot="sidebar-container"],
+  [data-app-header] {
+    display: none !important;
+  }
+  [data-slot="sidebar-wrapper"],
+  [data-slot="sidebar-inset"] {
+    display: block !important;
+    margin: 0 !important;
+    min-height: 0 !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    background: #fff !important;
+  }
+  body {
+    background: #fff !important;
+  }
+  a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 10px;
+    color: #555;
+  }
+  table,
+  tr,
+  figure,
+  aside {
+    break-inside: avoid;
+  }
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
   body:has(.print-sheet) * {
     visibility: hidden;
   }

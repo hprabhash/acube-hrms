@@ -22,20 +22,20 @@ export default async function ProjectSettingsPage() {
         <PageHeader
           title="Project settings"
           description="What the project manager dashboard and the resource planner count and flag. Provisional defaults until the company confirms them."
-        />
-        {can("projects.master.view") ? (
-          <>
-            <TabLinks
+          tabs={can("projects.master.view") ? <TabLinks
               label="Project sections"
               current="settings"
               tabs={[
-                { id: "projects", label: "Projects", href: "/projects?tab=projects" },
-                { id: "clients", label: "Clients", href: "/projects?tab=clients" },
-                ...(d.viewAssignments ? [{ id: "assignments", label: "Assignments", href: "/projects?tab=assignments" }] : []),
-                ...(d.viewIncome ? [{ id: "income", label: "Income", href: "/projects/income" }] : []),
-                { id: "settings", label: "Settings", href: "/projects/settings" },
+                { id: "projects", label: "Projects", icon: "brief" as const, href: "/projects?tab=projects" },
+                { id: "clients", label: "Clients", icon: "org" as const, href: "/projects?tab=clients" },
+                ...(d.viewAssignments ? [{ id: "assignments", label: "Assignments", icon: "users" as const, href: "/projects?tab=assignments" }] : []),
+                ...(d.viewIncome ? [{ id: "income", label: "Income", icon: "rupee" as const, href: "/projects/income" }] : []),
+                { id: "settings", label: "Settings", icon: "gear" as const, href: "/projects/settings" },
               ]}
-            />
+            /> : undefined}
+        />
+        {can("projects.master.view") ? (
+          <>
             <ProjectSettingsScreen
               csrfToken={session.csrfToken}
               canManage={holdsForAllBranches(session.permissions, "projects.master.manage")}

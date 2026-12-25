@@ -38,6 +38,10 @@ import {
   LoadingRows,
   primaryClass,
   SelectField,
+  TabCount,
+  TabIcon,
+  tabClass,
+  tabStripClass,
   TextField,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
@@ -416,15 +420,15 @@ export function PayrollRunPage({
             {approveBlock}
           </p>
         )}
-        <div role="tablist" aria-label="Run sections" className="-mx-1 flex gap-1 overflow-x-auto border-t border-ac-border px-1 pt-2">
+        <div role="tablist" aria-label="Run sections" className={cn(tabStripClass, "border-t border-b-0")}>
           {(
             [
-              ["review", "Review", checks.length || undefined],
-              ["employees", "Employees", lineCount],
-              ["changes", offCycle ? "One-time pay and holds" : "This month's changes", undefined],
-              ["statutory", "Statutory", run.statutory.length || undefined],
+              ["review", "Review", checks.length || undefined, "approve"],
+              ["employees", "Employees", lineCount, "users"],
+              ["changes", offCycle ? "One-time pay and holds" : "This month's changes", undefined, "sliders"],
+              ["statutory", "Statutory", run.statutory.length || undefined, "rupee"],
             ] as const
-          ).map(([id, label, n]) => (
+          ).map(([id, label, n, icon]) => (
             <button
               key={id}
               type="button"
@@ -433,13 +437,11 @@ export function PayrollRunPage({
               aria-selected={tab === id}
               aria-controls={`pane-${id}`}
               onClick={() => setTab(id)}
-              className={cn(
-                "flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                tab === id ? "bg-ac-primary-soft font-semibold text-ac-primary-soft-fg" : "text-ac-muted hover:bg-ac-hover hover:text-ac-fg",
-              )}
+              className={tabClass(tab === id)}
             >
+              <TabIcon icon={icon} />
               {label}
-              {n !== undefined && <span className="rounded-full bg-ac-card px-1.5 text-[11px] tabular-nums">{n}</span>}
+              {n !== undefined && <TabCount n={n} />}
             </button>
           ))}
         </div>

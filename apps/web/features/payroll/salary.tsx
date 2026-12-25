@@ -21,6 +21,9 @@ import {
   LoadingRows,
   primaryClass,
   SelectField,
+  TabIcon,
+  tabClass,
+  tabStripClass,
   TextField,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
@@ -91,14 +94,14 @@ export function SalaryStructures({ api, canManage }: { api: ApiClient; canManage
   const [state, reload] = useLoad(() => structures(api), [api]);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      <div role="tablist" aria-label="Salary sections" className="flex gap-1 border-b border-ac-border">
+      <div role="tablist" aria-label="Salary sections" className={tabStripClass}>
         {(
           [
-            ["structures", "Structures"],
-            ["people", "Employees' salaries"],
-            ...(canManage ? ([["review", "After a statutory change"]] as const) : []),
+            ["structures", "Structures", "layers"],
+            ["people", "Employees' salaries", "users"],
+            ...(canManage ? ([["review", "After a statutory change", "refresh"]] as const) : []),
           ] as const
-        ).map(([id, label]) => (
+        ).map(([id, label, icon]) => (
           <button
             key={id}
             type="button"
@@ -107,11 +110,9 @@ export function SalaryStructures({ api, canManage }: { api: ApiClient; canManage
             aria-selected={tab === id}
             aria-controls={`spane-${id}`}
             onClick={() => setTab(id)}
-            className={cn(
-              "-mb-px border-b-2 px-3 py-2.5 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-              tab === id ? "border-ac-primary font-semibold text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-            )}
+            className={tabClass(tab === id)}
           >
+            <TabIcon icon={icon} />
             {label}
           </button>
         ))}

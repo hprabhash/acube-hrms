@@ -13,11 +13,11 @@ import { businessDate, pageSession } from "@/lib/page-access";
 export const metadata: Metadata = { title: "Attendance" };
 
 const TABS = [
-  { id: "corrections", label: "Corrections" },
-  { id: "flags", label: "Flags for HR" },
-  { id: "overtime", label: "Overtime" },
-  { id: "shifts", label: "Shifts & rules" },
-  { id: "export", label: "Export" },
+  { id: "corrections", label: "Corrections", icon: "clock" as const },
+  { id: "flags", label: "Flags for HR", icon: "flag" as const },
+  { id: "overtime", label: "Overtime", icon: "timer" as const },
+  { id: "shifts", label: "Shifts & rules", icon: "gear" as const },
+  { id: "export", label: "Export", icon: "download" as const },
 ] as const;
 
 export default async function AttendanceAdminPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -33,10 +33,10 @@ export default async function AttendanceAdminPage({ searchParams }: { searchPara
         <PageHeader
           title="Attendance"
           description="Missed check-ins and check-outs people have asked to correct, half-day and Absent? days for HR to decide, and the shifts and rules attendance is read against. Late marks are recorded only, never leave or pay."
+          tabs={can("attendance.view", "attendance.manage") ? <TabLinks label="Attendance sections" current={tab} tabs={tabs.map((t) => ({ ...t, href: `/hr/attendance?tab=${t.id}` }))} /> : undefined}
         />
         {can("attendance.view", "attendance.manage") ? (
           <>
-            <TabLinks label="Attendance sections" current={tab} tabs={tabs.map((t) => ({ ...t, href: `/hr/attendance?tab=${t.id}` }))} />
             {tab === "flags" ? (
               <FlagsScreen csrfToken={session.csrfToken} />
             ) : tab === "overtime" ? (

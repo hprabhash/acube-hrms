@@ -15,6 +15,7 @@ import { Kpi, Kpis } from "./payroll-reports";
 import { approveLoan, payrollLoans, rejectLoan, setLoanTerms, settleLoan } from "./payroll-client";
 import { KIND_WORDS } from "./loans";
 import { money, monthName, paise, shortMonth } from "./payroll-logic";
+import { Busy } from "@/components/app/busy";
 
 type List = Schemas["PayrollLoans"];
 type Row = Schemas["PayrollLoan"];
@@ -238,7 +239,9 @@ function Requests({
                           Reject
                         </button>
                         <button type="button" aria-label={`Approve loan for ${r.employee.name}`} className={cn(primaryClass, "h-8")} disabled={busy !== null} onClick={() => onApprove(r)}>
-                          {busy === r.loan.id ? "Approving…" : "Approve"}
+                          <Busy busy={Boolean(busy === r.loan.id)} label="Approving…">
+                            Approve
+                          </Busy>
                         </button>
                       </span>
                     ) : own(r) ? (

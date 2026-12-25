@@ -16,11 +16,15 @@ import {
   LoadingRows,
   SelectField,
   StatusPill,
+  TabIcon,
   TextField,
   buttonClass,
   cardClass,
   primaryClass,
+  tabClass,
+  tabStripClass,
 } from "@/components/app/kit";
+import type { TabIconName } from "@/components/app/tab-icons";
 import { fieldMessage, goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -683,19 +687,19 @@ export function EmployeeProfile({
   const [problem, setProblem] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
   const [record, setRecord] = useState<{ x: Employee; etag?: string } | null>(null);
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "overview", label: "Overview" },
-    { id: "employment", label: "Employment" },
-    ...(canViewBank || canManageBank ? [{ id: "bank" as const, label: "Bank & IDs" }] : []),
-    ...(family ? [{ id: "family" as const, label: "Family" }] : []),
-    ...(education ? [{ id: "education" as const, label: "Education" }] : []),
-    ...(skills ? [{ id: "skills" as const, label: "Skills" }] : []),
-    ...(travel ? [{ id: "travel" as const, label: "Passport & visas" }] : []),
-    ...(leave ? [{ id: "leave" as const, label: "Leave" }] : []),
-    ...(attendance ? [{ id: "attendance" as const, label: "Attendance" }] : []),
-    ...(documents ? [{ id: "documents" as const, label: "Documents" }] : []),
-    ...(assets ? [{ id: "assets" as const, label: "Assets" }] : []),
-    ...(separation ? [{ id: "separation" as const, label: "Separation" }] : []),
+  const tabs: { id: Tab; label: string; icon: TabIconName }[] = [
+    { id: "overview", label: "Overview", icon: "gauge" },
+    { id: "employment", label: "Employment", icon: "brief" },
+    ...(canViewBank || canManageBank ? [{ id: "bank" as const, label: "Bank & IDs", icon: "lock" as const }] : []),
+    ...(family ? [{ id: "family" as const, label: "Family", icon: "heart" as const }] : []),
+    ...(education ? [{ id: "education" as const, label: "Education", icon: "book" as const }] : []),
+    ...(skills ? [{ id: "skills" as const, label: "Skills", icon: "target" as const }] : []),
+    ...(travel ? [{ id: "travel" as const, label: "Passport & visas", icon: "plane" as const }] : []),
+    ...(leave ? [{ id: "leave" as const, label: "Leave", icon: "palm" as const }] : []),
+    ...(attendance ? [{ id: "attendance" as const, label: "Attendance", icon: "clock" as const }] : []),
+    ...(documents ? [{ id: "documents" as const, label: "Documents", icon: "folder" as const }] : []),
+    ...(assets ? [{ id: "assets" as const, label: "Assets", icon: "laptop" as const }] : []),
+    ...(separation ? [{ id: "separation" as const, label: "Separation", icon: "undo" as const }] : []),
   ];
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   // Reading the record again drops the copy an edit answered with, so the server's current
@@ -794,7 +798,7 @@ export function EmployeeProfile({
           <Fact icon={IdCard} label="Employee ID" value={x.employeeCode} />
           <Fact icon={CalendarDays} label="Joined" value={formatDate(x.joiningDate)} />
         </ul>
-        <div role="tablist" aria-label="Profile sections" onKeyDown={keyTabs} className="flex gap-1 overflow-x-auto border-t border-ac-border px-3">
+        <div role="tablist" aria-label="Profile sections" onKeyDown={keyTabs} className={cn(tabStripClass, "mx-0 border-t border-b-0 px-3")}>
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -808,12 +812,10 @@ export function EmployeeProfile({
               aria-controls={`panel-${t.id}`}
               tabIndex={tab === t.id ? 0 : -1}
               onClick={() => setTab(t.id)}
-              className={cn(
-                // The row scrolls sideways when the tabs outgrow a narrow screen.
-                "shrink-0 border-b-2 px-3 py-3 text-[13px] font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                tab === t.id ? "border-ac-primary text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-              )}
+              // The row scrolls sideways when the tabs outgrow a narrow screen.
+              className={tabClass(tab === t.id)}
             >
+              <TabIcon icon={t.icon} />
               {t.label}
             </button>
           ))}

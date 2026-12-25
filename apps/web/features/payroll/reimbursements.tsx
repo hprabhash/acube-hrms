@@ -47,6 +47,7 @@ import {
   type ClaimRow,
   type Flash,
 } from "./reimbursement-parts";
+import { Busy } from "@/components/app/busy";
 
 type Mine = Schemas["MyReimbursements"];
 type Team = Schemas["TeamReimbursements"];
@@ -152,8 +153,8 @@ export function MyReimbursements({ api, putFetch }: { api: ApiClient; putFetch?:
         <>
           <SectionTabs
             tabs={[
-              ["team", "Team claims"],
-              ["mine", "My claims"],
+              ["team", "Team claims", "team"],
+              ["mine", "My claims", "claim"],
             ]}
             value={tab}
             onChange={setTab}
@@ -295,7 +296,9 @@ function MinePane({
           actions={
             sheet.row.claim.status === "submitted" || sheet.row.claim.status === "approved" ? (
               <button type="button" className={cn(buttonClass, "h-8")} disabled={busy} onClick={() => void withdraw(sheet.row!.claim)}>
-                {busy ? "Withdrawing…" : "Withdraw claim"}
+                <Busy busy={busy} label="Withdrawing…">
+                  Withdraw claim
+                </Busy>
               </button>
             ) : sheet.row.claim.sentBack && !sheet.row.claim.sentBack.claimedAgain ? (
               <button type="button" className={cn(primaryClass, "h-8")} onClick={() => (sheet.close(), onClaimAgain(sheet.row!.claim))}>
@@ -405,7 +408,9 @@ function TeamPane({
           Reject
         </button>
         <button type="button" aria-label={`Approve ${r.claim.number}`} className={cn(primaryClass, h)} disabled={busy !== null} onClick={() => void approve(t)}>
-          {busy === t.claim.id ? "Approving…" : "Approve"}
+          <Busy busy={Boolean(busy === t.claim.id)} label="Approving…">
+            Approve
+          </Busy>
         </button>
       </>
     );
@@ -818,8 +823,9 @@ function ClaimForm({
               Cancel
             </button>
             <button type="submit" className={primaryClass} disabled={busy}>
-              <Check aria-hidden="true" className="size-[15px]" />
-              {busy ? "Submitting…" : "Submit claim"}
+              <Busy busy={busy} label="Submitting…" icon={Check} iconClassName="size-[15px]">
+                Submit claim
+              </Busy>
             </button>
           </div>
         </form>

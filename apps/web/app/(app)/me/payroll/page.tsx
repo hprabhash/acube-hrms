@@ -33,16 +33,16 @@ export default async function MyPayrollPage({
         <PageHeader
           title="Payroll"
           description="Your payslips, the income tax deducted this tax year, your tax declaration and its proofs."
-        />
-        <TabLinks
+          tabs={<TabLinks
           label="My payroll"
           current={tab}
           tabs={[
-            { id: "payslips", label: "Payslips", href: "/me/payroll" },
-            { id: "decl", label: "Declaration", href: "/me/payroll?tab=decl" },
-            ...(former ? [] : [{ id: "proofs", label: "Proofs", href: "/me/payroll?tab=proofs" }]),
-            { id: "stmt", label: "Tax statement", href: "/me/payroll?tab=stmt" },
+            { id: "payslips", label: "Payslips", icon: "file" as const, href: "/me/payroll" },
+            { id: "decl", label: "Declaration", icon: "receipt" as const, href: "/me/payroll?tab=decl" },
+            ...(former ? [] : [{ id: "proofs", label: "Proofs", icon: "upload" as const, href: "/me/payroll?tab=proofs" }]),
+            { id: "stmt", label: "Tax statement", icon: "audit" as const, href: "/me/payroll?tab=stmt" },
           ]}
+        />}
         />
         {tab === "decl" ? (
           <MyDeclarationScreen csrfToken={session.csrfToken} />

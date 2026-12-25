@@ -74,11 +74,26 @@ import {
   Eraser,
   FolderArchive,
   type LucideIcon,
+  ClipboardList,
+  SquareKanban,
+  Ticket,
+  Book,
+  CircleCheckBig,
+  Stamp,
+  ShieldCheck,
 } from "lucide-react";
 import type { CrumbIcon as CrumbIconSpec } from "@/features/shell/header-logic";
 import type { IconName } from "@/features/shell/navigation";
 
 const ICONS: Record<IconName, LucideIcon> = {
+  ClipboardList,
+  SquareKanban,
+  Ticket,
+  Book,
+  CircleCheckBig,
+  Building2,
+  Stamp,
+  ShieldCheck,
   Briefcase,
   Calendar,
   CalendarCheck,
