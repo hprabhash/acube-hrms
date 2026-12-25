@@ -8,7 +8,7 @@
 // the server checks again; a link that would leave the site is never offered.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { BadgeCheck, Bell, Check, IndianRupee, LifeBuoy, Megaphone, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { Bell, Book, Calendar, Check, CircleCheckBig, ClipboardList, Clock, IndianRupee, Laptop, LifeBuoy, Megaphone, ShieldCheck, SlidersHorizontal, Star, User, type LucideIcon } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, buttonClass, cardClass, ErrorState, PageHeader } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
@@ -17,16 +17,30 @@ import { cn } from "@/lib/utils";
 import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
 import { safePath } from "@/features/dashboard/dashboard-logic";
 import { announceChange, CHANGED, countUnread, listNotifications, markAllRead, markRead, type Notification } from "./notifications-client";
-import { categoryLabel, ctaLabel, groupByDay, markedMessage, notificationRefusal, TABS, todayIn, whenLabel, type Category, type Tab } from "./notifications-logic";
+import { categoryLabel, ctaLabel, groupByDay, markedMessage, notificationRefusal, subjectIcon, TABS, todayIn, whenLabel, type Category, type SubjectIcon, type Tab } from "./notifications-logic";
 
 // Tones per category (L2039): approvals primary-soft, payroll success-soft, system surface-2;
 // announcements and help desk take the kit's warning and info tones.
 const TONE: Record<string, { icon: LucideIcon; cls: string }> = {
-  approvals: { icon: BadgeCheck, cls: "bg-ac-primary-soft text-ac-primary-soft-fg" },
+  approvals: { icon: CircleCheckBig, cls: "bg-ac-primary-soft text-ac-primary-soft-fg" },
   payroll: { icon: IndianRupee, cls: "bg-ac-success-soft text-ac-success" },
   system: { icon: Bell, cls: "bg-ac-surface-2 text-ac-fg-2" },
   announcements: { icon: Megaphone, cls: "bg-ac-warning-soft text-ac-warning" },
   helpdesk: { icon: LifeBuoy, cls: "bg-ac-info-soft text-ac-info" },
+};
+
+// The design's subject icons (UX-A-041); the tone stays the category's.
+const SUBJECT: Record<SubjectIcon, LucideIcon> = {
+  sheet: ClipboardList,
+  cal: Calendar,
+  clock: Clock,
+  laptop: Laptop,
+  book: Book,
+  rupee: IndianRupee,
+  approve: CircleCheckBig,
+  shield: ShieldCheck,
+  star: Star,
+  user: User,
 };
 
 const isCategory = (t: Tab): t is Category => t !== "all" && t !== "unread";
@@ -249,7 +263,8 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
 
 function Row({ n, unread, when, onRead }: { n: Notification; unread: boolean; when: string; onRead: () => void }) {
   const tone = TONE[n.category] ?? TONE.system!;
-  const Icon = tone.icon;
+  const subject = subjectIcon(n.linkPath);
+  const Icon = subject ? SUBJECT[subject] : tone.icon;
   const href = safePath(n.linkPath);
   return (
     <li className={cn("flex items-start gap-3.5 border-t border-ac-border px-5 py-3.5", unread && "bg-ac-surface-2")}>

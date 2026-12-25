@@ -10,6 +10,7 @@ import {
   markedMessage,
   notificationRefusal,
   previewSegments,
+  subjectIcon,
   todayIn,
   whenLabel,
 } from "./notifications-logic";
@@ -48,6 +49,27 @@ describe("days and times in the company's time zone", () => {
     expect(cardWhen("2026-12-12T04:35:00Z", "2026-12-12", TZ)).toBe("Today, 10:05");
     expect(cardWhen("2026-12-11T12:12:00Z", "2026-12-12", TZ)).toBe("Yesterday");
     expect(cardWhen("2026-11-27T05:00:00Z", "2026-12-12", TZ)).toBe("27 Nov");
+  });
+});
+
+// UX-A-041 (Notifications.dc.html): each row shows its subject's icon, not one per category.
+describe("subjectIcon", () => {
+  it("picks the icon from the screen the notification opens", () => {
+    expect(subjectIcon("/timesheets?week=2026-12-21")).toBe("sheet");
+    expect(subjectIcon("/leave")).toBe("cal");
+    expect(subjectIcon("/holidays")).toBe("cal");
+    expect(subjectIcon("/me/assets")).toBe("laptop");
+    expect(subjectIcon("/hr/policies")).toBe("book");
+    expect(subjectIcon("/me/payroll/payslips")).toBe("rupee");
+    expect(subjectIcon("/reimbursements")).toBe("rupee");
+    expect(subjectIcon("/team/approvals")).toBe("approve");
+    expect(subjectIcon("/me/profile/security")).toBe("shield");
+  });
+
+  it("matches whole path segments only, and falls back to the category's icon", () => {
+    expect(subjectIcon("/leaves-of-absence")).toBeNull();
+    expect(subjectIcon("/announcements")).toBeNull();
+    expect(subjectIcon(null)).toBeNull();
   });
 });
 
