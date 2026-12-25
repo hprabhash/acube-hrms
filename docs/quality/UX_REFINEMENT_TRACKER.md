@@ -41,6 +41,7 @@ Each audit traced most of its findings to a few shared components. Fixing these 
 | Q-3 Toasts over a modal | An open Radix dialog hid the toaster from assistive technology and blocked its pointer events, so a toast fired over a sheet was not announced. The toaster is now excluded from the modal's aria-hidden, keeps pointer events, and a click in it is not an outside click (ea544d8a) | Fixed |
 | Q-4 Data dictionary | The generator stopped on migration 00250's tables; groups and classes added, the dictionary regenerated at 00251 (4b71173b) | Fixed |
 | Q-2 Sidebar icons | Five export icons are already taken by another item, and the menu keeps one icon per item. Team (UsersRound), Team reports (ChartColumnBig), Holiday calendar (CalendarDays), Loans & advances (HandCoins) and Audit log (ScrollText) keep theirs | Recorded |
+| Q-5 TypeScript isolation check | The lint gate of Q-1 gave `packages/eslint-config` its own TypeScript 5.9.3 (typescript-eslint supports no TypeScript 7). The owner's decision of 2026-12-06 allows TypeScript 5 in `@acube/api-client` only, and `packages/api-client/scripts/check-typescript-isolation.mjs`, the first step of `openapi/scripts/check.sh`, fails on it. The check is not edited: it enforces an owner decision. Every later contract step passes when run on its own. Owner decision D-69 | Open (D-69) |
 
 ## Owner decisions taken for this refinement
 
@@ -50,6 +51,12 @@ Each audit traced most of its findings to a few shared components. Fixing these 
 | D-67 Handbook chapter reads | Recorded so employees see their own progress, and acknowledging waits for the updated chapters; HR sees only acknowledged or not | 2026-12-25 |
 | Q-1 Lint gate | Add typescript-eslint as a development dependency, lint every TypeScript file and fix the findings | 2026-12-25 |
 | D-68 Toasts | One toast per action, from loading to a detailed success or error, with actions such as Undo; written in the kit (Sonner's runtime style element is refused by the nonce CSP); top centre at 440px as the export draws it | 2026-12-25 |
+
+## Owner decisions open
+
+| Decision | Question | Recommended |
+| --- | --- | --- |
+| D-69 TypeScript 5.9.3 for lint parsing | May `packages/eslint-config` carry TypeScript 5.9.3 for ESLint parsing, beside the API client's copy for code generation? | Yes, for parsing only, and the isolation check allows exactly that second package |
 
 ## Performance (phase 6)
 
