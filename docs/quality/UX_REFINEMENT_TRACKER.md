@@ -37,7 +37,7 @@ Each audit traced most of its findings to a few shared components. Fixing these 
 
 | Item | Finding | Status |
 | --- | --- | --- |
-| Q-1 Web lint gate | `pnpm lint` (ESLint 10) lints no TypeScript file. The shared config `packages/eslint-config/base.js` names no `.ts` or `.tsx` files, and ESLint 10 lints only JavaScript unless told otherwise. Naming them makes the Babel parser fail on `.tsx` (2026-12-25 trial: 602 parse errors). A proper fix adds typescript-eslint, a new development dependency, so it was not done in this refinement. Type checking (`tsc --noEmit`) is unaffected and remains the gate | Open: needs a decision on the dependency |
+| Q-1 Web lint gate | `pnpm lint` (ESLint 10) linted no TypeScript file: the shared config named no `.ts` or `.tsx` files, and the Babel parser failed on `.tsx`. The owner chose to add typescript-eslint (2026-12-25). The gate now parses TypeScript on its own TypeScript 5.9 (no type-aware rules) and runs the React hook rules, including the React Compiler rules. It reported 202 findings in 101 files; all are fixed, with five line-level disables that state their reason (0f2efa04, 1347548b, 0e5a88f8, 9d2f4a85) | Fixed: `eslint .` reports nothing |
 | Q-3 Toasts over a modal | An open Radix dialog hid the toaster from assistive technology and blocked its pointer events, so a toast fired over a sheet was not announced. The toaster is now excluded from the modal's aria-hidden, keeps pointer events, and a click in it is not an outside click (ea544d8a) | Fixed |
 | Q-4 Data dictionary | The generator stopped on migration 00250's tables; groups and classes added, the dictionary regenerated at 00251 (4b71173b) | Fixed |
 | Q-2 Sidebar icons | Five export icons are already taken by another item, and the menu keeps one icon per item. Team (UsersRound), Team reports (ChartColumnBig), Holiday calendar (CalendarDays), Loans & advances (HandCoins) and Audit log (ScrollText) keep theirs | Recorded |
@@ -48,6 +48,7 @@ Each audit traced most of its findings to a few shared components. Fixing these 
 | --- | --- | --- |
 | D-66 Employee handbook as HTML | HTML reader with chapters, contents, search, print and a PDF per version; versions kept, never overwritten | 2026-12-25 |
 | D-67 Handbook chapter reads | Recorded so employees see their own progress, and acknowledging waits for the updated chapters; HR sees only acknowledged or not | 2026-12-25 |
+| Q-1 Lint gate | Add typescript-eslint as a development dependency, lint every TypeScript file and fix the findings | 2026-12-25 |
 | D-68 Toasts | One toast per action, from loading to a detailed success or error, with actions such as Undo; written in the kit (Sonner's runtime style element is refused by the nonce CSP); top centre at 440px as the export draws it | 2026-12-25 |
 
 ## Performance (phase 6)
