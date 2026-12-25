@@ -185,3 +185,100 @@ export const CONFLICTS: Record<string, string> = {
   already_reminded: "They were reminded today already. You can remind them again tomorrow.",
   nobody_waiting: "Nobody you cover is waiting for this.",
 };
+
+// ---- The header card's stage strip, the HR figures and the department breakdown ----
+// (Appraisals.dc.html `.ap-st` L1129-1133, CSS L870-893; hk() KPIs L2754; `.ap-fr` L897-903;
+// Departments L2764.) Every figure is a count of the API's appraisals; nothing is estimated.
+
+/** Whole days from one ISO date to another (calendar days, no time zone). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/** "7 days left", "1 day left", "Due today" or "3 days overdue". */
+export function daysLeftWords(today: string, due: string): string {
+  const n = daysBetween(today, due);
+  if (n > 1) return `${n} days left`;
+  if (n === 1) return "1 day left";
+  if (n === 0) return "Due today";
+  return `${-n} ${n === -1 ? "day" : "days"} overdue`;
+}
+
+export type StageCell = {
+  value: AppraisalStage;
+  label: string;
+  sub: string;
+  /** The stage's due date, or null when the cycle sets none. */
+  due: string | null;
+  state: "done" | "now" | "later";
+  /** The track's fill, 0 to 100: the share of the people past this stage (0 for one person's). */
+  progress: number;
+  words: string;
+};
+
+const STAGE_SUBS: Record<AppraisalStage, string> = {
+  self_review: "Employees write their self-review",
+  manager_review: "Appraisers rate on the cycle's scale",
+  hr_review: "HR signs each appraisal off",
+  signed_off: "Employees see their rating",
+};
+
+/** The counts at each stage, from a list of appraisals (the appraiser's view). */
+export function countStages(list: readonly { stage: AppraisalStage }[]): AppraisalStageCounts {
+  const n = (s: AppraisalStage) => list.filter((a) => a.stage === s).length;
+  return { total: list.length, selfReview: n("self_review"), managerReview: n("manager_review"), hrReview: n("hr_review"), signedOff: n("signed_off") };
+}
+
+/**
+ * The four stages for the header card. One person's appraisal (`stage`) marks its own stage as now;
+ * a group's (`counts`) marks the earliest stage anyone is still at, and fills each track with the
+ * share of the people past it.
+ */
+export function stageCells(o: {
+  cycle: Pick<AppraisalCycle, "selfReviewEnabled" | "selfReviewDue" | "managerReviewDue">;
+  today: string;
+  stage?: AppraisalStage;
+  counts?: AppraisalStageCounts;
+}): StageCell[] {
+  const stages = o.cycle.selfReviewEnabled ? STAGES : STAGES.filter((s) => s.value !== "self_review");
+  const at: Record<AppraisalStage, number> = { self_review: 0, manager_review: 1, hr_review: 2, signed_off: 3 };
+  const c = o.counts;
+  const inStage = (s: AppraisalStage) => (c ? [c.selfReview, c.managerReview, c.hrReview, c.signedOff][at[s]]! : 0);
+  const past = (s: AppraisalStage) => (c ? [c.selfReview, c.managerReview, c.hrReview, c.signedOff].slice(at[s] + 1).reduce((x, y) => x + y, 0) : 0);
+  let now: AppraisalStage | null;
+  if (o.stage) now = o.stage === "signed_off" ? null : o.stage;
+  else now = c && c.total > 0 ? (stages.find((s) => s.value !== "signed_off" && inStage(s.value) > 0)?.value ?? null) : (stages[0]?.value ?? null);
+  const nowAt = now ? at[now] : 99;
+  return stages.map((s) => {
+    const due = s.value === "self_review" ? (o.cycle.selfReviewDue ?? null) : s.value === "manager_review" ? o.cycle.managerReviewDue : null;
+    const state = at[s.value] < nowAt ? "done" : at[s.value] === nowAt ? "now" : "later";
+    const progress = state === "done" ? 100 : state === "now" && c && c.total > 0 ? Math.round((past(s.value) / c.total) * 100) : 0;
+    const words = state === "done" ? "Done" : state === "later" ? "Not started" : due && o.today ? daysLeftWords(o.today, due) : "In progress";
+    return { value: s.value, label: s.label, sub: STAGE_SUBS[s.value], due, state, progress, words };
+  });
+}
+
+/** Whole per cent of a part, 0 when there is no whole. */
+export const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
+
+/** Self-reviews in (past the self-review stage) and ratings in (past the manager's). */
+export function doneCounts(c: AppraisalStageCounts) {
+  return { selfReviews: c.total - c.selfReview, ratings: c.hrReview + c.signedOff };
+}
+
+export type DepartmentRow = { department: string; eligible: number; selfReviews: number; ratings: number };
+
+/** The appraisals in the cycle by the department they are appraised in (removed ones left out). */
+export function departmentRows(rows: readonly Pick<AppraisalRow, "employee" | "stage" | "removed">[]): DepartmentRow[] {
+  const by = new Map<string, DepartmentRow>();
+  for (const r of rows) {
+    if (r.removed) continue;
+    const name = r.employee.department || "No department";
+    const d = by.get(name) ?? { department: name, eligible: 0, selfReviews: 0, ratings: 0 };
+    d.eligible += 1;
+    if (r.stage !== "self_review") d.selfReviews += 1;
+    if (r.stage === "hr_review" || r.stage === "signed_off") d.ratings += 1;
+    by.set(name, d);
+  }
+  return [...by.values()].sort((a, b) => a.department.localeCompare(b.department));
+}

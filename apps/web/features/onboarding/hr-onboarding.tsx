@@ -12,17 +12,17 @@
 // KL-110). The design's 360ms tab loading (L2092) is not copied: nothing loads.
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { FileText, Laptop, Plus, Settings, TriangleAlert, UserRound } from "lucide-react";
+import { ChartLine, CircleCheckBig, Clock, FileText, Laptop, Plus, Settings, TriangleAlert, User } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFocusAfter } from "@/components/app/focus-after";
-import { buttonClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass, TabCount, TabIcon, tabClass, tabStripClass } from "@/components/app/kit";
+import { buttonClass, cardClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass, TabCount, TabIcon, tabClass, tabStripClass } from "@/components/app/kit";
 import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ghostSmall } from "@/features/announcements/announcement-parts";
 import { toasts } from "@/components/app/toast";
-import { Kpi, Kpis } from "@/features/payroll/payroll-reports";
+import { HkKpi, KpiStrip } from "@/features/helpdesk/helpdesk-parts";
 import { JoinerForm } from "./joiner-form";
 import { getOnboarding, getOverview, getSettings, remindJoiner, type Attention, type Card, type Overview } from "./onboarding-client";
 import { attentionRow, BAR_WORDS, COLUMNS, countdown, dateTile, longDay, monthName, nextWords, OWNER_FOR_JOINER, plural, READINESS, REMINDED, roleWords, shortDay } from "./onboarding-logic";
@@ -105,7 +105,7 @@ export function HrOnboarding({
   // so a preview built from them would not be what the joiner sees.
   const tabs: [View, string, number | undefined, TabIconName][] = [
     ["pipeline", "HR pipeline", waiting, "users"],
-    ...(manages ? [["preview", "New joiner's view", undefined, "ucircle"] as [View, string, undefined, TabIconName]] : []),
+    ...(manages ? [["preview", "New joiner's view", undefined, "user"] as [View, string, undefined, TabIconName]] : []),
   ];
   function tabKeys(e: KeyboardEvent) {
     const i = tabs.findIndex(([t]) => t === view);
@@ -141,31 +141,33 @@ export function HrOnboarding({
             </>
           )
         }
+        tabs={
+          <div role="tablist" aria-label="Sections" onKeyDown={tabKeys} className={tabStripClass}>
+            {tabs.map(([t, label, n, icon]) => (
+              <button
+                key={t}
+                id={`${tabsId}-${t}`}
+                type="button"
+                role="tab"
+                aria-selected={view === t}
+                aria-controls={`${tabsId}-pane`}
+                tabIndex={view === t ? 0 : -1}
+                onClick={() => setView(t)}
+                className={tabClass(view === t)}
+              >
+                <TabIcon icon={icon} />
+                {label}
+                {n !== undefined && (
+                  <>
+                    {" "}
+                    <TabCount n={n} />
+                  </>
+                )}
+              </button>
+            ))}
+          </div>
+        }
       />
-      <div role="tablist" aria-label="Sections" onKeyDown={tabKeys} className={tabStripClass}>
-        {tabs.map(([t, label, n, icon]) => (
-          <button
-            key={t}
-            id={`${tabsId}-${t}`}
-            type="button"
-            role="tab"
-            aria-selected={view === t}
-            aria-controls={`${tabsId}-pane`}
-            tabIndex={view === t ? 0 : -1}
-            onClick={() => setView(t)}
-            className={tabClass(view === t)}
-          >
-            <TabIcon icon={icon} />
-            {label}
-            {n !== undefined && (
-              <>
-                {" "}
-                <TabCount n={n} />
-              </>
-            )}
-          </button>
-        ))}
-      </div>
       <div id={`${tabsId}-pane`} role="tabpanel" aria-labelledby={`${tabsId}-${view}`} className="flex min-w-0 flex-col gap-5">
         {body}
       </div>
@@ -192,7 +194,12 @@ export function HrOnboarding({
           id={current.id}
           manages={manages}
           startEditing={opened.edit}
-          position={{ index: opened.index, total: opened.list.length }}
+          position={{
+            index: opened.index,
+            total: opened.list.length,
+            prev: opened.list[opened.index - 1]?.employee.displayName,
+            next: opened.list[opened.index + 1]?.employee.displayName,
+          }}
           onMove={(by) => setOpened((o) => (o ? { ...o, edit: false, index: Math.min(o.list.length - 1, Math.max(0, o.index + by)) } : o))}
           onClose={() => setOpened(null)}
           onChanged={reload}
@@ -229,12 +236,23 @@ function Pipeline({
   const k = data.kpis;
   return (
     <>
-      <Kpis label="Onboarding at a glance">
-        <Kpi label={`Joining in ${monthName(data.today)}`} value={k.joiningThisMonth} detail={nextWords(k)} />
-        <Kpi label="Documents pending" value={k.documentsPending} detail={`Across ${plural(k.documentsPendingJoiners, "joiner")}`} />
-        <Kpi label="IT setups due" value={k.itSetupsDue} detail="Joiners with IT items pending" />
-        <Kpi label="Avg time to ready" value={k.averageDaysToReady === null ? "—" : plural(k.averageDaysToReady, "day")} detail="Offer accepted → all set" tone="success" />
-      </Kpis>
+      {/* The KPI card (`.pr-card.pr-stats` L1133, kpi() L2087-2089): icon chips in the design's
+          tones, ChartLine for a count, Clock for the warning and CircleCheckBig for the success. */}
+      <div className={cn(cardClass, "overflow-hidden [&>section]:border-t-0")}>
+        <KpiStrip label="Onboarding at a glance">
+          <HkKpi icon={ChartLine} tone="primary" label={`Joining in ${monthName(data.today)}`} value={k.joiningThisMonth} sub={nextWords(k)} />
+          <HkKpi icon={Clock} tone="warning" label="Documents pending" value={k.documentsPending} sub={`Across ${plural(k.documentsPendingJoiners, "joiner")}`} subTone="warning" />
+          <HkKpi icon={ChartLine} tone="primary" label="IT setups due" value={k.itSetupsDue} sub="Joiners with IT items pending" />
+          <HkKpi
+            icon={CircleCheckBig}
+            tone="success"
+            label="Avg time to ready"
+            value={k.averageDaysToReady === null ? "—" : plural(k.averageDaysToReady, "day")}
+            sub="Offer accepted → all set"
+            subTone="success"
+          />
+        </KpiStrip>
+      </div>
       <div className="grid items-start gap-5 min-[1101px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Panel
           title="Joining calendar"
@@ -340,7 +358,8 @@ function CalendarRow({ card: c, onOpen }: { card: Card; onOpen: () => void }) {
   );
 }
 
-const ATT_ICON = { alert: TriangleAlert, laptop: Laptop, user: UserRound, file: FileText };
+// "Needs your attention" icons (L2123): the buddy row uses `user`.
+const ATT_ICON = { alert: TriangleAlert, laptop: Laptop, user: User, file: FileText };
 
 function AttentionItem({ a, manages, busy, onAct }: { a: Attention; manages: boolean; busy: boolean; onAct: (action: "remind" | "assign" | "open") => void }) {
   const row = attentionRow(a, manages);

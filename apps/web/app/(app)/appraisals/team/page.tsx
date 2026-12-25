@@ -3,7 +3,7 @@
 // shows only the appraisals the caller is the appraiser of.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
-import { PageHeader, PageMain, TabLinks } from "@/components/app/kit";
+import { PageMain, TabLinks } from "@/components/app/kit";
 import { APPRAISAL_TABS } from "@/features/appraisals/appraisals-client";
 import { TeamAppraisalsScreen } from "@/features/appraisals/screens";
 import { pageSession } from "@/lib/page-access";
@@ -16,10 +16,12 @@ export default async function TeamAppraisalsPage() {
     <>
       <AppHeader title="Appraisals" />
       <PageMain>
-        <PageHeader title="Appraisals" description="Rate the people you appraise on the cycle's scale, with comments. HR signs each one off; ratings have no effect on pay."
+        {/* The header card is the screen's: "Team appraisals" with the stage strip (UX-E-403, 413). */}
+        <TeamAppraisalsScreen
+          csrfToken={session.csrfToken}
+          timeZone={session.organization.timezone}
           tabs={<TabLinks label="Appraisals" tabs={APPRAISAL_TABS} current="team" />}
         />
-        <TeamAppraisalsScreen csrfToken={session.csrfToken} />
       </PageMain>
     </>
   );

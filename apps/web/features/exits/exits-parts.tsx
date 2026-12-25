@@ -9,13 +9,27 @@
 // plain text because clearers and managers may not open employee records.
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import {
+  ChevronLeft,
   Filter as FilterIcon,
+  Flag,
+  Layers,
   LayoutGrid,
-  Rows3,
   Search,
+  TableProperties,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { buttonClass, inputClass } from "@/components/app/kit";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { RadioGroup } from "@/components/app/radio-group";
 import { cn } from "@/lib/utils";
 import { Avatar, SOFT } from "@/features/helpdesk/helpdesk-parts";
@@ -130,6 +144,15 @@ const OPTIONS: Record<FilterField, readonly string[]> = {
   separationType: TYPES,
   status: STATUSES,
 };
+// The filter menu's field icons (Exits L2354: Type is `layers`). The design's other fields (fit to
+// rehire, F&F status) are not in the API's list; Status takes `flag`, from the design's icon set
+// (recorded).
+const FIELD_ICON: Record<FilterField, LucideIcon> = {
+  separationType: Layers,
+  status: Flag,
+};
+const menuItem =
+  "flex h-[34px] cursor-pointer items-center gap-2.5 rounded-xs px-2 text-[13px] text-ac-fg outline-none select-none focus:bg-ac-hover data-[highlighted]:bg-ac-hover";
 const th = "px-3 py-2 font-semibold";
 const VIEW_KEY = "acube.view.x";
 type View = "table" | "cards";
@@ -156,6 +179,11 @@ function useView(): [View, (v: View) => void] {
   ];
 }
 
+function FieldIcon({ field }: { field: FilterField }) {
+  const Icon = FIELD_ICON[field];
+  return <Icon aria-hidden="true" className="size-[13px]" strokeWidth={1.9} />;
+}
+
 export function ExitTable({
   rows,
   empty,
@@ -169,7 +197,8 @@ export function ExitTable({
   const [q, setQ] = useState("");
   const [seg, setSeg] = useState<Segment>("active");
   const [filters, setFilters] = useState<Filter[]>([]);
-  const [filtering, setFiltering] = useState(false);
+  // The filter menu (`.popin` L1182-1201): the fields first, then one field's values.
+  const [picking, setPicking] = useState<FilterField | null>(null);
   const [view, setView] = useView();
   const filtered = useMemo(
     () => applyFilters(rows, filters).filter((x) => matches(x, q)),
@@ -237,28 +266,105 @@ export function ExitTable({
             )}
           />
         </span>
-        <button
-          type="button"
-          aria-expanded={filtering}
-          aria-controls={`${id}-filters`}
-          aria-label={
-            filters.length ? `Filter, ${filters.length} active` : "Filter"
-          }
-          onClick={() => setFiltering((f) => !f)}
-          className={cn(
-            buttonClass,
-            "h-8 border-transparent px-2.5 text-ac-fg-2 hover:text-ac-fg",
-            filtering && "bg-ac-hover",
-          )}
-        >
-          <FilterIcon aria-hidden="true" className="size-3.5" />
-          Filter
-          {filters.length > 0 && (
-            <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ac-primary px-1 text-[11px] font-semibold text-ac-primary-fg tabular-nums">
-              {filters.length}
-            </span>
-          )}
-        </button>
+        <DropdownMenu onOpenChange={(o) => !o && setPicking(null)}>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={
+                filters.length ? `Filter, ${filters.length} active` : "Filter"
+              }
+              className={cn(
+                buttonClass,
+                "h-8 border-ac-border-strong px-2.5 text-ac-fg-2 hover:text-ac-fg data-[state=open]:bg-ac-hover",
+              )}
+            >
+              <FilterIcon aria-hidden="true" className="size-3.5" />
+              Filter
+              {filters.length > 0 && (
+                <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ac-primary px-1 text-[11px] font-semibold text-ac-primary-fg tabular-nums">
+                  {filters.length}
+                </span>
+              )}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="start"
+            className="w-[250px] rounded-[10px] border-ac-border bg-ac-popover p-1.5 shadow-ac-pop"
+          >
+            {picking === null ? (
+              <>
+                <DropdownMenuLabel className="px-2 text-[12px] font-semibold text-ac-muted">
+                  Filter by
+                </DropdownMenuLabel>
+                {(Object.keys(OPTIONS) as FilterField[]).map((field) => {
+                  const Icon = FIELD_ICON[field];
+                  return (
+                    <DropdownMenuItem
+                      key={field}
+                      className={menuItem}
+                      onSelect={(e) => {
+                        e.preventDefault();
+                        setPicking(field);
+                      }}
+                    >
+                      <Icon
+                        aria-hidden="true"
+                        className="size-[15px] text-ac-muted"
+                        strokeWidth={1.9}
+                      />
+                      <span className="min-w-0 flex-1 truncate">
+                        {FILTER_WORDS[field]}
+                      </span>
+                      <span className="text-[11px] text-ac-muted tabular-nums">
+                        {filters.some((f) => f.field === field)
+                          ? "1 on"
+                          : OPTIONS[field].length}
+                      </span>
+                    </DropdownMenuItem>
+                  );
+                })}
+              </>
+            ) : (
+              <>
+                <DropdownMenuItem
+                  className={cn(
+                    menuItem,
+                    "h-[30px] text-[12px] font-semibold text-ac-muted",
+                  )}
+                  onSelect={(e) => {
+                    e.preventDefault();
+                    setPicking(null);
+                  }}
+                >
+                  <ChevronLeft aria-hidden="true" className="size-[13px]" />
+                  {`Back to fields`}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="bg-ac-border" />
+                <DropdownMenuRadioGroup
+                  value={filters.find((f) => f.field === picking)?.value ?? ""}
+                  onValueChange={(v) => setFilter(picking, v)}
+                >
+                  {["", ...OPTIONS[picking]].map((v) => (
+                    <DropdownMenuRadioItem
+                      key={v || "any"}
+                      value={v}
+                      className={cn(menuItem, "pl-8")}
+                    >
+                      <span className="min-w-0 flex-1 truncate">
+                        {v ? filterValueWords(picking, v) : "Any"}
+                      </span>
+                      <span className="text-[11px] text-ac-muted tabular-nums">
+                        {v
+                          ? rows.filter((x) => x[picking] === v).length
+                          : rows.length}
+                      </span>
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
         <div className="ml-auto flex flex-wrap items-center gap-2 max-[720px]:ml-0">
           <RadioGroup
             aria-label="Status"
@@ -290,7 +396,9 @@ export function ExitTable({
           >
             {(
               [
-                ["table", "Table view", Rows3],
+                // The design's glyph is rows with a column line (L1152); TableProperties is the
+                // nearest lucide match.
+                ["table", "Table view", TableProperties],
                 ["cards", "Card view", LayoutGrid],
               ] as const
             ).map(([v, label, Icon]) => (
@@ -316,38 +424,6 @@ export function ExitTable({
           </div>
         </div>
       </div>
-      {filtering && (
-        <div
-          id={`${id}-filters`}
-          role="group"
-          aria-label="Filters"
-          className="flex flex-wrap gap-3 px-4 pb-3"
-        >
-          {(Object.keys(OPTIONS) as FilterField[]).map((field) => (
-            <div key={field} className="grid gap-1">
-              <label
-                htmlFor={`${id}-f-${field}`}
-                className="text-[12px] font-medium text-ac-fg-2"
-              >
-                {FILTER_WORDS[field]}
-              </label>
-              <select
-                id={`${id}-f-${field}`}
-                value={filters.find((f) => f.field === field)?.value ?? ""}
-                onChange={(e) => setFilter(field, e.target.value)}
-                className={cn(inputClass, "h-8 w-[180px] text-[13px]")}
-              >
-                <option value="">Any</option>
-                {OPTIONS[field].map((v) => (
-                  <option key={v} value={v}>
-                    {`${filterValueWords(field, v)} (${rows.filter((x) => x[field] === v).length})`}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ))}
-        </div>
-      )}
       {filters.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
           {filters.map((f) => {
@@ -361,7 +437,10 @@ export function ExitTable({
                 aria-label={`Filter: ${label} ${op} ${value}`}
                 className="inline-flex h-[30px] items-center overflow-hidden rounded-lg border border-ac-border bg-ac-card text-[12px]"
               >
-                <span className="pr-1 pl-2.5 text-ac-muted">{label}</span>
+                <span className="inline-flex items-center gap-1 pr-1 pl-2.5 text-ac-muted">
+                  <FieldIcon field={f.field} />
+                  {label}
+                </span>
                 <button
                   type="button"
                   aria-label={`Operator ${op}. Switch to ${f.not ? "is" : "is not"}`}
@@ -515,17 +594,29 @@ function CardRow({ k, v }: { k: string; v: ReactNode }) {
 
 /** The open exit and the list it was opened from, so previous and next follow that list. */
 export function useOpened(initial: string | null = null) {
-  const [opened, setOpened] = useState<{ ids: string[]; index: number } | null>(
-    initial ? { ids: [initial], index: 0 } : null,
-  );
+  const [opened, setOpened] = useState<{
+    ids: string[];
+    names: string[];
+    index: number;
+  } | null>(initial ? { ids: [initial], names: [""], index: 0 } : null);
   return {
     id: opened ? (opened.ids[opened.index] ?? null) : null,
+    // The neighbours' names go to the sheet's Previous and Next cards (`.shnav`).
     position: opened
-      ? { index: opened.index, total: opened.ids.length }
+      ? {
+          index: opened.index,
+          total: opened.ids.length,
+          prev: opened.names[opened.index - 1],
+          next: opened.names[opened.index + 1],
+        }
       : { index: 0, total: 0 },
     open: (x: ExitSummary, list: readonly ExitSummary[]) => {
       const ids = list.map((y) => y.id);
-      setOpened({ ids, index: Math.max(0, ids.indexOf(x.id)) });
+      setOpened({
+        ids,
+        names: list.map((y) => y.employee.displayName),
+        index: Math.max(0, ids.indexOf(x.id)),
+      });
     },
     move: (by: -1 | 1) =>
       setOpened((o) =>

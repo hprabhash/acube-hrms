@@ -10,7 +10,7 @@
 // goes to the personal address yet (KL-108).
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, ChevronDown, ChevronUp, CircleAlert, Mail, Pause, Pencil, UserX } from "lucide-react";
+import { ArrowRight, Check, CircleAlert, Mail, Pause, Pencil, User, UserX } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFocusAfter } from "@/components/app/focus-after";
 import { buttonClass, ErrorState, FormDialog, LoadingRows, primaryClass, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
@@ -25,7 +25,7 @@ import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import { fieldInput, fieldLabel, PersonFind, personOption, Req, usePeople } from "./joiner-form";
 import { advanceJoiner, changeItem, getOnboarding, remindJoiner, updateJoiner, withdrawJoiner, type Item, type ItemAction, type Onboarding } from "./onboarding-client";
 import { countdown, dayMonth, fullDay, GROUP_WORDS, OWNER_FOR_HR, REMINDED, roleWords, STAGE, updateErrors, updateServerErrors, type UpdateDraft, type UpdateErrors } from "./onboarding-logic";
-import { PersonAvatar, TonePill } from "./onboarding-parts";
+import { PersonAvatar, SheetBadge, SheetChip, SheetNav, TonePill, type SheetPosition } from "./onboarding-parts";
 
 const open = (s: Onboarding["stage"]) => s !== "joined" && s !== "withdrawn";
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
@@ -162,7 +162,7 @@ export function OnboardingSheet({
   api: ApiClient;
   id: string;
   manages: boolean;
-  position: { index: number; total: number };
+  position: SheetPosition;
   /** Opens "Edit details" once the record is read (the attention list's "Assign"). */
   startEditing?: boolean;
   onMove: (by: -1 | 1) => void;
@@ -343,21 +343,24 @@ export function OnboardingSheet({
           }}
           className={cn(drawerClass, "sm:max-w-[480px]")}
         >
-          <div className="flex items-start gap-3 border-b border-ac-border px-5 pt-4 pr-12 pb-3">
+          {/* One head block (L1262-1282): the person, the actions and the tabs with no rules between
+              them; the tab strip's bottom border is the only divider. */}
+          <div className="flex-none pt-3.5 pr-3.5 pl-4">
+          <div className="flex items-start gap-2.5 pr-9">
             {x ? <PersonAvatar name={name} size={36} /> : <span aria-hidden="true" className="size-9 shrink-0 rounded-full bg-ac-surface-2" />}
             <div className="grid min-w-0 flex-1 gap-1">
               <div className="flex flex-wrap items-center gap-2">
                 <DialogTitle ref={titleRef} tabIndex={-1} className="pr-0 break-words outline-none">
                   {name || "Joiner"}
                 </DialogTitle>
-                {x && <TonePill tone={stageTone}>{stageWord}</TonePill>}
+                {x && <SheetBadge tone={stageTone}>{stageWord}</SheetBadge>}
               </div>
               <DialogDescription asChild>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <div className="flex flex-wrap items-center gap-[5px] text-[12px] text-ac-muted">
                   {x ? (
                     <>
                       <span>{`${roleWords(x)} • ${x.stage === "joined" ? countdown(x) : `Joins ${dayMonth(x.joiningDate)}`}`}</span>
-                      <span className="inline-flex h-[22px] items-center rounded-full bg-ac-surface-2 px-2 text-[11.5px] font-semibold text-ac-fg-2">{`${x.progress.done} of ${x.progress.total} done`}</span>
+                      <SheetChip>{`${x.progress.done} of ${x.progress.total} done`}</SheetChip>
                     </>
                   ) : (
                     <span>Loading</span>
@@ -367,7 +370,7 @@ export function OnboardingSheet({
             </div>
           </div>
           {x && manages && x.stage !== "withdrawn" && (
-            <div className="flex flex-wrap gap-2 border-b border-ac-border px-5 py-3">
+            <div className="mt-3 flex flex-wrap gap-1.5">
               {open(x.stage) ? (
                 <>
                   <button
@@ -399,18 +402,19 @@ export function OnboardingSheet({
                 </>
               ) : (
                 <Link ref={profileRef} href={`/hr/employees/${x.employee.id}`} className={cn(buttonClass, "h-8")}>
+                  <User aria-hidden="true" className="size-3.5" />
                   Open profile
                 </Link>
               )}
             </div>
           )}
           {x?.stage === "withdrawn" && (
-            <p className="flex gap-2 border-b border-ac-border bg-ac-surface-2 px-5 py-2.5 text-[13px] text-ac-fg-2">
+            <p className="mt-3 flex gap-2 rounded-lg bg-ac-surface-2 px-3 py-2 text-[13px] text-ac-fg-2">
               <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               {`Withdrawn${x.withdrawnAt ? ` on ${fullDay(x.withdrawnAt.slice(0, 10))}` : ""}${x.withdrawnReason ? `: ${x.withdrawnReason}` : "."}`}
             </p>
           )}
-          <div role="tablist" aria-label="Record" onKeyDown={tabKeys} className={cn(tabStripClass, "mx-0 px-3")}>
+          <div role="tablist" aria-label="Record" onKeyDown={tabKeys} className={cn(tabStripClass, "mt-3 -mr-3.5 -ml-4 px-2.5")}>
             {tabs.map(([t, label, icon]) => (
               <button
                 key={t}
@@ -421,12 +425,13 @@ export function OnboardingSheet({
                 aria-controls={`${tabsId}-pane`}
                 tabIndex={tab === t ? 0 : -1}
                 onClick={() => setTab(t)}
-                className={cn(tabClass(tab === t), "h-10")}
+                className={cn(tabClass(tab === t), "h-9")}
               >
                 <TabIcon icon={icon} />
                 {label}
               </button>
             ))}
+          </div>
           </div>
           <div
             ref={paneRef}
@@ -439,17 +444,7 @@ export function OnboardingSheet({
             {problem && <Problem>{problem}</Problem>}
             {body}
           </div>
-          <div className="flex items-center gap-2 border-t border-ac-border px-5 py-2.5 text-[12px] text-ac-muted">
-            <span className="flex-1 tabular-nums">
-              {position.index + 1} of {position.total}
-            </span>
-            <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Previous joiner" disabled={position.index === 0} onClick={() => onMove(-1)}>
-              <ChevronUp aria-hidden="true" className="size-3.5" />
-            </button>
-            <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Next joiner" disabled={position.index >= position.total - 1} onClick={() => onMove(1)}>
-              <ChevronDown aria-hidden="true" className="size-3.5" />
-            </button>
-          </div>
+          <SheetNav position={position} onMove={onMove} />
         </DialogContent>
       </Dialog>
       {x && editing && open(x.stage) && (

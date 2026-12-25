@@ -11,7 +11,7 @@ import { AppraisalSettingsPage } from "./appraisal-settings";
 import { HrAppraisalCycle, HrAppraisalCycles } from "./hr-appraisals";
 import { MyAppraisals } from "./my-appraisals";
 import { TeamAppraisals } from "./team-appraisals";
-import { addDays, cycleDateErrors, daysError, labelsError, longTextError, stagePill } from "./appraisals-client";
+import { addDays, cycleDateErrors, daysError, daysLeftWords, departmentRows, labelsError, longTextError, stageCells, stagePill } from "./appraisals-client";
 
 const LABELS = ["Not met", "Partly met", "Met", "Exceeded", "Far exceeded"];
 const cycle = (over: Record<string, unknown> = {}) => ({
@@ -157,7 +157,11 @@ describe("TeamAppraisals", () => {
     expect(within(dialog).getByText("Fictional: shipped leave.")).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Submit rating" }));
     expect(within(dialog).getByText("Choose a rating.")).toBeTruthy();
-    await user.selectOptions(within(dialog).getByLabelText("Rating"), "4");
+    // The overall rating is a radio group of chips on the cycle's scale (UX-E-410).
+    const chips = within(dialog).getByRole("radiogroup", { name: "Overall rating" });
+    expect(within(chips).getAllByRole("radio").map((r) => r.getAttribute("aria-label"))).toEqual(LABELS.map((l, i) => `${i + 1} · ${l}`));
+    await user.click(within(chips).getByRole("radio", { name: "4 · Exceeded" }));
+    expect(within(chips).getByRole("radio", { name: "4 · Exceeded" }).getAttribute("aria-checked")).toBe("true");
     await user.type(within(dialog).getByLabelText("Comments"), "Fictional: steady delivery.");
     await user.click(within(dialog).getByRole("button", { name: "Submit rating" }));
     expect((await screen.findByRole("status", { name: "Rating saved" })).textContent).toContain("Your rating of Asha A is saved. HR signs it off next.");
@@ -361,5 +365,109 @@ describe("AppraisalSettingsPage", () => {
     expect(await screen.findByText(/read-only until an org admin unlocks them/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Save settings" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByLabelText("Point 1") as HTMLInputElement).disabled).toBe(true);
+  });
+});
+
+describe("the export's layout (UX-E-401 to 413)", () => {
+  it("draws the stage strip with due dates and states, from one appraisal or a group's counts", () => {
+    const c = cycle();
+    const one = stageCells({ cycle: c, today: "2027-01-08", stage: "self_review" });
+    expect(one.map((s) => [s.label, s.state, s.due, s.words])).toEqual([
+      ["Self-review", "now", "2027-01-15", "7 days left"],
+      ["Manager rating", "later", "2027-01-31", "Not started"],
+      ["HR sign-off", "later", null, "Not started"],
+      ["Complete", "later", null, "Not started"],
+    ]);
+    expect(stageCells({ cycle: c, today: "2027-01-08", stage: "signed_off" }).every((s) => s.state === "done" && s.words === "Done")).toBe(true);
+    // A group: the earliest stage anyone is at is now, its track filled with the share past it.
+    const group = stageCells({ cycle: c, today: "2027-02-02", counts: { total: 4, selfReview: 0, managerReview: 1, hrReview: 2, signedOff: 1 } });
+    expect(group.map((s) => [s.state, s.progress, s.words])).toEqual([
+      ["done", 100, "Done"],
+      ["now", 75, "2 days overdue"],
+      ["later", 0, "Not started"],
+      ["later", 0, "Not started"],
+    ]);
+    expect(daysLeftWords("2027-01-15", "2027-01-15")).toBe("Due today");
+    expect(stageCells({ cycle: cycle({ selfReviewEnabled: false, selfReviewDue: null }), today: "", stage: "manager_review" }).map((s) => s.words)).toEqual(["In progress", "Not started", "Not started"]);
+  });
+
+  it("groups a cycle's appraisals by department, leaving out the removed", () => {
+    expect(
+      departmentRows([
+        { employee: asha, stage: "hr_review", removed: null },
+        { employee: mohan, stage: "self_review", removed: null },
+        { employee: ravi, stage: "manager_review", removed: null },
+        { employee: { ...ravi, employeeId: "e3" }, stage: "signed_off", removed: { at: "2026-12-20T10:00:00Z", reason: "Left", by: "Hema H" } },
+      ] as never),
+    ).toEqual([
+      { department: "Engineering", eligible: 2, selfReviews: 1, ratings: 1 },
+      { department: "No department", eligible: 1, selfReviews: 1, ratings: 0 },
+    ]);
+  });
+
+  it("gives HR's cycle the stage strip and the Overview and Departments tabs in the header card", async () => {
+    const rows = [
+      { id: "a1", employee: asha, appraiser: mohan, stage: "hr_review", selfSubmittedAt: "2026-12-20T11:00:00Z", signedOffAt: null, canSignOff: true, canChangeAppraiser: false },
+      { id: "a2", employee: ravi, appraiser: null, stage: "manager_review", selfSubmittedAt: null, signedOffAt: null, canSignOff: false, canChangeAppraiser: true },
+    ];
+    const { api: a } = api((c) => (c.url === "/hr/appraisal-cycles/c1" ? [200, { cycle: cycle({ minServiceDays: 90 }), counts, appraisals: rows }, { etag: '"1"' }] : undefined));
+    const user = userEvent.setup();
+    const { container } = render(<HrAppraisalCycle api={a} cycleId="c1" manage today="2027-01-20" />);
+    const card = (await screen.findByRole("heading", { level: 1, name: "Appraisal 2026" })).closest(".rounded-\\[14px\\]") as HTMLElement;
+    expect(within(card).getByRole("list", { name: "Appraisal stages" })).toBeTruthy();
+    expect(within(card).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Departments2"]);
+    // The KPIs with their icon chips (L2754).
+    const kpis = screen.getByRole("region", { name: "Cycle at a glance" });
+    expect(within(within(kpis).getByText("Self-reviews").parentElement!).getByText("100%")).toBeTruthy();
+    expect(within(within(kpis).getByText("Manager reviews").parentElement!).getByText("50%")).toBeTruthy();
+    expect(within(within(kpis).getByText("Days to ratings due").parentElement!).getByText("11")).toBeTruthy();
+    // The funnel rows (L1471-1477).
+    expect(within(screen.getByRole("list", { name: "Steps" })).getAllByRole("listitem").map((li) => li.querySelector("b")?.textContent)).toEqual([
+      "Self-review submitted",
+      "Manager rated",
+      "Signed off by HR",
+    ]);
+    // The header actions carry icons (UX-E-407).
+    for (const name of ["All cycles", "Add someone", "Change dates", "Close cycle"]) expect(screen.getByRole(name === "All cycles" ? "link" : "button", { name }).querySelector("svg")).toBeTruthy();
+    await user.click(within(card).getByRole("tab", { name: /Departments/ }));
+    const depts = screen.getByRole("region", { name: "Departments table" });
+    expect(within(depts).getAllByRole("rowheader").map((h) => h.textContent)).toEqual(["EEngineering0 self-reviews to go", "NDNo department0 self-reviews to go"]);
+    expect(within(depts).getAllByText("On track")).toHaveLength(2);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("titles the employee's page with the cycle's year and adds the ratings over time and the eligibility", async () => {
+    const earlier = appraisal({ id: "a0", cycle: cycle({ id: "c0", year: 2025, status: "closed" }), stage: "signed_off", rating });
+    const { api: a } = api((c) => (c.url === "/me/appraisals" ? [200, { data: [appraisal({ canSelfReview: true, cycle: cycle({ minServiceDays: 90 }) }), earlier] }] : undefined));
+    const { container } = render(<MyAppraisals api={a} timeZone="Asia/Kolkata" />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Appraisal · 2026" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Previous reviews" }).getAttribute("href")).toBe("#previous-reviews");
+    expect(screen.getByRole("img", { name: "Final ratings: 4 · Exceeded in 2025" })).toBeTruthy();
+    const facts = within(screen.getByRole("region", { name: "Eligibility" })).getAllByRole("listitem").map((li) => li.textContent);
+    expect(facts).toEqual(["You are in the 2026 cycle.", "At least 90 days' service by 31 Dec 2026.", "Mohan M rates your appraisal."]);
+    // Save draft before Submit, in the footer bar (L1157-1160).
+    const buttons = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(buttons.indexOf("Save draft")).toBeLessThan(buttons.indexOf("Submit self-review"));
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("puts the team's reviews behind a search and a To review / All segment", async () => {
+    const waiting = appraisal({ stage: "manager_review", selfReview: "Fictional: shipped leave.", selfSubmittedAt: "2026-12-20T11:00:00Z", canRate: true });
+    const other = appraisal({ id: "a2", employee: ravi, stage: "self_review" });
+    const { api: a } = api((c) => (c.url === "/team/appraisals" ? [200, { data: [waiting, other] }] : undefined));
+    const user = userEvent.setup();
+    render(<TeamAppraisals api={a} today="2027-01-20" />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Team appraisals" })).toBeTruthy();
+    const seg = screen.getByRole("radiogroup", { name: "Show" });
+    expect(within(seg).getByRole("radio", { name: /^To review\s*1$/ }).getAttribute("aria-checked")).toBe("true");
+    const table = () => screen.getByRole("region", { name: "Team appraisals table" });
+    expect(within(table()).queryByText("Ravi K")).toBeNull();
+    expect(within(table()).getByText("Needs your rating")).toBeTruthy();
+    expect(within(table()).getByText("Submitted")).toBeTruthy();
+    await user.click(within(seg).getByRole("radio", { name: /^All\s*2$/ }));
+    expect(within(table()).getByText("Ravi K")).toBeTruthy();
+    expect(within(table()).getByText("Not submitted")).toBeTruthy();
+    await user.type(screen.getByRole("searchbox", { name: "Search team" }), "ravi");
+    expect(within(table()).queryByText("Asha A")).toBeNull();
   });
 });

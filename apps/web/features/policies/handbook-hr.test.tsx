@@ -91,6 +91,35 @@ describe("HR's handbook tabs", () => {
   }, 20_000);
 });
 
+describe("HR's acknowledgements pane (UX-E-008)", () => {
+  it("draws the KPI strip and filters the people by name and department", async () => {
+    const { api } = hrApi();
+    const user = userEvent.setup();
+    const { container } = render(<HrPolicies api={api} timeZone="Asia/Kolkata" today={today} openUrl={() => {}} />);
+    const detail = await openDoc(user);
+    await user.click(within(detail).getByRole("tab", { name: /Acknowledgements/ }));
+    const kpis = within(detail).getByRole("region", { name: "Acknowledgements at a glance" });
+    expect(within(within(kpis).getByText("Acknowledged").parentElement!).getByText("1 / 2")).toBeTruthy();
+    expect(within(within(kpis).getByText("Acknowledged").parentElement!).getByText("50% of the people asked")).toBeTruthy();
+    expect(within(within(kpis).getByText("Pending").parentElement!).getByText("1")).toBeTruthy();
+    expect(within(within(kpis).getByText("Due by").parentElement!).getByText("31 Dec 2026")).toBeTruthy();
+    // No "Most re-read": HR never sees who read which chapter (D-67).
+    expect(within(kpis).queryByText(/re-read/)).toBeNull();
+    await user.click(within(detail).getByRole("button", { name: "Show everyone" }));
+    const table = () => within(detail).getByRole("region", { name: "Acknowledgements table" });
+    expect(within(table()).getByText("Asha A")).toBeTruthy();
+    await user.selectOptions(within(detail).getByLabelText("Department"), "Engineering");
+    expect(within(table()).queryByText("Asha A")).toBeNull();
+    expect(within(table()).getByText("Ravi K")).toBeTruthy();
+    await user.selectOptions(within(detail).getByLabelText("Department"), "");
+    await user.type(within(detail).getByRole("searchbox", { name: "Search people" }), "asha");
+    expect(within(table()).queryByText("Ravi K")).toBeNull();
+    await user.type(within(detail).getByRole("searchbox", { name: "Search people" }), "zzz");
+    expect(within(detail).getByText("Nobody matches the search or the department.")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+  }, 20_000);
+});
+
 describe("HR's draft", () => {
   it("starts a draft from the current version, edits with a live preview, and saves with If-Match", async () => {
     let saved = 0;

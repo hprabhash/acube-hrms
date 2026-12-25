@@ -56,7 +56,8 @@ test("HR opens a cycle; the employee reviews, the manager rates, HR signs off", 
   await mm.getByRole("button", { name: "Rate Esha E" }).click({ timeout: 15_000 });
   const rate = manu.getByRole("dialog");
   await expect(rate).toContainText("led the release of the leave module");
-  await rate.getByLabel("Rating").selectOption("4");
+  // The overall rating is a radio group of chips (UX-E-410).
+  await rate.getByRole("radiogroup", { name: "Overall rating" }).getByRole("radio", { name: /^4 · / }).click();
   await rate.getByLabel("Comments").fill("Fictional: steady delivery; mentors new joiners.");
   await rate.getByRole("button", { name: "Submit rating" }).click();
   await expect(manu.getByRole("status", { name: "Rating saved" }).filter({ hasText: "Your rating of Esha E is saved." })).toBeVisible({ timeout: 15_000 });

@@ -252,6 +252,35 @@ describe("HrOnboarding", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("puts the tabs in the header card and gives the KPIs the design's icon chips (UX-E-300, 301, 303)", async () => {
+    show(fake().api);
+    const card = screen.getByRole("heading", { level: 1, name: "Onboarding" }).closest(".rounded-\\[14px\\]")!;
+    expect(within(card as HTMLElement).getByRole("tablist", { name: "Sections" })).toBeTruthy();
+    // "New joiner's view" carries `user` (L2104).
+    expect(screen.getByRole("tab", { name: "New joiner's view" }).querySelector("svg.lucide-user")).toBeTruthy();
+    const kpis = await screen.findByRole("region", { name: "Onboarding at a glance" });
+    expect([...kpis.querySelectorAll("svg")].map((s) => s.getAttribute("class")?.match(/lucide-([a-z-]+)/)?.[1])).toEqual([
+      "chart-line",
+      "clock",
+      "chart-line",
+      "circle-check-big",
+    ]);
+  });
+
+  it("browses records with Previous and Next cards that name the neighbours (UX-E-306)", async () => {
+    show(fake().api);
+    await userEvent.click(within(await screen.findByRole("region", { name: "Joining calendar" })).getByRole("button", { name: "Aditi Kulkarni" }));
+    const sheet = await screen.findByRole("dialog", { name: "Aditi Kulkarni" });
+    const nav = within(sheet).getByRole("navigation", { name: "Browse records" });
+    const prev = within(nav).getByRole("button", { name: "Previous: start of list" }) as HTMLButtonElement;
+    expect(prev.disabled).toBe(true);
+    expect(within(prev).getByText("Start of list")).toBeTruthy();
+    await userEvent.click(within(nav).getByRole("button", { name: "Next: Rahul Menon" }));
+    const next = await screen.findByRole("dialog", { name: "Rahul Menon" });
+    expect(within(next).getByRole("button", { name: "Previous: Aditi Kulkarni" })).toBeTruthy();
+    expect(within(next).getByRole("button", { name: "Next: Karan Shah" })).toBeTruthy();
+  });
+
   it("loads, fails with a retry, and has a word for every empty part", async () => {
     let fail = true;
     const { api } = fake((c) => (fail && c.url === "/hr/onboarding" ? [500, { status: 500 }] : undefined));

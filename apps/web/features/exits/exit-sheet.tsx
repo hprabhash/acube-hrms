@@ -19,8 +19,6 @@ import {
 import {
   Ban,
   Check,
-  ChevronDown,
-  ChevronUp,
   Flag,
   RotateCcw,
   SquarePen,
@@ -75,11 +73,12 @@ import {
   noticeCell,
   rehireWords,
   roleLine,
+  statusWords,
   TEAM_WORDS,
   TEAMS,
   TYPE_WORDS,
 } from "./exits-logic";
-import { StatusChip } from "./exits-parts";
+import { SheetBadge, SheetChip, SheetNav, type SheetPosition } from "@/features/onboarding/onboarding-parts";
 import { FullFinalTab } from "./exit-settlement";
 
 type Tab = "clearance" | "interview" | "settlement" | "details";
@@ -107,18 +106,19 @@ function Mark({ state }: { state: ClearanceItem["state"] }) {
     <span
       aria-hidden="true"
       className={cn(
-        "grid size-6 shrink-0 place-items-center rounded-full",
+        // The step circle (L1542): 18px, a 1.5px ring in the step's colour, dashed while pending.
+        "mt-px grid size-[18px] shrink-0 place-items-center rounded-full border-[1.5px]",
         state === "cleared"
-          ? "bg-ac-success-soft text-ac-success"
+          ? "border-ac-success text-ac-success"
           : state === "flagged"
-            ? "bg-ac-warning-soft text-ac-warning"
-            : "border border-dashed border-ac-border-strong",
+            ? "border-ac-warning text-ac-warning"
+            : "border-dashed border-ac-border-strong",
       )}
     >
       {state === "cleared" ? (
-        <Check className="size-3.5" strokeWidth={2.5} />
+        <Check className="size-2.5" strokeWidth={3.2} />
       ) : state === "flagged" ? (
-        <Flag className="size-3" strokeWidth={2.5} />
+        <Flag className="size-2.5" strokeWidth={3.2} />
       ) : null}
     </span>
   );
@@ -141,7 +141,7 @@ export function ExitSheet({
   timeZone: string;
   /** The caller holds exits.manage: the interview tab (the API still checks the branch). */
   manages: boolean;
-  position: { index: number; total: number };
+  position: SheetPosition;
   onMove: (by: -1 | 1) => void;
   onClose: () => void;
   onChanged: () => void;
@@ -265,7 +265,8 @@ export function ExitSheet({
             finance, the manager and HR clear in parallel.
           </p>
         ) : (
-          <ol aria-label="Clearance" className="grid gap-1">
+          // The steps in one bordered container with row dividers (L1540-1550).
+          <ol aria-label="Clearance" className="overflow-hidden rounded-[14px] border border-ac-border">
             {TEAMS.map(([team, label, sub]) => {
               const it = x.clearance.find((i) => i.team === team);
               if (!it) return null;
@@ -274,11 +275,11 @@ export function ExitSheet({
                 <li
                   key={team}
                   className={cn(
-                    "grid gap-2 rounded-lg px-2.5 py-2",
+                    "grid gap-2 border-t border-ac-border px-3.5 py-[11px] first:border-t-0",
                     it.state === "pending" && it.canChange && "bg-ac-surface-2",
                   )}
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-2.5">
                     <Mark state={it.state} />
                     <div className="grid min-w-0 flex-1 gap-0.5">
                       <div className="flex flex-wrap items-center gap-2">
@@ -313,7 +314,7 @@ export function ExitSheet({
                     </div>
                   </div>
                   {it.canChange && (
-                    <div className="flex flex-wrap gap-2 pl-9">
+                    <div className="flex flex-wrap gap-2 pl-7">
                       {it.state !== "cleared" && (
                         <button
                           type="button"
@@ -517,7 +518,10 @@ export function ExitSheet({
           className={cn(drawerClass, "sm:max-w-[480px]")}
         >
           <div ref={bodyRef} className="flex min-h-0 flex-1 flex-col">
-            <div className="flex items-start gap-3 border-b border-ac-border px-5 pt-4 pr-12 pb-3">
+            {/* One head block (L1498-1518): the person, the actions and the tabs with no rules
+                between them; the tab strip's bottom border is the only divider. */}
+            <div className="flex-none pt-3.5 pr-3.5 pl-4">
+            <div className="flex items-start gap-2.5 pr-9">
               <Avatar name={x?.employee.displayName ?? "?"} size={36} />
               <div className="grid min-w-0 flex-1 gap-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -528,14 +532,14 @@ export function ExitSheet({
                   >
                     {x?.employee.displayName ?? "Exit"}
                   </DialogTitle>
-                  {x && <StatusChip status={x.status} />}
+                  {x && <SheetBadge tone={statusWords(x.status)[1]}>{statusWords(x.status)[0]}</SheetBadge>}
                 </div>
                 <DialogDescription asChild>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <div className="flex flex-wrap items-center gap-[5px] text-[12px] text-ac-muted">
                     {x ? (
                       <>
                         <span>{`${roleLine(x) || "No branch or designation"} • ${TYPE_WORDS[x.separationType]}`}</span>
-                        <span className="inline-flex h-[22px] items-center rounded-full bg-ac-surface-2 px-2 text-[11.5px] font-semibold text-ac-fg-2 tabular-nums">{`LWD ${dayWords(x.finalLastWorkingDay ?? x.requestedLastWorkingDay)}`}</span>
+                        <SheetChip>{`LWD ${dayWords(x.finalLastWorkingDay ?? x.requestedLastWorkingDay)}`}</SheetChip>
                       </>
                     ) : (
                       <span>Loading</span>
@@ -548,7 +552,7 @@ export function ExitSheet({
               <div
                 role="group"
                 aria-label="Actions"
-                className="flex flex-wrap gap-2 border-b border-ac-border px-5 py-3"
+                className="mt-3 flex flex-wrap gap-1.5"
               >
                 {actions}
               </div>
@@ -557,7 +561,7 @@ export function ExitSheet({
               role="tablist"
               aria-label="Exit"
               onKeyDown={tabKeys}
-              className={cn(tabStripClass, "mx-0 px-3")}
+              className={cn(tabStripClass, "mt-3 -mr-3.5 -ml-4 px-2.5")}
             >
               {tabs.map(([t, label, icon]) => (
                 <button
@@ -569,12 +573,13 @@ export function ExitSheet({
                   aria-controls={`${tabsId}-pane`}
                   tabIndex={tab === t ? 0 : -1}
                   onClick={() => setTab(t)}
-                  className={cn(tabClass(tab === t), "h-10")}
+                  className={cn(tabClass(tab === t), "h-9")}
                 >
                   <TabIcon icon={icon} />
                   {label}
                 </button>
               ))}
+            </div>
             </div>
             <div
               id={`${tabsId}-pane`}
@@ -586,29 +591,7 @@ export function ExitSheet({
               {problem && <Problem>{problem}</Problem>}
               {body}
             </div>
-            <div className="flex items-center gap-2 border-t border-ac-border px-5 py-2.5 text-[12px] text-ac-muted">
-              <span className="flex-1 tabular-nums">
-                {position.index + 1} of {position.total}
-              </span>
-              <button
-                type="button"
-                className={cn(buttonClass, "h-7 px-2")}
-                aria-label="Previous exit"
-                disabled={position.index === 0}
-                onClick={() => onMove(-1)}
-              >
-                <ChevronUp aria-hidden="true" className="size-3.5" />
-              </button>
-              <button
-                type="button"
-                className={cn(buttonClass, "h-7 px-2")}
-                aria-label="Next exit"
-                disabled={position.index >= position.total - 1}
-                onClick={() => onMove(1)}
-              >
-                <ChevronDown aria-hidden="true" className="size-3.5" />
-              </button>
-            </div>
+            <SheetNav position={position} onMove={onMove} />
           </div>
         </DialogContent>
       </Dialog>

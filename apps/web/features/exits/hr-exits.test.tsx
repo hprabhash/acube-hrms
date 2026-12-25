@@ -18,6 +18,7 @@ import {
   ROWS,
 } from "./exits-test-data";
 import { HrExits } from "./hr-exits";
+import { STATUSES, TYPES } from "./exits-logic";
 import { settlementOf } from "@/features/payroll/settlement-test-data";
 
 const TZ = "Asia/Kolkata";
@@ -203,11 +204,23 @@ describe("HrExits", () => {
     await userEvent.clear(
       screen.getByRole("searchbox", { name: "Search people" }),
     );
+    // The filter is the design's menu (`.popin` L1182-1201): fields with icons and value counts,
+    // then the field's values with their counts (UX-E-312).
     await userEvent.click(screen.getByRole("button", { name: "Filter" }));
-    await userEvent.selectOptions(
-      screen.getByLabelText("Type"),
-      "end_of_contract",
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByText("Filter by")).toBeTruthy();
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((m) => m.textContent),
+    ).toEqual([`Type${TYPES.length}`, `Status${STATUSES.length}`]);
+    await userEvent.click(within(menu).getByRole("menuitem", { name: /^Type/ }));
+    const values = await screen.findByRole("menu");
+    expect(within(values).getByRole("menuitem", { name: "Back to fields" })).toBeTruthy();
+    await userEvent.click(
+      within(values).getByRole("menuitemradio", { name: /^End of contract\s*\d+$/ }),
     );
+    expect(screen.queryByRole("menu")).toBeNull();
     expect(within(table()).getAllByRole("row")).toHaveLength(2);
     const chip = screen.getByRole("group", {
       name: "Filter: Type is End of contract",
@@ -291,9 +304,15 @@ describe("HrExits", () => {
         "Still with them: 1 device, 1 loan or advance, 0 claims",
       ),
     ).toBeTruthy();
+    // The steps sit in one bordered container (L1540-1550, UX-E-317).
+    expect(teams.className).toContain("border");
+    // Previous and Next are cards naming the neighbours (`.shnav` L1643-1646, UX-E-316).
+    const nav = within(sheet).getByRole("navigation", { name: "Browse records" });
+    expect(within(nav).getByRole("button", { name: "Next: Rohan Das" })).toBeTruthy();
     await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    const rohan = await screen.findByRole("dialog", { name: "Rohan Das" });
     expect(
-      await screen.findByRole("dialog", { name: "Rohan Das" }),
+      within(rohan).getByRole("button", { name: "Previous: Kavya Iyer" }),
     ).toBeTruthy();
   });
 

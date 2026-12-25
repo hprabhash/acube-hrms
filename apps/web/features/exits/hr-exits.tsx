@@ -9,11 +9,10 @@
 import { useState } from "react";
 import {
   ChartLine,
-  CircleCheck,
+  CircleCheckBig,
   Clock,
-  LogOut,
   Plus,
-  Settings2,
+  Settings,
 } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import {
@@ -67,7 +66,7 @@ export function HrExits({
                 href="/hr/exits/settings"
                 className={cn(buttonClass, "h-8 border-ac-border-strong")}
               >
-                <Settings2 aria-hidden="true" className="size-[15px]" />
+                <Settings aria-hidden="true" className="size-[15px]" />
                 Exit settings
               </a>
               <button
@@ -82,6 +81,8 @@ export function HrExits({
           ) : undefined
         }
         kpis={
+          // Icons from the design's KPI_IC (L2086): ChartLine for a count, Clock for the warning,
+          // CircleCheckBig for the success (UX-E-311).
           k && (
             <KpiStrip label="Exits at a glance">
               <HkKpi
@@ -92,7 +93,7 @@ export function HrExits({
                 sub="Resignations and contract ends"
               />
               <HkKpi
-                icon={LogOut}
+                icon={ChartLine}
                 tone="primary"
                 label="Leaving this month"
                 value={k.leavingThisMonth}
@@ -107,7 +108,7 @@ export function HrExits({
                 subTone="warning"
               />
               <HkKpi
-                icon={CircleCheck}
+                icon={CircleCheckBig}
                 tone="success"
                 label="Exited (12 months)"
                 value={k.exitedLast12Months}

@@ -6,7 +6,7 @@
 // (L1185) and "Day one" (L1186). The joiner ticks their own items; HR's preview shows the same
 // card without ticking.
 import { useId, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { avatarColour, initials } from "@/components/shell/account-menu";
 import { cn } from "@/lib/utils";
 import type { AgendaEntry, Contact, Group, Item, Owner } from "./onboarding-client";
@@ -32,6 +32,60 @@ export const FILL: Record<Tone, string> = {
 /** `.ob-pill` (L714): 22px, 999px radius, 11.5px/600. */
 export function TonePill({ tone, children, className }: { tone: Tone; children: ReactNode; className?: string }) {
   return <span className={cn("inline-flex h-[22px] shrink-0 items-center rounded-full px-[9px] text-[11.5px] font-semibold whitespace-nowrap", SOFT[tone], className)}>{children}</span>;
+}
+
+/** The record sheet's status badge (Onboarding L1267, Exits L1503): 20px, a 6px radius, bordered
+ * in its own tone. */
+export function SheetBadge({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return (
+    <span className={cn("inline-flex h-5 shrink-0 items-center rounded-[6px] border border-current/25 px-[7px] text-[11px] leading-[18px] font-semibold whitespace-nowrap", SOFT[tone])}>
+      {children}
+    </span>
+  );
+}
+
+/** A chip in the sheet's meta line (Onboarding L1269, Exits L1505): 18px, a 5px radius, bordered. */
+export function SheetChip({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex h-[18px] items-center rounded-[5px] border border-ac-border bg-ac-surface-2 px-1.5 text-[11px] leading-4 text-ac-fg-2 tabular-nums">
+      {children}
+    </span>
+  );
+}
+
+/** Where a sheet sits in the list it was opened from, with its neighbours' names. */
+export type SheetPosition = { index: number; total: number; prev?: string; next?: string };
+
+/**
+ * `.shnav` (Onboarding L1407-1410, CSS L250-255): Previous and Next as two cards carrying the
+ * neighbours' names, "Start of list" and "End of list" at the ends. Alt+Up and Alt+Down still move
+ * (the sheets' key handlers).
+ */
+export function SheetNav({ position, onMove }: { position: SheetPosition; onMove: (by: -1 | 1) => void }) {
+  const atStart = position.index <= 0;
+  const atEnd = position.index >= position.total - 1;
+  const card =
+    "flex h-[46px] min-w-0 items-center gap-2 rounded-[10px] border border-ac-border bg-ac-card px-2.5 text-left text-ac-fg-2 outline-none transition-colors duration-(--duration-fast) hover:enabled:border-ac-border-strong hover:enabled:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-50";
+  const prev = atStart ? "Start of list" : (position.prev ?? "");
+  const next = atEnd ? "End of list" : (position.next ?? "");
+  return (
+    <nav aria-label="Browse records" className="grid flex-none grid-cols-2 gap-2 border-t border-ac-border bg-ac-surface-2 px-3 py-2.5">
+      <button type="button" className={card} disabled={atStart} aria-label={atStart ? "Previous: start of list" : `Previous: ${prev}`} onClick={() => onMove(-1)}>
+        <ChevronLeft aria-hidden="true" className="size-[15px] shrink-0" strokeWidth={1.75} />
+        <span className="min-w-0">
+          <span className="block text-[11px] leading-[14px] text-ac-muted">Previous</span>
+          <span className="block truncate text-[13px] leading-[18px] font-semibold text-ac-fg">{prev}</span>
+        </span>
+      </button>
+      <button type="button" className={cn(card, "justify-end text-right")} disabled={atEnd} aria-label={atEnd ? "Next: end of list" : `Next: ${next}`} onClick={() => onMove(1)}>
+        <span className="min-w-0">
+          <span className="block text-[11px] leading-[14px] text-ac-muted">Next</span>
+          <span className="block truncate text-[13px] leading-[18px] font-semibold text-ac-fg">{next}</span>
+        </span>
+        <ChevronRight aria-hidden="true" className="size-[15px] shrink-0" strokeWidth={1.75} />
+      </button>
+    </nav>
+  );
 }
 
 /** `.ob-bar` (L712-713): a 5px bar filled to a share; decorative, the figure is written beside it. */

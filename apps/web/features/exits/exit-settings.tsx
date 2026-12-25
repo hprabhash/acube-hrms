@@ -5,9 +5,12 @@
 // defaults, shown with their source until it does. Exit managers with every branch save them with
 // the version as If-Match; exits already submitted keep their notice (the API's rule).
 import { useId, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFirstErrorFocus } from "@/components/app/first-error-focus";
 import {
+  buttonClass,
   cardClass,
   ErrorState,
   inputClass,
@@ -119,7 +122,17 @@ export function ExitSettingsView({
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <PageHeader title="Exit settings" description={DESCRIPTION} />
+      {/* The back link sits in the header card's actions, as on Onboarding settings (UX-E-310). */}
+      <PageHeader
+        title="Exit settings"
+        description={DESCRIPTION}
+        actions={
+          <Link href="/hr/exits" className={buttonClass}>
+            <ArrowLeft aria-hidden="true" className="size-[15px]" />
+            Back to exits
+          </Link>
+        }
+      />
       {body}
     </div>
   );

@@ -10,7 +10,7 @@
 // app). The default for new documents is a versioned setting an org admin can lock.
 import { useId, useState, type KeyboardEvent } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { Bell, CircleAlert, Download, FilePlus2, Lock, Pencil, Send } from "lucide-react";
+import { Bell, CalendarClock, ChevronLeft, ChevronRight, CircleAlert, CircleCheckBig, Clock, Download, FilePlus2, Lock, Pencil, Search, Send } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -25,10 +25,12 @@ import {
   TextField,
   buttonClass,
   cardClass,
+  inputClass,
   primaryClass,
   tabClass,
   tabStripClass,
 } from "@/components/app/kit";
+import { HkKpi, KpiStrip } from "@/features/helpdesk/helpdesk-parts";
 import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
@@ -67,6 +69,9 @@ import {
 
 /** " · due 31 Dec 2026" for a version that asks for acknowledgement (Z-38a). */
 const dueText = (d: PolicyDocument) => (d.current?.dueOn && d.acknowledgementRequired && !d.archived ? ` · due ${dayLabel(d.current.dueOn)}` : "");
+
+/** People per page in the acknowledgements table. */
+const ACK_PAGE = 25;
 
 /** One sentence for a refusal on this page. */
 function refusal(r: Fail): string {
@@ -181,12 +186,24 @@ function DocumentDetail({
   const [publishOnLoad, setPublishOnLoad] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [reminding, setReminding] = useState(false);
+  // The people table's search, department filter and page (Handbook L1179-1487, UX-E-008).
+  const [q, setQ] = useState("");
+  const [dept, setDept] = useState("");
+  const [page, setPage] = useState(0);
   const pdf = useVersionPdf(api, doc.id, openUrl);
   if (state.kind === "loading") return <LoadingRows rows={2} label={`Loading ${doc.title}`} />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
   const { document: d, history, people, lastRemindedAt, draft } = state.data;
   const waiting = people.filter((p) => !p.acknowledgedAt);
-  const shown = showAll ? people : waiting;
+  const needle = q.trim().toLowerCase();
+  const departments = [...new Set(people.map((p) => p.department ?? "No department"))].sort((a, b) => a.localeCompare(b));
+  const filtered = (showAll ? people : waiting).filter(
+    (p) => (!dept || (p.department ?? "No department") === dept) && (!needle || `${p.name} ${p.employeeCode} ${p.department ?? ""}`.toLowerCase().includes(needle)),
+  );
+  const pages = Math.max(1, Math.ceil(filtered.length / ACK_PAGE));
+  const at = Math.min(page, pages - 1);
+  const shown = filtered.slice(at * ACK_PAGE, (at + 1) * ACK_PAGE);
+  const acked = people.length - waiting.length;
   const asks = d.acknowledgementRequired && !d.archived && !!d.current;
   const status = new Map(versions.kind === "ok" ? versions.data.data.map((x) => [x.id, x.status] as const) : []);
 
@@ -321,33 +338,102 @@ function DocumentDetail({
               {d.archived ? "This document is archived: it asks for no acknowledgement." : !d.current ? "No version is published yet." : "This document asks for no acknowledgement."}
             </p>
           ) : (
-            <section aria-labelledby="policy-people-h" className="grid gap-2">
+            <section aria-labelledby="policy-people-h" className="grid gap-3">
+              {/* The KPI strip (L1179-1190). The design's "Most re-read" needs who read which
+                  chapter, which HR never sees (D-67). */}
+              <div className="overflow-hidden rounded-[10px] border border-ac-border [&>section]:border-t-0">
+                <KpiStrip label="Acknowledgements at a glance">
+                  <HkKpi
+                    icon={CircleCheckBig}
+                    tone="success"
+                    label="Acknowledged"
+                    value={`${acked} / ${people.length}`}
+                    sub={`${people.length ? Math.round((acked / people.length) * 100) : 0}% of the people asked`}
+                    subTone="success"
+                  />
+                  <HkKpi icon={Clock} tone="warning" label="Pending" value={waiting.length} sub={waiting.length ? "Not acknowledged yet" : "Nobody is waiting"} subTone={waiting.length ? "warning" : undefined} />
+                  <HkKpi
+                    icon={CalendarClock}
+                    tone="primary"
+                    label="Due by"
+                    value={d.current?.dueOn ? dayLabel(d.current.dueOn) : "—"}
+                    sub={d.current?.dueOn ? (d.current.dueOn < today ? "Past the due date" : "The version's due date") : "No due date"}
+                    subTone={d.current?.dueOn && d.current.dueOn < today ? "error" : undefined}
+                  />
+                </KpiStrip>
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 id="policy-people-h" className="text-[14px] font-semibold text-ac-fg">
                   {showAll ? "Everyone asked" : `People who haven't acknowledged (${waiting.length})`}
                 </h3>
-                <button type="button" className={buttonClass} aria-pressed={showAll} onClick={() => setShowAll(!showAll)}>
+                <button
+                  type="button"
+                  className={buttonClass}
+                  aria-pressed={showAll}
+                  onClick={() => {
+                    setShowAll(!showAll);
+                    setPage(0);
+                  }}
+                >
                   {showAll ? "Show only those waiting" : "Show everyone"}
                 </button>
               </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="relative max-[720px]:w-full">
+                  <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ac-muted" />
+                  <input
+                    type="search"
+                    aria-label="Search people"
+                    placeholder="Search people"
+                    value={q}
+                    onChange={(e) => {
+                      setQ(e.target.value);
+                      setPage(0);
+                    }}
+                    className={cn(inputClass, "h-8 w-[250px] max-w-full pl-8 text-[13px] max-[720px]:w-full")}
+                  />
+                </span>
+                {/* The design filters by branch; the API's list names each person's department. */}
+                <label htmlFor={`${tabsId}-dept`} className="sr-only">
+                  Department
+                </label>
+                <select
+                  id={`${tabsId}-dept`}
+                  value={dept}
+                  onChange={(e) => {
+                    setDept(e.target.value);
+                    setPage(0);
+                  }}
+                  className={cn(inputClass, "h-8 w-auto text-[13px]")}
+                >
+                  <option value="">All departments</option>
+                  {departments.map((x) => (
+                    <option key={x} value={x}>
+                      {x}
+                    </option>
+                  ))}
+                </select>
+              </div>
               {lastRemindedAt && <p className="text-[12px] text-ac-muted">Last reminded {formatDateTime(lastRemindedAt, timeZone)}. Reminders are in the app, once a day.</p>}
               {shown.length === 0 ? (
-                <p className="text-[13px] text-ac-fg-2">Everyone asked has acknowledged {versionName(d.current!).toLowerCase()}.</p>
+                <p className="text-[13px] text-ac-fg-2">
+                  {needle || dept ? "Nobody matches the search or the department." : `Everyone asked has acknowledged ${versionName(d.current!).toLowerCase()}.`}
+                </p>
               ) : (
                 <div role="region" aria-label="Acknowledgements table" tabIndex={0} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
                   <table className="w-full min-w-[560px] text-left text-[13px]">
-                    <thead className="text-[12px] text-ac-muted">
-                      <tr className="border-b border-ac-border">
-                        <th scope="col" className="py-2 pr-3 font-medium">Employee</th>
-                        <th scope="col" className="py-2 pr-3 font-medium">Department</th>
-                        <th scope="col" className="py-2 pr-3 font-medium">{versionName(d.current!)}</th>
-                        <th scope="col" className="py-2 font-medium">Last acknowledged</th>
+                    <thead className="text-[11px] font-semibold tracking-[.06em] text-ac-muted uppercase">
+                      <tr className="border-y border-ac-border bg-ac-surface-2">
+                        <th scope="col" className="px-3 py-2.5 font-semibold">Employee</th>
+                        <th scope="col" className="py-2.5 pr-3 font-semibold">Department</th>
+                        <th scope="col" className="py-2.5 pr-3 font-semibold">{versionName(d.current!)}</th>
+                        <th scope="col" className="py-2.5 pr-3 font-semibold">Last acknowledged</th>
                       </tr>
                     </thead>
                     <tbody>
                       {shown.map((p) => (
                         <tr key={p.employeeId} className="border-b border-ac-border last:border-0">
-                          <td className="py-2 pr-3">
+                          <td className="px-3 py-2">
                             <span className="font-medium text-ac-fg">{p.name}</span> <span className="text-ac-muted">{p.employeeCode}</span>
                           </td>
                           <td className="py-2 pr-3 text-ac-fg-2">{p.department ?? "—"}</td>
@@ -367,7 +453,20 @@ function DocumentDetail({
                   </table>
                 </div>
               )}
-              <p className="text-[12px] text-ac-muted">You see whether each person acknowledged, never which chapters they read (D-67).</p>
+              {filtered.length > ACK_PAGE && (
+                <nav aria-label="Pages" className="flex flex-wrap items-center justify-end gap-2 text-[12px] text-ac-muted">
+                  <span className="mr-auto tabular-nums">{`Showing ${at * ACK_PAGE + 1}–${at * ACK_PAGE + shown.length} of ${filtered.length}`}</span>
+                  <button type="button" className={cn(buttonClass, "px-2")} aria-label="Previous page" disabled={at === 0} onClick={() => setPage(at - 1)}>
+                    <ChevronLeft aria-hidden="true" className="size-4" />
+                  </button>
+                  <button type="button" className={cn(buttonClass, "px-2")} aria-label="Next page" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>
+                    <ChevronRight aria-hidden="true" className="size-4" />
+                  </button>
+                </nav>
+              )}
+              <p className="text-[12px] text-ac-muted">
+                You see whether each person acknowledged, never which chapters they read (D-67). Reminders go to everyone waiting at once, in the app, once a day.
+              </p>
             </section>
           ))}
 

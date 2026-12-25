@@ -102,6 +102,20 @@ describe("HandbookReader", () => {
     expect(within(toc).getByText("No chapter mentions “zzz”.")).toBeTruthy();
   });
 
+  it("prints the article only: Print calls the browser's print, the article is the print sheet (UX-E-014, G5)", async () => {
+    const { api } = readerApi();
+    const user = userEvent.setup();
+    const print = vi.spyOn(window, "print").mockImplementation(() => {});
+    render(<HandbookReader api={api} documentId="d1" versionId="v3" timeZone="Asia/Kolkata" today={today} />);
+    const article = await screen.findByRole("article");
+    expect(article.className).toContain("print-sheet");
+    // The chapter list and the actions stay off paper.
+    expect(screen.getByRole("navigation", { name: "Chapters" }).closest(".print\\:hidden")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Print" }));
+    expect(print).toHaveBeenCalledTimes(1);
+    print.mockRestore();
+  });
+
   it("explains a refusal while updated chapters are unread, and reads the progress again", async () => {
     let n = 0;
     const { api } = readerApi((c) => {
