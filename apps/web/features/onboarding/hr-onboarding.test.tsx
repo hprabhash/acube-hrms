@@ -678,4 +678,29 @@ describe("HrOnboarding", () => {
     expect(within(screen.getByRole("region", { name: "Day one" })).getByText("Reception")).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
   });
+
+  it("shows no checklist of the joiner it moved away from while the chosen one loads", async () => {
+    // The preview stays mounted when another joiner is picked, and a load keeps its last answer
+    // until the new one arrives: Aditi's checklist must not stay up under Rahul's name.
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const base = fake();
+    const { api, calls } = routedApi(async (c) => {
+      if (c.method === "GET" && c.url === "/hr/onboarding/o-rahul") await held;
+      const r = await base.api.GET(c.url as never, {} as never);
+      return [r.response.status, r.data ?? r.error] as Reply;
+    });
+    show(api);
+    await screen.findByRole("region", { name: "Joining calendar" });
+    await userEvent.click(screen.getByRole("tab", { name: "New joiner's view" }));
+    expect(await screen.findByRole("region", { name: "Aditi Kulkarni's checklist" })).toBeTruthy();
+    await userEvent.selectOptions(screen.getByLabelText("Joiner"), "o-rahul");
+    await waitFor(() => expect(calls.some((c) => c.url === "/hr/onboarding/o-rahul")).toBe(true));
+    expect(screen.getByText(/^What Rahul sees/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Aditi Kulkarni's checklist" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Your people" })).toBeNull();
+    expect(screen.getByRole("status", { name: "Loading the preview" })).toBeTruthy();
+    release();
+    expect(await screen.findByRole("region", { name: "Rahul Menon's checklist" })).toBeTruthy();
+  });
 });

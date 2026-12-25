@@ -450,7 +450,9 @@ function Preview({ api, people, organization, agenda }: { api: ApiClient; people
   const [state, reload] = useLoad(async () => (chosen ? getOnboarding(api, chosen.id) : ({ kind: "not_found" } as const)), [api, chosen?.id]);
   if (!chosen) return <EmptyState title="Nobody to preview">Add a joiner to see the checklist they get.</EmptyState>;
   let body: ReactNode;
-  if (state.kind === "loading") body = <LoadingRows rows={4} label="Loading the preview" />;
+  // The preview stays mounted when another joiner is picked, and a load keeps its last answer until
+  // the new one arrives. A record that is not the chosen joiner's is not shown under their name.
+  if (state.kind === "loading" || (state.kind === "ok" && state.data.id !== chosen.id)) body = <LoadingRows rows={4} label="Loading the preview" />;
   else if (state.kind !== "ok") body = <ErrorState message={`The preview could not be loaded. ${failMessage(state)}`} onRetry={reload} />;
   else {
     const x = state.data;

@@ -170,7 +170,11 @@ export function TicketSheet({
   const [state, reload] = useLoad(() => getTicket(api, id), [api, id]);
   // A change's answer shows at once; the reload follows.
   const [fresh, setFresh] = useState<{ of: unknown; data: TicketDetail } | null>(null);
-  const d = fresh && fresh.of === state ? fresh.data : state.kind === "ok" ? state.data : null;
+  const loaded = fresh && fresh.of === state ? fresh.data : state.kind === "ok" ? state.data : null;
+  // The sheet stays mounted on Previous and Next, and a load keeps its last answer until the new
+  // one arrives. A ticket that is not this id's is not shown, so the ticket just left and its
+  // actions are never drawn in the place of the one being opened.
+  const d = loaded && loaded.ticket.id === id ? loaded : null;
   const [tab, setTab] = useState<Tab>("details");
   const [busy, setBusy] = useState<TicketAction | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -192,7 +196,21 @@ export function TicketSheet({
   const refocus = (a: TicketAction) =>
     focusAfter(() => [actionsRef.current?.querySelector<HTMLElement>(`[data-act="${a}"]`), actionsRef.current?.querySelector<HTMLElement>("button"), titleRef.current]);
 
+  // The ticket now open, for an action's answer that arrives after Previous or Next.
+  const openId = useRef(id);
+  useEffect(() => {
+    openId.current = id;
+  }, [id]);
+
   function done(a: TicketAction, next: TicketDetail, said: Flash) {
+    // The sheet moved to another ticket while the action ran: the answer is said and the list is
+    // read again, but the ticket now open keeps its own load and focus. Reading again from here
+    // would read the ticket just left, and the sheet would wait on it for good.
+    if (next.ticket.id !== openId.current) {
+      toastFlash(said);
+      onChanged();
+      return;
+    }
     setFresh({ of: state, data: next });
     setProblem(null);
     toastFlash(said);
@@ -298,7 +316,7 @@ export function TicketSheet({
   let body: ReactNode;
   if (!d || !t) {
     body =
-      state.kind === "loading" ? <LoadingRows rows={4} label="Loading the ticket" /> : <ErrorState message={`This ticket could not be loaded. ${failMessage(state as Fail)}`} onRetry={reload} />;
+      state.kind === "loading" || state.kind === "ok" ? <LoadingRows rows={4} label="Loading the ticket" /> : <ErrorState message={`This ticket could not be loaded. ${failMessage(state as Fail)}`} onRetry={reload} />;
   } else if (tab === "details") {
     const question = [...d.messages].reverse().find((m) => m.kind === "question");
     body = (

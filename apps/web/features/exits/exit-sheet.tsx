@@ -9,6 +9,7 @@
 // approval" and "Approve F&F" are not drawn. Project additions: the Details tab
 // with the terms, each item's note, who changed it and when, and what is left to clear.
 import {
+  useEffect,
   useId,
   useRef,
   useState,
@@ -186,7 +187,21 @@ export function ExitSheet({
       titleRef.current,
     ]);
 
+  // The exit now open, for an action's answer that arrives after Previous or Next.
+  const openId = useRef(id);
+  useEffect(() => {
+    openId.current = id;
+  }, [id]);
+
   function done(next: Exit, said: Flash, key: string) {
+    // The sheet moved to another exit while the action ran: the answer is said and the list is
+    // read again, but the exit now open keeps its own load and focus. Reading again from here
+    // would read the exit just left, and the sheet would wait on it for good.
+    if (next.id !== openId.current) {
+      toastFlash(said);
+      onChanged();
+      return;
+    }
     setFresh({ of: state, data: next });
     setProblem(null);
     toastFlash(said);

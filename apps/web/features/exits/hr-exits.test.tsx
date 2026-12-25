@@ -353,6 +353,38 @@ describe("HrExits", () => {
     expect(await screen.findByRole("dialog", { name: "Rohan Das" })).toBeTruthy();
   });
 
+  it("keeps the exit now open when an action on the one just left answers late", async () => {
+    // "Mark HR cleared" is still running when Next is pressed. Its answer is said and the list is
+    // read again, but the sheet neither reads Kavya's exit again nor waits on it.
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const base = fake();
+    const { api, calls } = routedApi(async (c) => {
+      if (c.url === "/hr/exits/x1/clearance/hr") {
+        await held;
+        return [200, exitOf({ clearance: [...DETAIL.x1!.clearance.slice(0, 3), item("hr", { state: "cleared", updatedBy: "Priya Venkatesh", canChange: true })] })];
+      }
+      const r = await base.api.GET(c.url as never, {} as never);
+      return [r.response.status, r.data ?? r.error, { etag: r.response.headers.get("etag") ?? "" }] as Reply;
+    });
+    show(api);
+    const sheet = await open("Kavya Iyer");
+    await userEvent.click(await within(sheet).findByRole("button", { name: "Mark HR cleared" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Next: Rohan Das" }));
+    const rohan = await screen.findByRole("dialog", { name: "Rohan Das" });
+    const previous = within(rohan).getByRole("button", { name: "Previous: Kavya Iyer" });
+    previous.focus();
+    const listReads = () => calls.filter((c) => c.url === "/hr/exits").length;
+    const before = listReads();
+    release();
+    expect(await screen.findByRole("status", { name: "HR cleared" })).toBeTruthy();
+    await waitFor(() => expect(listReads()).toBe(before + 1));
+    expect(calls.filter((c) => c.method === "GET" && c.url === "/hr/exits/x1")).toHaveLength(1);
+    expect(screen.getByRole("dialog", { name: "Rohan Das" })).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Loading the exit" })).toBeNull();
+    expect(document.activeElement).toBe(previous);
+  });
+
   it("clears the caller's team's item, and flags it only with a note", async () => {
     let flagged = false;
     const { api, calls } = fake((c) => {

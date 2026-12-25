@@ -205,6 +205,68 @@ describe("HelpdeskQueue", () => {
     expect(within(history).getAllByText("28 Nov 2026, 11:30")).toHaveLength(1);
   });
 
+  it("shows no action of the ticket it moved away from while the next one loads", async () => {
+    // The sheet stays mounted on Next, and a load keeps its last answer until the new one arrives:
+    // the first ticket's subject and "Assign to me" must not stay up in the second ticket's place.
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const base = fake();
+    const { api, calls } = routedApi(async (c) => {
+      if (c.method === "GET" && c.url === "/tickets/q2") await held;
+      const r = await base.api.GET(c.url as never, {} as never);
+      return [r.response.status, r.data ?? r.error] as Reply;
+    });
+    show(api);
+    await userEvent.click(await screen.findByRole("button", { name: "Open HD-2026-0010" }));
+    const sheet = await screen.findByRole("dialog", { name: "New joiner laptop for Rahul Menon" });
+    await within(sheet).findByRole("button", { name: "Assign to me" });
+    await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    await waitFor(() => expect(calls.some((c) => c.url === "/tickets/q2")).toBe(true));
+    expect(screen.queryByRole("button", { name: "Assign to me" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "New joiner laptop for Rahul Menon" })).toBeNull();
+    expect(screen.getByRole("status", { name: "Loading the ticket" })).toBeTruthy();
+    release();
+    const next = await screen.findByRole("dialog", { name: "Access card not working at gate 2" });
+    expect(within(next).queryByRole("button", { name: "Assign to me" })).toBeNull();
+    expect(within(next).getByRole("button", { name: "Resolve" })).toBeTruthy();
+  });
+
+  it("keeps the ticket now open when an action on the one just left answers late", async () => {
+    // "Assign to me" is still running when Next is pressed. Its answer is said and the list is read
+    // again, but the sheet neither reads the first ticket again nor waits on it.
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const q1 = QUEUE[0]!;
+    const taken = detail({ ...q1, status: "in_progress", assignee: IRFAN }, { viewerRole: "handler", actions: ["ask", "reply", "resolve"] });
+    const base = fake();
+    const { api, calls } = routedApi(async (c) => {
+      if (c.url === "/tickets/q1/assign") {
+        await held;
+        return [200, taken];
+      }
+      const r = await base.api.GET(c.url as never, {} as never);
+      return [r.response.status, r.data ?? r.error] as Reply;
+    });
+    show(api);
+    await userEvent.click(await screen.findByRole("button", { name: "Open HD-2026-0010" }));
+    const sheet = await screen.findByRole("dialog", { name: "New joiner laptop for Rahul Menon" });
+    await userEvent.click(await within(sheet).findByRole("button", { name: "Assign to me" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Next ticket: Access card not working at gate 2" }));
+    const next = await screen.findByRole("dialog", { name: "Access card not working at gate 2" });
+    const nextButton = within(next).getByRole("button", { name: "Next ticket: Jira access for the claims portal" });
+    nextButton.focus();
+    const queueReads = () => calls.filter((c) => c.url === "/helpdesk/queue").length;
+    const before = queueReads();
+    release();
+    expect(await screen.findByRole("status", { name: "Assigned to you" })).toBeTruthy();
+    await waitFor(() => expect(queueReads()).toBe(before + 1));
+    await waitFor(() => expect(within(next).getByRole<HTMLButtonElement>("button", { name: "Resolve" }).disabled).toBe(false));
+    expect(screen.getByRole("dialog", { name: "Access card not working at gate 2" })).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Loading the ticket" })).toBeNull();
+    expect(calls.filter((c) => c.method === "GET" && c.url === "/tickets/q1")).toHaveLength(1);
+    expect(document.activeElement).toBe(nextButton);
+  });
+
   it("fails with a retry", async () => {
     let fail = true;
     const { api } = fake((c) => (fail && c.url === "/helpdesk/queue" ? [500, { status: 500 }] : undefined));
