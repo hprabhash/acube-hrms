@@ -44,7 +44,8 @@ test("HR sets a work-from-home cap and an employee's day from home is approved",
   await expect(policy).toContainText("Provisional");
   await policy.getByLabel("Work-from-home days a month (days)").fill("10");
   await policy.getByRole("button", { name: "Save leave policy" }).click();
-  await expect(policy.getByRole("status")).toContainText("Leave policy saved");
+  // Outcomes are toasts (D-68), outside the page's main region; the newest is first.
+  await expect(admin.getByRole("status", { name: "Leave policy saved" }).first()).toContainText("Leave policy saved");
 
   // The employee asks to work from home on Wed 3 Feb 2027.
   const emp = await as(browser, c.person);
@@ -55,7 +56,7 @@ test("HR sets a work-from-home cap and an employee's day from home is approved",
   await ask.getByLabel("To").fill("2027-02-03");
   await ask.getByLabel("Reason").fill(`Broadband visit ${run}`);
   await ask.getByRole("button", { name: "Request" }).click();
-  await expect(emp.getByRole("main").getByRole("status")).toContainText("is waiting for approval");
+  await expect(emp.getByRole("status", { name: "Work from home requested" }).first()).toContainText("is waiting for approval");
 
   // The administrator sees the dates in the inbox and approves.
   await admin.goto("/team/approvals");

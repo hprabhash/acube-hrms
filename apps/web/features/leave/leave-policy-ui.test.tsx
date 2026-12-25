@@ -82,7 +82,7 @@ describe("LeavePolicySettings", () => {
     await user.click(await within(section).findByRole("radio", { name: "From a later day" }));
     fireEvent.change(within(section).getByLabelText("From"), { target: { value: "2027-01-01" } });
     await user.click(within(section).getByRole("button", { name: "Save leave policy" }));
-    expect((await screen.findByRole("status")).textContent).toContain("It applies from 1 Jan 2027; today's values stay until then.");
+    expect((await screen.findByRole("status", { name: "Leave policy saved" })).textContent).toContain("It applies from 1 Jan 2027; today's values stay until then.");
     expect(calls.find((c) => c.method === "PUT")?.headers.get("Effective-From")).toBe("2027-01-01");
   });
 
@@ -109,7 +109,7 @@ describe("LeavePolicySettings", () => {
     await user.clear(weeks);
     await user.type(weeks, "20");
     await user.click(within(section).getByRole("button", { name: "Save leave policy" }));
-    expect((await screen.findByRole("status")).textContent).toContain("below the leave law's minimum");
+    expect((await screen.findByRole("status", { name: "Leave policy saved" })).textContent).toContain("below the leave law's minimum");
     const put = calls.find((c) => c.method === "PUT" && c.url === "/leave/policy")!;
     expect(put.body).toMatchObject({ leaveLaw: "osh_code", maternityWeeks: 20, wfhMonthlyCap: null, sickPaidOnDischarge: true, medicalBonus: "3500.00" });
     // The request body is the values only: the API refuses unknown fields (closed body).
@@ -130,7 +130,7 @@ describe("LeavePolicySettings", () => {
     expect(await axeViolations(container)).toEqual([]);
     await user.selectOptions(care, "true");
     await user.click(within(section).getByRole("button", { name: "Save leave policy" }));
-    await screen.findByRole("status");
+    await screen.findByRole("status", { name: "Leave policy saved" });
     const put = calls.find((c) => c.method === "PUT" && c.url === "/leave/policy")!;
     expect(put.body).toMatchObject({ medicalBonusFreeCare: true, medicalBonus: "3500.00" });
   });
@@ -199,7 +199,7 @@ describe("LeavePolicySettings", () => {
     expect((await within(close).findByText(/Preview under the/)).textContent).toContain("45 days carried, 3 refused days carried beyond the cap, 10 lapsed");
     expect(within(close).getByRole("table", { name: "Leave year 2025 close" }).textContent).toContain("Asha A");
     await user.click(within(close).getByRole("button", { name: "Close 2025" }));
-    expect((await screen.findByRole("status")).textContent).toContain("2025 is closed");
+    expect((await screen.findByRole("status", { name: "2025 closed" })).textContent).toContain("2025 is closed");
     expect(calls.filter((c) => c.method === "POST" && c.url === "/leave/year-closings").map((c) => (c.body as { confirm: boolean }).confirm)).toEqual([false, true]);
   });
 
@@ -283,7 +283,7 @@ describe("leave types with accrual and carry-forward", () => {
     await user.selectOptions(within(dialog).getByLabelText(/^Kind/), "maternity");
     expect(within(dialog).queryByLabelText("How days are given")).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Add" }));
-    await screen.findByRole("status");
+    await screen.findByRole("status", { name: "Leave type added" });
     expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({ code: "ML", paid: true, kind: "maternity", accrual: "none", annualDays: null, lapseAtYearEnd: true, encashOnExit: false });
   });
 });
@@ -357,7 +357,7 @@ describe("work from home and carried days", () => {
     await user.click(within(dialog).getByRole("button", { name: "Request" }));
     expect((await within(dialog).findByText(/monthly limit/)).textContent).toContain("monthly limit");
     await user.click(within(dialog).getByRole("button", { name: "Request" }));
-    expect((await screen.findByRole("status")).textContent).toContain("is waiting for approval");
+    expect((await screen.findByRole("status", { name: "Work from home requested" })).textContent).toContain("is waiting for approval");
     expect(calls.filter((c) => c.method === "POST" && c.url === "/me/work-from-home")[0]!.body).toEqual({ startDate: "2027-03-24", endDate: "2027-03-24", reason: "Internet installation" });
   });
 
@@ -366,7 +366,7 @@ describe("work from home and carried days", () => {
     const user = userEvent.setup();
     render(<MyLeave api={api} today="2027-03-05" />);
     await user.click(await screen.findByRole("button", { name: "Cancel work from home for Wed 10 Mar" }));
-    expect((await screen.findByRole("status")).textContent).toContain("is cancelled");
+    expect((await screen.findByRole("status", { name: "Work from home cancelled" })).textContent).toContain("is cancelled");
     expect(calls.some((c) => c.method === "POST" && c.url === "/me/work-from-home/w2/cancel")).toBe(true);
   });
 

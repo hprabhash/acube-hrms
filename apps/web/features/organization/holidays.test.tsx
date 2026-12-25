@@ -234,7 +234,7 @@ describe("MyHolidays", () => {
       const { api } = routedApi(() => [200, { data: published.holidays }]);
       render(<MyHolidays api={api} year={2026} today="2026-03-01" />);
       await user.click(await screen.findByRole("button", { name: "Add to calendar" }));
-      expect((await screen.findByRole("status")).textContent).toBe("Holidays_2026.ics downloaded. Open it to add every holiday to Outlook or Google Calendar.");
+      expect((await screen.findByRole("status", { name: "Calendar file downloaded" })).textContent).toContain("Holidays_2026.ics downloaded. Open it to add every holiday to Outlook or Google Calendar.");
       expect(blobs[0]!.type).toBe("text/calendar;charset=utf-8");
       const text = await blobs[0]!.text();
       expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(2);

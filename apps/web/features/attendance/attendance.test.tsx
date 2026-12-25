@@ -128,7 +128,7 @@ describe("MyAttendance", () => {
     const user = userEvent.setup();
     render(<MyAttendance api={api} today="2026-12-10" timeZone={TZ} />);
     await user.click(await screen.findByRole("button", { name: "Check in" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Checked in at 09:17.");
+    expect((await screen.findByRole("status", { name: "Checked in" })).textContent).toContain("Checked in at 09:17.");
     expect(await screen.findByRole("button", { name: "Check out" })).toBeTruthy();
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ direction: "in" });
   });
@@ -166,7 +166,7 @@ describe("MyAttendance", () => {
     await user.click(within(dialog).getByRole("button", { name: "Send for approval" }));
     expect(await within(dialog).findByText("A correction for this day is already waiting for a decision.")).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Send for approval" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Your correction for 2 Dec 2026 (09:15 – 18:15) is waiting for approval.");
+    expect((await screen.findByRole("status", { name: "Correction requested" })).textContent).toContain("Your correction for 2 Dec 2026 (09:15 – 18:15) is waiting for approval.");
     expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({ workDate: "2026-12-02", checkIn: "09:15", checkOut: "18:15", reason: "Client visit" });
   });
 
@@ -201,7 +201,7 @@ describe("MyAttendance", () => {
     await user.click(within(dialog).getByRole("button", { name: "Send for approval" }));
     expect(await within(dialog).findByText("The payroll for this month is approved, so its days can no longer be corrected.")).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Send for approval" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Your correction for 2 Dec 2026 (22:00 – 06:00 next day) is waiting for approval.");
+    expect((await screen.findByRole("status", { name: "Correction requested" })).textContent).toContain("Your correction for 2 Dec 2026 (22:00 – 06:00 next day) is waiting for approval.");
     expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({
       workDate: "2026-12-02",
       checkIn: "22:00",
@@ -235,7 +235,7 @@ describe("MyAttendance", () => {
     expect(within(table).getByText("You were on leave")).toBeTruthy();
     expect(within(table).getAllByRole("button")).toHaveLength(1);
     await user.click(within(table).getByRole("button", { name: "Cancel the correction for 7 Dec 2026" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Your correction for 7 Dec 2026 is cancelled.");
+    expect((await screen.findByRole("status", { name: "Correction cancelled" })).textContent).toContain("Your correction for 7 Dec 2026 is cancelled.");
     expect(calls.some((c) => c.url === "/me/attendance/corrections/c1/cancel" && c.method === "POST")).toBe(true);
   });
 
@@ -292,7 +292,7 @@ describe("Approvals inbox with corrections", () => {
     await user.click(screen.getByRole("button", { name: /Attendance corrections 1/ }));
     expect(screen.getByText("Forgot to check in")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Approve Arjun S's correction for 7 Dec 2026" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Approved Arjun S's correction for 7 Dec 2026.");
+    expect((await screen.findByRole("status", { name: "Request approved" })).textContent).toContain("Approved Arjun S's correction for 7 Dec 2026.");
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ decision: "approve" });
   });
 });

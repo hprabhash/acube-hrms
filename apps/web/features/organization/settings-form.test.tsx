@@ -54,7 +54,7 @@ describe("SecuritySettingsForm", () => {
     await user.clear(min);
     await user.type(min, "14");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
-    expect((await screen.findByRole("status")).textContent).toMatch("Settings saved");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("They apply to new sign-ins and sessions.");
     const patch = a.calls.find((c) => c.method === "PATCH")!;
     expect(patch.body).toEqual({ passwordMinLength: 14 });
     expect(patch.headers.get("if-match")).toBe('"7"');

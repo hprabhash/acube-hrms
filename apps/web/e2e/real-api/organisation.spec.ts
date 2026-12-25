@@ -97,12 +97,13 @@ test("an organisation admin changes a security setting", async ({ page }, info) 
   await expect(idle).toHaveValue("480");
   await idle.fill("240");
   await main.getByRole("button", { name: "Save changes" }).click();
-  await expect(main.getByRole("status")).toContainText("Settings saved");
+  // Outcomes are toasts (D-68), outside the page's main region.
+  await expect(page.getByRole("status", { name: "Settings saved" })).toBeVisible();
   await page.reload();
   await expect(main.getByLabel("Idle limit, other roles")).toHaveValue("240");
   await main.getByLabel("Idle limit, other roles").fill("480");
   await main.getByRole("button", { name: "Save changes" }).click();
-  await expect(main.getByRole("status")).toContainText("Settings saved");
+  await expect(page.getByRole("status", { name: "Settings saved" })).toBeVisible();
 });
 
 test("an organisation admin publishes a holiday calendar that employees then see", async ({ page }, info) => {

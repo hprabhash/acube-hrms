@@ -10,6 +10,7 @@ import type { ApiClient } from "@acube/api-client";
 import { CircleAlert, Lock } from "lucide-react";
 import { Busy, ErrorState, LoadingRows, SelectField, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -19,21 +20,15 @@ import { closedLine, lockLine } from "@/features/policy-settings/policy-settings
 import { closeYear, getPolicy, listClosings, savePolicy, type LeavePolicy, type LeavePolicyValues, type LeaveYearClosing } from "./leave-client";
 import { HOUR_KEYS, POLICY_FIELDS, carryForwardLine, closingProblem, closingTotals, lawLabel, policyProblem } from "./leave-policy-logic";
 
-function Notice({ message, problem }: { message: string | null; problem: string | null }) {
+// A refusal that blocks the form stays here beside it; a saved or closed outcome is a toast (D-68).
+function Notice({ problem }: { problem: string | null }) {
   return (
-    <>
-      {message && (
-        <p role="status" className="mx-5 mb-4 rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="mx-5 mb-4 flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
-    </>
+    problem && (
+      <p role="alert" className="mx-5 mb-4 flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+        <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+        {problem}
+      </p>
+    )
   );
 }
 
@@ -96,7 +91,6 @@ function PolicyForm({ api, canManage, today }: { api: ApiClient; canManage: bool
   const dated = useDated(areaSetting, today, canManage && !areaSetting?.lock);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading the leave policy" />;
@@ -111,7 +105,6 @@ function PolicyForm({ api, canManage, today }: { api: ApiClient; canManage: bool
   const closed = setting ? closedLine(setting.closedThrough, "leave_policy") : null;
 
   async function save() {
-    setMessage(null);
     setProblem(null);
     setErrors({});
     const fromError = dated.error();
@@ -126,12 +119,14 @@ function PolicyForm({ api, canManage, today }: { api: ApiClient; canManage: bool
       setDraft(null);
       const later = dated.savedWords("Leave policy");
       dated.reset();
-      setMessage(
-        later ??
-        (r.data.belowMinimum.length > 0
-          ? `Leave policy saved. ${r.data.belowMinimum.length} ${r.data.belowMinimum.length === 1 ? "value is" : "values are"} below the leave law's minimum: check with the CA or legal adviser.`
-          : "Leave policy saved. It applies from today, or after the last closed period."),
-      );
+      toasts.success({
+        title: "Leave policy saved",
+        description:
+          later ??
+          (r.data.belowMinimum.length > 0
+            ? `Leave policy saved. ${r.data.belowMinimum.length} ${r.data.belowMinimum.length === 1 ? "value is" : "values are"} below the leave law's minimum: check with the CA or legal adviser.`
+            : "Leave policy saved. It applies from today, or after the last closed period."),
+      });
       return reload();
     }
     if (r.kind === "invalid") {
@@ -193,7 +188,7 @@ function PolicyForm({ api, canManage, today }: { api: ApiClient; canManage: bool
           {lockLine(setting.lock)}. An org admin unlocks it in Admin › Policy settings.
         </p>
       )}
-      <Notice message={message} problem={problem} />
+      <Notice problem={problem} />
       <div className="grid gap-6 border-t border-ac-border px-5 py-4">
         <fieldset className="grid gap-4" disabled={!editable || busy}>
           <legend className="mb-2 text-[13px] font-semibold text-ac-fg">Leave law and the year's end</legend>
@@ -326,11 +321,9 @@ function YearClose({ api, canManage, thisYear }: { api: ApiClient; canManage: bo
   const [year, setYear] = useState(String(thisYear - 1));
   const [preview, setPreview] = useState<LeaveYearClosing | null>(null);
   const [busy, setBusy] = useState<"preview" | "close" | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
   async function run(confirm: boolean) {
-    setMessage(null);
     setProblem(null);
     setBusy(confirm ? "close" : "preview");
     const r = await closeYear(api, Number(year), confirm);
@@ -339,7 +332,8 @@ function YearClose({ api, canManage, thisYear }: { api: ApiClient; canManage: bo
     if (r.kind === "ok") {
       setPreview(r.data);
       if (confirm) {
-        setMessage(`${r.data.year} is closed. The days carried forward show in ${r.data.year + 1}'s balances.`);
+        // No Undo: closing a year can't be undone.
+        toasts.success({ title: `${r.data.year} closed`, description: `${r.data.year} is closed. The days carried forward show in ${r.data.year + 1}'s balances.` });
         reload();
       }
       return;
@@ -359,7 +353,7 @@ function YearClose({ api, canManage, thisYear }: { api: ApiClient; canManage: bo
           Each balance carries forward up to the cap; days applied for and refused carry beyond it; the rest lapses or is encashed by the leave law. Preview first: closing can't be undone.
         </p>
       </div>
-      <Notice message={message} problem={problem} />
+      <Notice problem={problem} />
       {canManage && (
         <div className="flex flex-wrap items-end gap-3 px-5 pb-4">
           <TextField label="Year" inputMode="numeric" className="w-28" value={year} onChange={(e) => (setYear(e.target.value.replace(/\D/g, "").slice(0, 4)), setPreview(null))} />

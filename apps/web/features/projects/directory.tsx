@@ -12,9 +12,9 @@ import type { ApiClient } from "@acube/api-client";
 import { EmptyState, ErrorState, LoadingRows, PageHeader, StatusPill, TabLinks, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import {
   addDays,
@@ -78,7 +78,6 @@ export function ClientsProjects({ api, tab, today, can, initialQuery = "" }: { a
   const [state, reload] = useLoad(() => loadAll(api, can, today), [api, can.viewAssignments, today]);
   const [drawer, setDrawer] = useState<Drawer>(null);
   const [sheet, setSheet] = useState<string | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
   const assignments = state.kind === "ok" ? state.data.assignments : null;
   const people = useMemo(() => assignedPeople(assignments), [assignments]);
   useEffect(() => {
@@ -87,7 +86,8 @@ export function ClientsProjects({ api, tab, today, can, initialQuery = "" }: { a
 
   function done(title: string, detail?: string) {
     setDrawer(null);
-    setFlash({ title, detail });
+    // The outcome is a toast (D-68), not a banner above the list.
+    toasts.success({ title, description: detail });
     reload();
   }
 
@@ -128,7 +128,6 @@ export function ClientsProjects({ api, tab, today, can, initialQuery = "" }: { a
       <PageHeader title="Clients & projects" description="Projects exist to organise timesheets: who can log time where, for how long, and against what budget." actions={actions}
           tabs={<TabLinks label="Project sections" current={tab} tabs={tabs} />}
         />
-      {flash && <FlashMessage flash={flash} />}
       {state.kind === "loading" && <LoadingRows rows={4} label="Loading projects" />}
       {state.kind !== "loading" && state.kind !== "ok" && state.kind !== "signed_out" && <ErrorState message={failMessage(state)} onRetry={reload} />}
       {data && tab === "projects" && <ProjectsView data={data} today={today} initialQuery={initialQuery} onOpen={setSheet} />}

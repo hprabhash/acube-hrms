@@ -5,7 +5,6 @@
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import {
-  CircleAlert,
   Laptop,
   Monitor,
   Package,
@@ -29,6 +28,7 @@ import {
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { toasts } from "@/components/app/toast";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import {
   CATEGORY_WORDS,
@@ -157,8 +157,6 @@ export function WarrantyBar({
 export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
   const [devices, reloadDevices] = useLoad(() => myAssets(api), [api]);
   const [requests, reloadRequests] = useLoad(() => myRequests(api), [api]);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [asking, setAsking] = useState<{
     kind: AssetRequestKind;
@@ -166,38 +164,33 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
   } | null>(null);
   const [tab, setTab] = useState<"open" | "closed" | "all">("open");
 
+  // Outcomes are toasts (D-68).
   async function doAcknowledge(m: MyAsset) {
-    setMessage(null);
-    setProblem(null);
     setBusy(m.custodyId);
     const r = await acknowledge(api, m.custodyId);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok")
-      setMessage(`Thanks: you acknowledged ${m.asset.name} (${m.asset.tag}).`);
+      toasts.success({ title: "Device acknowledged", description: `Thanks: you acknowledged ${m.asset.name} (${m.asset.tag}).` });
     else
-      setProblem(
-        r.kind === "conflict"
-          ? "You already acknowledged this device."
-          : failMessage(r),
-      );
+      toasts.error({
+        title: "Couldn't acknowledge the device",
+        description: r.kind === "conflict" ? "You already acknowledged this device." : failMessage(r),
+      });
     reloadDevices();
   }
 
   async function doCancel(q: AssetRequest) {
-    setMessage(null);
-    setProblem(null);
     setBusy(q.id);
     const r = await cancelRequest(api, q.id);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "ok") setMessage("Request cancelled.");
+    if (r.kind === "ok") toasts.success({ title: "Request cancelled", description: "Request cancelled." });
     else
-      setProblem(
-        r.kind === "conflict"
-          ? "IT has already picked this request up, so it can't be cancelled."
-          : failMessage(r),
-      );
+      toasts.error({
+        title: "Couldn't cancel the request",
+        description: r.kind === "conflict" ? "IT has already picked this request up, so it can't be cancelled." : failMessage(r),
+      });
     reloadRequests();
   }
 
@@ -211,27 +204,6 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
 
   return (
     <div className="grid gap-6">
-      {message && (
-        <p
-          role="status"
-          className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p
-          role="alert"
-          className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          <CircleAlert
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-ac-error"
-          />
-          {problem}
-        </p>
-      )}
-
       <section aria-labelledby="held-h" className={cn(cardClass, "min-w-0")}>
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
           <div className="grid gap-0.5">
@@ -480,11 +452,11 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
           onClose={() => setAsking(null)}
           onDone={(q) => {
             setAsking(null);
-            setProblem(null);
             setTab("open");
-            setMessage(
-              `Sent to IT: ${KIND_WORDS[q.kind].toLowerCase()}${q.asset ? ` for ${q.asset.tag}` : ""}.`,
-            );
+            toasts.success({
+              title: "Request sent",
+              description: `Sent to IT: ${KIND_WORDS[q.kind].toLowerCase()}${q.asset ? ` for ${q.asset.tag}` : ""}.`,
+            });
             reloadRequests();
           }}
         />

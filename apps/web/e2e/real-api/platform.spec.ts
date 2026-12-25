@@ -79,8 +79,10 @@ test("a platform admin signs in, creates a company, suspends and reactivates it"
   await form.getByRole("button", { name: "Add company" }).click();
   // Creating a company sets up its roles and settings: on a loaded machine it can take longer than
   // the 5-second default (IMP-184 saw "Adding…" still shown), so wait as the other journeys do.
-  await expect(main.getByRole("status")).toContainText(`${name} created`, { timeout: 15_000 });
-  await expect(main.getByRole("status")).not.toContainText("deepa");
+  // Outcomes are toasts (D-68), outside the page's main region.
+  const created = page.getByRole("status", { name: `${name} created` });
+  await expect(created).toContainText("invitation is emailed", { timeout: 15_000 });
+  await expect(created).not.toContainText("deepa");
 
   // Suspend it with a reason, then reactivate it.
   await main.getByRole("searchbox", { name: "Search companies" }).fill(tag === "One" ? "northstar-labs-one" : "northstar-labs-two");
@@ -91,14 +93,14 @@ test("a platform admin signs in, creates a company, suspends and reactivates it"
   const confirm = page.getByRole("dialog", { name: `Suspend ${name}?` });
   await confirm.getByLabel("Reason").fill("Owner asked to pause the account");
   await confirm.getByRole("button", { name: "Suspend company" }).click();
-  await expect(main.getByRole("status")).toContainText(`${name} suspended`, { timeout: 15_000 });
+  await expect(page.getByRole("status", { name: `${name} suspended` })).toContainText("Nobody can sign in", { timeout: 15_000 });
 
   await main.getByRole("button", { name: `Open ${name}` }).click();
   await page.getByRole("dialog", { name }).getByRole("button", { name: "Reactivate company" }).click();
   const back = page.getByRole("dialog", { name: `Reactivate ${name}?` });
   await back.getByLabel("Reason").fill("Owner confirmed");
   await back.getByRole("button", { name: "Reactivate company" }).click();
-  await expect(main.getByRole("status")).toContainText(`${name} reactivated`, { timeout: 15_000 });
+  await expect(page.getByRole("status", { name: `${name} reactivated` })).toContainText("People can sign in again", { timeout: 15_000 });
 
   // The audit log has the three actions, naming the company.
   await page.getByRole("navigation", { name: "Platform" }).getByRole("link", { name: "Audit log" }).click();

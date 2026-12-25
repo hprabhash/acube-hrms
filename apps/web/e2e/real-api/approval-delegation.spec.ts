@@ -39,11 +39,12 @@ test("an approver delegates for a date range and cancels it before it starts", a
   await dialog.getByLabel("Until").fill(isoDay(3));
   await dialog.getByLabel("Reason").fill("Family function out of town");
   await dialog.getByRole("button", { name: "Delegate" }).click();
-  await expect(main.getByRole("status")).toContainText("Bina Backup decides your approvals", { timeout: 15_000 });
+  // Outcomes are toasts (D-68), outside the page's main region.
+  await expect(page.getByRole("status").filter({ hasText: "Bina Backup decides your approvals" })).toBeVisible({ timeout: 15_000 });
   const list = main.getByRole("list", { name: "Your delegations" });
   await expect(list).toContainText("Scheduled");
   await list.getByRole("button", { name: /Cancel the delegation to Bina Backup/ }).click();
-  await expect(main.getByRole("status")).toContainText("Delegation cancelled", { timeout: 15_000 });
+  await expect(page.getByRole("status").filter({ hasText: "Delegation cancelled" })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByRole("list", { name: "Your delegations" })).toHaveCount(0);
 });
 
@@ -57,7 +58,8 @@ test("the administrator changes the escalation days on Admin › Approvals", asy
   const next = (await escalation.inputValue()) === "6" ? "5" : "6";
   await escalation.fill(next);
   await main.getByRole("button", { name: "Save" }).click();
-  await expect(main.getByRole("status")).toContainText("Approval settings saved", { timeout: 15_000 });
+  // The outcome is a toast (D-68), outside the page's main region.
+  await expect(page.getByRole("status").filter({ hasText: "Approval settings saved" })).toBeVisible({ timeout: 15_000 });
   await expect(main).toContainText("Source: Company setting");
   await expect(escalation).toHaveValue(next);
 });

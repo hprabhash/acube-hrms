@@ -10,6 +10,7 @@ import type { ApiClient } from "@acube/api-client";
 import { Lock, Plus, Trash2 } from "lucide-react";
 import { ErrorState, FormDialog, LoadingRows, TextField, buttonClass, cardClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { raiseTicket } from "@/features/helpdesk/helpdesk-client";
@@ -44,28 +45,24 @@ export function EducationPanel({ api, scope }: { api: ApiClient; scope: Educatio
   const [state, reload] = useLoad(() => getEducation(api, scope), [api, key]);
   const [fresh, setFresh] = useState<EducationView | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const v = fresh ?? (state.kind === "ok" ? state.data : null);
 
-  const done = (text: string, next?: EducationView) => {
+  const fail = (description: string) => toasts.error({ title: "Couldn't make the change", description });
+  const done = (title: string, text: string, next?: EducationView) => {
     setDialog(null);
-    setProblem(null);
-    setMessage(text);
+    toasts.success({ title, description: text });
     if (next) setFresh(next);
   };
-  async function act(run: () => Promise<Result>, text: string) {
-    setMessage(null);
-    setProblem(null);
+  async function act(run: () => Promise<Result>, title: string, text: string) {
     const r = await run();
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "ok") return done(text, r.data);
+    if (r.kind === "ok") return done(title, text, r.data);
     if (r.kind === "stale" || r.kind === "not_found") {
       setFresh(null);
       reload();
-      return setProblem("This changed meanwhile. The latest is shown; try again.");
+      return fail("This changed meanwhile. The latest is shown; try again.");
     }
-    setProblem(failMessage(r));
+    fail(failMessage(r));
   }
 
   if (state.kind === "loading" && !v) return <LoadingRows rows={4} label="Loading education" />;
@@ -87,23 +84,13 @@ export function EducationPanel({ api, scope }: { api: ApiClient; scope: Educatio
   const employeeId = v.employeeId;
   return (
     <div className="grid min-w-0 gap-4">
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
       {scope.kind === "me" && (
         <div className={cn(cardClass, "flex min-w-0 flex-wrap items-start justify-between gap-3 px-5 py-4")}>
           <p className="inline-flex min-w-0 items-start gap-1.5 text-[13px] text-ac-muted">
             <Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             Only HR changes these. To correct one, ask HR: they get a help desk ticket and contact you for the details.
           </p>
-          <button type="button" className={buttonClass} onClick={() => (setMessage(null), setDialog({ kind: "ask" }))}>
+          <button type="button" className={buttonClass} onClick={() => setDialog({ kind: "ask" })}>
             Ask HR to change
           </button>
         </div>
@@ -114,7 +101,7 @@ export function EducationPanel({ api, scope }: { api: ApiClient; scope: Educatio
             Education
           </h3>
           {v.canEdit && (
-            <button type="button" className={buttonClass} onClick={() => (setMessage(null), setDialog({ kind: "qual", q: null }))}>
+            <button type="button" className={buttonClass} onClick={() => setDialog({ kind: "qual", q: null })}>
               <Plus aria-hidden="true" className="size-4" />
               Add qualification
             </button>
@@ -134,14 +121,14 @@ export function EducationPanel({ api, scope }: { api: ApiClient; scope: Educatio
                 </div>
                 {v.canEdit && (
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className={smallButton} aria-label={`Change ${q.qualification}`} onClick={() => (setMessage(null), setDialog({ kind: "qual", q }))}>
+                    <button type="button" className={smallButton} aria-label={`Change ${q.qualification}`} onClick={() => setDialog({ kind: "qual", q })}>
                       Change
                     </button>
                     <button
                       type="button"
                       className={smallButton}
                       aria-label={`Remove ${q.qualification}`}
-                      onClick={() => void act(() => removeQualification(api, employeeId, q), `${q.qualification} removed.`)}
+                      onClick={() => void act(() => removeQualification(api, employeeId, q), "Qualification removed", `${q.qualification} removed.`)}
                     >
                       <Trash2 aria-hidden="true" className="size-3.5" />
                       Remove
@@ -160,7 +147,7 @@ export function EducationPanel({ api, scope }: { api: ApiClient; scope: Educatio
             Previous employment
           </h3>
           {v.canEdit && (
-            <button type="button" className={buttonClass} onClick={() => (setMessage(null), setDialog({ kind: "job", j: null }))}>
+            <button type="button" className={buttonClass} onClick={() => setDialog({ kind: "job", j: null })}>
               <Plus aria-hidden="true" className="size-4" />
               Add previous employment
             </button>
@@ -196,14 +183,14 @@ export function EducationPanel({ api, scope }: { api: ApiClient; scope: Educatio
                 </div>
                 {v.canEdit && (
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className={smallButton} aria-label={`Change ${jobName(j)}`} onClick={() => (setMessage(null), setDialog({ kind: "job", j }))}>
+                    <button type="button" className={smallButton} aria-label={`Change ${jobName(j)}`} onClick={() => setDialog({ kind: "job", j })}>
                       Change
                     </button>
                     <button
                       type="button"
                       className={smallButton}
                       aria-label={`Remove ${jobName(j)}`}
-                      onClick={() => void act(() => removePreviousJob(api, employeeId, j), `${jobName(j)} removed.`)}
+                      onClick={() => void act(() => removePreviousJob(api, employeeId, j), "Employment removed", `${jobName(j)} removed.`)}
                     >
                       <Trash2 aria-hidden="true" className="size-3.5" />
                       Remove
@@ -231,13 +218,13 @@ export function EducationPanel({ api, scope }: { api: ApiClient; scope: Educatio
           employeeId={employeeId}
           q={dialog.q}
           onClose={() => setDialog(null)}
-          onSaved={(next, name) => done(dialog.q ? `${name} saved.` : `${name} added.`, next)}
+          onSaved={(next, name) => done(dialog.q ? "Qualification saved" : "Qualification added", dialog.q ? `${name} saved.` : `${name} added.`, next)}
         />
       )}
       {dialog?.kind === "job" && (
-        <JobDialog api={api} employeeId={employeeId} j={dialog.j} onClose={() => setDialog(null)} onSaved={(next, name) => done(dialog.j ? `${name} saved.` : `${name} added.`, next)} />
+        <JobDialog api={api} employeeId={employeeId} j={dialog.j} onClose={() => setDialog(null)} onSaved={(next, name) => done(dialog.j ? "Employment saved" : "Employment added", dialog.j ? `${name} saved.` : `${name} added.`, next)} />
       )}
-      {dialog?.kind === "ask" && <AskHrDialog api={api} onClose={() => setDialog(null)} onSent={(text) => done(text)} />}
+      {dialog?.kind === "ask" && <AskHrDialog api={api} onClose={() => setDialog(null)} onSent={(text) => done("Request sent to HR", text)} />}
     </div>
   );
 }

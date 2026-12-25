@@ -23,12 +23,9 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import {
-  FlashMessage,
-  type Flash,
-} from "@/features/announcements/announcement-parts";
 import {
   HeaderCard,
   HkKpi,
@@ -53,7 +50,6 @@ export function HrExits({
 }) {
   const [state, reload] = useLoad(() => getExitOverview(api), [api]);
   const [starting, setStarting] = useState(false);
-  const [flash, setFlash] = useState<Flash>(null);
   const sheet = useOpened(openId ?? null);
   const d = state.kind === "ok" ? state.data : null;
   const k = d?.kpis;
@@ -122,7 +118,6 @@ export function HrExits({
           )
         }
       />
-      {flash && <FlashMessage flash={flash} />}
       {state.kind === "loading" ? (
         <LoadingRows rows={4} label="Loading exits" />
       ) : !d ? (
@@ -166,9 +161,10 @@ export function HrExits({
           onClose={() => setStarting(false)}
           onDone={(x) => {
             setStarting(false);
-            setFlash({
+            // The outcome is a toast (D-68).
+            toasts.success({
               title: "Separation started",
-              detail: `${x.employee.displayName} is on notice until ${dayWords(x.finalLastWorkingDay ?? x.requestedLastWorkingDay)}.`,
+              description: `${x.employee.displayName} is on notice until ${dayWords(x.finalLastWorkingDay ?? x.requestedLastWorkingDay)}.`,
             });
             reload();
           }}

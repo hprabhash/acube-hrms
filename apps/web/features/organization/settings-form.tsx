@@ -5,10 +5,11 @@
 // carries the ETag so a change made meanwhile is refused. View-only without
 // organization.settings.manage. Leaving with unsaved changes asks first.
 import { useEffect, useId, useMemo, useState } from "react";
-import { CircleAlert, CircleCheck, Lock } from "lucide-react";
+import { CircleAlert, Lock } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, ErrorState, LoadingRows, buttonClass, cardClass, inputClass, primaryClass } from "@/components/app/kit";
 import { fieldMessage, goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { getSettings, updateSettings, type Settings, type SettingsPatch } from "./org-client";
@@ -82,7 +83,8 @@ function check(f: Spec, v: string): string | undefined {
   return undefined;
 }
 
-type Notice = { tone: "ok" | "error"; title: string; body?: string } | null;
+// Only refusals stay beside the form; a save is a toast (D-68).
+type Notice = { tone: "error"; title: string; body?: string } | null;
 
 export function SecuritySettingsForm({ api, canManage: holds, timeZone }: { api: ApiClient; canManage: boolean; timeZone: string }) {
   const [state, reload] = useLoad(() => getSettings(api), [api]);
@@ -142,7 +144,7 @@ export function SecuritySettingsForm({ api, canManage: holds, timeZone }: { api:
     if (r.kind === "ok") {
       setSaved({ settings: r.data, etag: r.etag ?? saved.etag });
       setText(asText(r.data));
-      setNotice({ tone: "ok", title: "Settings saved", body: "They apply to new sign-ins and sessions." });
+      toasts.success({ title: "Settings saved", description: "They apply to new sign-ins and sessions." });
       return;
     }
     if (r.kind === "signed_out") return goToSignIn();
@@ -203,24 +205,15 @@ export function SecuritySettingsForm({ api, canManage: holds, timeZone }: { api:
           </span>
         </p>
       )}
-      {notice &&
-        (notice.tone === "ok" ? (
-          <p role="status" className="flex items-start gap-3 rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-            <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-success" />
-            <span>
-              <strong className="block font-semibold">{notice.title}</strong>
-              {notice.body}
-            </span>
-          </p>
-        ) : (
-          <p role="alert" className="flex items-start gap-3 rounded-lg bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-            <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-            <span>
-              <strong className="block font-semibold">{notice.title}</strong>
-              {notice.body}
-            </span>
-          </p>
-        ))}
+      {notice && (
+        <p role="alert" className="flex items-start gap-3 rounded-lg bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+          <span>
+            <strong className="block font-semibold">{notice.title}</strong>
+            {notice.body}
+          </span>
+        </p>
+      )}
       {GROUPS.map((g) => (
         <fieldset key={g.title} className={cn(cardClass, "min-w-0")}>
           <legend className="sr-only">

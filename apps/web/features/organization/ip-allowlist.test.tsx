@@ -60,7 +60,7 @@ describe("IpAllowlistPanel", () => {
     const put = calls.find((c) => c.method === "PUT")!;
     expect(put.body).toEqual({ enabled: false, ranges: ["198.51.100.0/24"] });
     expect(put.headers.get("If-Match")).toBe('"1"');
-    expect((await screen.findByRole("status")).textContent).toContain("The list is still off.");
+    expect((await screen.findByRole("status", { name: "IP allow-list saved" })).textContent).toContain("The list is still off.");
     expect(await axeViolations(container)).toEqual([]);
   });
 
@@ -82,7 +82,7 @@ describe("IpAllowlistPanel", () => {
     await userEvent.click(within(warn).getByRole("button", { name: "Save anyway" }));
     await waitFor(() => expect(calls.filter((c) => c.method === "PUT").length).toBe(2));
     expect(calls.filter((c) => c.method === "PUT")[1]!.body).toEqual({ enabled: true, ranges: ["10.0.0.0/8"], acceptSelfLockout: true });
-    expect((await screen.findByRole("status")).textContent).toContain("Another org admin must approve it within 72 hours.");
+    expect((await screen.findByRole("status", { name: "Request sent" })).textContent).toContain("Another org admin must approve it within 72 hours.");
     expect(await screen.findByText("Waiting for a second org admin")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Approve and turn on" })).toBeNull();
   });

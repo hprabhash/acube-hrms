@@ -26,6 +26,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { toasts } from "@/components/app/toast";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { dayLabel, lockLine } from "@/features/policy-settings/policy-settings-logic";
 import {
@@ -174,7 +175,6 @@ export function HrAppraisalCycles({ api, today }: { api: ApiClient; today: strin
   const [settings] = useLoad((): Promise<Result<AppraisalSettings>> => (manage ? getSettings(api) : Promise.resolve({ kind: "not_found" })), [api, manage]);
   const lock = useAppraisalsLock(api);
   const [opening, setOpening] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const s = settings.kind === "ok" ? settings.data : null;
   const open = state.kind === "ok" ? state.data.data.find((o) => o.cycle.status === "open") : undefined;
   const header = (
@@ -219,11 +219,6 @@ export function HrAppraisalCycles({ api, today }: { api: ApiClient; today: strin
       {header}
       {manage && lock && <LockNote line={lock} />}
       {manage && open && !lock && <p className="text-[13px] text-ac-fg-2">Close the {open.cycle.year} cycle before opening another.</p>}
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
       {cycles.length === 0 ? (
         <EmptyState title="No appraisal cycle yet">{manage ? "Open this year's cycle to start the appraisals." : "When HR opens a cycle, it appears here."}</EmptyState>
       ) : (
@@ -262,7 +257,7 @@ export function HrAppraisalCycles({ api, today }: { api: ApiClient; today: strin
           onOpenChange={setOpening}
           onSaved={() => {
             setOpening(false);
-            setMessage("The cycle is open. Everyone in post has an appraisal and is told in the app.");
+            toasts.success({ title: "Cycle opened", description: "The cycle is open. Everyone in post has an appraisal and is told in the app." });
             reload();
           }}
         />
@@ -286,7 +281,7 @@ function AppraisalDialog({
   row: AppraisalRow;
   others: readonly AppraisalRow[];
   onClose: () => void;
-  onChanged: (message: string) => void;
+  onChanged: (title: string, message: string) => void;
 }) {
   const [state, reload] = useLoad(() => getHrAppraisal(api, row.id), [api, row.id]);
   const [appraiser, setAppraiser] = useState(row.appraiser?.employeeId ?? "");
@@ -306,7 +301,7 @@ function AppraisalDialog({
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") return setProblem(refusal(r));
-    onChanged(`${row.employee.name}'s appraisal is signed off. They can now see the rating.`);
+    onChanged("Appraisal signed off", `${row.employee.name}'s appraisal is signed off. They can now see the rating.`);
   }
 
   async function saveAppraiser() {
@@ -320,7 +315,7 @@ function AppraisalDialog({
     if (r.kind === "invalid") return setAppraiserError("Choose someone in post other than the employee.");
     if (r.kind !== "ok") return setProblem(refusal(r));
     const who = r.data.appraiser?.name ?? "The new appraiser";
-    onChanged(`${who} now appraises ${row.employee.name}.${r.data.appraiserCannotSignIn ? ` ${cannotSignIn(who)}` : ""}`);
+    onChanged("Appraiser changed", `${who} now appraises ${row.employee.name}.${r.data.appraiserCannotSignIn ? ` ${cannotSignIn(who)}` : ""}`);
   }
 
   return (
@@ -402,7 +397,7 @@ function PersonDialog({
   mode: "add" | "back" | "remove";
   row?: AppraisalRow;
   onClose: () => void;
-  onDone: (message: string) => void;
+  onDone: (title: string, message: string) => void;
 }) {
   const [person, setPerson] = useState(row?.employee.employeeId ?? "");
   const [reason, setReason] = useState("");
@@ -423,6 +418,7 @@ function PersonDialog({
     if (r.kind === "invalid") return setErrors(r.fields.employeeId ? { person: "Choose someone in post." } : { reason: "Give a new reason of 1 to 500 characters." });
     if (r.kind !== "ok") return setProblem(refusal(r));
     onDone(
+      mode === "remove" ? "Removed from the cycle" : mode === "back" ? "Added back" : "Added to the cycle",
       mode === "remove"
         ? `${name} is out of the cycle. Their appraisal is kept.`
         : mode === "back"
@@ -529,8 +525,6 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
   const [dialog, setDialog] = useState<"dates" | "close" | null>(null);
   const [viewing, setViewing] = useState<AppraisalRow | null>(null);
   const [people, setPeople] = useState<{ mode: "add" | "back" | "remove"; row?: AppraisalRow } | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
   if (state.kind === "loading") return <LoadingRows rows={3} label="Loading the appraisal cycle" />;
   if (state.kind !== "ok")
@@ -545,14 +539,14 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
   const unsigned = counts.total - counts.signedOff;
 
   async function close() {
-    setProblem(null);
     setClosing(true);
     const r = await closeCycle(api, c.id, c.version);
     setClosing(false);
     if (r.kind === "signed_out") return goToSignIn();
     setDialog(null);
-    if (r.kind !== "ok") return setProblem(r.kind === "stale" ? "Someone else changed this cycle. It is shown again." : refusal(r));
-    setMessage(`The ${c.year} cycle is closed. Rated appraisals can still be signed off.`);
+    if (r.kind !== "ok")
+      return void toasts.error({ title: "Couldn't close the cycle", description: r.kind === "stale" ? "Someone else changed this cycle. It is shown again." : refusal(r) });
+    toasts.success({ title: "Cycle closed", description: `The ${c.year} cycle is closed. Rated appraisals can still be signed off.` });
     reload();
   }
 
@@ -585,12 +579,6 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
         }
       />
       {manage && lock && isOpen && <LockNote line={lock} />}
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && <Problem>{problem}</Problem>}
       <section aria-labelledby="cycle-progress-h" className={cn(cardClass, "grid gap-3 px-5 py-4")}>
         <h2 id="cycle-progress-h" className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ac-fg">
           Cycle progress
@@ -610,9 +598,11 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
           selfReview={c.selfReviewEnabled}
           today={today}
           onDone={(m, p) => {
-            setMessage(m);
-            setProblem(p);
-            if (m) reload();
+            if (p) toasts.error({ title: "Couldn't send the reminders", description: p });
+            if (m) {
+              toasts.success({ title: "Reminders sent", description: m });
+              reload();
+            }
           }}
         />
       )}
@@ -702,9 +692,9 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
           mode={people.mode}
           row={people.row}
           onClose={() => setPeople(null)}
-          onDone={(m) => {
+          onDone={(t, m) => {
             setPeople(null);
-            setMessage(m);
+            toasts.success({ title: t, description: m });
             reload();
           }}
         />
@@ -715,9 +705,9 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
           row={viewing}
           others={appraisals}
           onClose={() => setViewing(null)}
-          onChanged={(m) => {
+          onChanged={(t, m) => {
             setViewing(null);
-            setMessage(m);
+            toasts.success({ title: t, description: m });
             reload();
           }}
         />
@@ -731,7 +721,7 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
           onOpenChange={(o) => !o && setDialog(null)}
           onSaved={() => {
             setDialog(null);
-            setMessage("The dates are saved.");
+            toasts.success({ title: "Dates saved", description: "The dates are saved." });
             reload();
           }}
         />

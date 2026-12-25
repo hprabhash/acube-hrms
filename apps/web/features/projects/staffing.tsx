@@ -11,7 +11,7 @@ import { EmptyState, ErrorState, FormDialog, LoadingRows, SelectField, TextField
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { createStaffingRequest, decideStaffingRequest, listStaffingRequests, type StaffingRequest } from "./projects-client";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -70,7 +70,6 @@ export function RequestPerson({ api, today, projects }: { api: ApiClient; today:
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
   if (projects.length === 0) return null;
 
   async function submit() {
@@ -88,7 +87,8 @@ export function RequestPerson({ api, today, projects }: { api: ApiClient; today:
       const x = r.data;
       setOpen(false);
       setF(blank);
-      setFlash({ title: "Request sent to HR", detail: `Profile: ${x.profile}, ${x.percent}% for ${x.project.name} from ${monthWords(x.fromMonth)}.` });
+      // The outcome is a toast (D-68).
+      toasts.success({ title: "Request sent to HR", description: `Profile: ${x.profile}, ${x.percent}% for ${x.project.name} from ${monthWords(x.fromMonth)}.` });
       return;
     }
     if (r.kind === "invalid") {
@@ -110,11 +110,6 @@ export function RequestPerson({ api, today, projects }: { api: ApiClient; today:
         <UserPlus aria-hidden="true" className="size-[15px]" />
         Request a person
       </button>
-      {flash && (
-        <div className="basis-full">
-          <FlashMessage flash={flash} />
-        </div>
-      )}
       <FormDialog
         open={open}
         onOpenChange={setOpen}

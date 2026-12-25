@@ -39,7 +39,7 @@ describe("Leave accrual settings", () => {
     expect(await axeViolations(container)).toEqual([]);
     await user.selectOptions(joiners, "false");
     await user.click(within(section).getByRole("button", { name: "Save leave policy" }));
-    await screen.findByRole("status");
+    await screen.findByRole("status", { name: "Leave policy saved" });
     const put = f.calls.find((c) => c.method === "PUT")!;
     expect(put.body).toMatchObject({ advanceAccrual: true, prorateJoiners: false });
   });

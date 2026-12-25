@@ -63,7 +63,8 @@ test("an approved leave raises the requester's bell and its notification opens t
   await expect(apply.getByText("1 day counted")).toBeVisible({ timeout: 15_000 });
   await apply.getByLabel("Reason (optional)").fill(`Notified ${run}`);
   await apply.getByRole("button", { name: "Apply" }).click();
-  await expect(emp.getByRole("main").getByRole("status")).toContainText("is waiting for approval");
+  // Outcomes are toasts (D-68), outside the page's main region; the newest is first.
+  await expect(emp.getByRole("status", { name: "Leave requested" }).first()).toContainText("is waiting for approval");
   await emp.goto("/");
   await expect(emp.getByRole("link", { name: /^Notifications/ }).first()).toBeVisible({ timeout: 15_000 });
   const before = await unread(emp);

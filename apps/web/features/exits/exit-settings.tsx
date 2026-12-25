@@ -16,13 +16,10 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import {
-  FlashMessage,
-  Problem,
-  type Flash,
-} from "@/features/announcements/announcement-parts";
+import { Problem } from "@/features/announcements/announcement-parts";
 import {
   getExitSettings,
   saveExitSettings,
@@ -197,7 +194,6 @@ function SettingsForm({
     Partial<Record<keyof SettingsDraft, string>>
   >({});
   const [busy, setBusy] = useState(false);
-  const [flash, setFlash] = useState<Flash>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const focusFirstError = useFirstErrorFocus(formRef);
@@ -210,7 +206,6 @@ function SettingsForm({
     if (busy) return;
     setTried(true);
     setServer({});
-    setFlash(null);
     setProblem(null);
     if (Object.keys(errors).length) return focusFirstError();
     setBusy(true);
@@ -232,9 +227,10 @@ function SettingsForm({
     });
     setBusy(false);
     if (r.kind === "ok") {
-      setFlash({
+      // The outcome is a toast (D-68); a refusal stays inline beside the form.
+      toasts.success({
         title: "Exit settings saved",
-        detail: "They apply to resignations from now on.",
+        description: "They apply to resignations from now on.",
       });
       return onSaved(r.data);
     }
@@ -339,7 +335,6 @@ function SettingsForm({
 
   return (
     <form ref={formRef} noValidate onSubmit={submit} className="grid gap-5">
-      {flash && <FlashMessage flash={flash} />}
       {problem && <Problem>{problem}</Problem>}
       <section
         aria-labelledby={`${base}-n`}

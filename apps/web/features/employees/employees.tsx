@@ -26,6 +26,7 @@ import {
 } from "@/components/app/kit";
 import type { TabIconName } from "@/components/app/tab-icons";
 import { fieldMessage, goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listBranches, listDepartments, listDesignations } from "@/features/organization/org-client";
@@ -203,7 +204,6 @@ export function EmployeeDirectory({
   }, [startAdding]);
   // On this page already, the top bar's Add employee asks by event (IMP-075).
   useEffect(() => (canManage ? onQuickAction("add-employee", () => setAdding(true)) : undefined), [canManage]);
-  const [message, setMessage] = useState<string | null>(null);
   const choices = useChoices(api);
   const generation = useRef(0);
 
@@ -273,10 +273,7 @@ export function EmployeeDirectory({
             <button
               type="button"
               className={primaryClass}
-              onClick={() => {
-                setMessage(null);
-                setAdding(true);
-              }}
+              onClick={() => setAdding(true)}
             >
               Add employee
             </button>
@@ -339,11 +336,6 @@ export function EmployeeDirectory({
             Search
           </button>
         </form>
-        {message && (
-          <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-            {message}
-          </p>
-        )}
       </div>
 
       {page.kind === "loading" || !settled ? (
@@ -431,7 +423,7 @@ export function EmployeeDirectory({
           onClose={() => setAdding(false)}
           onDone={(x) => {
             setAdding(false);
-            setMessage(`${x.displayName} added as ${x.employeeCode}. Send an invitation from their profile when they need to sign in.`);
+            toasts.success({ title: "Employee added", description: `${x.displayName} added as ${x.employeeCode}. Send an invitation from their profile when they need to sign in.` });
             reload();
           }}
         />
@@ -683,8 +675,6 @@ export function EmployeeProfile({
   const [state, reloadRecord] = useLoad(() => getEmployee(api, employeeId), [api, employeeId]);
   const [tab, setTab] = useState<Tab>("overview");
   const [editing, setEditing] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
   const [record, setRecord] = useState<{ x: Employee; etag?: string } | null>(null);
   const tabs: { id: Tab; label: string; icon: TabIconName }[] = [
@@ -722,18 +712,16 @@ export function EmployeeProfile({
   const position = x.position;
 
   async function sendInvitation() {
-    setMessage(null);
-    setProblem(null);
     setInviting(true);
     const r = await inviteEmployee(api, x.id);
     setInviting(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
       const until = formatDate(r.data.expiresAt.slice(0, 10));
-      setMessage(`Invitation sent to ${r.data.email}. The link works until ${until}; sending again replaces it.`);
+      toasts.success({ title: "Invitation sent", description: `Invitation sent to ${r.data.email}. The link works until ${until}; sending again replaces it.` });
       return reload();
     }
-    setProblem(invitationProblem(r));
+    toasts.error({ title: "Couldn't send the invitation", description: invitationProblem(r) });
   }
 
   function keyTabs(e: KeyboardEvent) {
@@ -780,11 +768,7 @@ export function EmployeeProfile({
               <button
                 type="button"
                 className={buttonClass}
-                onClick={() => {
-                  setMessage(null);
-                  setProblem(null);
-                  setEditing(true);
-                }}
+                onClick={() => setEditing(true)}
               >
                 Edit details
               </button>
@@ -822,18 +806,6 @@ export function EmployeeProfile({
         </div>
       </section>
 
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
-
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="min-w-0">
         {tab === "overview" ? (
           <div className="grid min-w-0 gap-4">
@@ -864,20 +836,14 @@ export function EmployeeProfile({
               api={api}
               employee={x}
               canManage={canManageBank}
-              onAdded={(text) => {
-                setProblem(null);
-                setMessage(text);
-              }}
+              onAdded={(text) => toasts.success({ title: "Bank accounts updated", description: text })}
             />
             <StatutoryIds
               key={x.id}
               api={api}
               employee={x}
               canManage={canManageBank}
-              onSaved={(text) => {
-                setProblem(null);
-                setMessage(text);
-              }}
+              onSaved={(text) => toasts.success({ title: "Statutory IDs saved", description: text })}
             />
           </div>
         ) : (
@@ -886,7 +852,7 @@ export function EmployeeProfile({
             employee={x}
             canManage={canManage}
             onChanged={(text) => {
-              setMessage(text);
+              toasts.success({ title: "Position changed", description: text });
               reload();
             }}
           />
@@ -902,7 +868,7 @@ export function EmployeeProfile({
           onSaved={(next, etag) => {
             setEditing(false);
             setRecord({ x: next, etag });
-            setMessage("Details saved.");
+            toasts.success({ title: "Details saved", description: "Details saved." });
           }}
         />
       )}

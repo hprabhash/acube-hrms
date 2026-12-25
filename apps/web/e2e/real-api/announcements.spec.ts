@@ -45,7 +45,7 @@ test("HR publishes a pinned announcement, an employee reads it and the read coun
   await expect(form.getByRole("radio", { name: "All branches" })).toHaveAttribute("aria-checked", "true");
   await form.getByRole("switch", { name: "Pin to the top" }).click();
   await form.getByRole("button", { name: "Publish" }).click();
-  await expect(hm.getByRole("status", { name: "Announcement published" })).toBeVisible({ timeout: 15_000 });
+  await expect(hr.getByRole("status", { name: "Announcement published" })).toBeVisible({ timeout: 15_000 });
   const post = hm.getByRole("article", { name: title });
   await expect(post.getByText("Pinned")).toBeVisible({ timeout: 15_000 });
   await expect(post.getByText(/^0 of \d+ read$/)).toBeVisible();
@@ -66,7 +66,8 @@ test("HR publishes a pinned announcement, an employee reads it and the read coun
 
   // Archive hides it; Undo brings it back.
   await hm.getByRole("button", { name: `Archive ${title}` }).click();
-  const archived = hm.getByRole("status", { name: "Archived" });
+  // Outcomes are toasts (D-68), outside the page's main region.
+  const archived = hr.getByRole("status", { name: "Archived" });
   await expect(archived).toBeVisible({ timeout: 15_000 });
   await expect(hm.getByRole("article", { name: title })).toBeHidden({ timeout: 15_000 });
   await archived.getByRole("button", { name: "Undo" }).click();

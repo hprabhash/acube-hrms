@@ -170,10 +170,10 @@ describe("HrAnnouncements", () => {
     expect(within(flash).getByText("2027 holiday calendar is out")).toBeTruthy();
     await screen.findByRole("article", { name: "Investment proofs due 15 January" });
     expect(screen.queryByRole("article", { name: "2027 holiday calendar is out" })).toBeNull();
-    // Focus moves to Undo, so a keyboard user is not left on a button that is gone.
+    // The outcome is a toast (D-68) with Undo; toasts are reached with Alt+T, so focus stays put.
     const undo = within(flash).getByRole("button", { name: "Undo" });
-    expect(document.activeElement).toBe(undo);
     await userEvent.click(undo);
+    expect(await screen.findByRole("status", { name: "Restored" })).toBeTruthy();
     expect(await screen.findByRole("article", { name: "2027 holiday calendar is out" })).toBeTruthy();
     expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/hr/announcements/p1/archive", "/hr/announcements/p1/restore"]);
   });
@@ -192,7 +192,7 @@ describe("HrAnnouncements", () => {
     show(fake((c) => (c.url === "/hr/announcements/p1/archive" ? [409, { status: 409, code: "archived" }] : undefined)).api);
     const first = await screen.findByRole("article", { name: "2027 holiday calendar is out" });
     await userEvent.click(within(first).getByRole("button", { name: "Archive 2027 holiday calendar is out" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/changed since/i);
+    expect((await screen.findByRole("alert", { name: "Couldn't update the announcement" })).textContent).toMatch(/changed since/i);
   });
 });
 

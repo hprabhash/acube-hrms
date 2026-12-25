@@ -20,7 +20,8 @@ import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { FlashMessage, ghostSmall, Problem, type Flash } from "@/features/announcements/announcement-parts";
+import { ghostSmall } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { Kpi, Kpis } from "@/features/payroll/payroll-reports";
 import { JoinerForm } from "./joiner-form";
 import { getOnboarding, getOverview, getSettings, remindJoiner, type Attention, type Card, type Overview } from "./onboarding-client";
@@ -56,23 +57,20 @@ export function HrOnboarding({
   const [view, setView] = useState<View>("pipeline");
   const [opened, setOpened] = useState<Opened>(null);
   const [adding, setAdding] = useState(false);
-  const [flash, setFlash] = useState<Flash>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const tabsId = useId();
   const focusAfter = useFocusAfter();
 
-  const say = (f: Flash) => (setProblem(null), setFlash(f));
+  // Outcomes are toasts (D-68).
+  const say = (f: { title: string; detail: string }) => toasts.success({ title: f.title, description: f.detail });
   const open = (c: Card, list: readonly Card[], edit = false) => setOpened({ list, index: Math.max(0, list.findIndex((x) => x.id === c.id)), edit });
 
   async function remind(a: Attention) {
     setBusy(a.onboardingId);
-    setFlash(null);
-    setProblem(null);
     const r = await remindJoiner(api, a.onboardingId);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(sheetRefusal(r));
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't record the reminder", description: sheetRefusal(r) });
     say({ title: `Reminder recorded for ${first(a.employee.displayName)}`, detail: REMINDED });
     reload();
   }
@@ -168,8 +166,6 @@ export function HrOnboarding({
           </button>
         ))}
       </div>
-      {flash && <FlashMessage flash={flash} />}
-      {problem && <Problem>{problem}</Problem>}
       <div id={`${tabsId}-pane`} role="tabpanel" aria-labelledby={`${tabsId}-${view}`} className="flex min-w-0 flex-col gap-5">
         {body}
       </div>

@@ -10,6 +10,7 @@ import type { ApiClient } from "@acube/api-client";
 import { HeartHandshake, Plus, Trash2 } from "lucide-react";
 import { ErrorState, FormDialog, LoadingRows, SelectField, TextField, buttonClass, cardClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { formatDate as formatInstant } from "@/features/security/format";
@@ -68,16 +69,14 @@ export function FamilyPanel({ api, scope, timeZone, canManage = false }: { api: 
   const [dialog, setDialog] = useState<
     { kind: "add" } | { kind: "edit"; member: FamilyMember } | { kind: "remove"; member: FamilyMember } | { kind: "nominate"; purpose: NominationPurpose } | null
   >(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [fresh, setFresh] = useState<Family | null>(null);
   const loaded = state.kind === "ok" ? state.data : null;
   const f = fresh ?? loaded;
   const canChange = scope.kind === "me" || canManage;
-  const done = (text: string, next?: Family) => {
+  const fail = (description: string) => toasts.error({ title: "Couldn't verify the nomination", description });
+  const done = (title: string, text: string, next?: Family) => {
     setDialog(null);
-    setProblem(null);
-    setMessage(text);
+    toasts.success({ title, description: text });
     if (next) setFresh(next);
     else {
       setFresh(null);
@@ -86,18 +85,16 @@ export function FamilyPanel({ api, scope, timeZone, canManage = false }: { api: 
   };
   async function verify(purpose: NominationPurpose) {
     if (scope.kind !== "employee") return;
-    setMessage(null);
-    setProblem(null);
     const r = await verifyNomination(api, scope.employeeId, purpose);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "ok") return done(`${PURPOSES[purpose]} nomination verified.`, r.data);
-    if (r.kind === "forbidden" && r.code === "own_record") return setProblem("This is your own nomination: someone else in HR verifies it.");
+    if (r.kind === "ok") return done("Nomination verified", `${PURPOSES[purpose]} nomination verified.`, r.data);
+    if (r.kind === "forbidden" && r.code === "own_record") return fail("This is your own nomination: someone else in HR verifies it.");
     if (r.kind === "conflict") {
       setFresh(null);
       reload();
-      return setProblem(r.code === "verified" ? "This nomination is already verified." : "There is no nomination to verify for this purpose.");
+      return fail(r.code === "verified" ? "This nomination is already verified." : "There is no nomination to verify for this purpose.");
     }
-    setProblem(failMessage(r));
+    fail(failMessage(r));
   }
 
   if (state.kind === "loading" && !f) return <LoadingRows rows={4} label="Loading the family" />;
@@ -110,23 +107,13 @@ export function FamilyPanel({ api, scope, timeZone, canManage = false }: { api: 
     );
   return (
     <div className="grid min-w-0 gap-4">
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
       <section aria-labelledby={`family-h-${key}`} className={cn(cardClass, "min-w-0")}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ac-border px-5 py-4">
           <h3 id={`family-h-${key}`} className="text-[15px] font-semibold text-ac-fg">
             Family members
           </h3>
           {canChange && (
-            <button type="button" className={buttonClass} onClick={() => (setMessage(null), setDialog({ kind: "add" }))}>
+            <button type="button" className={buttonClass} onClick={() => setDialog({ kind: "add" })}>
               <Plus aria-hidden="true" className="size-4" />
               Add a family member
             </button>
@@ -151,11 +138,11 @@ export function FamilyPanel({ api, scope, timeZone, canManage = false }: { api: 
                 </div>
                 {canChange && (
                   <div className="flex gap-2">
-                    <button type="button" className={smallButton} aria-label={`Change ${m.fullName}`} onClick={() => (setMessage(null), setDialog({ kind: "edit", member: m }))}>
+                    <button type="button" className={smallButton} aria-label={`Change ${m.fullName}`} onClick={() => setDialog({ kind: "edit", member: m })}>
                       Change
                     </button>
                     {m.nominatedFor.length === 0 && (
-                      <button type="button" className={smallButton} aria-label={`Remove ${m.fullName}`} onClick={() => (setMessage(null), setDialog({ kind: "remove", member: m }))}>
+                      <button type="button" className={smallButton} aria-label={`Remove ${m.fullName}`} onClick={() => setDialog({ kind: "remove", member: m })}>
                         <Trash2 aria-hidden="true" className="size-3.5" />
                         Remove
                       </button>
@@ -199,7 +186,7 @@ export function FamilyPanel({ api, scope, timeZone, canManage = false }: { api: 
                       type="button"
                       className={smallButton}
                       aria-label={`${n.nominees.length ? "Change" : "Add"} ${PURPOSES[n.purpose]} nominees`}
-                      onClick={() => (setMessage(null), setDialog({ kind: "nominate", purpose: n.purpose }))}
+                      onClick={() => setDialog({ kind: "nominate", purpose: n.purpose })}
                     >
                       {n.nominees.length ? "Change" : "Add"}
                     </button>
@@ -218,7 +205,7 @@ export function FamilyPanel({ api, scope, timeZone, canManage = false }: { api: 
           member={dialog.kind === "edit" ? dialog.member : undefined}
           onClose={() => setDialog(null)}
           onStale={() => (setFresh(null), reload())}
-          onDone={(next, name) => done(dialog.kind === "add" ? `${name} added. You can now add them as a nominee.` : `${name}'s details saved.`, next)}
+          onDone={(next, name) => done(dialog.kind === "add" ? "Family member added" : "Details saved", dialog.kind === "add" ? `${name} added. You can now add them as a nominee.` : `${name}'s details saved.`, next)}
         />
       )}
       {dialog?.kind === "remove" && (
@@ -227,7 +214,7 @@ export function FamilyPanel({ api, scope, timeZone, canManage = false }: { api: 
           scope={scope}
           member={dialog.member}
           onClose={() => setDialog(null)}
-          onDone={() => done(`${dialog.member.fullName} removed.`)}
+          onDone={() => done("Family member removed", `${dialog.member.fullName} removed.`)}
         />
       )}
       {dialog?.kind === "nominate" && (
@@ -239,6 +226,7 @@ export function FamilyPanel({ api, scope, timeZone, canManage = false }: { api: 
           onClose={() => setDialog(null)}
           onDone={(next) =>
             done(
+              "Nominee saved",
               scope.kind === "me"
                 ? `${PURPOSES[dialog.purpose]} nominee saved. HR will file the updated nomination form.`
                 : `${PURPOSES[dialog.purpose]} nominee saved. Verify it once the signed form is filed.`,

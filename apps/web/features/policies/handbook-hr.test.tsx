@@ -142,7 +142,8 @@ describe("HR's draft", () => {
         { title: "Welcome", body: "Hello **team**.", changed: true, changeNote: "New greeting." },
       ],
     });
-    expect(await within(detail).findByText(/Draft saved/)).toBeTruthy();
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Draft saved" })).textContent).toContain("Draft saved. Employees see nothing until you publish it.");
     await user.type(within(detail).getByLabelText(/Summary of changes/), "Greeting.");
     await user.click(within(detail).getByRole("button", { name: "Save draft" }));
     await vi.waitFor(() => expect(saved).toBe(2));
@@ -192,6 +193,7 @@ describe("HR's draft", () => {
       draftVersion: '"7"',
     });
     expect((post.body as Record<string, unknown>).fileId).toBeUndefined();
-    expect(await screen.findByText("Version 4.3 is published. The people it is for are asked to acknowledge it.")).toBeTruthy();
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Version published" })).textContent).toContain("Version 4.3 is published. The people it is for are asked to acknowledge it.");
   });
 });

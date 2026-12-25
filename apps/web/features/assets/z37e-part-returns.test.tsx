@@ -72,7 +72,7 @@ describe("partial accessory returns", () => {
     await user.clear(within(dialog).getByLabelText(/Return date/));
     await user.type(within(dialog).getByLabelText(/Return date/), "2026-12-05");
     await user.click(within(dialog).getByRole("button", { name: "Record return" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Recorded 2 back from Asha Rao: back in stock. They still hold 3.");
+    expect((await screen.findByRole("status", { name: "Return recorded" })).textContent).toContain("Recorded 2 back from Asha Rao: back in stock. They still hold 3.");
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ returnedOn: "2026-12-05", outcome: "returned", note: null, quantity: 2 });
     const table = screen.getByRole("table", { name: "Issued to" });
     expect(within(table).getByText("3 of 5")).toBeTruthy();

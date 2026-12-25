@@ -10,10 +10,10 @@ import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
 import { ErrorState, FormDialog, LoadingRows, NoAccess, TextField, buttonClass, cardClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
 import { formatDateTime } from "@/features/security/format";
 import {
   cancelScheduledChange,
@@ -36,7 +36,6 @@ export function PolicySettingsPage({ api, timeZone }: { api: ApiClient; timeZone
   const [locking, setLocking] = useState<{ area: PolicySetting; lock: boolean } | null>(null);
   const [history, setHistory] = useState<PolicySetting | null>(null);
   const [ahead, setAhead] = useState<PolicySetting | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
 
   useEffect(() => {
     if (state.kind === "ok") setList(Array.from(state.data.data));
@@ -50,16 +49,16 @@ export function PolicySettingsPage({ api, timeZone }: { api: ApiClient; timeZone
   function done(updated: PolicySetting, lock: boolean) {
     setList((l) => l && l.map((x) => (x.area === updated.area ? updated : x)));
     setLocking(null);
-    setFlash(
+    // The outcome is a toast (D-68). No Undo: locking and unlocking each need their own reason.
+    toasts.success(
       lock
-        ? { title: `${updated.title} locked`, detail: "Its owners see it read-only until an org admin unlocks it." }
-        : { title: `${updated.title} unlocked`, detail: "Its owners can change it again. The lock stays in the history." },
+        ? { title: `${updated.title} locked`, description: "Its owners see it read-only until an org admin unlocks it." }
+        : { title: `${updated.title} unlocked`, description: "Its owners can change it again. The lock stays in the history." },
     );
   }
 
   return (
     <div className="grid gap-4">
-      {flash && <FlashMessage flash={flash} />}
       <p className="m-0 max-w-[72ch] text-[13px] leading-normal text-ac-fg-2">
         Each change is kept as a new version with who made it. A change never rewrites a closed payroll month: it applies from the day after.
       </p>
@@ -69,10 +68,7 @@ export function PolicySettingsPage({ api, timeZone }: { api: ApiClient; timeZone
             key={p.area}
             area={p}
             timeZone={timeZone}
-            onLock={(lock) => {
-              setFlash(null);
-              setLocking({ area: p, lock });
-            }}
+            onLock={(lock) => setLocking({ area: p, lock })}
             onHistory={() => setHistory(p)}
             onAhead={() => setAhead(p)}
           />

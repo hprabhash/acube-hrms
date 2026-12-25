@@ -11,6 +11,7 @@ import { Busy, ErrorState, FormDialog, LoadingRows, TextField, buttonClass, card
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { toasts } from "@/components/app/toast";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { lockLine } from "@/features/policy-settings/policy-settings-logic";
 import {
@@ -360,7 +361,6 @@ function PeriodsForm({
 export function RetentionSettingsPage({ api, canManage }: { api: ApiClient; canManage: boolean }) {
   const [state, reload] = useLoad(() => getRetention(api), [api]);
   const [area] = useLoad(() => listPolicySettings(api), [api]);
-  const [saved, setSaved] = useState(false);
   const lock = area.kind === "ok" ? area.data.data.find((x) => x.area === "retention")?.lock : undefined;
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading the data retention settings" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -389,11 +389,6 @@ export function RetentionSettingsPage({ api, canManage }: { api: ApiClient; canM
             {lockLine(lock)}. These settings are read-only until an org admin unlocks them in Admin › Policy settings.
           </p>
         )}
-        {saved && (
-          <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-            Saved as a new version. It applies after {s.safetyDelayDays} days.
-          </p>
-        )}
         <PeriodsForm
           key={s.version}
           api={api}
@@ -402,7 +397,8 @@ export function RetentionSettingsPage({ api, canManage }: { api: ApiClient; canM
           readOnly={!canManage || !!lock}
           edit={edit}
           onSaved={() => {
-            setSaved(true);
+            // The outcome is a toast (D-68).
+            toasts.success({ title: "Retention periods saved", description: `Saved as a new version. It applies after ${s.safetyDelayDays} days.` });
             reload();
           }}
         />

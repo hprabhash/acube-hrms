@@ -42,7 +42,7 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   await add.getByLabel("Department").selectOption({ label: "Engineering" });
   await add.getByLabel("Designation").selectOption({ label: "Engineer" });
   await add.getByRole("button", { name: "Add employee" }).click();
-  await expect(main.getByRole("status")).toContainText(new RegExp(`Lata ${last} added as ${c.prefix}\\d{6}`));
+  await expect(page.getByRole("status").filter({ hasText: new RegExp(`Lata ${last} added as ${c.prefix}\\d{6}`) })).toBeVisible();
 
   // Find: this company's people only.
   await main.getByLabel("Search employees").fill(c.otherPerson);
@@ -79,7 +79,7 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   await expect(move.getByText("The new position must start after the current one.")).toBeVisible();
   await move.getByLabel("Starts on").fill("2030-01-01");
   await move.getByRole("button", { name: "Change position" }).click();
-  await expect(main.getByRole("status")).toContainText("New position from 1 Jan 2030");
+  await expect(page.getByRole("status").filter({ hasText: "New position from 1 Jan 2030" })).toBeVisible();
   const history = main.getByRole("table", { name: "Position history" });
   await expect(history.getByRole("row")).toHaveCount(3);
   await expect(history.getByRole("row").nth(1)).toContainText("Scheduled");
@@ -93,7 +93,7 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   await bank.getByLabel("Confirm account number").fill("000123456789");
   await bank.getByLabel("IFSC").fill("HDFC0001234");
   await bank.getByRole("button", { name: "Add account" }).click();
-  await expect(main.getByRole("status")).toContainText("Account ending 6789 added as the primary account");
+  await expect(page.getByRole("status").filter({ hasText: "Account ending 6789 added as the primary account" })).toBeVisible();
   const accounts = main.getByRole("table", { name: "Bank accounts" });
   await expect(accounts).toContainText("6789");
   await expect(accounts).not.toContainText("000123456789");
@@ -104,13 +104,13 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   await bank.getByLabel("Confirm account number").fill("099887766");
   await bank.getByLabel("IFSC").fill("ICIC0000001");
   await bank.getByRole("button", { name: "Add account" }).click();
-  await expect(main.getByRole("status")).toContainText("Account ending 7766 added");
+  await expect(page.getByRole("status").filter({ hasText: "Account ending 7766 added" })).toBeVisible();
   await accounts.getByRole("button", { name: "Make primary: account ending 7766" }).click();
   await page.getByRole("dialog", { name: "Make account ending 7766 primary?" }).getByRole("button", { name: "Make primary" }).click();
-  await expect(main.getByRole("status")).toContainText("Account ending 7766 is now the primary account");
+  await expect(page.getByRole("status").filter({ hasText: "Account ending 7766 is now the primary account" })).toBeVisible();
   await accounts.getByRole("button", { name: "Mark verified: account ending 6789" }).click();
   await page.getByRole("dialog", { name: "Mark account ending 6789 verified?" }).getByRole("button", { name: "Mark verified" }).click();
-  await expect(main.getByRole("status")).toContainText("Account ending 6789 marked verified");
+  await expect(page.getByRole("status").filter({ hasText: "Account ending 6789 marked verified" })).toBeVisible();
   await accounts.getByRole("button", { name: "Close account ending 6789" }).click();
   const closing = page.getByRole("dialog", { name: "Close account ending 6789?" });
   await closing.getByLabel("Reason").fill("Account closed at the bank");
@@ -124,7 +124,7 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   const panDialog = page.getByRole("dialog", { name: "Edit PAN" });
   await panDialog.getByLabel("PAN", { exact: true }).fill("ABCPL1234K");
   await panDialog.getByRole("button", { name: "Save" }).click();
-  await expect(main.getByRole("status")).toContainText("PAN saved");
+  await expect(page.getByRole("status").filter({ hasText: "PAN saved" })).toBeVisible();
   await expect(ids).toContainText("•••••1234K");
   await expect(ids).not.toContainText("ABCPL1234K");
   await ids.getByRole("button", { name: "Reveal PAN" }).click();
@@ -139,7 +139,7 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   const ptDialog = page.getByRole("dialog", { name: "Professional-tax exemption" });
   await ptDialog.getByLabel("Exemption").selectOption("armed_forces");
   await ptDialog.getByRole("button", { name: "Save" }).click();
-  await expect(main.getByRole("status")).toContainText("Exemption saved");
+  await expect(page.getByRole("status").filter({ hasText: "Exemption saved" })).toBeVisible();
   await expect(ids).toContainText("Armed forces");
 
   // Invitation (S6b): refused without a work email, sent once one is added.
@@ -154,7 +154,7 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   await main.getByRole("tab", { name: "Overview" }).click();
   await expect(main.getByRole("region", { name: "Personal details" })).toContainText("Female");
   await main.getByRole("button", { name: "Send invitation" }).click();
-  await expect(main.getByRole("status")).toContainText(`Invitation sent to ${email}`);
+  await expect(page.getByRole("status").filter({ hasText: `Invitation sent to ${email}` })).toBeVisible();
   await expect(main.getByRole("button", { name: "Resend invitation" })).toBeVisible();
 
   // My profile (S6c): this administrator has no employee record, and the page says so.

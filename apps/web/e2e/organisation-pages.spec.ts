@@ -102,7 +102,7 @@ test("my holidays download as a calendar file", async ({ page }) => {
   const text = (await import("node:fs")).readFileSync(path!, "utf8");
   expect(text.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
   expect(text).toContain("SUMMARY:Republic Day\r\n");
-  await expect(main.getByRole("status")).toContainText("Holidays_2026.ics downloaded");
+  await expect(page.getByRole("status").filter({ hasText: "Holidays_2026.ics downloaded" })).toBeVisible();
 });
 
 // IMP-223 (KL-71): a draft calendar's holiday opens to correct or remove, and both dialogs fit.

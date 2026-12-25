@@ -98,7 +98,7 @@ describe("SecurityRequestsPanel", () => {
     expect(within(sheet).getByText(/Gives use of a sensitive permission/)).toBeTruthy();
     await user.click(within(sheet).getByRole("button", { name: "Approve" }));
     expect(approved).toEqual({ roleVersion: 4 });
-    expect((await screen.findByRole("status")).textContent).toMatch(/Approved. Chitra C now has HR./);
+    expect((await screen.findByRole("status", { name: "Request approved" })).textContent).toMatch(/Approved. Chitra C now has HR./);
     expect(await screen.findByText("No pending security requests")).toBeTruthy();
   });
 
@@ -123,7 +123,7 @@ describe("SecurityRequestsPanel", () => {
     expect(within(dialog).getByText("23 / 500")).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Reject request" }));
     expect(rejected).toEqual({ reason: "Not needed for this job" });
-    expect((await screen.findByRole("status")).textContent).toMatch(/Rejected/);
+    expect((await screen.findByRole("status", { name: "Request rejected" })).textContent).toMatch(/Rejected/);
   });
 
   it("lets the requester cancel, never approve", async () => {
@@ -259,7 +259,7 @@ describe("SecurityRequestsPanel: account actions", () => {
     const sheet = await screen.findByRole("dialog", { name: "Re-enable sign-in for Karthik Raman" });
     expect(within(sheet).getByText("Approval is bound to Karthik Raman's access as it was when asked")).toBeTruthy();
     await userEvent.click(within(sheet).getByRole("button", { name: "Approve" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Approved. Karthik Raman can sign in again.");
+    expect((await screen.findByRole("status", { name: "Request approved" })).textContent).toContain("Approved. Karthik Raman can sign in again.");
     expect(calls.find((c) => c.method === "POST")!.body).toEqual({ targetState: "c3RhdGU=" });
     expect(calls.some((c) => c.url === "/role-grant-requests")).toBe(false);
   });
@@ -317,14 +317,14 @@ describe("SecurityRequestsPanel: account actions", () => {
     expect(within(reject).getByText("Re-enable sign-in for Karthik Raman does not happen. The reason is recorded in the audit log.")).toBeTruthy();
     await userEvent.type(within(reject).getByLabelText("Reason (required)"), "Wait for the new laptop.");
     await userEvent.click(within(reject).getByRole("button", { name: "Reject request" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Rejected. Asha A is told the reason.");
+    expect((await screen.findByRole("status", { name: "Request rejected" })).textContent).toContain("Rejected. Asha A is told the reason.");
     expect(calls.find((c) => c.method === "POST")).toMatchObject({ url: "/account-action-requests/a1/reject", body: { reason: "Wait for the new laptop." } });
 
     await userEvent.click(await screen.findByRole("button", { name: "Review Re-enable sign-in for Dev D" }));
     const mine = await screen.findByRole("dialog", { name: "Re-enable sign-in for Dev D" });
     expect(within(mine).queryByRole("button", { name: "Approve" })).toBeNull();
     await userEvent.click(within(mine).getByRole("button", { name: "Cancel request" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Request cancelled. Nothing changes for Dev D.");
+    expect((await screen.findByRole("status", { name: "Request cancelled" })).textContent).toContain("Request cancelled. Nothing changes for Dev D.");
     expect(calls.filter((c) => c.method === "POST").at(-1)!.url).toBe("/account-action-requests/a2/cancel");
   });
 });
@@ -390,7 +390,7 @@ describe("SecurityRequestsPanel: role changes", () => {
     expect(within(sheet).getByText("People with this role now")).toBeTruthy();
     expect(within(sheet).getByText("2 people")).toBeTruthy();
     await userEvent.click(within(sheet).getByRole("button", { name: "Approve" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Approved. Project manager has the new permissions.");
+    expect((await screen.findByRole("status", { name: "Request approved" })).textContent).toContain("Approved. Project manager has the new permissions.");
     expect(calls.find((c) => c.method === "POST")!.body).toEqual({ roleVersion: 3 });
   });
 

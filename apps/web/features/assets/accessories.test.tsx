@@ -196,7 +196,7 @@ describe("AccessoryPage", () => {
     await user.clear(within(dialog).getByLabelText(/Quantity/));
     await user.type(within(dialog).getByLabelText(/Quantity/), "1");
     await user.click(within(dialog).getByRole("button", { name: "Issue" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Issued 1 Logitech M185 to Asha Rao.");
+    expect((await screen.findByRole("status", { name: "Accessory issued" })).textContent).toContain("Issued 1 Logitech M185 to Asha Rao.");
     expect(calls.find((c) => c.url.endsWith("/issue"))?.body).toEqual({ employeeId: ASHA, quantity: 1, issuedOn: today });
   });
 
@@ -217,7 +217,7 @@ describe("AccessoryPage", () => {
     await user.type(within(dialog).getByLabelText("Find a person"), "Zara");
     await user.selectOptions(within(dialog).getByLabelText(/^Person/), await within(dialog).findByRole("option", { name: "Zara Q · EMP-0909" }));
     await user.click(within(dialog).getByRole("button", { name: "Issue" }));
-    expect((await screen.findByRole("status")).textContent).toContain("to Zara Q.");
+    expect((await screen.findByRole("status", { name: "Accessory issued" })).textContent).toContain("to Zara Q.");
     expect(calls.find((c) => c.url.endsWith("/issue"))?.body).toMatchObject({ employeeId: "e-zara" });
     expect(new URLSearchParams(calls.find((c) => c.url === "/employees")!.search).get("status")).toBe("active");
   });
@@ -240,7 +240,7 @@ describe("AccessoryPage", () => {
     expect(calls.some((c) => c.method === "POST")).toBe(false);
     await user.type(within(dialog).getByLabelText(/What happened/), "Left in a cab");
     await user.click(within(dialog).getByRole("button", { name: "Record return" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Recorded as lost for Asha Rao, with your note.");
+    expect((await screen.findByRole("status", { name: "Outcome recorded" })).textContent).toContain("Recorded as lost for Asha Rao, with your note.");
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ returnedOn: today, outcome: "lost", note: "Left in a cab" });
   });
 
@@ -274,7 +274,7 @@ describe("AccessorySettingsForm", () => {
     await user.click(screen.getByRole("button", { name: "Add category" }));
     await user.type(screen.getByLabelText("Category 4"), "Keyboard");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Accessory settings saved");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("Accessory settings saved");
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.headers.get("If-Match")).toBe('"1"');
     expect(put?.body).toMatchObject({ lowStockLevel: 2, categories: [{ id: MOUSE }, { id: HEADSET }, { id: CHARGER, active: false }, { id: null, name: "Keyboard", active: true }] });

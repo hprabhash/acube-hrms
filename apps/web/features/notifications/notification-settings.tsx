@@ -14,7 +14,7 @@ import { Busy, buttonClass, cardClass, ErrorState, LoadingRows, primaryClass } f
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { getSettings, updateSettings, type EmailPreference, type NotificationSettings } from "./notifications-client";
 import { CATEGORIES, notificationRefusal } from "./notifications-logic";
 import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
@@ -31,7 +31,6 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
   // Z-40e1 (D-30 (2)): the company's switch for scheduled report attachments.
   const [attach, setAttach] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [flash, setFlash] = useState<Flash>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const descId = useId();
 
@@ -61,7 +60,6 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
 
   async function save() {
     setBusy(true);
-    setFlash(null);
     setProblem(null);
     const r = await updateSettings(api, {
       ...(changed.length > 0 ? { categories: changed as EmailPreference[] } : {}),
@@ -73,7 +71,8 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
     setSaved(r.data);
     setOn(asMap(r.data));
     setAttach(r.data.reportAttachments);
-    setFlash({ title: "Notification settings saved", detail: "They apply to the next emails." });
+    // The outcome is a toast (D-68); a refused save stays beside the form.
+    toasts.success({ title: "Notification settings saved", description: "They apply to the next emails." });
   }
 
   const demo = saved.outgoingEmail.delivery === "console";
@@ -87,7 +86,6 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
       }}
     >
       <AreaLockNote lock={lock} />
-      {flash && <FlashMessage flash={flash} />}
       {problem && (
         <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
           {problem}

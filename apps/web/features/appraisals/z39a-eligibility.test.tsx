@@ -70,7 +70,7 @@ describe("HR's cycle", () => {
     expect(within(dialog).getByText("Give a reason.")).toBeTruthy();
     await user.type(within(dialog).getByLabelText("Reason"), "On long leave");
     await user.click(within(dialog).getByRole("button", { name: "Remove" }));
-    expect(await screen.findByText("Prem P is out of the cycle. Their appraisal is kept.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Removed from the cycle" })).textContent).toContain("Prem P is out of the cycle. Their appraisal is kept.");
     expect(calls.find((c) => c.url === "/hr/appraisals/a2/remove")?.body).toEqual({ reason: "On long leave" });
     expect(await within(table).findByText("Removed: On long leave")).toBeTruthy();
 
@@ -78,7 +78,7 @@ describe("HR's cycle", () => {
     dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText("Reason"), "Back early");
     await user.click(within(dialog).getByRole("button", { name: "Add back" }));
-    expect(await screen.findByText("Prem P is in the cycle again.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Added back" })).textContent).toContain("Prem P is in the cycle again.");
     expect(calls.find((c) => c.url === "/hr/appraisal-cycles/c1/people")?.body).toEqual({ employeeId: "e2", reason: "Back early" });
   });
 });

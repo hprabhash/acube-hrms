@@ -18,6 +18,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
@@ -66,7 +67,6 @@ export function TimesheetSettingsForm({
   const dated = useDated(areaSetting, today, canManage && !areaSetting?.lock);
   const [draft, setDraft] = useState<SettingsDraft | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   if (state.kind === "loading")
@@ -86,7 +86,6 @@ export function TimesheetSettingsForm({
   const set = (p: Partial<SettingsDraft>) => setDraft({ ...d, ...p });
 
   async function save() {
-    setMessage(null);
     setProblem(null);
     const e = settingsErrors(d);
     const fromError = dated.error();
@@ -119,10 +118,13 @@ export function TimesheetSettingsForm({
     if (r.kind === "ok") {
       setDraft(null);
       setErrors({});
-      setMessage(
-        dated.savedWords("Timesheet settings") ??
+      // The outcome is a toast (D-68); a refusal stays inline beside the form.
+      toasts.success({
+        title: "Settings saved",
+        description:
+          dated.savedWords("Timesheet settings") ??
           `Timesheet settings saved. They apply to weeks from ${dayLabel(r.data.changesApplyFrom)}; weeks already started keep their rules.`,
-      );
+      });
       dated.reset();
       return reload();
     }
@@ -179,14 +181,6 @@ export function TimesheetSettingsForm({
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           {lockLine(setting.lock)}. An org admin unlocks it in Admin › Policy
           settings.
-        </p>
-      )}
-      {message && (
-        <p
-          role="status"
-          className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          {message}
         </p>
       )}
       {problem && (

@@ -41,7 +41,7 @@ describe("Employee records settings (Z-41c2)", () => {
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.body).toEqual({ certificationReminderDays: 30, travelReminderDays: 60 });
     expect(put?.headers.get("If-Match")).toBe('"1"');
-    expect((await screen.findByRole("status")).textContent).toBe("Saved. Certifications are reminded 30 days before they expire, passports and visas 60 days before.");
+    expect((await screen.findByRole("status", { name: "Reminders saved" })).textContent).toContain("Saved. Certifications are reminded 30 days before they expire, passports and visas 60 days before.");
   });
 
   it("is read-only for viewers and while locked", async () => {

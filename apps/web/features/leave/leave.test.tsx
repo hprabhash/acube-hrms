@@ -98,7 +98,7 @@ describe("MyLeave", () => {
     expect(within(table).getAllByRole("button")).toHaveLength(1);
     expect(await axeViolations(container)).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Cancel casual leave for Mon 21 – Tue 22 Dec" }));
-    expect((await screen.findByRole("status")).textContent).toContain("is cancelled");
+    expect((await screen.findByRole("status", { name: "Leave cancelled" })).textContent).toContain("is cancelled");
     expect(calls.some((c) => c.method === "POST" && c.url === "/me/leave/requests/r1/cancel")).toBe(true);
   });
 
@@ -140,7 +140,7 @@ describe("MyLeave", () => {
     expect(within(dialog).getByText("5 days left after this.")).toBeTruthy();
     await user.type(within(dialog).getByLabelText("Reason (optional)"), "Year-end trip");
     await user.click(within(dialog).getByRole("button", { name: "Apply" }));
-    expect((await screen.findByRole("status")).textContent).toContain("is waiting for approval");
+    expect((await screen.findByRole("status", { name: "Leave requested" })).textContent).toContain("is waiting for approval");
     const post = calls.find((c) => c.method === "POST" && c.url === "/me/leave/requests")!;
     expect(post.body).toMatchObject({ leaveTypeId: "t1", startDate: "2026-12-11", endDate: "2026-12-26", reason: "Year-end trip" });
     expect(post.headers.get("Idempotency-Key")).toBeTruthy();
@@ -220,7 +220,7 @@ describe("ApprovalsInbox", () => {
     expect(await axeViolations(container)).toEqual([]);
     const items = within(list).getAllByRole("listitem");
     await user.click(within(items[0]!).getByRole("button", { name: /^Approve/ }));
-    expect((await screen.findByRole("status")).textContent).toContain("Approved Asha A's casual leave");
+    expect((await screen.findByRole("status", { name: "Request approved" })).textContent).toContain("Approved Asha A's casual leave");
     expect(calls.find((c) => c.url === "/approvals/requests/a1/steps/s-a1/decision")?.body).toEqual({ decision: "approve" });
 
     await user.click(await screen.findByRole("button", { name: /^Reject/ }));
@@ -229,7 +229,7 @@ describe("ApprovalsInbox", () => {
     expect(within(dialog).getByText("Say why, so they can plan around it.")).toBeTruthy();
     await user.type(within(dialog).getByLabelText("Reason"), "Release week");
     await user.click(within(dialog).getByRole("button", { name: "Reject" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Rejected");
+    expect((await screen.findByRole("status", { name: "Request rejected" })).textContent).toContain("Rejected");
     expect(calls.find((c) => c.url === "/approvals/requests/a2/steps/s-a2/decision")?.body).toEqual({ decision: "reject", comment: "Release week" });
     expect(await screen.findByText("Nothing waiting for you")).toBeTruthy();
   });
@@ -266,7 +266,7 @@ describe("ApprovalsInbox", () => {
     const dialog = await screen.findByRole("dialog", { name: "Accept resignation" });
     await user.type(within(dialog).getByLabelText("Propose another last working day (optional)"), "2027-01-29");
     await user.click(within(dialog).getByRole("button", { name: "Accept" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Accepted Rohan Das's resignation.");
+    expect((await screen.findByRole("status", { name: "Resignation accepted" })).textContent).toContain("Accepted Rohan Das's resignation.");
     expect(calls.find((c) => c.url === "/approvals/requests/a9/steps/s-a9/decision")?.body).toEqual({ decision: "approve", lastWorkingDay: "2027-01-29" });
   });
 
@@ -309,7 +309,7 @@ describe("LeavePolicy", () => {
     expect(within(dialog).getByText("A paid leave type needs its days a year.")).toBeTruthy();
     await user.type(within(dialog).getByLabelText("Days a year"), "6");
     await user.click(within(dialog).getByRole("button", { name: "Add" }));
-    expect((await screen.findByText("Sick leave added."))).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Leave type added" })).textContent).toContain("Sick leave added.");
     // IMP-155: a new type says how it gives its days: yearly up front, lapsing, not encashed, by default.
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({
       code: "SL",
@@ -332,7 +332,7 @@ describe("LeavePolicy", () => {
     // Z-30c (D-20 (4)): a weekly-off change recounts pending and not-yet-started approved leave, so
     // the page says so; before it, requests kept their counts.
     expect(screen.getByText(/Changing them counts pending leave and approved leave not yet started again/)).toBeTruthy();
-    expect(await screen.findByText("Weekly offs saved. Pending leave and approved leave not yet started were counted again, and the people affected are told.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Weekly offs saved" })).textContent).toContain("Weekly offs saved. Pending leave and approved leave not yet started were counted again, and the people affected are told.");
     const put = calls.find((c) => c.method === "PUT")!;
     expect(put.body).toEqual({ weeklyOffDays: [7] });
     expect(put.headers.get("If-Match")).toBe('"5"');
@@ -356,7 +356,7 @@ describe("LeavePolicy", () => {
     await user.click(await within(offs).findByRole("radio", { name: "From a later day" }));
     fireEvent.change(within(offs).getByLabelText("From"), { target: { value: "2027-01-04" } });
     await user.click(within(offs).getByRole("button", { name: "Save weekly offs" }));
-    expect(await screen.findByText(/Weekly offs saved\. It applies from 4 Jan 2027; today's values stay until then\./)).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Weekly offs saved" })).textContent).toMatch(/Weekly offs saved\. It applies from 4 Jan 2027; today's values stay until then\./);
     const put = calls.find((c) => c.method === "PUT")!;
     expect(put.headers.get("Effective-From")).toBe("2027-01-04");
     expect(put.body).toEqual({ weeklyOffDays: [7] });
@@ -398,7 +398,7 @@ describe("EmployeeLeave", () => {
     await user.type(within(dialog).getByLabelText("Days"), "1.5");
     await user.type(within(dialog).getByLabelText("Reason"), "Holiday work");
     await user.click(within(dialog).getByRole("button", { name: "Adjust" }));
-    expect((await screen.findByRole("status")).textContent).toContain("adjusted by 1.5 days");
+    expect((await screen.findByRole("status", { name: "Balance adjusted" })).textContent).toContain("adjusted by 1.5 days");
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ leaveTypeId: "t1", year: 2026, days: "1.5", reason: "Holiday work" });
 
     own = true;
@@ -427,7 +427,7 @@ describe("review CL-S10-1", () => {
     expect((within(dialog).getByLabelText("Day") as HTMLSelectElement).value).toBe("second_half");
     await within(dialog).findByText("3 days");
     await user.click(within(dialog).getByRole("button", { name: "Apply" }));
-    await screen.findByRole("status");
+    await screen.findByRole("status", { name: "Leave requested" });
     expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ startHalf: "second_half", endHalf: "full" });
   });
 

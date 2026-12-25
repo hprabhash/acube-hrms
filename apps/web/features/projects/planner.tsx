@@ -12,6 +12,7 @@ import { ChevronLeft, ChevronRight, Gauge, TriangleAlert, Armchair, Users } from
 import type { ApiClient } from "@acube/api-client";
 import { ErrorState, LoadingRows, NoAccess, PageHeader, SelectField, TextField, buttonClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -46,7 +47,6 @@ export function ResourcePlanner({ api, today, canEdit, initialMonth }: { api: Ap
   const [month, setMonth] = useState<string | undefined>(initialMonth && Math.abs(monthsBetween(today.slice(0, 7), initialMonth)) <= RANGE ? initialMonth : undefined);
   const [state, reload] = useLoad(() => getResourcePlanner(api, month), [api, month]);
   const [open, setOpen] = useState<PlannerRow | null>(null);
-  const [done, setDone] = useState<string | null>(null);
   useEffect(() => {
     if (state.kind === "signed_out") goToSignIn();
   }, [state.kind]);
@@ -77,9 +77,6 @@ export function ResourcePlanner({ api, today, canEdit, initialMonth }: { api: Ap
           <ChevronRight aria-hidden="true" className="size-4" />
         </button>
       </Header>
-      <p role="status" className={cn("text-[13px] text-ac-fg", !done && "sr-only")}>
-        {done ?? ""}
-      </p>
       <Allocation d={d} canEdit={canEdit} onOpen={setOpen} />
       {open && (
         <AdjustDrawer
@@ -91,7 +88,8 @@ export function ResourcePlanner({ api, today, canEdit, initialMonth }: { api: Ap
           onClose={() => setOpen(null)}
           onSaved={(msg) => {
             setOpen(null);
-            setDone(msg);
+            // The outcome is a toast (D-68).
+            toasts.success({ title: msg });
             reload();
           }}
         />

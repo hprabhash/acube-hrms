@@ -32,6 +32,7 @@ import {
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { toasts } from "@/components/app/toast";
 import {
   Avatar,
   ScrollRegion,
@@ -616,7 +617,6 @@ export function AssetPage({
   const [dialog, setDialog] = useState<
     "edit" | "assign" | "return" | "transfer" | null
   >(null);
-  const [message, setMessage] = useState<string | null>(null);
   if (state.kind === "loading")
     return <LoadingRows rows={4} label="Loading the device" />;
   if (state.kind !== "ok")
@@ -631,9 +631,10 @@ export function AssetPage({
       />
     );
   const a = state.data;
-  const done = (text: string) => {
+  // Outcomes are toasts (D-68).
+  const done = (title: string, text: string) => {
     setDialog(null);
-    setMessage(text);
+    toasts.success({ title, description: text });
     reload();
   };
   return (
@@ -645,14 +646,6 @@ export function AssetPage({
         <ArrowLeft aria-hidden="true" className="size-4" />
         All devices
       </a>
-      {message && (
-        <p
-          role="status"
-          className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          {message}
-        </p>
-      )}
       <section
         aria-labelledby="device-h"
         className={cn(cardClass, "grid gap-4 p-5")}
@@ -863,7 +856,7 @@ export function AssetPage({
         asset={a}
         canManage={canManage}
         today={today}
-        onLogged={done}
+        onLogged={(text) => done("Maintenance logged", text)}
       />
 
       {dialog === "edit" && (
@@ -871,7 +864,7 @@ export function AssetPage({
           api={api}
           asset={a}
           onClose={() => setDialog(null)}
-          onDone={() => done(`Saved ${a.tag}.`)}
+          onDone={() => done("Device saved", `Saved ${a.tag}.`)}
         />
       )}
       {dialog === "assign" && (
@@ -882,6 +875,7 @@ export function AssetPage({
           onClose={() => setDialog(null)}
           onDone={(d) =>
             done(
+              "Device assigned",
               `Handed ${a.tag} to ${d.holder?.displayName ?? "them"}. They acknowledge it in My assets.`,
             )
           }
@@ -895,6 +889,7 @@ export function AssetPage({
           onClose={() => setDialog(null)}
           onDone={(d, from) =>
             done(
+              "Device transferred",
               `Transferred ${a.tag} to ${d.holder?.displayName ?? "them"}. ${from} was told, and ${d.holder?.displayName ?? "the new holder"} acknowledges it in My assets.`,
             )
           }
@@ -906,7 +901,7 @@ export function AssetPage({
           asset={a}
           today={today}
           onClose={() => setDialog(null)}
-          onDone={() => done(`Recorded the return of ${a.tag}.`)}
+          onDone={() => done("Return recorded", `Recorded the return of ${a.tag}.`)}
         />
       )}
     </div>

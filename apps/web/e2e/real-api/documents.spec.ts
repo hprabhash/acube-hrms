@@ -42,7 +42,7 @@ test("Devi uploads her address proof, HR verifies it and she downloads it", asyn
   await up.getByLabel(/Choose a file/).setInputFiles({ name, mimeType: "application/pdf", buffer: samplePdf("address proof") });
   await expect(up.getByText(name)).toBeVisible();
   await up.getByRole("button", { name: "Upload" }).click();
-  await expect(dm.getByRole("status")).toContainText("Address proof uploaded. HR will review it.", { timeout: 20_000 });
+  await expect(devi.getByRole("status").filter({ hasText: "Address proof uploaded. HR will review it." })).toBeVisible({ timeout: 20_000 });
   const mine = dm.getByRole("table", { name: "Documents" }).getByRole("row").filter({ hasText: name });
   await expect(mine).toContainText("Pending review");
 
@@ -56,7 +56,7 @@ test("Devi uploads her address proof, HR verifies it and she downloads it", asyn
   await hm.getByRole("tab", { name: "Documents" }).click({ timeout: 15_000 });
   const theirs = hm.getByRole("table", { name: "Documents" }).getByRole("row").filter({ hasText: name });
   await theirs.getByRole("button", { name: "Verify Address proof" }).click({ timeout: 15_000 });
-  await expect(hm.getByRole("status")).toContainText("Address proof verified.");
+  await expect(hr.getByRole("status").filter({ hasText: "Address proof verified." })).toBeVisible();
   await expect(theirs).toContainText("Verified");
 
   // Devi sees it verified and downloads it.

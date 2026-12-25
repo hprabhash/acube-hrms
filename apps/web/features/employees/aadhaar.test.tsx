@@ -76,7 +76,7 @@ describe("AadhaarCard", () => {
     await user.type(digits, "5678");
     await user.click(within(dialog).getByLabelText(/I have read the notice and consent/));
     await user.click(within(dialog).getByRole("button", { name: "Save with consent" }));
-    expect((await screen.findByRole("status")).textContent).toContain("saved with the consent");
+    expect((await screen.findByRole("status", { name: "Aadhaar saved" })).textContent).toContain("saved with the consent");
     expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ last4: "5678", consent: true, noticeVersion: 1 });
     expect(await screen.findByText("XXXX XXXX 5678")).toBeTruthy();
   });
@@ -120,7 +120,7 @@ describe("AadhaarCard", () => {
     render(<AadhaarCard api={api} scope={{ kind: "me" }} timeZone="Asia/Kolkata" />);
     await user.click(await screen.findByRole("button", { name: "Remove" }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove" }));
-    expect((await screen.findByRole("status")).textContent).toContain("removed");
+    expect((await screen.findByRole("status", { name: "Aadhaar removed" })).textContent).toContain("removed");
     expect(calls.some((c) => c.method === "DELETE" && c.url === "/me/aadhaar")).toBe(true);
     expect(await screen.findByText("Not on file")).toBeTruthy();
   });
@@ -151,7 +151,7 @@ describe("AadhaarNoticeForm", () => {
     const box = screen.getByLabelText("Notice text");
     await user.type(box, " Updated.");
     await user.click(screen.getByRole("button", { name: "Save notice" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Notice saved as version 2");
+    expect((await screen.findByRole("status", { name: "Notice saved" })).textContent).toContain("Notice saved as version 2");
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.headers.get("If-Match")).toBe('"1"');
     expect(put?.body).toEqual({ noticeText: text });

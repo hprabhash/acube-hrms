@@ -49,7 +49,7 @@ describe("check-in with the branch geofence on", () => {
       await screen.findByText(/Your branch records whether you are at the office: your location is read once when you check in or out, and only inside or outside and the distance are kept\./),
     ).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Check in" }));
-    expect(await screen.findByText("Checked in at 09:17.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Checked in" })).textContent).toContain("Checked in at 09:17.");
     expect(where).toHaveBeenCalledTimes(1);
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ direction: "in", position: { latitude: 13.0836, longitude: 80.2707 } });
     expect(await axeViolations(container)).toEqual([]);
@@ -61,7 +61,7 @@ describe("check-in with the branch geofence on", () => {
     const { api, calls } = server();
     render(<MyAttendance api={api} today="2026-12-10" timeZone={TZ} />);
     await user.click(await screen.findByRole("button", { name: "Check in" }));
-    expect(await screen.findByText("Checked in at 09:17. Recorded as outside the office.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Checked in" })).textContent).toContain("Checked in at 09:17. Recorded as outside the office.");
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ direction: "in" });
   });
 });

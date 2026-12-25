@@ -11,6 +11,7 @@ import { Busy, EmptyState, ErrorState, LoadingRows, StatusPill, buttonClass, car
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { toasts } from "@/components/app/toast";
 import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
 import { formatDate, formatDateTime } from "@/features/security/format";
 import { longTextError, myAppraisals, saveSelfReviewDraft, stagePill, submitSelfReview, type Appraisal } from "./appraisals-client";
@@ -101,7 +102,6 @@ function SelfReviewForm({ api, a, timeZone, onSaved }: { api: ApiClient; a: Appr
 
 function AppraisalCard({ api, a, timeZone, onChanged }: { api: ApiClient; a: Appraisal; timeZone: string; onChanged: () => void }) {
   const pill = stagePill(a.stage);
-  const [message, setMessage] = useState<string | null>(null);
   return (
     <section aria-labelledby={`appraisal-${a.id}`} className={cn(cardClass, "grid min-w-0 gap-4 px-5 py-4")}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -117,18 +117,13 @@ function AppraisalCard({ api, a, timeZone, onChanged }: { api: ApiClient; a: App
         <StatusPill status={pill.status} label={pill.label} />
       </div>
       <StageStrip stage={a.stage} selfReview={a.cycle.selfReviewEnabled} />
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
       {a.canSelfReview ? (
         <SelfReviewForm
           api={api}
           a={a}
           timeZone={timeZone}
           onSaved={() => {
-            setMessage("Your self-review is submitted. Your appraiser is told.");
+            toasts.success({ title: "Self-review submitted", description: "Your self-review is submitted. Your appraiser is told." });
             onChanged();
           }}
         />

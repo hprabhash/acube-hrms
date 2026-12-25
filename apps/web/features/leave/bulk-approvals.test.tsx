@@ -83,7 +83,7 @@ describe("bulk decisions in the inbox", () => {
     expect(within(dialog).getByText(/Bala B's casual leave/)).toBeTruthy();
     expect(calls.some((c) => c.url === "/approvals/bulk-decision")).toBe(false);
     await user.click(within(dialog).getByRole("button", { name: "Approve 2" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Approved 2 requests.");
+    expect((await screen.findByRole("status", { name: "Requests approved" })).textContent).toContain("Approved 2 requests.");
     expect(calls.find((c) => c.url === "/approvals/bulk-decision")?.body).toEqual({
       decision: "approve",
       items: [
@@ -114,7 +114,7 @@ describe("bulk decisions in the inbox", () => {
     expect(within(dialog).getByText("Say why, so they can plan around it.")).toBeTruthy();
     await user.type(within(dialog).getByLabelText("Reason, given to each"), "Release week");
     await user.click(within(dialog).getByRole("button", { name: "Reject 2" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Rejected 1 request.");
+    expect((await screen.findByRole("status", { name: "Requests rejected" })).textContent).toContain("Rejected 1 request.");
     expect((await screen.findByRole("alert")).textContent).toMatch(/Bala B.s casual leave for Mon 21 Dec: This step has already been decided/);
     expect(calls.find((c) => c.url === "/approvals/bulk-decision")?.body).toMatchObject({ decision: "reject", comment: "Release week" });
   });

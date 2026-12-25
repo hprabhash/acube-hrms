@@ -3,7 +3,7 @@
 // bank accounts, masked. They edit their own contact details at once, ask HR to change what HR
 // holds, and send bank account and PAN changes for approval (IMP-143; profile-changes.tsx).
 import { useState } from "react";
-import { Building2, CircleAlert, Clock3, IdCard, Mail, UserRound } from "lucide-react";
+import { Building2, Clock3, IdCard, Mail, UserRound } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import {
   EmptyState,
@@ -14,6 +14,7 @@ import {
   cardClass,
 } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import {
@@ -41,38 +42,6 @@ import {
   RequestHistory,
 } from "./profile-changes";
 
-function Notice({
-  message,
-  problem,
-}: {
-  message: string | null;
-  problem: string | null;
-}) {
-  return (
-    <>
-      {message && (
-        <p
-          role="status"
-          className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p
-          role="alert"
-          className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          <CircleAlert
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-ac-error"
-          />
-          {problem}
-        </p>
-      )}
-    </>
-  );
-}
 
 /** Today's shift (IMP-147), from the person's own attendance month; "—" when none or out of reach. */
 function useTodayShift(api: ApiClient, today: string | undefined): string {
@@ -89,7 +58,6 @@ export function MyOverview({ api, today }: { api: ApiClient; today?: string }) {
   const [saved, setSaved] = useState<{ data: MyProfile; etag?: string } | null>(
     null,
   );
-  const [message, setMessage] = useState<string | null>(null);
   if (state.kind === "loading")
     return <LoadingRows rows={4} label="Loading your profile" />;
   if (state.kind !== "ok")
@@ -148,18 +116,17 @@ export function MyOverview({ api, today }: { api: ApiClient; today?: string }) {
           {today && <Fact icon={Clock3} label="Shift" value={shift} />}
         </ul>
       </section>
-      <Notice message={message} problem={null} />
       <ContactCard
         api={api}
         profile={current.data}
         etag={current.etag}
         onSaved={(data, etag) => {
           setSaved({ data, etag });
-          setMessage("Contact details saved and recorded in the audit log.");
+          toasts.success({ title: "Contact details saved", description: "Contact details saved and recorded in the audit log." });
         }}
       />
       {(current.data.hrOwned ?? []).length > 0 && (
-        <HrOwnedCard api={api} profile={current.data} onSent={setMessage} />
+        <HrOwnedCard api={api} profile={current.data} onSent={(text) => toasts.success({ title: "Request sent to HR", description: text })} />
       )}
     </div>
   );
@@ -172,31 +139,26 @@ export function MyBankAccounts({ api }: { api: ApiClient }) {
     [api],
   );
   const [open, setOpen] = useState<"bank" | "pan" | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const pending =
     requests.kind === "ok"
       ? requests.data.filter((r) => r.status === "pending")
       : [];
   const bankPending = pending.some((r) => r.changeType === "bank_account");
   const panPending = pending.some((r) => r.changeType === "pan");
-  const done = (text: string, ok = true) => {
+  const done = (title: string, text: string, ok = true) => {
     setOpen(null);
-    setMessage(ok ? text : null);
-    setProblem(ok ? null : text);
+    if (ok) toasts.success({ title, description: text });
+    else toasts.error({ title, description: text });
     reloadRequests();
     reload();
   };
   const start = (which: "bank" | "pan") => {
-    setMessage(null);
-    setProblem(null);
     setOpen(which);
   };
   return (
     <div className="grid min-w-0 gap-6">
-      <Notice message={message} problem={problem} />
       {pending.length > 0 && (
-        <PendingRequests api={api} requests={pending} onCancelled={done} />
+        <PendingRequests api={api} requests={pending} onCancelled={(text, ok) => done(ok ? "Request cancelled" : "Couldn't cancel the request", text, ok)} />
       )}
       <section aria-labelledby="my-bank-h" className={cn(cardClass, "min-w-0")}>
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ac-border px-5 py-4">
@@ -303,14 +265,14 @@ export function MyBankAccounts({ api }: { api: ApiClient }) {
         <BankChangeDrawer
           api={api}
           onClose={() => setOpen(null)}
-          onDone={done}
+          onDone={(text) => done("Bank change submitted", text)}
         />
       )}
       {open === "pan" && (
         <PanChangeDialog
           api={api}
           onClose={() => setOpen(null)}
-          onDone={done}
+          onDone={(text) => done("PAN correction submitted", text)}
         />
       )}
     </div>

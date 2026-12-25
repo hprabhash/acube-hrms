@@ -9,7 +9,7 @@ import type { ApiClient } from "@acube/api-client";
 import { EmptyState, ErrorState, LoadingRows, PageHeader } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Fail } from "@/lib/api-result";
-import { FlashMessage, Problem, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { changeMyItem, getMine, type Item } from "./onboarding-client";
 import { longDay, OWNER_FOR_JOINER, shortDay } from "./onboarding-logic";
 import { ChecklistCard, DayOneCard, JoinerLayout, PeopleCard } from "./onboarding-parts";
@@ -28,20 +28,17 @@ export function MyOnboarding({ api, organization }: { api: ApiClient; organizati
   const [changed, setChanged] = useState<{ of: unknown; map: Record<string, Item> }>({ of: null, map: {} });
   const local = changed.of === state ? changed.map : {};
   const [busy, setBusy] = useState<string | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
-  const [problem, setProblem] = useState<string | null>(null);
 
-  async function toggle(it: Item) {
+  // Outcomes are toasts (D-68); an item marked done can be put back from the toast (Undo), the
+  // same "undo" the checklist offers.
+  async function toggle(it: Item, action: "done" | "undo" = it.state === "pending" ? "done" : "undo") {
     setBusy(it.key);
-    setProblem(null);
-    setFlash(null);
-    const action = it.state === "pending" ? "done" : "undo";
     const r = await changeMyItem(api, it.key, action);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(itemRefusal(r));
-    setChanged({ of: state, map: { ...local, [it.key]: r.data } });
-    if (action === "done") setFlash({ title: `${it.title} done` });
+    if (r.kind !== "ok") return void toasts.error({ title: `Couldn't change ${it.title}`, description: itemRefusal(r) });
+    setChanged((c) => ({ of: state, map: { ...(c.of === state ? c.map : {}), [it.key]: r.data } }));
+    if (action === "done") toasts.success({ title: `${it.title} done`, actions: [{ label: "Undo", onClick: () => void toggle(it, "undo") }] });
     reload();
   }
 
@@ -82,8 +79,6 @@ export function MyOnboarding({ api, organization }: { api: ApiClient; organizati
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <PageHeader title="Onboarding" description={SUBTITLE} />
-      {flash && <FlashMessage flash={flash} />}
-      {problem && <Problem>{problem}</Problem>}
       {body}
     </div>
   );

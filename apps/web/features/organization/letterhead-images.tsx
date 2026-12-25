@@ -6,9 +6,10 @@
 // through its own endpoint, so unsaved edits in the form above are neither sent nor lost.
 import { useEffect, useId, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { CircleAlert, ImageUp, Trash2 } from "lucide-react";
+import { ImageUp, Trash2 } from "lucide-react";
 import { Busy, buttonClass } from "@/components/app/kit";
 import { goToSignIn } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { downloadLink } from "@/features/files/documents-client";
@@ -71,41 +72,36 @@ export function LetterheadImages({
 }) {
   const ids = useId();
   const [busy, setBusy] = useState<Slot | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
 
   async function save(slot: (typeof SLOTS)[number], fileId: string | null) {
     const r = await saveLetterhead(api, { logoFileId: details.logoFileId, signatureFileId: details.signatureFileId, [slot.key]: fileId }, etag);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
-      setMessage(
-        fileId
+      toasts.success({
+        title: fileId ? `${slot.title} saved` : `${slot.title} removed`,
+        description: fileId
           ? `The ${slot.noun} is saved as version ${r.data.detailsVersion}. Letters issued from now print it.`
           : `The ${slot.noun} is removed as version ${r.data.detailsVersion}.`,
-      );
+      });
       return onSaved();
     }
-    setProblem(r.kind === "conflict" && r.code === "setting_locked" ? "An org admin has locked the legal details." : failMessage(r));
+    toasts.error({ title: "Couldn't change the letterhead", description: r.kind === "conflict" && r.code === "setting_locked" ? "An org admin has locked the legal details." : failMessage(r) });
     if (r.kind === "stale") onSaved();
   }
 
   async function upload(slot: (typeof SLOTS)[number], file: File) {
-    setMessage(null);
-    setProblem(null);
     setBusy(slot.key);
     const up = await uploadFile(api, file, { purpose: "letterhead_image", fetch: putFetch });
     if (up.kind === "signed_out") return goToSignIn();
     if (up.kind === "failed") {
       setBusy(null);
-      return setProblem(up.message);
+      return toasts.error({ title: "Couldn't upload the image", description: up.message });
     }
     await save(slot, up.file.id);
     setBusy(null);
   }
 
   async function remove(slot: (typeof SLOTS)[number]) {
-    setMessage(null);
-    setProblem(null);
     setBusy(slot.key);
     await save(slot, null);
     setBusy(null);
@@ -117,17 +113,6 @@ export function LetterheadImages({
         <span className="text-[13px] font-semibold text-ac-fg">Letterhead</span>
         <span className="text-[12px] text-ac-muted">Images printed on letters; PNG or JPG, up to 1 MB each</span>
       </legend>
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
       <div className="grid min-w-0 gap-4 md:grid-cols-2">
         {SLOTS.map((slot) => {
           const current = details[slot.key];

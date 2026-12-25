@@ -18,7 +18,7 @@ import { Busy, buttonClass, cardClass, ErrorState, inputClass, LoadingRows, prim
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { sendTemplateTest } from "@/features/integrations/integrations-client";
 import { getSettings, updateSettings, type NotificationSettings, type NotificationTemplate } from "./notifications-client";
 import { checkTemplate, notificationRefusal, PLACEHOLDERS, previewSegments, type TemplateText } from "./notifications-logic";
@@ -200,7 +200,6 @@ function Editor({
   const [highlight, setHighlight] = useState(true);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [busy, setBusy] = useState<"save" | "switch" | "test" | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const subjectRef = useRef<HTMLInputElement>(null);
   const introRef = useRef<HTMLTextAreaElement>(null);
@@ -218,7 +217,6 @@ function Editor({
 
   async function put(body: { subject: string; intro: string; enabled: boolean }, kind: "save" | "switch") {
     setBusy(kind);
-    setFlash(null);
     setProblem(null);
     const r = await updateSettings(api, { templates: [{ notificationType: t.notificationType, ...body }] });
     setBusy(null);
@@ -245,28 +243,30 @@ function Editor({
     const first = (["subject", "intro"] as const).find((f) => found[f]);
     if (first) return focusField(first);
     if (await put({ subject: draft.subject.trim(), intro: draft.intro.trim(), enabled: t.enabled }, "save"))
-      setFlash({ title: `${t.name} saved`, detail: "Used for every email from now on." });
+      toasts.success({ title: `${t.name} saved`, description: "Used for every email from now on." });
   }
 
-  async function toggle(enabled: boolean) {
+  // Outcomes are toasts (D-68); turning an email on or off can be undone from the toast, which
+  // switches it back.
+  async function toggle(enabled: boolean, undoable = true) {
     if (await put({ subject: t.subject, intro: t.intro, enabled }, "switch"))
-      setFlash(
-        enabled
-          ? { title: `${t.name} turned on`, detail: "It will be sent automatically again." }
-          : { title: `${t.name} turned off`, detail: "The portal won't send this email until you turn it back on." },
-      );
+      toasts.success({
+        ...(enabled
+          ? { title: `${t.name} turned on`, description: "It will be sent automatically again." }
+          : { title: `${t.name} turned off`, description: "The portal won't send this email until you turn it back on." }),
+        ...(undoable ? { actions: [{ label: "Undo", onClick: () => void toggle(!enabled, false) }] } : {}),
+      });
   }
 
   async function sendTest() {
     setBusy("test");
-    setFlash(null);
     setProblem(null);
     const r = await sendTemplateTest(api, t.notificationType);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
       const subject = t.subject.replace(/\{(first_name|company|link)\}/g, (_, k: keyof typeof sample) => sample[k]);
-      return setFlash({ title: "Test sent to your email", detail: `“${subject}” with sample data, to the demo console.` });
+      return void toasts.success({ title: "Test sent to your email", description: `“${subject}” with sample data, to the demo console.` });
     }
     if (r.kind === "conflict" && r.code === "email_not_configured") return setProblem("No outgoing email is set up, so no test can be sent.");
     if (r.kind === "limited") return setProblem(`Too many tests. Try again in ${r.minutes} minute${r.minutes === 1 ? "" : "s"}.`);
@@ -332,7 +332,6 @@ function Editor({
             This email is mandatory and can&apos;t be turned off.
           </p>
         )}
-        {flash && <FlashMessage flash={flash} />}
         {problem && (
           <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
             {problem}

@@ -40,7 +40,8 @@ test("Leela resigns, Devi accepts, HR confirms, IT and payroll clear", async ({ 
   await form.getByRole("radio", { name: "Higher studies" }).click();
   await form.getByLabel("Message to your manager").fill("Thank you for everything. Fictional journey data.");
   await form.getByRole("button", { name: "Submit resignation" }).click();
-  await expect(lm.getByRole("status")).toContainText("Resignation submitted", { timeout: 20_000 });
+  // Outcomes are toasts (D-68), outside the page's main region.
+  await expect(leela.getByRole("status", { name: "Resignation submitted" })).toContainText("Track the steps on this tab.", { timeout: 20_000 });
   await expect(lm.getByRole("heading", { name: "Resignation submitted · awaiting manager acceptance" })).toBeVisible();
 
   // Devi accepts it.
@@ -51,7 +52,8 @@ test("Leela resigns, Devi accepts, HR confirms, IT and payroll clear", async ({ 
   await dm.getByRole("button", { name: "Accept Leela L's resignation" }).click({ timeout: 15_000 });
   const accept = devi.getByRole("dialog", { name: "Accept resignation" });
   await accept.getByRole("button", { name: "Accept" }).click();
-  await expect(dm.getByRole("status")).toContainText("Accepted Leela L's resignation.", { timeout: 20_000 });
+  // Outcomes are toasts (D-68), outside the page's main region; the newest is first.
+  await expect(devi.getByRole("status", { name: "Resignation accepted" }).first()).toContainText("Accepted Leela L's resignation.", { timeout: 20_000 });
 
   // Hema HR confirms the terms.
   const hr = await as(browser, c.hr);

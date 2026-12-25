@@ -13,12 +13,9 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import {
-  FlashMessage,
-  type Flash,
-} from "@/features/announcements/announcement-parts";
 import { SOFT } from "@/features/helpdesk/helpdesk-parts";
 import { getExitOverview, type ExitSummary } from "./exits-client";
 import { StartExitForm } from "./exit-forms";
@@ -45,7 +42,6 @@ export function EmployeeSeparation({
   const [state, reload] = useLoad(() => getExitOverview(api), [api]);
   const [started, setStarted] = useState<ExitSummary | null>(null);
   const [starting, setStarting] = useState(false);
-  const [flash, setFlash] = useState<Flash>(null);
   const id = useId();
 
   if (state.kind === "loading")
@@ -66,7 +62,6 @@ export function EmployeeSeparation({
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
-      {flash && <FlashMessage flash={flash} />}
       <section
         aria-labelledby={id}
         className={cn(cardClass, "flex items-start gap-4 p-5 shadow-xs")}
@@ -129,9 +124,10 @@ export function EmployeeSeparation({
           onDone={(n) => {
             setStarting(false);
             setStarted(n);
-            setFlash({
+            // The outcome is a toast (D-68).
+            toasts.success({
               title: "Separation started",
-              detail: `${name} is on notice until ${dayWords(lastDay(n))}.`,
+              description: `${name} is on notice until ${dayWords(lastDay(n))}.`,
             });
             reload();
           }}

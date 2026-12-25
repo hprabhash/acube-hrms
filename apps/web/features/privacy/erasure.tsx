@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, FormDialog, LoadingRows, PageHeader, SelectFiel
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { toasts } from "@/components/app/toast";
 import {
   CONFLICTS,
   STATUS_LABELS,
@@ -298,7 +299,6 @@ export function ErasurePage({ api }: { api: ApiClient }) {
   const [state, reload] = useLoad(() => listErasures(api), [api]);
   const [asking, setAsking] = useState(false);
   const [deciding, setDeciding] = useState<Decision | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const header = (
     <PageHeader
@@ -328,10 +328,11 @@ export function ErasurePage({ api }: { api: ApiClient }) {
         <ErrorState message={failMessage(state)} onRetry={reload} />
       </>
     );
-  const done = (m: string) => {
+  // Outcomes are toasts (D-68). Erasure cannot be undone, so no toast offers Undo.
+  const done = (title: string, description: string) => {
     setAsking(false);
     setDeciding(null);
-    setMessage(m);
+    toasts.success({ title, description });
     reload();
   };
   async function cancel(r: ErasureRequest) {
@@ -339,7 +340,8 @@ export function ErasurePage({ api }: { api: ApiClient }) {
     const x = await cancelErasure(api, r);
     setBusy(false);
     if (x.kind === "signed_out") return goToSignIn();
-    setMessage(x.kind === "ok" ? "The request is cancelled. Nothing was erased." : refusal(x));
+    if (x.kind === "ok") toasts.success({ title: "Request cancelled", description: "The request is cancelled. Nothing was erased." });
+    else toasts.error({ title: "Couldn't cancel the request", description: refusal(x) });
     reload();
   }
   return (
@@ -349,11 +351,6 @@ export function ErasurePage({ api }: { api: ApiClient }) {
         Provisional: the legal adviser confirms what is erased and what is kept. Payroll, tax, PF/ESI and settlement records and the audit log are
         never erased.
       </p>
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
       {state.data.data.length === 0 ? (
         <EmptyState title="No erasure requests">
           {state.data.formerEmployees.length > 0 ? "Ask for one when a former employee requests their data be erased." : "Only former employees' data is erased; there are none yet."}
@@ -371,7 +368,7 @@ export function ErasurePage({ api }: { api: ApiClient }) {
           people={state.data.formerEmployees}
           open={asking}
           onOpenChange={setAsking}
-          onAsked={() => done("Asked. Another HR person approves or rejects the request.")}
+          onAsked={() => done("Erasure requested", "Asked. Another HR person approves or rejects the request.")}
         />
       )}
       {deciding && (
@@ -379,7 +376,11 @@ export function ErasurePage({ api }: { api: ApiClient }) {
           api={api}
           d={deciding}
           onClose={() => setDeciding(null)}
-          onDone={() => done(deciding.kind === "approve" ? "Erased. The audit log records what was erased, as counts only." : "Rejected. Nothing was erased.")}
+          onDone={() =>
+            deciding.kind === "approve"
+              ? done("Data erased", "Erased. The audit log records what was erased, as counts only.")
+              : done("Request rejected", "Rejected. Nothing was erased.")
+          }
         />
       )}
     </>

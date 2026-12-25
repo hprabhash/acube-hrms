@@ -11,6 +11,7 @@ import type { ApiClient, Schemas } from "@acube/api-client";
 import { CircleAlert, Plus, Trash2 } from "lucide-react";
 import { Busy, ErrorState, LoadingRows, SelectField, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
@@ -111,7 +112,6 @@ function toBody(d: SettingsDraft): Schemas["OnboardingSettingsInput"] {
 export function OnboardingSettingsView({ api, manages }: { api: ApiClient; manages: boolean }) {
   const [state, reload] = useLoad(() => getSettings(api), [api]);
   const lock = useAreaLock(api, "onboarding");
-  const [message, setMessage] = useState<string | null>(null);
   let body;
   if (state.kind === "loading") body = <LoadingRows rows={4} label="Loading the onboarding settings" />;
   else if (state.kind !== "ok") body = <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -132,7 +132,11 @@ export function OnboardingSettingsView({ api, manages }: { api: ApiClient; manag
             settings={s}
             etag={state.etag ?? s.version}
             onSaved={() => {
-              setMessage("Onboarding settings saved. They apply to joiners added from now on; joiners already added keep their copy.");
+              // The outcome is a toast (D-68).
+              toasts.success({
+                title: "Onboarding settings saved",
+                description: "Onboarding settings saved. They apply to joiners added from now on; joiners already added keep their copy.",
+              });
               reload();
             }}
             onStale={reload}
@@ -145,11 +149,6 @@ export function OnboardingSettingsView({ api, manages }: { api: ApiClient; manag
   }
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
       {body}
     </div>
   );

@@ -9,6 +9,7 @@ import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { EmptyState, ErrorState, LoadingRows, buttonClass, cardClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { deviceLabel, formatDateTime } from "@/features/security/format";
@@ -34,7 +35,6 @@ export function LiveSessionsPanel({
   const [ending, setEnding] = useState<LiveSession | null>(null);
   const [endingAll, setEndingAll] = useState(false);
   const [allDone, setAllDone] = useState<SignOutEveryoneResult | null>(null);
-  const [message, setMessage] = useState("");
   const items = list.kind === "ok" ? list.data.data : [];
 
   return (
@@ -59,10 +59,7 @@ export function LiveSessionsPanel({
               type="button"
               className={buttonClass}
               disabled={allDone !== null}
-              onClick={() => {
-                setMessage("");
-                setEndingAll(true);
-              }}
+              onClick={() => setEndingAll(true)}
             >
               Sign everyone out
             </button>
@@ -82,9 +79,6 @@ export function LiveSessionsPanel({
           </p>
         </div>
       )}
-      <p role="status" className={cn("text-[13px] text-ac-fg", message && "rounded-lg bg-ac-success-soft px-4 py-3")}>
-        {message}
-      </p>
       {list.kind === "loading" ? (
         <LoadingRows label="Loading who is signed in" />
       ) : list.kind !== "ok" ? (
@@ -129,10 +123,7 @@ export function LiveSessionsPanel({
                           type="button"
                           className={cn(buttonClass, "h-7 px-2.5 text-[12px]")}
                           aria-label={`Sign out ${s.user.displayName} everywhere`}
-                          onClick={() => {
-                            setMessage("");
-                            setEnding(s);
-                          }}
+                          onClick={() => setEnding(s)}
                         >
                           Sign out
                         </button>
@@ -167,7 +158,8 @@ export function LiveSessionsPanel({
           run={() => signOutEverywhere(api, ending.user.userId)}
           onClose={() => setEnding(null)}
           onDone={() => {
-            setMessage(`${ending.user.displayName} is signed out of every session.`);
+            // The outcome is a toast (D-68), with no Undo: a signed-out session can't be brought back.
+            toasts.success({ title: "Signed out everywhere", description: `${ending.user.displayName} is signed out of every session.` });
             setEnding(null);
             reload();
           }}

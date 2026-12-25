@@ -58,6 +58,18 @@ describe("NotificationPreferences", () => {
     expect(await screen.findByRole("status", { name: "Payroll emails turned on" })).toBeTruthy();
   });
 
+  it("undoes an email choice from its toast (D-68)", async () => {
+    const { api: client, calls } = api();
+    const user = userEvent.setup();
+    render(<NotificationPreferences api={client} />);
+    await user.click(await screen.findByRole("switch", { name: "Payroll, email" }));
+    const toast = await screen.findByRole("status", { name: "Payroll emails turned off" });
+    await user.click(within(toast).getByRole("button", { name: "Undo" }));
+    expect(await screen.findByRole("status", { name: "Payroll emails turned on" })).toBeTruthy();
+    expect(calls.filter((c) => c.method === "PUT").at(-1)!.body).toEqual({ email: [{ category: "payroll", enabled: true }] });
+    expect(screen.getByRole("switch", { name: "Payroll, email" }).getAttribute("aria-checked")).toBe("true");
+  });
+
   it("puts the switch back and says why when the save is refused", async () => {
     const { api: client } = api(() => [422, { code: "validation_failed", errors: [{ pointer: "/email/0/category", code: "enum" }] }]);
     const user = userEvent.setup();

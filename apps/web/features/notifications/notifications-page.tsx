@@ -14,7 +14,7 @@ import { Busy, buttonClass, cardClass, ErrorState, PageHeader } from "@/componen
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { safePath } from "@/features/dashboard/dashboard-logic";
 import { announceChange, CHANGED, countUnread, listNotifications, markAllRead, markRead, type Notification } from "./notifications-client";
 import { categoryLabel, ctaLabel, groupByDay, markedMessage, notificationRefusal, subjectIcon, TABS, todayIn, whenLabel, type Category, type SubjectIcon, type Tab } from "./notifications-logic";
@@ -52,8 +52,6 @@ export function NotificationsPage({ api, timeZone, now }: { api: ApiClient; time
   const [more, setMore] = useState<{ items: Notification[]; cursor: string | null } | null>(null);
   const [readNow, setReadNow] = useState<Record<string, true>>({});
   const [unread, setUnread] = useState<number | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const today = todayIn(timeZone, now);
   const tabsId = useId();
@@ -91,31 +89,29 @@ export function NotificationsPage({ api, timeZone, now }: { api: ApiClient; time
     setLoadingMore(false);
     if (shownTab.current !== forTab) return;
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(notificationRefusal(r));
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't show more", description: notificationRefusal(r) });
     setMore((m) => ({ items: [...(m?.items ?? []), ...r.data.data], cursor: r.data.nextCursor }));
   }
 
+  // Outcomes are toasts (D-68). Mark all as read has no Undo: the client has no way to mark unread.
   async function read(n: Notification) {
-    setProblem(null);
     setReadNow((x) => ({ ...x, [n.id]: true }));
     const r = await markRead(api, n.id);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") {
       setReadNow(({ [n.id]: _, ...rest }) => rest);
-      return setProblem(notificationRefusal(r));
+      return void toasts.error({ title: "Couldn't mark it as read", description: notificationRefusal(r) });
     }
     announceChange();
   }
 
   async function readAll() {
-    setProblem(null);
-    setFlash(null);
     setBusy(true);
     const r = await markAllRead(api, isCategory(tab) ? tab : undefined);
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(notificationRefusal(r));
-    setFlash({ title: markedMessage(r.data.marked) });
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't mark all as read", description: notificationRefusal(r) });
+    toasts.success({ title: markedMessage(r.data.marked) });
     setReadNow((x) => ({ ...x, ...Object.fromEntries(items.map((n) => [n.id, true])) }));
     announceChange();
     reload();
@@ -146,15 +142,9 @@ export function NotificationsPage({ api, timeZone, now }: { api: ApiClient; time
           </>
         }
       />
-      {flash && <FlashMessage flash={flash} />}
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
       <section aria-label="Notifications" className={cn(cardClass, "overflow-hidden shadow-xs")}>
         <div className="flex flex-wrap items-center gap-2.5 border-b border-ac-border px-4 py-3">
-          <FilterTabs id={tabsId} tab={tab} unread={unread} onPick={(t) => (setTab(t), setFlash(null), setProblem(null))} />
+          <FilterTabs id={tabsId} tab={tab} unread={unread} onPick={(t) => setTab(t)} />
         </div>
         <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${tab}`}>
           {state.kind === "loading" ? (

@@ -23,6 +23,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/features/employees/employees";
@@ -211,7 +212,8 @@ export function ApprovalsInbox({
 }) {
   const [state, reload] = useLoad(() => loadInbox(api), [api]);
   const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  // Outcomes are toasts (D-68). The one result kept inline is a bulk decision's list of requests
+  // that were not decided: it names each request and can be long.
   const [problem, setProblem] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<Item | null>(null);
   const [accepting, setAccepting] = useState<Item | null>(null);
@@ -230,28 +232,29 @@ export function ApprovalsInbox({
     setRetrying(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") setRetried((x) => ({ ...x, [item.approval.id]: r.data }));
-    else setProblem(failMessage(r));
+    else toasts.error({ title: "Couldn't load the change", description: failMessage(r) });
   }
   const [kind, setKind] = useState<Kind>("leave.request");
 
   async function approve(item: Item) {
     const step = item.approval.steps.find((s) => s.status === "pending");
     if (!step) return;
-    setMessage(null);
     setProblem(null);
     setBusy(item.approval.id);
     const r = await decide(api, item.approval.id, step.id, "approve");
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "ok") setMessage(`Approved ${describe(item)}.`);
+    if (r.kind === "ok") toasts.success({ title: "Request approved", description: `Approved ${describe(item)}.` });
     else
-      setProblem(
-        r.kind === "conflict"
-          ? r.code === "no_attendance"
-            ? "Attendance does not show enough work that day to approve compensatory off. Reject it, or approve once the day's attendance is corrected."
-            : "This request was already decided or withdrawn."
-          : failMessage(r),
-      );
+      toasts.error({
+        title: "Couldn't approve the request",
+        description:
+          r.kind === "conflict"
+            ? r.code === "no_attendance"
+              ? "Attendance does not show enough work that day to approve compensatory off. Reject it, or approve once the day's attendance is corrected."
+              : "This request was already decided or withdrawn."
+            : failMessage(r),
+      });
     reload();
   }
 
@@ -297,14 +300,6 @@ export function ApprovalsInbox({
           </button>
         ))}
       </div>
-      {message && (
-        <p
-          role="status"
-          className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          {message}
-        </p>
-      )}
       {problem && (
         <p
           role="alert"
@@ -336,7 +331,6 @@ export function ApprovalsInbox({
                 type="button"
                 className={buttonClass}
                 onClick={() => {
-                  setMessage(null);
                   setProblem(null);
                   setBulk("reject");
                 }}
@@ -350,7 +344,6 @@ export function ApprovalsInbox({
               className={primaryClass}
               disabled={chosen.length === 0}
               onClick={() => {
-                setMessage(null);
                 setProblem(null);
                 setBulk("approve");
               }}
@@ -528,7 +521,6 @@ export function ApprovalsInbox({
                     disabled={!item.change}
                     aria-label={`Review ${describe(item)}`}
                     onClick={() => {
-                      setMessage(null);
                       setProblem(null);
                       setReviewing(item);
                     }}
@@ -551,7 +543,6 @@ export function ApprovalsInbox({
                     disabled={!item.exit}
                     aria-label={`Accept ${who(item)}'s resignation`}
                     onClick={() => {
-                      setMessage(null);
                       setProblem(null);
                       setAccepting(item);
                     }}
@@ -569,7 +560,6 @@ export function ApprovalsInbox({
                   disabled={busy === item.approval.id || (item.approval.requestType === "wfh.request" && !item.wfh) || (item.approval.requestType === "comp_off.request" && !item.compOff)}
                   aria-label={`Reject ${describe(item)}`}
                   onClick={() => {
-                    setMessage(null);
                     setProblem(null);
                     setRejecting(item);
                   }}
@@ -602,8 +592,8 @@ export function ApprovalsInbox({
           onClose={() => setAccepting(null)}
           onDone={(text, ok) => {
             setAccepting(null);
-            if (ok) setMessage(text);
-            else setProblem(text);
+            if (ok) toasts.success({ title: "Resignation accepted", description: text });
+            else toasts.error({ title: "Couldn't accept the resignation", description: text });
             reload();
           }}
         />
@@ -621,8 +611,8 @@ export function ApprovalsInbox({
           }}
           onDone={(text, ok) => {
             setReviewing(null);
-            if (ok) setMessage(text);
-            else setProblem(text);
+            if (ok) toasts.success({ title: "Change approved", description: text });
+            else toasts.error({ title: "Couldn't decide the change", description: text });
             reload();
           }}
         />
@@ -636,7 +626,8 @@ export function ApprovalsInbox({
           onDone={(done, refused) => {
             setBulk(null);
             setSelected([]);
-            if (done) setMessage(done);
+            if (done) toasts.success({ title: bulk === "reject" ? "Requests rejected" : "Requests approved", description: done });
+            // Those not decided stay on the page: the list names each request and why.
             if (refused) setProblem(refused);
             reload();
           }}
@@ -649,8 +640,8 @@ export function ApprovalsInbox({
           onClose={() => setRejecting(null)}
           onDone={(text, ok) => {
             setRejecting(null);
-            if (ok) setMessage(text);
-            else setProblem(text);
+            if (ok) toasts.success({ title: "Request rejected", description: text });
+            else toasts.error({ title: "Couldn't reject the request", description: text });
             reload();
           }}
         />

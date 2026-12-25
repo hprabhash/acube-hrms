@@ -31,6 +31,7 @@ import {
 } from "@/components/app/kit";
 import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
@@ -179,8 +180,6 @@ function DocumentDetail({
   const [readVersion, setReadVersion] = useState<string | null>(null);
   const [publishOnLoad, setPublishOnLoad] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [reminding, setReminding] = useState(false);
   const pdf = useVersionPdf(api, doc.id, openUrl);
   if (state.kind === "loading") return <LoadingRows rows={2} label={`Loading ${doc.title}`} />;
@@ -192,21 +191,27 @@ function DocumentDetail({
   const status = new Map(versions.kind === "ok" ? versions.data.data.map((x) => [x.id, x.status] as const) : []);
 
   async function remind() {
-    setMessage(null);
-    setProblem(null);
     setReminding(true);
     const r = await remindPending(api, d.id);
     setReminding(false);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(refusal(r));
-    setMessage(r.data.reminded === 0 ? "Nobody is waiting: everyone has acknowledged." : `${r.data.reminded} ${r.data.reminded === 1 ? "person was" : "people were"} reminded in the app.`);
+    // Outcomes are toasts (D-68). No Undo: a reminder is a notification already sent.
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't send the reminders", description: refusal(r) });
+    toasts.success({
+      title: r.data.reminded === 0 ? "Nobody to remind" : "Reminders sent",
+      description: r.data.reminded === 0 ? "Nobody is waiting: everyone has acknowledged." : `${r.data.reminded} ${r.data.reminded === 1 ? "person was" : "people were"} reminded in the app.`,
+    });
     reload();
   }
   function published(next: PolicyDocument) {
     setDialog(null);
     setReadVersion(null);
     setTab("read");
-    setMessage(`${next.current ? versionName(next.current) : "The version"} is published.${next.acknowledgementRequired ? " The people it is for are asked to acknowledge it." : ""}`);
+    // No Undo: publishing notifies the people the version is for.
+    toasts.success({
+      title: "Version published",
+      description: `${next.current ? versionName(next.current) : "The version"} is published.${next.acknowledgementRequired ? " The people it is for are asked to acknowledge it." : ""}`,
+    });
     onChanged();
   }
 
@@ -275,15 +280,10 @@ function DocumentDetail({
           </button>
         </div>
       </div>
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {(problem || pdf.problem) && (
+      {pdf.problem && (
         <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
           <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem ?? pdf.problem}
+          {pdf.problem}
         </p>
       )}
 
@@ -461,7 +461,7 @@ function DocumentDetail({
           onOpenChange={(o) => !o && setDialog(null)}
           onSaved={() => {
             setDialog(null);
-            setMessage("Changes saved.");
+            toasts.success({ title: "Changes saved", description: "Changes saved." });
             onChanged();
           }}
         />
@@ -476,7 +476,6 @@ function SettingsCard({ api }: { api: ApiClient }) {
   const [area] = useLoad(() => listPolicySettings(api), [api]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
   const [days, setDays] = useState<SettingsDays | null>(null);
   const [dayErrors, setDayErrors] = useState<Partial<Record<keyof SettingsDays, string>>>({});
   if (state.kind === "loading") return <LoadingRows rows={1} label="Loading the policies settings" />;
@@ -491,7 +490,6 @@ function SettingsCard({ api }: { api: ApiClient }) {
 
   async function save(acknowledgementDefault: boolean, d: SettingsDays, done: string | null) {
     setProblem(null);
-    setSaved(null);
     setBusy(true);
     const r = await saveSettings(
       api,
@@ -503,7 +501,8 @@ function SettingsCard({ api }: { api: ApiClient }) {
     if (r.kind !== "ok") setProblem(r.kind === "stale" ? "Someone else changed the settings. They are shown again." : refusal(r));
     else {
       setDays(null);
-      setSaved(done);
+      // The outcome is a toast (D-68); a refusal stays inline beside the settings.
+      if (done) toasts.success({ title: "Settings saved", description: done });
     }
     reload();
   }
@@ -562,11 +561,6 @@ function SettingsCard({ api }: { api: ApiClient }) {
         {dayField("reminderFirstDays", "First reminder (days before)", "0 turns it off.")}
         {dayField("reminderLastDays", "Last reminder (days before)", "0 turns it off. On the due date, managers and HR are told who is overdue.")}
       </div>
-      {saved && (
-        <p role="status" className="text-[13px] text-ac-fg-2">
-          {saved}
-        </p>
-      )}
       <div>
         <button type="button" className={buttonClass} disabled={busy || !!lock} onClick={saveDays}>
           <Busy busy={busy} label="Saving…">

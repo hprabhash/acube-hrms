@@ -214,7 +214,7 @@ describe("MyBankAccounts change requests (IMP-143)", () => {
     await user.click(within(drawer).getByRole("radio", { name: "Salary" }));
     await user.click(within(drawer).getByRole("checkbox", { name: "Make this my primary account for salary" }));
     await user.click(within(drawer).getByRole("button", { name: "Submit for approval" }));
-    expect(await screen.findByText(/Bank change submitted/)).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Bank change submitted" })).textContent).toContain("Bank change submitted.");
     const post = calls.find((c) => c.method === "POST")!;
     expect(post.headers.get("idempotency-key")).toBeTruthy();
     expect(post.body).toEqual({
@@ -267,7 +267,7 @@ describe("MyBankAccounts change requests (IMP-143)", () => {
     await user.type(within(dialog).getByLabelText("Correct PAN"), "abcpa1234z");
     await user.selectOptions(await within(dialog).findByLabelText("Proof (optional)"), "d1");
     await user.click(within(dialog).getByRole("button", { name: "Submit for approval" }));
-    expect(await screen.findByText(/PAN correction submitted/)).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "PAN correction submitted" })).textContent).toContain("PAN correction submitted.");
     expect(calls.find((c) => c.method === "POST")!.body).toEqual({ changeType: "pan", pan: "ABCPA1234Z", proofDocumentId: "d1" });
   });
 

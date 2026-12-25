@@ -38,7 +38,7 @@ describe("SecondAdminRequestsView", () => {
     await userEvent.click(screen.getByRole("button", { name: "Fulfil request" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url === `/platform/second-admin-requests/${REQ.id}/fulfil`)).toBe(true));
     expect(await screen.findByText("No open requests.")).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toContain("Tamil Bytes");
+    expect((await screen.findByRole("status", { name: "Request fulfilled" })).textContent).toContain("The request for Tamil Bytes was fulfilled.");
   });
 
   it("shows the one generic refusal", async () => {
@@ -110,6 +110,6 @@ describe("SuspensionRequestsView", () => {
     render(<SuspensionRequestsView api={api} />);
     await userEvent.click(await screen.findByRole("button", { name: "Suspend company Tamil Bytes" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Suspend company" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Request dismissed: no longer eligible");
+    expect((await screen.findByRole("status", { name: "Request dismissed" })).textContent).toContain("Request dismissed: no longer eligible");
   });
 });

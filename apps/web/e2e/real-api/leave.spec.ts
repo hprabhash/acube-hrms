@@ -61,7 +61,7 @@ test("an employee applies for leave and the administrator decides", async ({ bro
   await expect(apply.getByText("3 days", { exact: true })).toBeVisible({ timeout: 15_000 });
   await apply.getByLabel("Reason (optional)").fill(`Trip ${run}`);
   await apply.getByRole("button", { name: "Apply" }).click();
-  await expect(emp.getByRole("main").getByRole("status")).toContainText("is waiting for approval");
+  await expect(emp.getByRole("status", { name: "Leave requested" }).first()).toContainText("is waiting for approval");
   // Overlapping dates are refused, with words.
   await emp.getByRole("button", { name: "Apply leave" }).click();
   apply = emp.getByRole("dialog", { name: "Apply leave" });
@@ -76,7 +76,7 @@ test("an employee applies for leave and the administrator decides", async ({ bro
   await apply.getByLabel("To").fill("2027-01-11");
   await expect(apply.getByText("1 day counted")).toBeVisible({ timeout: 15_000 });
   await apply.getByRole("button", { name: "Apply" }).click();
-  await expect(emp.getByRole("main").getByRole("status")).toContainText("is waiting for approval");
+  await expect(emp.getByRole("status", { name: "Leave requested" }).first()).toContainText("is waiting for approval");
 
   // The administrator decides: reject needs a reason.
   await admin.goto("/team/approvals");

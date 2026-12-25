@@ -10,9 +10,9 @@ import { CircleAlert, CircleCheck, Clock, Inbox, Plus, User } from "lucide-react
 import type { ApiClient } from "@acube/api-client";
 import { ErrorState, LoadingRows, primaryClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
 import { getHelpdeskSettings, getQueue, type Category } from "./helpdesk-client";
 import { CATEGORY_WORDS, minutesWords, queueTitle, raisedFlash } from "./helpdesk-logic";
 import { HeaderCard, HkKpi, KpiStrip, TicketTable, useOpened } from "./helpdesk-parts";
@@ -23,7 +23,6 @@ export function HelpdeskQueue({ api, timeZone, queues }: { api: ApiClient; timeZ
   const [state, reload] = useLoad(() => getQueue(api), [api]);
   const [settings] = useLoad(() => getHelpdeskSettings(api), [api]);
   const [form, setForm] = useState<Preset | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
   const sheet = useOpened();
   const d = state.kind === "ok" ? state.data : null;
   const due = settings.kind === "ok" ? `Above ${settings.data.dueSoonPercent}% of the time allowed` : "Due soon or overdue";
@@ -59,7 +58,6 @@ export function HelpdeskQueue({ api, timeZone, queues }: { api: ApiClient; timeZ
           )
         }
       />
-      {flash && <FlashMessage flash={flash} />}
       {state.kind === "loading" ? (
         <LoadingRows rows={4} label="Loading the queue" />
       ) : !d ? (
@@ -89,7 +87,8 @@ export function HelpdeskQueue({ api, timeZone, queues }: { api: ApiClient; timeZ
           onDone={(r) => {
             setForm(null);
             const f = raisedFlash(r.ticket);
-            setFlash({ title: f.title, detail: `${f.detail} Follow it under Help desk.` });
+            // The outcome is a toast (D-68).
+            toasts.success({ title: f.title, description: `${f.detail} Follow it under Help desk.` });
           }}
         />
       )}

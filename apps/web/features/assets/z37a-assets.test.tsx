@@ -125,7 +125,7 @@ describe("Transfer and due back (D-27 (2), (4))", () => {
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Condition/), "fair");
     await userEvent.type(within(dialog).getByLabelText(/^Note/), "Scratch on the lid");
     await userEvent.click(within(dialog).getByRole("button", { name: "Transfer" }));
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect((await screen.findByRole("status", { name: "Device transferred" })).textContent).toContain(
       "Transferred LAP-0101 to Arjun S. Asha A was told, and Arjun S acknowledges it in My assets.",
     );
     expect(calls.find((c) => c.url === "/assets/a1/transfer")?.body).toEqual({
@@ -155,7 +155,7 @@ describe("Transfer and due back (D-27 (2), (4))", () => {
     await userEvent.clear(due);
     await userEvent.type(due, "2027-01-15");
     await userEvent.click(within(dialog).getByRole("button", { name: "Hand over" }));
-    await screen.findByRole("status");
+    await screen.findByRole("status", { name: "Device assigned" });
     expect(calls.find((c) => c.url === "/assets/a2/assign")?.body).toEqual({
       employeeId: "e2",
       assignedOn: "2026-12-12",

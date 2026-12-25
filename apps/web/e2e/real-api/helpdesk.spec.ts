@@ -49,7 +49,8 @@ test("Tara raises a ticket, IT asks, she replies, IT resolves and she reopens it
   await form.getByLabel(/^Details/).fill("Since this morning the laptop stays black after closing the lid. A restart brings it back.");
   await form.getByRole("radio", { name: "Urgent" }).click();
   await form.getByRole("button", { name: "Submit ticket" }).click();
-  const raised = tm.getByRole("status", { name: /^HD-\d{4}-\d{4,} raised$/ });
+  // Outcomes are toasts (D-68), outside the page's main region.
+  const raised = tara.getByRole("status", { name: /^HD-\d{4}-\d{4,} raised$/ });
   await expect(raised).toContainText("The IT team's target for an urgent ticket is", { timeout: 15_000 });
   const number = /HD-\d{4}-\d{4,}/.exec((await raised.textContent()) ?? "")![0];
   await expect(tm.getByRole("table", { name: "My tickets" }).getByRole("button", { name: `Open ${number}` })).toBeVisible({ timeout: 15_000 });

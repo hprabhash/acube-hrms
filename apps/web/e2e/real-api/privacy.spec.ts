@@ -34,7 +34,7 @@ test("the org admin sets a retention period; HR asks for an erasure and another 
   await group.getByRole("checkbox").check();
   await group.getByLabel("Timesheets: months kept").fill("84");
   await am.getByRole("button", { name: "Save retention periods" }).click();
-  await expect(am.getByRole("status")).toContainText("It applies after 7 days.", { timeout: 15_000 });
+  await expect(admin.getByRole("status", { name: "Retention periods saved" })).toContainText("It applies after 7 days.", { timeout: 15_000 });
 
   const asker = await as(browser, c.asker);
   const km = asker.getByRole("main");
@@ -48,7 +48,7 @@ test("the org admin sets a retention period; HR asks for an erasure and another 
   await dialog.getByLabel("Reason").fill("Fictional: asked by the former employee in writing.");
   await dialog.getByRole("checkbox").check();
   await dialog.getByRole("button", { name: "Ask for approval" }).click();
-  await expect(km.getByRole("status")).toContainText("Another HR person approves", { timeout: 15_000 });
+  await expect(asker.getByRole("status", { name: "Erasure requested" })).toContainText("Another HR person approves", { timeout: 15_000 });
   await expect(km.getByRole("button", { name: "Approve and erase" })).toHaveCount(0);
 
   const approver = await as(browser, c.approver);
@@ -56,6 +56,6 @@ test("the org admin sets a retention period; HR asks for an erasure and another 
   await approver.goto("/hr/erasure");
   await pm.getByRole("button", { name: "Approve and erase" }).click({ timeout: 15_000 });
   await approver.getByRole("dialog").getByRole("button", { name: "Erase now" }).click();
-  await expect(pm.getByRole("status")).toContainText("Erased.", { timeout: 15_000 });
+  await expect(approver.getByRole("status", { name: "Data erased" })).toContainText("Erased.", { timeout: 15_000 });
   await expect(pm.getByText(/^Erased: /)).toContainText("contact details");
 });

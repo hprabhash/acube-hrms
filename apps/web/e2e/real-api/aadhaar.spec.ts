@@ -41,7 +41,8 @@ test("Devi gives her last 4 Aadhaar digits with consent, and HR sees them masked
   await expect(dialog.getByText("Enter only the last 4 digits, not the full Aadhaar number.")).toBeVisible();
   await dialog.getByLabel("Last 4 digits").fill(last4);
   await dialog.getByRole("button", { name: "Save with consent" }).click();
-  await expect(card.getByRole("status")).toContainText("saved with the consent", { timeout: 15_000 });
+  // Outcomes are toasts (D-68), outside the card and the page's main region.
+  await expect(devi.getByRole("status", { name: "Aadhaar saved" })).toContainText("saved with the consent", { timeout: 15_000 });
   await expect(card).toContainText(`XXXX XXXX ${last4}`);
   await expect(card).toContainText("You gave consent");
 

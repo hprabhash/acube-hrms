@@ -20,6 +20,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { Switch } from "@/components/ui/switch";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -52,7 +53,6 @@ export function EmailSendingPage({ api, timeZone }: { api: ApiClient; timeZone: 
   const [area] = useLoad(() => listPolicySettings(api), [api]);
   const [draft, setDraft] = useState<EmailSendingDraft | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading email sending" />;
@@ -68,7 +68,6 @@ export function EmailSendingPage({ api, timeZone }: { api: ApiClient; timeZone: 
   const canTurnOn = s.sendingEnabled || (s.smtpConfigured && s.verified);
 
   async function save() {
-    setMessage(null);
     setProblem(null);
     const e = emailSendingErrors(d, s);
     setErrors(e);
@@ -80,7 +79,11 @@ export function EmailSendingPage({ api, timeZone }: { api: ApiClient; timeZone: 
     if (r.kind === "ok") {
       setDraft(null);
       setErrors({});
-      setMessage(r.data.sendingEnabled ? "Saved. Notification emails go out from now on." : "Saved. No notification email is sent while sending is off.");
+      // Outcomes are toasts (D-68); a refused save stays beside the form.
+      toasts.success({
+        title: "Email sending saved",
+        description: r.data.sendingEnabled ? "Saved. Notification emails go out from now on." : "Saved. No notification email is sent while sending is off.",
+      });
       return reload();
     }
     if (r.kind === "invalid") {
@@ -104,14 +107,16 @@ export function EmailSendingPage({ api, timeZone }: { api: ApiClient; timeZone: 
   }
 
   async function test() {
-    setMessage(null);
     setProblem(null);
     setBusy(true);
     const r = await sendEmailTest(api);
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
-      setMessage("Test email queued to your own sign-in email. Check your inbox, then refresh this page to see whether the server accepted it.");
+      toasts.success({
+        title: "Test email queued",
+        description: "Test email queued to your own sign-in email. Check your inbox, then refresh this page to see whether the server accepted it.",
+      });
       return reload();
     }
     setProblem(
@@ -153,11 +158,6 @@ export function EmailSendingPage({ api, timeZone }: { api: ApiClient; timeZone: 
         <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           {lockLine(setting.lock)}. An org admin unlocks it in Admin › Policy settings.
-        </p>
-      )}
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
         </p>
       )}
       {problem && (

@@ -198,7 +198,7 @@ describe("EmployeeDirectory", () => {
     await user.selectOptions(within(dialog).getByLabelText("Department"), "d1");
     await user.selectOptions(within(dialog).getByLabelText("Designation"), "g1");
     await user.click(within(dialog).getByRole("button", { name: "Add employee" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/Anu Joseph added as ATS-000700/);
+    expect((await screen.findByRole("status", { name: "Employee added" })).textContent).toMatch(/Anu Joseph added as ATS-000700/);
     expect(body).toEqual({
       firstName: "Anu",
       lastName: "Joseph",
@@ -237,7 +237,7 @@ describe("EmployeeDirectory", () => {
     expect(within(dialog).getByText("Enter the date the contract ends, after the joining date.")).toBeTruthy();
     await user.type(within(dialog).getByLabelText("Contract ends"), "2027-12-13");
     await user.click(within(dialog).getByRole("button", { name: "Add employee" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/Kiran Rao added as ATS-000701/);
+    expect((await screen.findByRole("status", { name: "Employee added" })).textContent).toMatch(/Kiran Rao added as ATS-000701/);
     expect(body).toEqual({
       firstName: "Kiran",
       lastName: "Rao",
@@ -485,7 +485,7 @@ describe("EmployeeProfile", () => {
     await user.clear(within(dialog).getByLabelText("Starts on"));
     await user.type(within(dialog).getByLabelText("Starts on"), "2027-01-01");
     await user.click(within(dialog).getByRole("button", { name: "Change position" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/New position from 1 Jan 2027/);
+    expect((await screen.findByRole("status", { name: "Position changed" })).textContent).toMatch(/New position from 1 Jan 2027/);
     expect(posted).toEqual({ effectiveFrom: "2027-01-01", branchId: "b2", departmentId: "d1", designationId: "g1", reportingManagerId: "e-m" });
   });
 
@@ -523,7 +523,7 @@ describe("EmployeeProfile", () => {
     await user.selectOptions(select, "e-z");
     await user.type(within(dialog).getByLabelText("Starts on"), "2027-01-01");
     await user.click(within(dialog).getByRole("button", { name: "Change position" }));
-    await screen.findByRole("status");
+    await screen.findByRole("status", { name: "Position changed" });
     expect(posted).toMatchObject({ reportingManagerId: "e-z" });
   });
 
@@ -546,7 +546,7 @@ describe("EmployeeProfile", () => {
     });
     render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canInvite />);
     await user.click(await screen.findByRole("button", { name: "Send invitation" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/Invitation sent to divya@acube.example\. The link works until 18 Dec 2026/);
+    expect((await screen.findByRole("status", { name: "Invitation sent" })).textContent).toMatch(/Invitation sent to divya@acube.example\. The link works until 18 Dec 2026/);
     expect(invited).toBe(1);
   });
 
@@ -651,7 +651,7 @@ describe("EmployeeProfile", () => {
     await user.clear(within(dialog).getByLabelText("Confirm account number"));
     await user.type(within(dialog).getByLabelText("Confirm account number"), "000987654321");
     await user.click(within(dialog).getByRole("button", { name: "Add account" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/Account ending 4321 added/);
+    expect((await screen.findByRole("status", { name: "Bank accounts updated" })).textContent).toMatch(/Account ending 4321 added/);
     expect(posted).toEqual({ accountHolderName: "Divya N", accountNumber: "000987654321", ifsc: "ICIC0000001", isPrimary: false });
   });
 
@@ -688,13 +688,13 @@ describe("EmployeeProfile", () => {
     await user.click(within(table).getByRole("button", { name: "Make primary: account ending 5544" }));
     let dialog = screen.getByRole("dialog", { name: "Make account ending 5544 primary?" });
     await user.click(within(dialog).getByRole("button", { name: "Make primary" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Account ending 5544 is now the primary account. Salary is paid to it from the next payroll run.");
+    expect(await screen.findByText("Account ending 5544 is now the primary account. Salary is paid to it from the next payroll run.")).toBeTruthy();
     await waitFor(() => expect(within(screen.getByRole("table", { name: "Bank accounts" })).getByRole("row", { name: /5544/ }).textContent).toMatch(/Primary/));
 
     await user.click(screen.getByRole("button", { name: "Mark verified: account ending 6789" }));
     dialog = screen.getByRole("dialog", { name: "Mark account ending 6789 verified?" });
     await user.click(within(dialog).getByRole("button", { name: "Mark verified" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Account ending 6789 marked verified.");
+    expect(await screen.findByText("Account ending 6789 marked verified.")).toBeTruthy();
 
     await user.click(await screen.findByRole("button", { name: "Close account ending 6789" }));
     dialog = screen.getByRole("dialog", { name: "Close account ending 6789?" });
@@ -782,7 +782,7 @@ describe("EmployeeProfile", () => {
     await user.type(within(edit).getByLabelText("PAN"), "xyzpq9876l");
     await user.click(within(edit).getByLabelText(/inoperative/));
     await user.click(within(edit).getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/PAN saved/);
+    expect((await screen.findByRole("status", { name: "Statutory IDs saved" })).textContent).toMatch(/PAN saved/);
     expect(put).toEqual({ pan: "XYZPQ9876L", inoperative: true });
     expect(await within(card).findByText("•••••9876L")).toBeTruthy();
     expect(card.textContent).toMatch(/Inoperative/);
@@ -830,7 +830,7 @@ describe("EmployeeProfile", () => {
     expect(dialog.textContent).toMatch(/65 or over/);
     await user.selectOptions(within(dialog).getByLabelText("Exemption"), "disability");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/Exemption saved/);
+    expect((await screen.findByRole("status", { name: "Statutory IDs saved" })).textContent).toMatch(/Exemption saved/);
     expect(put).toEqual({ class: "disability" });
     expect(await within(card).findByText("Benchmark disability (40% or more)")).toBeTruthy();
     unmount();
@@ -883,7 +883,7 @@ describe("EmployeeProfile", () => {
     await user.clear(within(dialog).getByLabelText(/ESI insurance number/));
     await user.type(within(dialog).getByLabelText(/ESI insurance number/), "3100000003");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/UAN, ESI number and pension scheme saved/);
+    expect((await screen.findByRole("status", { name: "Statutory IDs saved" })).textContent).toMatch(/UAN, ESI number and pension scheme saved/);
     expect(put).toEqual({
       uan: "100100100101",
       esiIpNumber: "3100000003",
@@ -945,7 +945,7 @@ describe("EmployeeProfile", () => {
     await user.clear(within(dialog).getByLabelText("First joined EPF on"));
     await user.type(within(dialog).getByLabelText("First joined EPF on"), "2024-07-01");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/pension scheme saved/);
+    expect((await screen.findByRole("status", { name: "Statutory IDs saved" })).textContent).toMatch(/pension scheme saved/);
     expect(puts[1]).toEqual({
       uan: "100100100101",
       esiIpNumber: null,
@@ -990,7 +990,7 @@ describe("EmployeeProfile", () => {
     await user.selectOptions(within(dialog).getByLabelText("Pension scheme (EPS)"), "member");
     expect(await axeViolations(container)).toEqual([]);
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/pension scheme saved/);
+    expect((await screen.findByRole("status", { name: "Statutory IDs saved" })).textContent).toMatch(/pension scheme saved/);
     expect(puts[0]).toEqual({
       uan: "100100100101",
       esiIpNumber: null,

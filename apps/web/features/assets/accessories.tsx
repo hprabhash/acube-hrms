@@ -25,6 +25,7 @@ import {
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { toasts } from "@/components/app/toast";
 import {
   Avatar,
   ScrollRegion,
@@ -62,17 +63,6 @@ import {
 
 const NO_LOSS_RECOVERY =
   "Loss or damage is recorded with a note and handled by HR case by case. Nothing is deducted from pay.";
-
-function Notice({ text }: { text: string }) {
-  return (
-    <p
-      role="status"
-      className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
-    >
-      {text}
-    </p>
-  );
-}
 
 function Problem({ text }: { text: string }) {
   return (
@@ -365,7 +355,6 @@ export function AccessoryPage({
   const [dialog, setDialog] = useState<
     "edit" | "issue" | { back: AccessoryAssignment } | null
   >(null);
-  const [message, setMessage] = useState<string | null>(null);
   if (state.kind === "loading")
     return <LoadingRows rows={4} label="Loading the accessory" />;
   if (state.kind !== "ok")
@@ -380,9 +369,10 @@ export function AccessoryPage({
       />
     );
   const a = state.data;
-  const done = (text: string) => {
+  // Outcomes are toasts (D-68).
+  const done = (title: string, text: string) => {
     setDialog(null);
-    setMessage(text);
+    toasts.success({ title, description: text });
     reload();
   };
   return (
@@ -394,7 +384,6 @@ export function AccessoryPage({
         <ArrowLeft aria-hidden="true" className="size-4" />
         All accessories
       </a>
-      {message && <Notice text={message} />}
       <section
         aria-labelledby="accessory-h"
         className={cn(cardClass, "grid gap-4 p-5")}
@@ -599,7 +588,7 @@ export function AccessoryPage({
           api={api}
           item={a}
           onClose={() => setDialog(null)}
-          onDone={() => done(`Saved ${a.name}.`)}
+          onDone={() => done("Accessory saved", `Saved ${a.name}.`)}
         />
       )}
       {dialog === "issue" && (
@@ -608,7 +597,7 @@ export function AccessoryPage({
           item={a}
           today={today}
           onClose={() => setDialog(null)}
-          onDone={(n, who) => done(`Issued ${n} ${a.name} to ${who}.`)}
+          onDone={(n, who) => done("Accessory issued", `Issued ${n} ${a.name} to ${who}.`)}
         />
       )}
       {dialog && typeof dialog === "object" && (
@@ -623,11 +612,13 @@ export function AccessoryPage({
             const left = dialog.back.held - n;
             if (left > 0)
               return done(
+                o === "returned" ? "Return recorded" : "Outcome recorded",
                 o === "returned"
                   ? `Recorded ${n} back from ${who}: back in stock. They still hold ${left}.`
                   : `Recorded ${n} as ${OUTCOME_WORDS[o].toLowerCase()} for ${who}, with your note. They still hold ${left}.`,
               );
             done(
+              o === "returned" ? "Return recorded" : "Outcome recorded",
               o === "returned"
                 ? `Recorded the return from ${who}: back in stock.`
                 : `Recorded as ${OUTCOME_WORDS[o].toLowerCase()} for ${who}, with your note.`,
@@ -889,7 +880,6 @@ export function AccessorySettingsForm({
   const [area] = useLoad(() => listPolicySettings(api), [api]);
   const [draft, setDraft] = useState<SettingsDraft | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   if (state.kind === "loading")
@@ -913,7 +903,6 @@ export function AccessorySettingsForm({
     });
 
   async function save() {
-    setMessage(null);
     setProblem(null);
     const e = settingsErrors(d);
     setErrors(e);
@@ -925,7 +914,7 @@ export function AccessorySettingsForm({
     if (r.kind === "ok") {
       setDraft(null);
       setErrors({});
-      setMessage("Accessory settings saved. They apply from today.");
+      toasts.success({ title: "Settings saved", description: "Accessory settings saved. They apply from today." });
       return reload();
     }
     setProblem(
@@ -971,7 +960,6 @@ export function AccessorySettingsForm({
           settings.
         </p>
       )}
-      {message && <Notice text={message} />}
       {problem && <Problem text={problem} />}
       <form
         noValidate

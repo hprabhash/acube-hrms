@@ -95,14 +95,14 @@ describe("EmailSendingPage", () => {
     expect(await axeViolations(container)).toEqual([]);
 
     await user.click(screen.getByRole("button", { name: /Send test email/ }));
-    expect((await screen.findByRole("status")).textContent).toContain("Test email queued to your own sign-in email");
+    expect((await screen.findByRole("status", { name: "Test email queued" })).textContent).toContain("Test email queued to your own sign-in email");
     expect(await screen.findByText(/Last test: Accepted by the server/)).toBeTruthy();
     const on = screen.getByRole("switch", { name: "Send notification emails" });
     expect((on as HTMLButtonElement).disabled).toBe(false);
     await user.click(on);
     await user.type(screen.getByLabelText("From name"), "Tidewater People Team");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Notification emails go out from now on");
+    expect((await screen.findByRole("status", { name: "Email sending saved" })).textContent).toContain("Notification emails go out from now on");
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.headers.get("If-Match")).toBe('"1"');
     expect(put?.body).toEqual({ sendingEnabled: true, fromName: "Tidewater People Team", fromAddress: null, replyTo: null });

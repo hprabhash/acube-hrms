@@ -12,6 +12,7 @@ import { Busy, ErrorState, LoadingRows, PageHeader, TextField, buttonClass, card
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { toasts } from "@/components/app/toast";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { lockLine } from "@/features/policy-settings/policy-settings-logic";
 import { daysError, getSettings, labelsError, minServiceError, reminderDaysError, saveSettings, type AppraisalSettings } from "./appraisals-client";
@@ -190,7 +191,6 @@ function SettingsForm({ api, s, etag, locked, onSaved }: { api: ApiClient; s: Ap
 export function AppraisalSettingsPage({ api }: { api: ApiClient }) {
   const [state, reload] = useLoad(() => getSettings(api), [api]);
   const [area] = useLoad(() => listPolicySettings(api), [api]);
-  const [saved, setSaved] = useState(false);
   const lock = area.kind === "ok" ? area.data.data.find((x) => x.area === "appraisals")?.lock : undefined;
   const header = (
     <PageHeader
@@ -233,11 +233,6 @@ export function AppraisalSettingsPage({ api }: { api: ApiClient }) {
             {lockLine(lock)}. These settings, and opening or closing cycles, are read-only until an org admin unlocks them in Admin › Policy settings.
           </p>
         )}
-        {saved && (
-          <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-            Saved as a new version. Cycles already open keep their scale and dates.
-          </p>
-        )}
         <SettingsForm
           key={s.version}
           api={api}
@@ -245,7 +240,7 @@ export function AppraisalSettingsPage({ api }: { api: ApiClient }) {
           etag={state.etag ?? s.version}
           locked={!!lock}
           onSaved={() => {
-            setSaved(true);
+            toasts.success({ title: "Settings saved", description: "Saved as a new version. Cycles already open keep their scale and dates." });
             reload();
           }}
         />

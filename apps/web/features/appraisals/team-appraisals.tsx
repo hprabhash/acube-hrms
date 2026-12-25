@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, FormDialog, LoadingRows, SelectField, StatusPil
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { toasts } from "@/components/app/toast";
 import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
 import { longTextError, rateAppraisal, ratingLine, ratingOptions, stagePill, teamAppraisals, type Appraisal } from "./appraisals-client";
 import { AppraisalContent, TextArea, refusal } from "./appraisal-parts";
@@ -68,7 +69,6 @@ export function TeamAppraisals({ api }: { api: ApiClient }) {
   const [state, reload] = useLoad(() => teamAppraisals(api), [api]);
   const [rating, setRating] = useState<Appraisal | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   if (state.kind === "loading") return <LoadingRows rows={3} label="Loading your team's appraisals" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
   const list = state.data.data;
@@ -85,11 +85,6 @@ export function TeamAppraisals({ api }: { api: ApiClient }) {
           {waiting === 0 ? "Nothing waiting for your rating" : `${waiting} waiting for your rating`}
         </p>
       </div>
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
       <div role="region" aria-label="Team appraisals table" tabIndex={0} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
         <table className="w-full min-w-[640px] text-left text-[13px]">
           <thead className="text-[12px] text-ac-muted">
@@ -168,7 +163,7 @@ export function TeamAppraisals({ api }: { api: ApiClient }) {
           onOpenChange={(o) => !o && setRating(null)}
           onSaved={(a) => {
             setRating(null);
-            setMessage(`Your rating of ${a.employee.name} is saved. HR signs it off next.`);
+            toasts.success({ title: "Rating saved", description: `Your rating of ${a.employee.name} is saved. HR signs it off next.` });
             reload();
           }}
         />

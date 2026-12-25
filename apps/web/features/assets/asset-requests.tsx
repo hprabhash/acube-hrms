@@ -18,6 +18,7 @@ import {
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { toasts } from "@/components/app/toast";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { RequestStatusPill, StageTrack } from "./my-assets";
 import {
@@ -66,7 +67,6 @@ export function AssetRequests({
     request: AssetRequest;
     to: AssetRequestStatus;
   } | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const extra = more?.key === status ? more : null;
   const rows =
     state.kind === "ok" ? [...state.data.data, ...(extra?.data ?? [])] : [];
@@ -98,14 +98,6 @@ export function AssetRequests({
 
   return (
     <div className="grid gap-4">
-      {message && (
-        <p
-          role="status"
-          className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          {message}
-        </p>
-      )}
       <section
         aria-labelledby="requests-h"
         className={cn(cardClass, "min-w-0")}
@@ -126,7 +118,6 @@ export function AssetRequests({
                 aria-pressed={status === f.id}
                 onClick={() => {
                   setStatus(f.id);
-                  setMessage(null);
                 }}
                 className={cn(
                   "rounded-md px-2.5 py-1 text-[12px] font-medium",
@@ -287,9 +278,10 @@ export function AssetRequests({
           onClose={() => setMoving(null)}
           onDone={(q) => {
             setMoving(null);
-            setMessage(
-              `${q.employee.displayName}'s request is now: ${REQUEST_STATUS_WORDS[q.status].toLowerCase()}.`,
-            );
+            toasts.success({
+              title: "Request updated",
+              description: `${q.employee.displayName}'s request is now: ${REQUEST_STATUS_WORDS[q.status].toLowerCase()}.`,
+            });
             setMore(null);
             reload();
           }}

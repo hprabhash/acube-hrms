@@ -478,7 +478,8 @@ describe("Approvals: timesheets", () => {
         name: "Approve Asha A's timesheet for 30 Nov – 6 Dec 2026",
       }),
     );
-    expect((await screen.findByRole("status")).textContent).toBe(
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Request approved" })).textContent).toContain(
       "Approved Asha A's timesheet for 30 Nov – 6 Dec 2026.",
     );
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({

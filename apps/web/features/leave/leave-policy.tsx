@@ -21,6 +21,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { fieldMessage, goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -82,28 +83,21 @@ export function LeavePolicy({
   );
 }
 
-function Notice({ message, problem }: { message: string | null; problem: string | null }) {
+// A refusal that blocks the form stays here beside it; a saved outcome is a toast (D-68).
+function Notice({ problem }: { problem: string | null }) {
   return (
-    <>
-      {message && (
-        <p role="status" className="mx-5 mb-4 rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="mx-5 mb-4 flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
-    </>
+    problem && (
+      <p role="alert" className="mx-5 mb-4 flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+        <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+        {problem}
+      </p>
+    )
   );
 }
 
 function LeaveTypes({ api, canManage }: { api: ApiClient; canManage: boolean }) {
   const [state, reload] = useLoad(() => listTypes(api), [api]);
   const [editing, setEditing] = useState<LeaveType | "new" | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   return (
     <section aria-labelledby="types-h" className={cn(cardClass, "min-w-0")}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
@@ -120,7 +114,6 @@ function LeaveTypes({ api, canManage }: { api: ApiClient; canManage: boolean }) 
           </button>
         )}
       </div>
-      <Notice message={message} problem={null} />
       {state.kind === "loading" ? (
         <LoadingRows rows={3} label="Loading leave types" />
       ) : state.kind !== "ok" ? (
@@ -197,7 +190,7 @@ function LeaveTypes({ api, canManage }: { api: ApiClient; canManage: boolean }) 
           onClose={() => setEditing(null)}
           onSaved={(t, created) => {
             setEditing(null);
-            setMessage(created ? `${t.name} added.` : `${t.name} saved.`);
+            toasts.success({ title: created ? "Leave type added" : "Leave type saved", description: created ? `${t.name} added.` : `${t.name} saved.` });
             reload();
           }}
         />
@@ -437,7 +430,6 @@ function WeeklyOffs({ api, canManage, today }: { api: ApiClient; canManage: bool
   const [fromError, setFromError] = useState<string | undefined>(undefined);
   const [chosen, setChosen] = useState<number[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   if (state.kind === "loading") return <LoadingRows rows={1} label="Loading weekly offs" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -445,7 +437,6 @@ function WeeklyOffs({ api, canManage, today }: { api: ApiClient; canManage: bool
   const changed = chosen != null && [...chosen].sort().join() !== [...state.data.weeklyOffDays].map(Number).sort().join();
 
   async function save() {
-    setMessage(null);
     setProblem(null);
     if (state.kind !== "ok" || !chosen) return;
     if (chosen.length > 6) return setProblem("At least one day a week must be a working day.");
@@ -462,11 +453,12 @@ function WeeklyOffs({ api, canManage, today }: { api: ApiClient; canManage: bool
       setChosen(null);
       const later = dated.savedWords("Weekly offs");
       dated.reset();
-      setMessage(
-        later
+      toasts.success({
+        title: "Weekly offs saved",
+        description: later
           ? `${later} Leave is counted again on that day.`
           : "Weekly offs saved. Pending leave and approved leave not yet started were counted again, and the people affected are told.",
-      );
+      });
       return reload();
     }
     setProblem(failMessage(r));
@@ -483,7 +475,7 @@ function WeeklyOffs({ api, canManage, today }: { api: ApiClient; canManage: bool
           Leave never counts these days. Changing them counts pending leave and approved leave not yet started again, and tells the people affected.
         </p>
       </div>
-      <Notice message={message} problem={problem} />
+      <Notice problem={problem} />
       <fieldset className="flex flex-wrap gap-2 px-5 pb-4" disabled={!canManage || busy}>
         <legend className="sr-only">Weekly off days</legend>
         {WEEKDAYS.map((d) => {

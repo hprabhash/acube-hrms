@@ -238,7 +238,8 @@ describe("TimesheetWeeks: late weeks and reopening", () => {
     expect(within(dialog).getByText("Give a reason of 3 to 500 characters.")).toBeTruthy();
     await user.type(within(dialog).getByLabelText("Reason for reopening"), "Split Monday by project");
     await user.click(within(dialog).getByRole("button", { name: "Reopen week" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Reopened Asha A's week of 30 Nov – 6 Dec 2026. Asha A can correct it and submit it again.");
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Week reopened" })).textContent).toContain("Reopened Asha A's week of 30 Nov – 6 Dec 2026. Asha A can correct it and submit it again.");
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ reason: "Split Monday by project" });
   });
 
@@ -294,7 +295,7 @@ describe("TimesheetSettingsForm", () => {
     await user.click(await screen.findByRole("radio", { name: "From a later day" }));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2027-01-04" } });
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Timesheet settings saved. It applies from 4 Jan 2027");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("Timesheet settings saved. It applies from 4 Jan 2027");
     expect(calls.find((c) => c.method === "PUT")?.headers.get("Effective-From")).toBe("2027-01-04");
   });
 
@@ -321,7 +322,7 @@ describe("TimesheetSettingsForm", () => {
     await user.type(note, "10");
     await user.click(screen.getByLabelText(/Show Done %/));
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Timesheet settings saved");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("Timesheet settings saved");
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.headers.get("If-Match")).toBe('"1"');
     expect(put?.body).toEqual({

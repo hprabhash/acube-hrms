@@ -20,6 +20,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import {
   Dialog,
   DialogContent,
@@ -29,11 +30,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import {
-  FlashMessage,
-  Problem,
-  type Flash,
-} from "@/features/announcements/announcement-parts";
+import { Problem } from "@/features/announcements/announcement-parts";
 import { SOFT } from "@/features/helpdesk/helpdesk-parts";
 import {
   getMyExit,
@@ -120,8 +117,6 @@ export function MySeparation({
         : null;
   const [resigning, setResigning] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [flash, setFlash] = useState<Flash>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const focusAfter = useFocusAfter();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const ids = useId();
@@ -150,17 +145,16 @@ export function MySeparation({
   const terms = data.terms;
 
   async function withdraw() {
+    // Outcomes are toasts (D-68).
     setBusy(true);
-    setFlash(null);
-    setProblem(null);
     const r = await withdrawResignation(api);
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(exitRefusal(r));
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't withdraw the resignation", description: exitRefusal(r) });
     setFresh({ of: state, data: { exit: r.data, terms } });
-    setFlash({
+    toasts.success({
       title: "Resignation withdrawn",
-      detail: "You stay in your role. You can resign again here later.",
+      description: "You stay in your role. You can resign again here later.",
     });
     focusAfter(() => [titleRef.current]);
     reload();
@@ -176,8 +170,6 @@ export function MySeparation({
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
-      {flash && <FlashMessage flash={flash} />}
-      {problem && <Problem>{problem}</Problem>}
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-5 min-[980px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
           <section
@@ -404,9 +396,9 @@ export function MySeparation({
           onDone={(next) => {
             setResigning(false);
             setFresh({ of: state, data: { exit: next, terms } });
-            setFlash({
+            toasts.success({
               title: "Resignation submitted",
-              detail: "Track the steps on this tab.",
+              description: "Track the steps on this tab.",
             });
             focusAfter(() => [titleRef.current]);
             reload();

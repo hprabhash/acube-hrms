@@ -23,6 +23,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import {
@@ -69,7 +70,6 @@ export function TimesheetWeeks({
     [api, status, team],
   );
   const [open, setOpen] = useState<TimesheetSummary | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [more, setMore] = useState<{
     status: string;
     data: TimesheetSummary[];
@@ -141,14 +141,6 @@ export function TimesheetWeeks({
           ))}
         </div>
       </div>
-      {message && (
-        <p
-          role="status"
-          className="mx-5 mb-3 rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          {message}
-        </p>
-      )}
       {state.kind === "loading" ? (
         <LoadingRows rows={4} label="Loading weeks" />
       ) : state.kind !== "ok" ? (
@@ -232,10 +224,7 @@ export function TimesheetWeeks({
                       type="button"
                       className={buttonClass}
                       aria-label={`View ${c.employee.displayName}'s week of ${weekLabel(c.weekStart)}`}
-                      onClick={() => {
-                        setMessage(null);
-                        setOpen(c);
-                      }}
+                      onClick={() => setOpen(c)}
                     >
                       View
                     </button>
@@ -269,9 +258,11 @@ export function TimesheetWeeks({
             const who = open.employee.displayName;
             setOpen(null);
             setMore(null);
-            setMessage(
-              `Reopened ${who}'s week of ${weekLabel(open.weekStart)}. ${who} can correct it and submit it again.`,
-            );
+            // The outcome is a toast (D-68). No Undo: the employee is told the week is reopened.
+            toasts.success({
+              title: "Week reopened",
+              description: `Reopened ${who}'s week of ${weekLabel(open.weekStart)}. ${who} can correct it and submit it again.`,
+            });
             reload();
           }}
         />

@@ -10,6 +10,7 @@ import type { ApiClient } from "@acube/api-client";
 import { ArrowDown, ArrowUp, CircleAlert, FilePlus2, Plus, RotateCcw, Save, Send, Trash2 } from "lucide-react";
 import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, TextField, buttonClass, cardClass, dangerClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad, type Loaded } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/features/security/format";
@@ -107,7 +108,6 @@ export function DraftEditor({
   const [busy, setBusy] = useState<"save" | "start" | "discard" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [publishing, setPublishing] = useState(false);
 
@@ -156,7 +156,6 @@ export function DraftEditor({
   const change = (f: Form) => {
     setForm(f);
     setDirty(true);
-    setMessage(null);
   };
   const updateChapter = (k: string, patch: Partial<ChapterForm>) => form && change({ ...form, chapters: form.chapters.map((c) => (c.key === k ? { ...c, ...patch } : c)) });
   const move = (i: number, by: number) => {
@@ -190,7 +189,6 @@ export function DraftEditor({
   async function save() {
     if (!form || busy) return;
     setProblem(null);
-    setMessage(null);
     if (!check(form)) return;
     setBusy("save");
     const r = await savePolicyDraft(api, doc.id, etag, { versionLabel: form.label.trim() || null, changeSummary: form.summary.trim() || null, chapters: chapterInputs(form.chapters) });
@@ -201,7 +199,9 @@ export function DraftEditor({
       setSavedBy({ at: r.data.updatedAt, by: r.data.updatedBy });
       setDirty(false);
       setStale(false);
-      return setMessage("Draft saved. Employees see nothing until you publish it.");
+      // The outcome is a toast (D-68); the line by the buttons keeps saying when it was saved.
+      toasts.success({ title: "Draft saved", description: "Draft saved. Employees see nothing until you publish it." });
+      return;
     }
     if (r.kind === "stale") {
       setStale(true);
@@ -239,7 +239,8 @@ export function DraftEditor({
     setSavedBy(null);
     setDirty(false);
     setProblem(null);
-    setMessage("The draft is discarded.");
+    // No Undo: a discarded draft is removed.
+    toasts.success({ title: "Draft discarded", description: "The draft is discarded." });
   }
 
   if (state.kind === "loading") return <LoadingRows rows={2} label="Loading the draft" />;
@@ -262,11 +263,6 @@ export function DraftEditor({
     return (
       <div className="grid gap-3">
         {alert}
-        {message && (
-          <p role="status" className="text-[13px] text-ac-fg-2">
-            {message}
-          </p>
-        )}
         <EmptyState
           title="No draft yet"
           action={
@@ -462,7 +458,7 @@ export function DraftEditor({
           Discard draft
         </button>
         <p role="status" className="ml-auto text-[12px] text-ac-muted">
-          {message ?? (dirty ? "Unsaved changes" : savedBy ? `Saved ${formatDateTime(savedBy.at, timeZone)}${savedBy.by ? ` by ${savedBy.by}` : ""}` : "")}
+          {(dirty ? "Unsaved changes" : savedBy ? `Saved ${formatDateTime(savedBy.at, timeZone)}${savedBy.by ? ` by ${savedBy.by}` : ""}` : "")}
         </p>
       </div>
 

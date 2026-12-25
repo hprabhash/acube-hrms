@@ -4,9 +4,10 @@
 // marks or work from home: those rules are open (BR-ATT-001, BR-DATA-001; IMP-067).
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { CircleAlert, LogIn, LogOut, PencilLine } from "lucide-react";
+import { LogIn, LogOut, PencilLine } from "lucide-react";
 import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, StatusPill, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -49,8 +50,8 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
   const [days, reloadDays] = useLoad(() => myMonth(api, month), [api, month]);
   const [corrections, reloadCorrections] = useLoad(() => allPages((c) => myCorrections(api, c)), [api]);
   const [punching, setPunching] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  // Outcomes are toasts (D-68). A correction just sent can be cancelled from its toast: the same
+  // cancel as the row's button, refused once it is decided.
   const [correcting, setCorrecting] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
 
@@ -61,28 +62,29 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
   };
 
   async function doPunch(direction: "in" | "out") {
-    setMessage(null);
-    setProblem(null);
     setPunching(true);
     const r = await punch(api, direction, now.kind === "ok" && now.data.locationRequested);
     setPunching(false);
     if (r.kind === "signed_out") return goToSignIn();
+    const failed = direction === "in" ? "Couldn't check in" : "Couldn't check out";
     if (r.kind === "ok")
-      setMessage(`${direction === "in" ? "Checked in" : "Checked out"} at ${clock(r.data.punchedAt, timeZone)}.${outsideWords(r.data)}`);
-    else if (r.kind === "conflict" && r.code === "no_employee_record") setProblem("Your account is not linked to an employee record. Ask HR to link it.");
-    else setProblem(r.kind === "conflict" ? "Your check-in changed in another window. The page is up to date now." : failMessage(r));
+      toasts.success({
+        title: direction === "in" ? "Checked in" : "Checked out",
+        description: `${direction === "in" ? "Checked in" : "Checked out"} at ${clock(r.data.punchedAt, timeZone)}.${outsideWords(r.data)}`,
+      });
+    else if (r.kind === "conflict" && r.code === "no_employee_record")
+      toasts.error({ title: failed, description: "Your account is not linked to an employee record. Ask HR to link it." });
+    else toasts.error({ title: failed, description: r.kind === "conflict" ? "Your check-in changed in another window. The page is up to date now." : failMessage(r) });
     reload();
   }
 
   async function doCancel(c: Correction) {
-    setMessage(null);
-    setProblem(null);
     setCancelling(c.id);
     const r = await cancelCorrection(api, c.id);
     setCancelling(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "ok") setMessage(`Your correction for ${shortDay(c.workDate)} is cancelled.`);
-    else setProblem(r.kind === "conflict" ? "This correction was already decided." : failMessage(r));
+    if (r.kind === "ok") toasts.success({ title: "Correction cancelled", description: `Your correction for ${shortDay(c.workDate)} is cancelled.` });
+    else toasts.error({ title: "Couldn't cancel the correction", description: r.kind === "conflict" ? "This correction was already decided." : failMessage(r) });
     reload();
   }
 
@@ -125,18 +127,6 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
           </button>
         )}
       </section>
-
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
 
       {days.kind === "loading" ? (
         <LoadingRows rows={5} label="Loading your month" />
@@ -269,8 +259,11 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
           onClose={() => setCorrecting(null)}
           onDone={(c) => {
             setCorrecting(null);
-            setProblem(null);
-            setMessage(`Your correction for ${shortDay(c.workDate)} (${correctionTimes(c)}) is waiting for approval.`);
+            toasts.success({
+              title: "Correction requested",
+              description: `Your correction for ${shortDay(c.workDate)} (${correctionTimes(c)}) is waiting for approval.`,
+              actions: [{ label: "Cancel request", onClick: () => void doCancel(c) }],
+            });
             reload();
           }}
         />

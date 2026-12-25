@@ -147,7 +147,7 @@ describe("MyAssets", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: /^Acknowledge Lenovo/ }),
     );
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect((await screen.findByRole("status", { name: "Device acknowledged" })).textContent).toContain(
       "you acknowledged Lenovo ThinkPad T14 (LAP-0101)",
     );
     expect(await screen.findByText("Acknowledged")).toBeTruthy();
@@ -183,7 +183,7 @@ describe("MyAssets", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Send to IT" }),
     );
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect((await screen.findByRole("status", { name: "Request sent" })).textContent).toContain(
       "Sent to IT: repair for LAP-0101",
     );
     const sent = calls.find(
@@ -229,7 +229,7 @@ describe("MyAssets", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Cancel repair request" }),
     );
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect((await screen.findByRole("status", { name: "Request cancelled" })).textContent).toContain(
       "Request cancelled.",
     );
   });
@@ -244,7 +244,7 @@ describe("MyAssets", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Cancel repair request" }),
     );
-    expect((await screen.findByRole("alert")).textContent).toContain(
+    expect((await screen.findByRole("alert", { name: "Couldn't cancel the request" })).textContent).toContain(
       "IT has already picked this request up",
     );
 
@@ -446,7 +446,7 @@ describe("AssetPage", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Record return" }),
     );
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect((await screen.findByRole("status", { name: "Return recorded" })).textContent).toContain(
       "Recorded the return of LAP-0101.",
     );
     expect(calls.find((c) => c.url === "/assets/a1/return")?.body).toEqual({
@@ -504,7 +504,7 @@ describe("AssetPage", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Hand over" }),
     );
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect((await screen.findByRole("status", { name: "Device assigned" })).textContent).toContain(
       "Handed PHN-0301 to Arjun S.",
     );
     expect(
@@ -584,7 +584,7 @@ describe("AssetRequests", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Reject" }),
     );
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect((await screen.findByRole("status", { name: "Request updated" })).textContent).toContain(
       "Arjun S's request is now: rejected.",
     );
     await userEvent.click(

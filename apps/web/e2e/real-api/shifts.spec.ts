@@ -62,7 +62,8 @@ test("HR adds and assigns a shift; a late check-in is marked, recorded only", as
   const me = emp.getByRole("main");
   const today = me.getByRole("region", { name: "Today" });
   await today.getByRole("button", { name: "Check in" }).click({ timeout: 15_000 });
-  const status = me.getByRole("status").filter({ hasText: "Checked in at" });
+  // Outcomes are toasts (D-68), outside the page's main region; the newest is first.
+  const status = emp.getByRole("status").filter({ hasText: "Checked in at" }).first();
   await expect(status).toBeVisible();
   const at = /Checked in at (\d\d):(\d\d)/.exec((await status.textContent()) ?? "");
   const minutes = at ? Number(at[1]) * 60 + Number(at[2]) : 0;
@@ -87,5 +88,5 @@ test("HR adds and assigns a shift; a late check-in is marked, recorded only", as
   // Leave things as found: check out.
   await emp.goto("/attendance");
   await me.getByRole("region", { name: "Today" }).getByRole("button", { name: "Check out" }).click({ timeout: 15_000 });
-  await expect(me.getByRole("status").filter({ hasText: "Checked out at" })).toBeVisible();
+  await expect(emp.getByRole("status").filter({ hasText: "Checked out at" }).first()).toBeVisible();
 });

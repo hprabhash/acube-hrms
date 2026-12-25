@@ -44,7 +44,8 @@ test("HR publishes a policy, Devi acknowledges it and HR sees it", async ({ brow
   await pub.locator('input[type="file"]').setInputFiles({ name: "code-of-conduct.pdf", mimeType: "application/pdf", buffer: samplePdf(title) });
   await pub.getByLabel("What changed (optional)").fill("First edition.");
   await pub.getByRole("button", { name: "Publish" }).click();
-  await expect(detail.getByText(/^Version 1 is published\./)).toBeVisible({ timeout: 30_000 });
+  // The outcome is a toast (D-68), outside the page's main region.
+  await expect(hr.getByRole("status").filter({ hasText: /Version 1 is published\./ })).toBeVisible({ timeout: 30_000 });
   // D-66: the document opens on its Read tab; who has not acknowledged is the Acknowledgements tab.
   await detail.getByRole("tab", { name: /Acknowledgements/ }).click();
   await expect(detail).toContainText("People who haven't acknowledged");

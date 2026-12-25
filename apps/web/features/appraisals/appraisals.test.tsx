@@ -116,7 +116,7 @@ describe("MyAppraisals", () => {
     expect(screen.getByText("Write your self-review.")).toBeTruthy();
     await user.type(screen.getByLabelText("Your self-review"), "Fictional: shipped leave.");
     await user.click(screen.getByRole("button", { name: "Submit self-review" }));
-    expect(await screen.findByText("Your self-review is submitted. Your appraiser is told.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Self-review submitted" })).textContent).toContain("Your self-review is submitted. Your appraiser is told.");
     expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([{ selfReview: "Fictional: shipped leave." }]);
     expect(await screen.findByText("Your rating is shown once HR has signed your appraisal off.")).toBeTruthy();
   });
@@ -160,7 +160,7 @@ describe("TeamAppraisals", () => {
     await user.selectOptions(within(dialog).getByLabelText("Rating"), "4");
     await user.type(within(dialog).getByLabelText("Comments"), "Fictional: steady delivery.");
     await user.click(within(dialog).getByRole("button", { name: "Submit rating" }));
-    expect(await screen.findByText("Your rating of Asha A is saved. HR signs it off next.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Rating saved" })).textContent).toContain("Your rating of Asha A is saved. HR signs it off next.");
     expect(calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([{ rating: 4, comments: "Fictional: steady delivery." }]);
   });
 
@@ -201,7 +201,7 @@ describe("HrAppraisalCycles", () => {
     expect((within(dialog).getByLabelText("Self-reviews due") as HTMLInputElement).value).toBe("2026-12-31");
     expect((within(dialog).getByLabelText("Ratings due") as HTMLInputElement).value).toBe("2027-01-14");
     await user.click(within(dialog).getByRole("button", { name: "Open cycle" }));
-    expect(await screen.findByText("The cycle is open. Everyone in post has an appraisal and is told in the app.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Cycle opened" })).textContent).toContain("The cycle is open. Everyone in post has an appraisal and is told in the app.");
     const post = calls.find((c) => c.method === "POST")!;
     expect(post.body).toEqual({ year: 2026, periodStart: "2026-01-01", periodEnd: "2026-12-31", selfReviewDue: "2026-12-31", managerReviewDue: "2027-01-14" });
     expect(post.headers.get("Idempotency-Key")).toBeTruthy();
@@ -250,13 +250,13 @@ describe("HrAppraisalCycle", () => {
     expect(await within(dialog).findByText("4 · Exceeded")).toBeTruthy();
     expect(within(dialog).getByText(/your reading is recorded in the audit log/)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Sign off" }));
-    expect(await screen.findByText("Asha A's appraisal is signed off. They can now see the rating.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Appraisal signed off" })).textContent).toContain("Asha A's appraisal is signed off. They can now see the rating.");
 
     await user.click(screen.getByRole("button", { name: "Name appraiser Ravi K" }));
     dialog = await screen.findByRole("dialog");
     await user.selectOptions(await within(dialog).findByLabelText("Appraiser"), "e1");
     await user.click(within(dialog).getByRole("button", { name: "Save appraiser" }));
-    expect(await screen.findByText("Asha A now appraises Ravi K.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Appraiser changed" })).textContent).toContain("Asha A now appraises Ravi K.");
     expect(calls.filter((c) => c.method !== "GET").map((c) => [c.method, c.url, c.body])).toEqual([
       ["POST", "/hr/appraisals/a1/sign-off", undefined],
       ["PUT", "/hr/appraisals/a2/appraiser", { appraiserEmployeeId: "e1" }],
@@ -287,7 +287,7 @@ describe("HrAppraisalCycle", () => {
     await waitFor(() => expect(calls.some((c) => c.url === "/employees" && new URLSearchParams(c.search).get("q") === "Nila")).toBe(true));
     await user.selectOptions(within(dialog).getByLabelText("Appraiser"), await within(dialog).findByRole("option", { name: "Nila N · ATS-000422" }));
     await user.click(within(dialog).getByRole("button", { name: "Save appraiser" }));
-    expect(await screen.findByText("Nila N now appraises Ravi K. Nila N cannot sign in yet, so they cannot rate until they can or you name someone else.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Appraiser changed" })).textContent).toContain("Nila N now appraises Ravi K. Nila N cannot sign in yet, so they cannot rate until they can or you name someone else.");
     expect(calls.some((c) => c.method === "PUT" && JSON.stringify(c.body) === JSON.stringify({ appraiserEmployeeId: "e7" }))).toBe(true);
     expect(await screen.findByText("Cannot sign in")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Open Ravi K" }));
@@ -308,7 +308,7 @@ describe("HrAppraisalCycle", () => {
     expect(within(dialog).getByText(/2 appraisals are not signed off/)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Close cycle" }));
     // Z-39c (KL-168): rated appraisals can still be signed off after closing, so the message says so.
-    expect(await screen.findByText("The 2026 cycle is closed. Rated appraisals can still be signed off.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Cycle closed" })).textContent).toContain("The 2026 cycle is closed. Rated appraisals can still be signed off.");
     expect(calls.find((c) => c.method === "POST")!.headers.get("If-Match")).toBe('"1"');
   });
 
@@ -348,7 +348,7 @@ describe("AppraisalSettingsPage", () => {
     await user.type(screen.getByLabelText("Point 2"), "Partly met");
     await user.click(screen.getByRole("button", { name: "Remove point 5" }));
     await user.click(screen.getByRole("button", { name: "Save settings" }));
-    expect(await screen.findByText("Saved as a new version. Cycles already open keep their scale and dates.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("Saved as a new version. Cycles already open keep their scale and dates.");
     const put = calls.find((c) => c.method === "PUT")!;
     expect(put.headers.get("If-Match")).toBe('"100"');
     // Z-39a: the body now carries the minimum service too (D-31 (1)); Z-39b the reminder days.

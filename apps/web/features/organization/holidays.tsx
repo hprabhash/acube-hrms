@@ -14,6 +14,7 @@ import type { ApiClient } from "@acube/api-client";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, SelectField, StatusPill, TextField, buttonClass, cardClass, dangerClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import {
@@ -171,8 +172,6 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
   const [removing, setRemoving] = useState<Holiday | null>(null);
   const [moving, setMoving] = useState<Holiday | null>(null);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [notice, setNotice] = useState("");
 
   const years = useMemo(() => {
     const ys = new Set<number>([initialYear, initialYear + 1]);
@@ -195,8 +194,6 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
 
   async function act<T>(fn: () => Promise<Result<T>>, done?: (data: T) => void) {
     setBusy(true);
-    setProblem(null);
-    setNotice("");
     const r = await fn();
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
@@ -207,7 +204,7 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
         not_tentative: "This holiday is no longer tentative.",
         date_taken: "This date already has a holiday.",
       };
-      setProblem(r.kind === "conflict" && r.code && messages[r.code] ? messages[r.code]! : failMessage(r));
+      toasts.error({ title: "Couldn't change the calendar", description: r.kind === "conflict" && r.code && messages[r.code] ? messages[r.code]! : failMessage(r) });
     } else done?.(r.data);
     reload();
   }
@@ -226,10 +223,12 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
               act(
                 () => copyCalendar(api, cal.id),
                 (r) =>
-                  setNotice(
-                    `Copied ${r.copied} ${r.copied === 1 ? "holiday" : "holidays"} to a ${year + 1} draft. Festival dates are marked tentative to check.` +
+                  toasts.success({
+                    title: `Copied to ${year + 1}`,
+                    description:
+                      `Copied ${r.copied} ${r.copied === 1 ? "holiday" : "holidays"} to a ${year + 1} draft. Festival dates are marked tentative to check.` +
                       (r.skipped.length ? ` Not copied, no such day in ${year + 1}: ${r.skipped.join(", ")}.` : ""),
-                  ),
+                  }),
               )
             }
           >
@@ -255,14 +254,6 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
           Only the organisation-wide calendar is shown. Branch calendars need access to branches (organization.structure.view).
         </p>
       )}
-      {problem && (
-        <p role="alert" className="rounded-lg bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
-      <p role="status" className={cn("text-[13px] text-ac-fg", notice ? "rounded-lg bg-ac-success-soft px-4 py-3" : "sr-only")}>
-        {notice}
-      </p>
       {!cal ? (
         <EmptyState
           title={`No ${year} calendar yet`}
@@ -304,7 +295,7 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
                       onConfirm: (h) =>
                         act(
                           () => settleHoliday(api, h.id, {}),
-                          () => setNotice(`${h.name} confirmed on ${longDate.format(day(h.date))}.`),
+                          () => toasts.success({ title: "Holiday confirmed", description: `${h.name} confirmed on ${longDate.format(day(h.date))}.` }),
                         ),
                       onMove: setMoving,
                     }
@@ -410,7 +401,7 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
             onMove={async (h, date) => {
               await act(
                 () => settleHoliday(api, h.id, { date }),
-                () => setNotice(`${h.name} moved to ${longDate.format(day(date))}. The people it applies to are told.`),
+                () => toasts.success({ title: "Holiday moved", description: `${h.name} moved to ${longDate.format(day(date))}. The people it applies to are told.` }),
               );
               setMoving(null);
             }}
@@ -497,8 +488,6 @@ const CHOOSE_PROBLEMS: Record<string, string> = {
 
 export function MyHolidays({ api, year, today }: { api: ApiClient; year: number; today: string }) {
   const [state, reload] = useLoad(() => myHolidayYear(api, year), [api, year]);
-  const [saved, setSaved] = useState("");
-  const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading holidays" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -514,20 +503,18 @@ export function MyHolidays({ api, year, today }: { api: ApiClient; year: number;
   const canChoose = !!allowance && typeId !== null && allowance.chosen < allowance.limit && !busy;
   const choose = async (h: Holiday) => {
     setBusy(true);
-    setProblem("");
-    setSaved("");
     const r = await chooseOptionalHoliday(api, typeId!, h.date);
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "ok") setSaved(`${h.name} chosen. It is a holiday for you once approved.`);
-    else setProblem((r.kind === "conflict" && r.code && CHOOSE_PROBLEMS[r.code]) || failMessage(r));
+    if (r.kind === "ok") toasts.success({ title: "Optional holiday chosen", description: `${h.name} chosen. It is a holiday for you once approved.` });
+    else toasts.error({ title: "Couldn't choose the holiday", description: (r.kind === "conflict" && r.code && CHOOSE_PROBLEMS[r.code]) || failMessage(r) });
     reload();
   };
   // PORT-003: the published list as an .ics file, made in the browser (the design's "Add to calendar").
   const addToCalendar = () => {
     const name = icsFileName(year);
     saveFile(name, new Blob([holidaysIcs(holidays, { year, stamp: new Date().toISOString() })], { type: "text/calendar;charset=utf-8" }));
-    setSaved(`${name} downloaded. Open it to add every holiday to Outlook or Google Calendar.`);
+    toasts.success({ title: "Calendar file downloaded", description: `${name} downloaded. Open it to add every holiday to Outlook or Google Calendar.` });
   };
   return (
     <div className="grid gap-4">
@@ -552,14 +539,6 @@ export function MyHolidays({ api, year, today }: { api: ApiClient; year: number;
             : `You have chosen ${allowance.chosen} of ${allowance.limit} optional holidays this year.`}
         </p>
       )}
-      {problem && (
-        <p role="alert" className="rounded-lg bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
-      <p role="status" className={cn("text-[13px] text-ac-fg", saved && "rounded-lg bg-ac-success-soft px-4 py-3")}>
-        {saved}
-      </p>
       <ul aria-label={`Holidays in ${year}`} className={cn(cardClass, "divide-y divide-ac-border overflow-hidden")}>
         {all.map((h) => (
           <HolidayRow key={h.id} h={h} choose={canChoose && h.date > today ? choose : undefined} />

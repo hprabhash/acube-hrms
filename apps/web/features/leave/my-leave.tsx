@@ -7,7 +7,7 @@
 import { dropParam, onQuickAction } from "@/features/shell/header-logic";
 import { useEffect, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { CalendarDays, CircleAlert, HeartPulse, House, Sun, Wallet } from "lucide-react";
+import { CalendarDays, HeartPulse, House, Sun, Wallet } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -22,6 +22,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad, type Loaded } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -142,8 +143,8 @@ export function MyLeave({
   }, [startApplying]);
   // On this page already, the top bar's Apply leave asks by event (IMP-075).
   useEffect(() => onQuickAction("apply-leave", () => setApplying(true)), []);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  // Outcomes are toasts (D-68). A request just sent can be cancelled from its toast: the same cancel
+  // as the row's button, which the server refuses once the request is decided or has started.
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [filter, setFilter] = useState<LeaveRequest["status"] | "all">("all");
 
@@ -154,32 +155,34 @@ export function MyLeave({
   };
 
   async function doCancelWfh(r: WorkFromHome) {
-    setMessage(null);
-    setProblem(null);
     setCancelling(r.id);
     const res = await cancelWorkFromHome(api, r.id);
     setCancelling(null);
     if (res.kind === "signed_out") return goToSignIn();
     if (res.kind === "ok") {
-      setMessage(`Your work from home for ${wfhRange(r)} is cancelled.`);
+      toasts.success({ title: "Work from home cancelled", description: `Your work from home for ${wfhRange(r)} is cancelled.` });
       return reload();
     }
-    setProblem(res.kind === "conflict" ? "This request can no longer be cancelled: it has started, or it was already decided." : failMessage(res));
+    toasts.error({
+      title: "Couldn't cancel the request",
+      description: res.kind === "conflict" ? "This request can no longer be cancelled: it has started, or it was already decided." : failMessage(res),
+    });
     reload();
   }
 
   async function doCancel(r: LeaveRequest) {
-    setMessage(null);
-    setProblem(null);
     setCancelling(r.id);
     const res = await cancel(api, r.id);
     setCancelling(null);
     if (res.kind === "signed_out") return goToSignIn();
     if (res.kind === "ok") {
-      setMessage(`Your ${r.leaveType.name.toLowerCase()} for ${dateRange(r)} is cancelled.`);
+      toasts.success({ title: "Leave cancelled", description: `Your ${r.leaveType.name.toLowerCase()} for ${dateRange(r)} is cancelled.` });
       return reload();
     }
-    setProblem(res.kind === "conflict" ? "This leave can no longer be cancelled: it has started, or it was already decided." : failMessage(res));
+    toasts.error({
+      title: "Couldn't cancel the leave",
+      description: res.kind === "conflict" ? "This leave can no longer be cancelled: it has started, or it was already decided." : failMessage(res),
+    });
     reload();
   }
 
@@ -216,18 +219,6 @@ export function MyLeave({
           <BalanceCells balances={balances.data} label={`Balances for ${year}`} />
         )}
       </section>
-
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
 
       <section aria-labelledby="req-h" className={cn(cardClass, "min-w-0")}>
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
@@ -320,8 +311,7 @@ export function MyLeave({
                             request={r}
                             putFetch={putFetch}
                             onAttached={() => {
-                              setProblem(null);
-                              setMessage(`Your certificate is attached to your ${r.leaveType.name.toLowerCase()}.`);
+                              toasts.success({ title: "Certificate attached", description: `Your certificate is attached to your ${r.leaveType.name.toLowerCase()}.` });
                               reloadRequests();
                             }}
                           />
@@ -364,8 +354,11 @@ export function MyLeave({
           onClose={() => setRequestingWfh(false)}
           onRequested={(r) => {
             setRequestingWfh(false);
-            setProblem(null);
-            setMessage(`Your work from home for ${wfhRange(r)} (${daysLabel(String(r.days))}) is waiting for approval.`);
+            toasts.success({
+              title: "Work from home requested",
+              description: `Your work from home for ${wfhRange(r)} (${daysLabel(String(r.days))}) is waiting for approval.`,
+              actions: [{ label: "Cancel request", onClick: () => void doCancelWfh(r) }],
+            });
             reload();
           }}
         />
@@ -379,8 +372,11 @@ export function MyLeave({
           onClose={() => setApplying(false)}
           onApplied={(r) => {
             setApplying(false);
-            setProblem(null);
-            setMessage(`Your ${r.leaveType.name.toLowerCase()} for ${dateRange(r)} (${daysLabel(r.days)}) is waiting for approval.`);
+            toasts.success({
+              title: "Leave requested",
+              description: `Your ${r.leaveType.name.toLowerCase()} for ${dateRange(r)} (${daysLabel(r.days)}) is waiting for approval.`,
+              actions: [{ label: "Cancel request", onClick: () => void doCancel(r) }],
+            });
             reload();
           }}
         />

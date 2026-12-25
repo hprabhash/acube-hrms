@@ -74,7 +74,7 @@ describe("The maintenance log (D-27 (7))", () => {
     expect(within(dialog).getByText("Rupees, like 2450 or 2450.50.")).toBeTruthy();
     await userEvent.clear(within(dialog).getByLabelText(/^Cost/));
     await userEvent.click(within(dialog).getByRole("button", { name: "Log it" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Logged the service on LAP-0101.");
+    expect((await screen.findByRole("status", { name: "Maintenance logged" })).textContent).toContain("Logged the service on LAP-0101.");
     expect(calls.find((c) => c.url === "/assets/a1/maintenance")?.body).toEqual({
       performedOn: "2026-12-12",
       kind: "service",

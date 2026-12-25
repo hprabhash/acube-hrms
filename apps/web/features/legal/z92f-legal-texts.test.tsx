@@ -53,7 +53,7 @@ describe("the Privacy and Acceptable use pages", () => {
     render(<LegalSettingsForm api={api} />);
     await user.type(await screen.findByLabelText("Privacy notice"), "We keep your records for HR work.");
     await user.click(screen.getByRole("button", { name: "Save texts" }));
-    expect(await screen.findByRole("status")).toHaveProperty("textContent", "Saved. Everyone in the company sees the new texts.");
+    expect((await screen.findByRole("status", { name: "Texts saved" })).textContent).toContain("Saved. Everyone in the company sees the new texts.");
     const put = calls.find((c) => c.method === "PUT")!;
     expect(put.body).toEqual({ privacyText: "We keep your records for HR work.", acceptableUseText: null });
     expect(put.headers.get("If-Match")).toBe('"v1"');

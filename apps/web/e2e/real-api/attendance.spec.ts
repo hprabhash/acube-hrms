@@ -51,12 +51,13 @@ test("an employee checks in and out, and a correction is approved", async ({ bro
   await expect(today.getByRole("button", { name: /^Check (in|out)$/ })).toBeVisible({ timeout: 15_000 });
   if (await today.getByRole("button", { name: "Check out" }).isVisible()) {
     await today.getByRole("button", { name: "Check out" }).click();
-    await expect(main.getByRole("status").filter({ hasText: "Checked out at" })).toBeVisible();
+    // Outcomes are toasts (D-68), outside the page's main region; the newest is first.
+    await expect(emp.getByRole("status").filter({ hasText: "Checked out at" }).first()).toBeVisible();
   }
   await today.getByRole("button", { name: "Check in" }).click();
-  await expect(main.getByRole("status").filter({ hasText: "Checked in at" })).toBeVisible();
+  await expect(emp.getByRole("status").filter({ hasText: "Checked in at" }).first()).toBeVisible();
   await today.getByRole("button", { name: "Check out" }).click();
-  await expect(main.getByRole("status").filter({ hasText: "Checked out at" })).toBeVisible();
+  await expect(emp.getByRole("status").filter({ hasText: "Checked out at" }).first()).toBeVisible();
   await expect(today).toContainText("Checked out at");
 
   // Ask for a correction of an earlier day; a backwards time is refused before sending.
@@ -72,7 +73,7 @@ test("an employee checks in and out, and a correction is approved", async ({ bro
   await expect(dialog).toContainText("Check-out comes after check-in.");
   await dialog.getByLabel("Check-out", { exact: true }).fill("18:15");
   await dialog.getByRole("button", { name: "Send for approval" }).click();
-  await expect(main.getByRole("status").filter({ hasText: "is waiting for approval" })).toBeVisible();
+  await expect(emp.getByRole("status").filter({ hasText: "is waiting for approval" }).first()).toBeVisible();
   await expect(main.getByRole("table", { name: "My corrections" }).getByRole("row", { name: new RegExp(`Client visit ${run}`) })).toContainText("Pending");
 
   // The administrator approves it in Approvals, and sees it in HR's corrections.
@@ -82,7 +83,7 @@ test("an employee checks in and out, and a correction is approved", async ({ bro
   const item = admin.getByRole("list", { name: "Waiting for your decision" }).getByRole("listitem").filter({ hasText: `Client visit ${run}` });
   await expect(item).toContainText("09:15 – 18:15");
   await item.getByRole("button", { name: new RegExp(`^Approve ${c.name}'s correction for`) }).click();
-  await expect(admin.getByRole("status").filter({ hasText: `Approved ${c.name}'s correction` })).toBeVisible();
+  await expect(admin.getByRole("status").filter({ hasText: `Approved ${c.name}'s correction` }).first()).toBeVisible();
   await admin.goto("/hr/attendance");
   await admin.getByRole("main").getByRole("button", { name: "Approved" }).click({ timeout: 15_000 });
   await expect(admin.getByRole("table", { name: "Corrections" })).toContainText(`Client visit ${run}`);

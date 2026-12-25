@@ -14,6 +14,7 @@ import type { ApiClient, Schemas } from "@acube/api-client";
 import { CircleAlert } from "lucide-react";
 import { Busy, ErrorState, LoadingRows, cardClass, inputClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { call, failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
@@ -84,7 +85,6 @@ export function LegalSettingsForm({ api }: { api: ApiClient }) {
   const [draft, setDraft] = useState<Record<LegalKind, string> | null>(null);
   const [errors, setErrors] = useState<Partial<Record<LegalKind, string>>>({});
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const id = useId();
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading the privacy and acceptable use texts" />;
@@ -95,7 +95,6 @@ export function LegalSettingsForm({ api }: { api: ApiClient }) {
   const values: Record<LegalKind, string> = draft ?? { privacy: s.privacyText ?? "", acceptable_use: s.acceptableUseText ?? "" };
 
   async function save() {
-    setMessage(null);
     setProblem(null);
     const e: Partial<Record<LegalKind, string>> = {};
     for (const k of ["privacy", "acceptable_use"] as const) if (values[k].trim().length > LEGAL_MAX) e[k] = "Keep it to 20,000 characters.";
@@ -107,7 +106,7 @@ export function LegalSettingsForm({ api }: { api: ApiClient }) {
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
       setDraft(null);
-      setMessage("Saved. Everyone in the company sees the new texts.");
+      toasts.success({ title: "Texts saved", description: "Saved. Everyone in the company sees the new texts." });
       return reload();
     }
     if (r.kind === "invalid" && r.fields.privacyText) return setErrors({ privacy: "Keep it to 20,000 characters." });
@@ -132,11 +131,6 @@ export function LegalSettingsForm({ api }: { api: ApiClient }) {
         </p>
       </div>
       <AreaLockNote lock={lock} />
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
       {problem && (
         <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
           <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />

@@ -21,6 +21,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { runToast, toasts } from "@/components/app/toast";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
@@ -43,22 +44,14 @@ import {
   type DelegationDraft,
 } from "./approvals-logic";
 
-function Notice({ message, problem }: { message: string | null; problem: string | null }) {
-  return (
-    <>
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
-    </>
-  );
+// Outcomes are toasts (D-68); a refusal that blocks the settings form stays inline beside it.
+function Problem({ problem }: { problem: string | null }) {
+  return problem ? (
+    <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+      <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+      {problem}
+    </p>
+  ) : null;
 }
 
 type Draft = { reminderWorkingDays: string; escalationWorkingDays: string; delegationEnabled: boolean; hrStepWorkFromHome: boolean; hrStepCorrections: boolean };
@@ -68,7 +61,6 @@ export function ApprovalSettingsForm({ api, canManage }: { api: ApiClient; canMa
   const [area] = useLoad(() => listPolicySettings(api), [api]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   if (state.kind === "loading") return <LoadingRows rows={3} label="Loading the approval settings" />;
@@ -86,7 +78,6 @@ export function ApprovalSettingsForm({ api, canManage }: { api: ApiClient; canMa
   };
 
   async function save() {
-    setMessage(null);
     setProblem(null);
     const e = settingsError(d);
     setErrors(e);
@@ -107,7 +98,7 @@ export function ApprovalSettingsForm({ api, canManage }: { api: ApiClient; canMa
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
       setDraft(null);
-      setMessage("Approval settings saved. The next hourly run of reminders uses them.");
+      toasts.success({ title: "Settings saved", description: "Approval settings saved. The next hourly run of reminders uses them." });
       return reload();
     }
     if (r.kind === "invalid") {
@@ -141,7 +132,7 @@ export function ApprovalSettingsForm({ api, canManage }: { api: ApiClient; canMa
           {lockLine(setting.lock)}. An org admin unlocks it in Admin › Policy settings.
         </p>
       )}
-      <Notice message={message} problem={problem} />
+      <Problem problem={problem} />
       <form
         className="grid gap-4"
         onSubmit={(e) => {
@@ -244,8 +235,6 @@ export function MyDelegations({ api, meId, today }: { api: ApiClient; meId: stri
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dialogProblem, setDialogProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
 
   if (state.kind === "loading") return <LoadingRows rows={2} label="Loading your delegations" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -263,7 +252,13 @@ export function MyDelegations({ api, meId, today }: { api: ApiClient; meId: stri
     if (r.kind === "ok") {
       setOpen(false);
       setDraft(EMPTY);
-      setMessage(`${r.data.to.displayName} decides your approvals from ${dayLabel(r.data.startDate)} to ${dayLabel(r.data.endDate)}.`);
+      // Undo cancels the delegation just made (the same call as its Cancel button).
+      const made = r.data;
+      toasts.success({
+        title: "Approvals delegated",
+        description: `${made.to.displayName} decides your approvals from ${dayLabel(made.startDate)} to ${dayLabel(made.endDate)}.`,
+        actions: [{ label: "Undo", onClick: () => void undoCreate(made) }],
+      });
       return reload();
     }
     if (r.kind === "invalid") {
@@ -274,16 +269,35 @@ export function MyDelegations({ api, meId, today }: { api: ApiClient; meId: stri
     setDialogProblem(delegationProblem(r) ?? failMessage(r));
   }
 
+  async function undoCreate(d: ApprovalDelegation) {
+    await runToast(() => cancelDelegation(api, d.id), {
+      loading: { title: "Undoing the delegation…" },
+      done: (r) => {
+        if (r.kind === "signed_out") {
+          goToSignIn();
+          return null;
+        }
+        return r.kind === "ok"
+          ? { phase: "success", title: "Delegation undone", description: `${d.to.displayName} no longer decides for you.` }
+          : { phase: "error", title: "Couldn't undo the delegation", description: delegationProblem(r) ?? failMessage(r) };
+      },
+    });
+    reload();
+  }
+
   async function cancel(d: ApprovalDelegation) {
-    setMessage(null);
-    setProblem(null);
     setBusy(d.id);
     const r = await cancelDelegation(api, d.id);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     // Z-31c (KL-133): a running delegation is ended early; one not yet started is cancelled.
-    if (r.kind === "ok") setMessage(d.status === "active" ? `Delegation ended. ${d.to.displayName} no longer decides for you.` : "Delegation cancelled.");
-    else setProblem(delegationProblem(r) ?? failMessage(r));
+    if (r.kind === "ok")
+      toasts.success(
+        d.status === "active"
+          ? { title: "Delegation ended", description: `Delegation ended. ${d.to.displayName} no longer decides for you.` }
+          : { title: "Delegation cancelled", description: "Delegation cancelled." },
+      );
+    else toasts.error({ title: d.status === "active" ? "Couldn't end the delegation" : "Couldn't cancel the delegation", description: delegationProblem(r) ?? failMessage(r) });
     reload();
   }
 
@@ -316,7 +330,6 @@ export function MyDelegations({ api, meId, today }: { api: ApiClient; meId: stri
         )}
       </div>
       {!enabled && <p className="text-[13px] text-ac-muted">Your company has turned delegation off.</p>}
-      <Notice message={message} problem={problem} />
       {shown.length === 0 ? (
         enabled && <EmptyState title="No delegations">Delegate your approvals before you go on leave.</EmptyState>
       ) : (

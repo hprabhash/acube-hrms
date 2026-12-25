@@ -8,7 +8,7 @@
 // follows the choice, Edit and "Publish now" on drafts and scheduled posts, the status segment
 // (so an archived post can be found and restored), "Email requested" (KL-108), and each card
 // button named with its post (the candidate's accessibility rules win over L1049).
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, Plus } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFirstErrorFocus } from "@/components/app/first-error-focus";
@@ -50,7 +50,8 @@ import {
   type Field,
   type When,
 } from "./announcement-logic";
-import { FlashMessage, ghostSmall, PinnedChip, PostIcon, postCardClass, Problem, Segment, StatusBadge, type Flash } from "./announcement-parts";
+import { ghostSmall, PinnedChip, PostIcon, postCardClass, Problem, Segment, StatusBadge } from "./announcement-parts";
+import { toasts } from "@/components/app/toast";
 
 // IMP-136: a post published now notifies its readers (IMP-135); one that comes out on its own at
 // its scheduled time does not yet, so the words promise the notification only for publishing now.
@@ -89,31 +90,22 @@ export function HrAnnouncements({ api, timeZone, now }: { api: ApiClient; timeZo
   const [pins, setPins] = useState<{ of: unknown; map: Record<string, Post> }>({ of: null, map: {} });
   const pinned = pins.of === state ? pins.map : {};
   const [form, setForm] = useState<{ post: Post | null } | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const undo = useRef<HTMLButtonElement>(null);
   const clock = () => now ?? new Date();
 
-  // After Archive the card and its button are gone: focus moves to Undo.
-  useEffect(() => {
-    if (flash?.action) undo.current?.focus();
-  }, [flash]);
-
-  function say(f: Flash) {
-    setProblem(null);
-    setFlash(f);
+  // Outcomes are toasts (D-68): archived posts can be restored from the toast (Undo); toasts are
+  // reachable with Alt+T, so focus is not moved.
+  function say(f: { title: string; detail?: string; action?: { label: string; run: () => void } }) {
+    toasts.success({ title: f.title, description: f.detail, actions: f.action ? [{ label: f.action.label, onClick: f.action.run }] : undefined });
   }
 
   async function act(p: Post, action: Action) {
     setBusy(p.id);
-    setProblem(null);
     const r = await ACTIONS[action](api, p.id);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") {
-      setFlash(null);
-      setProblem(refusal(r));
+      toasts.error({ title: "Couldn't update the announcement", description: refusal(r) });
       return;
     }
     if (action === "pin" || action === "unpin") {
@@ -167,8 +159,6 @@ export function HrAnnouncements({ api, timeZone, now }: { api: ApiClient; timeZo
           </button>
         }
       />
-      {flash && <FlashMessage flash={flash} actionRef={undo} />}
-      {problem && <Problem>{problem}</Problem>}
       {body}
       {form && (
         <AnnouncementForm

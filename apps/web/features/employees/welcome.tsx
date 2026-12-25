@@ -14,6 +14,7 @@ import { Check } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { EmptyState, ErrorState, LoadingRows, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { DocumentsPanel } from "@/features/files/documents";
@@ -35,7 +36,6 @@ export function WelcomeSteps({ api, timeZone }: { api: ApiClient; timeZone: stri
   const [step, setStep] = useState<Open>("about");
   const [saved, setSaved] = useState<{ data: MyProfile; etag?: string } | null>(null);
   const [drawer, setDrawer] = useState<"bank" | "pan" | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading your details" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
   const current = saved ?? { data: state.data, etag: state.etag };
@@ -52,7 +52,6 @@ export function WelcomeSteps({ api, timeZone }: { api: ApiClient; timeZone: stri
   const at = STEPS.findIndex((s) => s.key === step);
   const first = employee.preferredName ?? employee.firstName;
   const go = (n: number) => {
-    setMessage(null);
     setStep(STEPS[n]!.key);
   };
 
@@ -86,11 +85,6 @@ export function WelcomeSteps({ api, timeZone }: { api: ApiClient; timeZone: stri
           );
         })}
       </ol>
-      {message && (
-        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
       <section aria-labelledby="welcome-step-h" className="grid min-w-0 gap-4">
         <h2 id="welcome-step-h" className="text-[18px] font-semibold text-ac-fg">
           {`Step ${at + 1} of ${STEPS.length}: ${STEPS[at]!.label}`}
@@ -102,7 +96,7 @@ export function WelcomeSteps({ api, timeZone }: { api: ApiClient; timeZone: stri
             etag={current.etag}
             onSaved={(data, etag) => {
               setSaved({ data, etag });
-              setMessage("Contact details saved.");
+              toasts.success({ title: "Contact details saved", description: "Contact details saved." });
             }}
           />
         )}
@@ -146,8 +140,8 @@ export function WelcomeSteps({ api, timeZone }: { api: ApiClient; timeZone: stri
           </Link>
         )}
       </div>
-      {drawer === "bank" && <BankChangeDrawer api={api} onClose={() => setDrawer(null)} onDone={(t) => { setDrawer(null); setMessage(t); }} />}
-      {drawer === "pan" && <PanChangeDialog api={api} onClose={() => setDrawer(null)} onDone={(t) => { setDrawer(null); setMessage(t); }} />}
+      {drawer === "bank" && <BankChangeDrawer api={api} onClose={() => setDrawer(null)} onDone={(t) => { setDrawer(null); toasts.success({ title: "Bank change submitted", description: t }); }} />}
+      {drawer === "pan" && <PanChangeDialog api={api} onClose={() => setDrawer(null)} onDone={(t) => { setDrawer(null); toasts.success({ title: "PAN correction submitted", description: t }); }} />}
     </div>
   );
 }

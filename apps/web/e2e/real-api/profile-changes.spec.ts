@@ -41,7 +41,7 @@ test("an employee's bank change is approved in the inbox and becomes their prima
   const edit = uma.getByRole("dialog", { name: "Edit contact details" });
   await edit.getByLabel("Current city (optional)").fill(`Madurai ${seed}`);
   await edit.getByRole("button", { name: "Save changes" }).click();
-  await expect(uma.getByRole("main").getByRole("status")).toContainText("Contact details saved");
+  await expect(uma.getByRole("status").filter({ hasText: "Contact details saved" })).toBeVisible();
   await expect(contact).toContainText(`Madurai ${seed}`);
   await expect(uma.getByRole("main").getByRole("region", { name: "Held by HR" })).toContainText("Employee ID");
 
@@ -58,7 +58,7 @@ test("an employee's bank change is approved in the inbox and becomes their prima
   await drawer.getByRole("radio", { name: "Savings" }).click();
   await drawer.getByRole("checkbox", { name: "Make this my primary account for salary" }).check();
   await drawer.getByRole("button", { name: "Submit for approval" }).click();
-  await expect(main.getByRole("status")).toContainText("Bank change submitted", { timeout: 15_000 });
+  await expect(uma.getByRole("status").filter({ hasText: "Bank change submitted" })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByRole("region", { name: "Waiting for approval" })).toContainText(`account ending ${last4}`);
   await expect(main.getByRole("button", { name: "Change bank account" })).toBeDisabled();
   await expect(main).not.toContainText(number);
@@ -82,7 +82,8 @@ test("an employee's bank change is approved in the inbox and becomes their prima
   await sheet.getByRole("button", { name: "Reveal" }).click();
   await expect(sheet).toContainText(number);
   await sheet.getByRole("button", { name: "Approve" }).click();
-  await expect(admin.getByRole("main").getByRole("status")).toContainText("Approved Uma U's bank change.");
+  // Outcomes are toasts (D-68), outside the page's main region; the newest is first.
+  await expect(admin.getByRole("status", { name: "Change approved" }).first()).toContainText("Approved Uma U's bank change.");
 
   // Uma sees the new primary account, masked, the request approved, and a notification.
   await uma.goto("/me/profile/bank");

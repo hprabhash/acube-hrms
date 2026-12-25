@@ -39,7 +39,8 @@ test("the administrator sees sending off without SMTP and saves the sender", asy
   await main.getByLabel("From name").fill(name);
   await main.getByLabel("Reply-to address").fill("people-desk@tenant-a.example");
   await main.getByRole("button", { name: "Save" }).click();
-  await expect(main.getByRole("status")).toContainText("No notification email is sent while sending is off", { timeout: 15_000 });
+  // The outcome is a toast (D-68), outside the page's main region.
+  await expect(page.getByRole("status", { name: "Email sending saved" })).toContainText("No notification email is sent while sending is off", { timeout: 15_000 });
   await page.reload();
   await expect(page.getByRole("main").getByLabel("From name")).toHaveValue(name, { timeout: 15_000 });
   await expect(page.getByRole("main")).toContainText("Source: Company setting");

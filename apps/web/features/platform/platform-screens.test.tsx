@@ -131,8 +131,9 @@ describe("CompaniesView", () => {
     expect(a.create).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Northstar Labs", slug: "northstar-labs", employeeIdPrefix: "NSL", timezone: "Asia/Kolkata", adminEmail: "deepa@northstar.example" }),
     );
-    const status = screen.getByRole("status");
-    expect(status.textContent).toContain("Northstar Labs created");
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    const status = await screen.findByRole("status", { name: "Northstar Labs created" });
+    expect(status.textContent).toContain("invitation is emailed");
     expect(status.textContent).not.toContain("deepa@");
     expect(within(screen.getByRole("table", { name: "Companies" })).getByText("Northstar Labs")).toBeTruthy();
     // A new company's first administrator is invited, not active, until the overview says otherwise.
@@ -171,7 +172,7 @@ describe("CompaniesView", () => {
     await user.type(within(confirm).getByLabelText("Reason"), "Owner asked to pause");
     await user.click(within(confirm).getByRole("button", { name: "Suspend company" }));
     expect(a.changeStatus).toHaveBeenCalledWith("1", "suspend", "Owner asked to pause");
-    expect(screen.getByRole("status").textContent).toContain("Kestrel Labs suspended");
+    expect((await screen.findByRole("status", { name: "Kestrel Labs suspended" })).textContent).toContain("Nobody can sign in. Data is kept.");
   });
 
   // Z-50a (D-33; IMP-359): the trial and seats, set by hand with a reason (no billing, X-24).

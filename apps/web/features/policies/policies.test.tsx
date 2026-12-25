@@ -193,7 +193,8 @@ describe("HrPolicies", () => {
     await user.click(within(detail).getByRole("tab", { name: /Acknowledgements/ }));
     expect(await axeViolations(container)).toEqual([]);
     await user.click(within(detail).getByRole("button", { name: "Remind 2 waiting" }));
-    expect(await within(detail).findByText("2 people were reminded in the app.")).toBeTruthy();
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Reminders sent" })).textContent).toContain("2 people were reminded in the app.");
     expect(calls.some((c) => c.method === "POST" && c.url === "/hr/policies/d1/remind")).toBe(true);
   });
 
@@ -203,7 +204,8 @@ describe("HrPolicies", () => {
     render(<HrPolicies api={api} timeZone="Asia/Kolkata" today="2026-12-17" />);
     await user.click(await screen.findByRole("button", { name: /Employee handbook/ }));
     await user.click(await screen.findByRole("button", { name: "Remind 2 waiting" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("reminded in the last 24 hours");
+    // A refusal of the action is an error toast (D-68).
+    expect((await screen.findByRole("alert", { name: "Couldn't send the reminders" })).textContent).toContain("reminded in the last 24 hours");
   });
 
   it("refuses a file that is not a PDF before uploading anything", async () => {

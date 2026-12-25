@@ -11,6 +11,7 @@ import { createApiClient, type ApiClient, type Schemas } from "@acube/api-client
 import { CircleAlert, Lock } from "lucide-react";
 import { Busy, ErrorState, LoadingRows, buttonClass, cardClass, inputClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { call, failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
@@ -36,7 +37,6 @@ export function RecordSettingsForm({ api, canManage }: { api: ApiClient; canMana
   const [travelError, setTravelError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const id = useId();
   if (state.kind === "loading") return <LoadingRows rows={3} label="Loading the employee records settings" />;
@@ -50,7 +50,6 @@ export function RecordSettingsForm({ api, canManage }: { api: ApiClient; canMana
   const travel = travelDraft ?? String(s.travelReminderDays);
 
   async function save() {
-    setMessage(null);
     setProblem(null);
     const e = daysError(days);
     const t = daysError(travel);
@@ -64,9 +63,10 @@ export function RecordSettingsForm({ api, canManage }: { api: ApiClient; canMana
     if (r.kind === "ok") {
       setDraft(null);
       setTravelDraft(null);
-      setMessage(
-        `Saved. Certifications are reminded ${r.data.certificationReminderDays} days before they expire, passports and visas ${r.data.travelReminderDays} days before.`,
-      );
+      toasts.success({
+        title: "Reminders saved",
+        description: `Saved. Certifications are reminded ${r.data.certificationReminderDays} days before they expire, passports and visas ${r.data.travelReminderDays} days before.`,
+      });
       return reload();
     }
     if (r.kind === "invalid" && r.fields.certificationReminderDays) return setError("Enter 1 to 365 days.");
@@ -96,11 +96,6 @@ export function RecordSettingsForm({ api, canManage }: { api: ApiClient; canMana
         <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           {lockLine(setting.lock)}. An org admin unlocks it in Admin › Policy settings.
-        </p>
-      )}
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
         </p>
       )}
       {problem && (

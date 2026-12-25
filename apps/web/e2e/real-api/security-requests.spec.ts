@@ -67,7 +67,8 @@ test("a sensitive grant waits for a second administrator, who approves it", asyn
   await expect(dialog.getByText("Needs a second approval")).toBeVisible();
   await dialog.getByRole("button", { name: "Request approval" }).click();
   await expect(dialog).toBeHidden();
-  await expect(panel.getByRole("status")).toContainText("under Security requests");
+  // Outcomes are toasts (D-68), outside the page's main region.
+  await expect(page.getByRole("status", { name: "Sent for approval" })).toContainText("under Security requests");
   await expect(panel.getByRole("table", { name: "Grants" }).getByRole("row", { name: /HR/ })).toHaveCount(0);
 
   // The requester may cancel, never approve.
@@ -90,7 +91,7 @@ test("a sensitive grant waits for a second administrator, who approves it", asyn
   sheet = second.getByRole("dialog", { name: "Grant HR to Sekar Target" });
   await expect(sheet.getByText(/^Approval binds role version \d+$/)).toBeVisible();
   await sheet.getByRole("button", { name: "Approve" }).click();
-  await expect(main2.getByRole("status")).toContainText("Approved. Sekar Target now has HR.");
+  await expect(second.getByRole("status", { name: "Request approved" })).toContainText("Approved. Sekar Target now has HR.");
   await expect(main2.getByText("No pending security requests")).toBeVisible();
   await other.close();
 
@@ -109,7 +110,9 @@ test("a sensitive grant waits for a second administrator, who approves it", asyn
   const on = page.getByRole("dialog", { name: "Enable Sekar Target's sign-in?" });
   await on.getByLabel("Reason").selectOption("Issue resolved");
   await on.getByRole("button", { name: "Enable sign-in" }).click();
-  await expect(panel.getByRole("status")).toContainText("Re-enabling Sekar Target needs a second approval. A request was created under Security requests.");
+  await expect(
+    page.getByRole("status", { name: "Sent for approval" }).filter({ hasText: "Re-enabling Sekar Target needs a second approval. A request was created under Security requests." }),
+  ).toBeVisible();
 
   // The second administrator approves it; Sekar can sign in again.
   const again = await browser.newContext();
@@ -121,7 +124,7 @@ test("a sensitive grant waits for a second administrator, who approves it", asyn
   sheet = approver.getByRole("dialog", { name: "Re-enable sign-in for Sekar Target" });
   await expect(sheet.getByText("Approval is bound to Sekar Target's access as it was when asked")).toBeVisible();
   await sheet.getByRole("button", { name: "Approve" }).click();
-  await expect(main3.getByRole("status")).toContainText("Approved. Sekar Target can sign in again.");
+  await expect(approver.getByRole("status", { name: "Request approved" })).toContainText("Approved. Sekar Target can sign in again.");
   await again.close();
   panel = await openSekar(page);
   await expect(panel.getByRole("button", { name: "Disable sign-in" })).toBeVisible();
@@ -139,7 +142,7 @@ test("a role change that adds a sensitive permission waits for a second administ
   await main.getByRole("button", { name: "Edit permissions for Project manager" }).click();
   await main.getByRole("table", { name: "Permissions in the Project manager role" }).getByRole("checkbox", { name: "Use employees.records.view" }).check();
   await main.getByRole("button", { name: "Save changes" }).click();
-  await expect(main.getByRole("status").filter({ hasText: "needs a second approval" })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Sent for approval" }).filter({ hasText: "needs a second approval" })).toBeVisible();
 
   // The second administrator approves it; the role then has the code.
   const other = await browser.newContext();
@@ -151,7 +154,7 @@ test("a role change that adds a sensitive permission waits for a second administ
   const sheet = second.getByRole("dialog", { name: "Change Project manager" });
   await expect(sheet.getByText("Use of employees.records.view")).toBeVisible();
   await sheet.getByRole("button", { name: "Approve" }).click();
-  await expect(main2.getByRole("status")).toContainText("Approved. Project manager has the new permissions.");
+  await expect(second.getByRole("status", { name: "Request approved" })).toContainText("Approved. Project manager has the new permissions.");
   await other.close();
 
   await page.goto("/admin/users?tab=roles");

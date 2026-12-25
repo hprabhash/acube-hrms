@@ -23,6 +23,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad, type Loaded } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listBranches, type Branch } from "@/features/organization/org-client";
@@ -158,7 +159,6 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
   const [dialog, setDialog] = useState<"create" | "details" | "retire" | null>(null);
 
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading roles" />;
@@ -195,16 +195,19 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
     if (!draft) return;
     setSaving(true);
     setProblem(null);
-    setMessage("");
     const r = await changeRolePermissions(api, role.id, role.version, pairsOf(draft));
     setSaving(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
       setDraft(null);
-      setMessage(
+      // Outcomes are toasts (D-68); a refused save stays beside the editor.
+      toasts.success(
         isPending(r.data)
-          ? `This change needs a second approval. A request was created under Security requests; ${role.name} stays as it is until it is approved.`
-          : `${role.name} saved. Holders get the new permissions at their next request.`,
+          ? {
+              title: "Sent for approval",
+              description: `This change needs a second approval. A request was created under Security requests; ${role.name} stays as it is until it is approved.`,
+            }
+          : { title: "Permissions saved", description: `${role.name} saved. Holders get the new permissions at their next request.` },
       );
       return reload();
     }
@@ -271,11 +274,12 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
             setDraft(null);
             setProblem(null);
             setSelected(created.id);
-            setMessage(
-              pending
+            toasts.success({
+              title: "Role created",
+              description: pending
                 ? `${created.name} created. Its permissions from ${base} include sensitive ones, so they wait for a second administrator under Security requests.`
                 : `${created.name} created. Based on ${base}. Assign people from the list.`,
-            );
+            });
             reload();
           }}
         />
@@ -287,7 +291,7 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
           onClose={() => setDialog(null)}
           onSaved={(r) => {
             setDialog(null);
-            setMessage(`${r.name} saved.`);
+            toasts.success({ title: "Role details saved", description: `${r.name} saved.` });
             reload();
           }}
         />
@@ -301,7 +305,8 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
           onClose={() => setDialog(null)}
           onDone={() => {
             setDialog(null);
-            setMessage(`${role.name} retired.`);
+            // No Undo: a retired role can't be brought back.
+            toasts.success({ title: "Role retired", description: `${role.name} retired.` });
             reload();
           }}
         />
@@ -332,7 +337,6 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
               className={buttonClass}
               aria-label={`Edit permissions for ${role.name}`}
               onClick={() => {
-                setMessage("");
                 setProblem(null);
                 setDraft({ use: new Set(use), assign: new Set(assign) });
               }}
@@ -343,9 +347,6 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
           <p className="w-full text-[13px] text-ac-muted">Version {role.version}</p>
           {role.description && <p className="w-full text-[13px] break-words text-ac-fg-2">{role.description}</p>}
         </div>
-        <p role="status" className={cn("text-[13px] text-ac-fg", message && "mx-5 mt-4 rounded-lg bg-ac-success-soft px-4 py-3")}>
-          {message}
-        </p>
         {problem && (
           <p role="alert" className="mx-5 mt-4 rounded-lg bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
             {problem}
@@ -714,13 +715,12 @@ function PersonAccess({
   const [grants, reload] = useLoad(() => listUserRoles(api, account.id), [api, account.id]);
   const [dialog, setDialogState] = useState<Dialog>(null);
   const setDialog = (d: Dialog) => {
-    if (d) {
-      setMessage(null);
-      setActionFail(null);
-    }
+    if (d) setActionFail(null);
     setDialogState(d);
   };
-  const [message, setMessage] = useState<string | null>(null);
+  // Outcomes are toasts (D-68), with no Undo: grants notify or wait for approval, and sign-outs,
+  // forgotten browsers, recoveries and sign-in changes can't be taken back from a toast.
+  const say = (title: string, description: string) => toasts.success({ title, description });
   const [actionFail, setActionFail] = useState<string | null>(null);
   const branchName = useMemo(() => new Map((dir.branches ?? []).map((b) => [b.id, b.name])), [dir.branches]);
   const roleById = useMemo(() => new Map((dir.roles ?? []).map((r) => [r.id, r])), [dir.roles]);
@@ -792,11 +792,6 @@ function PersonAccess({
               </>
             )}
           </div>
-        )}
-        {message && (
-          <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-            {message}
-          </p>
         )}
         {actionFail && (
           <p role="alert" className="rounded-lg bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
@@ -951,9 +946,9 @@ function PersonAccess({
           allowAll={assignScope.all}
           sensitive={sensitive}
           onClose={() => setDialog(null)}
-          onDone={(text) => {
+          onDone={(title, text) => {
             setDialog(null);
-            setMessage(text);
+            say(title, text);
             reload();
           }}
         />
@@ -968,7 +963,7 @@ function PersonAccess({
           onClose={() => setDialog(null)}
           onDone={() => {
             setDialog(null);
-            setMessage(`${dialog.grant.role.name} revoked.`);
+            say("Role revoked", `${dialog.grant.role.name} revoked.`);
             reload();
           }}
         />
@@ -982,7 +977,7 @@ function PersonAccess({
           onClose={() => setDialog(null)}
           onDone={() => {
             setDialog(null);
-            setMessage(`${name} is signed out of every session.`);
+            say("Signed out everywhere", `${name} is signed out of every session.`);
           }}
         />
       )}
@@ -995,7 +990,7 @@ function PersonAccess({
           onClose={() => setDialog(null)}
           onDone={() => {
             setDialog(null);
-            setMessage(`${name}'s trusted browsers were forgotten. Their next sign-in asks for two-step verification again.`);
+            say("Trusted browsers forgotten", `${name}'s trusted browsers were forgotten. Their next sign-in asks for two-step verification again.`);
           }}
         />
       )}
@@ -1004,10 +999,10 @@ function PersonAccess({
           api={api}
           account={account}
           onClose={() => setDialog(null)}
-          onDone={(text, a) => {
+          onDone={(title, text, a) => {
             setDialog(null);
             if (a) onAccount(a);
-            setMessage(text);
+            say(title, text);
           }}
         />
       )}
@@ -1022,7 +1017,7 @@ function PersonAccess({
             reloadHistory();
             if (!a) return;
             onAccount(a);
-            setMessage(`${name}'s sign-in is disabled. Every session was signed out.`);
+            say("Sign-in disabled", `${name}'s sign-in is disabled. Every session was signed out.`);
           }}
         />
       )}
@@ -1035,9 +1030,9 @@ function PersonAccess({
           onDone={(a) => {
             setDialog(null);
             reloadHistory();
-            if (!a) return setMessage(`Re-enabling ${name} needs a second approval. A request was created under Security requests.`);
+            if (!a) return void say("Sent for approval", `Re-enabling ${name} needs a second approval. A request was created under Security requests.`);
             onAccount(a);
-            setMessage(`${name} can sign in again. Old sessions stay signed out.`);
+            say("Sign-in enabled", `${name} can sign in again. Old sessions stay signed out.`);
           }}
         />
       )}
@@ -1079,7 +1074,7 @@ function GrantDialog({
   allowAll: boolean;
   sensitive: ReadonlySet<string>;
   onClose: () => void;
-  onDone: (message: string) => void;
+  onDone: (title: string, message: string) => void;
 }) {
   const [roleId, setRoleId] = useState("");
   const [all, setAll] = useState(allowAll);
@@ -1101,8 +1096,8 @@ function GrantDialog({
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") return setProblem(grantProblem(r, name));
-    if (isPending(r.data)) return onDone(`Request sent for approval. ${role.name} for ${name} is waiting for a second administrator, under Security requests.`);
-    onDone(`${role.name} granted.`);
+    if (isPending(r.data)) return onDone("Sent for approval", `Request sent for approval. ${role.name} for ${name} is waiting for a second administrator, under Security requests.`);
+    onDone("Role granted", `${role.name} granted.`);
   }
 
   return (
@@ -1377,7 +1372,7 @@ function RecoverDialog({
   api: ApiClient;
   account: Account;
   onClose: () => void;
-  onDone: (text: string, account?: Account) => void;
+  onDone: (title: string, text: string, account?: Account) => void;
 }) {
   const [action, setAction] = useState<Recovery["action"] | null>(null);
   const [email, setEmail] = useState("");
@@ -1401,8 +1396,8 @@ function RecoverDialog({
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
-      if (isPending(r.data)) return onDone(`Recovering ${name}'s account needs a second approval. A request was created under Security requests.`);
-      return onDone(done[action], r.data);
+      if (isPending(r.data)) return onDone("Sent for approval", `Recovering ${name}'s account needs a second approval. A request was created under Security requests.`);
+      return onDone("Account recovered", done[action], r.data);
     }
     setProblem(
       r.kind === "forbidden"

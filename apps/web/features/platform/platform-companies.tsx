@@ -12,7 +12,7 @@ import { buttonClass, Busy, cardClass, dangerClass, EmptyState, ErrorState, inpu
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts, type ToastContent } from "@/components/app/toast";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import {
   changeStatus,
@@ -93,7 +93,6 @@ export function CompaniesView({
   const [view, setView] = useState<"table" | "cards">("table");
   const [adding, setAdding] = useState(!!openAdd);
   const [open, setOpen] = useState<string | null>(openId && initial.some((c) => c.id === openId) ? openId : null);
-  const [flash, setFlash] = useState<Flash>(null);
   const shown = filterCompanies(companies, status, query);
   const count = (s: StatusFilter) => filterCompanies(companies, s, "").length;
   const current = companies.find((c) => c.id === open) ?? null;
@@ -129,8 +128,6 @@ export function CompaniesView({
           ))}
         </dl>
       </div>
-
-      {flash && <FlashMessage flash={flash} />}
 
       <section aria-label="Company list" className={cn(cardClass, "grid gap-3 p-4")}>
         <div className="flex flex-wrap items-center gap-2">
@@ -266,7 +263,9 @@ export function CompaniesView({
             replace(t);
             setCreated((c) => [...c, { id: t.id, name: t.name, status: t.status, createdAt: t.createdAt, suspendedAt: t.suspendedAt, employees: 0, activeUsers: 0, lastSignInOn: null, openRequests: 0, firstAdminPending: true, reissueAvailableAt: null }]);
             setAdding(false);
-            setFlash({ title: `${t.name} created`, detail: "The first administrator's invitation is emailed." });
+            // Outcomes are toasts (D-68), with no Undo: creating, suspending and reactivating email or
+            // block people, so they aren't taken back from a toast.
+            toasts.success({ title: `${t.name} created`, description: "The first administrator's invitation is emailed." });
           }}
         />
       )}
@@ -279,7 +278,7 @@ export function CompaniesView({
           onChanged={(t, said) => {
             replace(t);
             setOpen(null);
-            setFlash(said);
+            toasts.success(said);
           }}
         />
       )}
@@ -438,11 +437,12 @@ function CompanySheet({
   health: Pick<CompanyHealth, "status" | "firstAdminPending">;
   actions: CompaniesActions;
   onClose: () => void;
-  onChanged: (t: Tenant, said: Flash) => void;
+  onChanged: (t: Tenant, said: ToastContent) => void;
 }) {
   const [tab, setTab] = useState<"overview" | "settings">("overview");
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // Re-issue fires inside the open sheet, where a modal hides the toaster, so its outcome stays here.
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const tabsId = useId();
@@ -585,7 +585,7 @@ function CompanySheet({
             onClose={() => setConfirm(null)}
             onDone={(t) => {
               setConfirm(null);
-              onChanged(t, confirm.to === "suspend" ? { title: `${t.name} suspended`, detail: "Nobody can sign in. Data is kept." } : { title: `${t.name} reactivated`, detail: "People can sign in again." });
+              onChanged(t, confirm.to === "suspend" ? { title: `${t.name} suspended`, description: "Nobody can sign in. Data is kept." } : { title: `${t.name} reactivated`, description: "People can sign in again." });
             }}
           />
         )}

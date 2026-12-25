@@ -106,7 +106,7 @@ describe("RetentionSettingsPage", () => {
     await user.clear(months);
     await user.type(months, "84");
     await user.click(screen.getByRole("button", { name: "Save retention periods" }));
-    expect(await screen.findByText("Saved as a new version. It applies after 7 days.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Retention periods saved" })).textContent).toContain("Saved as a new version. It applies after 7 days.");
     const put = calls.find((c) => c.method === "PUT")!;
     expect(put.headers.get("If-Match")).toBe('"100"');
     expect(put.body).toEqual({ attendance: 84, leave: null, timesheets: 36, helpdesk: null, notifications: null, documents: null, formerEmployeeDetails: null });
@@ -168,7 +168,7 @@ describe("ErasurePage", () => {
     expect(await axeViolations(dialog)).toEqual([]);
     await user.click(within(dialog).getByRole("checkbox"));
     await user.click(within(dialog).getByRole("button", { name: "Ask for approval" }));
-    expect(await screen.findByText("Asked. Another HR person approves or rejects the request.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Erasure requested" })).textContent).toContain("Asked. Another HR person approves or rejects the request.");
     const post = calls.find((c) => c.method === "POST")!;
     expect(post.body).toEqual({ employeeId: "p1", reason: "Asked by the former employee in writing." });
     expect(post.headers.get("Idempotency-Key")).toBeTruthy();
@@ -216,12 +216,14 @@ describe("ErasurePage", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/This cannot be undone/)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Erase now" }));
-    expect(await screen.findByText("Erased. The audit log records what was erased, as counts only.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Data erased" })).textContent).toContain("Erased. The audit log records what was erased, as counts only.");
     const approve = calls.find((c) => c.url.endsWith("/approve"))!;
     expect(approve.headers.get("If-Match")).toBe('"1"');
     expect(approve.body).toEqual({ confirm: true, note: null });
-    await user.click(within((await screen.findAllByRole("listitem"))[1]!).getByRole("button", { name: "Cancel request" }));
-    expect(await screen.findByText("The request is cancelled. Nothing was erased.")).toBeTruthy();
+    // The list of requests by name: the toast region is a list too.
+    const list = screen.getByRole("list", { name: "Erasure requests" });
+    await user.click(within(within(list).getAllByRole("listitem")[1]!).getByRole("button", { name: "Cancel request" }));
+    expect((await screen.findByRole("status", { name: "Request cancelled" })).textContent).toContain("The request is cancelled. Nothing was erased.");
   });
 
   it("shows the refusal when the request was decided meanwhile", async () => {

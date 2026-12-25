@@ -15,7 +15,7 @@ import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Switch } from "@/components/ui/switch";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { DOMAIN_MESSAGE, checkDomain, listIntegrations, setGoogleAllowed, setGoogleDomains, type Integration } from "./integrations-client";
 import { CATEGORY, INITIALS, cardOf } from "./integrations-logic";
 
@@ -28,8 +28,6 @@ const TONE = {
 export function IntegrationsPage({ api }: { api: ApiClient }) {
   const [state, reload] = useLoad(() => listIntegrations(api), [api]);
   const [list, setList] = useState<Integration[] | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -42,13 +40,11 @@ export function IntegrationsPage({ api }: { api: ApiClient }) {
 
   async function toggleGoogle(allowed: boolean) {
     setBusy(true);
-    setFlash(null);
-    setProblem(null);
     const r = await setGoogleAllowed(api, allowed);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") {
       setBusy(false);
-      setProblem(r.kind === "stale" ? "The settings changed meanwhile. Try again." : failMessage(r));
+      toasts.error({ title: "Couldn't change Google sign-in", description: r.kind === "stale" ? "The settings changed meanwhile. Try again." : failMessage(r) });
       return;
     }
     const confirmed = r.data.googleSignInAllowed;
@@ -58,18 +54,17 @@ export function IntegrationsPage({ api }: { api: ApiClient }) {
     if (next.kind === "ok") setList(Array.from(next.data.data));
     // The refresh failed: show the switch the server confirmed, never the old state (Codex, IMP-151).
     else setList((l) => l && l.map((i) => (i.key === "google_sign_in" && i.google ? withGoogle(i, confirmed) : i)));
-    setFlash(
+    // Outcomes are toasts (D-68), with no Undo: this switch decides who can sign in.
+    toasts.success(
       allowed
-        ? { title: "Google sign-in turned on", detail: "People with a linked Google account can sign in with it again." }
-        : { title: "Google sign-in turned off", detail: "Nobody in the company can sign in with Google until you turn it back on. Their links are kept." },
+        ? { title: "Google sign-in turned on", description: "People with a linked Google account can sign in with it again." }
+        : { title: "Google sign-in turned off", description: "Nobody in the company can sign in with Google until you turn it back on. Their links are kept." },
     );
   }
 
   /** Saves the company's Google domains; a refusal of the list comes back for the field. */
   async function saveDomains(domains: string[]): Promise<string | null> {
     setBusy(true);
-    setFlash(null);
-    setProblem(null);
     const r = await setGoogleDomains(api, domains);
     if (r.kind === "signed_out") {
       goToSignIn();
@@ -81,7 +76,7 @@ export function IntegrationsPage({ api }: { api: ApiClient }) {
         const code = r.fields.googleSignInDomains;
         return code === "not_allowed" ? DOMAIN_MESSAGE.not_allowed : DOMAIN_MESSAGE.invalid;
       }
-      setProblem(r.kind === "stale" ? "The settings changed meanwhile. Try again." : failMessage(r));
+      toasts.error({ title: "Couldn't save the domains", description: r.kind === "stale" ? "The settings changed meanwhile. Try again." : failMessage(r) });
       return null;
     }
     const confirmed = Array.from(r.data.googleSignInDomains);
@@ -93,14 +88,12 @@ export function IntegrationsPage({ api }: { api: ApiClient }) {
     }
     if (next.kind === "ok") setList(Array.from(next.data.data));
     else setList((l) => l && l.map((i) => (i.key === "google_sign_in" && i.google ? { ...i, google: { ...i.google, domains: confirmed } } : i)));
-    setFlash({ title: "Google domains saved", detail: "Only Google accounts managed by your company at these domains can sign in." });
+    toasts.success({ title: "Google domains saved", description: "Only Google accounts managed by your company at these domains can sign in." });
     return null;
   }
 
   return (
     <div className="grid gap-4">
-      {flash && <FlashMessage flash={flash} />}
-      {problem && <ErrorState message={problem} />}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(330px,100%),1fr))] gap-4">
         {list.map((i) => (
           <IntegrationCard key={i.key} integration={i} busy={busy} onGoogle={(v) => void toggleGoogle(v)} onDomains={saveDomains} />
