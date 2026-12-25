@@ -54,3 +54,6 @@ __pycache__/
 *.tfvars
 !*.tfvars.example
 backend.hcl
+
+# Go race detector results (ops/scripts/go-race-docker.sh)
+/test-results-race/
