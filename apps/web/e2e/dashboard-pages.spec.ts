@@ -25,7 +25,7 @@ test("dashboard", async ({ page }, info) => {
   for (const name of [
     "Today",
     "Next holiday",
-    "Requests",
+    "Timesheets & requests",
     "Assigned projects",
     "Upcoming holidays",
     "Recent notifications",

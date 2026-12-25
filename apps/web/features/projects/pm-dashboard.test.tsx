@@ -127,6 +127,8 @@ describe("PmDashboard", () => {
     expect(within(kpis).getByText("Waiting for you")).toBeTruthy();
     expect(within(kpis).getByText("56 h")).toBeTruthy();
     expect(within(kpis).getByText("In 2 timesheets")).toBeTruthy();
+    // UX-A-040: the export's table icon for submitted hours (PMDashboard.dc.html kpis).
+    expect(within(kpis).getByText("Submitted hours").closest("div")!.parentElement!.querySelector("svg.lucide-panels-top-left")).not.toBeNull();
     expect(within(kpis).getByText("Approved · Nov")).toBeTruthy();
     expect(within(kpis).getByText("58 h")).toBeTruthy();
     expect(within(kpis).getByText("50 h on billable work")).toBeTruthy();

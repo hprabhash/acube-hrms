@@ -18,13 +18,14 @@ test("people overview", async ({ page }, info) => {
     "Key figures",
     "Attendance today",
     "Department distribution",
-    "Leave this month",
+    /^Leave overview · /,
     "Waiting for you",
   ])
     await expect(main.getByRole("region", { name })).toBeVisible();
+  // UX-A-035: who is on leave today is a figure and a disclosure in the one leave card.
   await expect(
-    main.getByRole("region", { name: "On leave today" }),
-  ).toContainText("on leave");
+    main.getByRole("region", { name: /^Leave overview · / }),
+  ).toContainText("on leave today");
   // Z-92d (D-46): today's late arrivals and outside-office check-ins.
   await expect(main.getByRole("region", { name: "Attendance today" })).toContainText("Late arrivals3");
   await expect(main.getByRole("region", { name: "Attendance today" })).toContainText("Outside office2");

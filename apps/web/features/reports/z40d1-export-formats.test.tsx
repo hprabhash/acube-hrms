@@ -26,7 +26,7 @@ function api() {
 }
 
 describe("export formats", () => {
-  it("exports the report on screen as CSV by default, or as Excel or PDF", async () => {
+  it("exports the report on screen as CSV, Excel or PDF, one button each", async () => {
     const { api: a, calls } = api();
     const openUrl = vi.fn();
     const { container } = render(<Reports api={a} today="2026-12-23" available={["leave"]} canExport openUrl={openUrl} />);
@@ -36,11 +36,11 @@ describe("export formats", () => {
     await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
     expect(exports()[0]).not.toHaveProperty("format");
 
-    await userEvent.selectOptions(screen.getByLabelText("File type"), "xlsx");
+    // UX-E-418: one button per format, no file type select.
+    expect(screen.queryByLabelText("File type")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Export Excel" }));
     expect(exports()[1]).toMatchObject({ report: "leave", from: "2026-01-01", to: "2026-12-23", format: "xlsx" });
 
-    await userEvent.selectOptions(screen.getByLabelText("File type"), "pdf");
     await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
     expect(exports()[2]).toMatchObject({ format: "pdf" });
     expect(openUrl).toHaveBeenCalledTimes(3);

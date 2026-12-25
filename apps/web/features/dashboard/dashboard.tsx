@@ -9,11 +9,14 @@
 // hours by day and by project.
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { CalendarDays, ChevronRight, Clock, History, FolderKanban } from "lucide-react";
+import { Calendar, ChevronRight, ClipboardList, Clock, LogIn, LogOut } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import {
+  Busy,
+  buttonClass,
   cardClass,
   ErrorState,
+  IconTip,
   LoadingRows,
   primaryClass,
   StatusPill,
@@ -91,7 +94,6 @@ const dayMonth = (d: string) =>
 const weekday = (d: string) => WEEKDAYS[new Date(`${d}T00:00:00Z`).getUTCDay()];
 /** "Friday, 25 Dec". */
 const dayDate = (d: string) => `${weekday(d)}, ${dayMonth(d)}`;
-const longDate = (d: string) => `${dayDate(d)} ${d.slice(0, 4)}`;
 const FULL_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 /** "Saturday, 12 December 2026", as the design's hero writes it. */
 const fullDate = (d: string) => `${weekday(d)}, ${Number(d.slice(8, 10))} ${FULL_MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
@@ -127,12 +129,12 @@ function Card({
       aria-labelledby={id}
       className={cn(cardClass, "flex min-w-0 flex-col", className)}
     >
-      <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3">
+      <div className="flex items-start justify-between gap-3 px-5 pt-[18px] pb-3.5">
         <div className="min-w-0">
-          <h2 id={id} className="text-[15px] font-semibold text-ac-fg">
+          <h2 id={id} className="text-[15px] leading-[22px] font-semibold text-ac-fg">
             {title}
           </h2>
-          {note && <p className="mt-0.5 text-[12px] text-ac-muted">{note}</p>}
+          {note && <p className="mt-0.5 text-[12px] leading-[18px] text-ac-muted">{note}</p>}
         </div>
         {action}
       </div>
@@ -180,6 +182,11 @@ function Body<T>({
 const Muted = ({ children }: { children: ReactNode }) => (
   <p className="text-[13px] text-ac-muted">{children}</p>
 );
+
+// UX-A-025: list cards' rows run the card's full width (Main.dc.html L1160-1212: `padding:12px
+// 20px; border-top:1px solid var(--border)`), out of the padded body and to its bottom edge.
+const fullBleed = "-mx-5 -mb-4";
+const rowClass = "flex gap-3 border-t border-ac-border px-5 py-3";
 
 export type DashboardProps = {
   api: ApiClient;
@@ -258,20 +265,25 @@ function EmployeeDashboard(p: DashboardProps) {
             </div>
           </Hero>
           <NextHoliday state={holidays} retry={retryHolidays} today={today} />
-          <PinnedAnnouncements api={api} timeZone={timeZone} />
         </div>
         <Today api={api} today={today} timeZone={timeZone} branch={position?.branch.name ?? null} />
       </div>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <ThisWeek api={api} today={today} />
-        <LeaveBalances state={balances} year={year} />
+      {/* UX-A-022: the export's rows (Main.dc.html L1113-1170): This week, Leave balance and
+          "Timesheets & requests" side by side at 1.5 / 1 / 1.1, then projects, holidays and
+          notifications at 1.2 / 1 / 1.2; each wraps under the others when there is no room. */}
+      <div className="flex flex-wrap items-stretch gap-5">
+        <ThisWeek api={api} today={today} className="flex-[1.5_1_460px]" />
+        <LeaveBalances state={balances} year={year} className="flex-[1_1_300px]" />
+        <Requests api={api} weeks={weeks} className="flex-[1.1_1_300px]" />
       </div>
-      <Requests api={api} weeks={weeks} />
-      <div className="grid gap-5 lg:grid-cols-3">
-        <Projects api={api} today={today} />
-        <UpcomingHolidays state={holidays} retry={retryHolidays} />
-        <Notifications api={api} timeZone={timeZone} today={today} />
+      <div className="flex flex-wrap items-stretch gap-5">
+        <Projects api={api} today={today} className="flex-[1.2_1_320px]" />
+        <UpcomingHolidays state={holidays} retry={retryHolidays} className="flex-[1_1_260px]" />
+        <Notifications api={api} timeZone={timeZone} today={today} className="flex-[1.2_1_320px]" />
       </div>
+      {/* An addition to the export (IMP-116 point 9): HR's pinned posts, in a row of their own
+          after the export's rows, so the export's composition above is unchanged (UX-A-022). */}
+      <PinnedAnnouncements api={api} timeZone={timeZone} />
     </div>
   );
 }
@@ -312,7 +324,7 @@ function Hero({
         </span>
         <div className="min-w-0">
           <span className="dhero-date">
-            <CalendarDays aria-hidden="true" className="size-3" strokeWidth={1.75} />
+            <Calendar aria-hidden="true" className="size-3" strokeWidth={1.75} />
             {fullDate(today)}
           </span>
           <h1 id={id} className="mt-1.5 text-[26px] leading-8 font-[650] tracking-[-0.02em] text-ac-fg">
@@ -403,7 +415,7 @@ function LeaveTile({
       label="Leave balance"
       value={dayCount(s.total)}
       detail={s.parts.join(" · ") || "No allowance set"}
-      icon={<CalendarDays className="size-4" />}
+      icon={<Calendar className="size-4" />}
     />
   );
 }
@@ -439,7 +451,7 @@ function TimesheetTile({
       value={`${week?.actualHours ?? 0} h`}
       detail={detail}
       tone="warning"
-      icon={<Clock className="size-4" />}
+      icon={<ClipboardList className="size-4" />}
     />
   );
 }
@@ -502,14 +514,14 @@ function Today({
     setFresh(null);
     retry();
   };
+  const headId = useId();
+  // UX-A-018: the export's `.datt` card (Main.dc.html L1078-1110): "Today" with the status pill
+  // at the right, the ring beside one column of facts, the timeline, then the actions.
   return (
-    <Card
-      title="Today"
-      note={longDate(today)}
-      action={<MoreLink href="/attendance">Attendance</MoreLink>}
-    >
-      <Body state={state} retry={reload} what="attendance">
-        {(t) => {
+    <section aria-labelledby={headId} className="enter datt">
+      {state.kind === "ok" ? (
+        (() => {
+          const t = state.data;
           const last = t.punches.at(-1);
           const words =
             t.checkedIn && last
@@ -517,67 +529,101 @@ function Today({
               : last
                 ? `Checked out at ${clock(last.punchedAt, timeZone)}`
                 : "Not checked in yet";
+          const view = dayShift ? shiftView(dayShift, t.punches, now, timeZone, t.checkedIn) : null;
+          const worked = duration(workedMinutes(t.punches, now));
           return (
-            <div className="grid gap-4">
-              <div className="flex flex-wrap items-center gap-2">
+            <>
+              <div className="flex items-center gap-2.5">
+                <h2 id={headId} className="flex-1 text-[15px] font-semibold text-ac-fg">
+                  Today
+                </h2>
                 <span className={cn("dpill", t.checkedIn ? "bg-ac-success-soft text-ac-success" : "bg-ac-surface-2 text-ac-fg-2")}>
                   <span aria-hidden="true" className={cn("dpill-dot", t.checkedIn && "live")} />
-                  {t.checkedIn ? "Checked in" : "Not checked in"}
+                  {words}
                 </span>
-                <p className="text-[14px] font-medium text-ac-fg">{words}</p>
               </div>
-              {dayShift && <ShiftRing view={shiftView(dayShift, t.punches, now, timeZone, t.checkedIn)} worked={duration(workedMinutes(t.punches, now))} />}
-              {t.punches.length > 0 && (
-                // The design's facts beside the ring (Main.dc.html `.datt-dl`), with the location
-                // (Z-51g, IMP-365): the branch, and the latest punch's geofence result where it is on.
-                <dl className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-                  {[
-                    { k: "First check-in", v: clock(t.punches.find((x) => x.direction === "in")?.punchedAt ?? t.punches[0]!.punchedAt, timeZone) },
-                    { k: t.checkedIn ? "Worked so far" : "Worked today", v: duration(workedMinutes(t.punches, now)) },
-                    {
-                      k: dayShift && t.checkedIn ? "Shift ends" : "Last check-out",
-                      v: (() => {
-                        if (dayShift && t.checkedIn) return shiftView(dayShift, t.punches, now, timeZone, true).ends;
-                        const out = t.punches.filter((x) => x.direction === "out").at(-1);
-                        return out ? clock(out.punchedAt, timeZone) : "Not yet";
-                      })(),
-                    },
-                    ...(branch ? [{ k: "Location", v: locationText(branch, t.punches.at(-1)?.location) }] : []),
-                  ].map((f) => (
-                    <div key={f.k} className="min-w-0">
-                      <dt className="text-[11px] text-ac-muted">{f.k}</dt>
-                      <dd className="text-[13px] font-semibold break-words text-ac-fg tabular-nums">{f.v}</dd>
-                    </div>
-                  ))}
-                </dl>
+              {(view || t.punches.length > 0) && (
+                <div className="datt-row">
+                  {view && <ShiftRing view={view} worked={worked} />}
+                  {t.punches.length > 0 && (
+                    // The design's facts beside the ring (Main.dc.html `.datt-dl`), with the location
+                    // (Z-51g, IMP-365): the branch, and the latest punch's geofence result where it is on.
+                    <dl className="datt-dl">
+                      {[
+                        { k: "First check-in", v: clock(t.punches.find((x) => x.direction === "in")?.punchedAt ?? t.punches[0]!.punchedAt, timeZone) },
+                        { k: t.checkedIn ? "Worked so far" : "Worked today", v: worked },
+                        {
+                          k: dayShift && t.checkedIn ? "Shift ends" : "Last check-out",
+                          v: (() => {
+                            if (view && t.checkedIn) return view.ends;
+                            const out = t.punches.filter((x) => x.direction === "out").at(-1);
+                            return out ? clock(out.punchedAt, timeZone) : "Not yet";
+                          })(),
+                        },
+                        ...(branch ? [{ k: "Location", v: locationText(branch, t.punches.at(-1)?.location) }] : []),
+                      ].map((f) => (
+                        <div key={f.k} className="min-w-0">
+                          <dt className="text-[11px] text-ac-muted">{f.k}</dt>
+                          <dd className="text-[13px] font-semibold break-words text-ac-fg tabular-nums">{f.v}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                </div>
               )}
+              {view?.line && <DayLine line={view.line} />}
               {error && (
                 <p role="alert" className="text-[13px] text-ac-error">
                   {error}
                 </p>
               )}
               <div className="flex gap-2">
+                {/* UX-A-019: the export's 40px action with its leading icon (log-out while checked
+                    in, log-in otherwise) and the busy dots while the punch is saved. */}
                 <button
                   type="button"
-                  className={cn(primaryClass, "h-10 flex-1 rounded-[10px] text-[14px]")}
+                  className={cn(
+                    t.checkedIn ? buttonClass : primaryClass,
+                    "relative h-10 flex-1 rounded-[10px] text-[14px] font-semibold",
+                    t.checkedIn && "border-ac-border-strong",
+                  )}
                   disabled={busy}
                   onClick={() => void go(t.checkedIn ? "out" : "in")}
                 >
-                  {t.checkedIn ? "Check out" : "Check in"}
+                  <Busy busy={busy} label={t.checkedIn ? "Checking out" : "Checking in"}>
+                    {t.checkedIn ? (
+                      <LogOut aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />
+                    ) : (
+                      <LogIn aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />
+                    )}
+                    {t.checkedIn ? "Check out" : "Check in"}
+                  </Busy>
                 </button>
-                <Link
-                  href="/attendance"
-                  aria-label="Attendance history"
-                  className="grid size-10 shrink-0 place-items-center rounded-[10px] border border-ac-border-strong bg-ac-card text-ac-fg hover:bg-ac-hover"
-                >
-                  <History aria-hidden="true" className="size-4" strokeWidth={1.75} />
-                </Link>
+                {/* UX-A-020: the export's clock, with its tooltip. */}
+                <IconTip tip="Attendance history">
+                  <Link
+                    href="/attendance"
+                    aria-label="Attendance history"
+                    className="ac-hit grid size-10 shrink-0 place-items-center rounded-[10px] border border-ac-border-strong bg-ac-card text-ac-fg outline-none hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
+                  >
+                    <Clock aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                  </Link>
+                </IconTip>
               </div>
-            </div>
+            </>
           );
-        }}
-      </Body>
-    </Card>
+        })()
+      ) : (
+        <>
+          <h2 id={headId} className="text-[15px] font-semibold text-ac-fg">
+            Today
+          </h2>
+          <Body state={state} retry={reload} what="attendance">
+            {() => null}
+          </Body>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -640,7 +686,7 @@ const BAR_COLOURS = ["var(--ac-c2)", "var(--ac-c4)", "var(--ac-c6)", "var(--ac-c
 const LONG_DAYS: Record<string, string> = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday" };
 
 /** The design's "This week" card: actual hours per day, and last week by project. */
-function ThisWeek({ api, today }: { api: ApiClient; today: string }) {
+function ThisWeek({ api, today, className }: { api: ApiClient; today: string; className?: string }) {
   const ws = mondayOf(today);
   const prev = addDays(ws, -7);
   const [cur, retry] = useLoad(() => myWeek(api, ws), [api, ws]);
@@ -652,7 +698,7 @@ function ThisWeek({ api, today }: { api: ApiClient; today: string }) {
     .map((b) => `${LONG_DAYS[b.day]} ${b.future ? "not yet" : `${b.hours}${b.isToday ? " so far" : ""}`}`)
     .join(", ");
   return (
-    <section aria-labelledby={id} className={cn(cardClass, "enter enter-3 flex min-w-0 flex-col")}>
+    <section aria-labelledby={id} className={cn(cardClass, "enter enter-3 flex min-w-0 flex-col", className)}>
       <div className="flex items-start gap-3 px-5 pt-[18px] pb-3.5">
         <div className="min-w-0 flex-1">
           <h2 id={id} className="text-[15px] leading-[22px] font-semibold text-ac-fg">
@@ -741,14 +787,15 @@ function ThisWeek({ api, today }: { api: ApiClient; today: string }) {
 
 function DateTile({ date }: { date: string }) {
   return (
+    // UX-A-027: the export's 44px tile (Main.dc.html L1193-1197): the month on a band at the top.
     <span
       aria-hidden="true"
-      className="grid w-12 shrink-0 justify-items-center rounded-lg border border-ac-border bg-ac-card py-1"
+      className="w-11 shrink-0 overflow-hidden rounded-[4px] border border-ac-border text-center"
     >
-      <span className="text-[11px] font-semibold text-ac-muted uppercase">
+      <span className="block bg-ac-surface-2 py-0.5 text-[10px] font-semibold tracking-[.06em] text-ac-muted uppercase">
         {MONTHS[Number(date.slice(5, 7)) - 1]}
       </span>
-      <span className="text-[18px] leading-6 font-bold text-ac-fg">
+      <span className="block py-0.5 text-[16px] font-semibold text-ac-fg tabular-nums">
         {Number(date.slice(8, 10))}
       </span>
     </span>
@@ -758,9 +805,11 @@ function DateTile({ date }: { date: string }) {
 function LeaveBalances({
   state,
   year,
+  className,
 }: {
   state: Loaded<LeaveBalance[]>;
   year: number;
+  className?: string;
 }) {
   // Loading and failure are shown once, by the leave tile above, from the same load.
   if (state.kind !== "ok") return null;
@@ -768,12 +817,18 @@ function LeaveBalances({
     <Card
       title="Leave balance"
       note={`Available days for ${year}`}
-      action={<MoreLink href="/leave">Apply</MoreLink>}
+      // UX-A-024: the export's outlined 32px button; it opens the apply dialog on Leave.
+      action={
+        <Link href="/leave?apply=1" className={cn(buttonClass, "shrink-0 border-ac-border-strong")}>
+          Apply
+        </Link>
+      }
+      className={className}
     >
       {state.data.length === 0 ? (
         <Muted>No leave types yet.</Muted>
       ) : (
-        <ul className="grid gap-3">
+        <ul className="grid gap-3.5">
           {state.data.map((b) => {
             const allowance =
               b.allowance == null
@@ -788,22 +843,28 @@ function LeaveBalances({
                   )
                 : 0;
             return (
-              <li key={b.leaveType.id} className="grid gap-1">
+              <li key={b.leaveType.id} className="grid gap-1.5">
                 <div className="flex justify-between gap-3 text-[13px]">
                   <span className="text-ac-fg">{b.leaveType.name}</span>
-                  <span className="text-ac-fg-2">
-                    {available == null
-                      ? "No allowance"
-                      : `${available} of ${allowance} days`}
+                  <span className="text-ac-muted tabular-nums">
+                    {available == null ? (
+                      "No allowance"
+                    ) : (
+                      <>
+                        <strong className="font-semibold text-ac-fg">{available}</strong>
+                        {` of ${allowance} days`}
+                      </>
+                    )}
                   </span>
                 </div>
                 {available != null && (
+                  // UX-A-024: a 6px bar on the surface-2 track with the --c2 fill, radius 3.
                   <span
                     aria-hidden="true"
-                    className="h-1.5 overflow-hidden rounded-full bg-ac-hover"
+                    className="h-1.5 overflow-hidden rounded-[3px] bg-ac-surface-2"
                   >
                     <span
-                      className="block h-full rounded-full bg-ac-primary"
+                      className="block h-full rounded-[3px] bg-(--ac-c2)"
                       style={{ width: `${pct}%` }}
                     />
                   </span>
@@ -817,7 +878,7 @@ function LeaveBalances({
   );
 }
 
-function Requests({ api, weeks }: { api: ApiClient; weeks: Loaded<Weeks> }) {
+function Requests({ api, weeks, className }: { api: ApiClient; weeks: Loaded<Weeks>; className?: string }) {
   const [leave, retry] = useLoad(() => myRequests(api), [api]);
   const state: Loaded<RecentItem[]> =
     leave.kind === "loading" || weeks.kind === "loading"
@@ -850,23 +911,24 @@ function Requests({ api, weeks }: { api: ApiClient; weeks: Loaded<Weeks> }) {
             };
   return (
     <Card
-      title="Requests"
-      note="Your leave and timesheets, newest first"
-      action={<MoreLink href="/leave">Leave</MoreLink>}
+      title="Timesheets & requests"
+      note="Your submissions and where they are"
+      action={<MoreLink href="/timesheets">Timesheet</MoreLink>}
+      className={className}
     >
       <Body state={state} retry={retry} what="requests">
         {(items) =>
           items.length === 0 ? (
             <Muted>Nothing yet.</Muted>
           ) : (
-            <ul className="divide-y divide-ac-border">
+            <ul className={fullBleed}>
               {items.map((r) => (
                 <li
                   key={`${r.kind}-${r.id}`}
-                  className="flex items-center justify-between gap-3 py-2.5"
+                  className={cn(rowClass, "items-start justify-between")}
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-[14px] text-ac-fg">
+                    <span className="block truncate text-[13px] font-medium text-ac-fg">
                       {r.title}
                     </span>
                     <span className="block text-[12px] text-ac-muted">
@@ -884,13 +946,14 @@ function Requests({ api, weeks }: { api: ApiClient; weeks: Loaded<Weeks> }) {
   );
 }
 
-function Projects({ api, today }: { api: ApiClient; today: string }) {
+function Projects({ api, today, className }: { api: ApiClient; today: string; className?: string }) {
   const [state, retry] = useLoad(() => listMyAssignments(api), [api]);
   return (
     <Card
       title="Assigned projects"
       note="Projects you can log time against"
       action={<MoreLink href="/me/projects">All</MoreLink>}
+      className={className}
     >
       <Body state={state} retry={retry} what="projects">
         {(page) => {
@@ -904,17 +967,18 @@ function Projects({ api, today }: { api: ApiClient; today: string }) {
           return current.length === 0 ? (
             <Muted>No current assignments.</Muted>
           ) : (
-            <ul className="divide-y divide-ac-border">
+            <ul className={fullBleed}>
               {current.map((a) => (
-                <li key={a.id} className="flex items-center gap-3 py-2.5">
+                <li key={a.id} className={cn(rowClass, "items-center")}>
+                  {/* UX-A-026: the project's code in a 4px-radius soft tile (Main.dc.html L1178). */}
                   <span
                     aria-hidden="true"
-                    className="grid size-8 shrink-0 place-items-center rounded-lg bg-ac-primary-soft text-ac-primary-soft-fg"
+                    className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-[4px] bg-ac-primary-soft text-[11px] font-bold text-ac-primary-soft-fg uppercase"
                   >
-                    <FolderKanban className="size-4" />
+                    {a.project.code.slice(0, 3)}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] text-ac-fg">
+                    <span className="block truncate text-[13px] font-medium text-ac-fg">
                       {a.project.name}
                     </span>
                     <span className="block truncate text-[12px] text-ac-muted">
@@ -943,15 +1007,18 @@ function Projects({ api, today }: { api: ApiClient; today: string }) {
 function UpcomingHolidays({
   state,
   retry,
+  className,
 }: {
   state: Loaded<Upcoming>;
   retry: () => void;
+  className?: string;
 }) {
   return (
     <Card
       title="Upcoming holidays"
       note="Your branch and the whole organisation"
       action={<MoreLink href="/holidays">All</MoreLink>}
+      className={className}
     >
       <Body state={state} retry={retry} what="holidays">
         {({ list, partial }) =>
@@ -964,7 +1031,7 @@ function UpcomingHolidays({
                   <li key={h.id} className="flex items-center gap-3">
                     <DateTile date={h.date} />
                     <span>
-                      <span className="block text-[14px] text-ac-fg">
+                      <span className="block text-[13px] font-medium text-ac-fg">
                         {h.name}
                       </span>
                       <span className="block text-[12px] text-ac-muted">
@@ -1000,9 +1067,9 @@ function PinnedAnnouncements({ api, timeZone }: { api: ApiClient; timeZone: stri
           return pinned.length === 0 ? (
             <Muted>Nothing is pinned right now.</Muted>
           ) : (
-            <ul className="divide-y divide-ac-border">
+            <ul className={fullBleed}>
               {pinned.map((p) => (
-                <li key={p.id} className="flex items-center gap-3 py-2.5">
+                <li key={p.id} className={cn(rowClass, "items-center")}>
                   <PostIcon size="sm" />
                   <span className="min-w-0 flex-1">
                     <Link href={`/announcements#announcement-${p.id}`} className={cn("block text-[14px] break-words text-ac-fg hover:underline", !p.read && "font-semibold")}>
@@ -1027,10 +1094,12 @@ function Notifications({
   api,
   timeZone,
   today,
+  className,
 }: {
   api: ApiClient;
   timeZone: string;
   today: string;
+  className?: string;
 }) {
   const [state, retry] = useLoad(() => listNotifications(api, { limit: 10 }), [api]);
   return (
@@ -1038,6 +1107,7 @@ function Notifications({
       title="Recent notifications"
       note="Last 7 days"
       action={<MoreLink href="/notifications">View all</MoreLink>}
+      className={className}
     >
       <Body state={state} retry={retry} what="notifications">
         {(page) => {
@@ -1045,11 +1115,11 @@ function Notifications({
           return recent.length === 0 ? (
             <Muted>You are all caught up.</Muted>
           ) : (
-            <ul className="divide-y divide-ac-border">
+            <ul className={fullBleed}>
               {recent.map((n) => {
                 const href = safePath(n.linkPath);
                 return (
-                  <li key={n.id} className="flex gap-2.5 py-3">
+                  <li key={n.id} className={cn(rowClass, "gap-2.5")}>
                     <span
                       aria-hidden="true"
                       className={cn(
@@ -1089,61 +1159,61 @@ function Notifications({
   );
 }
 
-/** The ring of time worked against the day's shift and the day's timeline (Z-51c, IMP-348;
- * Main.dc.html `.datt`). Both are images with a text equivalent. */
+/** The ring of time worked against the day's shift (Z-51c, IMP-348; Main.dc.html `.datt`): an
+ * image with a text equivalent. */
 function ShiftRing({ view, worked }: { view: ShiftView; worked: string }) {
   const c = 2 * Math.PI * 48;
   return (
-    <div className="grid gap-3">
-      <div className="flex items-center gap-4">
-        <div className="relative size-[112px] shrink-0">
-          <svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label={`${worked} worked of a ${view.shiftWords} shift`}>
-            <circle cx="56" cy="56" r="48" fill="none" strokeWidth="10" className="stroke-ac-surface-2" />
-            <circle
-              cx="56"
-              cy="56"
-              r="48"
-              fill="none"
-              strokeWidth="10"
-              strokeLinecap="round"
-              transform="rotate(-90 56 56)"
-              className="stroke-ac-primary transition-[stroke-dasharray] duration-500 motion-reduce:transition-none"
-              strokeDasharray={`${((c * view.percent) / 100).toFixed(1)} ${c.toFixed(1)}`}
-            />
-          </svg>
-          <div aria-hidden="true" className="absolute inset-0 grid place-content-center text-center">
-            <span className="text-[20px] font-bold tracking-tight text-ac-fg tabular-nums">{worked}</span>
-            <span className="text-[11px] text-ac-muted">of {view.shiftWords} shift</span>
-          </div>
-        </div>
+    <div className="relative size-[112px] shrink-0">
+      <svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label={`${worked} worked of a ${view.shiftWords} shift`}>
+        <circle cx="56" cy="56" r="48" fill="none" strokeWidth="10" className="stroke-ac-surface-2" />
+        <circle
+          cx="56"
+          cy="56"
+          r="48"
+          fill="none"
+          strokeWidth="10"
+          strokeLinecap="round"
+          transform="rotate(-90 56 56)"
+          className="stroke-ac-primary transition-[stroke-dasharray] duration-500 motion-reduce:transition-none"
+          strokeDasharray={`${((c * view.percent) / 100).toFixed(1)} ${c.toFixed(1)}`}
+        />
+      </svg>
+      <div aria-hidden="true" className="absolute inset-0 grid place-content-center text-center">
+        <span className="text-[20px] font-bold tracking-tight text-ac-fg tabular-nums">{worked}</span>
+        <span className="text-[11px] text-ac-muted">of {view.shiftWords} shift</span>
       </div>
-      {view.line && (
-        <div>
-          <div role="img" aria-label={view.line.label} className="relative h-2.5 rounded-[5px] bg-ac-surface-2">
-            <span
-              className="absolute inset-y-0 rounded-[5px] bg-[repeating-linear-gradient(135deg,var(--ac-border)_0_2px,transparent_2px_6px)]"
-              style={{ left: `${view.line.shift.left}%`, width: `${view.line.shift.width}%` }}
-            />
-            {view.line.work.map((w, i) => (
-              <span key={i} className="absolute inset-y-0 rounded-[5px] bg-ac-primary" style={{ left: `${w.left}%`, width: `${w.width}%` }} />
-            ))}
-            {view.line.now != null && (
-              <span className="absolute -top-1 -ml-px h-[18px] w-0.5 rounded-[1px] bg-ac-fg shadow-[0_0_0_3px_var(--ac-card)]" style={{ left: `${view.line.now}%` }} />
-            )}
-          </div>
-          <div aria-hidden="true" className="relative mt-1.5 h-4 text-[11px] text-ac-muted tabular-nums">
-            {view.line.ticks.map((t, i, all) => (
-              <span
-                key={t.label}
-                className={cn("absolute top-0", i === 0 ? "" : i === all.length - 1 && t.at >= 95 ? "-translate-x-full" : "-translate-x-1/2")}
-                style={{ left: `${t.at}%` }}
-              >
-                {t.label}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
+    </div>
+  );
+}
+
+/** The day's timeline under the ring (Main.dc.html `.dline`): an image with a text equivalent. */
+function DayLine({ line }: { line: NonNullable<ShiftView["line"]> }) {
+  return (
+    <div>
+      <div role="img" aria-label={line.label} className="relative h-2.5 rounded-[5px] bg-ac-surface-2">
+        <span
+          className="absolute inset-y-0 rounded-[5px] bg-[repeating-linear-gradient(135deg,var(--ac-border)_0_2px,transparent_2px_6px)]"
+          style={{ left: `${line.shift.left}%`, width: `${line.shift.width}%` }}
+        />
+        {line.work.map((w, i) => (
+          <span key={i} className="absolute inset-y-0 rounded-[5px] bg-ac-primary" style={{ left: `${w.left}%`, width: `${w.width}%` }} />
+        ))}
+        {line.now != null && (
+          <span className="absolute -top-1 -ml-px h-[18px] w-0.5 rounded-[1px] bg-ac-fg shadow-[0_0_0_3px_var(--ac-card)]" style={{ left: `${line.now}%` }} />
+        )}
+      </div>
+      <div aria-hidden="true" className="relative mt-1.5 h-4 text-[11px] text-ac-muted tabular-nums">
+        {line.ticks.map((t, i, all) => (
+          <span
+            key={t.label}
+            className={cn("absolute top-0", i === 0 ? "" : i === all.length - 1 && t.at >= 95 ? "-translate-x-full" : "-translate-x-1/2")}
+            style={{ left: `${t.at}%` }}
+          >
+            {t.label}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

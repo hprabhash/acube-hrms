@@ -4,10 +4,10 @@
 // export the API records; and, for its owner, changing, scheduling and deleting it. A schedule tells
 // the chosen people by email with a link, never the figures (the design's Schedule drawer; its format
 // and free-text recipients are not built, IMP-181 as-built).
-import { useState } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
-import { CalendarClock, Download, Pencil, Trash2 } from "lucide-react";
+import { Clock, Download, Pencil, Trash2 } from "lucide-react";
 import {
   EmptyState,
   ErrorState,
@@ -20,6 +20,7 @@ import {
   dangerClass,
 } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { RadioGroup } from "@/components/app/radio-group";
 import { ExportFormats } from "./export-formats";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -231,7 +232,7 @@ export function SavedReportView({
                 className={buttonClass}
                 onClick={() => setDialog("schedule")}
               >
-                <CalendarClock aria-hidden="true" className="size-4" />
+                <Clock aria-hidden="true" className="size-4" />
                 Schedule
               </button>
               <button
@@ -435,6 +436,7 @@ export function ScheduleDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const cadenceId = useId();
   const sc = s.schedule;
   const [cadence, setCadence] = useState<ReportCadence>(
     sc?.cadence ?? "monthly",
@@ -496,12 +498,31 @@ export function ScheduleDialog({
       problem={problem}
       onSubmit={() => void submit()}
     >
-      <SelectField
-        label="How often"
-        value={cadence}
-        options={CADENCES}
-        onChange={(e) => setCadence(e.target.value as ReportCadence)}
-      />
+      {/* UX-E-422: "How often" as a segmented chip group (Reports.dc.html script L2273). */}
+      <div className="grid gap-1.5">
+        <span id={cadenceId} className="text-[13px] text-ac-fg">
+          How often
+        </span>
+        <RadioGroup aria-labelledby={cadenceId} className="flex flex-wrap gap-1.5">
+          {CADENCES.map((c) => (
+            <button
+              key={c.value}
+              type="button"
+              role="radio"
+              aria-checked={cadence === c.value}
+              onClick={() => setCadence(c.value)}
+              className={cn(
+                "ac-hit h-8 rounded-[16px] border px-3.5 text-[13px] outline-none transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                cadence === c.value
+                  ? "border-ac-primary bg-ac-primary-soft font-semibold text-ac-primary-soft-fg"
+                  : "border-ac-border bg-ac-card font-medium text-ac-fg-2 hover:bg-ac-hover hover:text-ac-fg",
+              )}
+            >
+              {c.label}
+            </button>
+          ))}
+        </RadioGroup>
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {cadence === "weekly" ? (
           <SelectField

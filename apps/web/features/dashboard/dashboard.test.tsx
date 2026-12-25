@@ -310,7 +310,10 @@ describe("Dashboard", () => {
     expect(within(next).getByText("Friday, 25 Dec")).toBeTruthy();
     const upcoming = screen.getByRole("region", { name: "Upcoming holidays" });
     expect(await within(upcoming).findByText("Pongal")).toBeTruthy();
-    const requests = screen.getByRole("region", { name: "Requests" });
+    // UX-A-023: the export's title, subtitle and link (Main.dc.html L1157).
+    const requests = screen.getByRole("region", { name: "Timesheets & requests" });
+    expect(within(requests).getByText("Your submissions and where they are")).toBeTruthy();
+    expect(within(requests).getByRole("link", { name: "Timesheet" }).getAttribute("href")).toBe("/timesheets");
     expect(
       await within(requests).findByText("Sick leave · 15 Dec"),
     ).toBeTruthy();
@@ -427,6 +430,40 @@ describe("Dashboard", () => {
     fireEvent.click(button);
     expect(await within(today).findByText("Checked in at 09:10")).toBeTruthy();
     expect(calls.filter((c) => c.method === "POST").length).toBe(1);
+  });
+
+  it("follows the export's cards (UX-A-018 to UX-A-027)", async () => {
+    const { container } = render(<Dashboard api={api().api} {...props} />);
+    const today = screen.getByRole("region", { name: "Today" });
+    // UX-A-018: the header is "Today" and the status pill; no date note and no module link.
+    expect(within(today).queryByText("Saturday, 12 Dec 2026")).toBeNull();
+    const check = await within(today).findByRole("button", { name: "Check in" });
+    expect(within(today).queryByRole("link", { name: "Attendance" })).toBeNull();
+    // UX-A-019: the main action leads with its icon.
+    expect(check.querySelector("svg.lucide-log-in")).not.toBeNull();
+    // UX-A-020: the history link is the export's clock.
+    expect(within(today).getByRole("link", { name: "Attendance history" }).querySelector("svg.lucide-clock")).not.toBeNull();
+    // UX-A-021: the leave tile shows a calendar, the timesheet tile a clipboard list.
+    const leave = await screen.findByRole("link", { name: /Leave balance\s*13\.5 days/ });
+    expect(leave.querySelector("svg.lucide-calendar")).not.toBeNull();
+    const sheet = screen.getByRole("link", { name: /Timesheet this week/ });
+    expect(sheet.querySelector("svg.lucide-clipboard-list")).not.toBeNull();
+    // UX-A-024: "Apply" is a button-styled link that opens the apply dialog.
+    const balances = screen.getByRole("region", { name: "Leave balance" });
+    expect(within(balances).getByRole("link", { name: "Apply" }).getAttribute("href")).toBe("/leave?apply=1");
+    // UX-A-026: the project's code in the tile, not an icon.
+    const projects = screen.getByRole("region", { name: "Assigned projects" });
+    const tile = (await within(projects).findByText("POS Modernisation")).closest("li")!.querySelector("[aria-hidden=true]")!;
+    expect(tile.textContent).toBe("POS");
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("shows the check-out action with its icon once checked in (UX-A-019)", async () => {
+    render(<Dashboard api={api().api} {...props} />);
+    const today = screen.getByRole("region", { name: "Today" });
+    await userEvent.click(await within(today).findByRole("button", { name: "Check in" }));
+    const out = await within(today).findByRole("button", { name: "Check out" });
+    expect(out.querySelector("svg.lucide-log-out")).not.toBeNull();
   });
 
   it("shows the leave card's own error when only its load fails (CL-DASH-1 #2)", async () => {

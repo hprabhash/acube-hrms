@@ -1,9 +1,7 @@
 "use client";
 // Z-40d1 (owner decision D-24 (7)): a report's export as CSV, Excel or PDF, made by the API as a private
-// file of the viewer's (D-08). CSV is the default and sends no format.
-import { useState } from "react";
+// file of the viewer's (D-08). CSV sends no format.
 import type { ApiClient } from "@acube/api-client";
-import { SelectField } from "@/components/app/kit";
 import { ExportFileButton } from "@/features/files/export-button";
 import type { Result } from "@/lib/api-result";
 import type { ReportFileFormat } from "./reports-client";
@@ -12,6 +10,8 @@ const LABELS: Record<ReportFileFormat, string> = { csv: "CSV", xlsx: "Excel", pd
 
 type Made = { fileId: string; rows: number };
 
+/** UX-E-418: the export bar's three buttons (Reports.dc.html L1317-1321), CSV, Excel and PDF, each
+ * with its download icon. */
 export function ExportFormats({
   api,
   start,
@@ -24,23 +24,11 @@ export function ExportFormats({
   openUrl: (url: string) => void;
   forbidden: string;
 }) {
-  const [format, setFormat] = useState<ReportFileFormat>("csv");
   return (
-    <div className="flex flex-wrap items-end justify-end gap-2">
-      <SelectField
-        label="File type"
-        className="w-28"
-        value={format}
-        options={(Object.keys(LABELS) as ReportFileFormat[]).map((f) => ({ value: f, label: LABELS[f] }))}
-        onChange={(e) => setFormat(e.target.value as ReportFileFormat)}
-      />
-      <ExportFileButton
-        api={api}
-        start={() => start(format)}
-        openUrl={openUrl}
-        forbidden={forbidden}
-        label={`Export ${LABELS[format]}`}
-      />
+    <div role="group" aria-label="Export" className="flex flex-wrap items-start justify-end gap-2">
+      {(Object.keys(LABELS) as ReportFileFormat[]).map((f) => (
+        <ExportFileButton key={f} api={api} start={() => start(f)} openUrl={openUrl} forbidden={forbidden} label={`Export ${LABELS[f]}`} />
+      ))}
     </div>
   );
 }

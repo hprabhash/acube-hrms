@@ -70,7 +70,7 @@ test("HR reads and exports the reports, then the people overview", async ({ page
   await expect(main.getByRole("region", { name: "Leave by type" })).toBeVisible(
     { timeout: 15_000 },
   );
-  await main.getByRole("button", { name: "Attendance" }).click();
+  await main.getByRole("button", { name: "Attendance", exact: true }).click();
   await expect(main.getByRole("region", { name: "Attendance" })).toBeVisible({
     timeout: 15_000,
   });
@@ -95,22 +95,26 @@ test("HR reads and exports the reports, then the people overview", async ({ page
   await expect(
     main.getByRole("region", { name: "Attendance today" }),
   ).toContainText("people checked in", { timeout: 15_000 });
+  // UX-A-035: one leave card with the approved days, the pending requests and today's leave.
   await expect(
-    main.getByRole("region", { name: "Leave this month" }),
-  ).toContainText("Days approved", { timeout: 15_000 });
+    main.getByRole("region", { name: /^Leave overview · / }),
+  ).toContainText("days approved", { timeout: 15_000 });
   await expect(
     main.getByRole("region", { name: "Department distribution" }),
   ).toBeVisible();
   await expect(
-    main.getByRole("region", { name: "On leave today" }),
-  ).toContainText("on leave", { timeout: 15_000 });
+    main.getByRole("region", { name: /^Leave overview · / }),
+  ).toContainText("on leave today", { timeout: 15_000 });
   await expect(main.getByRole("region", { name: "Waiting for you" })).toHaveCount(
     0,
   );
   const stats = main.getByRole("table", { name: "Branch statistics" });
   await expect(stats).toContainText(c.branch);
-  await expect(main.getByRole("option", { name: c.branch })).toBeAttached();
-  await main.getByRole("combobox", { name: /^Branch/ }).selectOption({ label: c.branch });
+  // UX-A-032: the branch filter is a segmented radio group, or a select past five branches.
+  const radio = main.getByRole("radio", { name: c.branch });
+  await expect(radio.or(main.getByRole("option", { name: c.branch }))).toBeAttached();
+  if (await radio.count()) await radio.click();
+  else await main.getByRole("combobox", { name: /^Branch/ }).selectOption({ label: c.branch });
   await expect(
     kpis.getByText(`People employed in ${c.branch}`),
   ).toBeVisible();

@@ -125,8 +125,8 @@ function api(o: Opts = {}) {
         200,
         {
           data: [
-            { id: "a1", requestType: "leave.request", decidedAt: null },
-            { id: "a2", requestType: "attendance.correction", decidedAt: null },
+            { id: "a1", requestType: "leave.request", decidedAt: null, submittedAt: "2026-12-09T05:00:00Z", overdue: true },
+            { id: "a2", requestType: "attendance.correction", decidedAt: null, submittedAt: "2026-12-11T05:00:00Z", overdue: false },
           ],
           page: { nextCursor: o.more ? "next" : null },
         },
@@ -200,7 +200,7 @@ describe("PeopleOverview", () => {
       name: "Department distribution",
     });
     expect(await within(depts).findByText("Engineering")).toBeTruthy();
-    const leave = screen.getByRole("region", { name: "Leave this month" });
+    const leave = screen.getByRole("region", { name: "Leave overview · December" });
     expect(await within(leave).findByText("13.5")).toBeTruthy();
     expect(within(leave).getByText("3")).toBeTruthy();
     const inbox = screen.getByRole("region", { name: "Waiting for you" });
@@ -216,8 +216,8 @@ describe("PeopleOverview", () => {
   it("narrows every report to one branch", async () => {
     const { api: client, calls } = api();
     render(<PeopleOverview api={client} today="2026-12-12" can={all} />);
-    await screen.findByRole("option", { name: "Coimbatore" });
-    await userEvent.selectOptions(screen.getByLabelText("Branch"), "b2");
+    // UX-A-032: the branch is a segmented radio group in the header.
+    await userEvent.click(await screen.findByRole("radio", { name: "Coimbatore" }));
     const today = screen.getByRole("region", { name: "Attendance today" });
     expect(await within(today).findByText("20%")).toBeTruthy();
     const after = calls.filter(
@@ -249,7 +249,7 @@ describe("PeopleOverview", () => {
       screen.queryByRole("region", { name: "Attendance today" }),
     ).toBeNull();
     expect(
-      screen.queryByRole("region", { name: "Leave this month" }),
+      screen.queryByRole("region", { name: "Leave overview · December" }),
     ).toBeNull();
     expect(
       screen.queryByRole("region", { name: "Waiting for you" }),
@@ -274,8 +274,8 @@ describe("PeopleOverview", () => {
       name: "Attendance today",
     });
     expect(await within(today).findByText("46%")).toBeTruthy();
-    await screen.findByRole("option", { name: "Coimbatore" });
-    await userEvent.selectOptions(screen.getByLabelText("Branch"), "b2");
+    // UX-A-032: the branch is a segmented radio group in the header.
+    await userEvent.click(await screen.findByRole("radio", { name: "Coimbatore" }));
     expect(screen.queryByText("46%")).toBeNull();
     expect(screen.queryByText("People employed in Coimbatore")).toBeTruthy();
     expect(
@@ -323,12 +323,14 @@ describe("PeopleOverview", () => {
   it("lists who is on approved leave today, whatever the branch filter", async () => {
     const { api: client, calls } = api();
     render(<PeopleOverview api={client} today="2026-12-12" can={all} />);
-    const away = await screen.findByRole("region", { name: /^On leave today/ });
+    // UX-A-035: the on-leave figure and names are in the one leave card, the names in a disclosure.
+    const card = await screen.findByRole("region", { name: "Leave overview · December" });
+    const away = within(card).getByRole("group", { name: /^Who is on leave today/ });
     await within(away).findAllByText("Divya Natarajan");
     expect(within(away).queryByText("Ravi Kumar")).toBeNull();
-    expect(within(away).getByText("1")).toBeTruthy();
+    expect((await within(card).findByText("person on leave today")).nextSibling?.textContent).toBe("1");
     expect(
-      within(away).getByText(/person on leave, for all or part of the day/),
+      within(away).getByText(/for all or part of the day/),
     ).toBeTruthy();
     expect(within(away).getAllByText("Divya Natarajan").length).toBe(2);
     expect(
@@ -356,9 +358,48 @@ describe("PeopleOverview", () => {
     );
     await screen.findByRole("region", { name: "Attendance today" });
     expect(
-      screen.queryByRole("region", { name: /^On leave today/ }),
+      screen.queryByRole("region", { name: /^Leave overview/ }),
     ).toBeNull();
     expect(calls.some((c) => c.url === "/leave/requests")).toBe(false);
+  });
+
+  it("follows the export's header, KPIs, attendance and leave cards (UX-A-032 to UX-A-035)", async () => {
+    const { container } = render(<PeopleOverview api={api().api} today="2026-12-12" can={all} asOf="Saturday, 12 December 2026, 10:30" />);
+    expect(screen.getByRole("heading", { level: 1, name: "People overview" })).toBeTruthy();
+    expect(screen.getByText(/^As of Saturday, 12 December 2026, 10:30/)).toBeTruthy();
+    const group = await screen.findByRole("radiogroup", { name: "Branch" });
+    expect(within(group).getByRole("radio", { name: "All branches" }).getAttribute("aria-checked")).toBe("true");
+    // UX-A-033: the comparison sits beside the value, in a tone.
+    const kpis = screen.getByRole("region", { name: "Key figures" });
+    expect(await within(kpis).findByText("13")).toBeTruthy();
+    // UX-A-034: the check-in split as an image with its legend tiles, and the daily attendance link.
+    const today = screen.getByRole("region", { name: "Attendance today" });
+    expect(await within(today).findByRole("img", { name: "6 checked in, 7 not checked in" })).toBeTruthy();
+    expect(within(today).getByRole("link", { name: "Daily attendance" }).getAttribute("href")).toBe("/hr/attendance");
+    // UX-A-035: three figures and the bar of approved days by type.
+    const leave = screen.getByRole("region", { name: "Leave overview · December" });
+    expect(await within(leave).findByRole("img", { name: "Approved days by type: Casual leave 78%, Sick leave 22%" })).toBeTruthy();
+    expect(within(leave).getByText("Casual leave 78%")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("gives each inbox kind a sub line and a warning pill when something is overdue (UX-A-036)", async () => {
+    render(<PeopleOverview api={api().api} today="2026-12-12" can={all} />);
+    const inbox = await screen.findByRole("region", { name: "Waiting for you" });
+    const leaveRow = (await within(inbox).findByText("Leave requests")).closest("li")!;
+    expect(within(leaveRow).getByText("1 overdue · oldest 9 Dec")).toBeTruthy();
+    expect(within(leaveRow).getByText("1").className).toContain("text-ac-warning");
+    const fixRow = within(inbox).getByText("Attendance corrections").closest("li")!;
+    expect(within(fixRow).getByText("Oldest 11 Dec")).toBeTruthy();
+    expect(within(fixRow).getByText("1").className).not.toContain("text-ac-warning");
+  });
+
+  it("totals the branch table in a shaded footer (UX-A-038)", async () => {
+    render(<PeopleOverview api={api().api} today="2026-12-12" can={all} />);
+    const table = await screen.findByRole("table", { name: "Branch statistics" });
+    await within(table).findByText("Coimbatore");
+    const total = within(table).getByRole("row", { name: /All branches/ });
+    expect(total.closest("tfoot")).not.toBeNull();
   });
 
   it("counts the bank detail changes waiting in the viewer's branches (IMP-143)", async () => {

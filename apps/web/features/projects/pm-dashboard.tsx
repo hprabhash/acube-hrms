@@ -7,7 +7,7 @@
 // their source is shown (X-32).
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, CircleCheck, ClipboardList, Clock, Info, TriangleAlert, Users, Wallet } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleCheck, Clock, Info, PanelsTopLeft, TriangleAlert, Users, Wallet } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { ErrorState, LoadingRows, buttonClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
@@ -108,7 +108,9 @@ function Header({ d, today, nav }: { d: PmDashboardData; today: string; nav: Rea
       <KpiStrip label={`Figures for ${weekRange(d.week.start, d.week.end)}`}>
         <HkKpi icon={Users} tone="primary" label="Assigned employees" value={k.teamSize} sub={`On ${k.projectCount} ${k.projectCount === 1 ? "project" : "projects"}`} />
         <HkKpi icon={Clock} tone="warning" label="Timesheets pending" value={k.pendingApprovals} sub="Waiting for you" subTone={k.pendingApprovals > 0 ? "warning" : undefined} />
-        <HkKpi icon={ClipboardList} tone="info" label="Submitted hours" value={`${hoursText(k.loggedHours)} h`} sub={`In ${k.submittedCount} ${k.submittedCount === 1 ? "timesheet" : "timesheets"}`} />
+        {/* UX-A-040: the export's table icon. Its fifth KPI is "Rejected · <month>", which the
+            dashboard API does not count; the budget warning stays in its place. */}
+        <HkKpi icon={PanelsTopLeft} tone="info" label="Submitted hours" value={`${hoursText(k.loggedHours)} h`} sub={`In ${k.submittedCount} ${k.submittedCount === 1 ? "timesheet" : "timesheets"}`} />
         <HkKpi icon={CircleCheck} tone="success" label={`Approved · ${monthShort(d.month.start)}`} value={`${hoursText(d.month.approvedHours)} h`} sub={`${hoursText(d.month.billableHours)} h on billable work`} />
         <HkKpi icon={Wallet} tone="error" label="At budget warning" value={k.projectsAtWarn} sub={`Of ${k.projectCount} open ${k.projectCount === 1 ? "project" : "projects"}`} />
       </KpiStrip>
