@@ -58,9 +58,17 @@ export function NotificationsPage({ api, timeZone, now }: { api: ApiClient; time
   const [loadingMore, setLoadingMore] = useState(false);
   const paging = useRef(false);
   const shownTab = useRef(tab);
-  shownTab.current = tab;
+  useEffect(() => {
+    shownTab.current = tab;
+  }, [tab]);
 
-  useEffect(() => setMore(null), [state]);
+  // A new answer starts the list again, without the pages added to the last one. Reset while
+  // rendering (the answer last shown is kept), so old pages are never drawn under a new answer.
+  const [shown, setShown] = useState<unknown>(state);
+  if (shown !== state) {
+    setShown(state);
+    setMore(null);
+  }
   useEffect(() => {
     let live = true;
     const count = () => void countUnread(api).then((r) => live && r.kind === "ok" && setUnread(r.data.unread));

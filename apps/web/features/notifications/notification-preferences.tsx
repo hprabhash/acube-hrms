@@ -4,7 +4,7 @@
 // one row per category, in-app always on (locked), email per category saved at once; and one
 // locked row for the mandatory emails (security alerts, sign-in invitations, password resets
 // and exit decisions), which are sent whatever the choice. A refused save puts the switch back.
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Lock } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { cardClass, ErrorState, LoadingRows } from "@/components/app/kit";
@@ -24,9 +24,13 @@ export function NotificationPreferences({ api }: { api: ApiClient }) {
   const [saving, setSaving] = useState<Category | null>(null);
   const titleId = useId();
 
-  useEffect(() => {
-    if (state.kind === "ok") setEmail(Object.fromEntries(state.data.email.map((e) => [e.category, e.enabled])));
-  }, [state]);
+  // Each answer replaces the choices. Copied while rendering (the answer last copied is kept), so
+  // the switches are drawn with it at once.
+  const [from, setFrom] = useState<unknown>(null);
+  if (state.kind === "ok" && from !== state) {
+    setFrom(state);
+    setEmail(Object.fromEntries(state.data.email.map((e) => [e.category, e.enabled])));
+  }
 
   // Outcomes are toasts (D-68); a choice can be undone from its toast, which switches it back.
   async function toggle(category: Category, enabled: boolean, undoable = true) {

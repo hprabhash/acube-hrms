@@ -12,7 +12,7 @@
 //  - Busy is not "unavailable": the button is not dimmed.
 //  - A focused button that is disabled while busy loses focus to the page in a browser; when the
 //    action ends, focus returns to it, unless the person or the screen moved focus meanwhile.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { LoaderCircle, type LucideIcon } from "lucide-react";
 
@@ -75,10 +75,13 @@ export function Busy({
   );
 }
 
+// document.body never changes, so there is nothing to subscribe to.
+const noChange = () => () => {};
+
 /** Announces `label` once when an action starts; outside the button, so its name never changes. */
 function BusyAnnouncement({ busy, label }: { busy: boolean; label: string }) {
-  const [host, setHost] = useState<HTMLElement | null>(null);
-  useEffect(() => setHost(document.body), []);
+  // The page's body once this is in the browser; none on the server and while hydrating.
+  const host = useSyncExternalStore(noChange, () => document.body, () => null);
   if (!host || !busy) return null;
   return createPortal(
     <span role="status" className="sr-only">

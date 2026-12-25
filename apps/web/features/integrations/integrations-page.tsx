@@ -7,7 +7,7 @@
 // that is not available names its reason and source in a neutral tone. The Google card carries the
 // company switch "Allow Google sign-in" once the operator has set Google up (IMP-148), and the
 // company's own Google domains (D-36b, owner 2026-12-20): personal Google accounts never sign in.
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, ErrorState, LoadingRows, TextField, buttonClass, cardClass, IconTip } from "@/components/app/kit";
@@ -31,9 +31,13 @@ export function IntegrationsPage({ api }: { api: ApiClient }) {
   const [list, setList] = useState<Integration[] | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (state.kind === "ok") setList(Array.from(state.data.data));
-  }, [state]);
+  // Each answer replaces the list. Copied while rendering (the answer last copied is kept), so the
+  // cards are drawn with it at once.
+  const [from, setFrom] = useState<unknown>(null);
+  if (state.kind === "ok" && from !== state) {
+    setFrom(state);
+    setList(Array.from(state.data.data));
+  }
 
   if (state.kind === "loading" || (state.kind === "ok" && !list)) return <LoadingRows rows={4} label="Loading integrations" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;

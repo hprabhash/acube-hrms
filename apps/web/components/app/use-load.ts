@@ -52,7 +52,7 @@ export function useLoad<T>(load: () => Promise<Result<T>>, deps: readonly unknow
       failedWhileDown.current = RETRYABLE.has(r.kind) && (c.offline || c.unavailable);
       setState(r);
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/use-memo -- the caller passes the dependency list, as with useEffect: that is this hook's contract
   }, deps);
   useEffect(() => run(), [run]);
   useEffect(

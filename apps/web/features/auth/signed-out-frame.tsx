@@ -13,7 +13,7 @@
 // company's own Privacy and Acceptable use texts.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { useTheme } from "next-themes";
 import { IconTip } from "@/components/app/kit";
 import {
@@ -188,11 +188,14 @@ function Header({ route }: { route: Route }) {
   );
 }
 
+// "In the browser" never changes once true, so there is nothing to subscribe to.
+const noChange = () => () => {};
+
 /** The design's sliding theme switch. Before hydration the theme is unknown, so neither button claims to be pressed. */
 function ThemeSwitch() {
   const { resolvedTheme, setTheme } = useTheme();
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
+  // False on the server and while hydrating, then true.
+  const ready = useSyncExternalStore(noChange, () => true, () => false);
   const dark = ready && resolvedTheme === "dark";
   return (
     <div className="v2-theme" role="group" aria-label="Theme" data-pos={dark ? "1" : "0"}>

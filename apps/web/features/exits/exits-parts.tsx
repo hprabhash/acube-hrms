@@ -7,7 +7,7 @@
 // settlement status, so the Rehire and F&F columns and filters give way to a Status column and
 // filter; Sort, Group and paging are not drawn, as in the help desk's tables; the person's name is
 // plain text because clearers and managers may not open employee records.
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   ChevronLeft,
   Flag,
@@ -157,19 +157,26 @@ const th = "px-3 py-2 font-semibold";
 const VIEW_KEY = "acube.view.x";
 type View = "table" | "cards";
 
+/** The view remembered for this table; the table where nothing is, or storage is blocked. */
+function rememberedView(): View {
+  try {
+    return window.localStorage.getItem(VIEW_KEY) === "cards" ? "cards" : "table";
+  } catch {
+    return "table";
+  }
+}
+// What is remembered changes only through the switch below, which re-renders by itself.
+const noChange = () => () => {};
+
 function useView(): [View, (v: View) => void] {
-  const [view, setView] = useState<View>("table");
-  useEffect(() => {
-    try {
-      if (window.localStorage.getItem(VIEW_KEY) === "cards") setView("cards");
-    } catch {
-      // Storage may be blocked; the table stays.
-    }
-  }, []);
+  // The table on the server and while hydrating, then what is remembered.
+  const remembered = useSyncExternalStore(noChange, rememberedView, () => "table" as View);
+  // A choice made here wins, so the switch works even where it cannot be remembered.
+  const [chosen, setChosen] = useState<View | null>(null);
   return [
-    view,
+    chosen ?? remembered,
     (v: View) => {
-      setView(v);
+      setChosen(v);
       try {
         window.localStorage.setItem(VIEW_KEY, v);
       } catch {

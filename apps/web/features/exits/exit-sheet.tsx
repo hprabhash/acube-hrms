@@ -9,7 +9,6 @@
 // approval" and "Approve F&F" are not drawn. Project additions: the Details tab
 // with the terms, each item's note, who changed it and when, and what is left to clear.
 import {
-  useEffect,
   useId,
   useRef,
   useState,
@@ -165,10 +164,14 @@ export function ExitSheet({
   const titleRef = useRef<HTMLHeadingElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  // Moving to another exit starts on its clearance, with nothing said yet. Reset while rendering
+  // (the id last shown is kept), so the new exit is never drawn under the old tab.
+  const [shownId, setShownId] = useState(id);
+  if (shownId !== id) {
+    setShownId(id);
     setTab("clearance");
     setProblem(null);
-  }, [id]);
+  }
 
   // An action can remove its own button, so focus is placed again once the answer is drawn: the
   // same control if it is still there, else the first action, else the title.

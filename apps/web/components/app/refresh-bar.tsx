@@ -9,11 +9,11 @@ export function RefreshBar({ delay = 200 }: { delay?: number }) {
   const [count, setCount] = useState(0);
   const [show, setShow] = useState(false);
   useEffect(() => onRefreshing(setCount), []);
+  // Nothing is refetching: the sweep goes at once. Checked on every render, so a timer that fires
+  // late cannot leave it on.
+  if (count === 0 && show) setShow(false);
   useEffect(() => {
-    if (count === 0) {
-      setShow(false);
-      return;
-    }
+    if (count === 0) return;
     const t = setTimeout(() => setShow(true), delay);
     return () => clearTimeout(t);
   }, [count, delay]);

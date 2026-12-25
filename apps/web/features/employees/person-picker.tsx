@@ -4,7 +4,7 @@
 // field sends the typed text 300 ms after the last key (the API needs at least 2 characters),
 // and a select lists up to PERSON_MATCHES matches. The person chosen, and any `keep` options
 // (today's value), stay listed after the search moves on.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { SelectField, TextField } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
@@ -29,9 +29,17 @@ export function usePersonSearch(api: ApiClient, status?: EmployeeStatus) {
     () => listEmployees(api, { limit: PERSON_MATCHES, ...(q ? { q } : {}), ...(status ? { status } : {}) }),
     [api, q, status],
   );
-  const seen = useRef(new Map<string, EmployeeSummary>());
   const matches = people.kind === "ok" ? people.data.data : [];
-  for (const p of matches) seen.current.set(p.id, p);
+  // Everyone seen so far. Each answer's people are added while rendering (the answer last added is
+  // kept beside them), so a person just found can be looked up in the same render.
+  const [seen, setSeen] = useState<{ from: unknown; byId: ReadonlyMap<string, EmployeeSummary> }>(() => ({ from: null, byId: new Map() }));
+  let byId = seen.byId;
+  if (people.kind === "ok" && seen.from !== people) {
+    const next = new Map(byId);
+    for (const p of matches) next.set(p.id, p);
+    byId = next;
+    setSeen({ from: people, byId });
+  }
   const failed = people.kind !== "loading" && people.kind !== "ok";
   const hint =
     people.kind === "forbidden"
@@ -48,7 +56,7 @@ export function usePersonSearch(api: ApiClient, status?: EmployeeStatus) {
     failed,
     hint,
     /** A person seen in any search, by id. */
-    seen: (id: string) => seen.current.get(id),
+    seen: (id: string) => byId.get(id),
   };
 }
 

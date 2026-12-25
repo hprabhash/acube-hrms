@@ -26,16 +26,15 @@ interface Row extends PaletteItem {
 }
 
 const GROUPS: PaletteGroup[] = ["Pages", "Actions", "People"];
+const NOBODY: { q: string; rows: Row[] } = { q: "", rows: [] };
 
 /** People matching the query; `pending` until the answer for this exact query is in. */
 function usePeople(query: string, enabled: boolean, csrfToken: string) {
   const api = useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
-  const [found, setFound] = useState<{ q: string; rows: Row[] }>({ q: "", rows: [] });
+  const [found, setFound] = useState<{ q: string; rows: Row[] }>(NOBODY);
   const q = query.trim();
   const wanted = enabled && q.length >= 2;
-  useEffect(() => {
-    if (!enabled) setFound({ q: "", rows: [] }); // drop people's names once closed
-  }, [enabled]);
+  if (!enabled && found !== NOBODY) setFound(NOBODY); // drop people's names once closed
   useEffect(() => {
     if (!wanted) return;
     let live = true;

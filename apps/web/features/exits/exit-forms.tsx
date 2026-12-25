@@ -5,7 +5,7 @@
 // with a reason, flagging a team's item with a note and recording the exit interview. Checks run
 // after a submit attempt, then the API's 422 answers land on their fields; focus goes to the first
 // invalid field (components/app/first-error-focus.ts).
-import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { Check } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFirstErrorFocus } from "@/components/app/first-error-focus";
@@ -376,8 +376,10 @@ export function StartExitForm({
 
 // ---- The sheet's dialogs ----
 
-/** A dialog whose fields are checked after a submit attempt and whose first invalid field takes focus. */
+/** A dialog whose fields are checked after a submit attempt and whose first invalid field takes focus.
+ * `wrap` is the dialog's own ref to the element around its fields. */
 function useSubmit<T>(
+  wrap: RefObject<HTMLDivElement | null>,
   send: () => Promise<Result<T>>,
   onDone: (x: T) => void,
   invalid: () => boolean,
@@ -386,7 +388,6 @@ function useSubmit<T>(
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const wrap = useRef<HTMLDivElement>(null);
   const focusFirstError = useFirstErrorFocus(wrap);
   async function submit() {
     setTried(true);
@@ -400,7 +401,7 @@ function useSubmit<T>(
     if (r.kind === "invalid" && place?.(r.fields)) return focusFirstError();
     setProblem(exitRefusal(r));
   }
-  return { tried, busy, problem, wrap, submit };
+  return { tried, busy, problem, submit };
 }
 
 function Field({
@@ -466,7 +467,9 @@ export function ConfirmDialog({
   });
   const [server, setServer] = useState<ConfirmErrors>({});
   const errors = confirmErrors(d, today);
+  const wrap = useRef<HTMLDivElement>(null);
   const s = useSubmit(
+    wrap,
     () =>
       confirmExit(api, exit.id, exit.version, {
         separationType: d.type,
@@ -501,7 +504,7 @@ export function ConfirmDialog({
       problem={s.problem}
       onSubmit={() => void s.submit()}
     >
-      <div ref={s.wrap} className="grid gap-4">
+      <div ref={wrap} className="grid gap-4">
         <p className="rounded-lg bg-ac-surface-2 px-3 py-2 text-[13px] text-ac-fg-2">{`Notice owed: ${exit.noticeDays} days, to ${dayWords(exit.policyLastWorkingDay)} by notice.`}</p>
         <Field id={id("type")} label="Separation type" required>
           <select
@@ -584,7 +587,9 @@ export function CancelDialog({
 }) {
   const [reason, setReason] = useState("");
   const error = cancelError(reason);
+  const wrap = useRef<HTMLDivElement>(null);
   const s = useSubmit(
+    wrap,
     () => cancelExit(api, exit.id, exit.version, reason.trim()),
     onDone,
     () => !!error,
@@ -603,7 +608,7 @@ export function CancelDialog({
       problem={s.problem}
       onSubmit={() => void s.submit()}
     >
-      <div ref={s.wrap}>
+      <div ref={wrap}>
         <Field
           id={fieldId}
           label="Reason"
@@ -647,7 +652,9 @@ export function FlagDialog({
     current?.state === "flagged" ? (current.note ?? "") : "",
   );
   const error = flagError(note);
+  const wrap = useRef<HTMLDivElement>(null);
   const s = useSubmit(
+    wrap,
     () => changeClearance(api, exit.id, team, "flagged", note.trim()),
     onDone,
     () => !!error,
@@ -665,7 +672,7 @@ export function FlagDialog({
       problem={s.problem}
       onSubmit={() => void s.submit()}
     >
-      <div ref={s.wrap}>
+      <div ref={wrap}>
         <Field id={fieldId} label="What is still open" required error={shown}>
           <textarea
             id={fieldId}
@@ -712,7 +719,9 @@ export function InterviewDialog({
     rehire: iv?.rehire ?? null,
   });
   const errors = interviewErrors(d, exit.submittedOn, today);
+  const wrap = useRef<HTMLDivElement>(null);
   const s = useSubmit(
+    wrap,
     () =>
       saveInterview(api, exit.id, {
         interviewOn: d.on || null,
@@ -737,7 +746,7 @@ export function InterviewDialog({
       problem={s.problem}
       onSubmit={() => void s.submit()}
     >
-      <div ref={s.wrap} className="grid gap-4">
+      <div ref={wrap} className="grid gap-4">
         <Field id={id("on")} label="Interview date" error={shown.on}>
           <input
             id={id("on")}

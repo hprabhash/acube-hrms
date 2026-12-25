@@ -16,8 +16,9 @@ const goHome = () => fullLoad("/welcome");
 
 export function InvitationClient() {
   const api = useMemo(() => createApiClient(), []);
-  const [token, setToken] = useState<string | null>(null);
-  const [checked, setChecked] = useState<InspectOutcome | null>(null);
+  // undefined until the fragment has been read; null when it holds no token.
+  const [token, setToken] = useState<string | null | undefined>(undefined);
+  const [answer, setAnswer] = useState<InspectOutcome | null>(null);
   const read = useRef(false);
   useEffect(() => {
     if (read.current) return;
@@ -25,9 +26,10 @@ export function InvitationClient() {
     const t = tokenFromHash(window.location.hash);
     if (window.location.hash) history.replaceState(null, "", window.location.pathname);
     setToken(t);
-    if (!t) return setChecked({ kind: "link_unusable" });
-    void inspectInvitation(api, t).then(setChecked);
+    if (t) void inspectInvitation(api, t).then(setAnswer);
   }, [api]);
+  // A link without a token cannot be used, and the server is not asked about it.
+  const checked: InspectOutcome | null = token === null ? { kind: "link_unusable" } : answer;
 
   if (!checked) return <p role="status" className="text-[13px] text-ac-muted">Checking your invitation…</p>;
   if (checked.kind === "limited" || checked.kind === "error") {
@@ -40,7 +42,7 @@ export function InvitationClient() {
   }
   return (
     <AcceptInvitationForm
-      token={token}
+      token={token ?? null}
       invitation={checked.kind === "valid" ? checked.invitation : null}
       accept={(t, pw) => acceptInvitation(api, t, pw)}
       onDone={goHome}

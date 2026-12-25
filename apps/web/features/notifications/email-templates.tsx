@@ -11,7 +11,7 @@
 // {company} and {link} only; one design for every email (no Classic/Minimal/... choice, X-25); no
 // "Turn all off", no button label or sender to edit. "Send test" (IMP-151) sends the saved template,
 // with the sample values, to the caller alone (the demo console in the demo).
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Eye, Lock, Mail, Pencil, Search, Send, Save } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, buttonClass, cardClass, ErrorState, inputClass, LoadingRows, primaryClass } from "@/components/app/kit";
@@ -40,11 +40,14 @@ export function EmailTemplates({ api, organization }: { api: ApiClient; organiza
   const [query, setQuery] = useState("");
   const [drafts, setDrafts] = useState<Record<string, TemplateText>>({});
 
-  useEffect(() => {
-    if (state.kind !== "ok") return;
+  // Each answer replaces the templates, and the first one is chosen if none is yet. Copied while
+  // rendering (the answer last copied is kept), so the editor is drawn with it at once.
+  const [from, setFrom] = useState<unknown>(null);
+  if (state.kind === "ok" && from !== state) {
+    setFrom(state);
     setData(state.data);
     setCurrent((c) => c ?? state.data.templates[0]?.notificationType ?? null);
-  }, [state]);
+  }
 
   if (state.kind === "loading" || (state.kind === "ok" && !data)) return <LoadingRows rows={4} label="Loading email templates" />;
   if (state.kind !== "ok") return <ErrorState message={notificationRefusal(state)} onRetry={reload} />;

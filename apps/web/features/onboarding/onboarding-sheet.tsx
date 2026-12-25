@@ -8,7 +8,7 @@
 // note and the joining date (If-Match); the offered CTC for those allowed to read it; and the
 // actions only for onboarding managers. A reminder notifies a joiner who can sign in (IMP-135); nothing
 // goes to the personal address yet (KL-108).
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, CircleAlert, Mail, Pause, Pencil, User, UserX } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
@@ -188,11 +188,14 @@ export function OnboardingSheet({
   const [editing, setEditing] = useState(!!startEditing);
   const [withdrawing, setWithdrawing] = useState(false);
 
-  // Moving to another joiner starts on their checklist, with nothing said yet.
-  useEffect(() => {
+  // Moving to another joiner starts on their checklist, with nothing said yet. Reset while
+  // rendering (the id last shown is kept), so the new joiner is never drawn under the old tab.
+  const [shownId, setShownId] = useState(id);
+  if (shownId !== id) {
+    setShownId(id);
     setTab("checklist");
     setProblem(null);
-  }, [id]);
+  }
 
   function say(f: Flash) {
     setProblem(null);

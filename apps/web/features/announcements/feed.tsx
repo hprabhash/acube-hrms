@@ -54,19 +54,25 @@ export function AnnouncementFeed({ api, timeZone, now }: { api: ApiClient; timeZ
     setProblem(`This announcement could not be marked as read. ${failMessage(r)}`);
   }
 
-  // A linked post: scroll to it and record the read once the feed is in.
-  useEffect(() => {
-    if (state.kind !== "ok") return;
+  // A linked post opens once the feed is in, and when a link names one. Which post that is, is
+  // decided while rendering (the feed this was last done for is kept, and the link is used up), so
+  // the post is open in the same paint; the effect below then scrolls to it and records the read.
+  const [followed, setFollowed] = useState<{ feed: unknown; post: FeedPost | null }>({ feed: null, post: null });
+  if (state.kind === "ok" && (followed.feed !== state || target !== null)) {
     const id = target ?? linked();
-    if (!id) return;
-    setTarget(null);
-    const p = state.data.data.find((x) => x.id === id);
+    const post = (id ? state.data.data.find((x) => x.id === id) : undefined) ?? null;
+    setFollowed({ feed: state, post });
+    if (target !== null) setTarget(null);
+    if (post) setOpen((s) => (s.has(post.id) ? s : new Set(s).add(post.id)));
+  }
+  useEffect(() => {
+    const p = followed.post;
     if (!p) return;
-    setOpen((s) => (s.has(id) ? s : new Set(s).add(id)));
-    document.getElementById(`announcement-${id}`)?.scrollIntoView?.({ block: "start" });
+    document.getElementById(`announcement-${p.id}`)?.scrollIntoView?.({ block: "start" });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- record() hides an earlier failure only when it really sends a read, which it knows from a ref (the reads already sent) that cannot be read while rendering
     void record(p);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the feed arrives or a link names a post
-  }, [state, target]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each link followed: when the feed arrives or a link names a post
+  }, [followed]);
 
   function toggle(p: FeedPost) {
     const opening = !open.has(p.id);

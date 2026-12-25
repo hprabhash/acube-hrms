@@ -34,13 +34,15 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
   const [problem, setProblem] = useState<string | null>(null);
   const descId = useId();
 
-  useEffect(() => {
-    if (state.kind === "ok") {
-      setSaved(state.data);
-      setOn(asMap(state.data));
-      setAttach(state.data.reportAttachments);
-    }
-  }, [state]);
+  // Each answer replaces what is saved and the switches. Copied while rendering (the answer last
+  // copied is kept), so the form is drawn with it at once.
+  const [from, setFrom] = useState<unknown>(null);
+  if (state.kind === "ok" && from !== state) {
+    setFrom(state);
+    setSaved(state.data);
+    setOn(asMap(state.data));
+    setAttach(state.data.reportAttachments);
+  }
 
   const changed = useMemo(() => (saved ? saved.categories.filter((c) => on[c.category] !== c.enabled).map((c) => ({ category: c.category, enabled: on[c.category]! })) : []), [saved, on]);
   const attachChanged = saved != null && attach !== saved.reportAttachments;
