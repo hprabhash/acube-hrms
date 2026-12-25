@@ -59,7 +59,8 @@ export type SheetPosition = { index: number; total: number; prev?: string; next?
 /**
  * `.shnav` (Onboarding L1407-1410, CSS L250-255): Previous and Next as two cards carrying the
  * neighbours' names, "Start of list" and "End of list" at the ends. Alt+Up and Alt+Down still move
- * (the sheets' key handlers).
+ * (the sheets' key handlers). A card's name is its own two lines, so what is read out is what is
+ * seen (WCAG 2.5.3, found by the browser suite); the space between them is for that name.
  */
 export function SheetNav({ position, onMove }: { position: SheetPosition; onMove: (by: -1 | 1) => void }) {
   const atStart = position.index <= 0;
@@ -70,16 +71,16 @@ export function SheetNav({ position, onMove }: { position: SheetPosition; onMove
   const next = atEnd ? "End of list" : (position.next ?? "");
   return (
     <nav aria-label="Browse records" className="grid flex-none grid-cols-2 gap-2 border-t border-ac-border bg-ac-surface-2 px-3 py-2.5">
-      <button type="button" className={card} disabled={atStart} aria-label={atStart ? "Previous: start of list" : `Previous: ${prev}`} onClick={() => onMove(-1)}>
+      <button type="button" className={card} disabled={atStart} onClick={() => onMove(-1)}>
         <ChevronLeft aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
         <span className="min-w-0">
-          <span className="block text-[11px] leading-[14px] text-ac-muted">Previous</span>
+          <span className="block text-[11px] leading-[14px] text-ac-muted">Previous</span>{" "}
           <span className="block truncate text-[13px] leading-[18px] font-semibold text-ac-fg">{prev}</span>
         </span>
       </button>
-      <button type="button" className={cn(card, "justify-end text-right")} disabled={atEnd} aria-label={atEnd ? "Next: end of list" : `Next: ${next}`} onClick={() => onMove(1)}>
+      <button type="button" className={cn(card, "justify-end text-right")} disabled={atEnd} onClick={() => onMove(1)}>
         <span className="min-w-0">
-          <span className="block text-[11px] leading-[14px] text-ac-muted">Next</span>
+          <span className="block text-[11px] leading-[14px] text-ac-muted">Next</span>{" "}
           <span className="block truncate text-[13px] leading-[18px] font-semibold text-ac-fg">{next}</span>
         </span>
         <ChevronRight aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />

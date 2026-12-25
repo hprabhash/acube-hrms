@@ -323,11 +323,11 @@ describe("HrExits", () => {
     expect(teams.className).toContain("border");
     // Previous and Next are cards naming the neighbours (`.shnav` L1643-1646, UX-E-316).
     const nav = within(sheet).getByRole("navigation", { name: "Browse records" });
-    expect(within(nav).getByRole("button", { name: "Next: Rohan Das" })).toBeTruthy();
+    expect(within(nav).getByRole("button", { name: "Next Rohan Das" })).toBeTruthy();
     await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
     const rohan = await screen.findByRole("dialog", { name: "Rohan Das" });
     expect(
-      within(rohan).getByRole("button", { name: "Previous: Kavya Iyer" }),
+      within(rohan).getByRole("button", { name: "Previous Kavya Iyer" }),
     ).toBeTruthy();
   });
 
@@ -370,9 +370,9 @@ describe("HrExits", () => {
     show(api);
     const sheet = await open("Kavya Iyer");
     await userEvent.click(await within(sheet).findByRole("button", { name: "Mark HR cleared" }));
-    await userEvent.click(within(sheet).getByRole("button", { name: "Next: Rohan Das" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Next Rohan Das" }));
     const rohan = await screen.findByRole("dialog", { name: "Rohan Das" });
-    const previous = within(rohan).getByRole("button", { name: "Previous: Kavya Iyer" });
+    const previous = within(rohan).getByRole("button", { name: "Previous Kavya Iyer" });
     previous.focus();
     const listReads = () => calls.filter((c) => c.url === "/hr/exits").length;
     const before = listReads();

@@ -453,30 +453,28 @@ export function TicketSheet({
             {body}
           </div>
           {/* Previous and Next (.shnav L1589-1592; UX-E-204): cards naming the neighbouring tickets,
-              with Alt+Up and Alt+Down kept. */}
+              with Alt+Up and Alt+Down kept. A card's name is its own two lines (WCAG 2.5.3). */}
           <div className="grid grid-cols-2 gap-2 border-t border-ac-border px-5 py-2.5">
             <button
               type="button"
-              aria-label={position.prev ? `Previous ticket: ${position.prev.subject}` : "Previous ticket"}
               disabled={position.index === 0}
               onClick={() => onMove(-1)}
               className="flex min-w-0 items-center gap-2 rounded-[8px] border border-ac-border px-2.5 py-1.5 text-left outline-none ac-hit hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-50"
             >
               <ChevronLeft aria-hidden="true" className="size-3.5 shrink-0 text-ac-muted" />
               <span className="grid min-w-0">
-                <span className="text-[11px] text-ac-muted">Previous</span>
+                <span className="text-[11px] text-ac-muted">Previous</span>{" "}
                 <span className="truncate text-[12.5px] font-semibold text-ac-fg">{position.prev?.subject ?? "None"}</span>
               </span>
             </button>
             <button
               type="button"
-              aria-label={position.next ? `Next ticket: ${position.next.subject}` : "Next ticket"}
               disabled={position.index >= position.total - 1}
               onClick={() => onMove(1)}
               className="flex min-w-0 items-center justify-end gap-2 rounded-[8px] border border-ac-border px-2.5 py-1.5 text-right outline-none ac-hit hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-50"
             >
               <span className="grid min-w-0">
-                <span className="text-[11px] text-ac-muted">Next</span>
+                <span className="text-[11px] text-ac-muted">Next</span>{" "}
                 <span className="truncate text-[12.5px] font-semibold text-ac-fg">{position.next?.subject ?? "None"}</span>
               </span>
               <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-ac-muted" />

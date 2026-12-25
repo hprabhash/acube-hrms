@@ -96,21 +96,29 @@ export function ReportLibrary({
             key={i.id}
             data-on={on}
             className={cn(
-              "relative flex min-w-0 items-center rounded-[8px] transition-colors duration-(--duration-fast)",
+              "relative min-w-0 rounded-[8px] py-2 pr-1.5 pl-3 transition-colors duration-(--duration-fast)",
               on ? "bg-ac-primary-soft before:absolute before:top-2 before:bottom-2 before:-left-[11px] before:w-0.5 before:rounded-[1px] before:bg-ac-primary" : "hover:bg-ac-surface-2",
             )}
           >
-            {/* The name alone names the button; the description describes it. */}
+            {/* The button is the name, so its name is what it shows (WCAG 2.5.3; with the description
+                inside it, the browser suite's check found the two differ). Its hit area and focus ring
+                are the whole row, and the description describes it. */}
             <button
               type="button"
+              id={nameId}
               aria-current={on ? "true" : undefined}
-              aria-labelledby={nameId}
               aria-describedby={`${nameId}-d`}
               onClick={() => onPick(i.id)}
-              className="ac-hit flex min-w-0 flex-1 items-center rounded-[8px] py-2 pr-1.5 pl-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
+              className={cn(
+                "block max-w-full truncate text-left text-[13px] text-ac-fg outline-none after:absolute after:inset-0 after:rounded-[8px] focus-visible:after:ring-[3px] focus-visible:after:ring-ac-ring/50",
+                on ? "font-semibold" : "font-medium",
+              )}
             >
-              <ItemText name={i.name} desc={i.desc} nameId={nameId} on={on} />
+              {i.name}
             </button>
+            <span id={`${nameId}-d`} className="mt-px block truncate text-[11.5px] text-ac-muted">
+              {i.desc}
+            </span>
           </li>
         );
       }),
@@ -215,15 +223,11 @@ export function ReportLibrary({
   );
 }
 
-function ItemText({ name, desc, nameId, on = false }: { name: string; desc: string; nameId?: string; on?: boolean }) {
+function ItemText({ name, desc }: { name: string; desc: string }) {
   return (
     <span className="min-w-0 flex-1">
-      <span id={nameId} className={cn("block truncate text-[13px] text-ac-fg", on ? "font-semibold" : "font-medium")}>
-        {name}
-      </span>
-      <span id={nameId ? `${nameId}-d` : undefined} className="mt-px block truncate text-[11.5px] text-ac-muted">
-        {desc}
-      </span>
+      <span className="block truncate text-[13px] font-medium text-ac-fg">{name}</span>
+      <span className="mt-px block truncate text-[11.5px] text-ac-muted">{desc}</span>
     </span>
   );
 }

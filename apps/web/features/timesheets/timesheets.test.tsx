@@ -466,7 +466,7 @@ describe("Approvals: timesheets", () => {
     const list = screen.getByRole("list", {
       name: "Waiting for your decision",
     });
-    expect(within(list).getByRole("button", { name: "Open Asha A's timesheet for 30 Nov – 6 Dec 2026" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(list).getByRole("button", { name: "Open Asha A 30 Nov – 6 Dec 2026 8 h" }).getAttribute("aria-pressed")).toBe("true");
     // The queue and the selected week's detail (UX-C-019).
     const pane = screen.getByRole("region", { name: "Asha A's timesheet for 30 Nov – 6 Dec 2026" });
     expect(pane.textContent).toContain(
@@ -478,7 +478,7 @@ describe("Approvals: timesheets", () => {
       }).textContent,
     ).toContain("Tue 3.5 h");
     expect(within(pane).getByRole("table", { name: "Entries, 30 Nov – 6 Dec 2026" })).toBeTruthy();
-    expect(within(pane).getByRole("button", { name: "Return Asha A's timesheet for 30 Nov – 6 Dec 2026 for correction" })).toBeTruthy();
+    expect(within(pane).getByRole("button", { name: "Return for correction: Asha A's timesheet for 30 Nov – 6 Dec 2026" })).toBeTruthy();
     await user.click(
       within(pane).getByRole("button", {
         name: "Approve Asha A's timesheet for 30 Nov – 6 Dec 2026",

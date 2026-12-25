@@ -273,13 +273,13 @@ describe("HrOnboarding", () => {
     await userEvent.click(within(await screen.findByRole("region", { name: "Joining calendar" })).getByRole("button", { name: "Aditi Kulkarni" }));
     const sheet = await screen.findByRole("dialog", { name: "Aditi Kulkarni" });
     const nav = within(sheet).getByRole("navigation", { name: "Browse records" });
-    const prev = within(nav).getByRole("button", { name: "Previous: start of list" }) as HTMLButtonElement;
+    const prev = within(nav).getByRole("button", { name: "Previous Start of list" }) as HTMLButtonElement;
     expect(prev.disabled).toBe(true);
     expect(within(prev).getByText("Start of list")).toBeTruthy();
-    await userEvent.click(within(nav).getByRole("button", { name: "Next: Rahul Menon" }));
+    await userEvent.click(within(nav).getByRole("button", { name: "Next Rahul Menon" }));
     const next = await screen.findByRole("dialog", { name: "Rahul Menon" });
-    expect(within(next).getByRole("button", { name: "Previous: Aditi Kulkarni" })).toBeTruthy();
-    expect(within(next).getByRole("button", { name: "Next: Karan Shah" })).toBeTruthy();
+    expect(within(next).getByRole("button", { name: "Previous Aditi Kulkarni" })).toBeTruthy();
+    expect(within(next).getByRole("button", { name: "Next Karan Shah" })).toBeTruthy();
   });
 
   it("loads, fails with a retry, and has a word for every empty part", async () => {

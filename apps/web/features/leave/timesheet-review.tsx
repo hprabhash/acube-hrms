@@ -130,24 +130,27 @@ export function TimesheetReview<T extends ReviewItem>({
                   <button
                     type="button"
                     aria-pressed={on}
-                    aria-label={`Open ${describe(item)}`}
                     onClick={() => setOpenId(item.approval.id)}
                     className="flex min-w-0 flex-1 items-center gap-2.5 py-3 pr-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
                   >
+                    {/* The row's name is what it shows, after "Open": the person, the week, its marks and
+                        the hours (WCAG 2.5.3, found by the browser suite). The spaces are for that name;
+                        between boxes they take no room. */}
+                    <span className="sr-only">Open</span>{" "}
                     <Avatar name={name(item)} />
                     <span className="grid min-w-0 flex-1">
-                      <span className="truncate text-[13px] font-semibold text-ac-fg">{name(item)}</span>
-                      <span className="truncate text-[12px] text-ac-muted">{item.week ? weekLabel(item.week.weekStart) : "Week not loaded"}</span>
+                      <span className="truncate text-[13px] font-semibold text-ac-fg">{name(item)}</span>{" "}
+                      <span className="truncate text-[12px] text-ac-muted">{item.week ? weekLabel(item.week.weekStart) : "Week not loaded"}</span>{" "}
                       {badges.length > 0 && (
                         <span className="mt-0.5 flex flex-wrap gap-1">
                           {badges.map((b) => (
                             <span key={b} className={cn("rounded-[4px] px-1.5 text-[11px] leading-[18px] font-medium text-ac-fg", b === "Overdue" ? "bg-ac-warning-soft" : "bg-ac-surface-2")}>
-                              {b}
+                              {b}{" "}
                             </span>
                           ))}
                         </span>
                       )}
-                    </span>
+                    </span>{" "}
                     {item.week && <span className="num text-[13px] font-semibold text-ac-fg">{hrs(total(item.week, "actualHours"))}</span>}
                   </button>
                 </li>
@@ -253,7 +256,9 @@ function WeekPane({
               </li>
             ))}
           </ul>
-          <div className="overflow-x-auto rounded-md border border-ac-border">
+          {/* A phone scrolls this table sideways, so the keyboard must reach it too (axe:
+              scrollable-region-focusable). */}
+          <div role="region" aria-label={`Entries, ${weekLabel(week.weekStart)}, scrolls sideways`} tabIndex={0} className="overflow-x-auto rounded-md border border-ac-border outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
             <table aria-label={`Entries, ${weekLabel(week.weekStart)}`} className="w-full min-w-[640px] text-[13px]">
               <thead>
                 <tr className="border-b border-ac-border bg-ac-surface-2 text-left text-[11px] font-semibold tracking-[.06em] text-ac-muted uppercase">
@@ -330,7 +335,7 @@ function WeekPane({
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ac-border bg-ac-surface-2 px-5 py-3">
         <p className="text-[12px] text-ac-muted">Approving locks the week. Returning it sends it back to draft with your reason.</p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={dangerOutlineClass} disabled={busy || !week} aria-label={`Return ${label} for correction`} onClick={onReturn}>
+          <button type="button" className={dangerOutlineClass} disabled={busy || !week} aria-label={`Return for correction: ${label}`} onClick={onReturn}>
             <Undo2 aria-hidden="true" className="size-4" />
             Return for correction
           </button>

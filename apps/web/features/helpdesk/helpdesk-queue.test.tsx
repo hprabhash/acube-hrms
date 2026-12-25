@@ -251,9 +251,9 @@ describe("HelpdeskQueue", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Open HD-2026-0010" }));
     const sheet = await screen.findByRole("dialog", { name: "New joiner laptop for Rahul Menon" });
     await userEvent.click(await within(sheet).findByRole("button", { name: "Assign to me" }));
-    await userEvent.click(within(sheet).getByRole("button", { name: "Next ticket: Access card not working at gate 2" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Next Access card not working at gate 2" }));
     const next = await screen.findByRole("dialog", { name: "Access card not working at gate 2" });
-    const nextButton = within(next).getByRole("button", { name: "Next ticket: Jira access for the claims portal" });
+    const nextButton = within(next).getByRole("button", { name: "Next Jira access for the claims portal" });
     nextButton.focus();
     const queueReads = () => calls.filter((c) => c.url === "/helpdesk/queue").length;
     const before = queueReads();

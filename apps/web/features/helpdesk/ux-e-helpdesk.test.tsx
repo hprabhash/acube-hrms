@@ -75,9 +75,9 @@ describe("Ticket sheet (UX-E-204, 205)", () => {
     render(<MyTickets api={fake().api} timeZone={TZ} />);
     await userEvent.click(await screen.findByRole("button", { name: "Open HD-2026-0001" }));
     const sheet = await screen.findByRole("dialog", { name: "VPN disconnects every 20 minutes" });
-    const next = within(sheet).getByRole("button", { name: /^Next ticket/ });
+    const next = within(sheet).getByRole("button", { name: /^Next / });
     expect(next.textContent).toContain("Payslip shows wrong PT for November");
-    expect((within(sheet).getByRole("button", { name: /^Previous ticket/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(sheet).getByRole("button", { name: /^Previous / }) as HTMLButtonElement).disabled).toBe(true);
     await userEvent.click(next);
     expect(await screen.findByRole("dialog", { name: "Payslip shows wrong PT for November" })).toBeTruthy();
   });
