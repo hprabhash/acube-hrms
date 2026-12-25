@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { Inter } from "next/font/google";
 import { ThemeProvider } from "../features/theme/theme-provider";
 import { AppToaster } from "@/components/app/toast";
+import { IconDefaults } from "@/components/app/icon-defaults";
 import "./globals.css";
 
 // Inter is the only UI font (frontend standard §1); next/font self-hosts it.
@@ -26,8 +27,10 @@ export default async function RootLayout({
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <body>
         <ThemeProvider nonce={nonce}>
-          {children}
-          <AppToaster />
+          <IconDefaults>
+            {children}
+            <AppToaster />
+          </IconDefaults>
         </ThemeProvider>
       </body>
     </html>
