@@ -28,9 +28,6 @@ import {
   type EmployeeAadhaar,
 } from "./aadhaar-client";
 
-const linkButton =
-  "h-[22px] rounded-[4px] bg-ac-surface-2 px-2 text-[11px] font-semibold text-ac-link hover:bg-ac-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ac-focus";
-
 function consentLine(a: EmployeeAadhaar, scope: AadhaarScope, timeZone: string): string {
   const c = a.consent;
   if (!c) return "";

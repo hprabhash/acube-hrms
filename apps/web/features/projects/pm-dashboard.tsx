@@ -37,7 +37,6 @@ import { RequestPerson } from "./staffing";
 
 const APPROVALS = "/team/approvals";
 const SPLIT = ["bg-ac-c2", "bg-ac-c4", "bg-ac-c6", "bg-ac-c1", "bg-ac-c3", "bg-ac-c5"];
-const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 export function PmDashboard({ api, today, initialWeek }: { api: ApiClient; today: string; initialWeek?: string }) {
   const [week, setWeek] = useState<string | undefined>(initialWeek);

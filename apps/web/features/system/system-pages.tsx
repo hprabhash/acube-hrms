@@ -144,6 +144,8 @@ export function UnavailableState({ onRetry, checking = false }: { onRetry?: () =
             </Busy>
           </button>
         ) : (
+          // A full page load on purpose: the service was down, so the server renders the dashboard afresh.
+          // eslint-disable-next-line @next/next/no-html-link-for-pages
           <a href="/" className={primaryClass}>
             Try again
           </a>
@@ -177,6 +179,8 @@ export function SignedOutState() {
       title="You've been signed out"
       focusable
       actions={
+        // A full page load on purpose: the session is gone, so no client state of it may survive.
+        // eslint-disable-next-line @next/next/no-html-link-for-pages
         <a href="/sign-in" className={primaryClass}>
           Sign in again
         </a>

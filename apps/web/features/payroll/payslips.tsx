@@ -482,7 +482,9 @@ function PayslipArticle({ api, p, organization }: { api: ApiClient; p: Payslip; 
       {/* UX-D-002: the header band. */}
       <header className="flex flex-wrap items-center gap-4 border-b border-ac-border bg-[linear-gradient(180deg,var(--ac-surface-2),var(--ac-card))] px-6 py-5 [print-color-adjust:exact]">
         <div className="flex flex-[1_1_200px] items-center gap-2.5" aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG brand mark, which next/image does not optimise */}
           <img src="/brand/logo-mark-light.svg" alt="" width={40} height={40} className="size-10 shrink-0 dark:hidden" />
+          {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG brand mark, which next/image does not optimise */}
           <img src="/brand/logo-mark-dark.svg" alt="" width={40} height={40} className="hidden size-10 shrink-0 dark:block" />
           <span className="flex flex-col leading-none">
             <span className="text-[18px] font-bold tracking-wide text-ac-logo-ink dark:text-ac-fg">ACUBE</span>

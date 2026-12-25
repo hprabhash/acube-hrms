@@ -215,8 +215,14 @@ export function TicketSheet({
 
   function keys(e: KeyboardEvent) {
     if (!e.altKey) return;
-    if (e.key === "ArrowUp" && position.index > 0) (e.preventDefault(), onMove(-1));
-    if (e.key === "ArrowDown" && position.index < position.total - 1) (e.preventDefault(), onMove(1));
+    if (e.key === "ArrowUp" && position.index > 0) {
+      e.preventDefault();
+      onMove(-1);
+    }
+    if (e.key === "ArrowDown" && position.index < position.total - 1) {
+      e.preventDefault();
+      onMove(1);
+    }
   }
 
   const viewer: Viewer = d?.viewerRole ?? "requester";

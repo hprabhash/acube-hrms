@@ -109,6 +109,7 @@ export function AppSidebar({
           href="/"
           className="flex items-center gap-2.5 rounded-md outline-offset-2"
         >
+          {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG brand mark, which next/image does not optimise */}
           <img
             src="/brand/logo-mark-light.svg"
             alt="ACUBE home"
@@ -116,6 +117,7 @@ export function AppSidebar({
             height={34}
             className="size-[34px] shrink-0 dark:hidden"
           />
+          {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG brand mark, which next/image does not optimise */}
           <img
             src="/brand/logo-mark-dark.svg"
             alt="ACUBE home"

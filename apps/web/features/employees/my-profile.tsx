@@ -9,7 +9,6 @@ import {
   EmptyState,
   ErrorState,
   LoadingRows,
-  StatusPill,
   buttonClass,
   cardClass,
 } from "@/components/app/kit";

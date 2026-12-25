@@ -167,7 +167,9 @@ function Header({ route }: { route: Route }) {
   return (
     <header className="v2-head">
       <Link href="/sign-in" aria-label="ACUBE home" className="flex rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG brand mark, which next/image does not optimise */}
         <img src="/brand/logo-light.svg" alt="" width={119} height={36} className="block h-9 w-auto dark:hidden" />
+        {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG brand mark, which next/image does not optimise */}
         <img src="/brand/logo-dark.svg" alt="" width={119} height={36} className="hidden h-9 w-auto dark:block" />
       </Link>
       <nav aria-label="Utilities">

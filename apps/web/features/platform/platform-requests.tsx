@@ -65,7 +65,6 @@ export function SecondAdminRequestsView({ api }: { api: ApiClient }) {
         <EmptyState title="No open requests." />
       ) : (
         <div className={cn(cardClass, "overflow-hidden")}>
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
           <div role="region" aria-label="Second-administrator requests, scrollable" tabIndex={0} className="relative overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
             <table aria-label="Second-administrator requests" className="w-full min-w-[640px] text-left text-[13px]">
               <thead className="border-b border-ac-border bg-ac-hover/40">
@@ -186,7 +185,6 @@ export function SuspensionRequestsView({ api }: { api: ApiClient }) {
         <EmptyState title="No suspension requests." />
       ) : (
         <div className={cn(cardClass, "overflow-hidden")}>
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
           <div role="region" aria-label="Suspension requests, scrollable" tabIndex={0} className="relative overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
             <table aria-label="Suspension requests" className="w-full min-w-[720px] text-left text-[13px]">
               <thead className="border-b border-ac-border bg-ac-hover/40">

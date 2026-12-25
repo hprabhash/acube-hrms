@@ -214,7 +214,7 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await expect(main.getByRole("rowheader", { name: "Engineering" })).toBeVisible({ timeout: 15_000 });
   const [dfile] = await Promise.all([pay.waitForEvent("download"), main.getByRole("button", { name: "Export CSV" }).click()]);
   expect(dfile.suggestedFilename()).toMatch(/^payroll-department-cost-\d{4}-\d{2}\.csv$/);
-  const dept = (await readFile((await dfile.path()) ?? "", "utf8")).replace(/^﻿/, "").trimEnd().split("\r\n");
+  const dept = (await readFile((await dfile.path()) ?? "", "utf8")).replace(/^\uFEFF/, "").trimEnd().split("\r\n");
   expect(dept[0]).toBe("Department,Headcount,Gross pay,Employer PF,Other employer contributions,Monthly cost");
   expect(dept[1]).toMatch(/^Engineering,2,150000\.00,/);
   expect(dept.at(-1)).toMatch(/^Total,2,150000\.00,/);

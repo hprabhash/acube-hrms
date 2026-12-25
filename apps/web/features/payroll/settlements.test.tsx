@@ -265,7 +265,7 @@ describe("SettlementPage", () => {
   });
 
   it("computes again with the inputs payroll enters, keeping those last entered", async () => {
-    let reply: Reply | undefined;
+    let reply: Reply | undefined = undefined;
     const { api, calls } = pageApi(detailOf({ separationType: "termination", noticePayInLieuDays: 10, earnedLeaveEntered: "8" }), (c) =>
       c.url.endsWith("/compute") ? reply : undefined,
     );

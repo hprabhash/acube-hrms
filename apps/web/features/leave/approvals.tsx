@@ -45,9 +45,6 @@ import { changeNoun, changeSummary, changeTitle } from "@/features/employees/pro
 import { ChangeReview } from "@/features/employees/profile-changes";
 import { dayWords } from "@/features/exits/exits-logic";
 import {
-  dayLabel,
-  hrs,
-  weekDays,
   weekLabel,
   type TimesheetWeek,
   getWeek,

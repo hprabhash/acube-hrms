@@ -435,10 +435,14 @@ function DeclarationSheet({
 
   function keys(e: React.KeyboardEvent) {
     if (!e.altKey || editing) return;
-    if (e.key === "ArrowUp" && position.index > 0)
-      (e.preventDefault(), onMove(-1));
-    if (e.key === "ArrowDown" && position.index < position.total - 1)
-      (e.preventDefault(), onMove(1));
+    if (e.key === "ArrowUp" && position.index > 0) {
+      e.preventDefault();
+      onMove(-1);
+    }
+    if (e.key === "ArrowDown" && position.index < position.total - 1) {
+      e.preventDefault();
+      onMove(1);
+    }
   }
 
   return (

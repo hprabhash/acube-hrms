@@ -5,8 +5,8 @@
 // the record's version and position changes from a date. The server decides and answers;
 // nothing here is optimistic.
 import { dropParam, onQuickAction } from "@/features/shell/header-logic";
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { BadgeCheck, CalendarDays, CircleAlert, IdCard, Mail, Pencil, Phone, Plus, Undo2, UserRound, Save, ArrowUpDown, Building2, Search, Users, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { BadgeCheck, CalendarDays, IdCard, Mail, Pencil, Phone, Plus, Undo2, UserRound, Save, ArrowUpDown, Building2, Search, Users, X } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, PageHeader, SelectField, StatusPill, TabIcon, TextField, buttonClass, cardClass, primaryClass, tabClass, tabStripClass, IconTip, inputClass } from "@/components/app/kit";
 import { FormDrawer } from "@/components/app/form-drawer";
@@ -537,7 +537,6 @@ export function EmployeeDirectory({
 /** A wide table's sideways scroll, reachable by keyboard (WCAG 2.1.1). */
 export function ScrollRegion({ label, children }: { label: string; children: ReactNode }) {
   return (
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
     <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
       {children}
     </div>

@@ -4,7 +4,6 @@
 // (L1045, STT L1962), the card's ghost button (L1049), the status segment in the kit's segment
 // pattern, and the confirmation message with an optional action (the design's toast with Undo,
 // L1326-1350, L1972), shown in place like the other module screens' messages.
-import { useId, type Ref } from "react";
 import { toasts } from "@/components/app/toast";
 import { Megaphone } from "lucide-react";
 import { buttonClass } from "@/components/app/kit";

@@ -108,7 +108,6 @@ describe("SecuritySettingsForm", () => {
   });
 
   it("does nothing on save with no changes", async () => {
-    const user = userEvent.setup();
     const a = api();
     render_(a);
     await screen.findByLabelText("Minimum length");

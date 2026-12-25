@@ -131,7 +131,7 @@ export function fieldError(f: LegalField, typed: string, formats?: LegalDetails[
   // Z-28a2 (D-28 (3)): a registration number has the format in force, which the adviser may change.
   const set = f.format && formats ? formats[f.format] : undefined;
   if (set !== undefined && set !== f.pattern?.source) {
-    let re: RegExp | null = null;
+    let re: RegExp | null;
     try {
       re = new RegExp(set);
     } catch {

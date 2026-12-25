@@ -98,7 +98,7 @@ export async function uploadFile(
 
   onStage?.("uploading");
   const { upload, file: pending } = started.data;
-  let stored = false;
+  let stored: boolean;
   try {
     const res = await put(upload.url, { method: "PUT", headers: upload.headers, body: file, credentials: "omit" });
     stored = res.ok;

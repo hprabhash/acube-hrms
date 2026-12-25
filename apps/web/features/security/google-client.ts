@@ -47,7 +47,7 @@ export async function startGoogleLink(api: ApiClient, reauth: Reauth): Promise<S
   if (r?.response.status === 200 && r.data) {
     // Only ever leave for an https sign-in page (or a loopback test provider).
     const url = r.data.redirectUrl;
-    let ok = false;
+    let ok: boolean;
     try {
       const u = new URL(url);
       ok = u.protocol === "https:" || (u.protocol === "http:" && (u.hostname === "127.0.0.1" || u.hostname === "localhost"));

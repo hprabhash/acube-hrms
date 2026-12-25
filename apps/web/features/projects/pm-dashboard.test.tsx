@@ -215,7 +215,7 @@ describe("PmDashboard", () => {
 
   it("fails with a retry", async () => {
     let fail = true;
-    const { api } = fake(DASHBOARD, (c) => (fail ? [500, { status: 500 }] : undefined));
+    const { api } = fake(DASHBOARD, () => (fail ? [500, { status: 500 }] : undefined));
     render(<PmDashboard api={api} today={TODAY} />);
     expect(await screen.findByText(/The dashboard could not be loaded/)).toBeTruthy();
     fail = false;

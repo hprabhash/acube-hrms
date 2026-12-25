@@ -6,7 +6,7 @@
 // and the tickets table in the kit's table pattern (L1074-1371): search, Filter with chips, the
 // status segment, Sort and Group (UX-E-200), and "Showing n of N" with page buttons (UX-E-201).
 // The design's card view is not drawn: the table is the only view (recorded, UX-E-200).
-import { Fragment, useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, CircleCheck, IndianRupee, Laptop, Layers, Search, TriangleAlert, User, Warehouse, X } from "lucide-react";
 import { buttonClass, IconTip, inputClass } from "@/components/app/kit";
 import { FilterMenu, type FilterField as FilterMenuField, type FilterValue } from "@/components/app/filter-menu";

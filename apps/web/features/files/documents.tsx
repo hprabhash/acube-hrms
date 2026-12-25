@@ -116,7 +116,6 @@ export function DocumentsPanel({
       ) : (
         <div className={cn(cardClass, "min-w-0 overflow-hidden")}>
           {/* A wide table's sideways scroll, reachable by keyboard (WCAG 2.1.1). */}
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
           <div role="region" aria-label="Documents table" tabIndex={0} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
             <table aria-label="Documents" className="w-full min-w-[640px] border-collapse text-[13px]">
               <thead>

@@ -87,7 +87,6 @@ export function LiveSessionsPanel({
         <EmptyState title="Nobody in your scope is signed in right now." />
       ) : (
         <div className={cn(cardClass, "overflow-hidden")}>
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
           <div role="region" aria-label="Signed in now, scrollable" tabIndex={0} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
             <table aria-label="Signed in now" className="w-full min-w-[760px] text-[13px]">
               <thead className="border-b border-ac-border bg-ac-hover/40">

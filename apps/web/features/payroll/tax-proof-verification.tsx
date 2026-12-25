@@ -10,7 +10,7 @@
 // "Send reminders" or "Push to payroll" (no API; verification marks a computed run stale), no
 // Sort, Group or card view, the section filter is a select, and the Document tab lists the files
 // to download instead of a preview.
-import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronUp, CircleAlert, Download, Info, Mail, Search, Send, TriangleAlert, Undo2 } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, buttonClass, cardClass, EmptyState, ErrorState, FormDialog, IconTip, inputClass, LoadingRows, PageHeader, primaryClass, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
@@ -275,7 +275,6 @@ function ProofTable({ rows, onOpen }: { rows: readonly Row[]; onOpen: (r: Row, s
         </div>
       ) : (
         // A wide table's sideways scroll, reachable by keyboard (WCAG 2.1.1).
-        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         <div role="region" aria-label="Proofs table" tabIndex={0} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:ring-inset">
           <table aria-label="Proofs" className="w-full min-w-[1080px] border-collapse text-left text-[13px]">
             <thead>
@@ -440,8 +439,14 @@ function ProofSheet({
 
   function keys(e: KeyboardEvent) {
     if (!e.altKey) return;
-    if (e.key === "ArrowUp" && position.index > 0) (e.preventDefault(), onMove(-1));
-    if (e.key === "ArrowDown" && position.index < position.total - 1) (e.preventDefault(), onMove(1));
+    if (e.key === "ArrowUp" && position.index > 0) {
+      e.preventDefault();
+      onMove(-1);
+    }
+    if (e.key === "ArrowDown" && position.index < position.total - 1) {
+      e.preventDefault();
+      onMove(1);
+    }
   }
 
   async function act(name: string, run: () => Promise<Result<TaxProof>>, done: (p: TaxProof) => Flash) {

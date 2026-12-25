@@ -118,7 +118,6 @@ function Note({ tone, title, children }: { tone: "info" | "warning" | "lock"; ti
 /** A wide table's sideways scroll, reachable by keyboard (WCAG 2.1.1). */
 function Scroll({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
     <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
       {children}
     </div>

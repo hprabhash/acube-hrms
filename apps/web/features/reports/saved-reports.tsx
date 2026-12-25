@@ -7,7 +7,7 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
-import { Clock, Download, Pencil, Trash2 } from "lucide-react";
+import { Clock, Pencil, Trash2 } from "lucide-react";
 import {
   EmptyState,
   ErrorState,
@@ -48,7 +48,6 @@ import {
   getSaved,
   listSaved,
   dayOptions,
-  ordinal,
   periodLabel,
   removeSchedule,
   runSaved,

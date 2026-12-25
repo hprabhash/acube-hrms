@@ -322,7 +322,6 @@ export function SecurityRequestsPanel({
         </EmptyState>
       ) : (
         <div className={cn(cardClass, "overflow-hidden")}>
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
           <div role="region" aria-label="Security requests, scrollable" tabIndex={0} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
             <table aria-label="Security requests" className="w-full min-w-[720px] text-[14px]">
               <thead className="border-b border-ac-border bg-ac-hover/40">
