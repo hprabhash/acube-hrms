@@ -3,13 +3,16 @@ package policies
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/authn"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/pdf"
 )
 
 // D-66: the handbook's markup, its checks and the PDF drawn from it.
@@ -166,5 +169,34 @@ func TestRenderHandbook(t *testing.T) {
 	v.label = nil
 	if name := pdfFileName("छुट्टी", v); name != "policy-v3.pdf" {
 		t.Fatal(name)
+	}
+}
+
+// A table row taller than a page continues on the next page: no line of it is drawn below the
+// bottom margin (review finding, 2026-12-25).
+func TestRenderHandbookSplitsATallTableRow(t *testing.T) {
+	var cell strings.Builder
+	for i := 0; i < 900; i++ {
+		fmt.Fprintf(&cell, "t%04d ", i)
+	}
+	v := sampleHandbook(1)
+	v.chapters[0].body = "| Rule | Detail |\n|---|---|\n| Long | " + strings.TrimSpace(cell.String()) + " |\n| After | the long row |\n"
+	out := renderHandbook(v)
+	for _, tok := range []string{"t0000", "t0450", "t0899", "the long row"} {
+		if !bytes.Contains(out, []byte(tok)) {
+			t.Fatalf("%s is not in the PDF", tok)
+		}
+	}
+	// Text in the table's size: its baseline, in PDF coordinates, stays above the bottom margin.
+	floor := pdf.PageHeight - pdfBottom
+	lines := regexp.MustCompile(`/F[12] 9\.5 Tf [0-9.]+ (-?[0-9.]+) Td`).FindAllSubmatch(out, -1)
+	if len(lines) < 60 {
+		t.Fatalf("table lines found: %d", len(lines))
+	}
+	for _, m := range lines {
+		y, err := strconv.ParseFloat(string(m[1]), 64)
+		if err != nil || y < floor {
+			t.Fatalf("a table line is drawn at y=%s, below the bottom margin (%.2f)", m[1], floor)
+		}
 	}
 }

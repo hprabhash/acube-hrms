@@ -310,17 +310,26 @@ func (w *pdfWriter) table(rows [][]string) {
 			cells[c] = w.lines(parseInline(text), tableSize, colW-8, i == 0)
 			height = max(height, len(cells[c]))
 		}
-		rowH := float64(height)*tableLead + 6
-		w.need(rowH)
-		if i == 0 {
-			w.d.Fill(pdfMargin, w.y, pdfWidth, rowH, 0.92)
+		// A row that fits on a page is kept whole; a taller one continues on the next page, a
+		// page's worth of lines at a time, so none of it is drawn below the bottom margin.
+		if rowH := float64(height)*tableLead + 6; rowH <= pdfBottom-pdfTop {
+			w.need(rowH)
 		}
-		for c, lines := range cells {
-			for n, line := range lines {
-				w.drawLine(line, pdfMargin+float64(c)*colW+4, w.y+3+float64(n)*tableLead+tableSize, tableSize)
+		for done := 0; done < height; {
+			w.need(tableLead + 6)
+			take := min(int((pdfBottom-w.y-6)/tableLead+1e-6), height-done) // never 0: need() left room for a line
+			partH := float64(take)*tableLead + 6
+			if i == 0 {
+				w.d.Fill(pdfMargin, w.y, pdfWidth, partH, 0.92)
 			}
+			for c, lines := range cells {
+				for n := done; n < done+take && n < len(lines); n++ {
+					w.drawLine(lines[n], pdfMargin+float64(c)*colW+4, w.y+3+float64(n-done)*tableLead+tableSize, tableSize)
+				}
+			}
+			w.y += partH
+			done += take
 		}
-		w.y += rowH
 		w.d.Rule(pdfMargin, w.y, pdf.PageWidth-pdfMargin, w.y, 0.4)
 	}
 }
