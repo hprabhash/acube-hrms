@@ -8,7 +8,7 @@
 - The shared foundations are done: one motion system with reduced motion, tabs with icons, one zero-layout-shift busy pattern, page header cards, the scrim and drawers, skeletons in their final shape, and toasts (D-68).
 - The HTML handbook with versions and a PDF per version is done (D-66, D-67), and it is verified from end to end against the real API.
 - Every one of the 147 measured reads is under the 75 ms p95 target on a quiet machine, in three runs. One read, `/attendance/flags`, has the smallest margin: it measured 63 to 195 ms on a loaded machine.
-- Every check below was run on the final code and passes. The one check excluded is the TypeScript isolation step, which waits for owner decision D-69.
+- Every check below was run on the final code and passes.
 
 ## What was done
 
@@ -46,7 +46,7 @@ There is a limit on how the 25 ms database target was checked. The harness times
 | Database suite (up, down, up and concurrency) | All 268 tests pass at 256 |
 | Web unit tests | 293 files, 2,488 tests pass |
 | Type check, lint | `tsc` 0 errors; `pnpm lint` 3 of 3 tasks |
-| Contract checks | Pass, except the TypeScript isolation step (D-69, open) |
+| Contract checks | All pass, the TypeScript isolation step included (D-69 answered) |
 | gofmt, go vet | Clean |
 | Mock browser suite (desktop-light, mobile-light) | 476 pass, 14 skipped by their own viewport rules |
 | Real-API journeys (desktop-light, mobile-dark) | All pass. 24 tests had failed on steps the refinement made out of date (outcomes that became toasts, renamed controls); the journeys were updated to follow the screens (96c484fb). The new HTML handbook journey passes (212cdf50) |
@@ -65,14 +65,13 @@ Codex is unavailable until 2027-01-11, so each review was done read-only by a se
 
 ## Decisions for the owner
 
-These are listed in the tracker's "Owner decisions open" table, each with a recommended default:
+Six are open, listed in the tracker's "Owner decisions open" table, each with a recommended default:
 
-1. D-69: TypeScript 5.9.3 for ESLint parsing in `packages/eslint-config`.
-2. Migration 00255 (row security rewrite).
-3. Migration 00256 (shift days rewrite).
-4. Exports that need a new permission (D-08).
-5. D-67: which chapters count as changed.
-6. A help desk refusal that arrives after the reader has moved to the next ticket.
-7. A day lost at a midnight clock change.
+1. Migration 00255 (row security rewrite).
+2. Migration 00256 (shift days rewrite).
+3. Exports that need a new permission (D-08).
+4. D-67: which chapters count as changed.
+5. A help desk refusal that arrives after the reader has moved to the next ticket.
+6. A day lost at a midnight clock change.
 
 The remaining Partial and Gap audit rows depend on these decisions, or on features or API fields that do not exist yet. They are grouped in the tracker's "Left for the owner" table.
