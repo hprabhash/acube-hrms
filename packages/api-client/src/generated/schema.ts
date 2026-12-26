@@ -13164,6 +13164,16 @@ export type components = {
             /** @enum {string} */
             readonly status: "approved" | "rejected" | "with_vendor" | "ready" | "closed";
         };
+        /** @description D-77 (UX-E-119): the requests in the caller's reach, whatever the stage filter and the page, raised in each of the last 8 weeks (Monday to Sunday in the company's time zone, this week last) and raised this calendar quarter by kind. How long requests take to resolve is not served: nothing records when a request closed. */
+        readonly AssetRequestInsights: {
+            /**
+             * Format: date
+             * @description The first day of the company's current calendar quarter.
+             */
+            readonly quarterFrom: string;
+            readonly quarterKinds: components["schemas"]["AssetRequestKindCounts"];
+            readonly weeks: readonly components["schemas"]["AssetRequestWeek"][];
+        };
         /** @enum {string} */
         readonly AssetRequestKind: "new_item" | "repair" | "replacement" | "return";
         readonly AssetRequestKindCounts: {
@@ -13174,6 +13184,8 @@ export type components = {
         };
         readonly AssetRequestPage: {
             readonly data: readonly components["schemas"]["AssetRequest"][];
+            /** @description Only on `GET /asset-requests`. */
+            readonly insights?: components["schemas"]["AssetRequestInsights"];
             /** @description Only on `GET /asset-requests`: the requests the stage filter matches by kind, whatever the page. */
             readonly kindCounts?: components["schemas"]["AssetRequestKindCounts"];
             readonly page: components["schemas"]["PageInfo"];
@@ -13193,6 +13205,14 @@ export type components = {
             readonly rejected: number;
             readonly submitted: number;
             readonly with_vendor: number;
+        };
+        readonly AssetRequestWeek: {
+            readonly count: number;
+            /**
+             * Format: date
+             * @description The week's Monday.
+             */
+            readonly from: string;
         };
         readonly AssetRequestWrite: {
             /**

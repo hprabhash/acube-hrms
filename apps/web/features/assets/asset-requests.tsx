@@ -34,7 +34,7 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ListExportButton } from "@/features/files/list-export";
 import { toasts } from "@/components/app/toast";
-import { Avatar, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
+import { Avatar, ScrollRegion, formatDate, tdClass, thClass } from "@/features/employees/employees";
 import { HkKpi, KpiStrip } from "@/features/helpdesk/helpdesk-parts";
 import { RequestStatusPill, StageTrack } from "./my-assets";
 import { sheetButton } from "./record-sheet";
@@ -190,6 +190,7 @@ export function AssetRequests({
         }
         stats={state.kind === "ok" && !counts ? undefined : <RequestKpis counts={state.kind === "loading" ? "loading" : (counts ?? null)} />}
       />
+      {state.kind === "ok" && state.data.insights && <RequestInsights insights={state.data.insights} />}
       <section
         aria-labelledby="requests-h"
         className={cn(cardClass, "min-w-0")}
@@ -559,5 +560,92 @@ function AdvanceDialog({
         onChange={(e) => setNote(e.target.value)}
       />
     </FormDialog>
+  );
+}
+
+const STROKES = ["var(--ac-c2)", "var(--ac-c3)", "var(--ac-c4)", "var(--ac-c5)"];
+const SWATCHES = ["bg-ac-c2", "bg-ac-c3", "bg-ac-c4", "bg-ac-c5"];
+const weekLabel = (from: string) => new Date(`${from}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+/** The insight row (MyAssets.dc.html admin L1386-1389; D-77, UX-E-119): requests per week for the
+ * last 8 weeks and this quarter's by type, from the figures the API sends beside the queue, over
+ * every request the caller may see. Resolution time is left out: nothing records when a request closed. */
+function RequestInsights({ insights }: { insights: NonNullable<RequestPage["insights"]> }) {
+  const top = Math.max(1, ...insights.weeks.map((w) => w.count));
+  const inWeeks = insights.weeks.reduce((n, w) => n + w.count, 0);
+  const kinds = (Object.keys(KIND_WORDS) as AssetRequestKind[])
+    .map((k) => ({ kind: k, n: insights.quarterKinds[k] }))
+    .filter((k) => k.n > 0)
+    .sort((a, b) => b.n - a.n);
+  const sum = kinds.reduce((n, k) => n + k.n, 0);
+  // Each arc starts where the ones before it end, on a circle of circumference 100.
+  const lens = kinds.map((k) => (sum ? (k.n / sum) * 100 : 0));
+  const arcs = lens.map((len, i) => ({ len, offset: -lens.slice(0, i).reduce((n, x) => n + x, 0), stroke: STROKES[i % STROKES.length]! }));
+  return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-5">
+      <section aria-labelledby="per-week-h" className={cn(cardClass, "grid min-w-0 content-start gap-3.5 px-5 py-[18px]")}>
+        <div className="flex items-baseline gap-2">
+          <h2 id="per-week-h" className="flex-1 text-[15px] font-semibold text-ac-fg">
+            Requests per week
+          </h2>
+          <span className="text-[12px] text-ac-muted tabular-nums">{`${inWeeks} in 8 weeks`}</span>
+        </div>
+        <ol aria-label="Requests in each of the last 8 weeks" className="grid h-[132px] grid-cols-8 items-end gap-2">
+          {insights.weeks.map((w, i) => (
+            <li key={w.from} className="grid h-full min-w-0 grid-rows-[auto_1fr_auto] justify-items-center gap-1">
+              <span className="text-[11px] font-semibold text-ac-fg tabular-nums">
+                <span className="sr-only">{`Week of ${weekLabel(w.from)}: `}</span>
+                {w.count}
+              </span>
+              <span className="flex w-full items-end justify-center">
+                <span
+                  aria-hidden="true"
+                  className={cn("w-full max-w-7 rounded-t-[4px]", i === insights.weeks.length - 1 ? "bg-ac-primary" : "bg-ac-c2/50")}
+                  style={{ height: `${Math.max(w.count ? 6 : 2, (w.count / top) * 88)}px` }}
+                />
+              </span>
+              <span aria-hidden="true" className="text-[11px] whitespace-nowrap text-ac-muted tabular-nums">
+                {weekLabel(w.from)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section aria-labelledby="by-type-h" className={cn(cardClass, "grid min-w-0 content-start gap-3.5 px-5 py-[18px]")}>
+        <div className="flex items-baseline gap-2">
+          <h2 id="by-type-h" className="flex-1 text-[15px] font-semibold text-ac-fg">
+            By type
+          </h2>
+          <span className="text-[12px] text-ac-muted tabular-nums">{`${sum} this quarter`}</span>
+        </div>
+        {sum === 0 ? (
+          <p className="text-[13px] text-ac-muted">{`No requests since ${formatDate(insights.quarterFrom)}.`}</p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-5">
+            <svg
+              role="img"
+              aria-label={`Requests by type this quarter: ${kinds.map((k) => `${KIND_WORDS[k.kind]} ${k.n}`).join(", ")}`}
+              viewBox="0 0 42 42"
+              className="size-[120px] shrink-0 -rotate-90"
+            >
+              <circle cx="21" cy="21" r="15.9155" fill="none" stroke="var(--ac-surface-2)" strokeWidth="6" />
+              {arcs.map((a, i) => (
+                <circle key={i} cx="21" cy="21" r="15.9155" fill="none" stroke={a.stroke} strokeWidth="6" strokeDasharray={`${a.len} ${100 - a.len}`} strokeDashoffset={a.offset} />
+              ))}
+            </svg>
+            <ul className="grid min-w-0 flex-1 gap-1">
+              {kinds.map((k, i) => (
+                <li key={k.kind} className="flex items-center gap-2 py-1 text-[13px]">
+                  <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-[3px]", SWATCHES[i % SWATCHES.length])} />
+                  <span className="min-w-0 flex-1 text-ac-fg">{KIND_WORDS[k.kind]}</span>
+                  <span className="font-semibold text-ac-fg tabular-nums">{k.n}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <p className="text-[12px] text-ac-muted">{`Since ${formatDate(insights.quarterFrom)}, the start of this quarter.`}</p>
+      </section>
+    </div>
   );
 }

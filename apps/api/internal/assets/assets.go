@@ -1099,6 +1099,10 @@ func (h *Handlers) ListAssetRequests(ctx context.Context, req api.ListAssetReque
 			return err
 		}
 		out.StatusCounts, out.KindCounts, err = requestCounts(ctx, tx, stages)
+		if err != nil {
+			return err
+		}
+		out.Insights, err = requestInsights(ctx, tx)
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {

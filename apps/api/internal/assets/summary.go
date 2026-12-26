@@ -2,6 +2,9 @@ package assets
 
 import (
 	"context"
+	"time"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
@@ -74,4 +77,39 @@ func requestCounts(ctx context.Context, tx db.Tx, stages []string) (*api.AssetRe
 		 WHERE `+requestReach, stages).
 		Scan(&s.Submitted, &s.Approved, &s.Rejected, &s.WithVendor, &s.Ready, &s.Closed, &s.Cancelled, &k.NewItem, &k.Repair, &k.Replacement, &k.Return)
 	return &s, &k, err
+}
+
+// requestInsights counts the requests in the caller's reach raised in each of the last 8 weeks
+// (Monday to Sunday by the company's date, this week last) and those raised this calendar quarter
+// by kind (D-77, UX-E-119). One statement over the rows the list reads.
+func requestInsights(ctx context.Context, tx db.Tx) (*api.AssetRequestInsights, error) {
+	var out api.AssetRequestInsights
+	k := &out.QuarterKinds
+	var quarter time.Time
+	var froms []time.Time
+	var counts []int
+	err := tx.QueryRow(ctx, `WITH d AS (SELECT t.timezone AS tz, (now() AT TIME ZONE t.timezone)::date AS today FROM tenants t),
+			r AS MATERIALIZED (
+			SELECT (r.created_at AT TIME ZONE d.tz)::date AS day, r.kind
+			  FROM asset_requests r CROSS JOIN d
+			 WHERE r.created_at >= (least(date_trunc('week', d.today)::date - 49, date_trunc('quarter', d.today)::date)::timestamp AT TIME ZONE d.tz) - interval '1 day'
+			   AND `+requestReach+`),
+			w AS (SELECT (date_trunc('week', d.today)::date - 7 * g)::date AS from_day FROM d, generate_series(7, 0, -1) g)
+		SELECT date_trunc('quarter', d.today)::date,
+		       (SELECT array_agg(w.from_day ORDER BY w.from_day) FROM w),
+		       (SELECT array_agg((SELECT count(*) FROM r WHERE r.day >= w.from_day AND r.day < w.from_day + 7)::int ORDER BY w.from_day) FROM w),
+		       count(*) FILTER (WHERE r.kind = 'new_item' AND r.day >= date_trunc('quarter', d.today)::date)::int,
+		       count(*) FILTER (WHERE r.kind = 'repair' AND r.day >= date_trunc('quarter', d.today)::date)::int,
+		       count(*) FILTER (WHERE r.kind = 'replacement' AND r.day >= date_trunc('quarter', d.today)::date)::int,
+		       count(*) FILTER (WHERE r.kind = 'return' AND r.day >= date_trunc('quarter', d.today)::date)::int
+		  FROM d LEFT JOIN r ON true GROUP BY d.today`).
+		Scan(&quarter, &froms, &counts, &k.NewItem, &k.Repair, &k.Replacement, &k.Return)
+	if err != nil {
+		return nil, err
+	}
+	out.QuarterFrom = openapi_types.Date{Time: quarter}
+	for i := range froms {
+		out.Weeks = append(out.Weeks, api.AssetRequestWeek{From: openapi_types.Date{Time: froms[i]}, Count: counts[i]})
+	}
+	return &out, nil
 }

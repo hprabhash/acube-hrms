@@ -101461,6 +101461,51 @@
      }
     }
    },
+   "AssetRequestWeek": {
+    "type": "object",
+    "required": [
+     "from",
+     "count"
+    ],
+    "properties": {
+     "from": {
+      "type": "string",
+      "format": "date",
+      "description": "The week's Monday."
+     },
+     "count": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
+   "AssetRequestInsights": {
+    "type": "object",
+    "description": "D-77 (UX-E-119): the requests in the caller's reach, whatever the stage filter and the page, raised in each of the last 8 weeks (Monday to Sunday in the company's time zone, this week last) and raised this calendar quarter by kind. How long requests take to resolve is not served: nothing records when a request closed.",
+    "required": [
+     "weeks",
+     "quarterFrom",
+     "quarterKinds"
+    ],
+    "properties": {
+     "weeks": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+       "$ref": "#/components/schemas/AssetRequestWeek"
+      }
+     },
+     "quarterFrom": {
+      "type": "string",
+      "format": "date",
+      "description": "The first day of the company's current calendar quarter."
+     },
+     "quarterKinds": {
+      "$ref": "#/components/schemas/AssetRequestKindCounts"
+     }
+    }
+   },
    "AssetRequestPage": {
     "type": "object",
     "required": [
@@ -101484,6 +101529,10 @@
      "kindCounts": {
       "description": "Only on `GET /asset-requests`: the requests the stage filter matches by kind, whatever the page.",
       "$ref": "#/components/schemas/AssetRequestKindCounts"
+     },
+     "insights": {
+      "description": "Only on `GET /asset-requests`.",
+      "$ref": "#/components/schemas/AssetRequestInsights"
      }
     }
    },

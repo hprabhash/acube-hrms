@@ -7696,6 +7696,14 @@ type AssetRequestAdvance struct {
 // AssetRequestAdvanceStatus defines model for AssetRequestAdvance.Status.
 type AssetRequestAdvanceStatus string
 
+// AssetRequestInsights D-77 (UX-E-119): the requests in the caller's reach, whatever the stage filter and the page, raised in each of the last 8 weeks (Monday to Sunday in the company's time zone, this week last) and raised this calendar quarter by kind. How long requests take to resolve is not served: nothing records when a request closed.
+type AssetRequestInsights struct {
+	// QuarterFrom The first day of the company's current calendar quarter.
+	QuarterFrom  openapi_types.Date     `json:"quarterFrom"`
+	QuarterKinds AssetRequestKindCounts `json:"quarterKinds"`
+	Weeks        []AssetRequestWeek     `json:"weeks"`
+}
+
 // AssetRequestKind defines model for AssetRequestKind.
 type AssetRequestKind string
 
@@ -7710,6 +7718,9 @@ type AssetRequestKindCounts struct {
 // AssetRequestPage defines model for AssetRequestPage.
 type AssetRequestPage struct {
 	Data []AssetRequest `json:"data"`
+
+	// Insights Only on `GET /asset-requests`.
+	Insights *AssetRequestInsights `json:"insights,omitempty"`
 
 	// KindCounts Only on `GET /asset-requests`: the requests the stage filter matches by kind, whatever the page.
 	KindCounts *AssetRequestKindCounts `json:"kindCounts,omitempty"`
@@ -7731,6 +7742,14 @@ type AssetRequestStatusCounts struct {
 	Rejected   int `json:"rejected"`
 	Submitted  int `json:"submitted"`
 	WithVendor int `json:"with_vendor"`
+}
+
+// AssetRequestWeek defines model for AssetRequestWeek.
+type AssetRequestWeek struct {
+	Count int `json:"count"`
+
+	// From The week's Monday.
+	From openapi_types.Date `json:"from"`
 }
 
 // AssetRequestWrite defines model for AssetRequestWrite.

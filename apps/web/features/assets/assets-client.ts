@@ -242,6 +242,8 @@ export const employeeAssets = (api: ApiClient, employeeId: string) =>
 export type RequestPage = Page<AssetRequest> & {
   statusCounts?: Schemas["AssetRequestStatusCounts"];
   kindCounts?: Schemas["AssetRequestKindCounts"];
+  /** D-77 (UX-E-119): requests per week for the last 8 weeks and this quarter's by kind. */
+  insights?: Schemas["AssetRequestInsights"];
 };
 /** `stages` asks for the requests in any of them; none asks for every stage. */
 export const listRequests = async (
@@ -269,6 +271,7 @@ export const listRequests = async (
           nextCursor: r.data.page.nextCursor ?? null,
           ...(r.data.statusCounts ? { statusCounts: r.data.statusCounts } : {}),
           ...(r.data.kindCounts ? { kindCounts: r.data.kindCounts } : {}),
+          ...(r.data.insights ? { insights: r.data.insights } : {}),
         },
       }
     : r;
