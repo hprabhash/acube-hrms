@@ -346,26 +346,37 @@ function RecentActivity({ api, timeZone, className }: { api: ApiClient; timeZone
             <p className="text-[13px] text-ac-muted">No changes to employee records yet.</p>
           ) : (
             // UX-A-037: the export's timeline (HRDashboard.dc.html L1098-1112): a 30px avatar with a
-            // connector, the event, then its tag and when. The audit event names who acted, not the
-            // employee, so the avatar is the actor's.
+            // connector, the event, then its tag and when. The avatar and bold name are the employee's
+            // the event is about when the API names them (D-77: a reader who may view their record),
+            // else the actor's; the actor stays in the meta line.
             <ul className="pt-0.5">
               {p.data.map((e, i, all) => {
                 const who = e.actor.user?.displayName ?? (e.actor.type === "platform" ? "Platform support" : "System");
                 const tag = activityTag(e.action);
+                const face = e.subject?.displayName ?? who;
                 return (
                   <li key={e.id} className="flex gap-3">
                     <span className="flex flex-none flex-col items-center">
                       <span
                         aria-hidden="true"
                         className="grid size-[30px] place-items-center rounded-full text-[11px] font-semibold text-white"
-                        style={{ background: avatarColour(who) }}
+                        style={{ background: avatarColour(face) }}
                       >
-                        {initials(who)}
+                        {initials(face)}
                       </span>
                       {i < all.length - 1 && <span aria-hidden="true" className="my-1 min-h-2.5 w-px flex-1 bg-ac-border" />}
                     </span>
                     <span className="min-w-0 pt-1 pb-3.5">
-                      <span className="block text-[13px] font-medium break-words text-ac-fg">{activityWords(e.action)}</span>
+                      <span className="block text-[13px] font-medium break-words text-ac-fg">
+                        {e.subject && (
+                          <>
+                            <Link href={`/hr/employees/${e.subject.id}`} className="font-semibold text-ac-fg hover:underline">
+                              {e.subject.displayName}
+                            </Link>{" "}
+                          </>
+                        )}
+                        {activityWords(e.action)}
+                      </span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-ac-muted">
                         <span className={cn("h-[18px] rounded-[4px] px-1.5 text-[11px] leading-[18px] font-semibold", TAG_TONES[tag])}>{tag}</span>
                         <span>

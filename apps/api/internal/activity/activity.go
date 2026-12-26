@@ -111,9 +111,16 @@ func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsR
 		if cur != nil {
 			at, id = &cur.At, &cur.ID
 		}
+		// D-77 (UX-A-037): the employee an event on an employee record is about, for a reader who may
+		// view that employee's record; audit.view alone names nobody.
 		rows, err := tx.Query(ctx, `SELECT a.id, a.occurred_at, a.actor_type, a.actor_user_id, u.display_name,
-				a.action, a.entity_type, a.entity_id, a.request_id, a.details
+				a.action, a.entity_type, a.entity_id, a.request_id, a.details, sub.name, sub.code
 			  FROM audit_events a LEFT JOIN users u ON u.tenant_id = a.tenant_id AND u.id = a.actor_user_id
+			  LEFT JOIN LATERAL (SELECT coalesce(nullif(btrim(em.preferred_name), ''), em.first_name || ' ' || em.last_name) AS name, em.employee_code AS code
+			                       FROM employees em
+			                      WHERE a.entity_type = 'employee' AND em.tenant_id = a.tenant_id AND em.id = a.entity_id
+			                        AND (app.bound_user_covers_employee('employees.records.view', em.id)
+			                             OR app.bound_user_covers_employee('employees.records.manage', em.id))) sub ON true
 			 WHERE ($1::timestamptz IS NULL OR a.occurred_at >= $1) AND ($2::timestamptz IS NULL OR a.occurred_at < $2)
 			   AND ($3::text IS NULL OR a.action = $3) AND ($4::text IS NULL OR a.entity_type = $4)
 			   AND ($5::uuid IS NULL OR a.entity_id = $5) AND ($6::uuid IS NULL OR a.actor_user_id = $6)
@@ -131,7 +138,8 @@ func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsR
 			var actor *openapi_types.UUID
 			var name *string
 			var details []byte
-			if err := rows.Scan(&e.Id, &e.OccurredAt, &actorType, &actor, &name, &e.Action, &e.EntityType, &e.EntityId, &e.RequestId, &details); err != nil {
+			var subject, code *string
+			if err := rows.Scan(&e.Id, &e.OccurredAt, &actorType, &actor, &name, &e.Action, &e.EntityType, &e.EntityId, &e.RequestId, &details, &subject, &code); err != nil {
 				return err
 			}
 			if len(out.Data) == limit {
@@ -146,6 +154,9 @@ func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsR
 					n = *name
 				}
 				e.Actor.User = &api.UserRef{Id: *actor, DisplayName: n}
+			}
+			if subject != nil && code != nil && e.EntityId != nil {
+				e.Subject = &api.PersonRef{Id: *e.EntityId, EmployeeCode: *code, DisplayName: *subject}
 			}
 			e.Details = map[string]any{}
 			if err := json.Unmarshal(details, &e.Details); err != nil {

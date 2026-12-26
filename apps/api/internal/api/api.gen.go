@@ -8212,6 +8212,9 @@ type AuditEvent struct {
 	Id         openapi_types.UUID  `json:"id"`
 	OccurredAt time.Time           `json:"occurredAt"`
 	RequestId  *string             `json:"requestId"`
+
+	// Subject D-77 (UX-A-037): for an event on an employee record, the employee it is about, given only when the reader may also view that employee's record (employees.records.view or employees.records.manage covering them); audit.view alone names nobody.
+	Subject *PersonRef `json:"subject,omitempty"`
 }
 
 // AuditEventActorType defines model for AuditEvent.Actor.Type.

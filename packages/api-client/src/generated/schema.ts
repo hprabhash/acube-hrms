@@ -13606,6 +13606,8 @@ export type components = {
             /** Format: date-time */
             readonly occurredAt: string;
             readonly requestId: string | null;
+            /** @description D-77 (UX-A-037): for an event on an employee record, the employee it is about, given only when the reader may also view that employee's record (employees.records.view or employees.records.manage covering them); audit.view alone names nobody. */
+            readonly subject?: components["schemas"]["PersonRef"];
         };
         readonly AuditEventPage: {
             readonly data: readonly components["schemas"]["AuditEvent"][];
