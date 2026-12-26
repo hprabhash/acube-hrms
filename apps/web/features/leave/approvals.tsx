@@ -181,7 +181,9 @@ async function loadInbox(api: ApiClient): Promise<Result<Item[]>> {
   // requests, the one being decided included, so it is the balance after it. The approver may not
   // read them (only the reporting manager or leave.view over the employee): then no figure.
   const read = new Map<string, ReturnType<typeof employeeBalances>>();
+  // Only for a pending request: a rejected or withdrawn one was never counted in the balance.
   const balanceAfter = async (l: LeaveRequest): Promise<string | null> => {
+    if (l.status !== "pending") return null;
     const year = Number(l.startDate.slice(0, 4));
     const key = `${l.employee.id}:${year}`;
     if (!read.has(key)) read.set(key, employeeBalances(api, l.employee.id, year));

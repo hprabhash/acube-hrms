@@ -67,4 +67,20 @@ describe("balance after a leave request", () => {
     expect(calls.find((c) => c.url === "/employees/e-r1/leave/balances")?.url).toBeTruthy();
     expect(within(list).getAllByText(/Trip/).length).toBeGreaterThanOrEqual(4);
   });
+
+  // Review of D-77: a request no longer pending (rejected or withdrawn) was never counted in the
+  // balance, so no "balance after" is said for it, and its balances are not read.
+  it("says nothing for a request that is no longer pending", async () => {
+    const { api, calls } = routedApi((c) => {
+      if (c.url === "/approvals/inbox") return [200, { data: [approval("a1", "r1", "Asha A")], page: { limit: 50, nextCursor: null } }];
+      if (c.url.startsWith("/leave/requests/")) return [200, leave("r1", "Asha A", { status: "rejected" })];
+      if (c.url === "/employees/e-r1/leave/balances") return [200, { year: 2026, data: [balance(CL, "5.5")] }];
+      return [500];
+    });
+    render(<ApprovalsInbox api={api} timeZone="Asia/Kolkata" />);
+    const list = await screen.findByRole("region", { name: /requests$/ });
+    await within(list).findAllByText(/Trip/);
+    expect(within(list).queryByText(/Balance after/)).toBeNull();
+    expect(calls.some((c) => c.url === "/employees/e-r1/leave/balances")).toBe(false);
+  });
 });
