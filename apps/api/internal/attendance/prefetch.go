@@ -236,18 +236,33 @@ func (b *batch) read(ctx context.Context, tx db.Tx, emps []openapi_types.UUID, f
 	if err := rows.Err(); err != nil {
 		return false, err
 	}
-	// Each day's shift (readShiftDays) and cap (overtimeWeeks), per employee and month.
-	rows, err = tx.Query(ctx, `SELECT x.emp, m.first_day, s.work_date, s.shift_id, s.name, s.kind, (extract(epoch FROM s.start_time) / 60)::int,
+	// Each day's shift (readShiftDays) and cap (overtimeWeeks), per employee and month. A day's row
+	// depends on its date alone, not on the range asked for, so when the months span at most the 63
+	// days app.employee_shift_days answers, one call per employee covers them all and each day goes
+	// to its own month (2026-12-26 follow-up); otherwise one call per employee and month, as before.
+	byMonth := map[string]time.Time{}
+	for _, f := range firsts {
+		byMonth[f.Format("2006-01")] = f
+	}
+	if span := int(b.to.Sub(b.from).Hours()/24 + 0.5); span <= 62 {
+		rows, err = tx.Query(ctx, `SELECT x.emp, NULL::date, s.work_date, s.shift_id, s.name, s.kind, (extract(epoch FROM s.start_time) / 60)::int,
+		(extract(epoch FROM s.end_time) / 60)::int, s.break_minutes, s.weekdays::int[], (extract(epoch FROM s.core_start) / 60)::int, s.net_minutes,
+		s.from_assignment, s.daily_cap_minutes, s.cap_source
+		FROM unnest($1::uuid[]) AS x(emp) CROSS JOIN LATERAL app.employee_shift_days(x.emp, $2, $3) s`, emps, b.from, b.to)
+	} else {
+		rows, err = tx.Query(ctx, `SELECT x.emp, m.first_day, s.work_date, s.shift_id, s.name, s.kind, (extract(epoch FROM s.start_time) / 60)::int,
 		(extract(epoch FROM s.end_time) / 60)::int, s.break_minutes, s.weekdays::int[], (extract(epoch FROM s.core_start) / 60)::int, s.net_minutes,
 		s.from_assignment, s.daily_cap_minutes, s.cap_source
 		FROM unnest($1::uuid[]) AS x(emp) CROSS JOIN unnest($2::date[], $3::date[]) AS m(first_day, last_day)
 		CROSS JOIN LATERAL app.employee_shift_days(x.emp, m.first_day, m.last_day) s`, emps, firsts, lasts)
+	}
 	if err != nil {
 		return false, err
 	}
 	for rows.Next() {
 		var e openapi_types.UUID
-		var f, d time.Time
+		var f *time.Time
+		var d time.Time
 		var id *openapi_types.UUID
 		var name, kind, capSource *string
 		var start, end, brk, net, capMinutes *int
@@ -274,7 +289,11 @@ func (b *batch) read(ctx context.Context, tx db.Tx, emps []openapi_types.UUID, f
 			}
 			r.shift = s
 		}
-		if m := b.shifts[empMonth{e, f}]; m != nil {
+		first, ok := byMonth[d.Format("2006-01")]
+		if f != nil {
+			first, ok = *f, true
+		}
+		if m := b.shifts[empMonth{e, first}]; ok && m != nil {
 			m[d.Format(time.DateOnly)] = r
 		}
 	}
@@ -375,22 +394,28 @@ func (b *batch) read(ctx context.Context, tx db.Tx, emps []openapi_types.UUID, f
 	if err := rows.Err(); err != nil {
 		return false, err
 	}
-	rows, err = tx.Query(ctx, `SELECT x.emp, m.first_day, w.start_date, w.end_date
-		FROM unnest($1::uuid[]) AS x(emp) CROSS JOIN unnest($2::date[], $3::date[]) AS m(first_day, last_day)
-		CROSS JOIN LATERAL app.attendance_wfh_days(x.emp, m.first_day, m.last_day) WITH ORDINALITY AS w(start_date, end_date, n)
-		ORDER BY x.emp, m.first_day, w.n`, emps, firsts, lasts)
+	// Work from home: one call per employee over all the months, each range kept for every month it
+	// overlaps, which is what a call for that month answers. monthDays only marks the days of
+	// the ranges (the requests do not overlap), so the order of the ranges does not matter.
+	rows, err = tx.Query(ctx, `SELECT x.emp, w.start_date, w.end_date
+		FROM unnest($1::uuid[]) AS x(emp) CROSS JOIN LATERAL app.attendance_wfh_days(x.emp, $2, $3) WITH ORDINALITY AS w(start_date, end_date, n)
+		ORDER BY x.emp, w.n`, emps, b.from, b.to)
 	if err != nil {
 		return false, err
 	}
 	for rows.Next() {
 		var e openapi_types.UUID
-		var f, s, en time.Time
-		if err := rows.Scan(&e, &f, &s, &en); err != nil {
+		var s, en time.Time
+		if err := rows.Scan(&e, &s, &en); err != nil {
 			rows.Close()
 			return false, nil
 		}
-		k := empMonth{e, f}
-		b.wfh[k] = append(b.wfh[k], [2]time.Time{s, en})
+		for i, f := range firsts {
+			if !s.After(lasts[i]) && !en.Before(f) {
+				k := empMonth{e, f}
+				b.wfh[k] = append(b.wfh[k], [2]time.Time{s, en})
+			}
+		}
 	}
 	rows.Close()
 	return true, rows.Err()

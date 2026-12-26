@@ -38,7 +38,8 @@ func TestBatchedMonthIsTheSame(t *testing.T) {
 		($1, $2, '00000000-0000-7000-8000-0000000094e1', '2026-11-10', '2026-11-11', 'second_half', 'first_half', 1, 'approved'),
 		($1, $2, '00000000-0000-7000-8000-0000000094e1', '2026-11-12', '2026-11-12', 'full', 'full', 1, 'approved')`, apitest.TenantA, asha)
 	e.Exec(`INSERT INTO work_from_home_requests (tenant_id, employee_id, start_date, end_date, days, reason, status) VALUES
-		($1, $2, '2026-11-13', '2026-11-13', 1, 'Plumber visit', 'approved')`, apitest.TenantA, asha)
+		($1, $2, '2026-11-13', '2026-11-13', 1, 'Plumber visit', 'approved'),
+		($1, $2, '2026-10-30', '2026-11-02', 2, 'Across two months', 'approved')`, apitest.TenantA, asha)
 	e.Exec(`INSERT INTO holiday_calendars (id, tenant_id, year, status, published_at) VALUES ('00000000-0000-7000-8000-0000000094c1', $1, 2026, 'published', now())`, apitest.TenantA)
 	e.Exec(`INSERT INTO holidays (tenant_id, holiday_calendar_id, holiday_date, name) VALUES
 		($1, '00000000-0000-7000-8000-0000000094c1', '2026-11-16', 'Test holiday'), ($1, '00000000-0000-7000-8000-0000000094c1', '2026-12-01', 'December holiday')`, apitest.TenantA)
