@@ -17261,6 +17261,11 @@ export type components = {
         readonly MyProjectHours: {
             readonly data: readonly components["schemas"]["MyProjectHoursRow"][];
             readonly month: string;
+            /**
+             * Format: date
+             * @description D-77 (UX-C-039) the day the current financial year began (1 April), from which yearHours count.
+             */
+            readonly yearFrom?: string;
         };
         readonly MyProjectHoursRow: {
             readonly client: components["schemas"]["NamedRef"];
@@ -17271,6 +17276,11 @@ export type components = {
             readonly totalHours: number;
             /** @description The caller's hours on the project in each of the last eight weeks (the company's current week and the seven before it), oldest first, counted as totalHours is; a week with no hours is 0. */
             readonly weeks?: readonly components["schemas"]["MyProjectWeekHours"][];
+            /**
+             * Format: float
+             * @description D-77 (UX-C-039) hours since yearFrom, the start of the financial year.
+             */
+            readonly yearHours?: number;
         };
         readonly MyProjectWeekHours: {
             readonly hours: number;

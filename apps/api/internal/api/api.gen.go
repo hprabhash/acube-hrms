@@ -12913,6 +12913,9 @@ type MyProfile struct {
 type MyProjectHours struct {
 	Data  []MyProjectHoursRow `json:"data"`
 	Month string              `json:"month"`
+
+	// YearFrom D-77 (UX-C-039) the day the current financial year began (1 April), from which yearHours count.
+	YearFrom *openapi_types.Date `json:"yearFrom,omitempty"`
 }
 
 // MyProjectHoursRow defines model for MyProjectHoursRow.
@@ -12927,6 +12930,9 @@ type MyProjectHoursRow struct {
 
 	// Weeks The caller's hours on the project in each of the last eight weeks (the company's current week and the seven before it), oldest first, counted as totalHours is; a week with no hours is 0.
 	Weeks *[]MyProjectWeekHours `json:"weeks,omitempty"`
+
+	// YearHours D-77 (UX-C-039) hours since yearFrom, the start of the financial year.
+	YearHours *float32 `json:"yearHours,omitempty"`
 }
 
 // MyProjectWeekHours defines model for MyProjectWeekHours.

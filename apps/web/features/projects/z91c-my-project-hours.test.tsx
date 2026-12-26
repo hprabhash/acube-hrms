@@ -1,7 +1,7 @@
 // Z-91c (PRJ-004; MyProjects.dc.html "Hours logged … this month", "Hours by client · All time"): My
 // projects shows the person's own logged hours from GET /me/project-hours: this month on each
 // current project, all time in the summary, and all time by client. Fictional data.
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { routedApi } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
@@ -34,6 +34,25 @@ function api(hoursFail = false) {
 }
 
 describe("My projects hours", () => {
+  // D-77 (UX-C-039): the design's "Hours this FY", once the API gives the financial year's hours.
+  it("shows the hours this financial year, from 1 April, with this month's beside them", async () => {
+    const { api: client } = routedApi((c) =>
+      c.url === "/me/assignments"
+        ? [200, { data: [assignment("a1", portal)], page: { limit: 100, nextCursor: null } }]
+        : c.url === "/me/project-hours"
+          ? [200, { month: "2026-12", yearFrom: "2026-04-01", data: [
+              { project: portal, client: kaveri, totalHours: 326.5, monthHours: 41.5, yearHours: 210 },
+              { project: fleet, client: orbis, totalHours: 12, monthHours: 12, yearHours: 12 },
+            ] }]
+          : [404],
+    );
+    render(<MyProjects api={client} today="2026-12-11" />);
+    const summary = await screen.findByRole("list", { name: "Summary" });
+    await waitFor(() => expect(summary.textContent).toMatch(/Hours this FY222 h/));
+    expect(summary.textContent).toMatch(/Since 1 Apr 2026 · 53\.5 h this month/);
+    expect(summary.textContent).not.toMatch(/Hours this month/);
+  });
+
   it("shows this month's hours on each current project, the total, and hours by client", async () => {
     const { api: client } = api();
     const { container } = render(<MyProjects api={client} today="2026-12-11" />);

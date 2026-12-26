@@ -58433,6 +58433,10 @@ components:
         - totalHours
         - monthHours
       properties:
+        yearHours:
+          type: number
+          format: float
+          description: D-77 (UX-C-039) hours since yearFrom, the start of the financial year.
         project:
           $ref: "#/components/schemas/NamedRef"
         client:
@@ -58464,6 +58468,10 @@ components:
         month:
           type: string
           pattern: ^\d{4}-\d{2}$
+        yearFrom:
+          type: string
+          format: date
+          description: D-77 (UX-C-039) the day the current financial year began (1 April), from which yearHours count.
         data:
           type: array
           items:

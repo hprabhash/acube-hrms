@@ -20,6 +20,8 @@ export type HoursRow = {
   client: { id: string; name: string };
   totalHours: number;
   monthHours: number;
+  /** Since the financial year began (D-77). */
+  yearHours?: number;
   /** Left out when the project has no manager. */
   managerName?: string;
   /** The last eight weeks, oldest first. */

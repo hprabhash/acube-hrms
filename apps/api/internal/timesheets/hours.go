@@ -17,6 +17,16 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 )
 
+// financialYearStart is the 1 April on or before day: the financial year, as payroll's tax year
+// (D-77, UX-C-039).
+func financialYearStart(day time.Time) time.Time {
+	y := day.Year()
+	if day.Month() < time.April {
+		y--
+	}
+	return time.Date(y, time.April, 1, 0, 0, 0, 0, time.UTC)
+}
+
 // hoursWeeks is how many weeks of the caller's hours each project carries.
 const hoursWeeks = 8
 
@@ -33,6 +43,8 @@ func (h *Handlers) GetMyProjectHours(ctx context.Context, _ api.GetMyProjectHour
 			return err
 		}
 		out.Month = month.Format("2006-01")
+		year := financialYearStart(today)
+		out.YearFrom = &openapi_types.Date{Time: year}
 		// The last eight weeks: the company's current week (from its Monday) and the seven before
 		// it, oldest first. An entry belongs to its timesheet week.
 		first := today.AddDate(0, 0, -int((today.Weekday()+6)%7)-7*(hoursWeeks-1))
@@ -43,6 +55,7 @@ func (h *Handlers) GetMyProjectHours(ctx context.Context, _ api.GetMyProjectHour
 		rows, err := tx.Query(ctx, `SELECT p.id, p.code, p.name, c.id, c.code, c.name,
 			  coalesce(sum(te.actual_hours), 0)::float8,
 			  coalesce(sum(te.actual_hours) FILTER (WHERE te.work_date >= $2::date AND te.work_date < ($2::date + interval '1 month')), 0)::float8,
+			  coalesce(sum(te.actual_hours) FILTER (WHERE te.work_date >= $4::date), 0)::float8,
 			  (SELECT coalesce(nullif(btrim(m.preferred_name), ''), m.first_name || ' ' || m.last_name)
 			     FROM employees m WHERE m.tenant_id = p.tenant_id AND m.id = p.manager_employee_id)`+weekly+`
 			FROM timesheet_entries te
@@ -52,7 +65,7 @@ func (h *Handlers) GetMyProjectHours(ctx context.Context, _ api.GetMyProjectHour
 			WHERE te.employee_id = $1 AND w.status <> 'rejected'
 			GROUP BY p.id, p.tenant_id, p.code, p.name, p.manager_employee_id, c.id, c.code, c.name
 			HAVING coalesce(sum(te.actual_hours), 0) > 0
-			ORDER BY c.name, p.name`, me, month, first)
+			ORDER BY c.name, p.name`, me, month, first, year)
 		if err != nil {
 			return err
 		}
@@ -60,7 +73,8 @@ func (h *Handlers) GetMyProjectHours(ctx context.Context, _ api.GetMyProjectHour
 		for rows.Next() {
 			var x api.MyProjectHoursRow
 			weeks := make([]api.MyProjectWeekHours, hoursWeeks)
-			dest := []any{&x.Project.Id, &x.Project.Code, &x.Project.Name, &x.Client.Id, &x.Client.Code, &x.Client.Name, &x.TotalHours, &x.MonthHours, &x.ManagerName}
+			var yearHours float32
+			dest := []any{&x.Project.Id, &x.Project.Code, &x.Project.Name, &x.Client.Id, &x.Client.Code, &x.Client.Name, &x.TotalHours, &x.MonthHours, &yearHours, &x.ManagerName}
 			for i := range weeks {
 				weeks[i].WeekStart = openapi_types.Date{Time: first.AddDate(0, 0, 7*i)}
 				dest = append(dest, &weeks[i].Hours)
@@ -69,6 +83,7 @@ func (h *Handlers) GetMyProjectHours(ctx context.Context, _ api.GetMyProjectHour
 				return err
 			}
 			x.Weeks = &weeks
+			x.YearHours = &yearHours
 			out.Data = append(out.Data, x)
 		}
 		return rows.Err()

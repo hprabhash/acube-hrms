@@ -102,7 +102,9 @@ export function MyProjects({ api, today, canExport = false }: { api: ApiClient; 
   const total = Math.round(current.reduce((n, a) => n + Number(a.allocationPercent), 0) * 100) / 100;
   const projects = new Set(all.map((a) => a.project.id)).size;
   const clients = new Set(all.map((a) => a.project.client.id)).size;
-  const sum = (k: "totalHours" | "monthHours") => (rows ? hoursText(rows.reduce((n, r) => n + r[k], 0)) : "–");
+  const sum = (k: "totalHours" | "monthHours" | "yearHours") => (rows ? hoursText(rows.reduce((n, r) => n + (r[k] ?? 0), 0)) : "–");
+  // D-77 (UX-C-039): the financial year's hours, from 1 April, when the API gives them.
+  const yearFrom = hours.kind === "ok" ? hours.data.yearFrom : undefined;
   const hoursOf = (projectId: string) => rows?.find((r) => r.project.id === projectId);
   const open = all.find((a) => a.id === openId);
   return (
@@ -114,7 +116,11 @@ export function MyProjects({ api, today, canExport = false }: { api: ApiClient; 
           <ul aria-label="Summary" className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] overflow-hidden border-t border-ac-border">
             <Kpi icon={Briefcase} tone="bg-ac-primary-soft text-ac-primary" label="Active projects" value={String(current.length)} sub={total > 100 ? `${total}% allocated: more than 100%, talk to your manager` : `${total}% of your time allocated`} warn={total > 100} />
             <Kpi icon={Building2} tone="bg-ac-info-soft text-ac-info" label="Clients served" value={String(clients)} sub={`Across ${projects} ${projects === 1 ? "project" : "projects"} so far`} />
-            <Kpi icon={Clock} tone="bg-ac-success-soft text-ac-success" label="Hours this month" value={sum("monthHours")} sub={rows ? "From your timesheets" : "Hours logged: not available"} />
+            {yearFrom ? (
+              <Kpi icon={Clock} tone="bg-ac-success-soft text-ac-success" label="Hours this FY" value={sum("yearHours")} sub={`Since ${formatDate(yearFrom)} · ${sum("monthHours")} this month`} />
+            ) : (
+              <Kpi icon={Clock} tone="bg-ac-success-soft text-ac-success" label="Hours this month" value={sum("monthHours")} sub={rows ? "From your timesheets" : "Hours logged: not available"} />
+            )}
             <Kpi icon={Timer} tone="bg-ac-warning-soft text-ac-warning" label="Total hours logged" value={sum("totalHours")} sub="All time, rejected weeks left out" />
           </ul>
         }
