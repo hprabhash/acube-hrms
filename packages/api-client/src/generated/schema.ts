@@ -13489,6 +13489,7 @@ export type components = {
             /** @description Days of the month marked late (IMP-146). Recorded only; never leave or loss of pay. */
             readonly lateDays: number;
             readonly month: string;
+            readonly rules?: components["schemas"]["OwnAttendanceRules"];
         };
         readonly AttendanceReport: {
             /** Format: date */
@@ -17916,6 +17917,17 @@ export type components = {
              */
             readonly weekStart: string;
             readonly workedMinutes: number;
+        };
+        /** @description D-77 (UX-C-026): on the employee's own month only, the rules their days are read against today, from the company's attendance settings in force and their branch. HR's reads leave it out. */
+        readonly OwnAttendanceRules: {
+            /** @description A check-out more than this before the shift ends is marked early leave (recorded only); 0 when off. */
+            readonly earlyLeaveMinutes: number;
+            /** @description The radius of the employee's branch geofence when it is on, else null. Never the office's coordinates. */
+            readonly geofenceRadiusMetres: number | null;
+            /** @description Minutes after a shift's start before a check-in is marked late (recorded only). */
+            readonly graceMinutes: number;
+            /** @description A working day with fewer minutes worked is flagged as a half day for HR; 0 when off. */
+            readonly halfDayMinutes: number;
         };
         readonly PageInfo: {
             readonly limit: number;

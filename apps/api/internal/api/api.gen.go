@@ -8059,6 +8059,9 @@ type AttendanceMonth struct {
 	// LateDays Days of the month marked late (IMP-146). Recorded only; never leave or loss of pay.
 	LateDays int    `json:"lateDays"`
 	Month    string `json:"month"`
+
+	// Rules D-77 (UX-C-026): on the employee's own month only, the rules their days are read against today, from the company's attendance settings in force and their branch. HR's reads leave it out.
+	Rules *OwnAttendanceRules `json:"rules,omitempty"`
 }
 
 // AttendanceReport defines model for AttendanceReport.
@@ -13727,6 +13730,21 @@ type OvertimeWeek struct {
 	// WeeklyExcessMinutes The minutes worked beyond the weekly limit.
 	WeeklyExcessMinutes int `json:"weeklyExcessMinutes"`
 	WorkedMinutes       int `json:"workedMinutes"`
+}
+
+// OwnAttendanceRules D-77 (UX-C-026): on the employee's own month only, the rules their days are read against today, from the company's attendance settings in force and their branch. HR's reads leave it out.
+type OwnAttendanceRules struct {
+	// EarlyLeaveMinutes A check-out more than this before the shift ends is marked early leave (recorded only); 0 when off.
+	EarlyLeaveMinutes int `json:"earlyLeaveMinutes"`
+
+	// GeofenceRadiusMetres The radius of the employee's branch geofence when it is on, else null. Never the office's coordinates.
+	GeofenceRadiusMetres *int `json:"geofenceRadiusMetres"`
+
+	// GraceMinutes Minutes after a shift's start before a check-in is marked late (recorded only).
+	GraceMinutes int `json:"graceMinutes"`
+
+	// HalfDayMinutes A working day with fewer minutes worked is flagged as a half day for HR; 0 when off.
+	HalfDayMinutes int `json:"halfDayMinutes"`
 }
 
 // PageInfo defines model for PageInfo.

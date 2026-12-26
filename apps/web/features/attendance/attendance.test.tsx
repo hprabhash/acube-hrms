@@ -121,6 +121,27 @@ describe("MyAttendance", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  // D-77 (UX-C-026): the rules in force today, from the person's own month.
+  it("lists the grace time, half-day and early-leave rules and the office radius in Attendance rules", async () => {
+    const rules = { graceMinutes: 10, halfDayMinutes: 270, earlyLeaveMinutes: 0, geofenceRadiusMetres: 150 };
+    const month = (r: unknown) => (c: Call): [number, unknown] | null =>
+      c.url === "/me/attendance/days" ? [200, { month: "2026-12", lateDays: 0, correctionDays: 60, data: december(), rules: r }] : null;
+    const { unmount } = render(<MyAttendance api={attendanceApi(month(rules)).api} today="2026-12-10" timeZone={TZ} />);
+    const card = await screen.findByRole("region", { name: "Attendance rules" });
+    const rows = Object.fromEntries(within(card).getAllByRole("term").map((t) => [t.textContent, t.nextElementSibling?.textContent]));
+    expect(rows).toMatchObject({
+      "Grace time": "10 minutes, then late",
+      "Half day": "Under 4h 30m worked",
+      "Early leave": "Not marked",
+      "Office location": "Within 150 m of the office",
+    });
+    unmount();
+    render(<MyAttendance api={attendanceApi(month({ ...rules, geofenceRadiusMetres: null, halfDayMinutes: 0, earlyLeaveMinutes: 15 })).api} today="2026-12-10" timeZone={TZ} />);
+    const off = await screen.findByRole("region", { name: "Attendance rules" });
+    const offRows = Object.fromEntries(within(off).getAllByRole("term").map((t) => [t.textContent, t.nextElementSibling?.textContent]));
+    expect(offRows).toMatchObject({ "Half day": "Not flagged", "Early leave": "More than 15 minutes early", "Office location": "Not checked" });
+  });
+
   it("checks in, then shows the new state", async () => {
     let inNow = false;
     const { api, calls } = routedApi((c) => {

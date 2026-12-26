@@ -407,6 +407,8 @@ AttendanceMonth:
   type: object
   required: [month, data, lateDays, correctionDays]
   properties:
+    rules:
+      $ref: "#/OwnAttendanceRules"
     correctionDays:
       type: integer
       minimum: 1
@@ -509,3 +511,26 @@ CorrectionCreate:
       type: string
       minLength: 1
       maxLength: 500
+OwnAttendanceRules:
+  type: object
+  description: >-
+    D-77 (UX-C-026): on the employee's own month only, the rules their days are read against today,
+    from the company's attendance settings in force and their branch. HR's reads leave it out.
+  required: [graceMinutes, halfDayMinutes, earlyLeaveMinutes, geofenceRadiusMetres]
+  properties:
+    graceMinutes:
+      type: integer
+      minimum: 0
+      description: Minutes after a shift's start before a check-in is marked late (recorded only).
+    halfDayMinutes:
+      type: integer
+      minimum: 0
+      description: A working day with fewer minutes worked is flagged as a half day for HR; 0 when off.
+    earlyLeaveMinutes:
+      type: integer
+      minimum: 0
+      description: A check-out more than this before the shift ends is marked early leave (recorded only); 0 when off.
+    geofenceRadiusMetres:
+      type: [integer, "null"]
+      minimum: 50
+      description: The radius of the employee's branch geofence when it is on, else null. Never the office's coordinates.

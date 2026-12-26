@@ -466,7 +466,10 @@ func (h *Handlers) ListMyAttendanceDays(ctx context.Context, req api.ListMyAtten
 		if err != nil {
 			return err
 		}
-		out, err = readMonth(ctx, tx, me, first, false)
+		if out, err = readMonth(ctx, tx, me, first, false); err != nil {
+			return err
+		}
+		out.Rules, err = ownRules(ctx, tx)
 		return err
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
@@ -895,4 +898,30 @@ func Settle(ctx context.Context, tx db.Tx, approvalRequest openapi_types.UUID, a
 		return fmt.Errorf("settle attendance_corrections: %d pending rows for approval request %s", tag.RowsAffected(), approvalRequest)
 	}
 	return nil
+}
+
+// ownRules are the rules the caller's days are read against today (D-77, UX-C-026): the attendance
+// settings in force and, when it is on, their own branch geofence's radius, never its coordinates.
+func ownRules(ctx context.Context, tx db.Tx) (*api.OwnAttendanceRules, error) {
+	rules, err := attendanceRules(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	zone, err := companyZone(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().In(zone)
+	r := rules.on(time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC))
+	out := &api.OwnAttendanceRules{GraceMinutes: r.grace, HalfDayMinutes: r.halfDay, EarlyLeaveMinutes: r.early}
+	var radius int
+	err = tx.QueryRow(ctx, `SELECT radius_metres FROM app.my_geofence()`).Scan(&radius)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out.GeofenceRadiusMetres = &radius
+	return out, nil
 }

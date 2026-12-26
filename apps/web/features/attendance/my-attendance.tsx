@@ -20,6 +20,7 @@ import {
   correctionProblem,
   daysBefore,
   getToday,
+  hours,
   myCorrections,
   myMonth,
   punch,
@@ -202,7 +203,7 @@ export function MyAttendance({
               ) : (
                 <p className={cn(cardClass, "p-5 text-[13px] text-ac-muted")}>Select a day to see its check-ins.</p>
               )}
-              <AttendanceRules days={days.data.data} today={today} correctionDays={windowDays} />
+              <AttendanceRules days={days.data.data} today={today} correctionDays={windowDays} rules={days.data.rules} />
             </aside>
           </div>
         </>
@@ -319,14 +320,32 @@ type Fix = CorrectionFix;
 /** The correction form as the export's right drawer (UX-C-029). */
 /**
  * Attendance rules (Attendance.dc.html L1071-1074; UX-C-026): what the person's month is read against,
- * from what their month carries: the shift, how far back a correction may go, and that late marks are
- * recorded only. Grace time, the geofence and the half-day threshold are company settings the API
- * gives HR only (attendance.view), so they are named, not shown (recorded in the audit).
+ * from what their month carries: the shift, how far back a correction may go, and, from the rules in
+ * force today (D-77), the grace time, the half-day threshold, the early-leave margin and the office
+ * geofence's radius. Late marks and early leave are recorded only.
  */
-function AttendanceRules({ days, today, correctionDays }: { days: readonly AttendanceDay[]; today: string; correctionDays: number }) {
+function AttendanceRules({
+  days,
+  today,
+  correctionDays,
+  rules,
+}: {
+  days: readonly AttendanceDay[];
+  today: string;
+  correctionDays: number;
+  rules?: { graceMinutes: number; halfDayMinutes: number; earlyLeaveMinutes: number; geofenceRadiusMetres: number | null };
+}) {
   const shift = (days.find((d) => d.date === today) ?? days.find((d) => d.shift))?.shift ?? null;
   const rows: [string, string][] = [
     ["Shift", shift ? `${shift.name} · ${shift.startTime}–${shift.endTime}` : "No shift assigned"],
+    ...(rules
+      ? ([
+          ["Grace time", `${rules.graceMinutes} ${rules.graceMinutes === 1 ? "minute" : "minutes"}, then late`],
+          ["Half day", rules.halfDayMinutes > 0 ? `Under ${hours(rules.halfDayMinutes)} worked` : "Not flagged"],
+          ["Early leave", rules.earlyLeaveMinutes > 0 ? `More than ${rules.earlyLeaveMinutes} minutes early` : "Not marked"],
+          ["Office location", rules.geofenceRadiusMetres != null ? `Within ${rules.geofenceRadiusMetres} m of the office` : "Not checked"],
+        ] as [string, string][])
+      : []),
     ["Corrections", `Up to ${correctionDays} days back`],
     ["Late marks", "Recorded only, never leave or pay"],
   ];
