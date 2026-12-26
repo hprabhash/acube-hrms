@@ -329,16 +329,17 @@ SELECT pg_temp.assert_eq(pg_temp.compare_as(NULL),
   'before 0 rows, after 0 rows, only before 0, only after 0; with a shift 0, from a roster or an assignment 0; reads nobody',
   'without a bound session: nothing, from either');
 
--- The days are a series of timestamps in the session's time zone, as they were. Where the clocks go
--- forward at midnight (Havana, 8 March 2026) the series runs an hour late from that day and stops
--- one day short: 59 days of 60. That is an oddity of the function as it was, not a rule, and it
--- is kept as it was: the series is the same expression, and no row differs in such a zone either.
-SELECT pg_temp.assert_true(pg_temp.compare_as(repeat('5', 64), 'America/Havana') ~ '^before ([1-9]\d*) rows, after \1 rows, only before 0, only after 0; ',
-  'in a time zone whose clocks change at midnight: the same rows from both');
+-- The old days were a series of timestamps in the session's time zone. Where the clocks go forward
+-- at midnight (Havana, 8 March 2026) that series ran an hour late from that day and stopped one day
+-- short: 59 days of 60. Since 00257 (owner decision D-76, 2026-12-26) the days are dates added to the
+-- start date, with no time zone in them, so the last day is kept: every row of the old body is still
+-- there, and each employee read gains the one day the old series lost.
+SELECT pg_temp.assert_true(pg_temp.compare_as(repeat('5', 64), 'America/Havana') ~ '^before ([1-9]\d*) rows, after ([1-9]\d*) rows, only before 0, only after [1-9]\d*; ',
+  'in a time zone whose clocks change at midnight: every old row, and the days it lost');
 SELECT pg_temp.assert_eq(
   pg_temp.as_session(repeat('5', 64), format($q$SELECT (SELECT count(*) || ' days to ' || max(work_date) FROM pg_temp.employee_shift_days_old(%1$L, '2026-02-20', '2026-04-20'))
     || ', ' || (SELECT count(*) || ' days to ' || max(work_date) FROM app.employee_shift_days(%1$L, '2026-02-20', '2026-04-20'))$q$, :roja), 'America/Havana'),
-  '59 days to 2026-04-19, 59 days to 2026-04-19', 'the day the old series lost there is lost as before (unchanged, for the owner to decide)');
+  '59 days to 2026-04-19, 60 days to 2026-04-20', 'the day the old series lost there is kept (D-76)');
 
 -- ---- The rule, written out (true before 00256 and after it) ----
 -- A day reads: date, shift, "own" from a roster or an assignment or "branch" from the branch's

@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00256
+- **Schema version:** migration 00257
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 228 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 780 functions of schema `app`.
