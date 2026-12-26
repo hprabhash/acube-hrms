@@ -235,9 +235,9 @@ function RowActions({
 }
 
 const GRID_DONE =
-  "grid grid-cols-[minmax(180px,1.4fr)_96px_minmax(220px,2fr)_64px_64px_90px_96px] gap-3";
+  "grid grid-cols-[minmax(160px,1.4fr)_96px_minmax(200px,2fr)_64px_64px_90px_96px] gap-3";
 const GRID =
-  "grid grid-cols-[minmax(180px,1.4fr)_96px_minmax(220px,2fr)_64px_64px_96px] gap-3";
+  "grid grid-cols-[minmax(160px,1.4fr)_96px_minmax(200px,2fr)_64px_64px_96px] gap-3";
 
 /** The week as one table: column headers, a band per day, entry rows and the week total (UX-C-004). */
 export function EntriesTable({
@@ -267,7 +267,7 @@ export function EntriesTable({
         <div
           role="table"
           aria-label={`Entries for ${weekLabel(week.weekStart)}`}
-          className={done ? "min-w-[920px]" : "min-w-[830px]"}
+          className={done ? "min-w-[876px]" : "min-w-[772px]"}
         >
           <div
             role="row"
@@ -365,7 +365,7 @@ export function EntriesTable({
                     </div>
                     <div role="cell" className="min-w-0">
                       {e.jiraRef ? (
-                        <span className="rounded-xs border border-ac-border px-1.5 py-0.5 font-mono text-[12px] text-ac-fg-2">
+                        <span className="inline-block max-w-full rounded-xs border border-ac-border px-1.5 py-0.5 font-mono text-[12px] break-all text-ac-fg-2">
                           {e.jiraRef}
                         </span>
                       ) : (
@@ -636,7 +636,7 @@ export function MobileWeek({
                 )}
                 <div className="flex items-center gap-2">
                   {e.jiraRef && (
-                    <span className="rounded-xs border border-ac-border px-1.5 py-0.5 font-mono text-[12px] text-ac-fg-2">
+                    <span className="min-w-0 rounded-xs border border-ac-border px-1.5 py-0.5 font-mono text-[12px] break-all text-ac-fg-2">
                       {e.jiraRef}
                     </span>
                   )}

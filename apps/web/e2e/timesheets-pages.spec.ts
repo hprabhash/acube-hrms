@@ -57,6 +57,29 @@ test("my timesheet", async ({ page }, info) => {
   });
 });
 
+test("the entries table fits a desktop and a long Jira reference stays in its cell", async ({ page }, info) => {
+  test.skip(!info.project.name.startsWith("desktop"), "the table scrolls sideways by design below desktop width");
+  await signInAs(page, "e2e-employee");
+  await page.goto("/timesheets?week=2026-11-30");
+  const table = page.getByRole("table", { name: /^Entries for / });
+  await expect(table).toBeVisible({ timeout: 15_000 });
+  // No sideways scroll at 1440px: every day's Add button is in view.
+  const scroller = table.locator("xpath=..");
+  const fits = await scroller.evaluate((el) => el.scrollWidth <= el.clientWidth);
+  expect(fits, "the entries table scrolls sideways on a desktop").toBe(true);
+  // The mock data's reference, KRTPOSMODERNISATION-104251, is wider than its 96px column.
+  const chips = table.getByText("KRTPOSMODERNISATION-104251");
+  expect(await chips.count()).toBeGreaterThan(0);
+  for (const chip of await chips.all()) {
+    const inside = await chip.evaluate((el) => {
+      const cell = el.closest('[role="cell"]')!.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return r.left >= cell.left - 0.5 && r.right <= cell.right + 0.5;
+    });
+    expect(inside, "the Jira reference spills out of its cell").toBe(true);
+  }
+});
+
 test("a week in the approvals inbox", async ({ page }, info) => {
   test.setTimeout(60_000);
   await signInAs(page, "e2e-admin");
