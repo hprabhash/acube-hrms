@@ -20,14 +20,14 @@ The audit compared every routed screen with its design page, statically: design 
 
 UX-E-217 (Learning) is not a defect: the owner dropped the module on 2026-12-16 (item 23).
 
-**Standing on 2026-12-26:** 277 Done, 58 Partial, 9 Gap, of 344 (counted from the Status column of the six files).
+**Standing on 2026-12-27:** 285 Done, 52 Partial, 7 Gap, of 344 (counted from the Status column of the six files).
 
 | File | Done | Partial | Gap |
 | --- | ---: | ---: | ---: |
-| 01 Sign-in, shell, dashboards | 44 | 5 | 0 |
-| 02 People, organisation, administration | 32 | 18 | 0 |
-| 03 Time and projects | 40 | 9 | 2 |
-| 04 Payroll | 22 | 14 | 7 |
+| 01 Sign-in, shell, dashboards | 45 | 4 | 0 |
+| 02 People, organisation, administration | 36 | 14 | 0 |
+| 03 Time and projects | 44 | 6 | 1 |
+| 04 Payroll | 25 | 14 | 4 |
 | 05 Workplace and handbook | 82 | 14 | 2 |
 | 06 Motion, icons, busy states | 53 | 0 | 0 |
 
@@ -87,19 +87,21 @@ Codex was unavailable (usage limit until 2027-01-11), so each review was done by
 | D-69 TypeScript 5.9.3 for lint parsing | Allowed for ESLint parsing only; the isolation check allows exactly `packages/eslint-config` (Q-5 closed; the contract check passes in full) | 2026-12-26 |
 | D-70 Count chips on tabs | Add read-only count endpoints under each list's own permission, then the chips (UX-C-031, UX-D-014, UX-B-037) | 2026-12-26 |
 | D-71 to D-76 | Keep 00255 and 00256; keep the manual changed mark; a toast for a late help desk refusal; build the six exports (D-08); fix the midnight clock-change day | 2026-12-26 |
+| D-77 Figures the API did not serve | Add them as read-only fields or endpoints, each under the screen's existing permission, tenant-scoped and test-first; rows that need a new stored field, an undecided rule or a whole new feature stay recorded | 2026-12-27 |
 
 ## Owner decisions open
 
-None. All were answered on 2026-12-26 (D-69 to D-76 in `.project/decisions/OWNER_DECISION_QUEUE.md`): keep 00255 and 00256, keep the manual "changed" mark, a toast for a late help desk refusal, build the six exports, fix the clock-change day.
+None. D-69 to D-76 were answered on 2026-12-26 and D-77 on 2026-12-27 (`.project/decisions/OWNER_DECISION_QUEUE.md`).
 
 ## Left for the owner
 
-The 67 audit rows that are not Done, by what each waits for. Each row's Status cell has the detail.
+The 59 audit rows that are not Done, by what each waits for. Each row's Status cell has the detail; a Partial row built under D-77 names what it now shows and what is still left.
 
 | Waits for | Rows |
 | --- | --- |
 | A rule nobody has decided | Leave policy year (UX-A-024); when the leave overview warns (UX-A-035); a weekly timesheet target for the donut and "Left to log" (UX-C-009); VPF (UX-D-021); asset recovery (UX-E-110); per-tab saving of the payroll settings (UX-D-026); exporting ratings (UX-E-407) |
-| A figure or field the API does not serve | HR KPI split (UX-A-033); attendance today's parts (UX-A-034); the employee an audit event is about (UX-A-037); the profile's presence dot, documents count and profile strength (UX-B-016, UX-B-018, UX-B-019); a branch's third figure and head-office flag (UX-B-026); a holiday's branches (UX-B-031); who holds a role (UX-B-034); audit Result, IP address, changes and sensitive events (UX-B-039 to UX-B-042); balance after a leave request (UX-C-022); grace time and geofence for an employee (UX-C-026); team attendance today (UX-C-030); the run reference and attendance-lock date (UX-D-023); hours this tax year for My projects (UX-C-039); the asset request insight row's per-week, per-type and resolution-time figures (UX-E-119); the registrations for payroll settings managers (UX-D-028); an announcement's icon (UX-E-214); asset sort and group (UX-E-104) |
+| A new stored field (out of scope under D-77) | The profile's presence dot and profile strength (UX-B-016, UX-B-019); a branch's head-office flag (UX-B-026); audit Result, IP address, before and after values, client and linked events (UX-B-041, UX-B-042); the run reference and attendance-lock date (UX-D-023); an announcement's icon (UX-E-214); when an asset request closed, for resolution time (UX-E-119) |
+| Built under D-77, with a part that needs a rule or feature | HR KPI split: "Active" leaves out long leave, an undefined rule (UX-A-033); On duty and early departures in attendance today (UX-A-034); Open roles on a branch needs recruitment (UX-B-026); sensitive events and categories (UX-B-039, UX-B-040); Remind on team attendance (UX-C-030); asset sort, group and card view, new list features (UX-E-104) |
 | A feature that does not exist | Email a payslip to me (UX-D-006); payslip templates (UX-D-027); scheduled report email (UX-D-032); the compliance calendar (UX-D-038); API keys (UX-B-037); inviting a user from Users and roles (UX-B-033); a loaner request and SLA (UX-E-114, UX-E-118); a report request and favourites (UX-E-414, UX-E-415); the handbook's "Most re-read" and progress for HR, ruled out by D-67 (UX-E-008); per-department and appraiser reminders (UX-E-406, UX-E-413); an attendance policy document (UX-C-032); Remind pending for declarations (UX-D-039); Learning, dropped by the owner (UX-E-217) |
 | A backend capability | "₹" and Indian scripts in PDFs need an embedded font in the PDF writer (UX-D-011); provider tile colours need new tokens in the pinned token file (UX-B-038) |
 | A design choice kept on purpose | Leave types stay a table (UX-C-034); the leave type stays a select (UX-C-038); the reject reason stays in its dialog (UX-C-021); components are earnings and deductions only (UX-D-029); one challan list inside the tracker (UX-D-037); "Self score" is not in the simple appraisal (UX-E-409) |
@@ -141,4 +143,5 @@ See [performance/BASELINE_2026-12-25.md](performance/BASELINE_2026-12-25.md). Th
 - 2026-12-26 (evening): UX-E-106 done: the devices table to the design's columns; asset specs and visual regression pass, the six assets baselines retaken after review.
 - 2026-12-26 (evening): D-69 answered and done (2e1145f0): the contract check runs in full. D-70 answered and done: the corrections list's first page carries its total (b88a6083), and the count chips are on HR attendance, My payroll and Integrations (fc96e510). Isolation, serve, contract and attendance Go packages, the contract check, the specs of the three pages, the attendance and tax-proofs real-API journeys, visual regression (102) and web vitals (12) pass. UX-C-031 done; UX-D-014 and UX-B-037 keep their unbuilt tabs and API keys.
 - 2026-12-26 (evening): D-76, a day kept at a midnight clock change (00257, c6347808); D-75, the seven list exports: directory, my month of attendance, my project hours, tax declarations for TDS, payroll claims, the loan recovery schedule and asset requests (00258; POST .../exports), each a private audited CSV file with its own permission held by no role by default, read through the list's own access check; the header buttons say their outcome in one toast. UX-B-011, UX-C-023, UX-D-041 and UX-D-043 Done; UX-D-039 Partial (Remind pending is a separate feature). Standing 277/58/9.
+- 2026-12-27: D-77, the figures the API did not serve, each a read-only field or endpoint under the screen's own permission, tenant-scoped and test-first: who holds a role (UX-B-034, 00259, bbb1d4f9); the statutory registrations on payroll settings (UX-D-028, 00260, ac2ed408); an employee's own attendance rules (UX-C-026, 81144835); balance after a leave request (UX-C-022, c1cfc15c); hours this financial year (UX-C-039, 3d6e312d); team attendance today (UX-C-030, b210564b); today's in-office, working-from-home and on-leave split (UX-A-034, 2a8ac768); the employee an audit event is about, named only to a reader who may view their record (UX-A-037, 2403bf23); the profile's documents count (UX-B-018, d0aa71a5); the asset request insight row (UX-E-119, a72880b6); retention in the audit log's key figures (UX-B-039, f9faeda0). UX-B-031 was already Done (b829b2a7). Standing 285/52/7.
 - 2026-12-26 (night): final gates after D-75 and D-76. Web unit tests: 2,511 of 2,513 in the whole run; the two failures were load timeouts in hr-onboarding.test.tsx, whose 23 tests pass alone. Full Go suite at 258: 71 of 72 packages, and access passes after its catalogue pin moved to 72 codes (1b2c79ca). Full database suite at 258: 269 tests pass. Contract checks pass; tsc and lint clean; the mock specs of the changed screens pass on desktop and phone; visual regression 102 of 102. A read-only security review of the exports found nothing significant (recorded in the final report).
