@@ -7719,7 +7719,7 @@ type AssetRequestKindCounts struct {
 type AssetRequestPage struct {
 	Data []AssetRequest `json:"data"`
 
-	// Insights Only on `GET /asset-requests`.
+	// Insights Only on `GET /asset-requests`, and only on the first page (no cursor).
 	Insights *AssetRequestInsights `json:"insights,omitempty"`
 
 	// KindCounts Only on `GET /asset-requests`: the requests the stage filter matches by kind, whatever the page.

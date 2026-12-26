@@ -13184,7 +13184,7 @@ export type components = {
         };
         readonly AssetRequestPage: {
             readonly data: readonly components["schemas"]["AssetRequest"][];
-            /** @description Only on `GET /asset-requests`. */
+            /** @description Only on `GET /asset-requests`, and only on the first page (no cursor). */
             readonly insights?: components["schemas"]["AssetRequestInsights"];
             /** @description Only on `GET /asset-requests`: the requests the stage filter matches by kind, whatever the page. */
             readonly kindCounts?: components["schemas"]["AssetRequestKindCounts"];

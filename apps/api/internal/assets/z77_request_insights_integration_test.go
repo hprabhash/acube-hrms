@@ -71,6 +71,14 @@ func TestAssetRequestInsights(t *testing.T) {
 	if sum != 3 {
 		t.Fatalf("the 30-week-old request is outside the 8 weeks: %+v", all.Weeks)
 	}
+	// Only the first page carries them: they do not depend on the page.
+	first := apitest.JSON[struct{ Page struct{ NextCursor *string } }](t, e.Do(http.MethodGet, "/api/v1/asset-requests?limit=1", it, nil), 200)
+	if first.Page.NextCursor == nil {
+		t.Fatal("no second page")
+	}
+	if l := apitest.JSON[struct{ Insights *insights }](t, e.Do(http.MethodGet, "/api/v1/asset-requests?limit=1&cursor="+*first.Page.NextCursor, it, nil), 200); l.Insights != nil {
+		t.Fatalf("a later page: %+v", l.Insights)
+	}
 	// A head-office grant: Bina's requests only.
 	if mine := get(branchIT, ""); count(mine, threeAgo) != 1 || mine.Weeks[7].Count != 1 {
 		t.Fatalf("branch IT: %+v", mine)

@@ -1102,7 +1102,10 @@ func (h *Handlers) ListAssetRequests(ctx context.Context, req api.ListAssetReque
 		if err != nil {
 			return err
 		}
-		out.Insights, err = requestInsights(ctx, tx)
+		// The insights do not depend on the filter or the page: the first page carries them.
+		if p.Cursor == nil {
+			out.Insights, err = requestInsights(ctx, tx)
+		}
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {

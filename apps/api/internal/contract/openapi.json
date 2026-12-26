@@ -101531,7 +101531,7 @@
       "$ref": "#/components/schemas/AssetRequestKindCounts"
      },
      "insights": {
-      "description": "Only on `GET /asset-requests`.",
+      "description": "Only on `GET /asset-requests`, and only on the first page (no cursor).",
       "$ref": "#/components/schemas/AssetRequestInsights"
      }
     }
