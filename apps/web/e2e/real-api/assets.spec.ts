@@ -121,7 +121,7 @@ test("a device from inventory to the employee and back", async ({
   );
   await admin.goto("/assets");
   await admin.getByRole("searchbox", { name: "Search" }).fill(tag);
-  await admin.getByRole("link", { name }).click({ timeout: 15_000 });
+  await admin.getByRole("link", { name, exact: true }).click({ timeout: 15_000 });
   await expect(
     admin.getByRole("main").getByRole("list", { name: "Handovers" }),
   ).not.toContainText("Not yet", { timeout: 15_000 });
