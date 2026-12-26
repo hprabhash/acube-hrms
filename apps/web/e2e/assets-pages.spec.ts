@@ -61,7 +61,7 @@ test("asset inventory and a device", async ({ page }, info) => {
     .getByRole("dialog")
     .getByRole("button", { name: "Cancel" })
     .click();
-  await table.getByRole("link", { name: "Lenovo ThinkPad T14 Gen 4" }).click();
+  await table.getByRole("link", { name: "Lenovo ThinkPad T14 Gen 4", exact: true }).click();
   const handovers = main.getByRole("list", { name: "Handovers" });
   await expect(handovers).toContainText("Scratched lid", { timeout: 15_000 });
   // Z-37a (D-27 (1), (4)): the branch and the day it is due back.

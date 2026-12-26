@@ -334,18 +334,17 @@ export function AssetInventory({
         <ScrollRegion label="Devices, scrollable">
           <table
             aria-label="Devices"
-            className="w-full min-w-[860px] border-t border-ac-border text-[13px]"
+            className="w-full min-w-[1040px] border-t border-ac-border text-[13px]"
           >
+            {/* UX-E-106: the design's columns (AssetInventory.dc.html L2284). Value is kept after
+                Status: the design has no column for it, and the list is the only place it is read. */}
             <thead>
               <tr className="border-b border-ac-border">
                 <th scope="col" className={thClass}>
-                  Device
+                  Asset
                 </th>
                 <th scope="col" className={thClass}>
-                  Status
-                </th>
-                <th scope="col" className={thClass}>
-                  Held by
+                  Assigned to
                 </th>
                 <th scope="col" className={thClass}>
                   Branch
@@ -353,8 +352,14 @@ export function AssetInventory({
                 <th scope="col" className={thClass}>
                   Warranty
                 </th>
+                <th scope="col" className={thClass}>
+                  Status
+                </th>
                 <th scope="col" className={cn(thClass, "text-right")}>
                   Value
+                </th>
+                <th scope="col" className={cn(thClass, "w-[72px] text-right")}>
+                  <span className="sr-only">Open</span>
                 </th>
               </tr>
             </thead>
@@ -366,7 +371,16 @@ export function AssetInventory({
                 >
                   <td className={tdClass}>
                     <div className="flex items-center gap-3">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-ac-primary-soft text-ac-primary">
+                      <span
+                        className={cn(
+                          "grid size-9 shrink-0 place-items-center rounded-lg",
+                          a.status === "retired"
+                            ? "bg-ac-surface-2 text-ac-muted"
+                            : a.status === "in_repair"
+                              ? "bg-ac-warning-soft text-ac-warning"
+                              : "bg-ac-primary-soft text-ac-primary",
+                        )}
+                      >
                         <CategoryIcon
                           category={a.category}
                           className="size-4"
@@ -387,13 +401,21 @@ export function AssetInventory({
                     </div>
                   </td>
                   <td className={tdClass}>
-                    <AssetStatusPill status={a.status} />
-                  </td>
-                  <td className={tdClass}>
                     {a.holder ? (
-                      a.holder.displayName
-                    ) : (
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Avatar name={a.holder.displayName} size="sm" />
+                        <span className="grid min-w-0">
+                          <span className="break-words text-ac-fg">{a.holder.displayName}</span>
+                          <span className="text-[12px] text-ac-muted">{a.status === "in_repair" ? "In repair" : "Custodian"}</span>
+                        </span>
+                      </span>
+                    ) : a.status === "retired" ? (
                       <span className="text-ac-muted">—</span>
+                    ) : (
+                      <span className="grid">
+                        <span className="text-ac-muted">IT store</span>
+                        {a.status === "in_stock" && <span className="text-[12px] text-ac-success">Ready to assign</span>}
+                      </span>
                     )}
                   </td>
                   <td className={tdClass}>
@@ -406,8 +428,16 @@ export function AssetInventory({
                   <td className={tdClass}>
                     <WarrantyBar asset={a} today={today} />
                   </td>
+                  <td className={tdClass}>
+                    <AssetStatusPill status={a.status} />
+                  </td>
                   <td className={cn(tdClass, "text-right whitespace-nowrap")}>
                     {rupees(a.purchaseValue)}
+                  </td>
+                  <td className={cn(tdClass, "text-right")}>
+                    <Link href={`/assets/${a.id}`} aria-label={`Open ${a.name}`} className="text-[13px] font-medium text-ac-link hover:underline">
+                      Open
+                    </Link>
                   </td>
                 </tr>
               ))}

@@ -273,6 +273,20 @@ describe("MyAssets", () => {
 });
 
 describe("AssetInventory", () => {
+  // UX-E-106 (AssetInventory.dc.html L2284): Asset, Assigned to, Branch, Warranty, Status and an Open
+  // link; the holder with an avatar and "Custodian", a device in stock "IT store · Ready to assign".
+  // Value is kept after Status (not in the design; the list is the only place it is read).
+  it("draws the design's columns, the holder or the store, and an Open link", async () => {
+    const { api } = routedApi((c) => (c.url === "/assets" ? [200, page([laptop, phone])] : [500]));
+    render(<AssetInventory api={api} canManage today="2026-12-12" />);
+    const table = await screen.findByRole("table", { name: "Devices" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Asset", "Assigned to", "Branch", "Warranty", "Status", "Value", "Open"]);
+    const rows = within(table).getAllByRole("row");
+    expect(rows[1]!.textContent).toMatch(/Asha A.*Custodian/);
+    expect(rows[2]!.textContent).toMatch(/IT store.*Ready to assign/);
+    expect(within(rows[1]!).getByRole("link", { name: "Open Lenovo ThinkPad T14" }).getAttribute("href")).toBe("/assets/a1");
+  });
+
   it("lists devices, filters by status and searches after typing stops", async () => {
     const { api, calls } = routedApi((c) =>
       c.url === "/assets"
