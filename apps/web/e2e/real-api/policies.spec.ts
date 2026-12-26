@@ -71,3 +71,67 @@ test("HR publishes a policy, Devi acknowledges it and HR sees it", async ({ brow
   await devi.context().close();
   await hr.context().close();
 });
+
+// D-66, D-67: the HTML handbook from end to end. Polly writes two chapters as a draft, the second
+// marked changed, and publishes them; Devi's reader opens at the changed chapter (which records it
+// as read), she reads the other, acknowledges, and downloads the version's PDF drawn from the
+// chapters. The lock before the changed chapter is read is the reader's unit tests' and the API's.
+test("HR writes a handbook as chapters, Devi reads the changed one, acknowledges it and downloads the PDF", async ({ browser }, info) => {
+  test.setTimeout(180_000);
+  const c = company(info.project.name);
+  const title = `Handbook ${Date.now().toString(36)}`;
+
+  const hr = await as(browser, c.hr);
+  const hm = hr.getByRole("main");
+  await hr.goto("/hr/policies");
+  await hm.getByRole("button", { name: "Add document" }).click({ timeout: 15_000 });
+  const add = hr.getByRole("dialog", { name: "Add a policy document" });
+  await add.getByLabel("Title").fill(title);
+  await add.getByRole("button", { name: "Add document" }).click();
+  const detail = hm.getByRole("region", { name: title });
+  await detail.getByRole("tab", { name: /Draft/ }).click({ timeout: 15_000 });
+  await detail.getByRole("button", { name: "Start blank" }).click();
+  await detail.getByLabel("Chapter title").fill("Welcome");
+  await detail.getByLabel("Text").fill("## Who we are\nA fictional company for testing.\n\n- Be kind\n- Be on time");
+  // A new chapter starts marked changed; Welcome is not, so only Leave must be read first.
+  await detail.getByLabel("Changed in this version").uncheck();
+  await detail.getByRole("button", { name: "Add chapter" }).click();
+  await detail.getByLabel("Chapter title").fill("Leave");
+  await detail.getByLabel("Text").fill("Ask your manager **before** you take leave.\n\n| Kind | Days |\n| Casual | 12 |");
+  await expect(detail.getByLabel("Changed in this version")).toBeChecked();
+  await detail.getByLabel("What changed in this chapter").fill("Casual leave is now 12 days.");
+  await expect(detail.getByRole("list", { name: "Draft chapters" }).getByRole("listitem")).toHaveCount(2);
+  await detail.getByRole("button", { name: "Save draft" }).click();
+  await expect(detail.getByRole("status").filter({ hasText: /^Saved / })).toBeVisible({ timeout: 15_000 });
+  await detail.getByRole("button", { name: "Publish…" }).click();
+  const pub = hr.getByRole("dialog", { name: "Publish version 1" });
+  await expect(pub).toContainText("Publishes the draft's 2 chapters, 1 marked as");
+  await pub.getByRole("button", { name: "Publish" }).click();
+  await expect(hr.getByRole("status").filter({ hasText: /Version 1 is published\./ })).toBeVisible({ timeout: 30_000 }); // a toast (D-68)
+
+  const devi = await as(browser, c.employee);
+  const dm = devi.getByRole("main");
+  await devi.goto("/policies");
+  const card = dm.getByRole("listitem").filter({ hasText: title });
+  await card.getByRole("button", { name: `Read and acknowledge: ${title}` }).click({ timeout: 15_000 });
+  // The reader opens at the changed chapter not yet read, drawn from its markup.
+  await expect(dm.getByRole("heading", { name: "Leave", exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(dm.getByRole("table")).toContainText("Casual");
+  await expect(dm.getByText("Casual leave is now 12 days.")).toBeVisible();
+  await dm.getByRole("button", { name: "Previous chapter: Welcome" }).click();
+  await expect(dm.getByRole("heading", { name: "Who we are" })).toBeVisible();
+  // Once the changed chapter is recorded as read, the acknowledgement is open.
+  const agree = dm.getByLabel(`I have read and understood version 1 of ${title}.`);
+  await expect(agree).toBeEnabled({ timeout: 15_000 });
+  await agree.check();
+  await dm.getByRole("button", { name: "Acknowledge" }).click();
+  await expect(dm.getByText(/You acknowledged version 1/)).toBeVisible({ timeout: 15_000 });
+  // The PDF is drawn from the chapters by the API.
+  const [pdf] = await Promise.all([devi.waitForEvent("download", { timeout: 30_000 }), dm.getByRole("button", { name: "Download PDF" }).click()]);
+  expect(pdf.suggestedFilename()).toMatch(/\.pdf$/);
+  const bytes = await (await import("node:fs/promises")).readFile((await pdf.path())!);
+  expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+
+  await devi.context().close();
+  await hr.context().close();
+});
