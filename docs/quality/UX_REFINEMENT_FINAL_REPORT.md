@@ -4,7 +4,7 @@
 
 ## In short
 
-- The design audit compared all 134 app routes with the 49 pages of the design export and found 344 findings. Now 270 are Done, 63 Partial and 11 Gap. Each Partial or Gap row says in its Status cell what was built and what is left. In every case what is left is a decision, an API field, an export permission or a feature the product does not have (the "Left for the owner" table in the tracker).
+- The design audit compared all 134 app routes with the 49 pages of the design export and found 344 findings. Now 271 are Done, 62 Partial and 11 Gap. Each Partial or Gap row says in its Status cell what was built and what is left. In every case what is left is a decision, an API field, an export permission or a feature the product does not have (the "Left for the owner" table in the tracker).
 - The shared foundations are done: one motion system with reduced motion, tabs with icons, one zero-layout-shift busy pattern, page header cards, the scrim and drawers, skeletons in their final shape, and toasts (D-68).
 - The HTML handbook with versions and a PDF per version is done (D-66, D-67), and it is verified from end to end against the real API.
 - Every one of the 147 measured reads is under the 75 ms p95 target on a quiet machine, in three runs. One read, `/attendance/flags`, has the smallest margin: it measured 63 to 195 ms on a loaded machine.
