@@ -1,10 +1,10 @@
 # UX refinement: final report
 
-**Date:** 2026-12-26. **Branch:** `security/threat-model`, local commits only (nothing pushed, merged or deployed). **Brief:** "Professional UX, design fidelity, interaction and performance refinement" (2026-12-25). **Record:** [UX_REFINEMENT_TRACKER.md](UX_REFINEMENT_TRACKER.md) holds every finding with its status and the commit that settled it. This report summarises it.
+**Date:** 2026-12-26, updated 2026-12-27 after D-77. **Branch:** `security/threat-model`, local commits only (nothing pushed, merged or deployed). **Brief:** "Professional UX, design fidelity, interaction and performance refinement" (2026-12-25). **Record:** [UX_REFINEMENT_TRACKER.md](UX_REFINEMENT_TRACKER.md) holds every finding with its status and the commit that settled it. This report summarises it.
 
 ## In short
 
-- The design audit compared all 134 app routes with the 49 pages of the design export and found 344 findings. Now 277 are Done, 58 Partial and 9 Gap. Each Partial or Gap row says in its Status cell what was built and what is left. In every case what is left is a decision, an API field, an export permission or a feature the product does not have (the "Left for the owner" table in the tracker).
+- The design audit compared all 134 app routes with the 49 pages of the design export and found 344 findings. Now 285 are Done, 52 Partial and 7 Gap (after D-77 on 2026-12-27). Each Partial or Gap row says in its Status cell what was built and what is left. In every case what is left is a decision, an API field, an export permission or a feature the product does not have (the "Left for the owner" table in the tracker).
 - The shared foundations are done: one motion system with reduced motion, tabs with icons, one zero-layout-shift busy pattern, page header cards, the scrim and drawers, skeletons in their final shape, and toasts (D-68).
 - The HTML handbook with versions and a PDF per version is done (D-66, D-67), and it is verified from end to end against the real API.
 - Every one of the 147 measured reads is under the 75 ms p95 target on a quiet machine, in three runs. One read, `/attendance/flags`, has the smallest margin: it measured 63 to 195 ms on a loaded machine.
@@ -42,15 +42,16 @@ There is a limit on how the 25 ms database target was checked. The harness times
 
 | Check | Result |
 | --- | --- |
-| Go suite (`-p 1`, unit and integration) | 72 packages pass at migration 255; after 00256 and the prefetch change, the affected packages (attendance, approvals, serve, perf, isolation) pass again |
-| Database suite (up, down, up and concurrency) | All 268 tests pass at 256 |
-| Web unit tests | 293 files, 2,488 tests pass |
+| Go suite (`-p 1`, unit and integration) | 72 of 72 packages pass at migration 260 (2026-12-27); after 00261 and the audit read change, the attendance, assets, access and activity packages pass again |
+| Database suite (up, down, up and concurrency) | At 261: 271 of 272 tests passed in the full run; the one failure, test 267, had pinned counts over ranges around the real date, now fixed at 2026-12-26, and it passes alone with every expected value kept. The run first stopped on the local-only guard missing from the Down sections of 00259 to 00261, now added |
+| Web unit tests | 300 files, 2,527 tests pass (2026-12-27) |
 | Type check, lint | `tsc` 0 errors; `pnpm lint` 3 of 3 tasks |
 | Contract checks | All pass, the TypeScript isolation step included (D-69 answered) |
 | gofmt, go vet | Clean |
-| Mock browser suite (desktop-light, mobile-light) | 476 pass, 14 skipped by their own viewport rules |
+| Mock browser suite (desktop-light, mobile-light) | 476 pass, 14 skipped by their own viewport rules (2026-12-26). After D-77, the specs of the changed screens on a fresh build: 126 pass (access, attendance, team attendance, people overview, dashboard, employees, activity, leave, approval delegation, payroll setup, projects, assets) |
 | Real-API journeys (desktop-light, mobile-dark) | All pass. 24 tests had failed on steps the refinement made out of date (outcomes that became toasts, renamed controls); the journeys were updated to follow the screens (96c484fb). The new HTML handbook journey passes (212cdf50) |
-| Visual regression | 102 baselines compared, pass |
+| Visual regression | 102 of 102 pass (2026-12-27). Six baselines (timesheet on tablet and phone, leave on phone) were retaken because the mock data is dated from the real day; each was reviewed and only the dated parts differ |
+| Read latency, after D-77 | 147 reads, none over 75 ms at p95, median 7.0 ms ([LATENCY_2026-12-27-d77_no-statistics.md](performance/LATENCY_2026-12-27-d77_no-statistics.md)). The first run found `/audit-events` at 2,072 ms: the new subject lookup checked scope for every event before the limit; it now reads the page first and the readable employees once, 3.6 ms |
 | Web vitals | All 12 pass: LCP at most 1.55 s, INP at most 152 ms, CLS at most 0.077 |
 
 ## Reviews
@@ -58,6 +59,8 @@ There is a limit on how the 25 ms database target was checked. The harness times
 Codex is unavailable until 2027-01-11, so each review was done read-only by a separate reviewer agent with no part in the change. There were four reviews: backend, web, migration 00255 (row security) and migration 00256 (shift days). No Critical or High finding is open. Every finding and its outcome is in the tracker's "Independent reviews" table.
 
 - D-75 list exports (3d836c81, 5101b906), reviewed read-only by a security reviewer agent (Codex unavailable until 2027-01-11): no authorization or tenant-isolation gap; the copied `app.record_export` body differs from 00207 only by the seven kinds. Low findings, kept and recorded: the directory and asset request exports read their list page by page in separate transactions, so an edit made during the export can repeat or drop a row (the permission is checked again when the file is kept); the loan export holds the active loans' schedules, as its contract says, not the pending requests; the CSV guard prefixes a negative number with an apostrophe, as in every export (no exported column is negative); the in-process page size of 100 is the list's maximum.
+
+- D-77 figures (11 commits from bbb1d4f9 to f9faeda0), reviewed read-only by a security reviewer agent: no authorization or tenant-isolation gap. Fixed: the last sign-in scope check once a user, not once a session; today's work-from-home and leave split in one set-based definer that also leaves out people not employed on the day (00261, database test 271); the request insights on the first page only; no "balance after" for a request no longer pending. Kept and recorded: the audit subject's per-row check was acceptable to the reviewer but proved slow in the latency run and was made set-based; the profile's Documents count is not read while the tab itself is open (it shows after leaving it); the Retention cell is asked for by a branch-limited settings viewer and is refused (no cell); the leave balance year is the request's start year, as the leave policy year is undecided (UX-A-024); the asset quarter is the calendar quarter, as labelled.
 
 ## Not verified
 
@@ -67,6 +70,6 @@ Codex is unavailable until 2027-01-11, so each review was done read-only by a se
 
 ## Decisions for the owner
 
-None are open. The owner answered D-69 to D-76 on 2026-12-26 (the tracker's "Owner decisions taken" table), and each is built: 00255 and 00256 kept, the manual changed mark kept, a toast for a late help desk refusal (D-74), the seven list exports (D-75, migration 00258) and the day kept at a midnight clock change (D-76, migration 00257).
+None are open. The owner answered D-77 on 2026-12-27 (the figures the API did not serve, added read-only and test-first) and D-69 to D-76 on 2026-12-26 (the tracker's "Owner decisions taken" table), and each is built: 00255 and 00256 kept, the manual changed mark kept, a toast for a late help desk refusal (D-74), the seven list exports (D-75, migration 00258) and the day kept at a midnight clock change (D-76, migration 00257).
 
 The remaining Partial and Gap audit rows depend on features or API fields that do not exist yet, or on rules nobody has decided. They are grouped in the tracker's "Left for the owner" table.
