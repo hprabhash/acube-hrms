@@ -82733,6 +82733,18 @@
      "outsideOffice": {
       "type": "integer",
       "description": "Of them, those with a punch outside the branch geofence today and no approved work from home."
+     },
+     "inOffice": {
+      "type": "integer",
+      "description": "D-77 (UX-A-034): those checked in today without approved work from home. With workFromHome and onLeave it splits the day without overlap."
+     },
+     "workFromHome": {
+      "type": "integer",
+      "description": "D-77 people with approved work from home today, checked in or not."
+     },
+     "onLeave": {
+      "type": "integer",
+      "description": "D-77 people on approved full-day leave today who have not checked in; a half day is not counted."
      }
     }
    },

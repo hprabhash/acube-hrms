@@ -13573,10 +13573,16 @@ export type components = {
              * @description The company's today.
              */
             readonly date: string;
+            /** @description D-77 (UX-A-034): those checked in today without approved work from home. With workFromHome and onLeave it splits the day without overlap. */
+            readonly inOffice?: number;
             /** @description Of them, those whose first check-in is late by the day view's rule. */
             readonly late: number;
+            /** @description D-77 people on approved full-day leave today who have not checked in; a half day is not counted. */
+            readonly onLeave?: number;
             /** @description Of them, those with a punch outside the branch geofence today and no approved work from home. */
             readonly outsideOffice: number;
+            /** @description D-77 people with approved work from home today, checked in or not. */
+            readonly workFromHome?: number;
         };
         /**
          * @description Everyone in the company, one branch, or one department (the employee's current position).

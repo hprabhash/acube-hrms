@@ -27,6 +27,8 @@ type Opts = {
   branchesFail?: boolean;
   /** UX-A-038: the leave list gives each person's branch today; one person has none. */
   leaveBranches?: boolean;
+  /** UX-A-034 (D-77): today's counts split into in the office, working from home and on leave. */
+  todayParts?: boolean;
 };
 
 function api(o: Opts = {}) {
@@ -76,6 +78,8 @@ function api(o: Opts = {}) {
         },
       ];
     }
+    if (o.todayParts && c.url === "/attendance/today")
+      return [200, { date: "2026-12-12", checkedIn: 6, late: 2, outsideOffice: 1, inOffice: 5, workFromHome: 2, onLeave: 3 }];
     if (c.url === "/reports/attendance")
       return [
         200,
@@ -220,6 +224,15 @@ describe("PeopleOverview", () => {
     expect(await within(table).findByText("Coimbatore")).toBeTruthy();
     expect(within(table).getByText("All branches")).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("splits today into the design's parts when the counts serve them (UX-A-034)", async () => {
+    render(<PeopleOverview api={api({ todayParts: true }).api} today="2026-12-12" can={all} />);
+    const today = screen.getByRole("region", { name: "Attendance today" });
+    const bar = await within(today).findByRole("img", { name: "5 in office, 2 working from home, 3 on leave, 3 not checked in" });
+    expect(bar).toBeTruthy();
+    expect(within(today).getByText(/a half day of leave is not counted/)).toBeTruthy();
+    expect(within(today).getByText("Late arrivals")).toBeTruthy();
   });
 
   it("narrows every report to one branch", async () => {

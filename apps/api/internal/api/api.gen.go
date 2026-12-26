@@ -8178,11 +8178,20 @@ type AttendanceToday struct {
 	// Date The company's today.
 	Date openapi_types.Date `json:"date"`
 
+	// InOffice D-77 (UX-A-034): those checked in today without approved work from home. With workFromHome and onLeave it splits the day without overlap.
+	InOffice *int `json:"inOffice,omitempty"`
+
 	// Late Of them, those whose first check-in is late by the day view's rule.
 	Late int `json:"late"`
 
+	// OnLeave D-77 people on approved full-day leave today who have not checked in; a half day is not counted.
+	OnLeave *int `json:"onLeave,omitempty"`
+
 	// OutsideOffice Of them, those with a punch outside the branch geofence today and no approved work from home.
 	OutsideOffice int `json:"outsideOffice"`
+
+	// WorkFromHome D-77 people with approved work from home today, checked in or not.
+	WorkFromHome *int `json:"workFromHome,omitempty"`
 }
 
 // AudienceKind Everyone in the company, one branch, or one department (the employee's current position).

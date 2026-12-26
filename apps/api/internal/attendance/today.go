@@ -46,6 +46,7 @@ func (h *Handlers) GetAttendanceToday(ctx context.Context, req api.GetAttendance
 			return err
 		}
 		grace := rules.on(today).grace
+		inOffice := 0
 		rows, err := tx.Query(ctx, `WITH people AS (
 			SELECT x.employee_id, min(x.punched_at) FILTER (WHERE x.direction = 'in') AS first_in, coalesce(bool_or(x.location = 'outside'), false) AS outside
 			  FROM attendance_punches x
@@ -92,8 +93,34 @@ func (h *Handlers) GetAttendanceToday(ctx context.Context, req api.GetAttendance
 			if outside && !wfh {
 				out.OutsideOffice++
 			}
+			if !wfh {
+				inOffice++
+			}
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		rows.Close()
+		// D-77 (UX-A-034): who works from home today and who is away on full-day leave without a
+		// check-in, over everyone the grant covers, so the day splits without overlap.
+		var wfh, away int
+		if err := tx.QueryRow(ctx, `WITH emp AS (
+			SELECT c.id FROM app.bound_user_covered_employees('attendance.view') c(id)
+			  LEFT JOIN LATERAL (SELECT ep.branch_id FROM employee_positions ep WHERE ep.employee_id = c.id
+			                       AND ep.effective_from <= $1 AND (ep.effective_to IS NULL OR ep.effective_to > $1)
+			                     ORDER BY ep.effective_from DESC LIMIT 1) pos ON true
+			 WHERE $2::uuid IS NULL OR pos.branch_id = $2),
+			marked AS (
+			SELECT EXISTS (SELECT 1 FROM app.attendance_wfh_days(emp.id, $1, $1)) AS wfh,
+			       EXISTS (SELECT 1 FROM attendance_punches x WHERE x.employee_id = emp.id AND x.work_date = $1 AND x.direction = 'in') AS came,
+			       EXISTS (SELECT 1 FROM app.attendance_leave_days(emp.id, $1, $1) l
+			                WHERE NOT (l.start_date = $1 AND l.start_half <> 'full') AND NOT (l.end_date = $1 AND l.end_half <> 'full')) AS away
+			  FROM emp)
+			SELECT count(*) FILTER (WHERE wfh), count(*) FILTER (WHERE away AND NOT came AND NOT wfh) FROM marked`, today, req.Params.BranchId).Scan(&wfh, &away); err != nil {
+			return err
+		}
+		out.InOffice, out.WorkFromHome, out.OnLeave = &inOffice, &wfh, &away
+		return nil
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err

@@ -531,12 +531,20 @@ function OverviewCards({
                 const present = (a?.rows ?? []).reduce((s, r) => s + r.people, 0);
                 const absent = Math.max(0, head.data.total - present);
                 const rate = attendanceRate(present, head.data.total);
-                // UX-A-034: the split the reports serve: checked in and not checked in. Working
-                // from home and leave may overlap either part, so they are facts below, not parts.
-                const parts = [
-                  { label: "Checked in", n: present, c: "var(--ac-c2)" },
-                  { label: "Not checked in", n: absent, c: "var(--ac-surface-2)" },
-                ];
+                // UX-A-034 (D-77): the design's parts when today's counts split the day without overlap
+                // (in the office, working from home, on full-day leave); else checked in and not.
+                const split = marks.kind === "ok" && marks.data?.inOffice != null && marks.data.workFromHome != null && marks.data.onLeave != null ? marks.data : null;
+                const parts = split
+                  ? [
+                      { label: "In office", n: split.inOffice!, c: "var(--ac-c2)" },
+                      { label: "Working from home", n: split.workFromHome!, c: "var(--ac-c4)" },
+                      { label: "On leave", n: split.onLeave!, c: "var(--ac-c5)" },
+                      { label: "Not checked in", n: Math.max(0, head.data.total - split.inOffice! - split.workFromHome! - split.onLeave!), c: "var(--ac-surface-2)" },
+                    ]
+                  : [
+                      { label: "Checked in", n: present, c: "var(--ac-c2)" },
+                      { label: "Not checked in", n: absent, c: "var(--ac-surface-2)" },
+                    ];
                 return (
                   <div className="grid gap-4 pt-1">
                     <p className="flex flex-wrap items-baseline gap-x-2.5">
@@ -549,7 +557,7 @@ function OverviewCards({
                     </p>
                     <div
                       role="img"
-                      aria-label={`${present} checked in, ${absent} not checked in`}
+                      aria-label={parts.map((p) => `${p.n} ${p.label.toLowerCase()}`).join(", ")}
                       className="flex h-3.5 gap-0.5 overflow-hidden rounded-[3px]"
                     >
                       {parts.map((p) =>
@@ -569,7 +577,7 @@ function OverviewCards({
                     </div>
                     {((home.kind === "ok" && home.data != null) || (marks.kind === "ok" && marks.data != null)) && (
                       <dl className="flex flex-wrap gap-x-5 gap-y-2 border-t border-ac-border pt-3 text-[13px]">
-                        {home.kind === "ok" && home.data != null && (
+                        {!split && home.kind === "ok" && home.data != null && (
                           <div className="flex gap-1.5">
                             <dt className="text-ac-fg-2">Working from home</dt>
                             <dd className="font-semibold text-ac-fg tabular-nums">{home.data}</dd>
@@ -590,8 +598,10 @@ function OverviewCards({
                       </dl>
                     )}
                     <p className="text-[12px] text-ac-muted">
-                      Leave, weekly offs and holidays are not subtracted.
-                      {home.kind === "ok" && home.data != null && " Working from home is approved requests for today, across every branch."}
+                      {split
+                        ? "Working from home and leave are approved requests for today; a half day of leave is not counted. Weekly offs and holidays are not subtracted."
+                        : "Leave, weekly offs and holidays are not subtracted."}
+                      {!split && home.kind === "ok" && home.data != null && " Working from home is approved requests for today, across every branch."}
                       {marks.kind === "ok" &&
                         marks.data != null &&
                         ` Late and outside office are of the ${marks.data.checkedIn} people who checked in today, by their shift and grace.`}
