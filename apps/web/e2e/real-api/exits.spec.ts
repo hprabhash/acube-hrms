@@ -64,7 +64,8 @@ test("Leela resigns, Devi accepts, HR confirms, IT and payroll clear", async ({ 
   await sheet.getByRole("button", { name: "Confirm terms" }).click({ timeout: 15_000 });
   const confirm = hr.getByRole("dialog", { name: "Confirm the exit's terms" });
   await confirm.getByRole("button", { name: "Confirm" }).click();
-  await expect(sheet.getByRole("status")).toContainText("Exit confirmed", { timeout: 20_000 });
+  // The outcome is a toast (D-68), outside the sheet.
+  await expect(hr.getByRole("status", { name: "Exit confirmed" })).toBeVisible({ timeout: 20_000 });
   await expect(sheet.getByRole("list", { name: "Clearance" })).toBeVisible();
 
   // Ravi IT clears IT's item; Pooja Payroll flags finance's, then clears it.
@@ -73,7 +74,7 @@ test("Leela resigns, Devi accepts, HR confirms, IT and payroll clear", async ({ 
   await ravi.getByRole("main").getByRole("table", { name: "Exits" }).getByRole("button", { name: "Open Leela L" }).click({ timeout: 15_000 });
   const rs = ravi.getByRole("dialog", { name: "Leela L" });
   await rs.getByRole("button", { name: "Mark IT cleared" }).click({ timeout: 15_000 });
-  await expect(rs.getByRole("status")).toContainText("IT cleared", { timeout: 20_000 });
+  await expect(ravi.getByRole("status", { name: "IT cleared" })).toBeVisible({ timeout: 20_000 }); // a toast (D-68)
 
   const pooja = await as(browser, c.pay);
   await pooja.goto("/hr/exits");
@@ -83,9 +84,9 @@ test("Leela resigns, Devi accepts, HR confirms, IT and payroll clear", async ({ 
   const flag = pooja.getByRole("dialog", { name: "Flag Finance clearance" });
   await flag.getByLabel(/^What is still open/).fill("Travel advance to settle");
   await flag.getByRole("button", { name: "Flag" }).click();
-  await expect(ps.getByRole("status")).toContainText("Finance flagged", { timeout: 20_000 });
+  await expect(pooja.getByRole("status", { name: "Finance flagged" })).toBeVisible({ timeout: 20_000 });
   await ps.getByRole("button", { name: "Mark Finance cleared" }).click();
-  await expect(ps.getByRole("status")).toContainText("Finance cleared", { timeout: 20_000 });
+  await expect(pooja.getByRole("status", { name: "Finance cleared" })).toBeVisible({ timeout: 20_000 });
 
   // Leela sees her notice and the cleared items.
   await leela.reload();

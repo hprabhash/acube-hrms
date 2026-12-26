@@ -132,8 +132,8 @@ test("an organisation admin publishes a holiday calendar that employees then see
   await edit.getByLabel("Date", { exact: true }).fill("2030-08-15");
   await edit.getByRole("button", { name: "Save holiday" }).click();
   await expect(main.getByText("Thursday, 15 August 2030")).toBeVisible();
-  await main.getByRole("button", { name: "Remove Independence Day" }).click();
-  await page.getByRole("dialog", { name: "Remove Independence Day?" }).getByRole("button", { name: "Remove" }).click();
+  await main.getByRole("button", { name: "Delete Independence Day" }).click();
+  await page.getByRole("dialog", { name: "Delete Independence Day?" }).getByRole("button", { name: "Delete" }).click();
   await expect(main.getByText("Independence Day")).toHaveCount(0);
   await main.getByRole("button", { name: "Publish 2030" }).click();
   await page.getByRole("dialog", { name: "Publish the 2030 calendar?" }).getByRole("button", { name: "Publish" }).click();

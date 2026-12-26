@@ -68,7 +68,9 @@ test("an employee checks in and out, and a correction is approved", async ({ bro
   await dialog.getByLabel("Day", { exact: true }).fill(day);
   await dialog.getByLabel("Correct check-in", { exact: true }).fill("09:15");
   await dialog.getByLabel("Correct check-out", { exact: true }).fill("08:00");
-  await dialog.getByRole("radio", { name: "Missed check-in" }).check();
+  // The segmented control's radios are visually hidden inside their labels: click the label, as a person does.
+  await dialog.getByRole("radiogroup", { name: "What needs fixing?" }).getByText("Missed check-in", { exact: true }).click();
+  await expect(dialog.getByRole("radio", { name: "Missed check-in" })).toBeChecked();
   await dialog.getByLabel("Reason").fill(`Client visit ${run}`);
   await dialog.getByRole("button", { name: "Send request" }).click();
   await expect(dialog).toContainText("Check-out comes after check-in.");

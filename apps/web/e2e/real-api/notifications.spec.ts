@@ -76,7 +76,8 @@ test("an approved leave raises the requester's bell and its notification opens t
   const inbox = admin.getByRole("list", { name: "Waiting for your decision" });
   await expect(inbox).toContainText(`Notified ${run}`, { timeout: 15_000 });
   await inbox.getByRole("button", { name: new RegExp(`^Approve ${c.name}'s ${typeName.toLowerCase()} for `) }).click();
-  await expect(admin.getByRole("main").getByRole("status")).toContainText("Approved");
+  // The outcome is a toast (D-68), outside the page's main region.
+  await expect(admin.getByRole("status", { name: "Request approved" })).toContainText("Approved");
 
   // The requester's bell counts it: on focus, without waiting for the minute's poll.
   await emp.reload();

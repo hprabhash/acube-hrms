@@ -88,9 +88,10 @@ test("an employee applies for leave and the administrator decides", async ({ bro
   const reject = admin.getByRole("dialog", { name: "Reject request" });
   await reject.getByLabel("Reason").fill(`Audit week ${run}`);
   await reject.getByRole("button", { name: "Reject" }).click();
-  await expect(admin.getByRole("main").getByRole("status")).toContainText("Rejected");
+  // Outcomes are toasts (D-68), outside the page's main region.
+  await expect(admin.getByRole("status", { name: "Request rejected" })).toContainText("Rejected");
   await inbox.getByRole("button", { name: `Approve ${c.name}'s ${typeName.toLowerCase()} for Mon 4 – Wed 6 Jan` }).click();
-  await expect(admin.getByRole("main").getByRole("status")).toContainText("Approved");
+  await expect(admin.getByRole("status", { name: "Request approved" })).toContainText("Approved");
 
   // The employee sees both decisions and the balance.
   await emp.goto("/leave");

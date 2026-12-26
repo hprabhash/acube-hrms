@@ -237,7 +237,7 @@ test("an employee logs and submits a week, and the administrator approves it", a
   // Earlier runs may have left weeks of the same person: open each until this run's entry shows.
   const opens = admin
     .getByRole("list", { name: "Waiting for your decision" })
-    .getByRole("button", { name: new RegExp(`^Open ${c.name}'s timesheet for`) });
+    .getByRole("button", { name: new RegExp(`^Open ${c.name} \\d`) }); // the row's name is what it shows: the person, then the week
   await expect(opens.first()).toBeVisible();
   const pane = admin.getByRole("region", {
     name: new RegExp(`^${c.name}'s timesheet for`),

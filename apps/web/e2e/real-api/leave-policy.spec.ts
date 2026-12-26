@@ -64,7 +64,8 @@ test("HR sets a work-from-home cap and an employee's day from home is approved",
   const inbox = admin.getByRole("list", { name: "Waiting for your decision" });
   await expect(inbox).toContainText(`Broadband visit ${run}`, { timeout: 15_000 });
   await inbox.getByRole("button", { name: `Approve ${c.name}'s work from home for Wed 3 Feb` }).click();
-  await expect(admin.getByRole("main").getByRole("status")).toContainText("Approved");
+  // The outcome is a toast (D-68), outside the page's main region.
+  await expect(admin.getByRole("status", { name: "Request approved" })).toContainText("Approved");
 
   // The employee sees it approved.
   await emp.goto("/leave");

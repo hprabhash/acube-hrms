@@ -146,7 +146,8 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
 
   // Invitation (S6b): refused without a work email, sent once one is added.
   await main.getByRole("button", { name: "Send invitation" }).click();
-  await expect(main.getByRole("alert")).toContainText("Add a work email");
+  // The refusal is a toast (D-68), outside the page's main region.
+  await expect(page.getByRole("alert", { name: "Couldn't send the invitation" })).toContainText("Add a work email");
   await main.getByRole("button", { name: "Edit profile" }).click();
   const email = `lata.${last.toLowerCase()}@${c.prefix === "ATS-" ? "tenant-a" : "tenant-b"}.example`;
   await page.getByRole("dialog", { name: "Edit profile" }).getByLabel(/Work email/).fill(email);
