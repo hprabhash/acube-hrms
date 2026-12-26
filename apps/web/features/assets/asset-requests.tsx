@@ -32,6 +32,7 @@ import { FilterMenu, type FilterField, type FilterValue } from "@/components/app
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { ListExportButton } from "@/features/files/list-export";
 import { toasts } from "@/components/app/toast";
 import { Avatar, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { HkKpi, KpiStrip } from "@/features/helpdesk/helpdesk-parts";
@@ -81,10 +82,13 @@ export function AssetRequests({
   api,
   canManage,
   myEmployeeId,
+  canExport = false,
 }: {
   api: ApiClient;
   canManage: boolean;
   myEmployeeId: string | null;
+  /** D-75 (UX-E-119): Export, every request the caller's access reaches as a private CSV file. */
+  canExport?: boolean;
 }) {
   const [segment, setSegment] = useState<Segment>("open");
   // The stages picked in the Filter menu, within the segment; none lists all of the segment's.
@@ -172,11 +176,16 @@ export function AssetRequests({
         description="What people have asked IT for. IT moves each request through its stages; there is no approval chain yet."
         // "Assign asset" (L2617) goes to the inventory, where a device is handed over; for those who may.
         actions={
-          canManage ? (
-            <Link href="/assets" className={primaryClass}>
-              <Plus aria-hidden="true" className="size-4" />
-              Assign asset
-            </Link>
+          canManage || canExport ? (
+            <>
+              {canExport && <ListExportButton api={api} kind="assetRequests" />}
+              {canManage && (
+                <Link href="/assets" className={primaryClass}>
+                  <Plus aria-hidden="true" className="size-4" />
+                  Assign asset
+                </Link>
+              )}
+            </>
           ) : undefined
         }
         stats={state.kind === "ok" && !counts ? undefined : <RequestKpis counts={state.kind === "loading" ? "loading" : (counts ?? null)} />}

@@ -1,6 +1,6 @@
 "use client";
 // Client entry points for attendance; each gets the session's CSRF token.
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { createApiClient } from "@acube/api-client";
 import { AttendanceExport } from "./attendance-export";
 import { AttendanceAdminTabs } from "./admin-tabs";
@@ -23,8 +23,20 @@ export function AttendanceAdminTabsScreen({ csrfToken, current, tabs }: { csrfTo
   return <AttendanceAdminTabs api={useApi(csrfToken)} current={current} tabs={tabs} />;
 }
 
-export function MyAttendanceScreen({ csrfToken, today, timeZone }: { csrfToken: string; today: string; timeZone: string }) {
-  return <MyAttendance api={useApi(csrfToken)} today={today} timeZone={timeZone} />;
+export function MyAttendanceScreen({
+  csrfToken,
+  today,
+  timeZone,
+  header,
+  canExport = false,
+}: {
+  csrfToken: string;
+  today: string;
+  timeZone: string;
+  header?: { title: string; description?: ReactNode; actions?: ReactNode; tabs?: ReactNode };
+  canExport?: boolean;
+}) {
+  return <MyAttendance api={useApi(csrfToken)} today={today} timeZone={timeZone} header={header} canExport={canExport} />;
 }
 
 export function CorrectionsScreen({ csrfToken }: { csrfToken: string }) {

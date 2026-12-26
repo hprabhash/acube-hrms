@@ -12,6 +12,7 @@ import { goToSignIn } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { ListExportButton } from "@/features/files/list-export";
 import { Kpi, Kpis } from "./payroll-reports";
 import { approveLoan, payrollLoans, rejectLoan, setLoanTerms, settleLoan } from "./payroll-client";
 import { KIND_WORDS } from "./loans";
@@ -43,7 +44,18 @@ const matches = (r: Row, q: string) => {
   return !needle || `${r.employee.name} ${r.employee.code} ${r.loan.number} ${r.loan.purpose}`.toLowerCase().includes(needle);
 };
 
-export function PayrollLoans({ api, canManage, selfId }: { api: ApiClient; canManage: boolean; selfId: string | null }) {
+export function PayrollLoans({
+  api,
+  canManage,
+  selfId,
+  canExport = false,
+}: {
+  api: ApiClient;
+  canManage: boolean;
+  selfId: string | null;
+  /** D-75 (UX-D-043): Export recovery schedule, as a private CSV file. */
+  canExport?: boolean;
+}) {
   const [state, setState] = useState<Load>({ kind: "loading" });
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
@@ -88,6 +100,7 @@ export function PayrollLoans({ api, canManage, selfId }: { api: ApiClient; canMa
       <PageHeader
         title="Loans & advances"
         description="Salary advances and personal loans, recovered through payroll."
+        actions={canExport ? <ListExportButton api={api} kind="loanSchedule" label="Export recovery schedule" ghost /> : undefined}
         stats={
           <Kpis label="Loans at a glance" stats inHeader>
             <Kpi label="Active loans" value={d.counts.active} detail="Being recovered through payroll" />

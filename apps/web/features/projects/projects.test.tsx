@@ -209,3 +209,17 @@ describe("MyProjects", () => {
     expect(await screen.findByText("No projects yet")).toBeTruthy();
   });
 });
+
+// D-75 (UX-C-039): Export history, for holders of projects.own_export only, before Log time.
+describe("MyProjects export", () => {
+  it("shows Export history only to a holder of the own hours export", async () => {
+    const { api } = routedApi((c) => (c.url === "/me/project-hours" ? [404] : [200, page([])]));
+    const { unmount } = render(<MyProjects api={api} today="2026-12-11" />);
+    await screen.findAllByRole("link", { name: "Log time" });
+    expect(screen.queryByRole("button", { name: "Export history" })).toBeNull();
+    unmount();
+    render(<MyProjects api={api} today="2026-12-11" canExport />);
+    const exportButton = await screen.findByRole("button", { name: "Export history" });
+    expect(exportButton.compareDocumentPosition(screen.getAllByRole("link", { name: "Log time" })[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

@@ -28,14 +28,19 @@ export function DirectoryScreen({
   canManage,
   startAdding,
   header,
+  canExport = false,
 }: {
   csrfToken: string;
   canViewRecords: boolean;
   canManage: boolean;
   startAdding?: boolean;
   header?: { title: string; description?: ReactNode; actions?: ReactNode };
+  /** D-75: the directory export, for employees.export holders. */
+  canExport?: boolean;
 }) {
-  return <EmployeeDirectory api={useApi(csrfToken)} canViewRecords={canViewRecords} canManage={canManage} startAdding={startAdding} header={header} />;
+  return (
+    <EmployeeDirectory api={useApi(csrfToken)} canViewRecords={canViewRecords} canManage={canManage} startAdding={startAdding} header={header} canExport={canExport} />
+  );
 }
 
 export function ProfileScreen({

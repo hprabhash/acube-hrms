@@ -236,6 +236,18 @@ describe("AssetRequests sheet (UX-E-120, UX-E-122)", () => {
     await user.click(within(sheet).getByRole("tab", { name: /^Activity\s*3$/ }));
     expect(within(sheet).getByRole("region", { name: "Activity" }).textContent).toContain("At the service centre");
   });
+  // D-75 (UX-E-119): Export, for holders of assets.requests.export only, beside Assign asset.
+  it("shows Export only to a holder of the requests export", async () => {
+    const { api } = it_([request({ employee: arjun })]);
+    const { unmount } = render(<AssetRequests api={api} canManage myEmployeeId="e1" />);
+    await screen.findByRole("table", { name: "Requests to IT" });
+    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+    unmount();
+    render(<AssetRequests api={api} canManage={false} myEmployeeId={null} canExport />);
+    await screen.findByRole("table", { name: "Requests to IT" });
+    expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Assign asset" })).toBeNull();
+  });
 });
 
 describe("AssetPage directory (UX-E-109)", () => {

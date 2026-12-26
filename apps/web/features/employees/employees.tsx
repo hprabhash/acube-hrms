@@ -64,6 +64,7 @@ import { CopyButton, ProfileHero, heroButtonClass, heroPrimaryClass } from "./pr
 import { joinedOn, tenure, tenureWords } from "./profile-logic";
 import { ProfileOverview, panelActionClass, shiftToday } from "./profile-overview";
 import { getSkills, type SkillsView } from "./skills-client";
+import { ListExportButton } from "@/features/files/list-export";
 
 // ---- Shared ----
 
@@ -288,10 +289,13 @@ export function EmployeeDirectory({
   canManage,
   startAdding = false,
   header,
+  canExport = false,
 }: {
   api: ApiClient;
   canViewRecords: boolean;
   canManage: boolean;
+  /** D-75 (UX-B-011): Export, the whole directory as a private CSV file, for employees.export holders. */
+  canExport?: boolean;
   /** Opened from the top bar's quick action (IMP-075); only for someone who may add. */
   startAdding?: boolean;
   /** The page header (UX-B-010): the directory draws it so Add employee sits beside the title. */
@@ -424,7 +428,15 @@ export function EmployeeDirectory({
       <PageHeader
         title={header.title}
         description={header.description}
-        actions={header.actions || addButton ? <>{header.actions}{addButton}</> : undefined}
+        actions={
+          header.actions || addButton || canExport ? (
+            <>
+              {header.actions}
+              {canExport && <ListExportButton api={api} kind="directory" ghost />}
+              {addButton}
+            </>
+          ) : undefined
+        }
       />
     )}
     <section aria-label="Directory" className={cn(cardClass, "min-w-0")}>

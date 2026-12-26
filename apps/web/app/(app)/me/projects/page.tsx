@@ -8,13 +8,13 @@ import { businessDate, pageSession } from "@/lib/page-access";
 export const metadata: Metadata = { title: "My projects" };
 
 export default async function MyProjectsPage() {
-  const { session } = await pageSession();
+  const { session, can } = await pageSession();
   return (
     <>
       <AppHeader title="My projects" />
       <PageMain>
         {/* The header card with Log time and the figures is drawn by the screen (UX-C-039). */}
-        <MyProjectsScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />
+        <MyProjectsScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} canExport={can("projects.own_export")} />
       </PageMain>
     </>
   );

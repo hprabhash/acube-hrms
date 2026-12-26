@@ -40,8 +40,8 @@ export function ProjectDetailScreen({
   return <ProjectDetail api={useApi(csrfToken)} {...props} />;
 }
 
-export function MyProjectsScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
-  return <MyProjects api={useApi(csrfToken)} today={today} />;
+export function MyProjectsScreen({ csrfToken, today, canExport = false }: { csrfToken: string; today: string; canExport?: boolean }) {
+  return <MyProjects api={useApi(csrfToken)} today={today} canExport={canExport} />;
 }
 
 export function PmDashboardScreen({ csrfToken, today, week }: { csrfToken: string; today: string; week?: string }) {

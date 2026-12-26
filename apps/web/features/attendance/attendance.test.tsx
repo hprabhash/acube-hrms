@@ -1,7 +1,7 @@
 // Attendance (06-01, 06-02; ATT): formatting, checking in and out, the month calendar and a
 // day's punches, corrections with their refusals and cancel, HR's corrections list, and
 // corrections in the approvals inbox.
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call } from "@/lib/fake-api";
@@ -369,5 +369,25 @@ describe("late marks and shifts", () => {
     const stats = screen.getByRole("list", { name: "This month" });
     expect(within(stats).getByText("Late marks")).toBeTruthy();
     expect(within(stats).getByText("Recorded only, never leave or pay")).toBeTruthy();
+  });
+});
+
+// D-75 (UX-C-023): Download report in the page header exports the month on screen, for holders
+// of attendance.own_export only.
+describe("MyAttendance export", () => {
+  it("draws the page header with Download report, which exports the month on screen", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = attendanceApi();
+    const header = { title: "Attendance", description: "Your check-ins.", actions: <a href="/leave">Apply leave or WFH</a> };
+    const { unmount } = render(<MyAttendance api={api} today="2026-12-10" timeZone={TZ} header={header} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Attendance" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Download report" })).toBeNull();
+    unmount();
+    render(<MyAttendance api={api} today="2026-12-10" timeZone={TZ} header={header} canExport />);
+    await screen.findByRole("list", { name: "Days of December 2026" });
+    await user.click(screen.getByRole("button", { name: "Show November 2026" }));
+    await screen.findByRole("list", { name: "Days of November 2026" });
+    await user.click(screen.getByRole("button", { name: "Download report" }));
+    await waitFor(() => expect(calls.find((c) => c.url === "/me/attendance/exports")?.body).toEqual({ month: "2026-11" }));
   });
 });

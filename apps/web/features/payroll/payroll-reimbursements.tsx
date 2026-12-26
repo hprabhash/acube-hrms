@@ -16,6 +16,7 @@ import { Switch } from "@/components/ui/switch";
 import { goToSignIn } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { ListExportButton } from "@/features/files/list-export";
 import { Kpi, Kpis } from "./payroll-reports";
 import { addSuggestedClaimTypes, claimTypes, payrollReimbursements, rejectClaim, sendBackClaim, updateClaimType, verifyClaim, type ClaimType, type PayrollClaim } from "./payroll-client";
 import { money, paise } from "./payroll-logic";
@@ -51,8 +52,11 @@ export function PayrollReimbursements({
   canSettings,
   canReadTypes,
   selfId,
+  canExport = false,
 }: {
   api: ApiClient;
+  /** D-75 (UX-D-041): Export claims, every claim as a private CSV file. */
+  canExport?: boolean;
   /** payroll.salary.manage: verify and reject. */
   canManage: boolean;
   /** payroll.settings.manage: edit claim types and add the suggested set. */
@@ -83,7 +87,8 @@ export function PayrollReimbursements({
   }, [api, version]);
   const reload = () => setVersion((n) => n + 1);
 
-  const header = <PageHeader title="Reimbursements" description={DESCRIPTION} />;
+  const exportButton = canExport ? <ListExportButton api={api} kind="payrollReimbursements" label="Export claims" ghost /> : undefined;
+  const header = <PageHeader title="Reimbursements" description={DESCRIPTION} actions={exportButton} />;
   if (state.kind === "loading")
     return (
       <div className="flex min-w-0 flex-col gap-5">
@@ -150,6 +155,7 @@ export function PayrollReimbursements({
       <PageHeader
         title="Reimbursements"
         description={DESCRIPTION}
+        actions={exportButton}
         stats={
           <Kpis label="Reimbursements at a glance" stats inHeader>
             <Kpi label="Waiting for payroll" value={d.toVerify} tone={d.toVerify > 0 ? "warning" : undefined} detail={`${money(d.toVerifyTotal)} approved by managers`} />

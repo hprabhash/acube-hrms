@@ -1203,3 +1203,19 @@ describe("Employees as the export (UX-B-010, 013, 017, 018, 023, 049)", () => {
     expect(await screen.findByText("Separation panel")).toBeTruthy();
   });
 });
+
+// D-75 (UX-B-011): Export beside Add employee, for holders of employees.export only.
+describe("EmployeeDirectory export", () => {
+  it("shows Export in the header only to a holder of the directory export", async () => {
+    const { api, calls } = directoryServer();
+    const user = userEvent.setup();
+    const { unmount } = render(<EmployeeDirectory api={api} canViewRecords canManage={false} header={{ title: "Employees" }} />);
+    await screen.findByRole("table", { name: "Employees" });
+    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+    unmount();
+    render(<EmployeeDirectory api={api} canViewRecords canManage={false} header={{ title: "Employees" }} canExport />);
+    await screen.findByRole("table", { name: "Employees" });
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url === "/employees/exports")).toBe(true));
+  });
+});

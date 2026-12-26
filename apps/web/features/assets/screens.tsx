@@ -152,16 +152,19 @@ export function AssetRequestsScreen({
   csrfToken,
   canManage,
   myEmployeeId,
+  canExport = false,
 }: {
   csrfToken: string;
   canManage: boolean;
   myEmployeeId: string | null;
+  canExport?: boolean;
 }) {
   return (
     <AssetRequests
       api={useApi(csrfToken)}
       canManage={canManage}
       myEmployeeId={myEmployeeId}
+      canExport={canExport}
     />
   );
 }

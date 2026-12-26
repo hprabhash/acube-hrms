@@ -96,7 +96,16 @@ export function MyDeclarationScreen({ csrfToken }: { csrfToken: string }) {
   return <MyDeclaration api={useApi(csrfToken)} />;
 }
 
-export function TaxDeclarationsScreen({ csrfToken, ...rest }: { csrfToken: string; canChange: boolean; canWindow: boolean; selfId: string | null }) {
+export function TaxDeclarationsScreen({
+  csrfToken,
+  ...rest
+}: {
+  csrfToken: string;
+  canChange: boolean;
+  canWindow: boolean;
+  selfId: string | null;
+  canExport?: boolean;
+}) {
   return <TaxDeclarations api={useApi(csrfToken)} {...rest} />;
 }
 
@@ -140,8 +149,8 @@ export function MyLoansScreen({ csrfToken }: { csrfToken: string }) {
   return <MyLoans api={useApi(csrfToken)} />;
 }
 
-export function PayrollLoansScreen({ csrfToken, canManage, selfId }: { csrfToken: string; canManage: boolean; selfId: string | null }) {
-  return <PayrollLoans api={useApi(csrfToken)} canManage={canManage} selfId={selfId} />;
+export function PayrollLoansScreen({ csrfToken, canManage, selfId, canExport = false }: { csrfToken: string; canManage: boolean; selfId: string | null; canExport?: boolean }) {
+  return <PayrollLoans api={useApi(csrfToken)} canManage={canManage} selfId={selfId} canExport={canExport} />;
 }
 
 export function MyReimbursementsScreen({ csrfToken }: { csrfToken: string }) {
@@ -154,14 +163,18 @@ export function PayrollReimbursementsScreen({
   canSettings,
   canReadTypes,
   selfId,
+  canExport = false,
 }: {
   csrfToken: string;
   canManage: boolean;
   canSettings: boolean;
   canReadTypes: boolean;
   selfId: string | null;
+  canExport?: boolean;
 }) {
-  return <PayrollReimbursements api={useApi(csrfToken)} canManage={canManage} canSettings={canSettings} canReadTypes={canReadTypes} selfId={selfId} />;
+  return (
+    <PayrollReimbursements api={useApi(csrfToken)} canManage={canManage} canSettings={canSettings} canReadTypes={canReadTypes} selfId={selfId} canExport={canExport} />
+  );
 }
 
 /** The employee's Proofs tab (TAX-002; IMP-138). */

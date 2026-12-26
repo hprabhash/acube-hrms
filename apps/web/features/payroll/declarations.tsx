@@ -36,6 +36,7 @@ import {
 import { goToSignIn } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { ListExportButton } from "@/features/files/list-export";
 import { formatDate } from "@/features/employees/employees";
 import {
   DeclarationSection,
@@ -104,11 +105,14 @@ export function TaxDeclarations({
   canChange,
   canWindow,
   selfId,
+  canExport = false,
 }: {
   api: ApiClient;
   canChange: boolean;
   canWindow: boolean;
   selfId: string | null;
+  /** D-75 (UX-D-039): Export for TDS, the tax year's declarations as a private CSV file. */
+  canExport?: boolean;
 }) {
   const [state, setState] = useState<Load>({ kind: "loading" });
   const [version, setVersion] = useState(0);
@@ -162,15 +166,28 @@ export function TaxDeclarations({
         title="Tax declarations"
         description={`Tax Year ${taxYearName(year)} investment declarations. Submitted declarations feed TDS from the next payroll run.`}
         actions={
-          canWindow && (
-            <button
-              type="button"
-              className={buttonClass}
-              onClick={() => setWindowOpen(true)}
-            >
-              <CalendarDays aria-hidden="true" className="size-4" />
-              Set window
-            </button>
+          (canWindow || canExport) && (
+            <>
+              {canWindow && (
+                <button
+                  type="button"
+                  className={buttonClass}
+                  onClick={() => setWindowOpen(true)}
+                >
+                  <CalendarDays aria-hidden="true" className="size-4" />
+                  Set window
+                </button>
+              )}
+              {canExport && (
+                <ListExportButton
+                  api={api}
+                  kind="taxDeclarations"
+                  body={{ taxYear: year }}
+                  label="Export for TDS"
+                  primary
+                />
+              )}
+            </>
           )
         }
         stats={

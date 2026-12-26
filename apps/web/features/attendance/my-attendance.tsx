@@ -2,11 +2,12 @@
 // Attendance (06-01; ATT-001, ATT-003, ATT-005): check in and out on the web, the month's days
 // with punches and hours, and corrections with cancel. No geofence, devices, shifts, late
 // marks or work from home: those rules are open (BR-ATT-001, BR-DATA-001; IMP-067).
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { Check, LogIn, LogOut, Pencil } from "lucide-react";
 import { FormDrawer, Segmented, TextAreaField } from "@/components/app/form-drawer";
-import { Busy, EmptyState, ErrorState, LoadingRows, StatusPill, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { Busy, EmptyState, ErrorState, LoadingRows, PageHeader, StatusPill, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { ListExportButton } from "@/features/files/list-export";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
@@ -47,7 +48,21 @@ export function CorrectionStatusPill({ status, secondStep }: { status: Correctio
  * attendance setting comes with the month; the API refuses older days). */
 const DEFAULT_CORRECTION_DAYS = 60;
 
-export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: string; timeZone: string }) {
+export function MyAttendance({
+  api,
+  today,
+  timeZone,
+  header,
+  canExport = false,
+}: {
+  api: ApiClient;
+  today: string;
+  timeZone: string;
+  /** The page header (UX-C-023): drawn here so Download report exports the month on screen. */
+  header?: { title: string; description?: ReactNode; actions?: ReactNode; tabs?: ReactNode };
+  /** D-75: Download report, the month on screen as a private CSV file, for attendance.own_export holders. */
+  canExport?: boolean;
+}) {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState<string | null>(today);
   const [now, reloadNow] = useLoad(() => getToday(api), [api]);
@@ -99,6 +114,20 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
   const correctable = (d: string) => d <= today && d >= daysBefore(today, windowDays);
 
   return (
+    <>
+      {header && (
+        <PageHeader
+          title={header.title}
+          description={header.description}
+          tabs={header.tabs}
+          actions={
+            <>
+              {canExport && <ListExportButton api={api} kind="myAttendance" body={{ month }} label="Download report" />}
+              {header.actions}
+            </>
+          }
+        />
+      )}
     <div className="grid gap-6">
       <section aria-labelledby="today-h" className={cn(cardClass, "flex flex-wrap items-center justify-between gap-4 px-5 py-4")}>
         <div className="grid gap-0.5">
@@ -279,6 +308,7 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
         />
       )}
     </div>
+    </>
   );
 }
 

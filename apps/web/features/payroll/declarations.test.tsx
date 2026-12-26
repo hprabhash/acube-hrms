@@ -439,3 +439,19 @@ describe("TaxDeclarations", () => {
     ).toBeTruthy();
   });
 });
+
+// D-75 (UX-D-039): Export for TDS, the year on screen, for holders of payroll.declarations.export only.
+describe("TaxDeclarations export", () => {
+  it("exports the tax year on screen for a holder, and shows no Export to anyone else", async () => {
+    const user = userEvent.setup();
+    const f = api();
+    const { unmount } = render(<TaxDeclarations api={f.api} {...props} />);
+    await screen.findByRole("rowheader", { name: /Asha A/ });
+    expect(screen.queryByRole("button", { name: "Export for TDS" })).toBeNull();
+    unmount();
+    render(<TaxDeclarations api={f.api} {...props} canExport />);
+    await screen.findByRole("rowheader", { name: /Asha A/ });
+    await user.click(screen.getByRole("button", { name: "Export for TDS" }));
+    await waitFor(() => expect(f.calls.find((c) => c.url === "/payroll/tax-declarations/exports")?.body).toEqual({ taxYear: 2026 }));
+  });
+});

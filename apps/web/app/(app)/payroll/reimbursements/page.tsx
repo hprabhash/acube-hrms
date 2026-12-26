@@ -22,6 +22,7 @@ export default async function PayrollReimbursementsPage() {
             canSettings={canAll("payroll.settings.manage")}
             canReadTypes={canAll("payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage")}
             selfId={session.employee?.id ?? null}
+            canExport={canAll("payroll.reimbursements.export")}
           />
         ) : (
           <>

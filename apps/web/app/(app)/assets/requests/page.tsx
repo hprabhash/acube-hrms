@@ -18,6 +18,7 @@ export default async function AssetRequestsPage() {
           <AssetRequestsScreen
             csrfToken={session.csrfToken}
             canManage={can("assets.manage")}
+            canExport={can("assets.requests.export")}
             myEmployeeId={session.employee?.id ?? null}
           />
         ) : (

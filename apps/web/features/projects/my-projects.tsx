@@ -18,6 +18,7 @@ import { useLoad } from "@/components/app/use-load";
 import { FilterMenu, type FilterValue } from "@/components/app/filter-menu";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { ListExportButton } from "@/features/files/list-export";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { formatDate, listMyAssignments, myProjectHours, period, type Assignment } from "./projects-client";
 import { MyProjectSheet, hoursText, weekLabel, weeksInWords, type HoursRow } from "./my-project-sheet";
@@ -60,7 +61,17 @@ function logTime() {
   );
 }
 
-export function MyProjects({ api, today }: { api: ApiClient; today: string }) {
+/** The header's actions (UX-C-039): Export history (D-75, for projects.own_export holders), then Log time. */
+function headerActions(api: ApiClient, canExport: boolean) {
+  return (
+    <>
+      {canExport && <ListExportButton api={api} kind="myProjectHours" label="Export history" />}
+      {logTime()}
+    </>
+  );
+}
+
+export function MyProjects({ api, today, canExport = false }: { api: ApiClient; today: string; canExport?: boolean }) {
   const [state, reload] = useLoad(() => listMyAssignments(api), [api]);
   // Z-91c: loaded on its own, so the projects stay when the hours cannot be read.
   const [hours] = useLoad(() => myProjectHours(api), [api]);
@@ -75,14 +86,14 @@ export function MyProjects({ api, today }: { api: ApiClient; today: string }) {
   if (state.kind === "loading")
     return (
       <div className="grid gap-5">
-        <PageHeader {...HEADER} actions={logTime()} />
+        <PageHeader {...HEADER} actions={headerActions(api, canExport)} />
         <LoadingRows rows={4} label="Loading your projects" />
       </div>
     );
   if (state.kind !== "ok")
     return (
       <div className="grid gap-5">
-        <PageHeader {...HEADER} actions={logTime()} />
+        <PageHeader {...HEADER} actions={headerActions(api, canExport)} />
         <ErrorState message={failMessage(state)} onRetry={reload} />
       </div>
     );
@@ -98,7 +109,7 @@ export function MyProjects({ api, today }: { api: ApiClient; today: string }) {
     <div className="grid gap-5">
       <PageHeader
         {...HEADER}
-        actions={logTime()}
+        actions={headerActions(api, canExport)}
         stats={
           <ul aria-label="Summary" className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] overflow-hidden border-t border-ac-border">
             <Kpi icon={Briefcase} tone="bg-ac-primary-soft text-ac-primary" label="Active projects" value={String(current.length)} sub={total > 100 ? `${total}% allocated: more than 100%, talk to your manager` : `${total}% of your time allocated`} warn={total > 100} />

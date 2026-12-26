@@ -160,3 +160,23 @@ describe("Claim rates (Z-26a)", () => {
     expect(f.calls.find((c) => c.method === "POST" && c.url === "/me/reimbursements")!.body).toMatchObject({ typeId: "t-hotel", value: "7000.00", quantity: "2" });
   });
 });
+
+// D-75 (UX-D-041): Export claims, for holders of payroll.reimbursements.export only.
+describe("PayrollReimbursements export", () => {
+  it("shows Export claims only to a holder of the claims export, while loading too", async () => {
+    const f = routedApi((c) =>
+      c.method === "GET" && c.url === "/payroll/reimbursements"
+        ? [200, { toVerify: 0, toVerifyTotal: "0.00", verified: 0, verifiedTotal: "0.00", missingBills: 0, claims: [] }]
+        : [404],
+    );
+    const { unmount } = render(<PayrollReimbursements api={f.api} canManage canSettings canReadTypes selfId={null} />);
+    await screen.findByRole("region", { name: "Reimbursements at a glance" });
+    expect(screen.queryByRole("button", { name: "Export claims" })).toBeNull();
+    unmount();
+    render(<PayrollReimbursements api={f.api} canManage canSettings canReadTypes selfId={null} canExport />);
+    // In the header from the first paint, so it does not move the header when the list arrives.
+    expect(screen.getByRole("button", { name: "Export claims" })).toBeTruthy();
+    await screen.findByRole("region", { name: "Reimbursements at a glance" });
+    expect(screen.getByRole("button", { name: "Export claims" })).toBeTruthy();
+  });
+});
