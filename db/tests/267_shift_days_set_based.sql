@@ -281,8 +281,10 @@ INSERT INTO shift_ranges VALUES
   ('2026-01-31', '2025-12-01', 'a range the wrong way round'),
   (NULL, '2026-01-01', 'no start'),
   ('2026-01-01', NULL, 'no end'),
-  (current_date - 31, current_date + 31, 'around today'),
-  (current_date, current_date, 'today, as the day board reads it');
+  -- A fixed "today" (the day the counts below were taken): a range moving with the real date changes
+  -- how many of its days have a shift, and so the pinned counts, without any change to the function.
+  ('2026-12-26'::date - 31, '2026-12-26'::date + 31, 'around today'),
+  ('2026-12-26'::date, '2026-12-26'::date, 'today, as the day board reads it');
 -- One day at a time, on each side of every change: the assignments' first and last days, the
 -- rosters' first and last days and a rest day, the day Mani joins, the day he moves, the day after
 -- Latha's last, the turn of the year.

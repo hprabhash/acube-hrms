@@ -61,6 +61,17 @@ REVOKE EXECUTE ON FUNCTION app.attendance_today_parts(date, uuid) FROM PUBLIC, a
 GRANT EXECUTE ON FUNCTION app.attendance_today_parts(date, uuid) TO acube_app;
 
 -- +goose Down
+-- LOCAL TEST TEARDOWN ONLY (fix-forward in production). Same guard as 00008.
+-- +goose StatementBegin
+DO $$
+BEGIN
+  IF current_database() !~ '^(acube_test(_[a-z0-9_]+)?|acube_attack_baseline)$'
+     OR NOT (inet_server_addr() IS NULL OR inet_server_addr() <<= inet '127.0.0.0/8' OR inet_server_addr() = inet '::1') THEN
+    RAISE EXCEPTION '00261 Down is for local test databases only';
+  END IF;
+END
+$$;
+-- +goose StatementEnd
 DROP FUNCTION app.attendance_today_parts(date, uuid);
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION app.users_last_sign_in(p_users uuid[]) RETURNS TABLE (user_id uuid, signed_in_at timestamptz)
