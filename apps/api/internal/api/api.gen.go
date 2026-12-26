@@ -18931,8 +18931,11 @@ type TeamAttendanceRow struct {
 	MissedCheckOuts int `json:"missedCheckOuts"`
 
 	// OpenFlags Days flagged for HR (half day, "Absent?" or missed check-out) and not yet decided.
-	OpenFlags        int `json:"openFlags"`
-	WorkFromHomeDays int `json:"workFromHomeDays"`
+	OpenFlags int `json:"openFlags"`
+
+	// Today D-77 (UX-C-030): in the company's current month only, the report's day today as their own month reads it (check-ins, work from home, leave, marks); left out for any other month.
+	Today            *AttendanceDay `json:"today,omitempty"`
+	WorkFromHomeDays int            `json:"workFromHomeDays"`
 
 	// WorkedDays Days with a check-in or an approved correction, or approved work from home.
 	WorkedDays    int `json:"workedDays"`

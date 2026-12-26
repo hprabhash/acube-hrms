@@ -21763,6 +21763,8 @@ export type components = {
             readonly missedCheckOuts: number;
             /** @description Days flagged for HR (half day, "Absent?" or missed check-out) and not yet decided. */
             readonly openFlags: number;
+            /** @description D-77 (UX-C-030): in the company's current month only, the report's day today as their own month reads it (check-ins, work from home, leave, marks); left out for any other month. */
+            readonly today?: components["schemas"]["AttendanceDay"];
             /** @description Days with a check-in or an approved correction, or approved work from home. */
             readonly workedDays: number;
             readonly workedMinutes: number;

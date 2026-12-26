@@ -22,7 +22,7 @@ export default async function TeamAttendancePage() {
           description="Your direct reports' days worked, leave, marks and flags for HR, month by month."
           tabs={allowed ? <TabLinks label="Attendance views" tabs={attendanceTabs} current="team" /> : undefined}
         />
-        {allowed ? <TeamAttendanceScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} /> : <NoAccess what="team attendance" />}
+        {allowed ? <TeamAttendanceScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} timeZone={session.organization.timezone} /> : <NoAccess what="team attendance" />}
       </PageMain>
     </>
   );

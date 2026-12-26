@@ -59,11 +59,11 @@ export function AttendanceExportScreen({ csrfToken, today }: { csrfToken: string
 }
 
 /** A manager's direct reports' month (Z-32c; D-01, D-22b (8)), and their overtime to approve (Z-32g2). */
-export function TeamAttendanceScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
+export function TeamAttendanceScreen({ csrfToken, today, timeZone }: { csrfToken: string; today: string; timeZone?: string }) {
   const api = useApi(csrfToken);
   return (
     <div className="grid gap-6">
-      <TeamAttendance api={api} today={today} />
+      <TeamAttendance api={api} today={today} timeZone={timeZone} />
       <TeamOvertime api={api} today={today} />
     </div>
   );
