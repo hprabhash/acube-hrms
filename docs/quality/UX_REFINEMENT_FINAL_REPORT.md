@@ -4,7 +4,7 @@
 
 ## In short
 
-- The design audit compared all 134 app routes with the 49 pages of the design export and found 344 findings. Now 273 are Done, 60 Partial and 11 Gap. Each Partial or Gap row says in its Status cell what was built and what is left. In every case what is left is a decision, an API field, an export permission or a feature the product does not have (the "Left for the owner" table in the tracker).
+- The design audit compared all 134 app routes with the 49 pages of the design export and found 344 findings. Now 277 are Done, 58 Partial and 9 Gap. Each Partial or Gap row says in its Status cell what was built and what is left. In every case what is left is a decision, an API field, an export permission or a feature the product does not have (the "Left for the owner" table in the tracker).
 - The shared foundations are done: one motion system with reduced motion, tabs with icons, one zero-layout-shift busy pattern, page header cards, the scrim and drawers, skeletons in their final shape, and toasts (D-68).
 - The HTML handbook with versions and a PDF per version is done (D-66, D-67), and it is verified from end to end against the real API.
 - Every one of the 147 measured reads is under the 75 ms p95 target on a quiet machine, in three runs. One read, `/attendance/flags`, has the smallest margin: it measured 63 to 195 ms on a loaded machine.
@@ -65,13 +65,6 @@ Codex is unavailable until 2027-01-11, so each review was done read-only by a se
 
 ## Decisions for the owner
 
-Six are open, listed in the tracker's "Owner decisions open" table, each with a recommended default:
+None are open. The owner answered D-69 to D-76 on 2026-12-26 (the tracker's "Owner decisions taken" table), and each is built: 00255 and 00256 kept, the manual changed mark kept, a toast for a late help desk refusal (D-74), the seven list exports (D-75, migration 00258) and the day kept at a midnight clock change (D-76, migration 00257).
 
-1. Migration 00255 (row security rewrite).
-2. Migration 00256 (shift days rewrite).
-3. Exports that need a new permission (D-08).
-4. D-67: which chapters count as changed.
-5. A help desk refusal that arrives after the reader has moved to the next ticket.
-6. A day lost at a midnight clock change.
-
-The remaining Partial and Gap audit rows depend on these decisions, or on features or API fields that do not exist yet. They are grouped in the tracker's "Left for the owner" table.
+The remaining Partial and Gap audit rows depend on features or API fields that do not exist yet, or on rules nobody has decided. They are grouped in the tracker's "Left for the owner" table.

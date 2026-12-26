@@ -20,7 +20,7 @@ The audit compared every routed screen with its design page, statically: design 
 
 UX-E-217 (Learning) is not a defect: the owner dropped the module on 2026-12-16 (item 23).
 
-**Standing on 2026-12-26:** 273 Done, 60 Partial, 11 Gap, of 344 (counted from the Status column of the six files).
+**Standing on 2026-12-26:** 277 Done, 58 Partial, 9 Gap, of 344 (counted from the Status column of the six files).
 
 | File | Done | Partial | Gap |
 | --- | ---: | ---: | ---: |
@@ -94,14 +94,13 @@ None. All were answered on 2026-12-26 (D-69 to D-76 in `.project/decisions/OWNER
 
 ## Left for the owner
 
-The 71 audit rows that are not Done, by what each waits for. Each row's Status cell has the detail.
+The 67 audit rows that are not Done, by what each waits for. Each row's Status cell has the detail.
 
 | Waits for | Rows |
 | --- | --- |
 | A rule nobody has decided | Leave policy year (UX-A-024); when the leave overview warns (UX-A-035); a weekly timesheet target for the donut and "Left to log" (UX-C-009); VPF (UX-D-021); asset recovery (UX-E-110); per-tab saving of the payroll settings (UX-D-026); exporting ratings (UX-E-407) |
-| A figure or field the API does not serve | HR KPI split (UX-A-033); attendance today's parts (UX-A-034); the employee an audit event is about (UX-A-037); the profile's presence dot, documents count and profile strength (UX-B-016, UX-B-018, UX-B-019); a branch's third figure and head-office flag (UX-B-026); a holiday's branches (UX-B-031); who holds a role (UX-B-034); audit Result, IP address, changes and sensitive events (UX-B-039 to UX-B-042); balance after a leave request (UX-C-022); grace time and geofence for an employee (UX-C-026); team attendance today (UX-C-030); the run reference and attendance-lock date (UX-D-023); the registrations for payroll settings managers (UX-D-028); an announcement's icon (UX-E-214); asset sort and group (UX-E-104) |
+| A figure or field the API does not serve | HR KPI split (UX-A-033); attendance today's parts (UX-A-034); the employee an audit event is about (UX-A-037); the profile's presence dot, documents count and profile strength (UX-B-016, UX-B-018, UX-B-019); a branch's third figure and head-office flag (UX-B-026); a holiday's branches (UX-B-031); who holds a role (UX-B-034); audit Result, IP address, changes and sensitive events (UX-B-039 to UX-B-042); balance after a leave request (UX-C-022); grace time and geofence for an employee (UX-C-026); team attendance today (UX-C-030); the run reference and attendance-lock date (UX-D-023); hours this tax year for My projects (UX-C-039); the asset request insight row's per-week, per-type and resolution-time figures (UX-E-119); the registrations for payroll settings managers (UX-D-028); an announcement's icon (UX-E-214); asset sort and group (UX-E-104) |
 | A feature that does not exist | Email a payslip to me (UX-D-006); payslip templates (UX-D-027); scheduled report email (UX-D-032); the compliance calendar (UX-D-038); API keys (UX-B-037); inviting a user from Users and roles (UX-B-033); a loaner request and SLA (UX-E-114, UX-E-118); a report request and favourites (UX-E-414, UX-E-415); the handbook's "Most re-read" and progress for HR, ruled out by D-67 (UX-E-008); per-department and appraiser reminders (UX-E-406, UX-E-413); an attendance policy document (UX-C-032); Remind pending for declarations (UX-D-039); Learning, dropped by the owner (UX-E-217) |
-| Exports to build (D-75, in progress) | UX-B-011, UX-C-023, UX-C-039, UX-D-039, UX-D-041, UX-D-043, UX-E-119 |
 | A backend capability | "₹" and Indian scripts in PDFs need an embedded font in the PDF writer (UX-D-011); provider tile colours need new tokens in the pinned token file (UX-B-038) |
 | A design choice kept on purpose | Leave types stay a table (UX-C-034); the leave type stays a select (UX-C-038); the reject reason stays in its dialog (UX-C-021); components are earnings and deductions only (UX-D-029); one challan list inside the tracker (UX-D-037); "Self score" is not in the simple appraisal (UX-E-409) |
 | Work still to do that needs no decision | The shared data table for the other list screens and their totals (UX-B-009, UX-B-013) |
@@ -141,3 +140,4 @@ See [performance/BASELINE_2026-12-25.md](performance/BASELINE_2026-12-25.md). Th
 - 2026-12-26 (evening): UX-B-049 done (a068d8f2): a filtered list that matches nothing says so where its rows would be, through the kit's NoMatch, on the eight screens that still drew a second card; visual regression 102 of 102 and the specs of the changed screens pass. The tab count chips are moved to "A count the API does not serve" after checking the contract: no count endpoint exists for them.
 - 2026-12-26 (evening): UX-E-106 done: the devices table to the design's columns; asset specs and visual regression pass, the six assets baselines retaken after review.
 - 2026-12-26 (evening): D-69 answered and done (2e1145f0): the contract check runs in full. D-70 answered and done: the corrections list's first page carries its total (b88a6083), and the count chips are on HR attendance, My payroll and Integrations (fc96e510). Isolation, serve, contract and attendance Go packages, the contract check, the specs of the three pages, the attendance and tax-proofs real-API journeys, visual regression (102) and web vitals (12) pass. UX-C-031 done; UX-D-014 and UX-B-037 keep their unbuilt tabs and API keys.
+- 2026-12-26 (evening): D-76, a day kept at a midnight clock change (00257, c6347808); D-75, the seven list exports: directory, my month of attendance, my project hours, tax declarations for TDS, payroll claims, the loan recovery schedule and asset requests (00258; POST .../exports), each a private audited CSV file with its own permission held by no role by default, read through the list's own access check; the header buttons say their outcome in one toast. UX-B-011, UX-C-023, UX-D-041 and UX-D-043 Done; UX-D-039 Partial (Remind pending is a separate feature). Standing 277/58/9.
