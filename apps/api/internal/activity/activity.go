@@ -112,21 +112,27 @@ func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsR
 			at, id = &cur.At, &cur.ID
 		}
 		// D-77 (UX-A-037): the employee an event on an employee record is about, for a reader who may
-		// view that employee's record; audit.view alone names nobody.
-		rows, err := tx.Query(ctx, `SELECT a.id, a.occurred_at, a.actor_type, a.actor_user_id, u.display_name,
+		// view that employee's record; audit.view alone names nobody. The page is chosen first.
+		// The employees the reader may view, as a set read once (app.bound_user_covered_employees is
+		// bound_user_covers_employee for every employee at once; database test 124).
+		rows, err := tx.Query(ctx, `WITH readable AS MATERIALIZED (
+				SELECT app.bound_user_covered_employees('employees.records.view') AS id
+				UNION SELECT app.bound_user_covered_employees('employees.records.manage'))
+			SELECT a.id, a.occurred_at, a.actor_type, a.actor_user_id, u.display_name,
 				a.action, a.entity_type, a.entity_id, a.request_id, a.details, sub.name, sub.code
-			  FROM audit_events a LEFT JOIN users u ON u.tenant_id = a.tenant_id AND u.id = a.actor_user_id
+			  FROM (SELECT a.* FROM audit_events a
+			         WHERE ($1::timestamptz IS NULL OR a.occurred_at >= $1) AND ($2::timestamptz IS NULL OR a.occurred_at < $2)
+			           AND ($3::text IS NULL OR a.action = $3) AND ($4::text IS NULL OR a.entity_type = $4)
+			           AND ($5::uuid IS NULL OR a.entity_id = $5) AND ($6::uuid IS NULL OR a.actor_user_id = $6)
+			           AND ($7::timestamptz IS NULL OR (a.occurred_at, a.id) < ($7, $8::uuid))
+			           AND ($10::text IS NULL OR a.action = $10 OR starts_with(a.action, $10 || '.'))
+			         ORDER BY a.occurred_at DESC, a.id DESC LIMIT $9) a
+			  LEFT JOIN users u ON u.tenant_id = a.tenant_id AND u.id = a.actor_user_id
 			  LEFT JOIN LATERAL (SELECT coalesce(nullif(btrim(em.preferred_name), ''), em.first_name || ' ' || em.last_name) AS name, em.employee_code AS code
 			                       FROM employees em
 			                      WHERE a.entity_type = 'employee' AND em.tenant_id = a.tenant_id AND em.id = a.entity_id
-			                        AND (app.bound_user_covers_employee('employees.records.view', em.id)
-			                             OR app.bound_user_covers_employee('employees.records.manage', em.id))) sub ON true
-			 WHERE ($1::timestamptz IS NULL OR a.occurred_at >= $1) AND ($2::timestamptz IS NULL OR a.occurred_at < $2)
-			   AND ($3::text IS NULL OR a.action = $3) AND ($4::text IS NULL OR a.entity_type = $4)
-			   AND ($5::uuid IS NULL OR a.entity_id = $5) AND ($6::uuid IS NULL OR a.actor_user_id = $6)
-			   AND ($7::timestamptz IS NULL OR (a.occurred_at, a.id) < ($7, $8::uuid))
-			   AND ($10::text IS NULL OR a.action = $10 OR starts_with(a.action, $10 || '.'))
-			 ORDER BY a.occurred_at DESC, a.id DESC LIMIT $9`,
+			                        AND em.id IN (SELECT r.id FROM readable r)) sub ON true
+			 ORDER BY a.occurred_at DESC, a.id DESC`,
 			p.From, p.To, p.Action, p.EntityType, p.EntityId, p.ActorUserId, at, id, limit+1, p.ActionPrefix)
 		if err != nil {
 			return err
