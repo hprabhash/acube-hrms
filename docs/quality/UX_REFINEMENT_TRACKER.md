@@ -20,7 +20,7 @@ The audit compared every routed screen with its design page, statically: design 
 
 UX-E-217 (Learning) is not a defect: the owner dropped the module on 2026-12-16 (item 23).
 
-**Standing on 2026-12-26:** 271 Done, 62 Partial, 11 Gap, of 344 (counted from the Status column of the six files).
+**Standing on 2026-12-26:** 272 Done, 61 Partial, 11 Gap, of 344 (counted from the Status column of the six files).
 
 | File | Done | Partial | Gap |
 | --- | ---: | ---: | ---: |
@@ -28,7 +28,7 @@ UX-E-217 (Learning) is not a defect: the owner dropped the module on 2026-12-16 
 | 02 People, organisation, administration | 32 | 18 | 0 |
 | 03 Time and projects | 39 | 10 | 2 |
 | 04 Payroll | 22 | 14 | 7 |
-| 05 Workplace and handbook | 81 | 15 | 2 |
+| 05 Workplace and handbook | 82 | 14 | 2 |
 | 06 Motion, icons, busy states | 53 | 0 | 0 |
 
 Every Partial and Gap row says in its Status cell what was built and what is left. What is left is, in every row, something the design draws and the product does not have: a figure or field the API does not serve, a feature that does not exist (API keys, report requests, favourites, a loaner request, scheduled report email), an export that needs a new permission under D-08, or a rule nobody has decided (a weekly timesheet target, a leave policy year, when to warn, VPF, asset recovery). None is drawn with invented data. They are listed for the owner under "Left for the owner" below.
@@ -99,7 +99,7 @@ Codex was unavailable (usage limit until 2027-01-11), so each review was done by
 
 ## Left for the owner
 
-The 73 audit rows that are not Done, by what each waits for. Each row's Status cell has the detail.
+The 72 audit rows that are not Done, by what each waits for. Each row's Status cell has the detail.
 
 | Waits for | Rows |
 | --- | --- |
@@ -109,7 +109,7 @@ The 73 audit rows that are not Done, by what each waits for. Each row's Status c
 | An export with a new permission (D-08) | UX-B-011, UX-C-023, UX-C-039, UX-D-039, UX-D-041, UX-D-043, UX-E-119 |
 | A backend capability | "₹" and Indian scripts in PDFs need an embedded font in the PDF writer (UX-D-011); provider tile colours need new tokens in the pinned token file (UX-B-038) |
 | A design choice kept on purpose | Leave types stay a table (UX-C-034); the leave type stays a select (UX-C-038); the reject reason stays in its dialog (UX-C-021); components are earnings and deductions only (UX-D-029); one challan list inside the tracker (UX-D-037); "Self score" is not in the simple appraisal (UX-E-409) |
-| Work still to do that needs no decision | The shared data table for the other list screens and their totals (UX-B-009, UX-B-013, UX-E-106) |
+| Work still to do that needs no decision | The shared data table for the other list screens and their totals (UX-B-009, UX-B-013) |
 | A count the API does not serve | Count chips on tabs drawn on the server (UX-C-031 pending corrections, UX-D-014 payslips and proofs, UX-B-037 integrations): the API serves these lists only page by page, with no count, so each chip needs a count endpoint with its contract and tenant-isolation tests |
 | Mixed: the screen is rebuilt, and one panel or tool of it waits for data the API does not serve (each row says which) | UX-B-032, UX-B-035, UX-C-019, UX-D-013, UX-D-020, UX-D-031, UX-D-034 to UX-D-036, UX-E-109, UX-E-120 |
 
@@ -145,3 +145,4 @@ See [performance/BASELINE_2026-12-25.md](performance/BASELINE_2026-12-25.md). Th
 - 2026-12-26: the mock browser suite at desktop-light and mobile-light on the final build: all six batches pass, 476 tests, 14 skipped by their own viewport rules.
 - 2026-12-26: final latency, quiet machine: none of 147 reads over 75 ms in three runs (median p95 3.2 ms; `/attendance/flags` 37.8 to 41.7 ms). Follow-up 5 in the performance document. The final report: [UX_REFINEMENT_FINAL_REPORT.md](UX_REFINEMENT_FINAL_REPORT.md).
 - 2026-12-26 (evening): UX-B-049 done (a068d8f2): a filtered list that matches nothing says so where its rows would be, through the kit's NoMatch, on the eight screens that still drew a second card; visual regression 102 of 102 and the specs of the changed screens pass. The tab count chips are moved to "A count the API does not serve" after checking the contract: no count endpoint exists for them.
+- 2026-12-26 (evening): UX-E-106 done: the devices table to the design's columns; asset specs and visual regression pass, the six assets baselines retaken after review.
