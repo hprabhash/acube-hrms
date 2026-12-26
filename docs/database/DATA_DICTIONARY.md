@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00259
+- **Schema version:** migration 00260
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 228 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 781 functions of schema `app`.
@@ -351,7 +351,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `organization_legal_details_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.current_user_has_permission('organization.settings.view'::text) AS current_user_has_permission) OR ( SELECT app.current_user_has_permission('organization.settings.manage'::text) AS current_user_has_permission))`
+- `organization_legal_details_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.current_user_has_permission('organization.settings.view'::text) AS current_user_has_permission) OR ( SELECT app.current_user_has_permission('organization.settings.manage'::text) AS current_user_has_permission) OR ( SELECT app.current_user_has_permission('payroll.settings.manage'::text) AS current_user_has_permission))`
 - `organization_legal_details_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('organization.settings.manage'::text) AS bound_user_all_scope)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 

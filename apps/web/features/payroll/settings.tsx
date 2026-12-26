@@ -4,9 +4,11 @@
 // statutory deductions and the default tax regime, then the salary components. The values are
 // provisional defaults until the owner's CA confirms them (owner decisions 2026-12-16 items 7, 8,
 // F3; BR-PAY-002, BR-PAY-003); the payroll area's source and an org admin's lock (IMP-152) show
-// here, then the CTC band of each grade (Z-41b; pay data, so payroll settings managers only). Not
-// drawn, because they are not built: statutory registrations and payslip templates.
+// here, then the CTC band of each grade (Z-41b; pay data, so payroll settings managers only). The
+// statutory registrations come first, read-only from the company's legal details (D-77, UX-D-028);
+// they are changed in organisation settings. Not drawn, because they are not built: payslip templates.
 import { useId, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { Lock, Plus, Save, Search } from "lucide-react";
 import { RadioGroup } from "@/components/app/radio-group";
 import type { ApiClient } from "@acube/api-client";
@@ -28,6 +30,7 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
+import { getLegalDetails, type LegalDetails } from "@/features/organization/legal-details-client";
 import { lockLine } from "@/features/policy-settings/policy-settings-logic";
 import { useDated } from "@/features/policy-settings/apply-from";
 import { cutoffWords, cycleErrors, payDateWords, templateLine, type CycleField } from "./pay-cycle-logic";
@@ -132,10 +135,60 @@ function Check({ label, checked, onChange, hint }: { label: string; checked: boo
 export function PayrollSettings({ api, canManage, today }: { api: ApiClient; canManage: boolean; today?: string }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      {canManage && <Registrations api={api} />}
       {canManage && <SettingsForm api={api} today={today} />}
       <Components api={api} canManage={canManage} />
       {canManage && <GradeBands api={api} />}
     </div>
+  );
+}
+
+/** The registrations payslips, challans and returns print, in the design's order. */
+const REGISTRATIONS: [keyof LegalDetails, string][] = [
+  ["epfEstablishmentCode", "EPF establishment code"],
+  ["esiEmployerCode", "ESI employer code"],
+  ["ptRegistration", "Professional tax registration"],
+  ["lwfRegistration", "Labour Welfare Fund registration"],
+  ["shopsActRegistration", "Shops and establishments registration"],
+  ["pan", "PAN"],
+  ["tan", "TAN"],
+  ["gstin", "GSTIN"],
+];
+
+/** Statutory registrations (D-77, UX-D-028): read-only here; an organisation administrator changes them. */
+function Registrations({ api }: { api: ApiClient }) {
+  const [state, reload] = useLoad(() => getLegalDetails(api), [api]);
+  return (
+    <Section title="Statutory registrations" description="The company's registration numbers, printed on payslips, challans and returns. Branch registrations are kept with each branch.">
+      {state.kind === "loading" ? (
+        <LoadingRows rows={2} label="Loading the registrations" />
+      ) : state.kind !== "ok" ? (
+        <ErrorState message={failMessage(state)} onRetry={reload} />
+      ) : (
+        <>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-[13px] max-sm:grid-cols-1 lg:grid-cols-4">
+            {REGISTRATIONS.map(([key, label]) => {
+              const value = state.data[key] as string | null;
+              return (
+                <div key={key} className="grid min-w-0 gap-0.5">
+                  <dt className="text-[12px] text-ac-muted">{label}</dt>
+                  <dd className={cn("break-all", value ? "font-mono text-[12px] text-ac-fg" : "text-ac-muted")}>{value || "Not set"}</dd>
+                </div>
+              );
+            })}
+          </dl>
+          {state.data.canChange ? (
+            <p className="text-[13px]">
+              <Link href="/admin/settings/organisation" className="font-medium text-ac-primary underline-offset-2 hover:underline">
+                Change in organisation settings
+              </Link>
+            </p>
+          ) : (
+            <p className="text-[12px] text-ac-muted">An organisation administrator changes them in organisation settings.</p>
+          )}
+        </>
+      )}
+    </Section>
   );
 }
 

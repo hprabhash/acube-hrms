@@ -3976,7 +3976,7 @@ paths:
         permission: organization.settings.view
         scopes:
           - all
-        resourceCheck: The caller's organization only; organization.settings.manage also reads.
+        resourceCheck: "The caller's organization only; organization.settings.manage also reads, and so, without changing anything, does payroll.settings.manage (D-77: the registrations on Payroll settings)."
       x-acube-rate-limit: standard-read
       x-acube-sensitivity: internal
       x-acube-audit: none

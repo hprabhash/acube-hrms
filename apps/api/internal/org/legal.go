@@ -203,7 +203,9 @@ func allScope(ctx context.Context, tx db.Tx, code string) (bool, error) {
 	return all, err
 }
 
-// GetLegalDetails answers the details to organization settings viewers and managers.
+// GetLegalDetails answers the details to organization settings viewers and managers, and, read-only,
+// to payroll settings managers, whose screen shows the registrations payslips and filings print
+// (owner decision D-77, UX-D-028). Only organization.settings.manage for all branches may change them.
 func (h *Handlers) GetLegalDetails(ctx context.Context, _ api.GetLegalDetailsRequestObject) (api.GetLegalDetailsResponseObject, error) {
 	var l api.LegalDetails
 	var v time.Time
@@ -216,7 +218,13 @@ func (h *Handlers) GetLegalDetails(ctx context.Context, _ api.GetLegalDetailsReq
 		if err != nil {
 			return err
 		}
+		payroll := false
 		if !view && !manage {
+			if payroll, err = db.HasPermission(ctx, tx, "payroll.settings.manage"); err != nil {
+				return err
+			}
+		}
+		if !view && !manage && !payroll {
 			return module.Refuse(httpx.Forbidden())
 		}
 		if l, v, err = readLegal(ctx, tx, false); err != nil {

@@ -69,6 +69,36 @@ function settingsApi(over: (c: Call) => [number, unknown?] | undefined = () => u
 }
 
 describe("PayrollSettings", () => {
+  // D-77 (UX-D-028): the registrations payslips and filings print, read from the company's legal details.
+  it("shows the company's statutory registrations read-only, with where to change them", async () => {
+    const legal = {
+      legalName: "Fictional Example Technologies Private Limited", registeredAddress: null, pan: "AAACF1234E", tan: "BLRF12345E", gstin: null,
+      epfEstablishmentCode: "KNBNG0012345000", esiEmployerCode: "53000123450001001", ptRegistration: "PTEC/BLR/000123", lwfRegistration: null,
+      shopsActRegistration: null, signatoryName: null, signatoryDesignation: null, canChange: false,
+    };
+    const { api } = settingsApi((c) => (c.url === "/organization/legal-details" ? [200, legal] : undefined));
+    const { container, unmount } = render(<PayrollSettings api={api} canManage />);
+    const card = await screen.findByRole("region", { name: "Statutory registrations" });
+    const items = Object.fromEntries(within(card).getAllByRole("term").map((t) => [t.textContent, t.nextElementSibling?.textContent]));
+    expect(items).toMatchObject({
+      "EPF establishment code": "KNBNG0012345000",
+      "ESI employer code": "53000123450001001",
+      "Professional tax registration": "PTEC/BLR/000123",
+      "Labour Welfare Fund registration": "Not set",
+      PAN: "AAACF1234E",
+      TAN: "BLRF12345E",
+      GSTIN: "Not set",
+    });
+    expect(within(card).queryByRole("link", { name: /Change in organisation settings/ })).toBeNull();
+    expect(within(card).getByText(/An organisation administrator changes them/)).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+    unmount();
+    const editable = settingsApi((c) => (c.url === "/organization/legal-details" ? [200, { ...legal, canChange: true }] : undefined));
+    render(<PayrollSettings api={editable.api} canManage />);
+    const link = await screen.findByRole("link", { name: "Change in organisation settings" });
+    expect(link.getAttribute("href")).toBe("/admin/settings/organisation");
+  });
+
   // Z-52b (KL-121): a change dated ahead, as the Effective-From header.
   it("dates a payroll settings change ahead", async () => {
     const { api, calls } = settingsApi((c) =>
