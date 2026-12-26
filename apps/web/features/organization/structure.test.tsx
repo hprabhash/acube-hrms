@@ -249,8 +249,11 @@ describe("DepartmentsPanel", () => {
     render(<DepartmentsPanel api={api} canManage />);
     const table = await screen.findByRole("table", { name: "Departments" });
     const names = () => within(table).queryAllByRole("rowheader").map((r) => r.textContent);
+    // UX-B-009: the footer says how many of the whole list are shown (the list is not paged).
+    expect(screen.getByText("Showing 3 of 3 departments")).toBeTruthy();
     await user.type(screen.getByRole("searchbox", { name: "Search departments" }), "qual");
     expect(names()).toEqual(["Quality Assurance"]);
+    expect(screen.getByText("Showing 1 of 3 departments")).toBeTruthy();
     await user.clear(screen.getByRole("searchbox", { name: "Search departments" }));
     const filter = screen.getByRole("button", { name: "Filter" });
     filter.focus();

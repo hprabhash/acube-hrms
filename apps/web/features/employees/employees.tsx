@@ -65,6 +65,7 @@ import { joinedOn, tenure, tenureWords } from "./profile-logic";
 import { ProfileOverview, panelActionClass, shiftToday } from "./profile-overview";
 import { getSkills, type SkillsView } from "./skills-client";
 import { ListExportButton } from "@/features/files/list-export";
+import { avatarColour } from "@/components/shell/account-menu";
 import { listDocuments } from "@/features/files/documents-client";
 
 // ---- Shared ----
@@ -126,12 +127,15 @@ const initials = (name: string) =>
 
 /** sm is the design's 30px table avatar (Employees.dc.html L2232; UX-B-013); card is the 40px
  * avatar of the card view (`.ecard`; UX-B-014). */
+/** A person's initials on their own colour from the design's palette (Main.dc.html `AV`; UX-B-013),
+ * picked by name so it is the same on every screen; white initials pass 4.5:1 on each (IMP-075). */
 export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" | "card" }) {
   return (
     <span
       aria-hidden="true"
+      style={{ background: avatarColour(name) }}
       className={cn(
-        "grid shrink-0 place-items-center rounded-full bg-ac-primary-soft font-semibold text-ac-primary-soft-fg",
+        "grid shrink-0 place-items-center rounded-full font-semibold text-white",
         size === "lg" ? "size-16 text-[20px]" : size === "sm" ? "size-[30px] text-[11px]" : size === "card" ? "size-10 text-[13px]" : "size-9 text-[12px]",
       )}
     >

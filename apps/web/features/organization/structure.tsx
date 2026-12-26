@@ -695,6 +695,11 @@ function RecordTable({
       </table>
       </div>
       {note && <p className="border-t border-ac-border px-4 py-2.5 text-[12px] text-ac-muted">{note}</p>}
+      {/* The footer (UX-B-009): how many of the whole list are shown. The list is not paged, so
+          there is no previous or next. */}
+      <p aria-live="polite" className="border-t border-ac-border px-4 py-2.5 text-[12px] text-ac-muted tabular-nums">
+        {`Showing ${shown.length} of ${rows.length} ${caption.toLowerCase()}`}
+      </p>
     </div>
   );
 }
