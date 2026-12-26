@@ -659,7 +659,17 @@ func (h *Handlers) ListAttendanceCorrections(ctx context.Context, req api.ListAt
 		}
 		var err error
 		out, err = pageCorrections(ctx, tx, where, args, p.Cursor, p.Limit)
-		return err
+		if err != nil || p.Cursor != nil {
+			return err
+		}
+		// D-70 (UX-C-031): the first page says how many rows the same list holds, counted
+		// under the same filters and scope (and row-level security: the caller's company).
+		var total int
+		if err := tx.QueryRow(ctx, `SELECT count(*)`+correctionFrom+` WHERE `+strings.Join(where, " AND "), args...).Scan(&total); err != nil {
+			return err
+		}
+		out.Total = &total
+		return nil
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err

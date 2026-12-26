@@ -14209,6 +14209,8 @@ export type components = {
         readonly CorrectionPage: {
             readonly data: readonly components["schemas"]["Correction"][];
             readonly page: components["schemas"]["PageInfo"];
+            /** @description On the first page of GET /attendance/corrections only (no cursor): how many corrections match the filters (`team`, `status`), whatever the page size. Counts the rows this list can return to the caller (D-70). */
+            readonly total?: number;
         };
         /** @enum {string} */
         readonly CorrectionStatus: "pending" | "approved" | "rejected" | "cancelled";

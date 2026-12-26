@@ -9176,6 +9176,9 @@ type CorrectionCreate struct {
 type CorrectionPage struct {
 	Data []Correction `json:"data"`
 	Page PageInfo     `json:"page"`
+
+	// Total On the first page of GET /attendance/corrections only (no cursor): how many corrections match the filters (`team`, `status`), whatever the page size. Counts the rows this list can return to the caller (D-70).
+	Total *int `json:"total,omitempty"`
 }
 
 // CorrectionStatus defines model for CorrectionStatus.

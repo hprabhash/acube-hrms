@@ -60,6 +60,34 @@ func TestCorrectionBranch(t *testing.T) {
 	if got := list(e.SignIn("branch-hr@tenant-a.example"), "/api/v1/attendance/corrections"); len(got) != 1 || got[asha] != hq {
 		t.Fatalf("head-office HR: %v", got)
 	}
+	// D-70 (UX-C-031): the first page carries how many rows the same list holds, whatever the
+	// page size, counted under the same scope: all-branch HR three (not tenant B's), none pending, head-office HR one, the
+	// manager's team one; a later page carries none.
+	total := func(s apitest.Session, path string) *int {
+		t.Helper()
+		return apitest.JSON[struct{ Total *int }](t, e.Do(http.MethodGet, path, s, nil), 200).Total
+	}
+	if n := total(h, "/api/v1/attendance/corrections?limit=1"); n == nil || *n != 3 {
+		t.Fatalf("all-branch HR total: %v", n)
+	}
+	if n := total(h, "/api/v1/attendance/corrections?status=pending&limit=1"); n == nil || *n != 0 {
+		t.Fatalf("all-branch HR pending total: %v", n)
+	}
+	if n := total(e.SignIn("branch-hr@tenant-a.example"), "/api/v1/attendance/corrections?limit=1"); n == nil || *n != 1 {
+		t.Fatalf("head-office HR total: %v", n)
+	}
+	if n := total(m, "/api/v1/attendance/corrections?team=true&limit=1"); n == nil || *n != 1 {
+		t.Fatalf("the manager's total: %v", n)
+	}
+	first := apitest.JSON[struct {
+		Page struct{ NextCursor *string }
+	}](t, e.Do(http.MethodGet, "/api/v1/attendance/corrections?limit=1", h, nil), 200)
+	if first.Page.NextCursor == nil {
+		t.Fatal("no next page")
+	}
+	if n := total(h, "/api/v1/attendance/corrections?limit=1&cursor="+*first.Page.NextCursor); n != nil {
+		t.Fatalf("a later page carries a total: %v", *n)
+	}
 	// The manager's team, and the person themselves: the rows they had, with the branch.
 	if got := list(m, "/api/v1/attendance/corrections?team=true"); len(got) != 1 || got[asha] != hq {
 		t.Fatalf("the manager: %v", got)
