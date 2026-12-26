@@ -237,7 +237,13 @@ function useSettled(key: string, ...states: Loaded<unknown>[]) {
   }, [report, key, done]);
 }
 
-const LOWER_ROW_LOADS = ["shared", "this-week", "requests", "projects", "notifications", "pinned"];
+const LOWER_ROW_LOADS = ["retention", "shared", "this-week", "requests", "projects", "notifications", "pinned"];
+
+function SettledRetention({ api, show }: { api: ApiClient; show: boolean }) {
+  const report = useContext(Settle);
+  const settled = useCallback(() => report?.("retention", true), [report]);
+  return <RetentionReminder api={api} show={show} onSettled={settled} />;
+}
 
 function SettledRows({ keys, children }: { keys: string[]; children: ReactNode }) {
   // The loads still out; once none is, the rows stay shown (a retry later does not hide them).
@@ -313,7 +319,6 @@ function EmployeeDashboard(p: DashboardProps) {
     : p.organization;
   return (
     <div className="ac-dash grid gap-5">
-      <RetentionReminder api={api} show={!!p.canManageSettings} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <div className="grid content-start gap-5">
           <Hero {...p} role={role}>
@@ -330,6 +335,9 @@ function EmployeeDashboard(p: DashboardProps) {
           "Timesheets & requests" side by side at 1.5 / 1 / 1.1, then projects, holidays and
           notifications at 1.2 / 1 / 1.2; each wraps under the others when there is no room. */}
       <SettledRows keys={LOWER_ROW_LOADS}>
+      {/* Z-42's reminder heads the rows below the hero, shown with them: above the hero, it
+          appeared once its answer came back and moved the whole dashboard down. */}
+      <SettledRetention api={api} show={!!p.canManageSettings} />
       <SettledBy id="shared" states={[balances, weeks, holidays]} />
       <div className="flex flex-wrap items-stretch gap-5">
         <ThisWeek api={api} today={today} className="flex-[1.5_1_460px]" />

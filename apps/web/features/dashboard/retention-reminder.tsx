@@ -11,18 +11,25 @@ import { cardClass } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
 import { getRetention } from "@/features/privacy/privacy-client";
 
-export function RetentionReminder({ api, show }: { api: ApiClient; show: boolean }) {
+/** onSettled: called once the answer is in (or at once when not shown), so the dashboard can show
+ * the reminder together with the rows it sits among rather than move them (NFR-04a). */
+export function RetentionReminder({ api, show, onSettled }: { api: ApiClient; show: boolean; onSettled?: () => void }) {
   const [due, setDue] = useState(false);
   useEffect(() => {
-    if (!show) return;
+    if (!show) {
+      onSettled?.();
+      return;
+    }
     let live = true;
     void getRetention(api).then((r) => {
-      if (live && r.kind === "ok") setDue(r.data.categories.every((c) => c.kind !== "setting" || c.months == null));
+      if (!live) return;
+      if (r.kind === "ok") setDue(r.data.categories.every((c) => c.kind !== "setting" || c.months == null));
+      onSettled?.();
     });
     return () => {
       live = false;
     };
-  }, [api, show]);
+  }, [api, show, onSettled]);
   if (!show || !due) return null;
   return (
     <section aria-labelledby="retention-reminder-h" className={cn(cardClass, "flex flex-wrap items-start gap-3 px-5 py-4")}>
