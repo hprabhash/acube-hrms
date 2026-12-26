@@ -71,6 +71,6 @@ Codex is unavailable until 2027-01-11, so each review was done read-only by a se
 
 ## Decisions for the owner
 
-None are open. The owner answered D-77 on 2026-12-27 (the figures the API did not serve, added read-only and test-first) and D-69 to D-76 on 2026-12-26 (the tracker's "Owner decisions taken" table), and each is built: 00255 and 00256 kept, the manual changed mark kept, a toast for a late help desk refusal (D-74), the seven list exports (D-75, migration 00258) and the day kept at a midnight clock change (D-76, migration 00257).
+Two are open, recorded on 2026-12-27 with recommended defaults: D-78 (nine undecided rules behind audit rows) and D-79 (whether the new features and stored fields the design draws stay a backlog). Every audit row not Done waits for one of them or is a choice kept on purpose. The owner answered D-77 on 2026-12-27 (the figures the API did not serve, added read-only and test-first) and D-69 to D-76 on 2026-12-26 (the tracker's "Owner decisions taken" table), and each is built: 00255 and 00256 kept, the manual changed mark kept, a toast for a late help desk refusal (D-74), the seven list exports (D-75, migration 00258) and the day kept at a midnight clock change (D-76, migration 00257).
 
 The remaining Partial and Gap audit rows depend on features or API fields that do not exist yet, or on rules nobody has decided. They are grouped in the tracker's "Left for the owner" table.
