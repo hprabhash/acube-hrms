@@ -8,7 +8,7 @@
 // export (Main.dc.html; IMP-076): the hero with its avatar, the holiday link, and the week's
 // hours by day and by project.
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Calendar, ChevronRight, ClipboardList, Clock, LogIn, LogOut } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import {
@@ -221,6 +221,64 @@ export function Dashboard(p: DashboardProps) {
   );
 }
 
+// NFR-04a: the rows below the hero hold lists as long as their data, so no placeholder can be as
+// tall as what replaces it, and each card growing as its load arrived moved every card below it.
+// Each of their loads reports when it has settled (loaded or failed); the rows are laid out
+// hidden under one placeholder until all have, then shown together in their final places. A load
+// that never settles does not hide them for more than SETTLE_MS.
+const SETTLE_MS = 3000;
+const Settle = createContext<((key: string, done: boolean) => void) | null>(null);
+
+function useSettled(key: string, ...states: Loaded<unknown>[]) {
+  const report = useContext(Settle);
+  const done = states.every((s) => s.kind !== "loading");
+  useEffect(() => {
+    report?.(key, done);
+  }, [report, key, done]);
+}
+
+const LOWER_ROW_LOADS = ["shared", "this-week", "requests", "projects", "notifications", "pinned"];
+
+function SettledRows({ keys, children }: { keys: string[]; children: ReactNode }) {
+  // The loads still out; once none is, the rows stay shown (a retry later does not hide them).
+  const pending = useRef<Set<string> | null>(null);
+  const [ready, setReady] = useState(false);
+  const report = useCallback(
+    (key: string, done: boolean) => {
+      pending.current ??= new Set(keys);
+      if (done) pending.current.delete(key);
+      else pending.current.add(key);
+      if (pending.current.size === 0) setReady(true);
+    },
+    [keys],
+  );
+  useEffect(() => {
+    if (ready) return;
+    const t = setTimeout(() => setReady(true), SETTLE_MS);
+    return () => clearTimeout(t);
+  }, [ready]);
+  return (
+    <Settle.Provider value={report}>
+      <div className="relative min-w-0">
+        <div data-testid="dash-rows" aria-busy={!ready} className={cn("grid gap-5 [&>*]:min-w-0", !ready && "invisible")}>
+          {children}
+        </div>
+        {!ready && (
+          <div className="absolute inset-x-0 top-0">
+            <LoadingRows rows={3} label="Loading your dashboard" />
+          </div>
+        )}
+      </div>
+    </Settle.Provider>
+  );
+}
+
+/** Reports the loads the employee dashboard reads for its lower rows itself (leave, weeks, holidays). */
+function SettledBy({ id, states }: { id: string; states: Loaded<unknown>[] }) {
+  useSettled(id, ...states);
+  return null;
+}
+
 function EmployeeDashboard(p: DashboardProps) {
   const { api, today, timeZone } = p;
   const year = Number(today.slice(0, 4));
@@ -271,6 +329,8 @@ function EmployeeDashboard(p: DashboardProps) {
       {/* UX-A-022: the export's rows (Main.dc.html L1113-1170): This week, Leave balance and
           "Timesheets & requests" side by side at 1.5 / 1 / 1.1, then projects, holidays and
           notifications at 1.2 / 1 / 1.2; each wraps under the others when there is no room. */}
+      <SettledRows keys={LOWER_ROW_LOADS}>
+      <SettledBy id="shared" states={[balances, weeks, holidays]} />
       <div className="flex flex-wrap items-stretch gap-5">
         <ThisWeek api={api} today={today} className="flex-[1.5_1_460px]" />
         <LeaveBalances state={balances} year={year} className="flex-[1_1_300px]" />
@@ -284,6 +344,7 @@ function EmployeeDashboard(p: DashboardProps) {
       {/* An addition to the export (IMP-116 point 9): HR's pinned posts, in a row of their own
           after the export's rows, so the export's composition above is unchanged (UX-A-022). */}
       <PinnedAnnouncements api={api} timeZone={timeZone} />
+      </SettledRows>
     </div>
   );
 }
@@ -331,8 +392,10 @@ function Hero({
             {firstName ? `${greeting}, ${firstName}` : greeting}
           </h1>
           {/* NFR-04a: the role becomes "designation · department · branch" once the profile
-              loads, two lines on a phone; the space is held from the start so nothing moves. */}
-          <p className={cn("mt-0.5 text-[13px] text-ac-fg-2", hasEmployee && "max-sm:min-h-[2lh]")}>{role}</p>
+              loads. On a phone it is held to two lines from the start (cut after the second, as
+              a long designation, department and branch ran to six beside the avatar), so nothing
+              moves; wider, it takes a line or two beside the Today card. */}
+          <p className={cn("mt-0.5 text-[13px] text-ac-fg-2", hasEmployee && "max-sm:min-h-[2lh]", "max-sm:line-clamp-2")}>{role}</p>
         </div>
       </div>
       {children}
@@ -631,6 +694,18 @@ function NextHoliday({
   retry: () => void;
   today: string;
 }) {
+  // NFR-04a: while it loads, one line in the message's own size, so the card is as tall as the
+  // one that replaces it (a holiday or the message); the kit's two rows were 100 px taller.
+  if (state.kind === "loading")
+    return (
+      <Card title="Next holiday" action={<MoreLink href="/holidays">Holidays</MoreLink>} className="enter enter-2">
+        <div role="status" aria-label="Loading next holiday">
+          <p aria-hidden="true" className="text-[13px]">
+            <span data-line className="ac-shimmer inline-block w-3/5 rounded text-transparent">{"\u00a0"}</span>
+          </p>
+        </div>
+      </Card>
+    );
   if (state.kind !== "ok" || state.data.list.length === 0)
     return (
       <Card title="Next holiday" action={<MoreLink href="/holidays">Holidays</MoreLink>} className="enter enter-2">
@@ -686,6 +761,7 @@ function ThisWeek({ api, today, className }: { api: ApiClient; today: string; cl
   const prev = addDays(ws, -7);
   const [cur, retry] = useLoad(() => myWeek(api, ws), [api, ws]);
   const [last, retryLast] = useLoad(() => myWeek(api, prev), [api, prev]);
+  useSettled("this-week", cur, last);
   const id = useId();
   const bars = cur.kind === "ok" ? weekBars(cur.data.entries, ws, today) : [];
   const total = bars.reduce((s, b) => s + b.hours, 0);
@@ -875,6 +951,7 @@ function LeaveBalances({
 
 function Requests({ api, weeks, className }: { api: ApiClient; weeks: Loaded<Weeks>; className?: string }) {
   const [leave, retry] = useLoad(() => myRequests(api), [api]);
+  useSettled("requests", leave);
   const state: Loaded<RecentItem[]> =
     leave.kind === "loading" || weeks.kind === "loading"
       ? { kind: "loading" }
@@ -943,6 +1020,7 @@ function Requests({ api, weeks, className }: { api: ApiClient; weeks: Loaded<Wee
 
 function Projects({ api, today, className }: { api: ApiClient; today: string; className?: string }) {
   const [state, retry] = useLoad(() => listMyAssignments(api), [api]);
+  useSettled("projects", state);
   return (
     <Card
       title="Assigned projects"
@@ -1054,6 +1132,7 @@ function UpcomingHolidays({
  * dashboard's card; each post opens on the reader. */
 function PinnedAnnouncements({ api, timeZone }: { api: ApiClient; timeZone: string }) {
   const [state, retry] = useLoad(() => myFeed(api), [api]);
+  useSettled("pinned", state);
   return (
     <Card title="Pinned announcements" note="From HR, for you" action={<MoreLink href="/announcements">All</MoreLink>} className="enter enter-2">
       <Body state={state} retry={retry} what="announcements">
@@ -1097,6 +1176,7 @@ function Notifications({
   className?: string;
 }) {
   const [state, retry] = useLoad(() => listNotifications(api, { limit: 10 }), [api]);
+  useSettled("notifications", state);
   return (
     <Card
       title="Recent notifications"

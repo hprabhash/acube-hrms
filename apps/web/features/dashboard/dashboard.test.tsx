@@ -1,6 +1,6 @@
 // The dashboard (01-01; IMP-071): every card reads an existing endpoint, fails on its own and
 // links to its module. Against the fake API.
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { routedApi } from "@/lib/fake-api";
@@ -352,17 +352,44 @@ describe("Dashboard", () => {
     expect(screen.queryByRole("status", { name: "Loading leave balance" })).toBeNull();
   });
 
-  it("reserves two lines for the role on a phone while the position loads (NFR-04a, CLS)", async () => {
+  it("holds the role to two lines on a phone from the start, while the position loads (NFR-04a, CLS)", async () => {
     // The role starts as the company's name and becomes "designation · department · branch",
-    // which wraps to two lines on a phone and moved the avatar and every card below it.
+    // which wraps to two lines on a phone, and a long one to six; it moved the avatar and every
+    // card below it (phone dashboard CLS 0.11, found by the web-vitals check). Two lines are held
+    // from the start and the text is cut after the second; the whole role stays in the text.
     const { unmount } = render(<Dashboard api={api().api} {...props} />);
     const role = screen.getByText("Acubetech");
-    expect(role.className).toContain("max-sm:min-h-[2lh]");
+    expect(role.className.split(" ")).toEqual(expect.arrayContaining(["max-sm:min-h-[2lh]", "max-sm:line-clamp-2"]));
     expect(await screen.findByText("Engineer · Engineering · Chennai head office")).toBe(role);
     unmount();
     // Without an employee record the role stays the company's name: nothing to reserve.
     render(<Dashboard api={api().api} {...props} hasEmployee={false} />);
     expect(screen.getByText("Acubetech").className).not.toContain("min-h");
+  });
+
+  it("holds the next holiday's place with one line while it loads, the height of what replaces it (NFR-04a, CLS)", async () => {
+    render(<Dashboard api={api().api} {...props} />);
+    // Two 56 px rows were 100 px taller than the card that replaced them (a holiday or "No more
+    // published holidays"), and every row below moved up when the holidays arrived.
+    const holder = screen.getByRole("status", { name: "Loading next holiday" });
+    expect(holder.querySelectorAll("[data-line]")).toHaveLength(1);
+    expect(holder.closest("section")?.textContent).toContain("Next holiday");
+    expect(await screen.findByRole("link", { name: /^Next holiday\s*in 13 days/ })).toBeTruthy();
+  });
+
+  it("shows the rows below the hero at once, when every load in them has finished (NFR-04a, CLS)", async () => {
+    render(<Dashboard api={api().api} {...props} />);
+    // Their lists are as long as the data, so no placeholder can match them: each card growing as
+    // its load arrived moved the cards below it (desktop dashboard CLS 0.16 to 0.25). They are laid
+    // out hidden, under one placeholder, and shown together in their final places.
+    const rows = screen.getByTestId("dash-rows");
+    expect(rows.getAttribute("aria-busy")).toBe("true");
+    expect(rows.className.split(" ")).toContain("invisible");
+    expect(screen.getByRole("status", { name: "Loading your dashboard" })).toBeTruthy();
+    await waitFor(() => expect(rows.getAttribute("aria-busy")).toBe("false"));
+    expect(rows.className.split(" ")).not.toContain("invisible");
+    expect(screen.queryByRole("status", { name: "Loading your dashboard" })).toBeNull();
+    expect(screen.getByRole("heading", { name: /^This week/ })).toBeTruthy();
   });
 
   it("draws the design's hero: an avatar beside the greeting", async () => {

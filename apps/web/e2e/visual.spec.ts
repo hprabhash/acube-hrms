@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { signInAs } from "./checks";
 
 // Visual regression (UX refinement, phase 8): a full-page screenshot of each key screen, compared
@@ -13,8 +13,10 @@ import { signInAs } from "./checks";
 const NOW = new Date();
 NOW.setHours(11, 30, 0, 0);
 
-const SCREENS: { name: string; who: string; path: string }[] = [
-  { name: "dashboard", who: "e2e-employee", path: "/" },
+// The mock server stamps today's punches from its own clock, which the browser's fixed clock does
+// not reach: the dashboard's Today card (check-in time, worked so far) is masked.
+const SCREENS: { name: string; who: string; path: string; mask?: (page: Page) => Locator[] }[] = [
+  { name: "dashboard", who: "e2e-employee", path: "/", mask: (page) => [page.locator(".datt")] },
   { name: "hr-overview", who: "e2e-admin", path: "/hr" },
   { name: "employees", who: "e2e-admin", path: "/hr/employees" },
   { name: "my-profile", who: "e2e-employee", path: "/me/profile" },
@@ -51,6 +53,7 @@ for (const s of SCREENS) {
       fullPage: true,
       animations: "disabled",
       caret: "hide",
+      mask: s.mask?.(page),
       // Text antialiasing differs by a few pixels between runs; a real change moves far more.
       maxDiffPixelRatio: 0.002,
     });
