@@ -57,6 +57,8 @@ There is a limit on how the 25 ms database target was checked. The harness times
 
 Codex is unavailable until 2027-01-11, so each review was done read-only by a separate reviewer agent with no part in the change. There were four reviews: backend, web, migration 00255 (row security) and migration 00256 (shift days). No Critical or High finding is open. Every finding and its outcome is in the tracker's "Independent reviews" table.
 
+- D-75 list exports (3d836c81, 5101b906), reviewed read-only by a security reviewer agent (Codex unavailable until 2027-01-11): no authorization or tenant-isolation gap; the copied `app.record_export` body differs from 00207 only by the seven kinds. Low findings, kept and recorded: the directory and asset request exports read their list page by page in separate transactions, so an edit made during the export can repeat or drop a row (the permission is checked again when the file is kept); the loan export holds the active loans' schedules, as its contract says, not the pending requests; the CSV guard prefixes a negative number with an apostrophe, as in every export (no exported column is negative); the in-process page size of 100 is the list's maximum.
+
 ## Not verified
 
 - The desktop-dark and tablet projects of the mock browser suite were not run on the final build. The visual regression covers them for 17 screens.

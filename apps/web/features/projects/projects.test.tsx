@@ -220,6 +220,6 @@ describe("MyProjects export", () => {
     unmount();
     render(<MyProjects api={api} today="2026-12-11" canExport />);
     const exportButton = await screen.findByRole("button", { name: "Export history" });
-    expect(exportButton.compareDocumentPosition(screen.getAllByRole("link", { name: "Log time" })[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(exportButton.compareDocumentPosition(screen.getAllByRole("link", { name: "Log time" })[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
