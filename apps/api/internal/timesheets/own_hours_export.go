@@ -23,7 +23,6 @@ var ownHoursHeader = []string{"Client code", "Client", "Project code", "Project"
 // csvHours is an hours figure as a plain number for a spreadsheet.
 func csvHours(v float32) string { return strconv.FormatFloat(float64(v), 'f', -1, 32) }
 
-
 // ExportMyProjectHours makes the caller's hours by project into a private CSV export file of theirs.
 func (h *Handlers) ExportMyProjectHours(ctx context.Context, _ api.ExportMyProjectHoursRequestObject) (api.ExportMyProjectHoursResponseObject, error) {
 	if err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error { return module.Need(ctx, tx, ownHoursExport) }); err != nil {
