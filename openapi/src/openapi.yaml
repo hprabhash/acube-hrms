@@ -265,6 +265,8 @@ paths:
     $ref: paths/access.yaml#/role
   /roles/{roleId}/retire:
     $ref: paths/access.yaml#/role-retire
+  /roles/{roleId}/holders:
+    $ref: paths/access.yaml#/role-holders
   /roles/{roleId}/permissions:
     $ref: paths/access.yaml#/role-permissions
   /role-change-requests:

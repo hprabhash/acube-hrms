@@ -217,6 +217,38 @@ UserRole:
       items:
         type: string
         format: uuid
+RoleHolder:
+  type: object
+  required: [userRoleId, user, allBranches, branchIds, lastSignInAt]
+  properties:
+    userRoleId:
+      type: string
+      format: uuid
+    user:
+      $ref: "#/UserAccount"
+    allBranches:
+      type: boolean
+    branchIds:
+      type: array
+      items:
+        type: string
+        format: uuid
+    lastSignInAt:
+      type: [string, "null"]
+      format: date-time
+      description: The start of the user's latest sign-in; null when they have never signed in.
+RoleHolderList:
+  type: object
+  required: [data, others]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/RoleHolder"
+    others:
+      type: integer
+      minimum: 0
+      description: Holders outside the caller's users.view scope, counted only.
 UserRoleList:
   type: object
   required: [data]

@@ -2540,6 +2540,10 @@ func (Unserved) UpdateRole(context.Context, UpdateRoleRequestObject) (UpdateRole
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListRoleHolders(context.Context, ListRoleHoldersRequestObject) (ListRoleHoldersResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ChangeRolePermissions(context.Context, ChangeRolePermissionsRequestObject) (ChangeRolePermissionsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

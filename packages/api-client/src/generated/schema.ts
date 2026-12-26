@@ -11126,6 +11126,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/roles/{roleId}/holders": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly roleId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * The people who hold a role
+         * @description The users who hold the role, with each grant's branches, two-step status and latest sign-in (D-77; design 04-04 "People with this role"), by name. Only holders the caller may view as users are listed; `others` counts the rest, never who they are. A role of another company is `404`.
+         */
+        readonly get: operations["listRoleHolders"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/roles/{roleId}/permissions": {
         readonly parameters: {
             readonly query?: never;
@@ -19993,6 +20015,23 @@ export type components = {
         };
         readonly RoleGrantRequestList: {
             readonly data: readonly components["schemas"]["RoleGrantRequest"][];
+        };
+        readonly RoleHolder: {
+            readonly allBranches: boolean;
+            readonly branchIds: readonly string[];
+            /**
+             * Format: date-time
+             * @description The start of the user's latest sign-in; null when they have never signed in.
+             */
+            readonly lastSignInAt: string | null;
+            readonly user: components["schemas"]["UserAccount"];
+            /** Format: uuid */
+            readonly userRoleId: string;
+        };
+        readonly RoleHolderList: {
+            readonly data: readonly components["schemas"]["RoleHolder"][];
+            /** @description Holders outside the caller's users.view scope, counted only. */
+            readonly others: number;
         };
         readonly RoleList: {
             readonly data: readonly components["schemas"]["Role"][];
@@ -63914,6 +63953,60 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listRoleHolders: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly roleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Holders. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "userRoleId": "00000000-0000-7000-8000-0000000000c7",
+                     *           "user": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a1",
+                     *             "email": "asha@tenant-a.example",
+                     *             "displayName": "Asha Rao",
+                     *             "status": "active",
+                     *             "disabledAt": null,
+                     *             "employee": {
+                     *               "id": "00000000-0000-7000-8000-0000000000e1",
+                     *               "employeeCode": "ATS-000001",
+                     *               "displayName": "Asha Rao"
+                     *             },
+                     *             "twoStepEnabled": true
+                     *           },
+                     *           "allBranches": true,
+                     *           "branchIds": [],
+                     *           "lastSignInAt": "2026-12-20T05:00:00Z"
+                     *         }
+                     *       ],
+                     *       "others": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["RoleHolderList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

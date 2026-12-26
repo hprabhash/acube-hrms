@@ -36,6 +36,7 @@ import {
   isPending,
   listPermissions,
   listRoles,
+  listRoleHolders,
   listUserRoles,
   listStatusChanges,
   listUsers,
@@ -148,7 +149,18 @@ const pairsOf = (d: Draft) =>
 /** Roles & permissions (04-01). With access.roles.assign, a role's permission set can be edited
  * (IMP-218, RBAC-003): every catalogue code, use and may assign apart, saved against the version
  * shown; a gated change becomes a request for a second administrator. The database decides. */
-export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?: boolean }) {
+export function RolesPanel({
+  api,
+  canEdit = false,
+  canSeeHolders = false,
+  timeZone = "Asia/Kolkata",
+}: {
+  api: ApiClient;
+  canEdit?: boolean;
+  /** The caller holds users.view as well as access.roles.view: the role's holders are shown (D-77). */
+  canSeeHolders?: boolean;
+  timeZone?: string;
+}) {
   const [state, reload] = useLoad(async () => {
     const [roles, perms] = await Promise.all([listRoles(api), listPermissions(api)]);
     if (roles.kind !== "ok") return roles;
@@ -452,7 +464,102 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
           </p>
         )}
       </section>
+      {canSeeHolders && <RoleHolderList key={role.id} api={api} role={role} timeZone={timeZone} />}
     </div>
+  );
+}
+
+/** People with this role (D-77, UX-B-034; design 04-04): read-only; a person's grants and account are changed in their access. */
+function RoleHolderList({ api, role, timeZone }: { api: ApiClient; role: Role; timeZone: string }) {
+  const [state, reload] = useLoad(() => listRoleHolders(api, role.id), [api, role.id]);
+  const [find, setFind] = useState("");
+  const needle = find.trim().toLowerCase();
+  const all = state.kind === "ok" ? state.data.data : [];
+  const shown = needle
+    ? all.filter((h) => [h.user.displayName, h.user.email, h.user.employee?.employeeCode ?? ""].some((v) => v.toLowerCase().includes(needle)))
+    : all;
+  const others = state.kind === "ok" ? state.data.others : 0;
+  return (
+    <section aria-labelledby="role-holders-h" className={cn(cardClass, "min-w-0 lg:col-start-2")}>
+      <div className="flex flex-wrap items-center gap-3 border-b border-ac-border px-5 py-4">
+        <h2 id="role-holders-h" className="text-[15px] font-semibold text-ac-fg">
+          People with this role
+        </h2>
+        {state.kind === "ok" && all.length > 0 && (
+          <label className="relative ml-auto w-full sm:w-[250px]">
+            <span className="sr-only">Search people with the {role.name} role</span>
+            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ac-muted" />
+            <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search people" className={cn(inputClass, "pl-9")} />
+          </label>
+        )}
+      </div>
+      {state.kind === "loading" ? (
+        <div className="p-5">
+          <LoadingRows rows={3} label="Loading the people with this role" />
+        </div>
+      ) : state.kind !== "ok" ? (
+        <div className="p-5">
+          <ErrorState message={failMessage(state)} onRetry={reload} />
+        </div>
+      ) : all.length === 0 ? (
+        <p className="px-5 py-4 text-[13px] text-ac-muted">{others > 0 ? "No one you can see holds this role." : "Nobody holds this role yet."}</p>
+      ) : shown.length === 0 ? (
+        <NoMatch title="No one matches">Try another name, email or employee ID.</NoMatch>
+      ) : (
+        <Scroll label={`People with the ${role.name} role, scrollable`}>
+          <table className="w-full min-w-[780px] border-collapse text-[13px]">
+            <caption className="sr-only">People with the {role.name} role</caption>
+            <thead className="bg-ac-surface-2">
+              <tr>
+                <th scope="col" className={thClass}>Person</th>
+                <th scope="col" className={thClass}>Branches</th>
+                <th scope="col" className={thClass}>Last sign-in</th>
+                <th scope="col" className={thClass}>Two-step</th>
+                <th scope="col" className={thClass}>Account</th>
+                <th scope="col" className={thClass}>
+                  <span className="sr-only">View</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-ac-border">
+              {shown.map((h) => (
+                <tr key={h.userRoleId}>
+                  <th scope="row" className={cn(tdClass, "text-left font-normal")}>
+                    <span className="flex items-center gap-3">
+                      <Avatar name={h.user.displayName} />
+                      <span className="grid min-w-0">
+                        <span className="font-medium break-words text-ac-fg">{h.user.displayName}</span>
+                        <span className="text-[12px] break-all text-ac-muted">{h.user.employee ? `${h.user.employee.employeeCode} · ${h.user.email}` : h.user.email}</span>
+                      </span>
+                    </span>
+                  </th>
+                  <td className={cn(tdClass, "whitespace-nowrap text-ac-fg")}>
+                    {h.allBranches ? "All branches" : `${h.branchIds.length} ${h.branchIds.length === 1 ? "branch" : "branches"}`}
+                  </td>
+                  <td className={cn(tdClass, "whitespace-nowrap text-ac-fg-2")}>{h.lastSignInAt ? formatDateTime(h.lastSignInAt, timeZone) : "Never"}</td>
+                  <td className={tdClass}>
+                    <StatusPill status={h.user.twoStepEnabled ? "active" : "pending"} label={h.user.twoStepEnabled ? "On" : "Off"} />
+                  </td>
+                  <td className={tdClass}>
+                    <StatusPill status={h.user.status} />
+                  </td>
+                  <td className={cn(tdClass, "text-right")}>
+                    <a href={`/admin/users?tab=people&user=${h.user.id}`} className={buttonClass}>
+                      View <span className="sr-only">{h.user.displayName}</span>
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Scroll>
+      )}
+      {others > 0 && (
+        <p className="border-t border-ac-border px-5 py-3 text-[12px] text-ac-muted">
+          {others} more {others === 1 ? "person holds" : "people hold"} this role outside the branches you can see.
+        </p>
+      )}
+    </section>
   );
 }
 

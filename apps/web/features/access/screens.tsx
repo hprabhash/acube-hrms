@@ -12,8 +12,18 @@ function useApi(csrfToken: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
 }
 
-export function RolesScreen({ csrfToken, canEdit }: { csrfToken: string; canEdit: boolean }) {
-  return <RolesPanel api={useApi(csrfToken)} canEdit={canEdit} />;
+export function RolesScreen({
+  csrfToken,
+  canEdit,
+  canSeeHolders = false,
+  timeZone,
+}: {
+  csrfToken: string;
+  canEdit: boolean;
+  canSeeHolders?: boolean;
+  timeZone?: string;
+}) {
+  return <RolesPanel api={useApi(csrfToken)} canEdit={canEdit} canSeeHolders={canSeeHolders} timeZone={timeZone} />;
 }
 
 export function PeopleScreen({

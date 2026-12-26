@@ -313,6 +313,46 @@ describe("RolesPanel", () => {
     expect(screen.queryByRole("button", { name: /Edit permissions for Delivery lead/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Edit details for Delivery lead/ })).toBeNull();
   });
+
+  it("shows the people with the role, their scope, last sign-in, two-step and account, and finds one by name (UX-B-034, D-77)", async () => {
+    const user = userEvent.setup();
+    const holders = [
+      { userRoleId: "g1", user: asha, allBranches: true, branchIds: [], lastSignInAt: "2026-12-20T03:34:00Z" },
+      { userRoleId: "g2", user: chitra, allBranches: false, branchIds: ["b2"], lastSignInAt: null },
+    ];
+    const { api, calls } = server({ on: (c) => (c.url === "/roles/r-emp/holders" ? [200, { data: holders, others: 3 }] : c.url === "/roles/r-hr/holders" ? [200, { data: [], others: 0 }] : undefined) });
+    const { container } = render(<RolesPanel api={api} canSeeHolders timeZone="Asia/Kolkata" />);
+    const table = await screen.findByRole("table", { name: "People with the Employee role" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.textContent).toMatch(/Asha A.*ATS-000001.*All branches.*20 Dec 2026, 09:04.*On.*Active/);
+    expect(rows[1]!.textContent).toMatch(/Chitra C.*chitra@acube\.example.*1 branch.*Never.*Off.*Active/);
+    expect(within(rows[0]!).getByRole("link", { name: "View Asha A" }).getAttribute("href")).toBe("/admin/users?tab=people&user=u-asha");
+    // Holders outside the caller's scope are counted, never named.
+    expect(screen.getByText("3 more people hold this role outside the branches you can see.")).toBeTruthy();
+    await user.type(screen.getByRole("searchbox", { name: "Search people with the Employee role" }), "chit");
+    expect(within(table).getAllByRole("row").slice(1).map((r) => r.querySelector("th")?.textContent)).toEqual([expect.stringMatching(/Chitra C/)]);
+    expect(await axeViolations(container)).toEqual([]);
+    // Another role loads its own holders.
+    await user.click(within(screen.getByRole("list", { name: "Roles" })).getByRole("button", { name: /HR/ }));
+    expect(await screen.findByText("Nobody holds this role yet.")).toBeTruthy();
+    expect(calls.filter((c) => c.url.endsWith("/holders")).map((c) => c.url)).toEqual(["/roles/r-emp/holders", "/roles/r-hr/holders"]);
+  });
+
+  it("asks for no holders without users.view, and says so when they can't be loaded", async () => {
+    const { api, calls } = server();
+    const { unmount } = render(<RolesPanel api={api} />);
+    await screen.findByRole("list", { name: "Roles" });
+    expect(screen.queryByRole("heading", { name: "People with this role" })).toBeNull();
+    expect(calls.some((c) => c.url.endsWith("/holders"))).toBe(false);
+    unmount();
+    const failing = server({ on: (c) => (c.url.endsWith("/holders") ? [503, { type: "/problems/unavailable", title: "Unavailable", status: 503 }] : undefined) });
+    render(<RolesPanel api={failing.api} canSeeHolders timeZone="Asia/Kolkata" />);
+    expect(await screen.findByRole("heading", { name: "People with this role" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Try again/ })).toBeTruthy();
+    // The permissions table is still there.
+    expect(screen.getByRole("table", { name: "Permissions in the Employee role" })).toBeTruthy();
+  });
 });
 
 describe("PeoplePanel", () => {

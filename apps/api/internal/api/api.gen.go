@@ -16464,6 +16464,25 @@ type RoleGrantRequestList struct {
 	Data []RoleGrantRequest `json:"data"`
 }
 
+// RoleHolder defines model for RoleHolder.
+type RoleHolder struct {
+	AllBranches bool                 `json:"allBranches"`
+	BranchIds   []openapi_types.UUID `json:"branchIds"`
+
+	// LastSignInAt The start of the user's latest sign-in; null when they have never signed in.
+	LastSignInAt *time.Time         `json:"lastSignInAt"`
+	User         UserAccount        `json:"user"`
+	UserRoleId   openapi_types.UUID `json:"userRoleId"`
+}
+
+// RoleHolderList defines model for RoleHolderList.
+type RoleHolderList struct {
+	Data []RoleHolder `json:"data"`
+
+	// Others Holders outside the caller's users.view scope, counted only.
+	Others int `json:"others"`
+}
+
 // RoleList defines model for RoleList.
 type RoleList struct {
 	Data []Role `json:"data"`
@@ -25125,6 +25144,9 @@ type ServerInterface interface {
 	// UpdateRole Change a role's name, description and two-step setting
 	// (PUT /roles/{roleId})
 	UpdateRole(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID)
+	// ListRoleHolders The people who hold a role
+	// (GET /roles/{roleId}/holders)
+	ListRoleHolders(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID)
 	// ChangeRolePermissions Change a role's permissions
 	// (PUT /roles/{roleId}/permissions)
 	ChangeRolePermissions(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID)
@@ -29084,6 +29106,12 @@ func (_ Unimplemented) CreateRole(w http.ResponseWriter, r *http.Request, params
 // UpdateRole Change a role's name, description and two-step setting
 // (PUT /roles/{roleId})
 func (_ Unimplemented) UpdateRole(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListRoleHolders The people who hold a role
+// (GET /roles/{roleId}/holders)
+func (_ Unimplemented) ListRoleHolders(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -50378,6 +50406,32 @@ func (siw *ServerInterfaceWrapper) UpdateRole(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// ListRoleHolders operation middleware
+func (siw *ServerInterfaceWrapper) ListRoleHolders(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "roleId" -------------
+	var roleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "roleId", chi.URLParam(r, "roleId"), &roleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "roleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRoleHolders(w, r, roleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ChangeRolePermissions operation middleware
 func (siw *ServerInterfaceWrapper) ChangeRolePermissions(w http.ResponseWriter, r *http.Request) {
 
@@ -52393,6 +52447,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/roles/{roleId}/retire", wrapper.RetireRole)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/roles/{roleId}/holders", wrapper.ListRoleHolders)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/roles/{roleId}/permissions", wrapper.ChangeRolePermissions)
@@ -187157,6 +187214,198 @@ func (response UpdateRoledefaultApplicationProblemPlusJSONResponse) VisitUpdateR
 	return err
 }
 
+type ListRoleHoldersRequestObject struct {
+	RoleId openapi_types.UUID `json:"roleId"`
+}
+
+type ListRoleHoldersResponseObject interface {
+	VisitListRoleHoldersResponse(w http.ResponseWriter) error
+}
+
+type ListRoleHolders200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListRoleHolders200JSONResponse struct {
+	Body    RoleHolderList
+	Headers ListRoleHolders200ResponseHeaders
+}
+
+func (response ListRoleHolders200JSONResponse) VisitListRoleHoldersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoleHolders401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListRoleHolders401ApplicationProblemPlusJSONResponse) VisitListRoleHoldersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoleHolders403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListRoleHolders403ApplicationProblemPlusJSONResponse) VisitListRoleHoldersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoleHolders404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListRoleHolders404ApplicationProblemPlusJSONResponse) VisitListRoleHoldersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoleHolders429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListRoleHolders429ApplicationProblemPlusJSONResponse) VisitListRoleHoldersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoleHoldersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListRoleHoldersdefaultApplicationProblemPlusJSONResponse) VisitListRoleHoldersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ChangeRolePermissionsRequestObject struct {
 	RoleId openapi_types.UUID `json:"roleId"`
 	Body   *ChangeRolePermissionsJSONRequestBody
@@ -200143,6 +200392,9 @@ type StrictServerInterface interface {
 	// UpdateRole Change a role's name, description and two-step setting
 	// (PUT /roles/{roleId})
 	UpdateRole(ctx context.Context, request UpdateRoleRequestObject) (UpdateRoleResponseObject, error)
+	// ListRoleHolders The people who hold a role
+	// (GET /roles/{roleId}/holders)
+	ListRoleHolders(ctx context.Context, request ListRoleHoldersRequestObject) (ListRoleHoldersResponseObject, error)
 	// ChangeRolePermissions Change a role's permissions
 	// (PUT /roles/{roleId}/permissions)
 	ChangeRolePermissions(ctx context.Context, request ChangeRolePermissionsRequestObject) (ChangeRolePermissionsResponseObject, error)
@@ -218488,6 +218740,32 @@ func (sh *strictHandler) UpdateRole(w http.ResponseWriter, r *http.Request, role
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateRoleResponseObject); ok {
 		if err := validResponse.VisitUpdateRoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRoleHolders operation middleware
+func (sh *strictHandler) ListRoleHolders(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID) {
+	var request ListRoleHoldersRequestObject
+
+	request.RoleId = roleId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRoleHolders(ctx, request.(ListRoleHoldersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRoleHolders")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRoleHoldersResponseObject); ok {
+		if err := validResponse.VisitListRoleHoldersResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

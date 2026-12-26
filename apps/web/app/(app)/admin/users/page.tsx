@@ -38,7 +38,12 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         {tab ? (
           <>
             {tab === "roles" ? (
-              <RolesScreen csrfToken={session.csrfToken} canEdit={can("access.roles.assign")} />
+              <RolesScreen
+                csrfToken={session.csrfToken}
+                canEdit={can("access.roles.assign")}
+                canSeeHolders={can("users.view")}
+                timeZone={session.organization.timezone}
+              />
             ) : tab === "requests" ? (
               <SecurityRequestsScreen
                 csrfToken={session.csrfToken}

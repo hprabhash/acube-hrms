@@ -21,6 +21,10 @@ export const isPending = (x: unknown): x is Pending =>
 
 export const listPermissions = async (api: ApiClient) => rows<Permission>(await call(() => api.GET("/permissions")));
 export const listRoles = async (api: ApiClient) => rows<Role>(await call(() => api.GET("/roles")));
+export type RoleHolders = Schemas["RoleHolderList"];
+/** The people who hold a role, within the caller's users.view scope; the rest counted (D-77, UX-B-034). */
+export const listRoleHolders = (api: ApiClient, roleId: string) =>
+  call<RoleHolders>(() => api.GET("/roles/{roleId}/holders", { params: { path: { roleId } } }));
 
 export const listUsers = (api: ApiClient, query: { status?: UserStatus; q?: string; cursor?: string; limit?: number }) =>
   call<UsersPage>(() => api.GET("/users", { params: { query } }));

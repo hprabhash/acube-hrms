@@ -1100,6 +1100,61 @@ account-action-request-cancel:
       "404": *r404
       "409": *r409
 
+role-holders:
+  parameters:
+    - name: roleId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listRoleHolders
+    tags: [Access]
+    summary: The people who hold a role
+    description: >-
+      The users who hold the role, with each grant's branches, two-step status and latest sign-in
+      (D-77; design 04-04 "People with this role"), by name. Only holders the caller may view as users
+      are listed; `others` counts the rest, never who they are. A role of another company is `404`.
+    x-acube-authorization:
+      permission: access.roles.view
+      scopes: [all]
+      resourceCheck: >-
+        Also users.view; the role must be in the caller's organization, and holders are listed only
+        within the caller's users.view scope.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Holders.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/RoleHolderList"
+            example:
+              data:
+                - userRoleId: 00000000-0000-7000-8000-0000000000c7
+                  user:
+                    id: 00000000-0000-7000-8000-0000000000a1
+                    email: asha@tenant-a.example
+                    displayName: Asha Rao
+                    status: active
+                    disabledAt: null
+                    employee:
+                      {
+                        id: 00000000-0000-7000-8000-0000000000e1,
+                        employeeCode: ATS-000001,
+                        displayName: Asha Rao,
+                      }
+                    twoStepEnabled: true
+                  allBranches: true
+                  branchIds: []
+                  lastSignInAt: "2026-12-20T05:00:00Z"
+              others: 0
+      "404": *r404
 role-permissions:
   parameters:
     - name: roleId
