@@ -655,6 +655,7 @@ export function useOpened() {
       setOpened({ ids, list: list.map((x) => ({ number: x.number, subject: x.subject })), index: Math.max(0, ids.indexOf(t.id)) });
     },
     move: (by: -1 | 1) => setOpened((o) => (o ? { ...o, index: Math.min(o.ids.length - 1, Math.max(0, o.index + by)) } : o)),
+    goTo: (id: string) => setOpened((o) => (o && o.ids.includes(id) ? { ...o, index: o.ids.indexOf(id) } : o)),
     close: () => setOpened(null),
   };
 }

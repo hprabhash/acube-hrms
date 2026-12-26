@@ -71,7 +71,7 @@ export function MyTickets({ api, timeZone }: { api: ApiClient; timeZone: string 
           }
         />
       )}
-      {sheet.id && <TicketSheet api={api} id={sheet.id} timeZone={timeZone} position={sheet.position} onMove={sheet.move} onClose={sheet.close} onChanged={reload} />}
+      {sheet.id && <TicketSheet api={api} id={sheet.id} timeZone={timeZone} position={sheet.position} onMove={sheet.move} onGoTo={sheet.goTo} onClose={sheet.close} onChanged={reload} />}
       {form && (
         <RaiseTicketForm
           api={api}

@@ -22,6 +22,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { toastFlash, Problem, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import {
   addTicketNote,
@@ -146,6 +147,19 @@ type Modal = MessageKind | "rate" | null;
 // Z-44a (IMP-357): "note" for handlers and "rate" for the requester, when the API offers them.
 const ORDER: Record<Viewer, TicketAction[]> = { requester: ["reply", "rate", "close", "reopen"], handler: ["assign", "ask", "reply", "note", "resolve", "reopen"] };
 
+/** The verb of an action, for a late refusal's toast ("Couldn't resolve HD-2026-0010"). */
+const LATE_VERB: Record<TicketAction, string> = {
+  assign: "assign",
+  ask: "send the question on",
+  reply: "send the reply on",
+  resolve: "resolve",
+  close: "close",
+  reopen: "reopen",
+  note: "add the note to",
+  rate: "rate",
+  attach: "attach the file to",
+};
+
 export function TicketSheet({
   api,
   id,
@@ -154,6 +168,7 @@ export function TicketSheet({
   onMove,
   onClose,
   onChanged,
+  onGoTo,
   putFetch,
 }: {
   api: ApiClient;
@@ -161,6 +176,8 @@ export function TicketSheet({
   timeZone: string;
   position: { index: number; total: number; prev?: Neighbour; next?: Neighbour };
   onMove: (by: -1 | 1) => void;
+  /** Opens a ticket of the list by id: the Open action of a late refusal's toast (D-74). */
+  onGoTo?: (id: string) => void;
   onClose: () => void;
   /** The ticket changed: reload the list. */
   onChanged: () => void;
@@ -220,11 +237,22 @@ export function TicketSheet({
   }
 
   async function run(a: TicketAction, act: () => Promise<Result<TicketDetail>>, said: (n: TicketDetail) => Flash) {
+    const started = d?.ticket;
     setBusy(a);
     setProblem(null);
     const r = await act();
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
+    // D-74: refused after the sheet moved on: the refusal is about the ticket left, so it is said in
+    // a toast that names it, with Open back to it, not in the pane of the ticket now open.
+    if (r.kind !== "ok" && started && started.id !== openId.current) {
+      toasts.error({
+        title: `Couldn't ${LATE_VERB[a]} ${started.number}`,
+        description: ticketRefusal(r),
+        ...(onGoTo ? { actions: [{ label: "Open", onClick: () => onGoTo(started.id) }] } : {}),
+      });
+      return;
+    }
     if (r.kind !== "ok") {
       refocus(a);
       return setProblem(ticketRefusal(r));

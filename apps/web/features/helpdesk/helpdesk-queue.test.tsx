@@ -267,6 +267,33 @@ describe("HelpdeskQueue", () => {
     expect(document.activeElement).toBe(nextButton);
   });
 
+  it("names the ticket just left in a toast when an action on it is refused late, with Open back to it (D-74)", async () => {
+    // "Assign to me" is refused after Next was pressed: the refusal is about the first ticket, so it
+    // is not drawn in the second ticket's pane but said in an error toast that names it.
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const base = fake();
+    const { api } = routedApi(async (c) => {
+      if (c.url === "/tickets/q1/assign") {
+        await held;
+        return [409, { status: 409, code: "ticket_changed", title: "Conflict" }];
+      }
+      const r = await base.api.GET(c.url as never, {} as never);
+      return [r.response.status, r.data ?? r.error] as Reply;
+    });
+    show(api);
+    await userEvent.click(await screen.findByRole("button", { name: "Open HD-2026-0010" }));
+    const sheet = await screen.findByRole("dialog", { name: "New joiner laptop for Rahul Menon" });
+    await userEvent.click(await within(sheet).findByRole("button", { name: "Assign to me" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Next Access card not working at gate 2" }));
+    const next = await screen.findByRole("dialog", { name: "Access card not working at gate 2" });
+    release();
+    const toast = await screen.findByRole("alert", { name: "Couldn't assign HD-2026-0010" });
+    expect(within(next).queryByRole("alert")).toBeNull();
+    await userEvent.click(within(toast).getByRole("button", { name: "Open" }));
+    expect(await screen.findByRole("dialog", { name: "New joiner laptop for Rahul Menon" })).toBeTruthy();
+  });
+
   it("fails with a retry", async () => {
     let fail = true;
     const { api } = fake((c) => (fail && c.url === "/helpdesk/queue" ? [500, { status: 500 }] : undefined));
