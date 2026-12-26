@@ -283,6 +283,8 @@ paths:
     $ref: paths/access.yaml#/role-grant-request-reject
   /role-grant-requests/{requestId}/cancel:
     $ref: paths/access.yaml#/role-grant-request-cancel
+  /employees/exports:
+    $ref: paths/exports.yaml#/employees-exports
   /employees:
     $ref: paths/people.yaml#/employees
   /employee-imports:
@@ -449,6 +451,8 @@ paths:
     $ref: paths/attendance.yaml#/me-attendance-today
   /me/attendance/punches:
     $ref: paths/attendance.yaml#/me-attendance-punches
+  /me/attendance/exports:
+    $ref: paths/exports.yaml#/my-attendance-exports
   /me/attendance/days:
     $ref: paths/attendance.yaml#/me-attendance-days
   /me/attendance/corrections:
@@ -479,6 +483,8 @@ paths:
     $ref: paths/attendance.yaml#/employee-attendance-days
   /me/timesheets:
     $ref: paths/timesheets.yaml#/me-timesheets
+  /me/project-hours/exports:
+    $ref: paths/exports.yaml#/my-project-hours-exports
   /me/project-hours:
     $ref: paths/timesheets.yaml#/me-project-hours
   /me/timesheets/{weekStart}:
@@ -613,6 +619,8 @@ paths:
     $ref: paths/payroll.yaml#/me-tax-estimate
   /me/tax-statement:
     $ref: paths/payroll.yaml#/me-tax-statement
+  /payroll/tax-declarations/exports:
+    $ref: paths/exports.yaml#/tax-declarations-exports
   /payroll/tax-declarations:
     $ref: paths/payroll.yaml#/tax-declarations
   /payroll/tax-declarations/{employeeId}:
@@ -661,6 +669,8 @@ paths:
     $ref: paths/people.yaml#/team-member
   /team/reimbursements:
     $ref: paths/reimbursements.yaml#/team-reimbursements
+  /payroll/reimbursements/exports:
+    $ref: paths/exports.yaml#/payroll-reimbursements-exports
   /payroll/reimbursements:
     $ref: paths/reimbursements.yaml#/payroll-reimbursements
   /payroll/reimbursements/{claimId}/verify:
@@ -859,6 +869,8 @@ paths:
     $ref: paths/helpdesk.yaml#/queue
   /helpdesk/settings:
     $ref: paths/helpdesk.yaml#/settings
+  /payroll/loans/exports:
+    $ref: paths/exports.yaml#/payroll-loans-exports
   /payroll/loans:
     $ref: paths/loans.yaml#/payroll-loans
   /payroll/loans/{loanId}/approve:
@@ -999,6 +1011,8 @@ paths:
     $ref: paths/accessories.yaml#/accessory-return
   /accessory-settings:
     $ref: paths/accessories.yaml#/accessory-settings
+  /asset-requests/exports:
+    $ref: paths/exports.yaml#/asset-requests-exports
   /asset-requests:
     $ref: paths/assets.yaml#/asset-requests
   /asset-requests/{requestId}/advance:
@@ -1335,6 +1349,41 @@ x-acube-permission-catalogue:
     {
       description: "Export timesheet hours as a private CSV file under the export limits: the people the caller's timesheets.view grant covers, or a project's hours for its manager; never implied by timesheets.view (owner decisions D-23 (5), D-08; Z-34c).",
       matrix: "Timesheets: hours export (X for HR and project managers)",
+    }
+  employees.export:
+    {
+      description: "Export the employee directory, as the caller's directory lists it, as a private CSV file under the export limits; never implied by employees.directory.view; held by no role by default (owner decisions D-08, D-75).",
+      matrix: "People: directory export (X, no role by default)",
+    }
+  attendance.own_export:
+    {
+      description: "Export one's own month of attendance as a private CSV file under the export limits; held by no role by default (owner decisions D-08, D-75).",
+      matrix: "Attendance: own month export (X, no role by default)",
+    }
+  projects.own_export:
+    {
+      description: "Export one's own hours by project and month as a private CSV file under the export limits; held by no role by default (owner decisions D-08, D-75).",
+      matrix: "Projects: own hours export (X, no role by default)",
+    }
+  payroll.declarations.export:
+    {
+      description: "Export a tax year's declarations for TDS as a private CSV file under the export limits; all-branch grants only, with a payroll read grant; held by no role by default (owner decisions D-08, D-75).",
+      matrix: "Payroll: declarations export (X, no role by default)",
+    }
+  payroll.reimbursements.export:
+    {
+      description: "Export the reimbursement claims, as payroll lists them, as a private CSV file under the export limits; all-branch grants only, with a payroll read grant; held by no role by default (owner decisions D-08, D-75).",
+      matrix: "Payroll: reimbursements export (X, no role by default)",
+    }
+  payroll.loans.export:
+    {
+      description: "Export the loan recovery schedule as a private CSV file under the export limits; all-branch grants only, with a payroll read grant; held by no role by default (owner decisions D-08, D-75).",
+      matrix: "Payroll: loan recovery export (X, no role by default)",
+    }
+  assets.requests.export:
+    {
+      description: "Export the asset requests the caller's assets grant reaches as a private CSV file under the export limits; held by no role by default (owner decisions D-08, D-75).",
+      matrix: "Assets: requests export (X, no role by default)",
     }
   timesheets.settings.manage:
     {

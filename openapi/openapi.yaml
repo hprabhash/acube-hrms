@@ -8197,6 +8197,61 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /employees/exports:
+    post:
+      operationId: exportEmployeeDirectory
+      tags:
+        - People
+      summary: Export the employee directory as CSV
+      description: "D-75 (owner decision 2026-12-26; D-08): The whole directory as GET /employees lists it to the caller, every page: code, name, work email, status, department, designation, branch, reporting manager and joining date (the date only where the caller may read the person's record). Kept as a private CSV export file of the caller's; it needs employees.export besides the read access, held by no role by default."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: employees.export
+        scopes:
+          - all
+        resourceCheck: Also employees.directory.view, as the directory.
+      x-acube-rate-limit: export
+      x-acube-sensitivity: personal
+      x-acube-audit: employees.directory_exported
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListExportRequest"
+            example: {}
+      responses:
+        "200":
+          description: The export, ready to download.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedReportExport"
+              example:
+                exportId: 00000000-0000-7000-8000-0000000000cf
+                fileId: 00000000-0000-7000-8000-0000000000d3
+                fileName: employee-directory.csv
+                rows: 42
+                expiresAt: "2026-12-21T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /employees:
     get:
       operationId: listEmployees
@@ -16070,6 +16125,62 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/attendance/exports:
+    post:
+      operationId: exportMyAttendance
+      tags:
+        - Attendance
+      summary: Export my month's attendance as CSV
+      description: "D-75 (owner decision 2026-12-26; D-08): The caller's own month as GET /me/attendance/days shows it: a row per day with the shift, first check-in and last check-out (company time), minutes worked, the marks, leave, work from home and a holiday. Kept as a private CSV export file of the caller's; it needs attendance.own_export besides the read access, held by no role by default."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: attendance.own_export
+        scopes:
+          - own
+        resourceCheck: The caller's own attendance only.
+      x-acube-rate-limit: export
+      x-acube-sensitivity: personal
+      x-acube-audit: attendance.own_exported
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MyAttendanceExportRequest"
+            example:
+              month: 2026-11
+      responses:
+        "200":
+          description: The export, ready to download.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedReportExport"
+              example:
+                exportId: 00000000-0000-7000-8000-0000000000cf
+                fileId: 00000000-0000-7000-8000-0000000000d3
+                fileName: my-attendance-2026-11.csv
+                rows: 42
+                expiresAt: "2026-12-21T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /me/attendance/days:
     get:
       operationId: listMyAttendanceDays
@@ -17100,6 +17211,61 @@ paths:
                   nextCursor: null
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/project-hours/exports:
+    post:
+      operationId: exportMyProjectHours
+      tags:
+        - Projects
+      summary: Export my project hours as CSV
+      description: "D-75 (owner decision 2026-12-26; D-08): The caller's own hours by project as GET /me/project-hours shows them: client, project, project manager, this month's hours and all hours. Kept as a private CSV export file of the caller's; it needs projects.own_export besides the read access, held by no role by default."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: projects.own_export
+        scopes:
+          - own
+        resourceCheck: The caller's own hours only.
+      x-acube-rate-limit: export
+      x-acube-sensitivity: personal
+      x-acube-audit: projects.own_hours_exported
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListExportRequest"
+            example: {}
+      responses:
+        "200":
+          description: The export, ready to download.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedReportExport"
+              example:
+                exportId: 00000000-0000-7000-8000-0000000000cf
+                fileId: 00000000-0000-7000-8000-0000000000d3
+                fileName: my-project-hours.csv
+                rows: 42
+                expiresAt: "2026-12-21T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
         "422":
@@ -22834,6 +23000,62 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /payroll/tax-declarations/exports:
+    post:
+      operationId: exportTaxDeclarations
+      tags:
+        - Payroll
+      summary: Export the tax declarations for TDS as CSV
+      description: "D-75 (owner decision 2026-12-26; D-08): The tax year's declarations as GET /payroll/tax-declarations lists them: each employee with the status, the regime, the total declared and when it last changed. Kept as a private CSV export file of the caller's; it needs payroll.declarations.export besides the read access, held by no role by default."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.declarations.export
+        scopes:
+          - all
+        resourceCheck: All-branch grants only; also payroll.salary.view, payroll.salary.manage or payroll.runs.manage, as the list.
+      x-acube-rate-limit: export
+      x-acube-sensitivity: sensitive
+      x-acube-audit: payroll.declarations_exported
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaxDeclarationExportRequest"
+            example:
+              taxYear: 2026
+      responses:
+        "200":
+          description: The export, ready to download.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedReportExport"
+              example:
+                exportId: 00000000-0000-7000-8000-0000000000cf
+                fileId: 00000000-0000-7000-8000-0000000000d3
+                fileName: tax-declarations-2026-27.csv
+                rows: 42
+                expiresAt: "2026-12-21T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /payroll/tax-declarations:
     get:
       operationId: listTaxDeclarations
@@ -25111,6 +25333,61 @@ paths:
                       pending: true
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/reimbursements/exports:
+    post:
+      operationId: exportPayrollReimbursements
+      tags:
+        - Payroll
+      summary: Export the reimbursement claims as CSV
+      description: "D-75 (owner decision 2026-12-26; D-08): Every claim GET /payroll/reimbursements lists: number, employee, category, purpose, expense date, amount, status, submitted date, approver, the payroll month it was paid in and the project. Kept as a private CSV export file of the caller's; it needs payroll.reimbursements.export besides the read access, held by no role by default."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.reimbursements.export
+        scopes:
+          - all
+        resourceCheck: All-branch grants only; also payroll.salary.view, payroll.salary.manage or payroll.runs.manage, as the list.
+      x-acube-rate-limit: export
+      x-acube-sensitivity: sensitive
+      x-acube-audit: payroll.reimbursements_exported
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListExportRequest"
+            example: {}
+      responses:
+        "200":
+          description: The export, ready to download.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedReportExport"
+              example:
+                exportId: 00000000-0000-7000-8000-0000000000cf
+                fileId: 00000000-0000-7000-8000-0000000000d3
+                fileName: reimbursement-claims.csv
+                rows: 42
+                expiresAt: "2026-12-21T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -35940,6 +36217,61 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /payroll/loans/exports:
+    post:
+      operationId: exportLoanRecoverySchedule
+      tags:
+        - Payroll
+      summary: Export the loan recovery schedule as CSV
+      description: "D-75 (owner decision 2026-12-26; D-08): Each active loan or advance GET /payroll/loans lists, a row per instalment of its recovery schedule: the period, the opening balance, principal, interest, instalment and closing balance. Kept as a private CSV export file of the caller's; it needs payroll.loans.export besides the read access, held by no role by default."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.loans.export
+        scopes:
+          - all
+        resourceCheck: All-branch grants only; also payroll.salary.view, payroll.salary.manage or payroll.runs.manage, as the list.
+      x-acube-rate-limit: export
+      x-acube-sensitivity: sensitive
+      x-acube-audit: payroll.loans_exported
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListExportRequest"
+            example: {}
+      responses:
+        "200":
+          description: The export, ready to download.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedReportExport"
+              example:
+                exportId: 00000000-0000-7000-8000-0000000000cf
+                fileId: 00000000-0000-7000-8000-0000000000d3
+                fileName: loan-recovery-schedule.csv
+                rows: 42
+                expiresAt: "2026-12-21T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /payroll/loans:
     get:
       operationId: listPayrollLoans
@@ -43179,6 +43511,62 @@ paths:
           $ref: "#/components/responses/UnprocessableContent"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /asset-requests/exports:
+    post:
+      operationId: exportAssetRequests
+      tags:
+        - Assets
+      summary: Export the asset requests as CSV
+      description: "D-75 (owner decision 2026-12-26; D-08): Every request GET /asset-requests lists to the caller, every page: requester, kind, urgency, asset, details, status, raised and last updated dates and the resolution note. Kept as a private CSV export file of the caller's; it needs assets.requests.export besides the read access, held by no role by default."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.requests.export
+        scopes:
+          - all
+          - branch
+        resourceCheck: Also assets.view or assets.manage; only the requests that grant reaches, as the list.
+      x-acube-rate-limit: export
+      x-acube-sensitivity: internal
+      x-acube-audit: assets.requests_exported
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListExportRequest"
+            example: {}
+      responses:
+        "200":
+          description: The export, ready to download.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedReportExport"
+              example:
+                exportId: 00000000-0000-7000-8000-0000000000cf
+                fileId: 00000000-0000-7000-8000-0000000000d3
+                fileName: asset-requests.csv
+                rows: 42
+                expiresAt: "2026-12-21T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -54255,6 +54643,37 @@ components:
           maxItems: 200
           items:
             $ref: "#/components/schemas/RoleGrantRequest"
+    ListExportRequest:
+      type: object
+      additionalProperties: false
+      description: No options; the file holds what the list shows the caller.
+      properties: {}
+    SavedReportExport:
+      type: object
+      additionalProperties: false
+      required:
+        - exportId
+        - fileId
+        - fileName
+        - rows
+        - expiresAt
+      description: "A report's table as CSV (a saved report's, or a live report's through exportReport), run under the caller's permissions, made into a private export file of the caller's (owner decision D-08): only they download it, through getFileDownloadLink's 5-minute link, and it is deleted at expiresAt (24 hours). Every export is audited."
+      properties:
+        exportId:
+          type: string
+          format: uuid
+        fileId:
+          type: string
+          format: uuid
+          description: The CSV file (UTF-8 with a byte order mark; formula-like text is prefixed with an apostrophe).
+        fileName:
+          type: string
+        rows:
+          type: integer
+          minimum: 0
+        expiresAt:
+          type: string
+          format: date-time
     EmployeeStatusCounts:
       type: object
       description: How many people have each status.
@@ -57215,6 +57634,16 @@ components:
             - out
         position:
           $ref: "#/components/schemas/GeoPosition"
+    MyAttendanceExportRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - month
+      properties:
+        month:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          description: The month, YYYY-MM.
     DayCorrection:
       type: string
       enum:
@@ -57580,32 +58009,6 @@ components:
           type: string
           format: uuid
           description: Only the people in this branch on the month's last day (or today, for the current month).
-    SavedReportExport:
-      type: object
-      additionalProperties: false
-      required:
-        - exportId
-        - fileId
-        - fileName
-        - rows
-        - expiresAt
-      description: "A report's table as CSV (a saved report's, or a live report's through exportReport), run under the caller's permissions, made into a private export file of the caller's (owner decision D-08): only they download it, through getFileDownloadLink's 5-minute link, and it is deleted at expiresAt (24 hours). Every export is audited."
-      properties:
-        exportId:
-          type: string
-          format: uuid
-        fileId:
-          type: string
-          format: uuid
-          description: The CSV file (UTF-8 with a byte order mark; formula-like text is prefixed with an apostrophe).
-        fileName:
-          type: string
-        rows:
-          type: integer
-          minimum: 0
-        expiresAt:
-          type: string
-          format: date-time
     TeamAttendanceRow:
       type: object
       additionalProperties: false
@@ -62034,6 +62437,15 @@ components:
                 $ref: "#/components/schemas/Rupees"
               deducted:
                 type: boolean
+    TaxDeclarationExportRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        taxYear:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+          description: The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.
     TaxDeclarationListItem:
       type: object
       required:
@@ -76284,6 +76696,27 @@ x-acube-permission-catalogue:
   timesheets.export:
     description: "Export timesheet hours as a private CSV file under the export limits: the people the caller's timesheets.view grant covers, or a project's hours for its manager; never implied by timesheets.view (owner decisions D-23 (5), D-08; Z-34c)."
     matrix: "Timesheets: hours export (X for HR and project managers)"
+  employees.export:
+    description: Export the employee directory, as the caller's directory lists it, as a private CSV file under the export limits; never implied by employees.directory.view; held by no role by default (owner decisions D-08, D-75).
+    matrix: "People: directory export (X, no role by default)"
+  attendance.own_export:
+    description: Export one's own month of attendance as a private CSV file under the export limits; held by no role by default (owner decisions D-08, D-75).
+    matrix: "Attendance: own month export (X, no role by default)"
+  projects.own_export:
+    description: Export one's own hours by project and month as a private CSV file under the export limits; held by no role by default (owner decisions D-08, D-75).
+    matrix: "Projects: own hours export (X, no role by default)"
+  payroll.declarations.export:
+    description: Export a tax year's declarations for TDS as a private CSV file under the export limits; all-branch grants only, with a payroll read grant; held by no role by default (owner decisions D-08, D-75).
+    matrix: "Payroll: declarations export (X, no role by default)"
+  payroll.reimbursements.export:
+    description: Export the reimbursement claims, as payroll lists them, as a private CSV file under the export limits; all-branch grants only, with a payroll read grant; held by no role by default (owner decisions D-08, D-75).
+    matrix: "Payroll: reimbursements export (X, no role by default)"
+  payroll.loans.export:
+    description: Export the loan recovery schedule as a private CSV file under the export limits; all-branch grants only, with a payroll read grant; held by no role by default (owner decisions D-08, D-75).
+    matrix: "Payroll: loan recovery export (X, no role by default)"
+  assets.requests.export:
+    description: Export the asset requests the caller's assets grant reaches as a private CSV file under the export limits; held by no role by default (owner decisions D-08, D-75).
+    matrix: "Assets: requests export (X, no role by default)"
   timesheets.settings.manage:
     description: Manage the timesheet settings (deadline, reminders, daily note, reopening, Done %), company-wide; held by Organization admin and HR by default and usable in custom roles (owner decision D-23 (4); Z-34b).
     matrix: Timesheet settings (E for org admin and HR)

@@ -487,6 +487,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/asset-requests/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export the asset requests as CSV
+         * @description D-75 (owner decision 2026-12-26; D-08): Every request GET /asset-requests lists to the caller, every page: requester, kind, urgency, asset, details, status, raised and last updated dates and the resolution note. Kept as a private CSV export file of the caller's; it needs assets.requests.export besides the read access, held by no role by default.
+         */
+        readonly post: operations["exportAssetRequests"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/asset-summary": {
         readonly parameters: {
             readonly query?: never;
@@ -3007,6 +3027,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employees/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export the employee directory as CSV
+         * @description D-75 (owner decision 2026-12-26; D-08): The whole directory as GET /employees lists it to the caller, every page: code, name, work email, status, department, designation, branch, reporting manager and joining date (the date only where the caller may read the person's record). Kept as a private CSV export file of the caller's; it needs employees.export besides the read access, held by no role by default.
+         */
+        readonly post: operations["exportEmployeeDirectory"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/files/{fileId}/complete": {
         readonly parameters: {
             readonly query?: never;
@@ -5256,6 +5296,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/attendance/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export my month's attendance as CSV
+         * @description D-75 (owner decision 2026-12-26; D-08): The caller's own month as GET /me/attendance/days shows it: a row per day with the shift, first check-in and last check-out (company time), minutes worked, the marks, leave, work from home and a holiday. Kept as a private CSV export file of the caller's; it needs attendance.own_export besides the read access, held by no role by default.
+         */
+        readonly post: operations["exportMyAttendance"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/attendance/punches": {
         readonly parameters: {
             readonly query?: never;
@@ -6320,6 +6380,26 @@ export type paths = {
         readonly get: operations["getMyProjectHours"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/project-hours/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export my project hours as CSV
+         * @description D-75 (owner decision 2026-12-26; D-08): The caller's own hours by project as GET /me/project-hours shows them: client, project, project manager, this month's hours and all hours. Kept as a private CSV export file of the caller's; it needs projects.own_export besides the read access, held by no role by default.
+         */
+        readonly post: operations["exportMyProjectHours"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -7803,6 +7883,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/loans/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export the loan recovery schedule as CSV
+         * @description D-75 (owner decision 2026-12-26; D-08): Each active loan or advance GET /payroll/loans lists, a row per instalment of its recovery schedule: the period, the opening balance, principal, interest, instalment and closing balance. Kept as a private CSV export file of the caller's; it needs payroll.loans.export besides the read access, held by no role by default.
+         */
+        readonly post: operations["exportLoanRecoverySchedule"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/reimbursements": {
         readonly parameters: {
             readonly query?: never;
@@ -7883,6 +7983,26 @@ export type paths = {
          * @description An approved claim (409 not_pending) is paid with the next regular payroll run (IMP-112). Never one's own (403). A claim above its type's business limit needs the reason the excess is paid (422 /excessReason required; Z-26a, owner decision D-18 (1)).
          */
         readonly post: operations["verifyPayrollReimbursement"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/reimbursements/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export the reimbursement claims as CSV
+         * @description D-75 (owner decision 2026-12-26; D-08): Every claim GET /payroll/reimbursements lists: number, employee, category, purpose, expense date, amount, status, submitted date, approver, the payroll month it was paid in and the project. Kept as a private CSV export file of the caller's; it needs payroll.reimbursements.export besides the read access, held by no role by default.
+         */
+        readonly post: operations["exportPayrollReimbursements"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -9001,6 +9121,26 @@ export type paths = {
          */
         readonly put: operations["changeTaxDeclaration"];
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/tax-declarations/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export the tax declarations for TDS as CSV
+         * @description D-75 (owner decision 2026-12-26; D-08): The tax year's declarations as GET /payroll/tax-declarations lists them: each employee with the status, the regime, the total declared and when it last changed. Kept as a private CSV export file of the caller's; it needs payroll.declarations.export besides the read access, held by no role by default.
+         */
+        readonly post: operations["exportTaxDeclarations"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -16557,6 +16697,8 @@ export type components = {
          * @enum {string}
          */
         readonly LineCalc: "fixed" | "percent_ctc" | "percent_basic" | "balance";
+        /** @description No options; the file holds what the list shows the caller. */
+        readonly ListExportRequest: Record<string, never>;
         readonly LiveSession: {
             /**
              * Format: date-time
@@ -16972,6 +17114,10 @@ export type components = {
         };
         readonly MyAssetList: {
             readonly data: readonly components["schemas"]["MyAsset"][];
+        };
+        readonly MyAttendanceExportRequest: {
+            /** @description The month, YYYY-MM. */
+            readonly month: string;
         };
         /** @description The self-edit list only (recorded default, IMP-142). A field sent as null is cleared; one left out stays as it was. Any other property, an Aadhaar number included, is refused (422). */
         readonly MyContactPatch: {
@@ -21105,6 +21251,10 @@ export type components = {
             readonly submit: boolean;
             readonly values: components["schemas"]["TaxDeclarationValues"];
         };
+        readonly TaxDeclarationExportRequest: {
+            /** @description The year the tax year starts (2026 for 2026-27). The company's current tax year when absent. */
+            readonly taxYear?: number;
+        };
         readonly TaxDeclarationList: {
             readonly counts: {
                 readonly draft: number;
@@ -24269,6 +24419,48 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["AssetRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportAssetRequests: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["ListExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "asset-requests.csv",
+                     *       "rows": 42,
+                     *       "expiresAt": "2026-12-21T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
@@ -33262,6 +33454,48 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportEmployeeDirectory: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["ListExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "employee-directory.csv",
+                     *       "rows": 42,
+                     *       "expiresAt": "2026-12-21T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -42458,6 +42692,52 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly exportMyAttendance: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "month": "2026-11"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["MyAttendanceExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "my-attendance-2026-11.csv",
+                     *       "rows": 42,
+                     *       "expiresAt": "2026-12-21T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly punchMyAttendance: {
         readonly parameters: {
             readonly query?: never;
@@ -46351,6 +46631,48 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportMyProjectHours: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["ListExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "my-project-hours.csv",
+                     *       "rows": 42,
+                     *       "expiresAt": "2026-12-21T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -52006,6 +52328,48 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly exportLoanRecoverySchedule: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["ListExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "loan-recovery-schedule.csv",
+                     *       "rows": 42,
+                     *       "expiresAt": "2026-12-21T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listPayrollReimbursements: {
         readonly parameters: {
             readonly query?: {
@@ -52368,6 +52732,48 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["PayrollClaim"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportPayrollReimbursements: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["ListExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "reimbursement-claims.csv",
+                     *       "rows": 42,
+                     *       "expiresAt": "2026-12-21T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
@@ -57310,6 +57716,52 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportTaxDeclarations: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "taxYear": 2026
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TaxDeclarationExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "tax-declarations-2026-27.csv",
+                     *       "rows": 42,
+                     *       "expiresAt": "2026-12-21T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];

@@ -29,3 +29,4 @@ func (x problem) VisitRecordAssetMaintenanceResponse(w http.ResponseWriter) erro
 func (x problem) VisitListAssetDueDatesResponse(w http.ResponseWriter) error      { return x.Write(w) }
 func (x problem) VisitImportAssetsResponse(w http.ResponseWriter) error           { return x.Write(w) }
 func (x problem) VisitGetAssetSummaryResponse(w http.ResponseWriter) error        { return x.Write(w) }
+func (x problem) VisitExportAssetRequestsResponse(w http.ResponseWriter) error    { return x.Write(w) }

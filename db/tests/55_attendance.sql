@@ -111,6 +111,7 @@ SELECT pg_temp.assert_eq(pg_temp.value_as(repeat('a', 64), 'WITH u AS (DELETE FR
 -- Permissions.
 SELECT pg_temp.assert_eq((SELECT string_agg(role_key || ':' || permission_code || ':' || grant_kind, ',' ORDER BY role_key, permission_code, grant_kind) FROM app.default_role_permissions WHERE permission_code LIKE 'attendance.%'),
   -- 00176 (Z-32d, D-08): attendance.export, HR's by default (missed in Z-32d's checks, caught by checkpoint cp12).
-  'hr:attendance.export:use,hr:attendance.manage:use,hr:attendance.view:use,org_admin:attendance.export:may_assign,org_admin:attendance.manage:may_assign,org_admin:attendance.view:may_assign,payroll:attendance.view:use', 'the matrix''s attendance roles');
+  -- 00258 (D-75, D-08): the organisation administrator may assign the list export codes; no role uses them by default.
+  'hr:attendance.export:use,hr:attendance.manage:use,hr:attendance.view:use,org_admin:attendance.export:may_assign,org_admin:attendance.manage:may_assign,org_admin:attendance.own_export:may_assign,org_admin:attendance.view:may_assign,payroll:attendance.view:use', 'the matrix''s attendance roles');
 
 SELECT 'PASS 55_attendance' AS result;

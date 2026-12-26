@@ -67,3 +67,4 @@ func (x problem) VisitMapDeviceUserResponse(w http.ResponseWriter) error        
 func (x problem) VisitUnmapDeviceUserResponse(w http.ResponseWriter) error        { return x.Write(w) }
 func (x problem) VisitSetGeofenceResponse(w http.ResponseWriter) error            { return x.Write(w) }
 func (x problem) VisitEndRosterResponse(w http.ResponseWriter) error              { return x.Write(w) }
+func (x problem) VisitExportMyAttendanceResponse(w http.ResponseWriter) error     { return x.Write(w) }

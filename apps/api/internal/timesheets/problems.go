@@ -21,3 +21,4 @@ func (x problem) VisitListProjectTimesheetEntriesResponse(w http.ResponseWriter)
 	return x.Write(w)
 }
 func (x problem) VisitExportTimesheetHoursResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitExportMyProjectHoursResponse(w http.ResponseWriter) error { return x.Write(w) }

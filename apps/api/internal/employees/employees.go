@@ -22,6 +22,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage"
 )
 
 const (
@@ -31,7 +32,11 @@ const (
 )
 
 // Handlers serves the employee operations.
-type Handlers struct{ module.Base }
+type Handlers struct {
+	module.Base
+	// Store keeps the directory export (owner decisions D-75, D-08).
+	Store storage.Storage
+}
 
 type problem struct{ module.Problem }
 

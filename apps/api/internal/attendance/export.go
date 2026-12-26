@@ -168,32 +168,37 @@ func attendanceRegister(ctx context.Context, tx db.Tx, first time.Time, branch *
 			if d.Date.Before(p.joined) || (p.exited != nil && d.Date.After(*p.exited)) {
 				continue
 			}
-			marks := make([]string, 0, len(d.Marks))
-			for _, k := range d.Marks {
-				marks = append(marks, exportMarkWords[k])
-			}
-			shift, holiday, leaveName, correction, flag, wfh := "", "", "", "", "", ""
-			if d.Shift != nil {
-				shift = d.Shift.Name
-			}
-			if d.Holiday != nil {
-				holiday = *d.Holiday
-			}
-			if d.Leave != nil {
-				leaveName = *d.Leave
-			}
-			if d.WorkFromHome {
-				wfh = "Yes"
-			}
-			if d.Correction != nil {
-				correction = map[api.DayCorrection]string{api.DayCorrectionApproved: "Approved", api.DayCorrectionPending: "Pending"}[*d.Correction]
-			}
-			if d.Flag != nil {
-				flag = flagKindWords[d.Flag.Kind] + " (" + flagStatusWords[d.Flag.Status] + ")"
-			}
-			rows = append(rows, []string{p.code, p.name, d.Date.Format(time.DateOnly), dayKindWords[d.Kind], shift, clock(d.FirstIn), clock(d.LastOut),
-				strconv.Itoa(d.WorkedMinutes), strings.Join(marks, "; "), leaveName, wfh, holiday, correction, flag})
+			rows = append(rows, append([]string{p.code, p.name}, dayCells(d, clock)...))
 		}
 	}
 	return csvfile.Bytes(exportHeader, rows), len(rows), nil
+}
+
+// dayCells are a day's columns from Date on, as the register and the own export write them.
+func dayCells(d api.AttendanceDay, clock func(*time.Time) string) []string {
+	marks := make([]string, 0, len(d.Marks))
+	for _, k := range d.Marks {
+		marks = append(marks, exportMarkWords[k])
+	}
+	shift, holiday, leaveName, correction, flag, wfh := "", "", "", "", "", ""
+	if d.Shift != nil {
+		shift = d.Shift.Name
+	}
+	if d.Holiday != nil {
+		holiday = *d.Holiday
+	}
+	if d.Leave != nil {
+		leaveName = *d.Leave
+	}
+	if d.WorkFromHome {
+		wfh = "Yes"
+	}
+	if d.Correction != nil {
+		correction = map[api.DayCorrection]string{api.DayCorrectionApproved: "Approved", api.DayCorrectionPending: "Pending"}[*d.Correction]
+	}
+	if d.Flag != nil {
+		flag = flagKindWords[d.Flag.Kind] + " (" + flagStatusWords[d.Flag.Status] + ")"
+	}
+	return []string{d.Date.Format(time.DateOnly), dayKindWords[d.Kind], shift, clock(d.FirstIn), clock(d.LastOut),
+		strconv.Itoa(d.WorkedMinutes), strings.Join(marks, "; "), leaveName, wfh, holiday, correction, flag}
 }

@@ -913,8 +913,10 @@ SELECT pg_temp.assert_true(position('current_setting' IN pg_get_functiondef('app
 -- retention terms): 62 tenant, 29 sensitive.
 -- 00176 (Z-32d, D-08) adds attendance.export, not sensitive (as attendance.view): 63 tenant.
 -- 00186 (Z-34b, D-23 (4)) adds timesheets.settings.manage and 00187 (Z-34c, D-23 (5)) timesheets.export, neither sensitive: 65 tenant.
+-- 00258 (D-75, D-08) adds the seven list export codes; payroll.declarations.export, payroll.loans.export and
+-- payroll.reimbursements.export are sensitive (pay and tax data), the other four not: 72 tenant, 32 sensitive.
 SELECT pg_temp.assert_eq((SELECT count(*) FILTER (WHERE scope = 'tenant') || ' ' || count(*) FILTER (WHERE scope = 'platform') || ' ' || count(*) FILTER (WHERE sensitive)
-  FROM app.permission_codes), '65 3 29', 'permission catalogue counts');
+  FROM app.permission_codes), '72 3 32', 'permission catalogue counts');
 SELECT pg_temp.assert_fails($$INSERT INTO app.permission_codes (code, scope, delegation_policy) VALUES ('x.y', 'tenant', 'admin_assignable')$$, '23502', 'a code without sensitive');
 SELECT pg_temp.assert_fails($$INSERT INTO app.permission_codes VALUES ('x.y', 'tenant', 'not_assignable', false)$$, '23514', 'not_assignable tenant code');
 SELECT pg_temp.assert_eq((SELECT string_agg(r, ',') FROM unnest(ARRAY['acube_app', 'acube_auth', 'acube_platform']) r

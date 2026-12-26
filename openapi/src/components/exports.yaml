@@ -1,0 +1,24 @@
+# The list exports of owner decision D-75 (paths/exports.yaml).
+ListExportRequest:
+  type: object
+  additionalProperties: false
+  description: No options; the file holds what the list shows the caller.
+  properties: {}
+MyAttendanceExportRequest:
+  type: object
+  additionalProperties: false
+  required: [month]
+  properties:
+    month:
+      type: string
+      pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+      description: The month, YYYY-MM.
+TaxDeclarationExportRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    taxYear:
+      type: integer
+      minimum: 2000
+      maximum: 2100
+      description: The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.

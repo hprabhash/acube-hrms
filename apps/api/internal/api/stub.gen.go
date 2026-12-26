@@ -116,6 +116,10 @@ func (Unserved) ListAssetRequests(context.Context, ListAssetRequestsRequestObjec
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ExportAssetRequests(context.Context, ExportAssetRequestsRequestObject) (ExportAssetRequestsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) AdvanceAssetRequest(context.Context, AdvanceAssetRequestRequestObject) (AdvanceAssetRequestResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -421,6 +425,10 @@ func (Unserved) ListEmployees(context.Context, ListEmployeesRequestObject) (List
 }
 
 func (Unserved) CreateEmployee(context.Context, CreateEmployeeRequestObject) (CreateEmployeeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ExportEmployeeDirectory(context.Context, ExportEmployeeDirectoryRequestObject) (ExportEmployeeDirectoryResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -1240,6 +1248,10 @@ func (Unserved) ListMyAttendanceDays(context.Context, ListMyAttendanceDaysReques
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ExportMyAttendance(context.Context, ExportMyAttendanceRequestObject) (ExportMyAttendanceResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) PunchMyAttendance(context.Context, PunchMyAttendanceRequestObject) (PunchMyAttendanceResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1481,6 +1493,10 @@ func (Unserved) UpdateMyContact(context.Context, UpdateMyContactRequestObject) (
 }
 
 func (Unserved) GetMyProjectHours(context.Context, GetMyProjectHoursRequestObject) (GetMyProjectHoursResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ExportMyProjectHours(context.Context, ExportMyProjectHoursRequestObject) (ExportMyProjectHoursResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -1816,6 +1832,10 @@ func (Unserved) ListPayrollLoans(context.Context, ListPayrollLoansRequestObject)
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ExportLoanRecoverySchedule(context.Context, ExportLoanRecoveryScheduleRequestObject) (ExportLoanRecoveryScheduleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ApprovePayrollLoan(context.Context, ApprovePayrollLoanRequestObject) (ApprovePayrollLoanResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1833,6 +1853,10 @@ func (Unserved) SettlePayrollLoan(context.Context, SettlePayrollLoanRequestObjec
 }
 
 func (Unserved) ListPayrollReimbursements(context.Context, ListPayrollReimbursementsRequestObject) (ListPayrollReimbursementsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ExportPayrollReimbursements(context.Context, ExportPayrollReimbursementsRequestObject) (ExportPayrollReimbursementsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -2073,6 +2097,10 @@ func (Unserved) SetTaxDeclarationWindow(context.Context, SetTaxDeclarationWindow
 }
 
 func (Unserved) ListTaxDeclarations(context.Context, ListTaxDeclarationsRequestObject) (ListTaxDeclarationsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ExportTaxDeclarations(context.Context, ExportTaxDeclarationsRequestObject) (ExportTaxDeclarationsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

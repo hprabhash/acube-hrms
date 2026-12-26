@@ -109,3 +109,7 @@ func (x problem) VisitPushTaxProofsToPayrollResponse(w http.ResponseWriter) erro
 func (x problem) VisitListGradeBandsResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitSetGradeBandResponse(w http.ResponseWriter) error           { return x.Write(w) }
 func (x problem) VisitClearGradeBandResponse(w http.ResponseWriter) error         { return x.Write(w) }
+func (x problem) VisitExportTaxDeclarationsResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitExportLoanRecoveryScheduleResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}

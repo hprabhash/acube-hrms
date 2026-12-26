@@ -12185,6 +12185,9 @@ type LicenceWrite struct {
 // LineCalc fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly amount the structure splits (the gross: on the gross basis the CTC itself, on the with_employer_costs basis what is left of the CTC after the employer's costs; IMP-189); percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
 type LineCalc string
 
+// ListExportRequest No options; the file holds what the list shows the caller.
+type ListExportRequest = map[string]any
+
 // LiveSession defines model for LiveSession.
 type LiveSession struct {
 	// CreatedAt When they signed in.
@@ -12753,6 +12756,12 @@ type MyAsset struct {
 // MyAssetList defines model for MyAssetList.
 type MyAssetList struct {
 	Data []MyAsset `json:"data"`
+}
+
+// MyAttendanceExportRequest defines model for MyAttendanceExportRequest.
+type MyAttendanceExportRequest struct {
+	// Month The month, YYYY-MM.
+	Month string `json:"month"`
 }
 
 // MyContactPatch The self-edit list only (recorded default, IMP-142). A field sent as null is cleared; one left out stays as it was. Any other property, an Aadhaar number included, is refused (422).
@@ -18134,6 +18143,12 @@ type TaxDeclarationChange struct {
 	Values TaxDeclarationValues `json:"values"`
 }
 
+// TaxDeclarationExportRequest defines model for TaxDeclarationExportRequest.
+type TaxDeclarationExportRequest struct {
+	// TaxYear The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.
+	TaxYear *int `json:"taxYear,omitempty"`
+}
+
 // TaxDeclarationList defines model for TaxDeclarationList.
 type TaxDeclarationList struct {
 	Counts struct {
@@ -21964,6 +21979,9 @@ type DecideApprovalStepJSONRequestBody = ApprovalDecision
 // ImportAssetsJSONRequestBody defines body for ImportAssets for application/json ContentType.
 type ImportAssetsJSONRequestBody = AssetImport
 
+// ExportAssetRequestsJSONRequestBody defines body for ExportAssetRequests for application/json ContentType.
+type ExportAssetRequestsJSONRequestBody = ListExportRequest
+
 // AdvanceAssetRequestJSONRequestBody defines body for AdvanceAssetRequest for application/json ContentType.
 type AdvanceAssetRequestJSONRequestBody = AssetRequestAdvance
 
@@ -22080,6 +22098,9 @@ type UpdateEmployeeRecordSettingsJSONRequestBody = EmployeeRecordSettingsPut
 
 // CreateEmployeeJSONRequestBody defines body for CreateEmployee for application/json ContentType.
 type CreateEmployeeJSONRequestBody = EmployeeCreate
+
+// ExportEmployeeDirectoryJSONRequestBody defines body for ExportEmployeeDirectory for application/json ContentType.
+type ExportEmployeeDirectoryJSONRequestBody = ListExportRequest
 
 // UpdateEmployeeJSONRequestBody defines body for UpdateEmployee for application/json ContentType.
 type UpdateEmployeeJSONRequestBody = EmployeePatch
@@ -22348,6 +22369,9 @@ type CreateAssetRequestJSONRequestBody = AssetRequestWrite
 // RequestAttendanceCorrectionJSONRequestBody defines body for RequestAttendanceCorrection for application/json ContentType.
 type RequestAttendanceCorrectionJSONRequestBody = CorrectionCreate
 
+// ExportMyAttendanceJSONRequestBody defines body for ExportMyAttendance for application/json ContentType.
+type ExportMyAttendanceJSONRequestBody = MyAttendanceExportRequest
+
 // PunchMyAttendanceJSONRequestBody defines body for PunchMyAttendance for application/json ContentType.
 type PunchMyAttendanceJSONRequestBody = PunchCreate
 
@@ -22404,6 +22428,9 @@ type ChangeMyPasswordJSONRequestBody = ChangePasswordRequest
 
 // UpdateMyContactJSONRequestBody defines body for UpdateMyContact for application/json ContentType.
 type UpdateMyContactJSONRequestBody = MyContactPatch
+
+// ExportMyProjectHoursJSONRequestBody defines body for ExportMyProjectHours for application/json ContentType.
+type ExportMyProjectHoursJSONRequestBody = ListExportRequest
 
 // SubmitMyReimbursementJSONRequestBody defines body for SubmitMyReimbursement for application/json ContentType.
 type SubmitMyReimbursementJSONRequestBody = ClaimInput
@@ -22498,6 +22525,9 @@ type ExportPayrollForm130DraftJSONRequestBody = Form130DraftRequest
 // SetGradeBandJSONRequestBody defines body for SetGradeBand for application/json ContentType.
 type SetGradeBandJSONRequestBody = GradeBandWrite
 
+// ExportLoanRecoveryScheduleJSONRequestBody defines body for ExportLoanRecoverySchedule for application/json ContentType.
+type ExportLoanRecoveryScheduleJSONRequestBody = ListExportRequest
+
 // SetLoanPerquisiteTermsJSONRequestBody defines body for SetLoanPerquisiteTerms for application/json ContentType.
 type SetLoanPerquisiteTermsJSONRequestBody = LoanPerquisiteTermsInput
 
@@ -22506,6 +22536,9 @@ type RejectPayrollLoanJSONRequestBody = LoanReason
 
 // SettlePayrollLoanJSONRequestBody defines body for SettlePayrollLoan for application/json ContentType.
 type SettlePayrollLoanJSONRequestBody = LoanReason
+
+// ExportPayrollReimbursementsJSONRequestBody defines body for ExportPayrollReimbursements for application/json ContentType.
+type ExportPayrollReimbursementsJSONRequestBody = ListExportRequest
 
 // RejectPayrollReimbursementJSONRequestBody defines body for RejectPayrollReimbursement for application/json ContentType.
 type RejectPayrollReimbursementJSONRequestBody = LoanReason
@@ -22578,6 +22611,9 @@ type AddStatutoryRuleVersionJSONRequestBody = StatutoryRuleVersionCreate
 
 // SetTaxDeclarationWindowJSONRequestBody defines body for SetTaxDeclarationWindow for application/json ContentType.
 type SetTaxDeclarationWindowJSONRequestBody = TaxDeclarationWindow
+
+// ExportTaxDeclarationsJSONRequestBody defines body for ExportTaxDeclarations for application/json ContentType.
+type ExportTaxDeclarationsJSONRequestBody = TaxDeclarationExportRequest
 
 // ChangeTaxDeclarationJSONRequestBody defines body for ChangeTaxDeclaration for application/json ContentType.
 type ChangeTaxDeclarationJSONRequestBody = TaxDeclarationChange
@@ -23271,6 +23307,9 @@ type ServerInterface interface {
 	// ListAssetRequests Requests to IT
 	// (GET /asset-requests)
 	ListAssetRequests(w http.ResponseWriter, r *http.Request, params ListAssetRequestsParams)
+	// ExportAssetRequests Export the asset requests as CSV
+	// (POST /asset-requests/exports)
+	ExportAssetRequests(w http.ResponseWriter, r *http.Request)
 	// AdvanceAssetRequest Move a request to its next stage
 	// (POST /asset-requests/{requestId}/advance)
 	AdvanceAssetRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
@@ -23502,6 +23541,9 @@ type ServerInterface interface {
 	// CreateEmployee Create an employee
 	// (POST /employees)
 	CreateEmployee(w http.ResponseWriter, r *http.Request, params CreateEmployeeParams)
+	// ExportEmployeeDirectory Export the employee directory as CSV
+	// (POST /employees/exports)
+	ExportEmployeeDirectory(w http.ResponseWriter, r *http.Request)
 	// GetEmployee An employee record
 	// (GET /employees/{employeeId})
 	GetEmployee(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
@@ -24114,6 +24156,9 @@ type ServerInterface interface {
 	// ListMyAttendanceDays My attendance for a month
 	// (GET /me/attendance/days)
 	ListMyAttendanceDays(w http.ResponseWriter, r *http.Request, params ListMyAttendanceDaysParams)
+	// ExportMyAttendance Export my month's attendance as CSV
+	// (POST /me/attendance/exports)
+	ExportMyAttendance(w http.ResponseWriter, r *http.Request)
 	// PunchMyAttendance Check in or out
 	// (POST /me/attendance/punches)
 	PunchMyAttendance(w http.ResponseWriter, r *http.Request, params PunchMyAttendanceParams)
@@ -24297,6 +24342,9 @@ type ServerInterface interface {
 	// GetMyProjectHours My hours by project
 	// (GET /me/project-hours)
 	GetMyProjectHours(w http.ResponseWriter, r *http.Request)
+	// ExportMyProjectHours Export my project hours as CSV
+	// (POST /me/project-hours/exports)
+	ExportMyProjectHours(w http.ResponseWriter, r *http.Request)
 	// GetMyReimbursements My reimbursement claims
 	// (GET /me/reimbursements)
 	GetMyReimbursements(w http.ResponseWriter, r *http.Request)
@@ -24546,6 +24594,9 @@ type ServerInterface interface {
 	// ListPayrollLoans Loans and advances
 	// (GET /payroll/loans)
 	ListPayrollLoans(w http.ResponseWriter, r *http.Request)
+	// ExportLoanRecoverySchedule Export the loan recovery schedule as CSV
+	// (POST /payroll/loans/exports)
+	ExportLoanRecoverySchedule(w http.ResponseWriter, r *http.Request)
 	// ApprovePayrollLoan Approve a request
 	// (POST /payroll/loans/{loanId}/approve)
 	ApprovePayrollLoan(w http.ResponseWriter, r *http.Request, loanId openapi_types.UUID)
@@ -24561,6 +24612,9 @@ type ServerInterface interface {
 	// ListPayrollReimbursements Reimbursement claims
 	// (GET /payroll/reimbursements)
 	ListPayrollReimbursements(w http.ResponseWriter, r *http.Request, params ListPayrollReimbursementsParams)
+	// ExportPayrollReimbursements Export the reimbursement claims as CSV
+	// (POST /payroll/reimbursements/exports)
+	ExportPayrollReimbursements(w http.ResponseWriter, r *http.Request)
 	// RejectPayrollReimbursement Reject a claim
 	// (POST /payroll/reimbursements/{claimId}/reject)
 	RejectPayrollReimbursement(w http.ResponseWriter, r *http.Request, claimId openapi_types.UUID)
@@ -24741,6 +24795,9 @@ type ServerInterface interface {
 	// ListTaxDeclarations Everyone's tax declarations
 	// (GET /payroll/tax-declarations)
 	ListTaxDeclarations(w http.ResponseWriter, r *http.Request, params ListTaxDeclarationsParams)
+	// ExportTaxDeclarations Export the tax declarations for TDS as CSV
+	// (POST /payroll/tax-declarations/exports)
+	ExportTaxDeclarations(w http.ResponseWriter, r *http.Request)
 	// GetTaxDeclaration One person's tax declaration
 	// (GET /payroll/tax-declarations/{employeeId})
 	GetTaxDeclaration(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params GetTaxDeclarationParams)
@@ -25394,6 +25451,12 @@ func (_ Unimplemented) ListAssetRequests(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ExportAssetRequests Export the asset requests as CSV
+// (POST /asset-requests/exports)
+func (_ Unimplemented) ExportAssetRequests(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // AdvanceAssetRequest Move a request to its next stage
 // (POST /asset-requests/{requestId}/advance)
 func (_ Unimplemented) AdvanceAssetRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
@@ -25853,6 +25916,12 @@ func (_ Unimplemented) ListEmployees(w http.ResponseWriter, r *http.Request, par
 // CreateEmployee Create an employee
 // (POST /employees)
 func (_ Unimplemented) CreateEmployee(w http.ResponseWriter, r *http.Request, params CreateEmployeeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportEmployeeDirectory Export the employee directory as CSV
+// (POST /employees/exports)
+func (_ Unimplemented) ExportEmployeeDirectory(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27080,6 +27149,12 @@ func (_ Unimplemented) ListMyAttendanceDays(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ExportMyAttendance Export my month's attendance as CSV
+// (POST /me/attendance/exports)
+func (_ Unimplemented) ExportMyAttendance(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PunchMyAttendance Check in or out
 // (POST /me/attendance/punches)
 func (_ Unimplemented) PunchMyAttendance(w http.ResponseWriter, r *http.Request, params PunchMyAttendanceParams) {
@@ -27443,6 +27518,12 @@ func (_ Unimplemented) UpdateMyContact(w http.ResponseWriter, r *http.Request, p
 // GetMyProjectHours My hours by project
 // (GET /me/project-hours)
 func (_ Unimplemented) GetMyProjectHours(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportMyProjectHours Export my project hours as CSV
+// (POST /me/project-hours/exports)
+func (_ Unimplemented) ExportMyProjectHours(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27944,6 +28025,12 @@ func (_ Unimplemented) ListPayrollLoans(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ExportLoanRecoverySchedule Export the loan recovery schedule as CSV
+// (POST /payroll/loans/exports)
+func (_ Unimplemented) ExportLoanRecoverySchedule(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ApprovePayrollLoan Approve a request
 // (POST /payroll/loans/{loanId}/approve)
 func (_ Unimplemented) ApprovePayrollLoan(w http.ResponseWriter, r *http.Request, loanId openapi_types.UUID) {
@@ -27971,6 +28058,12 @@ func (_ Unimplemented) SettlePayrollLoan(w http.ResponseWriter, r *http.Request,
 // ListPayrollReimbursements Reimbursement claims
 // (GET /payroll/reimbursements)
 func (_ Unimplemented) ListPayrollReimbursements(w http.ResponseWriter, r *http.Request, params ListPayrollReimbursementsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportPayrollReimbursements Export the reimbursement claims as CSV
+// (POST /payroll/reimbursements/exports)
+func (_ Unimplemented) ExportPayrollReimbursements(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28331,6 +28424,12 @@ func (_ Unimplemented) SetTaxDeclarationWindow(w http.ResponseWriter, r *http.Re
 // ListTaxDeclarations Everyone's tax declarations
 // (GET /payroll/tax-declarations)
 func (_ Unimplemented) ListTaxDeclarations(w http.ResponseWriter, r *http.Request, params ListTaxDeclarationsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportTaxDeclarations Export the tax declarations for TDS as CSV
+// (POST /payroll/tax-declarations/exports)
+func (_ Unimplemented) ExportTaxDeclarations(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -30157,6 +30256,20 @@ func (siw *ServerInterfaceWrapper) ListAssetRequests(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAssetRequests(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportAssetRequests operation middleware
+func (siw *ServerInterfaceWrapper) ExportAssetRequests(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportAssetRequests(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -32963,6 +33076,20 @@ func (siw *ServerInterfaceWrapper) CreateEmployee(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateEmployee(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportEmployeeDirectory operation middleware
+func (siw *ServerInterfaceWrapper) ExportEmployeeDirectory(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportEmployeeDirectory(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -40132,6 +40259,20 @@ func (siw *ServerInterfaceWrapper) ListMyAttendanceDays(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// ExportMyAttendance operation middleware
+func (siw *ServerInterfaceWrapper) ExportMyAttendance(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportMyAttendance(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PunchMyAttendance operation middleware
 func (siw *ServerInterfaceWrapper) PunchMyAttendance(w http.ResponseWriter, r *http.Request) {
 
@@ -41832,6 +41973,20 @@ func (siw *ServerInterfaceWrapper) GetMyProjectHours(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMyProjectHours(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportMyProjectHours operation middleware
+func (siw *ServerInterfaceWrapper) ExportMyProjectHours(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportMyProjectHours(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -44257,6 +44412,20 @@ func (siw *ServerInterfaceWrapper) ListPayrollLoans(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ExportLoanRecoverySchedule operation middleware
+func (siw *ServerInterfaceWrapper) ExportLoanRecoverySchedule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportLoanRecoverySchedule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ApprovePayrollLoan operation middleware
 func (siw *ServerInterfaceWrapper) ApprovePayrollLoan(w http.ResponseWriter, r *http.Request) {
 
@@ -44385,6 +44554,20 @@ func (siw *ServerInterfaceWrapper) ListPayrollReimbursements(w http.ResponseWrit
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListPayrollReimbursements(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportPayrollReimbursements operation middleware
+func (siw *ServerInterfaceWrapper) ExportPayrollReimbursements(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportPayrollReimbursements(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -46180,6 +46363,20 @@ func (siw *ServerInterfaceWrapper) ListTaxDeclarations(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListTaxDeclarations(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportTaxDeclarations operation middleware
+func (siw *ServerInterfaceWrapper) ExportTaxDeclarations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportTaxDeclarations(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -52225,6 +52422,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/role-grant-requests/{requestId}/cancel", wrapper.CancelRoleGrantRequest)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/employees/exports", wrapper.ExportEmployeeDirectory)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/employees", wrapper.ListEmployees)
 	})
 	r.Group(func(r chi.Router) {
@@ -52564,6 +52764,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/me/attendance/punches", wrapper.PunchMyAttendance)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/attendance/exports", wrapper.ExportMyAttendance)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/attendance/days", wrapper.ListMyAttendanceDays)
 	})
 	r.Group(func(r chi.Router) {
@@ -52610,6 +52813,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/timesheets", wrapper.ListMyTimesheetWeeks)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/project-hours/exports", wrapper.ExportMyProjectHours)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/project-hours", wrapper.GetMyProjectHours)
@@ -52852,6 +53058,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/me/tax-statement", wrapper.GetMyTaxStatement)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/tax-declarations/exports", wrapper.ExportTaxDeclarations)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/tax-declarations", wrapper.ListTaxDeclarations)
 	})
 	r.Group(func(r chi.Router) {
@@ -52934,6 +53143,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/team/reimbursements", wrapper.ListTeamReimbursements)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/reimbursements/exports", wrapper.ExportPayrollReimbursements)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/reimbursements", wrapper.ListPayrollReimbursements)
@@ -53311,6 +53523,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/helpdesk/settings", wrapper.UpdateHelpdeskSettings)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/loans/exports", wrapper.ExportLoanRecoverySchedule)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/loans", wrapper.ListPayrollLoans)
 	})
 	r.Group(func(r chi.Router) {
@@ -53567,6 +53782,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/accessory-settings", wrapper.UpdateAccessorySettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/asset-requests/exports", wrapper.ExportAssetRequests)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/asset-requests", wrapper.ListAssetRequests)
@@ -59649,6 +59867,248 @@ type ListAssetRequestsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListAssetRequestsdefaultApplicationProblemPlusJSONResponse) VisitListAssetRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAssetRequestsRequestObject struct {
+	Body *ExportAssetRequestsJSONRequestBody
+}
+
+type ExportAssetRequestsResponseObject interface {
+	VisitExportAssetRequestsResponse(w http.ResponseWriter) error
+}
+
+type ExportAssetRequests200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ExportAssetRequests200JSONResponse struct {
+	Body    SavedReportExport
+	Headers ExportAssetRequests200ResponseHeaders
+}
+
+func (response ExportAssetRequests200JSONResponse) VisitExportAssetRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAssetRequests401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAssetRequests401ApplicationProblemPlusJSONResponse) VisitExportAssetRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAssetRequests403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAssetRequests403ApplicationProblemPlusJSONResponse) VisitExportAssetRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAssetRequests404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAssetRequests404ApplicationProblemPlusJSONResponse) VisitExportAssetRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAssetRequests409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAssetRequests409ApplicationProblemPlusJSONResponse) VisitExportAssetRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAssetRequests422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAssetRequests422ApplicationProblemPlusJSONResponse) VisitExportAssetRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAssetRequests429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAssetRequests429ApplicationProblemPlusJSONResponse) VisitExportAssetRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAssetRequestsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ExportAssetRequestsdefaultApplicationProblemPlusJSONResponse) VisitExportAssetRequestsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -75646,6 +76106,248 @@ type CreateEmployeedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateEmployeedefaultApplicationProblemPlusJSONResponse) VisitCreateEmployeeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportEmployeeDirectoryRequestObject struct {
+	Body *ExportEmployeeDirectoryJSONRequestBody
+}
+
+type ExportEmployeeDirectoryResponseObject interface {
+	VisitExportEmployeeDirectoryResponse(w http.ResponseWriter) error
+}
+
+type ExportEmployeeDirectory200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ExportEmployeeDirectory200JSONResponse struct {
+	Body    SavedReportExport
+	Headers ExportEmployeeDirectory200ResponseHeaders
+}
+
+func (response ExportEmployeeDirectory200JSONResponse) VisitExportEmployeeDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportEmployeeDirectory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportEmployeeDirectory401ApplicationProblemPlusJSONResponse) VisitExportEmployeeDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportEmployeeDirectory403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportEmployeeDirectory403ApplicationProblemPlusJSONResponse) VisitExportEmployeeDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportEmployeeDirectory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportEmployeeDirectory404ApplicationProblemPlusJSONResponse) VisitExportEmployeeDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportEmployeeDirectory409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ExportEmployeeDirectory409ApplicationProblemPlusJSONResponse) VisitExportEmployeeDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportEmployeeDirectory422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportEmployeeDirectory422ApplicationProblemPlusJSONResponse) VisitExportEmployeeDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportEmployeeDirectory429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ExportEmployeeDirectory429ApplicationProblemPlusJSONResponse) VisitExportEmployeeDirectoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportEmployeeDirectorydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ExportEmployeeDirectorydefaultApplicationProblemPlusJSONResponse) VisitExportEmployeeDirectoryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -120818,6 +121520,248 @@ func (response ListMyAttendanceDaysdefaultApplicationProblemPlusJSONResponse) Vi
 	return err
 }
 
+type ExportMyAttendanceRequestObject struct {
+	Body *ExportMyAttendanceJSONRequestBody
+}
+
+type ExportMyAttendanceResponseObject interface {
+	VisitExportMyAttendanceResponse(w http.ResponseWriter) error
+}
+
+type ExportMyAttendance200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ExportMyAttendance200JSONResponse struct {
+	Body    SavedReportExport
+	Headers ExportMyAttendance200ResponseHeaders
+}
+
+func (response ExportMyAttendance200JSONResponse) VisitExportMyAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyAttendance401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportMyAttendance401ApplicationProblemPlusJSONResponse) VisitExportMyAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyAttendance403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportMyAttendance403ApplicationProblemPlusJSONResponse) VisitExportMyAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyAttendance404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportMyAttendance404ApplicationProblemPlusJSONResponse) VisitExportMyAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyAttendance409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ExportMyAttendance409ApplicationProblemPlusJSONResponse) VisitExportMyAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyAttendance422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportMyAttendance422ApplicationProblemPlusJSONResponse) VisitExportMyAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyAttendance429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ExportMyAttendance429ApplicationProblemPlusJSONResponse) VisitExportMyAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyAttendancedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ExportMyAttendancedefaultApplicationProblemPlusJSONResponse) VisitExportMyAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PunchMyAttendanceRequestObject struct {
 	Params PunchMyAttendanceParams
 	Body   *PunchMyAttendanceJSONRequestBody
@@ -132055,6 +132999,248 @@ type GetMyProjectHoursdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetMyProjectHoursdefaultApplicationProblemPlusJSONResponse) VisitGetMyProjectHoursResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyProjectHoursRequestObject struct {
+	Body *ExportMyProjectHoursJSONRequestBody
+}
+
+type ExportMyProjectHoursResponseObject interface {
+	VisitExportMyProjectHoursResponse(w http.ResponseWriter) error
+}
+
+type ExportMyProjectHours200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ExportMyProjectHours200JSONResponse struct {
+	Body    SavedReportExport
+	Headers ExportMyProjectHours200ResponseHeaders
+}
+
+func (response ExportMyProjectHours200JSONResponse) VisitExportMyProjectHoursResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyProjectHours401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportMyProjectHours401ApplicationProblemPlusJSONResponse) VisitExportMyProjectHoursResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyProjectHours403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportMyProjectHours403ApplicationProblemPlusJSONResponse) VisitExportMyProjectHoursResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyProjectHours404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportMyProjectHours404ApplicationProblemPlusJSONResponse) VisitExportMyProjectHoursResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyProjectHours409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ExportMyProjectHours409ApplicationProblemPlusJSONResponse) VisitExportMyProjectHoursResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyProjectHours422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportMyProjectHours422ApplicationProblemPlusJSONResponse) VisitExportMyProjectHoursResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyProjectHours429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ExportMyProjectHours429ApplicationProblemPlusJSONResponse) VisitExportMyProjectHoursResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMyProjectHoursdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ExportMyProjectHoursdefaultApplicationProblemPlusJSONResponse) VisitExportMyProjectHoursResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -148649,6 +149835,248 @@ func (response ListPayrollLoansdefaultApplicationProblemPlusJSONResponse) VisitL
 	return err
 }
 
+type ExportLoanRecoveryScheduleRequestObject struct {
+	Body *ExportLoanRecoveryScheduleJSONRequestBody
+}
+
+type ExportLoanRecoveryScheduleResponseObject interface {
+	VisitExportLoanRecoveryScheduleResponse(w http.ResponseWriter) error
+}
+
+type ExportLoanRecoverySchedule200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ExportLoanRecoverySchedule200JSONResponse struct {
+	Body    SavedReportExport
+	Headers ExportLoanRecoverySchedule200ResponseHeaders
+}
+
+func (response ExportLoanRecoverySchedule200JSONResponse) VisitExportLoanRecoveryScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportLoanRecoverySchedule401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportLoanRecoverySchedule401ApplicationProblemPlusJSONResponse) VisitExportLoanRecoveryScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportLoanRecoverySchedule403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportLoanRecoverySchedule403ApplicationProblemPlusJSONResponse) VisitExportLoanRecoveryScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportLoanRecoverySchedule404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportLoanRecoverySchedule404ApplicationProblemPlusJSONResponse) VisitExportLoanRecoveryScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportLoanRecoverySchedule409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ExportLoanRecoverySchedule409ApplicationProblemPlusJSONResponse) VisitExportLoanRecoveryScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportLoanRecoverySchedule422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportLoanRecoverySchedule422ApplicationProblemPlusJSONResponse) VisitExportLoanRecoveryScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportLoanRecoverySchedule429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ExportLoanRecoverySchedule429ApplicationProblemPlusJSONResponse) VisitExportLoanRecoveryScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportLoanRecoveryScheduledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ExportLoanRecoveryScheduledefaultApplicationProblemPlusJSONResponse) VisitExportLoanRecoveryScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ApprovePayrollLoanRequestObject struct {
 	LoanId openapi_types.UUID `json:"loanId"`
 }
@@ -149742,6 +151170,248 @@ type ListPayrollReimbursementsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListPayrollReimbursementsdefaultApplicationProblemPlusJSONResponse) VisitListPayrollReimbursementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollReimbursementsRequestObject struct {
+	Body *ExportPayrollReimbursementsJSONRequestBody
+}
+
+type ExportPayrollReimbursementsResponseObject interface {
+	VisitExportPayrollReimbursementsResponse(w http.ResponseWriter) error
+}
+
+type ExportPayrollReimbursements200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ExportPayrollReimbursements200JSONResponse struct {
+	Body    SavedReportExport
+	Headers ExportPayrollReimbursements200ResponseHeaders
+}
+
+func (response ExportPayrollReimbursements200JSONResponse) VisitExportPayrollReimbursementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollReimbursements401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollReimbursements401ApplicationProblemPlusJSONResponse) VisitExportPayrollReimbursementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollReimbursements403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollReimbursements403ApplicationProblemPlusJSONResponse) VisitExportPayrollReimbursementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollReimbursements404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollReimbursements404ApplicationProblemPlusJSONResponse) VisitExportPayrollReimbursementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollReimbursements409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollReimbursements409ApplicationProblemPlusJSONResponse) VisitExportPayrollReimbursementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollReimbursements422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollReimbursements422ApplicationProblemPlusJSONResponse) VisitExportPayrollReimbursementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollReimbursements429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollReimbursements429ApplicationProblemPlusJSONResponse) VisitExportPayrollReimbursementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollReimbursementsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ExportPayrollReimbursementsdefaultApplicationProblemPlusJSONResponse) VisitExportPayrollReimbursementsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -162743,6 +164413,248 @@ type ListTaxDeclarationsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListTaxDeclarationsdefaultApplicationProblemPlusJSONResponse) VisitListTaxDeclarationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportTaxDeclarationsRequestObject struct {
+	Body *ExportTaxDeclarationsJSONRequestBody
+}
+
+type ExportTaxDeclarationsResponseObject interface {
+	VisitExportTaxDeclarationsResponse(w http.ResponseWriter) error
+}
+
+type ExportTaxDeclarations200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ExportTaxDeclarations200JSONResponse struct {
+	Body    SavedReportExport
+	Headers ExportTaxDeclarations200ResponseHeaders
+}
+
+func (response ExportTaxDeclarations200JSONResponse) VisitExportTaxDeclarationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportTaxDeclarations401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportTaxDeclarations401ApplicationProblemPlusJSONResponse) VisitExportTaxDeclarationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportTaxDeclarations403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportTaxDeclarations403ApplicationProblemPlusJSONResponse) VisitExportTaxDeclarationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportTaxDeclarations404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportTaxDeclarations404ApplicationProblemPlusJSONResponse) VisitExportTaxDeclarationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportTaxDeclarations409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ExportTaxDeclarations409ApplicationProblemPlusJSONResponse) VisitExportTaxDeclarationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportTaxDeclarations422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportTaxDeclarations422ApplicationProblemPlusJSONResponse) VisitExportTaxDeclarationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportTaxDeclarations429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ExportTaxDeclarations429ApplicationProblemPlusJSONResponse) VisitExportTaxDeclarationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportTaxDeclarationsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ExportTaxDeclarationsdefaultApplicationProblemPlusJSONResponse) VisitExportTaxDeclarationsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -196413,6 +198325,9 @@ type StrictServerInterface interface {
 	// ListAssetRequests Requests to IT
 	// (GET /asset-requests)
 	ListAssetRequests(ctx context.Context, request ListAssetRequestsRequestObject) (ListAssetRequestsResponseObject, error)
+	// ExportAssetRequests Export the asset requests as CSV
+	// (POST /asset-requests/exports)
+	ExportAssetRequests(ctx context.Context, request ExportAssetRequestsRequestObject) (ExportAssetRequestsResponseObject, error)
 	// AdvanceAssetRequest Move a request to its next stage
 	// (POST /asset-requests/{requestId}/advance)
 	AdvanceAssetRequest(ctx context.Context, request AdvanceAssetRequestRequestObject) (AdvanceAssetRequestResponseObject, error)
@@ -196644,6 +198559,9 @@ type StrictServerInterface interface {
 	// CreateEmployee Create an employee
 	// (POST /employees)
 	CreateEmployee(ctx context.Context, request CreateEmployeeRequestObject) (CreateEmployeeResponseObject, error)
+	// ExportEmployeeDirectory Export the employee directory as CSV
+	// (POST /employees/exports)
+	ExportEmployeeDirectory(ctx context.Context, request ExportEmployeeDirectoryRequestObject) (ExportEmployeeDirectoryResponseObject, error)
 	// GetEmployee An employee record
 	// (GET /employees/{employeeId})
 	GetEmployee(ctx context.Context, request GetEmployeeRequestObject) (GetEmployeeResponseObject, error)
@@ -197256,6 +199174,9 @@ type StrictServerInterface interface {
 	// ListMyAttendanceDays My attendance for a month
 	// (GET /me/attendance/days)
 	ListMyAttendanceDays(ctx context.Context, request ListMyAttendanceDaysRequestObject) (ListMyAttendanceDaysResponseObject, error)
+	// ExportMyAttendance Export my month's attendance as CSV
+	// (POST /me/attendance/exports)
+	ExportMyAttendance(ctx context.Context, request ExportMyAttendanceRequestObject) (ExportMyAttendanceResponseObject, error)
 	// PunchMyAttendance Check in or out
 	// (POST /me/attendance/punches)
 	PunchMyAttendance(ctx context.Context, request PunchMyAttendanceRequestObject) (PunchMyAttendanceResponseObject, error)
@@ -197439,6 +199360,9 @@ type StrictServerInterface interface {
 	// GetMyProjectHours My hours by project
 	// (GET /me/project-hours)
 	GetMyProjectHours(ctx context.Context, request GetMyProjectHoursRequestObject) (GetMyProjectHoursResponseObject, error)
+	// ExportMyProjectHours Export my project hours as CSV
+	// (POST /me/project-hours/exports)
+	ExportMyProjectHours(ctx context.Context, request ExportMyProjectHoursRequestObject) (ExportMyProjectHoursResponseObject, error)
 	// GetMyReimbursements My reimbursement claims
 	// (GET /me/reimbursements)
 	GetMyReimbursements(ctx context.Context, request GetMyReimbursementsRequestObject) (GetMyReimbursementsResponseObject, error)
@@ -197688,6 +199612,9 @@ type StrictServerInterface interface {
 	// ListPayrollLoans Loans and advances
 	// (GET /payroll/loans)
 	ListPayrollLoans(ctx context.Context, request ListPayrollLoansRequestObject) (ListPayrollLoansResponseObject, error)
+	// ExportLoanRecoverySchedule Export the loan recovery schedule as CSV
+	// (POST /payroll/loans/exports)
+	ExportLoanRecoverySchedule(ctx context.Context, request ExportLoanRecoveryScheduleRequestObject) (ExportLoanRecoveryScheduleResponseObject, error)
 	// ApprovePayrollLoan Approve a request
 	// (POST /payroll/loans/{loanId}/approve)
 	ApprovePayrollLoan(ctx context.Context, request ApprovePayrollLoanRequestObject) (ApprovePayrollLoanResponseObject, error)
@@ -197703,6 +199630,9 @@ type StrictServerInterface interface {
 	// ListPayrollReimbursements Reimbursement claims
 	// (GET /payroll/reimbursements)
 	ListPayrollReimbursements(ctx context.Context, request ListPayrollReimbursementsRequestObject) (ListPayrollReimbursementsResponseObject, error)
+	// ExportPayrollReimbursements Export the reimbursement claims as CSV
+	// (POST /payroll/reimbursements/exports)
+	ExportPayrollReimbursements(ctx context.Context, request ExportPayrollReimbursementsRequestObject) (ExportPayrollReimbursementsResponseObject, error)
 	// RejectPayrollReimbursement Reject a claim
 	// (POST /payroll/reimbursements/{claimId}/reject)
 	RejectPayrollReimbursement(ctx context.Context, request RejectPayrollReimbursementRequestObject) (RejectPayrollReimbursementResponseObject, error)
@@ -197883,6 +199813,9 @@ type StrictServerInterface interface {
 	// ListTaxDeclarations Everyone's tax declarations
 	// (GET /payroll/tax-declarations)
 	ListTaxDeclarations(ctx context.Context, request ListTaxDeclarationsRequestObject) (ListTaxDeclarationsResponseObject, error)
+	// ExportTaxDeclarations Export the tax declarations for TDS as CSV
+	// (POST /payroll/tax-declarations/exports)
+	ExportTaxDeclarations(ctx context.Context, request ExportTaxDeclarationsRequestObject) (ExportTaxDeclarationsResponseObject, error)
 	// GetTaxDeclaration One person's tax declaration
 	// (GET /payroll/tax-declarations/{employeeId})
 	GetTaxDeclaration(ctx context.Context, request GetTaxDeclarationRequestObject) (GetTaxDeclarationResponseObject, error)
@@ -199186,6 +201119,37 @@ func (sh *strictHandler) ListAssetRequests(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAssetRequestsResponseObject); ok {
 		if err := validResponse.VisitListAssetRequestsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportAssetRequests operation middleware
+func (sh *strictHandler) ExportAssetRequests(w http.ResponseWriter, r *http.Request) {
+	var request ExportAssetRequestsRequestObject
+
+	var body ExportAssetRequestsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportAssetRequests(ctx, request.(ExportAssetRequestsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportAssetRequests")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportAssetRequestsResponseObject); ok {
+		if err := validResponse.VisitExportAssetRequestsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -201423,6 +203387,37 @@ func (sh *strictHandler) CreateEmployee(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateEmployeeResponseObject); ok {
 		if err := validResponse.VisitCreateEmployeeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportEmployeeDirectory operation middleware
+func (sh *strictHandler) ExportEmployeeDirectory(w http.ResponseWriter, r *http.Request) {
+	var request ExportEmployeeDirectoryRequestObject
+
+	var body ExportEmployeeDirectoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportEmployeeDirectory(ctx, request.(ExportEmployeeDirectoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportEmployeeDirectory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportEmployeeDirectoryResponseObject); ok {
+		if err := validResponse.VisitExportEmployeeDirectoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -207375,6 +209370,37 @@ func (sh *strictHandler) ListMyAttendanceDays(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// ExportMyAttendance operation middleware
+func (sh *strictHandler) ExportMyAttendance(w http.ResponseWriter, r *http.Request) {
+	var request ExportMyAttendanceRequestObject
+
+	var body ExportMyAttendanceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportMyAttendance(ctx, request.(ExportMyAttendanceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportMyAttendance")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportMyAttendanceResponseObject); ok {
+		if err := validResponse.VisitExportMyAttendanceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PunchMyAttendance operation middleware
 func (sh *strictHandler) PunchMyAttendance(w http.ResponseWriter, r *http.Request, params PunchMyAttendanceParams) {
 	var request PunchMyAttendanceRequestObject
@@ -209035,6 +211061,37 @@ func (sh *strictHandler) GetMyProjectHours(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMyProjectHoursResponseObject); ok {
 		if err := validResponse.VisitGetMyProjectHoursResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportMyProjectHours operation middleware
+func (sh *strictHandler) ExportMyProjectHours(w http.ResponseWriter, r *http.Request) {
+	var request ExportMyProjectHoursRequestObject
+
+	var body ExportMyProjectHoursJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportMyProjectHours(ctx, request.(ExportMyProjectHoursRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportMyProjectHours")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportMyProjectHoursResponseObject); ok {
+		if err := validResponse.VisitExportMyProjectHoursResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -211377,6 +213434,37 @@ func (sh *strictHandler) ListPayrollLoans(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// ExportLoanRecoverySchedule operation middleware
+func (sh *strictHandler) ExportLoanRecoverySchedule(w http.ResponseWriter, r *http.Request) {
+	var request ExportLoanRecoveryScheduleRequestObject
+
+	var body ExportLoanRecoveryScheduleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportLoanRecoverySchedule(ctx, request.(ExportLoanRecoveryScheduleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportLoanRecoverySchedule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportLoanRecoveryScheduleResponseObject); ok {
+		if err := validResponse.VisitExportLoanRecoveryScheduleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ApprovePayrollLoan operation middleware
 func (sh *strictHandler) ApprovePayrollLoan(w http.ResponseWriter, r *http.Request, loanId openapi_types.UUID) {
 	var request ApprovePayrollLoanRequestObject
@@ -211521,6 +213609,37 @@ func (sh *strictHandler) ListPayrollReimbursements(w http.ResponseWriter, r *htt
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListPayrollReimbursementsResponseObject); ok {
 		if err := validResponse.VisitListPayrollReimbursementsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportPayrollReimbursements operation middleware
+func (sh *strictHandler) ExportPayrollReimbursements(w http.ResponseWriter, r *http.Request) {
+	var request ExportPayrollReimbursementsRequestObject
+
+	var body ExportPayrollReimbursementsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportPayrollReimbursements(ctx, request.(ExportPayrollReimbursementsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportPayrollReimbursements")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportPayrollReimbursementsResponseObject); ok {
+		if err := validResponse.VisitExportPayrollReimbursementsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -213252,6 +215371,37 @@ func (sh *strictHandler) ListTaxDeclarations(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListTaxDeclarationsResponseObject); ok {
 		if err := validResponse.VisitListTaxDeclarationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportTaxDeclarations operation middleware
+func (sh *strictHandler) ExportTaxDeclarations(w http.ResponseWriter, r *http.Request) {
+	var request ExportTaxDeclarationsRequestObject
+
+	var body ExportTaxDeclarationsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportTaxDeclarations(ctx, request.(ExportTaxDeclarationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportTaxDeclarations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportTaxDeclarationsResponseObject); ok {
+		if err := validResponse.VisitExportTaxDeclarationsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -110,9 +110,9 @@ type Providers struct {
 func New(a *authn.Handlers, p Providers) *API {
 	base := module.Base{Auth: a}
 	return &API{Identity: a, Organization: &org.Handlers{Base: base}, Access: &access.Handlers{Base: base},
-		Employees: &employees.Handlers{Base: base}, Projects: &projects.Handlers{Base: base},
+		Employees: &employees.Handlers{Base: base, Store: p.Storage}, Projects: &projects.Handlers{Base: base},
 		Activity: &activity.Handlers{Base: base, Email: p.Email}, Leave: &leave.Handlers{Base: base}, Approvals: &approvals.Handlers{Base: base},
-		Attendance: &attendance.Handlers{Base: base, Store: p.Storage}, Timesheets: &timesheets.Handlers{Base: base, Store: p.Storage}, Assets: &assets.Handlers{Base: base}, Payroll: &payroll.Handlers{Base: base, Store: p.Storage}, Reports: &reports.Handlers{Base: base, Store: p.Storage}, Claims: &reimbursements.Handlers{Base: base},
+		Attendance: &attendance.Handlers{Base: base, Store: p.Storage}, Timesheets: &timesheets.Handlers{Base: base, Store: p.Storage}, Assets: &assets.Handlers{Base: base, Store: p.Storage}, Payroll: &payroll.Handlers{Base: base, Store: p.Storage}, Reports: &reports.Handlers{Base: base, Store: p.Storage}, Claims: &reimbursements.Handlers{Base: base, Store: p.Storage},
 		News: &announcements.Handlers{Base: base}, Onboarding: &onboarding.Handlers{Base: base},
 		Helpdesk: &helpdesk.Handlers{Base: base}, Exits: &exits.Handlers{Base: base, Store: p.Storage}, Policies: &policies.Handlers{Base: base},
 		Appraisals: &appraisals.Handlers{Base: base}, Privacy: &privacy.Handlers{Base: base},

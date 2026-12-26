@@ -115,7 +115,8 @@ SELECT pg_temp.assert_eq(pg_temp.value_as(repeat('a', 64), 'SELECT count(*)::tex
 
 -- Permissions.
 SELECT pg_temp.assert_eq((SELECT string_agg(role_key || ':' || permission_code || ':' || grant_kind, ',' ORDER BY role_key, permission_code, grant_kind) FROM app.default_role_permissions WHERE permission_code LIKE 'assets.%'),
-  'hr:assets.view:use,it_admin:assets.manage:use,it_admin:assets.view:use,org_admin:assets.manage:may_assign,org_admin:assets.view:may_assign', 'the matrix''s asset roles');
+  -- 00258 (D-75, D-08): the organisation administrator may assign the list export codes; no role uses them by default.
+  'hr:assets.view:use,it_admin:assets.manage:use,it_admin:assets.view:use,org_admin:assets.manage:may_assign,org_admin:assets.requests.export:may_assign,org_admin:assets.view:may_assign', 'the matrix''s asset roles');
 
 -- An unbound owner connection (no user) records history, such as a past acknowledgement.
 INSERT INTO asset_custody (id, tenant_id, asset_id, employee_id, assigned_on, condition_out) VALUES ('00000000-0000-7000-8000-000000000f31', :A, :mon, :asha, '2026-11-02', 'good');

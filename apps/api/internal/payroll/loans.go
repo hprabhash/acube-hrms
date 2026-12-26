@@ -482,46 +482,11 @@ func loanAnswer(ctx context.Context, err error) (problem, bool, error) {
 // ---- Payroll ----
 
 func (h *Handlers) ListPayrollLoans(ctx context.Context, _ api.ListPayrollLoansRequestObject) (api.ListPayrollLoansResponseObject, error) {
-	out := api.PayrollLoans{Requests: []api.PayrollLoan{}, Active: []api.PayrollLoan{}}
+	var out api.PayrollLoans
 	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
-		if err := needDeclarationRead(ctx, tx); err != nil {
+		var err error
+		if out, err = payrollLoans(ctx, tx); err != nil {
 			return err
-		}
-		rows, err := tx.Query(ctx, loanSelect+`WHERE o.status IN ('pending', 'approved') ORDER BY o.requested_at, o.number`)
-		if err != nil {
-			return err
-		}
-		list, err := scanLoans(rows)
-		if err != nil {
-			return err
-		}
-		var outstanding statutory.Paise
-		for i := range list {
-			l := list[i].finish()
-			switch l.Status {
-			case api.LoanStatusPending:
-				out.Requests = append(out.Requests, api.PayrollLoan{Employee: list[i].employee, Loan: l})
-			case api.LoanStatusActive:
-				out.Active = append(out.Active, api.PayrollLoan{Employee: list[i].employee, Loan: l})
-				outstanding += list[i].plan.Total - list[i].recovered
-			}
-		}
-		out.Counts.Pending, out.Counts.Active = len(out.Requests), len(out.Active)
-		out.Outstanding = outstanding.String()
-		var period *time.Time
-		var recovered string
-		err = tx.QueryRow(ctx, `SELECT p.period, coalesce(sum(x.amount), 0)::text FROM payroll_runs p
-			LEFT JOIN payroll_run_loan_recoveries x ON x.tenant_id = p.tenant_id AND x.run_id = p.id
-			WHERE p.kind = 'regular' AND p.status IN ('approved', 'disbursed')
-			GROUP BY p.id, p.period ORDER BY p.period DESC LIMIT 1`).Scan(&period, &recovered)
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			out.RecoveredLast.Recovered = "0.00"
-		case err != nil:
-			return err
-		default:
-			out.RecoveredLast.Period = module.Ptr(month(*period))
-			out.RecoveredLast.Recovered = recovered
 		}
 		return audit(ctx, tx, b, "loan.list_viewed", "loan", "")
 	})
@@ -529,6 +494,52 @@ func (h *Handlers) ListPayrollLoans(ctx context.Context, _ api.ListPayrollLoansR
 		return pr, err
 	}
 	return api.ListPayrollLoans200JSONResponse{Body: out}, nil
+}
+
+// payrollLoans is the payroll loan list as ListPayrollLoans returns it, its read check included;
+// the loan recovery export reads it too (D-75).
+func payrollLoans(ctx context.Context, tx db.Tx) (api.PayrollLoans, error) {
+	out := api.PayrollLoans{Requests: []api.PayrollLoan{}, Active: []api.PayrollLoan{}}
+	if err := needDeclarationRead(ctx, tx); err != nil {
+		return out, err
+	}
+	rows, err := tx.Query(ctx, loanSelect+`WHERE o.status IN ('pending', 'approved') ORDER BY o.requested_at, o.number`)
+	if err != nil {
+		return out, err
+	}
+	list, err := scanLoans(rows)
+	if err != nil {
+		return out, err
+	}
+	var outstanding statutory.Paise
+	for i := range list {
+		l := list[i].finish()
+		switch l.Status {
+		case api.LoanStatusPending:
+			out.Requests = append(out.Requests, api.PayrollLoan{Employee: list[i].employee, Loan: l})
+		case api.LoanStatusActive:
+			out.Active = append(out.Active, api.PayrollLoan{Employee: list[i].employee, Loan: l})
+			outstanding += list[i].plan.Total - list[i].recovered
+		}
+	}
+	out.Counts.Pending, out.Counts.Active = len(out.Requests), len(out.Active)
+	out.Outstanding = outstanding.String()
+	var period *time.Time
+	var recovered string
+	err = tx.QueryRow(ctx, `SELECT p.period, coalesce(sum(x.amount), 0)::text FROM payroll_runs p
+		LEFT JOIN payroll_run_loan_recoveries x ON x.tenant_id = p.tenant_id AND x.run_id = p.id
+		WHERE p.kind = 'regular' AND p.status IN ('approved', 'disbursed')
+		GROUP BY p.id, p.period ORDER BY p.period DESC LIMIT 1`).Scan(&period, &recovered)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		out.RecoveredLast.Recovered = "0.00"
+	case err != nil:
+		return out, err
+	default:
+		out.RecoveredLast.Period = module.Ptr(month(*period))
+		out.RecoveredLast.Recovered = recovered
+	}
+	return out, nil
 }
 
 // decide changes someone else's loan: payroll (salary managers) only, never their own.

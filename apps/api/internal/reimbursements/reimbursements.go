@@ -28,6 +28,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/statutory"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage"
 )
 
 // RequestType is the approval request type of a claim's manager step.
@@ -45,7 +46,15 @@ const (
 var codeFormat = regexp.MustCompile(`^[A-Z][A-Z0-9_]{1,16}$`)
 
 // Handlers serves the reimbursement operations.
-type Handlers struct{ module.Base }
+type Handlers struct {
+	module.Base
+	// Store keeps the claims export (owner decisions D-75, D-08).
+	Store storage.Storage
+}
+
+func (x problem) VisitExportPayrollReimbursementsResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
 
 type problem struct{ module.Problem }
 
@@ -1097,49 +1106,60 @@ func (h *Handlers) ListTeamReimbursements(ctx context.Context, _ api.ListTeamRei
 // ---- Payroll ----
 
 func (h *Handlers) ListPayrollReimbursements(ctx context.Context, req api.ListPayrollReimbursementsRequestObject) (api.ListPayrollReimbursementsResponseObject, error) {
-	out := api.PayrollReimbursements{Claims: []api.PayrollClaim{}}
+	var out api.PayrollReimbursements
 	if s := req.Params.Status; s != nil && !s.Valid() {
 		pr, _, err := answer(ctx, module.Invalid("/status", "unknown", "Filter by submitted, approved, verified, rejected or withdrawn."))
 		return pr, err
 	}
 	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
-		if err := needAll(ctx, tx, codeSalaryView, codeSalaryManage, codeRunsManage); err != nil {
+		var err error
+		if out, err = payrollClaims(ctx, tx, req.Params.Status); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, claimSelect+`WHERE ($1::text IS NULL OR c.status = $1) ORDER BY c.submitted_at DESC, c.number DESC`, req.Params.Status)
-		if err != nil {
-			return err
-		}
-		list, err := scanClaims(ctx, tx, rows)
-		if err != nil {
-			return err
-		}
-		var toVerify, verified statutory.Paise
-		for _, r := range list {
-			out.Claims = append(out.Claims, api.PayrollClaim{Employee: r.employee, Claim: r.claim})
-			v, err := paise(r.claim.Value)
-			if err != nil {
-				return err
-			}
-			switch r.claim.Status {
-			case api.ClaimStatusApproved:
-				toVerify += v
-				out.ToVerify++
-			case api.ClaimStatusVerified:
-				verified += v
-				out.Verified++
-			}
-			if !r.claim.BillKept && (r.claim.Status == api.ClaimStatusSubmitted || r.claim.Status == api.ClaimStatusApproved || r.claim.Status == api.ClaimStatusVerified) {
-				out.MissingBills++
-			}
-		}
-		out.ToVerifyTotal, out.VerifiedTotal = toVerify.String(), verified.String()
 		return audit(ctx, tx, b, "reimbursement.list_viewed", "reimbursement_claims", "")
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err
 	}
 	return api.ListPayrollReimbursements200JSONResponse{Body: out}, nil
+}
+
+// payrollClaims are the claims as ListPayrollReimbursements returns them, its read check included;
+// the claims export reads them too (D-75).
+func payrollClaims(ctx context.Context, tx db.Tx, status *api.ClaimStatus) (api.PayrollReimbursements, error) {
+	out := api.PayrollReimbursements{Claims: []api.PayrollClaim{}}
+	if err := needAll(ctx, tx, codeSalaryView, codeSalaryManage, codeRunsManage); err != nil {
+		return out, err
+	}
+	rows, err := tx.Query(ctx, claimSelect+`WHERE ($1::text IS NULL OR c.status = $1) ORDER BY c.submitted_at DESC, c.number DESC`, status)
+	if err != nil {
+		return out, err
+	}
+	list, err := scanClaims(ctx, tx, rows)
+	if err != nil {
+		return out, err
+	}
+	var toVerify, verified statutory.Paise
+	for _, r := range list {
+		out.Claims = append(out.Claims, api.PayrollClaim{Employee: r.employee, Claim: r.claim})
+		v, err := paise(r.claim.Value)
+		if err != nil {
+			return out, err
+		}
+		switch r.claim.Status {
+		case api.ClaimStatusApproved:
+			toVerify += v
+			out.ToVerify++
+		case api.ClaimStatusVerified:
+			verified += v
+			out.Verified++
+		}
+		if !r.claim.BillKept && (r.claim.Status == api.ClaimStatusSubmitted || r.claim.Status == api.ClaimStatusApproved || r.claim.Status == api.ClaimStatusVerified) {
+			out.MissingBills++
+		}
+	}
+	out.ToVerifyTotal, out.VerifiedTotal = toVerify.String(), verified.String()
+	return out, nil
 }
 
 // NotifyPayroll tells payroll (all-branch payroll.salary.manage holders, never the claimant) that
