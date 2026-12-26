@@ -95,6 +95,9 @@ describe("Projects tab", () => {
     await user.clear(screen.getByRole("searchbox", { name: "Search projects or clients" }));
     await user.type(screen.getByRole("searchbox", { name: "Search projects or clients" }), "nothing like it");
     expect(screen.getByText("Nothing matches")).toBeTruthy();
+    // UX-B-049: said where the rows would be, as a status, not as a second card with an icon.
+    expect(screen.getByText("Nothing matches").closest('[role="status"]')).not.toBeNull();
+    expect(document.querySelector(".lucide-inbox")).toBeNull();
   });
 
   // UX-B-044: the Filter (Manager, Client, Billing) and Sort popovers of the shared table.

@@ -13,7 +13,7 @@ import { flushSync } from "react-dom";
 import { CalendarCheck, CalendarDays, CalendarPlus, Check, ChevronRight, Copy, MoveRight, Pencil, Plus, Send, Trash2, TriangleAlert } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Busy, EmptyState, ErrorState, FormDialog, IconTip, LoadingRows, PageHeader, StatusPill, TextField, buttonClass, cardClass, dangerClass, primaryClass } from "@/components/app/kit";
+import { Busy, EmptyState, ErrorState, FormDialog, IconTip, LoadingRows, NoMatch, PageHeader, StatusPill, TextField, buttonClass, cardClass, dangerClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage, type Result } from "@/lib/api-result";
@@ -430,7 +430,7 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
         ) : shown.length === 0 ? (
           <div className="[&>div]:rounded-none [&>div]:border-0 [&>div]:shadow-none">
             {overview ? (
-              <EmptyState title="No holidays match this filter">{`No ${year} calendar holds ${tab === "optional" ? "an optional holiday" : "a holiday"} yet.`}</EmptyState>
+              <NoMatch title="No holidays match this filter">{`No ${year} calendar holds ${tab === "optional" ? "an optional holiday" : "a holiday"} yet.`}</NoMatch>
             ) : (
               <EmptyState title="No holidays yet">Add the holidays this calendar observes, then publish it.</EmptyState>
             )}

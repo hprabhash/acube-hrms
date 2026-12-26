@@ -37,6 +37,7 @@ import {
   cardClass,
   dangerClass,
   EmptyState,
+  NoMatch,
   ErrorState,
   FormDialog,
   IconTip,
@@ -819,7 +820,9 @@ function Employees({
     <div className="grid gap-3">
       <TextField label="Find an employee" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, code or branch" className="max-w-[360px]" />
       {shown.length === 0 ? (
-        <EmptyState title="No one matches">Try another name or code.</EmptyState>
+        <section className={cn(cardClass, "overflow-hidden")} aria-label="Employees in this run">
+          <NoMatch title="No one matches">Try another name or code.</NoMatch>
+        </section>
       ) : (
         <section className={cn(cardClass, "overflow-hidden")} aria-label="Employees in this run">
           <ScrollRegion label="Employees table">

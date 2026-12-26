@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowDownUp, Building2, IndianRupee, LayoutGrid, List, Pencil, Plus, Search, User, UserPlus } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { EmptyState, ErrorState, IconTip, LoadingRows, PageHeader, StatusPill, TabLinks, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { EmptyState, ErrorState, IconTip, LoadingRows, NoMatch, PageHeader, StatusPill, TabLinks, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { FilterMenu, type FilterField, type FilterValue } from "@/components/app/filter-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { RadioGroup } from "@/components/app/radio-group";
@@ -437,7 +437,7 @@ function ProjectsView({ data, today, initialQuery, onOpen }: { data: Data; today
           {data.projects.length === 0 ? (
             <EmptyState title="No projects yet">Create a project, then assign people so they can log time to it.</EmptyState>
           ) : (
-            <EmptyState title="Nothing matches">Try another search or status.</EmptyState>
+            <NoMatch title="Nothing matches">Try another search or status.</NoMatch>
           )}
         </div>
       ) : view === "table" ? (
@@ -578,7 +578,7 @@ function ClientsView({ data, clients, canEdit, onEdit }: { data: Data; clients: 
       <Toolbar q={q} onQ={setQ} placeholder="Search clients or contacts" />
       {rows.length === 0 ? (
         <div className="border-t border-ac-border p-4">
-          {clients.length === 0 ? <EmptyState title="No clients yet">Add a client, then create projects for them.</EmptyState> : <EmptyState title="Nothing matches">Try another search.</EmptyState>}
+          {clients.length === 0 ? <EmptyState title="No clients yet">Add a client, then create projects for them.</EmptyState> : <NoMatch title="Nothing matches">Try another search.</NoMatch>}
         </div>
       ) : (
         <ScrollRegion label="Clients table">
@@ -744,7 +744,7 @@ function AssignmentsView({
           {assignments.length === 0 ? (
             <EmptyState title="No assignments yet">People can log time to a project only while they are assigned to it.</EmptyState>
           ) : (
-            <EmptyState title="Nothing matches">Try another search or filter.</EmptyState>
+            <NoMatch title="Nothing matches">Try another search or filter.</NoMatch>
           )}
         </div>
       ) : (

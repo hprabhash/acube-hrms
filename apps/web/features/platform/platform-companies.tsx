@@ -9,7 +9,7 @@ import { useCallback, useId, useMemo, useRef, useState, type FormEvent, type Rea
 import { useSearchParams } from "next/navigation";
 import { Building2, CircleAlert, LayoutGrid, MailWarning, Plus, Rows3, Search, ShieldOff, ShieldCheck, Send } from "lucide-react";
 import { RadioGroup } from "@/components/app/radio-group";
-import { buttonClass, Busy, cardClass, dangerClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, PageMain, primaryClass, SelectField, TabIcon, tabClass, TabLinks, tabStripClass, TextField, IconTip } from "@/components/app/kit";
+import { buttonClass, Busy, cardClass, dangerClass, EmptyState, ErrorState, NoMatch, inputClass, LoadingRows, PageHeader, PageMain, primaryClass, SelectField, TabIcon, tabClass, TabLinks, tabStripClass, TextField, IconTip } from "@/components/app/kit";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -195,7 +195,9 @@ export function CompaniesView({
               Add the first company: it starts empty, with default settings, and its first administrator is invited.
             </EmptyState>
           ) : (
-            <EmptyState title="Nothing matches">Try a different filter or search.</EmptyState>
+            <NoMatch title="Nothing matches">
+              Try a different filter or search.
+            </NoMatch>
           )
         ) : view === "table" ? (
           <div role="region" aria-label="Companies, scrollable" tabIndex={0} className="relative overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">

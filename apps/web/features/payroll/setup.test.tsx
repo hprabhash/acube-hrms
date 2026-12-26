@@ -542,6 +542,17 @@ describe("SalaryStructures", () => {
     expect(screen.getByRole("tab", { name: "Employees" })).toBeTruthy();
   });
 
+  it("a search that matches nobody says so inside the list (UX-B-049)", async () => {
+    const { api } = salaryApi(() => undefined);
+    render(<SalaryStructures api={api} canManage />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Employees" }));
+    await screen.findByRole("table", { name: "Employees' salaries" });
+    await userEvent.type(screen.getByLabelText("Find an employee"), "zzz");
+    // UX-B-049: said where the rows would be, as a status, not as a second card with an icon.
+    expect(screen.getByText("No one matches").closest('[role="status"]')).not.toBeNull();
+    expect(document.querySelector(".lucide-inbox")).toBeNull();
+  });
+
   it("lists employees with the salary in force and records a revision", async () => {
     const { api, calls } = salaryApi((c) =>
       c.method === "POST" && c.url === "/employees/e2/salaries"

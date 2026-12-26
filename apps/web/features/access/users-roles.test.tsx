@@ -316,6 +316,15 @@ describe("RolesPanel", () => {
 });
 
 describe("PeoplePanel", () => {
+  it("a search that finds nobody says so inside the list (UX-B-049)", async () => {
+    const { api } = server({ users: [] });
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    expect(await screen.findByText("No one matches")).toBeTruthy();
+    // UX-B-049: said where the rows would be, as a status, not as a second card with an icon.
+    expect(screen.getByText("No one matches").closest('[role="status"]')).not.toBeNull();
+    expect(document.querySelector(".lucide-inbox")).toBeNull();
+  });
+
   it("lists people with status and two-step, and searches and filters through the API", async () => {
     const user = userEvent.setup();
     const { api, calls } = server();

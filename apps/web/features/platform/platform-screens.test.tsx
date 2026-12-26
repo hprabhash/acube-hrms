@@ -100,6 +100,9 @@ describe("CompaniesView", () => {
     await user.clear(screen.getByRole("searchbox", { name: "Search companies" }));
     await user.type(screen.getByRole("searchbox", { name: "Search companies" }), "zzz");
     expect(screen.getByText("Nothing matches")).toBeTruthy();
+    // UX-B-049: said where the rows would be, as a status, not as a second card with an icon.
+    expect(screen.getByText("Nothing matches").closest('[role="status"]')).not.toBeNull();
+    expect(document.querySelector(".lucide-inbox")).toBeNull();
     expect(await axeViolations(container)).toEqual([]);
   });
 

@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import {
   Busy,
   EmptyState,
+  NoMatch,
   ErrorState,
   FormDialog,
   LoadingRows,
@@ -601,9 +602,7 @@ export function PeoplePanel({
             <ErrorState message={failMessage(page)} onRetry={reload} />
           </div>
         ) : rows.length === 0 ? (
-          <div className="p-5">
-            <EmptyState title="No one matches">Try another name or status.</EmptyState>
-          </div>
+          <NoMatch title="No one matches">Try another name or status.</NoMatch>
         ) : (
           <>
             <div className="overflow-x-auto">

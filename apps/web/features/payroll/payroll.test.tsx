@@ -272,6 +272,12 @@ describe("PayrollRunPage", () => {
     await userEvent.type(screen.getByLabelText("Find an employee"), "ravi");
     expect(screen.queryByRole("button", { name: /^Asha A.*open pay$/ })).toBeNull();
     await userEvent.clear(screen.getByLabelText("Find an employee"));
+    await userEvent.type(screen.getByLabelText("Find an employee"), "zzz");
+    // UX-B-049: said where the rows would be, as a status, not as a second card with an icon.
+    expect(screen.getByText("No one matches").closest('[role="status"]')).not.toBeNull();
+    expect(screen.getByRole("region", { name: "Employees in this run" }).contains(screen.getByText("No one matches"))).toBe(true);
+    expect(document.querySelector(".lucide-inbox")).toBeNull();
+    await userEvent.clear(screen.getByLabelText("Find an employee"));
     await userEvent.click(screen.getByRole("button", { name: /^Asha A.*open pay$/ }));
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByRole("rowheader", { name: "Basic" })).toBeTruthy();

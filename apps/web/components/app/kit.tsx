@@ -174,6 +174,31 @@ export function EmptyState({ title, children, action }: { title: string; childre
   );
 }
 
+/**
+ * A filtered list that matches nothing (UX-B-049; Employees.dc.html L1184): centred where the rows
+ * would be, inside the list's own card, with no icon and no card of its own. A status, so a search
+ * that empties the list is announced. EmptyState stays for a list that has nothing yet.
+ */
+export function NoMatch({ title, children, className }: { title: string; children?: ReactNode; className?: string }) {
+  return (
+    <div role="status" className={cn("px-4 py-10 text-center", className)}>
+      <p className="text-[13px] font-semibold text-ac-fg">{title}</p>
+      {children && <p className="mt-1 text-[12px] text-ac-muted">{children}</p>}
+    </div>
+  );
+}
+
+/** NoMatch as the only row of a table body, so the header stays as the design draws it. */
+export function NoMatchRow({ colSpan, title, children }: { colSpan: number; title: string; children?: ReactNode }) {
+  return (
+    <tr>
+      <td colSpan={colSpan} className="p-0">
+        <NoMatch title={title}>{children}</NoMatch>
+      </td>
+    </tr>
+  );
+}
+
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <div role="alert" className={cn(cardClass, "flex flex-wrap items-center justify-between gap-3 border-ac-error/40 px-4 py-3")}>
