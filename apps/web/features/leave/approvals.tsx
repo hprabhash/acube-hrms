@@ -57,6 +57,7 @@ import {
   decide,
   decideInBulk,
   getRequest,
+  employeeBalances,
   getWorkFromHome,
   getCompOff,
   compOffVerdict,
@@ -81,6 +82,8 @@ type Item = {
   change?: ChangeRequest | null;
   wfh?: WorkFromHome | null;
   compOff?: CompOff | null;
+  /** A leave request's balance of its type after it (D-77, UX-C-022): null when unlimited or not readable. */
+  balanceAfter?: string | null;
 };
 type Kind =
   | "timesheet.week"
@@ -174,6 +177,18 @@ const KINDS: { id: Kind; label: string; icon: TabIconName; empty: string }[] = [
 async function loadInbox(api: ApiClient): Promise<Result<Item[]>> {
   const r = await allPages((c) => inbox(api, c));
   if (r.kind !== "ok") return r;
+  // An employee's balances, read once per year (UX-C-022). "available" already counts pending
+  // requests, the one being decided included, so it is the balance after it. The approver may not
+  // read them (only the reporting manager or leave.view over the employee): then no figure.
+  const read = new Map<string, ReturnType<typeof employeeBalances>>();
+  const balanceAfter = async (l: LeaveRequest): Promise<string | null> => {
+    const year = Number(l.startDate.slice(0, 4));
+    const key = `${l.employee.id}:${year}`;
+    if (!read.has(key)) read.set(key, employeeBalances(api, l.employee.id, year));
+    const b = await read.get(key)!;
+    if (b.kind !== "ok") return null;
+    return b.data.find((x) => x.leaveType.id === l.leaveType.id)?.available ?? null;
+  };
   const items = await Promise.all(
     r.data.data.map(async (a): Promise<Item> => {
       if (a.requestType === "timesheet.week") {
@@ -211,7 +226,8 @@ async function loadInbox(api: ApiClient): Promise<Result<Item[]>> {
       if (a.requestType !== "leave.request")
         return { approval: a, leave: null };
       const l = await getRequest(api, a.subjectId);
-      return { approval: a, leave: l.kind === "ok" ? l.data : null };
+      if (l.kind !== "ok") return { approval: a, leave: null };
+      return { approval: a, leave: l.data, balanceAfter: await balanceAfter(l.data) };
     }),
   );
   return { kind: "ok", data: items };
@@ -523,6 +539,7 @@ export function ApprovalsInbox({
                       </p>
                       <p className="text-[12px] break-words text-ac-muted">
                         {item.leave.reason ?? "No reason given"}
+                        {item.balanceAfter != null && ` · Balance after: ${daysLabel(item.balanceAfter)}`}
                       </p>
                       {leaveFlags(item.leave).length > 0 && (
                         <p className="flex flex-wrap gap-1.5">
