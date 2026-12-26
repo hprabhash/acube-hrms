@@ -65,6 +65,7 @@ import { joinedOn, tenure, tenureWords } from "./profile-logic";
 import { ProfileOverview, panelActionClass, shiftToday } from "./profile-overview";
 import { getSkills, type SkillsView } from "./skills-client";
 import { ListExportButton } from "@/features/files/list-export";
+import { listDocuments } from "@/features/files/documents-client";
 
 // ---- Shared ----
 
@@ -1043,6 +1044,16 @@ export function EmployeeProfile({
   const [monthState, reloadMonth] = useReadFor<AttendanceMonth>(employeeId, shownId, () => (canMonth ? employeeMonth(api, employeeId, day.slice(0, 7)) : notAsked<AttendanceMonth>()), [api, employeeId, day, canMonth]);
   const [balances, reloadBalances] = useReadFor<LeaveBalance[]>(employeeId, shownId, () => (canLeave ? employeeBalances(api, employeeId, Number(day.slice(0, 4))) : notAsked<LeaveBalance[]>()), [api, employeeId, day, canLeave]);
   const [skillsLoad, reloadSkills] = useReadFor<SkillsView>(employeeId, shownId, () => (canSkills ? getSkills(api, { kind: "employee", employeeId, name: "" }) : notAsked<SkillsView>()), [api, employeeId, canSkills]);
+  // D-77 (UX-B-018): the Documents tab's count, from the record's document list, for a viewer who
+  // may see the documents; read again on leaving the tab, where an upload may have added one.
+  const hasDocuments = !!documents;
+  const onDocuments = tab === "documents";
+  const [documentsLoad] = useReadFor<unknown[]>(employeeId, shownId, () => (hasDocuments && !onDocuments ? listDocuments(api, { kind: "employee", employeeId }) : notAsked<unknown[]>()), [api, employeeId, hasDocuments, onDocuments]);
+  const [documentCount, setDocumentCount] = useState<{ id: string; n: number } | null>(null);
+  // The last count read is kept while the tab is open (no read is made there); set while rendering,
+  // only when it changed.
+  const readCount = documentsLoad.kind === "ok" && shownId ? documentsLoad.data.length : null;
+  if (readCount !== null && shownId && (documentCount?.id !== shownId || documentCount.n !== readCount)) setDocumentCount({ id: shownId, n: readCount });
   const [team, reloadTeam] = useReadFor<EmployeePage>(departmentId ?? "", departmentId, () => (departmentId ? listEmployees(api, { departmentId }) : notAsked<EmployeePage>()), [api, departmentId]);
   // What the Skills tab answered with after a change there, until the profile reads them again.
   const [changedSkills, setChangedSkills] = useState<{ id: string; view: SkillsView } | null>(null);
@@ -1059,7 +1070,7 @@ export function EmployeeProfile({
     ...(canViewBank || canManageBank ? [{ id: "bank" as const, label: "Bank & IDs", icon: "lock" as const }] : []),
     ...(family ? [{ id: "family" as const, label: "Family", icon: "heart" as const }] : []),
     ...(education ? [{ id: "education" as const, label: "Education", icon: "book" as const }] : []),
-    ...(documents ? [{ id: "documents" as const, label: "Documents", icon: "folder" as const }] : []),
+    ...(documents ? [{ id: "documents" as const, label: "Documents", icon: "folder" as const, count: documentCount && documentCount.id === shownId ? documentCount.n : undefined }] : []),
     ...(travel ? [{ id: "travel" as const, label: "Passport & visas", icon: "plane" as const }] : []),
     ...(leave ? [{ id: "leave" as const, label: "Leave", icon: "palm" as const }] : []),
     ...(attendance ? [{ id: "attendance" as const, label: "Attendance", icon: "clock" as const }] : []),

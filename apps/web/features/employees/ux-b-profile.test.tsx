@@ -252,6 +252,21 @@ describe("the Overview (UX-B-019)", () => {
     await waitFor(() => expect(within(tab).getByText("2")).toBeTruthy());
   });
 
+  // D-77 (UX-B-018): the export counts the documents on its tab; from the record's document list,
+  // read only for a viewer who may see the person's documents.
+  it("counts the documents on the Documents tab for a viewer who may see them", async () => {
+    const doc = (id: string) => ({ id, employeeId: "e-d", documentType: "pan_card", status: "verified", file: { id: "f" + id, filename: id + ".pdf", contentType: "application/pdf", sizeBytes: 1000 }, uploadedAt: "2026-12-01T05:00:00Z" });
+    const { api, calls } = server((c) => (c.url === "/employees/e-d/documents" ? [200, { data: [doc("1"), doc("2"), doc("3")] }] : undefined));
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} documents={() => null} today="2026-12-16" />);
+    const tab = await screen.findByRole("tab", { name: /^Documents/ });
+    await waitFor(() => expect(within(tab).getByText("3")).toBeTruthy());
+    const other = server((c) => (c.url === "/employees/e-d/documents" ? [200, { data: [] }] : undefined));
+    render(<EmployeeProfile api={other.api} employeeId="e-d" canManage={false} today="2026-12-16" />);
+    await screen.findAllByRole("tab", { name: "Overview" });
+    expect(other.calls.some((c) => c.url === "/employees/e-d/documents")).toBe(false);
+    expect(calls.filter((c) => c.url === "/employees/e-d/documents")).toHaveLength(1);
+  });
+
   it("draws no panel, and makes no call, for a read the viewer has no right to", async () => {
     const { api, calls } = server();
     render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} today="2026-12-16" />);
