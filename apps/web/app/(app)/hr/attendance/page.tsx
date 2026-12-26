@@ -4,10 +4,11 @@
 // IMP-157: Flags for HR (half-day and "Absent?" days for HR to decide), for attendance.manage.
 // Z-32d (D-08): Export, a month's attendance as a private CSV file, for attendance.export.
 // Z-32g1 (D-22b (5)): Overtime, the month's counted overtime.
+// D-70 (UX-C-031): Corrections carries the pending count, read in the browser.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
-import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
-import { AttendanceExportScreen, CorrectionsScreen, FlagsScreen, OvertimeScreen, ShiftsScreen } from "@/features/attendance/screens";
+import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
+import { AttendanceAdminTabsScreen, AttendanceExportScreen, CorrectionsScreen, FlagsScreen, OvertimeScreen, ShiftsScreen } from "@/features/attendance/screens";
 import { businessDate, pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Attendance" };
@@ -33,7 +34,7 @@ export default async function AttendanceAdminPage({ searchParams }: { searchPara
         <PageHeader
           title="Attendance"
           description="Missed check-ins and check-outs people have asked to correct, half-day and Absent? days for HR to decide, and the shifts and rules attendance is read against. Late marks are recorded only, never leave or pay."
-          tabs={can("attendance.view", "attendance.manage") ? <TabLinks label="Attendance sections" current={tab} tabs={tabs.map((t) => ({ ...t, href: `/hr/attendance?tab=${t.id}` }))} /> : undefined}
+          tabs={can("attendance.view", "attendance.manage") ? <AttendanceAdminTabsScreen csrfToken={session.csrfToken} current={tab} tabs={tabs.map((t) => ({ ...t, href: `/hr/attendance?tab=${t.id}` }))} /> : undefined}
         />
         {can("attendance.view", "attendance.manage") ? (
           <>

@@ -3,9 +3,8 @@
 // platform superadmin (IMP-074); the API checks again.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
-import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
-import { IntegrationsScreen } from "@/features/integrations/screens";
-import { INTEGRATIONS_TABS } from "@/features/notifications/settings-tabs";
+import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
+import { IntegrationsScreen, IntegrationsTabsScreen } from "@/features/integrations/screens";
 import { holdsForAllBranches } from "@/lib/grant-scope";
 import { pageSession } from "@/lib/page-access";
 
@@ -19,7 +18,7 @@ export default async function IntegrationsRoute() {
       <AppHeader title="Integrations" />
       <PageMain>
         <PageHeader title="Integrations" description="What the portal connects to, as it is today, and the emails it sends."
-          tabs={manages ? <TabLinks label="Integrations sections" tabs={INTEGRATIONS_TABS} current="integrations" /> : undefined}
+          tabs={manages ? <IntegrationsTabsScreen csrfToken={session.csrfToken} current="integrations" /> : undefined}
         />
         {manages ? (
           <>

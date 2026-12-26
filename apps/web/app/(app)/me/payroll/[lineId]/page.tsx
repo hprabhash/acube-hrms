@@ -16,7 +16,7 @@ export default async function MyPayslipPage({ params }: { params: Promise<{ line
     <>
       <AppHeader title="Payslip" />
       <PageMain>
-        <MyPayrollHeader current="slips" former={session.formerAccessUntil != null} />
+        <MyPayrollHeader current="slips" former={session.formerAccessUntil != null} csrfToken={session.csrfToken} />
         <MyPayslipsScreen csrfToken={session.csrfToken} lineId={lineId} organization={session.organization.name} />
       </PageMain>
     </>

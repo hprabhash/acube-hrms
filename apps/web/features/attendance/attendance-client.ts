@@ -59,6 +59,9 @@ export const cancelCorrection = (api: ApiClient, id: string) =>
 export type CorrectionQuery = { team?: boolean; status?: CorrectionStatus; cursor?: string };
 export const listCorrections = async (api: ApiClient, q: CorrectionQuery = {}) =>
   page<Correction>(await call(() => api.GET("/attendance/corrections", { params: { query: { limit: 25, ...q } } })));
+/** D-70 (UX-C-031): how many corrections are pending in the caller's scope, from the first page's total. */
+export const pendingCorrectionsCount = (api: ApiClient) =>
+  call<Schemas["CorrectionPage"]>(() => api.GET("/attendance/corrections", { params: { query: { status: "pending", limit: 1 } } }));
 export const getCorrection = (api: ApiClient, id: string) =>
   call<Correction>(() => api.GET("/attendance/corrections/{correctionId}", { params: { path: { correctionId: id } } }));
 

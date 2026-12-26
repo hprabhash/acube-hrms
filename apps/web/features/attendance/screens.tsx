@@ -3,6 +3,8 @@
 import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
 import { AttendanceExport } from "./attendance-export";
+import { AttendanceAdminTabs } from "./admin-tabs";
+import type { TabLink } from "@/components/app/kit";
 import { OvertimeReport } from "./overtime";
 import { AttendanceCorrections } from "./corrections";
 import { EmployeeAttendance } from "./employee-attendance";
@@ -14,6 +16,11 @@ import { TeamOvertime } from "./team-overtime";
 
 function useApi(csrfToken?: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
+}
+
+/** The HR attendance tabs with the pending corrections' count (D-70, UX-C-031). */
+export function AttendanceAdminTabsScreen({ csrfToken, current, tabs }: { csrfToken: string; current: string; tabs: TabLink[] }) {
+  return <AttendanceAdminTabs api={useApi(csrfToken)} current={current} tabs={tabs} />;
 }
 
 export function MyAttendanceScreen({ csrfToken, today, timeZone }: { csrfToken: string; today: string; timeZone: string }) {

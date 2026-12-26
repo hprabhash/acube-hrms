@@ -13,7 +13,8 @@ import {
   MyTaxStatementScreen,
 } from "@/features/payroll/screens";
 import { businessDate, pageSession } from "@/lib/page-access";
-import { MY_PAYROLL_TABS, MyPayrollHeader } from "./payroll-header";
+import { MyPayrollHeader } from "./payroll-header";
+import { MY_PAYROLL_TABS } from "@/features/payroll/my-payroll-tab-ids";
 
 export const metadata: Metadata = { title: "Payroll" };
 
@@ -31,7 +32,7 @@ export default async function MyPayrollPage({
     <>
       <AppHeader title="Payroll" />
       <PageMain>
-        <MyPayrollHeader current={tab} former={former} />
+        <MyPayrollHeader current={tab} former={former} csrfToken={session.csrfToken} />
         {tab === "decl" ? (
           <MyDeclarationScreen csrfToken={session.csrfToken} />
         ) : tab === "stmt" ? (

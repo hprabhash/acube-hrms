@@ -72,6 +72,15 @@ export function itemState(item: Schemas["MyTaxProofItem"]): ItemState {
   return paise(item.declared) > 0n ? "not_submitted" : "not_declared";
 }
 
+/** D-70 (UX-D-014): the Proofs tab's chip, the declared items waiting on the employee. */
+export function proofsToDo(d: Pick<Schemas["MyTaxProofs"], "regime" | "yearClosed" | "items">): number {
+  if (d.regime !== "old" || d.yearClosed) return 0;
+  return d.items.filter((i) => {
+    const s = itemState(i);
+    return s === "not_submitted" || s === "needs_info" || s === "rejected";
+  }).length;
+}
+
 /** The ring (L2639): declared items, and those under review or verified. */
 export function progress(items: readonly Schemas["MyTaxProofItem"][]) {
   const declared = items.filter((i) => paise(i.declared) > 0n);
