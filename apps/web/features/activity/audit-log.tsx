@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, IconTip, LoadingRows, TextField, buttonClass, c
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
+import { getRetention } from "@/features/privacy/privacy-client";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, formatDate, tdClass, thClass } from "@/features/employees/employees";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -98,6 +99,7 @@ export function AuditLog({
   api,
   timeZone,
   canExport = false,
+  canSeeRetention = false,
   pollMs = 2000,
   openUrl = (url) => window.location.assign(url),
   now = () => new Date(),
@@ -109,6 +111,8 @@ export function AuditLog({
   timeZone: string;
   /** audit.export for all branches (D-08: never implied by audit.view). */
   canExport?: boolean;
+  /** organization.settings.view: the key figures' Retention cell reads the retention settings (D-77, UX-B-039). */
+  canSeeRetention?: boolean;
   pollMs?: number;
   openUrl?: (url: string) => void;
   now?: () => Date;
@@ -227,7 +231,7 @@ export function AuditLog({
       ) : (
         exportButton && <div className="flex justify-end">{exportButton}</div>
       )}
-      <KeyFigures api={api} />
+      <KeyFigures api={api} canSeeRetention={canSeeRetention} />
       <form noValidate onSubmit={apply} aria-label="Filter audit events" className={cn(cardClass, "grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto_auto] lg:items-end")}>
         {/* The category segment (.tseg): a filter, so pressed buttons, not tabs. The line beside
             it says what the choice lists, and is always there, so choosing one moves nothing. */}
@@ -389,11 +393,14 @@ export function AuditLog({
 // The key figures (Audit.dc.html L1017-1025; UX-B-039): one card of cells, here the two figures
 // GET /audit-events/summary gives. The design's "Sensitive views" has no figure behind it (the log
 // classifies nothing as sensitive) and its "Failed sign-ins · last 24 hours" is today's here, as
-// the API counts it; its "Retention" is not a figure of the log. The summary is counted on
-// request and can take longer than the list, so it is a load of its own: the list never waits
-// for it, the cells hold their final shape while it runs, and a failure stays inside the card.
-function KeyFigures({ api }: { api: ApiClient }) {
+// the API counts it. Its "Retention" is the audit log's term in the retention settings (D-77), for
+// a viewer who may read them. The summary is counted on request and can take longer than the
+// list, so it is a load of its own: the list never waits for it, the cells hold their final shape
+// while it runs, and a failure stays inside the card.
+function KeyFigures({ api, canSeeRetention }: { api: ApiClient; canSeeRetention: boolean }) {
   const [state, retry] = useLoad(() => getAuditSummary(api), [api]);
+  const [terms] = useLoad(() => (canSeeRetention ? getRetention(api) : Promise.resolve({ kind: "forbidden" as const })), [api, canSeeRetention]);
+  const audit = terms.kind === "ok" ? terms.data.categories.find((c) => c.key === "audit") : undefined;
   // Nothing to draw: an API without the summary, or a caller it refuses (the list says why).
   if (state.kind === "not_found" || state.kind === "forbidden" || state.kind === "signed_out") return null;
   const loading = state.kind === "loading";
@@ -402,6 +409,11 @@ function KeyFigures({ api }: { api: ApiClient }) {
     { label: "Events today", value: data?.eventsToday, note: data ? `All recorded actions on ${formatDate(data.date)}` : "All recorded actions" },
     { label: "Failed sign-ins today", value: data?.failedSignInsToday, note: "Failed sign-in attempts among them" },
   ];
+  const retention = audit
+    ? audit.kind === "kept"
+      ? { value: "Kept", note: "No erase option; append-only" }
+      : { value: audit.months ? `${audit.months} months` : "Kept", note: audit.months ? "Then removed" : "Kept indefinitely" }
+    : null;
   return (
     <section aria-label="Key figures" aria-busy={loading || undefined} className={cn(cardClass, "grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] overflow-hidden")}>
       {cells.map((c) => (
@@ -428,6 +440,13 @@ function KeyFigures({ api }: { api: ApiClient }) {
           )}
         </div>
       ))}
+      {retention && (
+        <div role="group" aria-label="Retention" className="flex flex-col gap-0.5 border-r border-ac-border px-5 py-4">
+          <span className="text-[12px] font-medium text-ac-muted">Retention</span>
+          <span className="flex h-8 items-center text-[24px] leading-8 font-semibold tracking-[-.01em] text-ac-fg">{retention.value}</span>
+          <span className="text-[11px] leading-4 text-ac-muted">{retention.note}</span>
+        </div>
+      )}
     </section>
   );
 }

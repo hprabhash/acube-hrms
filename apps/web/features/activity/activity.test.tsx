@@ -239,6 +239,26 @@ describe("AuditLog key figures (UX-B-039)", () => {
     expect(within(figures).queryByRole("button")).toBeNull();
   });
 
+  // D-77 (UX-B-039): the design's Retention cell, the audit log's term from the retention settings,
+  // for a viewer who may read them (organization.settings.view); never asked for without it.
+  it("adds the audit log's retention term for a viewer who may read the retention settings", async () => {
+    const audit = { key: "audit", kind: "kept", title: "Audit log", covers: "Who did what and when.", countsFrom: null, legalBasis: "Kept as the evidence of every change.", source: "Owner decision", months: null, recommendedMonths: null, customised: false };
+    const { api, calls } = routedApi((c) =>
+      c.url === "/audit-events/summary" ? [200, summary] : c.url === "/retention-settings" ? [200, { categories: [audit] }] : c.url === "/audit-events" ? [200, page([event("a1")])] : [500],
+    );
+    const { container } = render(<AuditLog api={api} timeZone="Asia/Kolkata" canSeeRetention />);
+    const figures = await screen.findByRole("region", { name: "Key figures" });
+    const cell = await within(figures).findByRole("group", { name: "Retention" });
+    expect(await within(cell).findByText("Kept")).toBeTruthy();
+    expect(within(cell).getByText("No erase option; append-only")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+    const other = routedApi((c) => (c.url === "/audit-events/summary" ? [200, summary] : c.url === "/audit-events" ? [200, page([event("a1")])] : [500]));
+    render(<AuditLog api={other.api} timeZone="Asia/Kolkata" />);
+    await waitFor(() => expect(other.calls.some((c) => c.url === "/audit-events/summary")).toBe(true));
+    expect(other.calls.some((c) => c.url === "/retention-settings")).toBe(false);
+    expect(calls.filter((c) => c.url === "/retention-settings")).toHaveLength(1);
+  });
+
   it("draws no key figures when the API has none to give or refuses them", async () => {
     for (const status of [404, 403]) {
       const { api } = routedApi((c) => (c.url === "/audit-events/summary" ? [status] : c.url === "/audit-events" ? [200, page([event("a1")])] : [500]));

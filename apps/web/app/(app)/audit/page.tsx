@@ -27,7 +27,7 @@ export default async function AuditPage() {
       <PageMain>
         {/* The log draws the header, so Export log sits beside Active sessions (UX-B-040). */}
         {can("audit.view") ? (
-          <AuditScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} canExport={can("audit.export")} header={{ title, description, actions }} />
+          <AuditScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} canExport={can("audit.export")} canSeeRetention={can("organization.settings.view") || can("organization.settings.manage")} header={{ title, description, actions }} />
         ) : (
           <>
             <PageHeader title={title} description={description} actions={actions} />

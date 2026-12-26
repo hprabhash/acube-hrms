@@ -19,12 +19,14 @@ export function AuditScreen({
   csrfToken,
   timeZone,
   canExport,
+  canSeeRetention = false,
   header,
 }: {
   csrfToken: string;
   timeZone: string;
   canExport: boolean;
+  canSeeRetention?: boolean;
   header?: { title: string; description?: ReactNode; actions?: ReactNode };
 }) {
-  return <AuditLog api={useApi(csrfToken)} timeZone={timeZone} canExport={canExport} header={header} />;
+  return <AuditLog api={useApi(csrfToken)} timeZone={timeZone} canExport={canExport} canSeeRetention={canSeeRetention} header={header} />;
 }
