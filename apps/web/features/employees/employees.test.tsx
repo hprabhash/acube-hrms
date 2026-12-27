@@ -169,8 +169,12 @@ describe("EmployeeDirectory", () => {
       return cursor ? [200, { data: [nobody], page: { limit: 2, nextCursor: null } }] : [200, { data: [divya, meena], page: { limit: 2, nextCursor: "n1" } }];
     });
     render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
-    await user.click(await screen.findByRole("button", { name: "Show more" }));
+    await user.click(await screen.findByRole("button", { name: "Next page" }));
     expect(await screen.findByRole("row", { name: /Ravi Shankar/ })).toBeTruthy();
+    // A page at a time (UX-B-009): the first page's rows are gone, and Previous brings them back.
+    expect(screen.queryByRole("row", { name: /Divya/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Previous page" }));
+    expect(await screen.findByRole("row", { name: /Divya/ })).toBeTruthy();
   });
 
   it("hides the previous rows and their next page while a new filter loads (CL-S6A-1 #3)", async () => {
@@ -189,7 +193,7 @@ describe("EmployeeDirectory", () => {
     await screen.findByRole("row", { name: /Divya/ });
     await user.click(screen.getByRole("button", { name: "Exited" }));
     expect(screen.queryByRole("row", { name: /Divya/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
     release();
     expect(await screen.findByText("No one matches")).toBeTruthy();
   });

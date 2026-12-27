@@ -7,7 +7,7 @@
 import { dropParam, onQuickAction } from "@/features/shell/header-logic";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { BadgeCheck, CalendarDays, IdCard, LayoutGrid, Mail, Pencil, Phone, Plus, TableProperties, Undo2, UserRound, Save, ArrowUpDown, Building2, Search, Users, X, Megaphone, UsersRound, FolderInput, Lock } from "lucide-react";
+import { BadgeCheck, ChevronLeft, ChevronRight, CalendarDays, IdCard, LayoutGrid, Mail, Pencil, Phone, Plus, TableProperties, Undo2, UserRound, Save, ArrowUpDown, Building2, Search, Users, X, Megaphone, UsersRound, FolderInput, Lock } from "lucide-react";
 import { SelectionBar, type SelectionAction } from "@/components/app/selection-bar";
 import { BulkActionDialog, type BulkKind, type Selected } from "./bulk-actions";
 import type { ApiClient } from "@acube/api-client";
@@ -331,7 +331,13 @@ export function EmployeeDirectory({
   const [department, setDepartment] = useState("");
   const [sort, setSort] = useState<DirectorySort>("lastName");
   const [textError, setTextError] = useState<string | undefined>();
-  const [more, setMore] = useState<{ rows: EmployeeSummary[]; next: string | null; busy: boolean; fail?: Fail; total?: number }>({ rows: [], next: null, busy: false });
+  // UX-B-009 (D-79): the pages read after the first and the one on screen (0 is the first);
+  // Previous shows a page already read, Next reads the one after it by cursor.
+  const [more, setMore] = useState<{ pages: { rows: readonly EmployeeSummary[]; next: string | null; total?: number }[]; index: number; busy: boolean; fail?: Fail }>({
+    pages: [],
+    index: 0,
+    busy: false,
+  });
   const [adding, setAdding] = useState(startAdding && canManage);
   // The quick action's ?new=1 has done its work: a reload should not reopen the dialog.
   useEffect(() => {
@@ -354,7 +360,7 @@ export function EmployeeDirectory({
     const gen = ++generation.current;
     const r = await listEmployees(api, query);
     if (gen === generation.current) {
-      setMore({ rows: [], next: r.kind === "ok" ? (r.data.page.nextCursor ?? null) : null, busy: false });
+      setMore({ pages: [], index: 0, busy: false });
       setShown(key);
     }
     return r;
@@ -418,23 +424,33 @@ export function EmployeeDirectory({
     apply({ sort: next });
   }
 
-  async function showMore() {
-    if (!more.next) return;
+  const firstPage = page.kind === "ok" ? { rows: page.data.data, next: page.data.page.nextCursor ?? null, total: page.data.total } : { rows: [], next: null };
+  const current = more.index === 0 ? firstPage : more.pages[more.index - 1]!;
+  async function nextPage() {
+    if (more.busy) return;
+    if (more.index < more.pages.length) return setMore((m) => ({ ...m, index: m.index + 1, fail: undefined }));
+    if (!current.next) return;
     const gen = generation.current;
     setMore((m) => ({ ...m, busy: true, fail: undefined }));
-    const r = await listEmployees(api, { ...query, cursor: more.next });
+    const r = await listEmployees(api, { ...query, cursor: current.next });
     if (gen !== generation.current) return;
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") return setMore((m) => ({ ...m, busy: false, fail: r }));
-    setMore((m) => ({ rows: [...m.rows, ...r.data.data], next: r.data.page.nextCursor ?? null, busy: false, total: r.data.total }));
+    setMore((m) => ({ pages: [...m.pages, { rows: r.data.data as readonly EmployeeSummary[], next: r.data.page.nextCursor ?? null, total: r.data.total }], index: m.index + 1, busy: false }));
+  }
+  function previousPage() {
+    setMore((m) => (m.index > 0 ? { ...m, index: m.index - 1, fail: undefined } : m));
   }
 
-  const rows = page.kind === "ok" ? [...page.data.data, ...more.rows] : [];
+  const rows = current.rows;
+  // Where the page on screen starts: the rows of the pages before it.
+  const before = more.index === 0 ? 0 : firstPage.rows.length + more.pages.slice(0, more.index - 1).reduce((n, x) => n + x.rows.length, 0);
+  const hasNext = !!current.next || more.index < more.pages.length;
   // What the list says of itself (UX-B-009, UX-B-012, UX-B-013), each only when it is given: how
   // many people match (the newest answer's figure; never a count of the pages loaded), how many
   // have each status under the same search and filters, and a joining date for the people whose
   // record the viewer may read.
-  const total = page.kind === "ok" ? (more.total ?? page.data.total) : undefined;
+  const total = page.kind === "ok" ? (more.pages.at(-1)?.total ?? page.data.total) : undefined;
   const statusCounts = page.kind === "ok" ? page.data.statusCounts : undefined;
   const countOf = (id: "" | EmployeeStatus) => (statusCounts ? (id ? statusCounts[id] : STATUSES.reduce((n, x) => n + (x.id ? statusCounts[x.id] : 0), 0)) : undefined);
   const showJoined = rows.some((x) => joinedOn(x));
@@ -762,35 +778,34 @@ export function EmployeeDirectory({
             </table>
           </ScrollRegion>
           )}
-          {total !== undefined ? (
-            // The table's footer (Employees.dc.html L1307-1312): "Showing n of N" from the list's
-            // own total, with the paging at its right. The directory pages by cursor, so the
-            // design's previous and next buttons are one Show more.
+          {/* The table's footer (Employees.dc.html L1307-1312; UX-B-009): "Showing 26–50 of N" from
+              the list's own total (only the range when it gives none), with Previous and Next at its
+              right; the directory reads a page at a time by cursor. */}
+          {settled && (total !== undefined || hasNext || more.index > 0 || more.fail) && (
             <div className="flex min-h-14 flex-wrap items-center gap-3 border-t border-ac-border px-4 py-2.5 text-[12px] text-ac-muted">
-              <p className="tabular-nums">{`Showing ${rows.length.toLocaleString("en-IN")} of ${total.toLocaleString("en-IN")}`}</p>
-              {more.fail && <p className="text-[13px] text-ac-error">{failMessage(more.fail)}</p>}
-              {more.next && (
-                <button type="button" className={cn(buttonClass, "ml-auto")} disabled={more.busy} onClick={showMore}>
-                  <Busy busy={more.busy} label="Loading…">
-                    Show more
-                  </Busy>
-                </button>
+              {total !== undefined && (
+                <p className="tabular-nums" aria-live="polite">
+                  {rows.length === 0
+                    ? `Showing 0 of ${total.toLocaleString("en-IN")}`
+                    : `Showing ${(before + 1).toLocaleString("en-IN")}–${(before + rows.length).toLocaleString("en-IN")} of ${total.toLocaleString("en-IN")}`}
+                </p>
               )}
-            </div>
-          ) : (
-            settled &&
-            (more.next || more.fail) && (
-              <div className="flex items-center gap-3 border-t border-ac-border px-5 py-3">
-                {more.fail && <p className="text-[13px] text-ac-error">{failMessage(more.fail)}</p>}
-                {more.next && (
-                  <button type="button" className={buttonClass} disabled={more.busy} onClick={showMore}>
-                    <Busy busy={more.busy} label="Loading…">
-                      Show more
+              {more.fail && <p className="text-[13px] text-ac-error">{failMessage(more.fail)}</p>}
+              {(hasNext || more.index > 0) && (
+                <nav aria-label="Directory pages" className="ml-auto flex items-center gap-2">
+                  <button type="button" className={buttonClass} disabled={more.index === 0 || more.busy} onClick={previousPage}>
+                    <ChevronLeft aria-hidden="true" className="size-4" />
+                    Previous page
+                  </button>
+                  <button type="button" className={buttonClass} disabled={!hasNext} aria-disabled={more.busy || undefined} onClick={() => void nextPage()}>
+                    <Busy busy={more.busy} label="Loading the next page">
+                      Next page
+                      <ChevronRight aria-hidden="true" className="size-4" />
                     </Busy>
                   </button>
-                )}
-              </div>
-            )
+                </nav>
+              )}
+            </div>
           )}
         </>
       )}

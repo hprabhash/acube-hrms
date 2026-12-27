@@ -121,7 +121,7 @@ describe("the directory's card view (UX-B-014)", () => {
     render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
     const list = await screen.findByRole("list", { name: "Employees" });
     expect(within(list).getAllByRole("article")).toHaveLength(1);
-    await user.click(screen.getByRole("button", { name: "Show more" }));
-    expect(await within(list).findByRole("article", { name: "Zara Ali" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(await within(screen.getByRole("list", { name: "Employees" })).findByRole("article", { name: "Zara Ali" })).toBeTruthy();
   });
 });

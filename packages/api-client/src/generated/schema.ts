@@ -14756,6 +14756,10 @@ export type components = {
         readonly AuditEventPage: {
             readonly data: readonly components["schemas"]["AuditEvent"][];
             readonly page: components["schemas"]["PageInfo"];
+            /** @description UX-B-009 (D-79): the events that match the filters, sent with the first page only (no cursor), counted up to 10,000; totalCapped says there are more. */
+            readonly total?: number;
+            /** @description Sent with total; true when more than 10,000 events match. */
+            readonly totalCapped?: boolean;
         };
         /** @description The period to export, at most export_max_rows events (owner decision D-08: 100,000); an export over the limit fails with the code too_many_rows. Optionally one action and one entity type. */
         readonly AuditExportRequest: {

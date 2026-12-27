@@ -82,6 +82,10 @@ func decodeCursor(s *string) (*cursor, error) {
 // actionPrefix is one or more leading parts of an action name (the contract's pattern).
 var actionPrefix = regexp.MustCompile(`^[a-z][a-z_]*(\.[a-z][a-z_]*)*$`)
 
+// auditTotalCap is how far the audit log counts its matching events (UX-B-009): beyond it the
+// first page says "more than", so a large log is never counted in full.
+const auditTotalCap = 10000
+
 func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsRequestObject) (api.ListAuditEventsResponseObject, error) {
 	out := api.AuditEventPage{Data: []api.AuditEvent{}}
 	p := req.Params
@@ -141,6 +145,27 @@ func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsR
 		if cur != nil {
 			at, id = &cur.At, &cur.ID
 		}
+		// The events the filters keep: the page's query and the count below share it.
+		where := `($1::timestamptz IS NULL OR a.occurred_at >= $1) AND ($2::timestamptz IS NULL OR a.occurred_at < $2)
+			           AND ($3::text IS NULL OR a.action = $3) AND ($4::text IS NULL OR a.entity_type = $4)
+			           AND ($5::uuid IS NULL OR a.entity_id = $5) AND ($6::uuid IS NULL OR a.actor_user_id = $6)
+			           AND ($7::timestamptz IS NULL OR (a.occurred_at, a.id) < ($7, $8::uuid))
+			           AND ($10::text IS NULL OR a.action = $10 OR starts_with(a.action, $10 || '.'))
+			           AND ($11::text IS NULL OR strpos(lower(a.action), lower($11)) > 0 OR strpos(lower(a.entity_type), lower($11)) > 0
+			                OR strpos(lower(coalesce(a.request_id, '')), lower($11)) > 0 OR starts_with(coalesce(host(a.ip), ''), $11)
+			                OR a.actor_user_id IN (SELECT su.id FROM users su WHERE strpos(lower(su.display_name), lower($11)) > 0))
+			           AND ($12::text[] IS NULL OR split_part(a.action, '.', 1) = ANY ($12))`
+		args := []any{p.From, p.To, p.Action, p.EntityType, p.EntityId, p.ActorUserId, at, id, limit + 1, p.ActionPrefix, q, modules}
+		// UX-B-009 (D-79): the first page says how many events match, counted up to auditTotalCap.
+		if cur == nil {
+			count := append([]any{}, args...)
+			count[8] = auditTotalCap + 1
+			var n int
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM (SELECT 1 FROM audit_events a WHERE `+where+narrow+` LIMIT $9) c`, count...).Scan(&n); err != nil {
+				return err
+			}
+			out.Total, out.TotalCapped = module.Ptr(min(n, auditTotalCap)), module.Ptr(n > auditTotalCap)
+		}
 		// D-77 (UX-A-037): the employee an event on an employee record is about, for a reader who may
 		// view that employee's record; audit.view alone names nobody. The page is chosen first.
 		// The employees the reader may view, as a set read once (app.bound_user_covered_employees is
@@ -152,15 +177,7 @@ func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsR
 				a.action, a.entity_type, a.entity_id, a.request_id, a.details, sub.name, sub.code,
 				app.audit_result(a.action), host(a.ip), a.client, a.sensitive, a.changes
 			  FROM (SELECT a.* FROM audit_events a
-			         WHERE ($1::timestamptz IS NULL OR a.occurred_at >= $1) AND ($2::timestamptz IS NULL OR a.occurred_at < $2)
-			           AND ($3::text IS NULL OR a.action = $3) AND ($4::text IS NULL OR a.entity_type = $4)
-			           AND ($5::uuid IS NULL OR a.entity_id = $5) AND ($6::uuid IS NULL OR a.actor_user_id = $6)
-			           AND ($7::timestamptz IS NULL OR (a.occurred_at, a.id) < ($7, $8::uuid))
-			           AND ($10::text IS NULL OR a.action = $10 OR starts_with(a.action, $10 || '.'))
-			           AND ($11::text IS NULL OR strpos(lower(a.action), lower($11)) > 0 OR strpos(lower(a.entity_type), lower($11)) > 0
-			                OR strpos(lower(coalesce(a.request_id, '')), lower($11)) > 0 OR starts_with(coalesce(host(a.ip), ''), $11)
-			                OR a.actor_user_id IN (SELECT su.id FROM users su WHERE strpos(lower(su.display_name), lower($11)) > 0))
-			           AND ($12::text[] IS NULL OR split_part(a.action, '.', 1) = ANY ($12))`+narrow+`
+			         WHERE `+where+narrow+`
 			         ORDER BY a.occurred_at DESC, a.id DESC LIMIT $9) a
 			  LEFT JOIN users u ON u.tenant_id = a.tenant_id AND u.id = a.actor_user_id
 			  LEFT JOIN LATERAL (SELECT coalesce(nullif(btrim(em.preferred_name), ''), em.first_name || ' ' || em.last_name) AS name, em.employee_code AS code
@@ -168,7 +185,7 @@ func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsR
 			                      WHERE a.entity_type = 'employee' AND em.tenant_id = a.tenant_id AND em.id = a.entity_id
 			                        AND em.id IN (SELECT r.id FROM readable r)) sub ON true
 			 ORDER BY a.occurred_at DESC, a.id DESC`,
-			p.From, p.To, p.Action, p.EntityType, p.EntityId, p.ActorUserId, at, id, limit+1, p.ActionPrefix, q, modules)
+			args...)
 		if err != nil {
 			return err
 		}

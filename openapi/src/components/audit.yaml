@@ -95,6 +95,16 @@ AuditEventPage:
         $ref: "#/AuditEvent"
     page:
       $ref: "./common.yaml#/schemas/PageInfo"
+    total:
+      type: integer
+      minimum: 0
+      maximum: 10000
+      description: >-
+        UX-B-009 (D-79): the events that match the filters, sent with the first page only (no
+        cursor), counted up to 10,000; totalCapped says there are more.
+    totalCapped:
+      type: boolean
+      description: Sent with total; true when more than 10,000 events match.
 AuditExportRequest:
   type: object
   additionalProperties: false

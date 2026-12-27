@@ -7,7 +7,7 @@
 // period (the last 30 days when none is chosen) is exported to CSV in the background (Z-09a; owner
 // decision D-08): the file is the starter's alone, through a 5-minute link, for 24 hours.
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { CircleCheck, ChevronDown, ChevronUp, Code, Download, FileText, GitCompare, Globe, Info, Layers, Link2, Lock, Search, TriangleAlert } from "lucide-react";
+import { CircleCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Code, Download, FileText, GitCompare, Globe, Info, Layers, Link2, Lock, Search, TriangleAlert } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { EmptyState, ErrorState, IconTip, LoadingRows, StatusPill, TextField, buttonClass, cardClass, primaryClass, tabClass, tabStripClass, Busy, PageHeader } from "@/components/app/kit";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
@@ -25,6 +25,7 @@ import { exportRefusal } from "@/features/files/export-messages";
 import {
   getAuditSummary,
   getOperation,
+  AUDIT_PAGE,
   listAuditEvents,
   nextDay,
   startAuditExport,
@@ -176,7 +177,9 @@ export function AuditLog({
   const searchId = useId();
   const [applied, setApplied] = useState<Filters>(NONE);
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
-  const [more, setMore] = useState<{ key: Filters; items: AuditEvent[]; cursor: string | null } | null>(null);
+  // UX-B-009 (D-79): the pages read after the first, for the filters they were read with, and
+  // the page on screen (0 is the first). Previous shows a page already read; Next reads one.
+  const [paged, setPaged] = useState<{ key: Filters; pages: { items: AuditEvent[]; next: string | null }[]; index: number; busy: boolean } | null>(null);
   const [open, setOpen] = useState<AuditEvent | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [exp, setExp] = useState<ExportState>({ kind: "idle" });
@@ -211,7 +214,7 @@ export function AuditLog({
     if (f.from && f.to && f.to < f.from) errs.to = "The end is before the start.";
     setErrors(errs);
     if (Object.keys(errs).length) return;
-    setMore(null);
+    setPaged(null);
     show({ ...applied, ...f });
   }
   // No filter at all is the one NONE, which the empty and export words compare against.
@@ -225,17 +228,17 @@ export function AuditLog({
     if (q.length === 1) return setSearchError("Type 2 characters or more.");
     setSearchError(null);
     if (q === applied.q) return;
-    setMore(null);
+    setPaged(null);
     show({ ...applied, q });
   }
   function pickFilters(pick: FilterValue) {
-    setMore(null);
+    setPaged(null);
     show({ ...applied, pick });
   }
   // A category applies at once, with the filters already applied (not what is typed and not yet applied).
   function pickCategory(prefix: string) {
     if (prefix === applied.prefix) return;
-    setMore(null);
+    setPaged(null);
     show({ ...applied, prefix });
   }
   function clear() {
@@ -243,14 +246,27 @@ export function AuditLog({
     setSearch("");
     setSearchError(null);
     setErrors({});
-    setMore(null);
+    setPaged(null);
     setApplied(NONE);
   }
-  async function loadMore(cursor: string) {
+  async function nextPage() {
+    if (state.kind !== "ok") return;
+    const done = paged?.key === applied ? paged.pages : [];
+    const index = paged?.key === applied ? paged.index : 0;
+    if (index < done.length) return setPaged({ key: applied, pages: done, index: index + 1, busy: false });
+    const cursor = index === 0 ? state.data.nextCursor : done[index - 1]!.next;
+    if (!cursor) return;
+    setPaged({ key: applied, pages: done, index, busy: true });
     const r = await listAuditEvents(api, { ...query(applied), cursor });
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(failMessage(r));
-    setMore((m) => ({ key: applied, items: [...(m?.key === applied ? m.items : []), ...r.data.data], cursor: r.data.nextCursor }));
+    if (r.kind !== "ok") {
+      setPaged({ key: applied, pages: done, index, busy: false });
+      return setProblem(failMessage(r));
+    }
+    setPaged({ key: applied, pages: [...done, { items: r.data.data, next: r.data.nextCursor }], index: index + 1, busy: false });
+  }
+  function previousPage() {
+    if (paged?.key === applied && paged.index > 0) setPaged({ ...paged, index: paged.index - 1 });
   }
 
   async function startExport() {
@@ -285,9 +301,19 @@ export function AuditLog({
     setExp({ kind: "problem", message: r.kind === "not_found" ? "This export has been deleted. Export again." : failMessage(r.kind === "ok" ? { kind: "error" } : r) });
   }
 
-  const extra = more?.key === applied ? more : null;
-  const items = state.kind === "ok" ? [...state.data.data, ...(extra?.items ?? [])] : [];
-  const cursor = state.kind === "ok" ? (extra ? extra.cursor : state.data.nextCursor) : null;
+  const pager = paged?.key === applied ? paged : null;
+  const index = pager?.index ?? 0;
+  const current = index > 0 ? pager!.pages[index - 1]! : state.kind === "ok" ? { items: state.data.data, next: state.data.nextCursor } : { items: [], next: null };
+  const items = current.items;
+  const cursor = current.next;
+  const total = state.kind === "ok" ? state.data.total : undefined;
+  const capped = state.kind === "ok" && state.data.totalCapped === true;
+  const first = index * AUDIT_PAGE + 1;
+  const showing =
+    items.length === 0
+      ? "Showing 0 events"
+      : `Showing ${first.toLocaleString("en-IN")}–${(first + items.length - 1).toLocaleString("en-IN")}` +
+        (total === undefined ? "" : ` of ${total.toLocaleString("en-IN")}${capped ? "+" : ""}`);
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setDraft((d) => ({ ...d, [k]: e.target.value }));
   // The export takes the action, the record type and the period, not a category.
   const exportFiltered = !!(applied.action || applied.entityType || applied.from || applied.to);
@@ -474,17 +500,29 @@ export function AuditLog({
                 </tbody>
               </table>
             </ScrollRegion>
+            {/* The table foot (.tfoot; UX-B-009): "Showing 51–100 of 1,284" (10,000+ past the count's
+                cap) and Previous / Next, the log being read a page at a time by cursor. */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ac-border px-4 py-3 text-[12px] text-ac-muted">
-              {cursor ? (
-                <button type="button" className={buttonClass} onClick={() => void loadMore(cursor)}>
-                  Show more
-                </button>
-              ) : (
-                <span>
-                  Showing {items.length} event{items.length === 1 ? "" : "s"}
+              <div className="grid gap-0.5">
+                <span className="tabular-nums" aria-live="polite">
+                  {showing}
                 </span>
+                <span>Audit records can&apos;t be edited or deleted.</span>
+              </div>
+              {(index > 0 || cursor) && (
+                <nav aria-label="Audit log pages" className="flex items-center gap-2">
+                  <button type="button" className={buttonClass} disabled={index === 0 || pager?.busy} onClick={previousPage}>
+                    <ChevronLeft aria-hidden="true" className="size-4" />
+                    Previous page
+                  </button>
+                  <button type="button" className={buttonClass} disabled={!cursor} aria-disabled={pager?.busy || undefined} onClick={() => !pager?.busy && void nextPage()}>
+                    <Busy busy={!!pager?.busy} label="Loading the next page">
+                      Next page
+                      <ChevronRight aria-hidden="true" className="size-4" />
+                    </Busy>
+                  </button>
+                </nav>
               )}
-              <span>Audit records can&apos;t be edited or deleted.</span>
             </div>
             </>
           )}

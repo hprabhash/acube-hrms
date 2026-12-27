@@ -6,9 +6,6 @@ import { call, type Result } from "@/lib/api-result";
 export type AuditEvent = Schemas["AuditEvent"];
 export type Page<T> = { data: T[]; nextCursor: string | null };
 
-const page = <T,>(r: Result<{ readonly data: readonly T[]; readonly page: { readonly nextCursor?: string | null } }>): Result<Page<T>> =>
-  r.kind === "ok" ? { kind: "ok", data: { data: Array.from(r.data.data), nextCursor: r.data.page.nextCursor ?? null } } : r;
-
 export type AuditQuery = {
   from?: string;
   to?: string;
@@ -30,8 +27,15 @@ export type AuditQuery = {
   cursor?: string;
   limit?: number;
 };
-export const listAuditEvents = async (api: ApiClient, q: AuditQuery = {}) =>
-  page<AuditEvent>(await call(() => api.GET("/audit-events", { params: { query: { limit: 50, ...q } } })));
+/** The audit log's page size. */
+export const AUDIT_PAGE = 50;
+/** UX-B-009 (D-79): a page of the log, with the first page's count of matching events (up to 10,000). */
+export type AuditPage = Page<AuditEvent> & { total?: number; totalCapped?: boolean };
+export const listAuditEvents = async (api: ApiClient, q: AuditQuery = {}): Promise<Result<AuditPage>> => {
+  const r = await call<Schemas["AuditEventPage"]>(() => api.GET("/audit-events", { params: { query: { limit: AUDIT_PAGE, ...q } } }));
+  if (r.kind !== "ok") return r;
+  return { kind: "ok", data: { data: Array.from(r.data.data), nextCursor: r.data.page.nextCursor ?? null, total: r.data.total, totalCapped: r.data.totalCapped } };
+};
 
 /** Today's figures beside the log (UX-B-039): counted on request, so a request of their own. */
 export type AuditSummary = Schemas["AuditSummary"];

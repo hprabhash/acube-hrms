@@ -12,6 +12,8 @@ test("the audit log and an event's details", async ({ page }, info) => {
   await page.goto("/audit");
   const main = page.getByRole("main");
   await expect(main.getByRole("table", { name: "Audit events" })).toContainText("project.assignment_updated", { timeout: 15_000 });
+  // UX-B-009: the foot counts the matching events.
+  await expect(main.getByText(/^Showing 1–\d+ of 1,284$/)).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-audit.png`, fullPage: true });
   await main.getByRole("button", { name: "View project.assignment_updated" }).click();

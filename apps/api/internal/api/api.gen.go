@@ -9141,6 +9141,12 @@ type AuditEventSensitive string
 type AuditEventPage struct {
 	Data []AuditEvent `json:"data"`
 	Page PageInfo     `json:"page"`
+
+	// Total UX-B-009 (D-79): the events that match the filters, sent with the first page only (no cursor), counted up to 10,000; totalCapped says there are more.
+	Total *int `json:"total,omitempty"`
+
+	// TotalCapped Sent with total; true when more than 10,000 events match.
+	TotalCapped *bool `json:"totalCapped,omitempty"`
 }
 
 // AuditExportRequest The period to export, at most export_max_rows events (owner decision D-08: 100,000); an export over the limit fails with the code too_many_rows. Optionally one action and one entity type.

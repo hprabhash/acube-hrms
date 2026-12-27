@@ -302,7 +302,7 @@ describe("AuditLog categories (UX-B-040)", () => {
     expect(within(segment).getByRole("button", { name: "Sign-in and security" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText(/Actions that start with/).textContent).toBe("Actions that start with auth.");
     // The next page is asked for in the same category.
-    await user.click(screen.getByRole("button", { name: "Show more" }));
+    await user.click(screen.getByRole("button", { name: "Next page" }));
     expect(await screen.findByText("auth.signed_out")).toBeTruthy();
     expect([listCalls(calls).at(-1)!.get("actionPrefix"), listCalls(calls).at(-1)!.get("cursor")]).toEqual(["auth", "next"]);
 

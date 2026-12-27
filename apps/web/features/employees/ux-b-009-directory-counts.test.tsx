@@ -42,17 +42,20 @@ function server(extra: (search: URLSearchParams) => object = () => ({})) {
 afterEach(() => window.localStorage.clear());
 
 describe("the directory's total (UX-B-009)", () => {
-  it("says how many of the matching people are on screen, and counts on as more are shown", async () => {
+  it("says which of the matching people are on screen, a page at a time, both ways", async () => {
     const user = userEvent.setup();
     const { api } = server(() => ({ total: 214 }));
     const { container } = render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
     await screen.findByRole("table", { name: "Employees" });
     const directory = screen.getByRole("region", { name: "Directory" });
-    expect(within(directory).getByText("Showing 2 of 214")).toBeTruthy();
+    expect(within(directory).getByText("Showing 1–2 of 214")).toBeTruthy();
+    expect((within(directory).getByRole("button", { name: "Previous page" }) as HTMLButtonElement).disabled).toBe(true);
     expect(await axeViolations(container)).toEqual([]);
-    await user.click(within(directory).getByRole("button", { name: "Show more" }));
-    expect(await within(directory).findByText("Showing 3 of 214")).toBeTruthy();
-    expect(within(directory).queryByRole("button", { name: "Show more" })).toBeNull();
+    await user.click(within(directory).getByRole("button", { name: "Next page" }));
+    expect(await within(directory).findByText("Showing 3–3 of 214")).toBeTruthy();
+    expect((within(directory).getByRole("button", { name: "Next page" }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(within(directory).getByRole("button", { name: "Previous page" }));
+    expect(await within(directory).findByText("Showing 1–2 of 214")).toBeTruthy();
   });
 
   it("uses the total of the newest answer, and shows it in the card view too", async () => {
@@ -61,9 +64,9 @@ describe("the directory's total (UX-B-009)", () => {
     render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
     await screen.findByRole("table", { name: "Employees" });
     await user.click(screen.getByRole("button", { name: "Card view" }));
-    expect(screen.getByText("Showing 2 of 3")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Show more" }));
-    expect(await screen.findByText("Showing 3 of 4")).toBeTruthy();
+    expect(screen.getByText("Showing 1–2 of 3")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(await screen.findByText("Showing 3–3 of 4")).toBeTruthy();
   });
 
   it("says nothing of a total the list did not give, and never counts the loaded pages as one", async () => {
@@ -72,10 +75,10 @@ describe("the directory's total (UX-B-009)", () => {
     render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
     await screen.findByRole("table", { name: "Employees" });
     expect(screen.queryByText(/^Showing/)).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Show more" }));
+    await user.click(screen.getByRole("button", { name: "Next page" }));
     await screen.findByRole("row", { name: /Ravi Shankar/ });
     expect(screen.queryByText(/^Showing/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    expect((screen.getByRole("button", { name: "Next page" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

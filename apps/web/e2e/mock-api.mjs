@@ -2227,6 +2227,8 @@ Object.assign(LISTS, {
       },
     ],
     page: { limit: 50, nextCursor: null },
+    total: 1284,
+    totalCapped: false,
   },
   // UX-B-039: today's figures beside the audit log, a request of their own.
   "/api/v1/audit-events/summary": { date: "2026-12-08", eventsToday: 1412, failedSignInsToday: 3, sensitiveViewsToday: 6 },
