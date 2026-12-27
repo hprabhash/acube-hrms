@@ -13721,6 +13721,8 @@ paths:
                 weeklyOffDays:
                   - 6
                   - 7
+                crowdWarnPercent: 25
+                longLeaveDays: 30
                 version: '"1777593600000000"'
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -13759,6 +13761,7 @@ paths:
             example:
               weeklyOffDays:
                 - 7
+              crowdWarnPercent: 20
       responses:
         "200":
           description: The settings after the change.
@@ -13774,6 +13777,8 @@ paths:
               example:
                 weeklyOffDays:
                   - 7
+                crowdWarnPercent: 20
+                longLeaveDays: 30
                 version: '"1777593600000001"'
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -18796,6 +18801,15 @@ paths:
                     approvedRequests: 4
                     pendingRequests: 1
                     people: 3
+                crowding:
+                  thresholdPercent: 25
+                  branches:
+                    - branch:
+                        id: 00000000-0000-7000-8000-0000000000b1
+                        name: Coimbatore
+                      date: "2026-12-24"
+                      onLeave: 3
+                      headcount: 10
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -19627,6 +19641,9 @@ paths:
                     approvedRequests: 2
                     pendingRequests: 1
                     people: 2
+                crowding:
+                  thresholdPercent: 25
+                  branches: []
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -56353,8 +56370,20 @@ components:
       type: object
       required:
         - weeklyOffDays
+        - crowdWarnPercent
+        - longLeaveDays
         - version
       properties:
+        crowdWarnPercent:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: "D-78 (2): the HR dashboard warns when this share (percent) or more of a branch's active people are on approved leave on one day. Default 25."
+        longLeaveDays:
+          type: integer
+          minimum: 2
+          maximum: 365
+          description: D-78 (8) - approved leave within a stretch of this many consecutive days or more counts as long leave. Default 30.
         weeklyOffDays:
           type: array
           maxItems: 6
@@ -56370,6 +56399,16 @@ components:
       required:
         - weeklyOffDays
       properties:
+        crowdWarnPercent:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: Left out, it keeps its value.
+        longLeaveDays:
+          type: integer
+          minimum: 2
+          maximum: 365
+          description: Left out, it keeps its value.
         weeklyOffDays:
           type: array
           maxItems: 6
@@ -59310,6 +59349,41 @@ components:
           type: integer
           minimum: 0
           description: People with an approved request inside the period.
+    LeaveCrowdedBranch:
+      type: object
+      additionalProperties: false
+      required:
+        - branch
+        - date
+        - onLeave
+        - headcount
+      properties:
+        branch:
+          $ref: "#/components/schemas/Ref"
+        date:
+          type: string
+          format: date
+          description: The branch's busiest working day (the earliest when several tie).
+        onLeave:
+          type: integer
+          description: People of the branch on approved leave that day.
+        headcount:
+          type: integer
+          description: The branch's active people that day.
+    LeaveCrowding:
+      type: object
+      additionalProperties: false
+      description: "UX-A-035 (D-78 (2)): the branches in the report's scope whose busiest working day in the period has the leave settings' share or more of their active people on approved leave, busiest first."
+      required:
+        - thresholdPercent
+        - branches
+      properties:
+        thresholdPercent:
+          type: integer
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaveCrowdedBranch"
     LeaveReport:
       type: object
       additionalProperties: false
@@ -59317,6 +59391,7 @@ components:
         - from
         - to
         - rows
+        - crowding
       properties:
         from:
           type: string
@@ -59328,6 +59403,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LeaveReportRow"
+        crowding:
+          $ref: "#/components/schemas/LeaveCrowding"
     AttendanceReportRow:
       type: object
       additionalProperties: false

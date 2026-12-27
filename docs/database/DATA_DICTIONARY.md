@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00264
+- **Schema version:** migration 00265
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 229 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 782 functions of schema `app`.
@@ -4189,18 +4189,22 @@ Per company: weekly off days never counted as leave (IMP-066 default Saturday an
 
 - **Row-level security:** yes
 - **Data class:** Internal
-- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (weekly_off_days); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (crowd_warn_percent, long_leave_days, weekly_off_days); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column            | Type                       | Null | Default               |
-| ----------------- | -------------------------- | ---- | --------------------- |
-| `tenant_id`       | `uuid`                     | no   |                       |
-| `weekly_off_days` | `smallint[]`               | no   | `'{6,7}'::smallint[]` |
-| `updated_at`      | `timestamp with time zone` | no   | `now()`               |
+| Column               | Type                       | Null | Default               | Description                                                                          |
+| -------------------- | -------------------------- | ---- | --------------------- | ------------------------------------------------------------------------------------ |
+| `tenant_id`          | `uuid`                     | no   |                       |                                                                                      |
+| `weekly_off_days`    | `smallint[]`               | no   | `'{6,7}'::smallint[]` |                                                                                      |
+| `updated_at`         | `timestamp with time zone` | no   | `now()`               |                                                                                      |
+| `crowd_warn_percent` | `smallint`                 | no   | `25`                  | D-78 (2): warn when this share of a branch is on approved leave on one day.          |
+| `long_leave_days`    | `smallint`                 | no   | `30`                  | D-78 (8): leave within a stretch of this many consecutive days counts as long leave. |
 
 Constraints and indexes:
 
 - Primary key `leave_settings_pkey`: `PRIMARY KEY (tenant_id)`
 - Foreign key `leave_settings_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `leave_settings_crowd_warn_percent_check`: `CHECK (((crowd_warn_percent >= 1) AND (crowd_warn_percent <= 100)))`
+- Check `leave_settings_long_leave_days_check`: `CHECK (((long_leave_days >= 2) AND (long_leave_days <= 365)))`
 - Check `leave_settings_weekly_off_days_check`: `CHECK (((weekly_off_days <@ '{1,2,3,4,5,6,7}'::smallint[]) AND (cardinality(weekly_off_days) <= 6)))`
 
 Row-level security policies:

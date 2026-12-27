@@ -195,7 +195,7 @@ leave-settings:
           application/json:
             schema:
               $ref: "../components/leave.yaml#/LeaveSettings"
-            example: { weeklyOffDays: [6, 7], version: '"1777593600000000"' }
+            example: { weeklyOffDays: [6, 7], crowdWarnPercent: 25, longLeaveDays: 30, version: '"1777593600000000"' }
   put:
     operationId: updateLeaveSettings
     tags: [Leave]
@@ -215,7 +215,7 @@ leave-settings:
         application/json:
           schema:
             $ref: "../components/leave.yaml#/LeaveSettingsUpdate"
-          example: { weeklyOffDays: [7] }
+          example: { weeklyOffDays: [7], crowdWarnPercent: 20 }
     responses:
       <<: *guarded
       "409": *r409
@@ -226,7 +226,7 @@ leave-settings:
           application/json:
             schema:
               $ref: "../components/leave.yaml#/LeaveSettings"
-            example: { weeklyOffDays: [7], version: '"1777593600000001"' }
+            example: { weeklyOffDays: [7], crowdWarnPercent: 20, longLeaveDays: 30, version: '"1777593600000001"' }
       "412": *r412
       "422": *r422
       "428": *r428

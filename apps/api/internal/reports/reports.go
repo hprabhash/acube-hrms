@@ -353,6 +353,53 @@ func leaveOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope
 		}
 		out.Rows = append(out.Rows, r)
 	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	out.Crowding, err = crowdingOf(ctx, tx, from, to, s)
+	return out, err
+}
+
+// crowdingOf is UX-A-035 (D-78 (2)): for each branch in scope, its busiest working day in the
+// period (weekly off days left out) by the share of its active people on approved leave that day,
+// the earliest when several tie; listed when that share reaches the leave settings' percentage.
+// People are placed by their position on the period's last day, as in the other reports.
+func crowdingOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope) (api.LeaveCrowding, error) {
+	out := api.LeaveCrowding{Branches: []api.LeaveCrowdedBranch{}}
+	if err := tx.QueryRow(ctx, `SELECT crowd_warn_percent FROM leave_settings`).Scan(&out.ThresholdPercent); err != nil {
+		return out, err
+	}
+	args := []any{to.Time, from.Time, out.ThresholdPercent}
+	rows, err := tx.Query(ctx, `WITH `+people(s, &args)+`,
+	  days AS (SELECT g::date AS d FROM generate_series($2::date, $1::date, interval '1 day') g
+	            WHERE NOT extract(isodow FROM g)::smallint = ANY (coalesce((SELECT weekly_off_days FROM leave_settings), '{}'::smallint[]))),
+	  staff AS (SELECT pp.branch_id, days.d, count(*)::int AS n FROM people pp
+	              JOIN days ON pp.joining_date <= days.d AND (pp.exit_date IS NULL OR pp.exit_date >= days.d)
+	             WHERE pp.branch_id IS NOT NULL GROUP BY pp.branch_id, days.d),
+	  away AS (SELECT pp.branch_id, days.d, count(DISTINCT r.employee_id)::int AS n FROM leave_requests r
+	             JOIN people pp ON pp.id = r.employee_id
+	             JOIN days ON days.d BETWEEN r.start_date AND r.end_date
+	            WHERE r.status = 'approved' AND r.start_date <= $1 AND r.end_date >= $2 AND pp.branch_id IS NOT NULL
+	            GROUP BY pp.branch_id, days.d),
+	  ranked AS (SELECT a.branch_id, a.d, a.n, st.n AS hc,
+	                    row_number() OVER (PARTITION BY a.branch_id ORDER BY a.n::float8 / st.n DESC, a.d) AS rk
+	               FROM away a JOIN staff st ON st.branch_id = a.branch_id AND st.d = a.d)
+	  SELECT b.id, b.name, x.d, x.n, x.hc FROM ranked x JOIN branches b ON b.id = x.branch_id
+	   WHERE x.rk = 1 AND x.n * 100 >= $3 * x.hc
+	   ORDER BY x.n::float8 / x.hc DESC, b.name, b.id`, args...)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c api.LeaveCrowdedBranch
+		var d time.Time
+		if err := rows.Scan(&c.Branch.Id, &c.Branch.Name, &d, &c.OnLeave, &c.Headcount); err != nil {
+			return out, err
+		}
+		c.Date = openapi_types.Date{Time: d}
+		out.Branches = append(out.Branches, c)
+	}
 	return out, rows.Err()
 }
 

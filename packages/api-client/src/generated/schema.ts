@@ -16225,6 +16225,23 @@ export type components = {
             readonly data: readonly components["schemas"]["LeaveBalance"][];
             readonly year: number;
         };
+        readonly LeaveCrowdedBranch: {
+            readonly branch: components["schemas"]["Ref"];
+            /**
+             * Format: date
+             * @description The branch's busiest working day (the earliest when several tie).
+             */
+            readonly date: string;
+            /** @description The branch's active people that day. */
+            readonly headcount: number;
+            /** @description People of the branch on approved leave that day. */
+            readonly onLeave: number;
+        };
+        /** @description UX-A-035 (D-78 (2)): the branches in the report's scope whose busiest working day in the period has the leave settings' share or more of their active people on approved leave, busiest first. */
+        readonly LeaveCrowding: {
+            readonly branches: readonly components["schemas"]["LeaveCrowdedBranch"][];
+            readonly thresholdPercent: number;
+        };
         readonly LeaveDocumentAttach: {
             /**
              * Format: uuid
@@ -16400,6 +16417,7 @@ export type components = {
             readonly source: string;
         };
         readonly LeaveReport: {
+            readonly crowding: components["schemas"]["LeaveCrowding"];
             /** Format: date */
             readonly from: string;
             readonly rows: readonly components["schemas"]["LeaveReportRow"][];
@@ -16475,11 +16493,19 @@ export type components = {
         /** @enum {string} */
         readonly LeaveRequestStatus: "pending" | "approved" | "rejected" | "cancelled";
         readonly LeaveSettings: {
+            /** @description D-78 (2): the HR dashboard warns when this share (percent) or more of a branch's active people are on approved leave on one day. Default 25. */
+            readonly crowdWarnPercent: number;
+            /** @description D-78 (8) - approved leave within a stretch of this many consecutive days or more counts as long leave. Default 30. */
+            readonly longLeaveDays: number;
             readonly version: components["schemas"]["Version"];
             /** @description Days that are never counted as leave. Default Saturday and Sunday (IMP-066), changeable. */
             readonly weeklyOffDays: readonly components["schemas"]["Weekday"][];
         };
         readonly LeaveSettingsUpdate: {
+            /** @description Left out, it keeps its value. */
+            readonly crowdWarnPercent?: number;
+            /** @description Left out, it keeps its value. */
+            readonly longLeaveDays?: number;
             readonly weeklyOffDays: readonly components["schemas"]["Weekday"][];
         };
         readonly LeaveType: {
@@ -40410,6 +40436,8 @@ export interface operations {
                      *         6,
                      *         7
                      *       ],
+                     *       "crowdWarnPercent": 25,
+                     *       "longLeaveDays": 30,
                      *       "version": "\"1777593600000000\""
                      *     }
                      */
@@ -40440,7 +40468,8 @@ export interface operations {
                  * @example {
                  *       "weeklyOffDays": [
                  *         7
-                 *       ]
+                 *       ],
+                 *       "crowdWarnPercent": 20
                  *     }
                  */
                 readonly "application/json": components["schemas"]["LeaveSettingsUpdate"];
@@ -40460,6 +40489,8 @@ export interface operations {
                      *       "weeklyOffDays": [
                      *         7
                      *       ],
+                     *       "crowdWarnPercent": 20,
+                     *       "longLeaveDays": 30,
                      *       "version": "\"1777593600000001\""
                      *     }
                      */
@@ -62005,7 +62036,21 @@ export interface operations {
                      *           "pendingRequests": 1,
                      *           "people": 3
                      *         }
-                     *       ]
+                     *       ],
+                     *       "crowding": {
+                     *         "thresholdPercent": 25,
+                     *         "branches": [
+                     *           {
+                     *             "branch": {
+                     *               "id": "00000000-0000-7000-8000-0000000000b1",
+                     *               "name": "Coimbatore"
+                     *             },
+                     *             "date": "2026-12-24",
+                     *             "onLeave": 3,
+                     *             "headcount": 10
+                     *           }
+                     *         ]
+                     *       }
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveReport"];
@@ -65399,7 +65444,11 @@ export interface operations {
                      *           "pendingRequests": 1,
                      *           "people": 2
                      *         }
-                     *       ]
+                     *       ],
+                     *       "crowding": {
+                     *         "thresholdPercent": 25,
+                     *         "branches": []
+                     *       }
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveReport"];

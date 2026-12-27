@@ -36,6 +36,11 @@ export const saveSettings = (api: ApiClient, weeklyOffDays: number[], etag: stri
   call<LeaveSettings>(() =>
     api.PUT("/leave/settings", { params: { header: { "If-Match": etag, ...(from ? { "Effective-From": from } : {}) } }, body: { weeklyOffDays } }),
   );
+/** UX-A-035, UX-A-033 (D-78 (2), (8)): the dashboard's two thresholds, with the stored weekly offs unchanged. */
+export const saveThresholds = (api: ApiClient, weeklyOffDays: number[], crowdWarnPercent: number, longLeaveDays: number, etag: string) =>
+  call<LeaveSettings>(() =>
+    api.PUT("/leave/settings", { params: { header: { "If-Match": etag } }, body: { weeklyOffDays, crowdWarnPercent, longLeaveDays } }),
+  );
 export const listTypes = async (api: ApiClient) => list<LeaveType>(await call(() => api.GET("/leave-types")));
 export const createType = (api: ApiClient, body: Schemas["LeaveTypeCreate"]) =>
   call<LeaveType>(() => api.POST("/leave-types", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body }));

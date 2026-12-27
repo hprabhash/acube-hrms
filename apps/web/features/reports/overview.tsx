@@ -10,7 +10,7 @@
 // (KL-98): open positions, on duty, leave escalations.
 import Link from "next/link";
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, TriangleAlert } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { cardClass, ErrorState, LoadingRows, PageHeader } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
@@ -699,6 +699,7 @@ function OverviewCards({
                           </ul>
                         </>
                       )}
+                      <CrowdWarning crowding={l?.crowding} />
                       <OnLeaveNames away={away} retry={retryAway} today={today} />
                     </div>
                   );
@@ -890,6 +891,32 @@ function OverviewCards({
 const FULL_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "9 Dec" for an instant's UTC date (the inbox's submission time). */
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const weekdayDate = (iso: string) => `${WEEKDAYS[new Date(`${iso}T00:00:00Z`).getUTCDay()]} ${shortDate(iso)}`;
+
+/** UX-A-035 (HRDashboard.dc.html L1081; D-78 (2)): the design's warning callout, one line for each
+ *  branch whose busiest day this month reaches the leave settings' share. */
+function CrowdWarning({ crowding }: { crowding?: LeaveReport["crowding"] }) {
+  const id = useId();
+  if (!crowding || crowding.branches.length === 0) return null;
+  return (
+    <div role="note" aria-labelledby={id} className="flex gap-2.5 rounded-lg bg-ac-warning-soft p-3 text-[12px] text-ac-warning">
+      <TriangleAlert aria-hidden="true" className="mt-px size-[15px] shrink-0" strokeWidth={1.75} />
+      <div className="grid min-w-0 gap-1 text-ac-fg-2">
+        <strong id={id} className="font-semibold text-ac-fg">
+          Thin cover
+        </strong>
+        <ul className="grid gap-0.5">
+          {crowding.branches.map((b) => (
+            <li key={b.branch.id}>{`${b.branch.name}, ${weekdayDate(b.date)}: ${b.onLeave} of ${b.headcount} ${b.headcount === 1 ? "person" : "people"} on approved leave (${Math.round((b.onLeave * 100) / b.headcount)}%).`}</li>
+          ))}
+        </ul>
+        <p className="text-ac-muted">{`You are warned at ${crowding.thresholdPercent}% of a branch, set in leave policy.`}</p>
+      </div>
+    </div>
+  );
+}
+
 const shortDate = (iso: string) => `${Number(iso.slice(8, 10))} ${SHORT_MONTHS[Number(iso.slice(5, 7)) - 1]}`;
 
 /** People, not requests, on approved leave today: two requests by one person count once. */

@@ -172,6 +172,13 @@ leave:
                   approvedRequests: 4
                   pendingRequests: 1
                   people: 3
+              crowding:
+                thresholdPercent: 25
+                branches:
+                  - branch: { id: "00000000-0000-7000-8000-0000000000b1", name: "Coimbatore" }
+                    date: "2026-12-24"
+                    onLeave: 3
+                    headcount: 10
 
 attendance:
   get:
@@ -529,6 +536,7 @@ team-leave:
                   approvedRequests: 2
                   pendingRequests: 1
                   people: 2
+              crowding: { thresholdPercent: 25, branches: [] }
 
 team-attendance:
   get:

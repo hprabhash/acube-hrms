@@ -11505,6 +11505,27 @@ type LeaveBalanceList struct {
 	Year int            `json:"year"`
 }
 
+// LeaveCrowdedBranch defines model for LeaveCrowdedBranch.
+type LeaveCrowdedBranch struct {
+	// Branch A reference to another record, with a display label.
+	Branch Ref `json:"branch"`
+
+	// Date The branch's busiest working day (the earliest when several tie).
+	Date openapi_types.Date `json:"date"`
+
+	// Headcount The branch's active people that day.
+	Headcount int `json:"headcount"`
+
+	// OnLeave People of the branch on approved leave that day.
+	OnLeave int `json:"onLeave"`
+}
+
+// LeaveCrowding UX-A-035 (D-78 (2)): the branches in the report's scope whose busiest working day in the period has the leave settings' share or more of their active people on approved leave, busiest first.
+type LeaveCrowding struct {
+	Branches         []LeaveCrowdedBranch `json:"branches"`
+	ThresholdPercent int                  `json:"thresholdPercent"`
+}
+
 // LeaveDocumentAttach defines model for LeaveDocumentAttach.
 type LeaveDocumentAttach struct {
 	// FileId A ready leave_document file the caller uploaded (Z-30a2).
@@ -11745,9 +11766,11 @@ type LeavePolicyWarning struct {
 
 // LeaveReport defines model for LeaveReport.
 type LeaveReport struct {
-	From openapi_types.Date `json:"from"`
-	Rows []LeaveReportRow   `json:"rows"`
-	To   openapi_types.Date `json:"to"`
+	// Crowding UX-A-035 (D-78 (2)): the branches in the report's scope whose busiest working day in the period has the leave settings' share or more of their active people on approved leave, busiest first.
+	Crowding LeaveCrowding      `json:"crowding"`
+	From     openapi_types.Date `json:"from"`
+	Rows     []LeaveReportRow   `json:"rows"`
+	To       openapi_types.Date `json:"to"`
 }
 
 // LeaveReportRow defines model for LeaveReportRow.
@@ -11845,6 +11868,12 @@ type LeaveRequestStatus string
 
 // LeaveSettings defines model for LeaveSettings.
 type LeaveSettings struct {
+	// CrowdWarnPercent D-78 (2): the HR dashboard warns when this share (percent) or more of a branch's active people are on approved leave on one day. Default 25.
+	CrowdWarnPercent int `json:"crowdWarnPercent"`
+
+	// LongLeaveDays D-78 (8) - approved leave within a stretch of this many consecutive days or more counts as long leave. Default 30.
+	LongLeaveDays int `json:"longLeaveDays"`
+
 	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
 	Version Version `json:"version"`
 
@@ -11854,6 +11883,11 @@ type LeaveSettings struct {
 
 // LeaveSettingsUpdate defines model for LeaveSettingsUpdate.
 type LeaveSettingsUpdate struct {
+	// CrowdWarnPercent Left out, it keeps its value.
+	CrowdWarnPercent *int `json:"crowdWarnPercent,omitempty"`
+
+	// LongLeaveDays Left out, it keeps its value.
+	LongLeaveDays *int      `json:"longLeaveDays,omitempty"`
 	WeeklyOffDays []Weekday `json:"weeklyOffDays"`
 }
 
