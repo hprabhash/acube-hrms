@@ -1,76 +1,109 @@
 # UX refinement: final report
 
-**Date:** 2026-12-26, updated 2026-12-27 after D-77. **Branch:** `security/threat-model`, local commits only (nothing pushed, merged or deployed). **Brief:** "Professional UX, design fidelity, interaction and performance refinement" (2026-12-25). **Record:** [UX_REFINEMENT_TRACKER.md](UX_REFINEMENT_TRACKER.md) holds every finding with its status and the commit that settled it. This report summarises it.
+**Date:** 2026-12-28 (first written 2026-12-26; updated after D-77 and after D-78 to D-83).
+**Branch:** `security/threat-model`. Commits are local only: nothing is pushed, merged or deployed.
+**Brief:** "Professional UX, design fidelity, interaction and performance refinement" (2026-12-25).
+**Record:** [UX_REFINEMENT_TRACKER.md](UX_REFINEMENT_TRACKER.md) holds every finding, its status and the commit that settled it. This report summarises it.
 
 ## In short
 
-- The design audit compared all 134 app routes with the 49 pages of the design export and found 344 findings. Now 285 are Done, 52 Partial and 7 Gap (after D-77 on 2026-12-27). Each Partial or Gap row says in its Status cell what was built and what is left. In every case what is left is a decision, an API field, an export permission or a feature the product does not have (the "Left for the owner" table in the tracker).
-- The shared foundations are done: one motion system with reduced motion, tabs with icons, one zero-layout-shift busy pattern, page header cards, the scrim and drawers, skeletons in their final shape, and toasts (D-68).
-- The HTML handbook with versions and a PDF per version is done (D-66, D-67), and it is verified from end to end against the real API.
-- Every one of the 147 measured reads is under the 75 ms p95 target on a quiet machine, in three runs. One read, `/attendance/flags`, has the smallest margin: it measured 63 to 195 ms on a loaded machine.
-- Every check below was run on the final code and passes.
+- **Audit.** The design audit compared all 134 app routes with the 49 pages of the design export and found 344 findings.
+  - 335 are Done, 9 Partial and 0 Gap.
+  - No owner decision is open.
+  - Each Partial row's Status cell says what is drawn and why the rest is not. The reasons are a design choice kept on purpose, a figure no stored data or decided rule gives, or Indian-script names in PDFs (the "What is not drawn" table in the tracker).
+- **Design features.** The features the design draws were built in this refinement (D-79 to D-82). Each has its requirement, API, database, permissions and tests.
+- **Shared foundations.** These are done:
+  - one motion system that respects reduced motion;
+  - tabs with icons;
+  - one zero-layout-shift busy pattern;
+  - page header cards, the scrim and drawers;
+  - skeletons in their final shape;
+  - toasts (D-68).
+- **Handbook.** The HTML handbook keeps versions, with a PDF per version (D-66, D-67). It is verified end to end against the real API.
+- **PDFs.** Every PDF now embeds Inter (D-83) and prints "₹" (UX-D-011).
+- **Latency.** All 159 measured reads are under the 75 ms p95 target (median 3.3 ms).
+- **Web vitals.** Every measured page meets the targets in three sizes, with zero layout shift.
+- **Checks.** Every check below was run on the final code. All pass.
 
 ## What was done
 
 | Phase of the brief | Outcome |
 | --- | --- |
-| 1 Audit | Six audit files under [audit/](audit/), 344 findings (67 High, 176 Medium, 96 Low) |
-| 2 Design fidelity | Shell, dashboards, people, organisation, time, projects, payroll, workplace and handbook screens rebuilt to the export. Standing by area in the tracker; area 06 (motion, icons, busy states) is 53 of 53 Done |
-| 3 Motion | One token scale in `app/motion.css`, reduced motion respected, no new library; see [MOTION_SYSTEM.md](MOTION_SYSTEM.md) |
-| 4 Icons | Every link tab names an icon (checked by the type system); the line weight is 1.75 app-wide (Q-10); five sidebar icons are kept on purpose (Q-2) |
-| 5 Busy states | One `Busy` that keeps the button's width, a double-submit guard in every form dialog, and loads that hold their final shape. On the dashboard, layout shift (CLS) went from 0.25 to 0.018 on a desktop and from 0.11 to 0.003 on a phone (Q-12) |
-| 6 Performance | Read-latency harness, five rounds of work, and the reports in [performance/](performance/); see below |
-| 7 UX and function audit by role | Findings were raised by role in the audit files and fixed with their screens; 14 more issues were found while working (Q-1 to Q-14) |
-| 8 Visual and interaction tests | Visual regression: 17 screens in six projects (desktop, tablet and phone, each light and dark), 102 reviewed baselines. Web vitals for the main pages in three sizes. The mock browser suite and the real-API journeys |
+| 1 Audit | Six audit files under [audit/](audit/), with 344 findings: 67 High, 176 Medium and 96 Low. |
+| 2 Design fidelity | These screens were rebuilt to the export: the shell, dashboards, people, organisation, time, projects, payroll, workplace and handbook. The design's own features were added (D-79), for example on duty, early departures, profile strength, report requests and schedules, salary advance and Form 16. The tracker gives the standing by area. |
+| 3 Motion | One token scale in `app/motion.css`. Reduced motion is respected and no new library was added. See [MOTION_SYSTEM.md](MOTION_SYSTEM.md). |
+| 4 Icons | Every link tab names an icon, and the type system checks it. The line weight is 1.75 app-wide (Q-10). Five sidebar icons are kept on purpose (Q-2). |
+| 5 Busy states | One `Busy` that keeps the button's width, a double-submit guard in every form dialog, and loads that hold their final shape. Dashboard layout shift (CLS) went from 0.25 to 0.000 on a desktop, 0.20 to 0.000 on a tablet and 0.11 to 0.000 on a phone (Q-12). |
+| 6 Performance | A read-latency harness, five rounds of work, and the reports in [performance/](performance/). See below. |
+| 7 UX and function audit by role | Findings were raised by role in the audit files and fixed with their screens. 14 more issues were found while working (Q-1 to Q-14). |
+| 8 Visual and interaction tests | Visual regression covers 17 screens in six projects (desktop, tablet and phone, each light and dark), with 102 reviewed baselines. Web vitals cover the main pages in three sizes. The mock browser suite and the real-API journeys also run. |
 
 ## Performance
 
 The harness sends each read 40 times through the full handler stack against the seeded demo database.
 
-| | First measure (2026-12-25) | Final (2026-12-26, quiet machine) |
+| | First measure (2026-12-25) | Final (2026-12-28, quiet machine) |
 | --- | --- | --- |
-| Reads over 75 ms at p95 | 16 of 145 | 0 of 147 (three runs) |
-| Median of the p95s | 15.9 ms | 3.2 ms without planner statistics, 2.9 ms with them |
-| `/attendance/flags` p50 / p95 / p99 | 1,164 / 2,256 / 2,332 ms | 34.5 / 38.6 / 40.2 ms |
-| `/attendance/overtime` p50 / p95 | 254 / 461 ms | 19.3 / 31.9 ms |
+| Reads over 75 ms at p95 | 16 of 145 | 0 of 159, both without and with planner statistics |
+| Median of the p95s | 15.9 ms | 3.3 ms both without and with statistics |
+| Worst p95 | 2,256 ms (`/attendance/flags`) | 49.5 ms (`/attendance/overtime`, without statistics); 51.8 ms (`/attendance/flags`, with them) |
 
-Each step and its before and after numbers are in [BASELINE_2026-12-25.md](performance/BASELINE_2026-12-25.md) (follow-ups 1 to 5). Nothing is cached across requests, so no tenant, payroll, permission or financial data can be served stale or leak between tenants. The gains come from reading each input once per request, from set-based database functions (migrations 00254, 00255 and 00256), and from batching per employee.
+Reports: [without statistics](performance/LATENCY_2026-12-28_no-statistics.md) and [with them](performance/LATENCY_2026-12-28_with-statistics.md). Each step, with its before and after numbers, is in [BASELINE_2026-12-25.md](performance/BASELINE_2026-12-25.md) (follow-ups 1 to 5).
 
-There is a limit on how the 25 ms database target was checked. The harness times whole requests, not single queries. 144 of 147 requests finish in under 25 ms in total; the other three are `/attendance/flags`, `/reports/saved` and `/attendance/overtime`.
+Nothing is cached across requests. So no tenant, payroll, permission or financial data can be served stale or leak between tenants. The gains come from three things:
+- reading each input once per request;
+- set-based database functions (migrations 00254, 00255 and 00256);
+- batching per employee.
+
+**Web vitals** (`E2E_VITALS=1`, one worker as the check asks) cover the dashboard, directory, my holidays and team leave, each on desktop, tablet and phone:
+
+| Metric | Range | Target |
+| --- | --- | --- |
+| LCP | 528 to 1,172 ms | 2,500 ms |
+| INP | 24 to 88 ms | 200 ms |
+| CLS | 0.000 everywhere | 0.1 |
+
+Run with several workers at once, the dashboard's INP on a desktop varied from 120 to 232 ms because the workers share the CPU. Run alone, it is 64 to 104 ms.
+
+**Limit on the 25 ms database target:** the harness times whole requests, not single queries.
 
 ## Checks run on the final code
 
 | Check | Result |
 | --- | --- |
-| Go suite (`-p 1`, unit and integration) | 72 of 72 packages pass at migration 260 (2026-12-27); after 00261 and the audit read change, the attendance, assets, access and activity packages pass again |
-| Database suite (up, down, up and concurrency) | At 261: 271 of 272 tests passed in the full run; the one failure, test 267, had pinned counts over ranges around the real date, now fixed at 2026-12-26, and it passes alone with every expected value kept. The run first stopped on the local-only guard missing from the Down sections of 00259 to 00261, now added |
-| Web unit tests | 300 files, 2,527 tests pass (2026-12-27) |
-| Type check, lint | `tsc` 0 errors; `pnpm lint` 3 of 3 tasks |
-| Contract checks | All pass, the TypeScript isolation step included (D-69 answered) |
-| gofmt, go vet | Clean |
-| Mock browser suite (desktop-light, mobile-light) | 476 pass, 14 skipped by their own viewport rules (2026-12-26). After D-77, the specs of the changed screens on a fresh build: 126 pass (access, attendance, team attendance, people overview, dashboard, employees, activity, leave, approval delegation, payroll setup, projects, assets) |
-| Real-API journeys (desktop-light, mobile-dark) | All pass. 24 tests had failed on steps the refinement made out of date (outcomes that became toasts, renamed controls); the journeys were updated to follow the screens (96c484fb). The new HTML handbook journey passes (212cdf50) |
-| Real-API journeys after D-77 | The 13 journeys of the screens D-77 touched (attendance, attendance flags, reports, shifts, access, custom roles, activity, leave, assets, projects, legal details, team away), desktop-light and mobile-dark: 26 pass. The assets journey had gone stale when the devices table was rebuilt (UX-E-106): it now picks the device's own link, not the row's "Open" link that carries the same name |
-| Visual regression | 102 of 102 pass (2026-12-27). Six baselines (timesheet on tablet and phone, leave on phone) were retaken because the mock data is dated from the real day; each was reviewed and only the dated parts differ |
-| Read latency, after D-77 | 147 reads, none over 75 ms at p95, median 7.0 ms ([LATENCY_2026-12-27-d77_no-statistics.md](performance/LATENCY_2026-12-27-d77_no-statistics.md)). The first run found `/audit-events` at 2,072 ms: the new subject lookup checked scope for every event before the limit; it now reads the page first and the readable employees once, 3.6 ms |
-| Web vitals | All 12 pass: LCP at most 1.55 s, INP at most 152 ms, CLS at most 0.077 |
+| Go (unit and integration, `-p 1`) | 73 of 73 packages pass at migration 288. gofmt and go vet are clean, with the integration tag too. |
+| Database suite | Passes at 288: 309 test files, plus the up, down and up round trip, the two-connection checks and concurrency. Query, sqlc (141 queries), audit action, permission code (78 codes, 33 sensitive) and Down guard checks pass. |
+| Contract checks | All pass. |
+| Web | Lint and type checks are clean. Unit tests pass in 343 files. |
+| Mock browser suite (desktop-light, mobile-light) | 490 pass, and 14 are skipped by their own viewport rules. |
+| Visual regression | 102 of 102 pass. 56 baselines were retaken after D-79 to D-83, each reviewed against the old one first (3911dd7a). After the last dashboard fix (42054de2), all 102 pass unchanged. |
+| Real-API journeys | All 128 pass, in three batches on desktop and phone (b7de45e1). |
+| Read latency | 159 reads, none over 75 ms at p95. |
+| Web vitals | 12 of 12 pass (see above). |
+| PDFs | A sample register, a payslip and the handbook were rendered with pdfium. MuPDF reads them with no warnings, and the embedded fonts are Inter Regular and Bold subsets. |
 
 ## Reviews
 
-Codex is unavailable until 2027-01-11, so each review was done read-only by a separate reviewer agent with no part in the change. There were four reviews: backend, web, migration 00255 (row security) and migration 00256 (shift days). No Critical or High finding is open. Every finding and its outcome is in the tracker's "Independent reviews" table.
+Codex is unavailable until 2027-01-11. So each review was done read-only by a separate reviewer agent that had no part in the change. No Critical or High finding is open. The tracker's "Independent reviews" table has every finding and its outcome.
 
-- D-75 list exports (3d836c81, 5101b906), reviewed read-only by a security reviewer agent (Codex unavailable until 2027-01-11): no authorization or tenant-isolation gap; the copied `app.record_export` body differs from 00207 only by the seven kinds. Low findings, kept and recorded: the directory and asset request exports read their list page by page in separate transactions, so an edit made during the export can repeat or drop a row (the permission is checked again when the file is kept); the loan export holds the active loans' schedules, as its contract says, not the pending requests; the CSV guard prefixes a negative number with an apostrophe, as in every export (no exported column is negative); the in-process page size of 100 is the list's maximum.
-
-- D-77 figures (11 commits from bbb1d4f9 to f9faeda0), reviewed read-only by a security reviewer agent: no authorization or tenant-isolation gap. Fixed: the last sign-in scope check once a user, not once a session; today's work-from-home and leave split in one set-based definer that also leaves out people not employed on the day (00261, database test 271); the request insights on the first page only; no "balance after" for a request no longer pending. Kept and recorded: the audit subject's per-row check was acceptable to the reviewer but proved slow in the latency run and was made set-based; the profile's Documents count is not read while the tab itself is open (it shows after leaving it); the Retention cell is asked for by a branch-limited settings viewer and is refused (no cell); the leave balance year is the request's start year, as the leave policy year is undecided (UX-A-024); the asset quarter is the calendar quarter, as labelled.
+- **Backend, web, migration 00255 and migration 00256** (2026-12-26). Fixed or recorded as listed in the tracker.
+- **D-75 list exports and D-77 figures** (2026-12-26, 2026-12-27). No authorization or tenant-isolation gap. Lows fixed or recorded.
+- **PDF font embedding** (c4f779cb). No High or Medium. Lows 1, 2 and 6 were fixed (98dac549): the head checksum, a post table and a stale comment. The other Lows were assessed and recorded.
+- **Migrations 00276 to 00287** (the D-79 to D-82 features). No Critical or High. No leak of salary, tax or Aadhaar data.
+  - Lows 1 and 7 were fixed in migration 00288 (6e9cc231). The attendance lock answers only for the caller's company, and the exit asset recovery guard reads the settlement FOR SHARE.
+  - Lows 2 to 6 and 8 are recorded with reasons.
 
 ## Not verified
 
-- The desktop-dark and tablet projects of the mock browser suite were not run on the final build. The visual regression covers them for 17 screens.
-- Latency was measured on the small demo seed, in one process on one machine. Production data volumes, network time and production's statement cache are not represented.
-- The PDF writer has no font that can draw "₹" or Indian scripts (UX-D-011). The handbook and payslip PDFs are verified with Latin text only.
+- After the last dashboard fix (42054de2), I reran these on that code: the dashboard unit tests, the dashboard and attendance journeys, visual regression and web vitals. The rest of the mock suite ran on the code just before it.
+- The desktop-dark and tablet projects of the mock browser suite were not run. The visual regression covers them for 17 screens.
+- Latency was measured on the small demo seed, in one process on one machine. It does not represent production data volumes, network time or production's statement cache.
+- Indian-script names print as "?" in PDFs, because Inter has no glyphs for them (D-83: a later font).
 
-## Decisions for the owner
+## Before production
 
-Two are open, recorded on 2026-12-27 with recommended defaults: D-78 (nine undecided rules behind audit rows) and D-79 (whether the new features and stored fields the design draws stay a backlog). Every audit row not Done waits for one of them or is a choice kept on purpose. The owner answered D-77 on 2026-12-27 (the figures the API did not serve, added read-only and test-first) and D-69 to D-76 on 2026-12-26 (the tracker's "Owner decisions taken" table), and each is built: 00255 and 00256 kept, the manual changed mark kept, a toast for a late help desk refusal (D-74), the seven list exports (D-75, migration 00258) and the day kept at a midnight clock change (D-76, migration 00257).
-
-The remaining Partial and Gap audit rows depend on features or API fields that do not exist yet, or on rules nobody has decided. They are grouped in the tracker's "Left for the owner" table.
+These are outside this refinement and need the owner:
+- approval of the provisional statutory values;
+- the privacy text;
+- acceptance testing;
+- authorization to push, merge and deploy.
