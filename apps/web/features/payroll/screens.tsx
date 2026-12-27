@@ -21,6 +21,7 @@ import { SalaryImport } from "./salary-import";
 import { YearToDateImport } from "./ytd-import";
 import { PayrollSettings } from "./settings";
 import { MySalaryTab, MyYtdTab } from "./my-salary-ytd";
+import { MyForm16Tab } from "./my-tax-certificates";
 
 function useApi(csrfToken?: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
@@ -197,6 +198,10 @@ export function MySalaryScreen({ csrfToken, today }: { csrfToken: string; today:
 }
 export function MyYtdScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
   return <MyYtdTab api={useApi(csrfToken)} today={today} />;
+}
+/** My payroll's Form 16 tab (UX-D-014; D-81 (4)): the issued certificates. */
+export function MyForm16Screen({ csrfToken, today }: { csrfToken: string; today: string }) {
+  return <MyForm16Tab api={useApi(csrfToken)} today={today} />;
 }
 
 /** Payroll's proof verification (TAX-002; IMP-138). */

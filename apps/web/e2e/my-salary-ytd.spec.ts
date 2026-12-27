@@ -6,7 +6,7 @@ import { expectClean, signInAs } from "./checks";
 // component tests (ux-d-014-salary-ytd.test.tsx).
 const EVIDENCE = "../../.project/implementation/evidence/payroll";
 
-test("my salary and year to date", async ({ page }, info) => {
+test("my salary, year to date and Form 16", async ({ page }, info) => {
   test.setTimeout(60_000);
   await signInAs(page, "e2e-employee");
   await page.goto("/me/payroll?tab=sal");
@@ -24,4 +24,12 @@ test("my salary and year to date", async ({ page }, info) => {
   await expect(main.getByText("8 months paid. Months not paid yet are left empty.")).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-ytd.png`, fullPage: true });
+
+  // UX-D-014 (D-81 (4)): the issued Form 16, a part to download; the year in progress waits.
+  await main.getByRole("navigation", { name: "My payroll" }).getByRole("link", { name: "Form 16" }).click();
+  const issued = main.getByRole("region", { name: "Form 16 · 2025-26" });
+  await expect(issued.getByRole("button", { name: "Download Form 16 Part B for 2025-26" })).toBeEnabled({ timeout: 15_000 });
+  await expect(main.getByRole("region", { name: "Form 130 · 2026-27" })).toContainText("Year in progress");
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-form16.png`, fullPage: true });
 });

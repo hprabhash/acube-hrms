@@ -989,6 +989,10 @@ paths:
     $ref: paths/statutory-outputs.yaml#/run-pt-register
   /payroll/form130-draft/{taxYear}:
     $ref: paths/statutory-outputs.yaml#/form130-draft
+  /payroll/tax-certificates:
+    $ref: paths/statutory-outputs.yaml#/tax-certificates
+  /me/tax-certificates:
+    $ref: paths/statutory-outputs.yaml#/me-tax-certificates
   /payroll/statutory-output-settings:
     $ref: paths/statutory-outputs.yaml#/settings
   /payroll/statutory-rules:

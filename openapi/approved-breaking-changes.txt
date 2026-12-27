@@ -105,3 +105,51 @@ POST /hr/announcements/{announcementId}/unpin added the new `people` enum value 
 GET /payroll/statutory-rules added `#/components/schemas/FilingDueRule` to the `data/items/versions/items/rule` response property `oneOf` list for the response status `200`
 POST /payroll/statutory-rules/{family}/confirmations added `#/components/schemas/FilingDueRule` to the `versions/items/rule` response property `oneOf` list for the response status `201`
 POST /payroll/statutory-rules/{family}/versions added `#/components/schemas/FilingDueRule` to the `versions/items/rule` response property `oneOf` list for the response status `201`
+# UX-D-014 (owner decision D-81 (4)): FilePurpose gains tax_certificate, an employee's issued Form 16 / Form 130 part. Only the new certificate endpoints and the download link return such a file; every other response keeps returning its own purposes, and the FileInfo oneOf entries on policy versions are the same schema change. Additive (docs/api/VERSIONING.md); approved as an owner-level default under the owner's directive of 2026-12-13; no external clients exist.
+GET /employees/{employeeId}/documents added the new `tax_certificate` enum value to the `data/items/file/purpose` response property for the response status `200`
+POST /employees/{employeeId}/documents added the new `tax_certificate` enum value to the `file/purpose` response property for the response status `201`
+POST /employees/{employeeId}/documents/{documentId}/reject added the new `tax_certificate` enum value to the `file/purpose` response property for the response status `200`
+POST /employees/{employeeId}/documents/{documentId}/verify added the new `tax_certificate` enum value to the `file/purpose` response property for the response status `200`
+POST /files/uploads added the new `tax_certificate` enum value to the `file/purpose` response property for the response status `201`
+POST /files/{fileId}/complete added the new `tax_certificate` enum value to the `purpose` response property for the response status `200`
+GET /hr/policies added `#/components/schemas/FileInfo, subschema #2` to the `data/items/current/oneOf[#/components/schemas/PolicyVersion]/file` response property `oneOf` list for the response status `200`
+POST /hr/policies added `#/components/schemas/FileInfo, subschema #2` to the `current/oneOf[#/components/schemas/PolicyVersion]/file` response property `oneOf` list for the response status `201`
+GET /hr/policies/{documentId} added `#/components/schemas/FileInfo, subschema #2` to the `document/current/oneOf[#/components/schemas/PolicyVersion]/file` response property `oneOf` list for the response status `200` (shared schema: `PolicyVersion`, also at `history/items/file`)
+PUT /hr/policies/{documentId} added `#/components/schemas/FileInfo, subschema #2` to the `current/oneOf[#/components/schemas/PolicyVersion]/file` response property `oneOf` list for the response status `200`
+POST /hr/policies/{documentId}/versions added `#/components/schemas/FileInfo, subschema #2` to the `current/oneOf[#/components/schemas/PolicyVersion]/file` response property `oneOf` list for the response status `201`
+GET /leave/requests added the new `tax_certificate` enum value to the `data/items/documents/items/purpose` response property for the response status `200`
+GET /leave/requests/{leaveRequestId} added the new `tax_certificate` enum value to the `documents/items/purpose` response property for the response status `200`
+GET /me/documents added the new `tax_certificate` enum value to the `data/items/file/purpose` response property for the response status `200`
+POST /me/documents added the new `tax_certificate` enum value to the `file/purpose` response property for the response status `201`
+GET /me/leave/requests added the new `tax_certificate` enum value to the `data/items/documents/items/purpose` response property for the response status `200`
+POST /me/leave/requests added the new `tax_certificate` enum value to the `documents/items/purpose` response property for the response status `201`
+POST /me/leave/requests/{leaveRequestId}/cancel added the new `tax_certificate` enum value to the `documents/items/purpose` response property for the response status `200`
+POST /me/leave/requests/{leaveRequestId}/documents added the new `tax_certificate` enum value to the `documents/items/purpose` response property for the response status `200`
+GET /me/reimbursements added the new `tax_certificate` enum value to the `claims/items/bills/items/purpose` response property for the response status `200`
+POST /me/reimbursements added the new `tax_certificate` enum value to the `bills/items/purpose` response property for the response status `201`
+POST /me/reimbursements/{claimId}/bills/{fileId}/remove added the new `tax_certificate` enum value to the `bills/items/purpose` response property for the response status `200`
+POST /me/reimbursements/{claimId}/withdraw added the new `tax_certificate` enum value to the `bills/items/purpose` response property for the response status `200`
+GET /me/tax-proofs added the new `tax_certificate` enum value to the `items/items/proof/oneOf[#/components/schemas/TaxProof]/files/items/purpose` response property for the response status `200`
+POST /me/tax-proofs added the new `tax_certificate` enum value to the `files/items/purpose` response property for the response status `201`
+POST /me/tickets added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `201`
+GET /payroll/reimbursements added the new `tax_certificate` enum value to the `claims/items/claim/bills/items/purpose` response property for the response status `200`
+POST /payroll/reimbursements/{claimId}/reject added the new `tax_certificate` enum value to the `claim/bills/items/purpose` response property for the response status `200`
+POST /payroll/reimbursements/{claimId}/send-back added the new `tax_certificate` enum value to the `claim/bills/items/purpose` response property for the response status `200`
+POST /payroll/reimbursements/{claimId}/verify added the new `tax_certificate` enum value to the `claim/bills/items/purpose` response property for the response status `200`
+POST /payroll/tax-proofs/{proofId}/ask added the new `tax_certificate` enum value to the `files/items/purpose` response property for the response status `200`
+POST /payroll/tax-proofs/{proofId}/reject added the new `tax_certificate` enum value to the `files/items/purpose` response property for the response status `200`
+POST /payroll/tax-proofs/{proofId}/undo added the new `tax_certificate` enum value to the `files/items/purpose` response property for the response status `200`
+POST /payroll/tax-proofs/{proofId}/verify added the new `tax_certificate` enum value to the `files/items/purpose` response property for the response status `200`
+GET /policies added `#/components/schemas/FileInfo, subschema #2` to the `data/items/current/file` response property `oneOf` list for the response status `200` (shared schema: `FileInfo`, also at `data/items/upcoming/oneOf[#/components/schemas/PolicyVersion]/file`)
+POST /policies/{documentId}/acknowledge added `#/components/schemas/FileInfo, subschema #2` to the `current/file` response property `oneOf` list for the response status `200` (shared schema: `FileInfo`, also at `upcoming/oneOf[#/components/schemas/PolicyVersion]/file`)
+GET /team/reimbursements added the new `tax_certificate` enum value to the `claims/items/claim/bills/items/purpose` response property for the response status `200`
+GET /tickets/{ticketId} added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/ask added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/assign added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/attachments added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/close added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/messages added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/notes added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/rating added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/reopen added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/resolve added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`

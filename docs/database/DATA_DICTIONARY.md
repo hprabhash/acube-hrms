@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00278
+- **Schema version:** migration 00280
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 237 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 804 functions of schema `app`.
+- **Contents:** 238 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 805 functions of schema `app`.
 
 ## Conventions
 
@@ -760,7 +760,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `job_openings_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_covers_branch('recruitment.manage'::text, branch_id) AND (created_by = app.current_user_id()))`
+- `job_openings_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_covers_branch('recruitment.manage'::text, branch_id) AND (created_by = ( SELECT app.current_user_id() AS current_user_id)))`
 - `job_openings_select` (restrictive, SELECT, to acube_app); using `app.bound_user_covers_branch('recruitment.manage'::text, branch_id)`
 - `job_openings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_covers_branch('recruitment.manage'::text, branch_id)`; with check `app.bound_user_covers_branch('recruitment.manage'::text, branch_id)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
@@ -2165,7 +2165,7 @@ Constraints and indexes:
 Row-level security policies:
 
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
-- `user_presence_select` (restrictive, SELECT, to acube_app); using `(user_id = app.current_user_id())`
+- `user_presence_select` (restrictive, SELECT, to acube_app); using `(user_id = ( SELECT app.current_user_id() AS current_user_id))`
 
 ## People
 
@@ -2780,8 +2780,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `employee_document_requests_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_covers_employee('employees.documents.manage'::text, employee_id) AND (requested_by = app.current_user_id()))`
-- `employee_document_requests_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_covers_employee('employees.documents.manage'::text, employee_id) OR (employee_id IN ( SELECT e.id FROM employees e WHERE (e.user_id = app.current_user_id()))))`
+- `employee_document_requests_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_covers_employee('employees.documents.manage'::text, employee_id) AND (requested_by = ( SELECT app.current_user_id() AS current_user_id)))`
+- `employee_document_requests_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_covers_employee('employees.documents.manage'::text, employee_id) OR (employee_id IN ( SELECT e.id FROM employees e WHERE (e.user_id = ( SELECT app.current_user_id() AS current_user_id)))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ### `employee_change_requests`
@@ -2974,8 +2974,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `employee_verifications_insert` (restrictive, INSERT, to acube_app); with check `((verified_by = app.current_user_id()) AND app.current_user_covers_employee('employees.records.manage'::text, employee_id))`
-- `employee_verifications_update` (restrictive, UPDATE, to acube_app); using `app.current_user_covers_employee('employees.records.manage'::text, employee_id)`; with check `((verified_by = app.current_user_id()) AND (cleared_at IS NULL))`
+- `employee_verifications_insert` (restrictive, INSERT, to acube_app); with check `((verified_by = ( SELECT app.current_user_id() AS current_user_id)) AND app.current_user_covers_employee('employees.records.manage'::text, employee_id))`
+- `employee_verifications_update` (restrictive, UPDATE, to acube_app); using `app.current_user_covers_employee('employees.records.manage'::text, employee_id)`; with check `((verified_by = ( SELECT app.current_user_id() AS current_user_id)) AND (cleared_at IS NULL))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ### `employee_nominations`
@@ -3603,7 +3603,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `attendance_unlocks_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('attendance.manage'::text) OR app.bound_user_all_scope('attendance.view'::text) OR app.bound_user_all_scope('payroll.runs.view'::text))`
+- `attendance_unlocks_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('attendance.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('attendance.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.runs.view'::text) AS bound_user_all_scope))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ### `shifts`
@@ -5909,7 +5909,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `payroll_report_schedules_own` (restrictive, ALL, to acube_app); using `(user_id = app.current_user_id())`; with check `(user_id = app.current_user_id())`
+- `payroll_report_schedules_own` (restrictive, ALL, to acube_app); using `(user_id = ( SELECT app.current_user_id() AS current_user_id))`; with check `(user_id = ( SELECT app.current_user_id() AS current_user_id))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ### `payroll_run_lines`
@@ -7250,6 +7250,52 @@ Row-level security policies:
 - `tax_proof_reminders_insert` (restrictive, INSERT, to acube_app); with check `((sent_by = ( SELECT app.current_user_id() AS current_user_id)) AND ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope))`
 - `tax_proof_reminders_select` (restrictive, SELECT, to acube_app); using `( SELECT app.bound_user_reads_declarations() AS bound_user_reads_declarations)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+### `tax_certificates`
+
+UX-D-014 (D-81 (4)): an employee's issued Form 16 (to 2025-26) or Form 130 (from 2026-27) part for a tax year, the signed PDF from the income-tax portal attached by payroll; append-only, the latest of a part is in force; never a draft.
+
+- **Row-level security:** yes
+- **Data class:** Sensitive (the certificate holds PAN, salary and tax figures)
+- **Grants:** `acube_app` INSERT (employee_id, file_id, part, tax_year, tenant_id); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column        | Type                       | Null | Default    |
+| ------------- | -------------------------- | ---- | ---------- |
+| `id`          | `uuid`                     | no   | `uuidv7()` |
+| `tenant_id`   | `uuid`                     | no   |            |
+| `employee_id` | `uuid`                     | no   |            |
+| `tax_year`    | `smallint`                 | no   |            |
+| `part`        | `text`                     | no   |            |
+| `file_id`     | `uuid`                     | no   |            |
+| `issued_by`   | `uuid`                     | no   |            |
+| `issued_at`   | `timestamp with time zone` | no   | `now()`    |
+
+Constraints and indexes:
+
+- Primary key `tax_certificates_pkey`: `PRIMARY KEY (id)`
+- Unique `tax_certificates_tenant_id_file_id_key`: `UNIQUE (tenant_id, file_id)`
+- Unique `tax_certificates_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `tax_certificates_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `tax_certificates_tenant_id_file_id_fkey`: `FOREIGN KEY (tenant_id, file_id) REFERENCES files(tenant_id, id)`
+- Foreign key `tax_certificates_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `tax_certificates_tenant_id_issued_by_fkey`: `FOREIGN KEY (tenant_id, issued_by) REFERENCES users(tenant_id, id)`
+- Check `tax_certificates_part_c`: `CHECK (((part <> 'C'::text) OR (tax_year >= 2026)))`
+- Check `tax_certificates_part_check`: `CHECK ((part = ANY (ARRAY['A'::text, 'B'::text, 'C'::text])))`
+- Check `tax_certificates_tax_year_check`: `CHECK (((tax_year >= 2000) AND (tax_year <= 2100)))`
+- Index `tax_certificates_by_employee`: `btree (tenant_id, employee_id, tax_year, part, issued_at DESC)`
+
+Row-level security policies:
+
+- `tax_certificates_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('payroll.filings.export'::text) AS bound_user_all_scope)`
+- `tax_certificates_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ( SELECT app.bound_user_all_scope('payroll.filings.export'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.view'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('payroll.salary.manage'::text) AS bound_user_all_scope))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `tax_certificates_guard`: `BEFORE INSERT ON public.tax_certificates FOR EACH ROW EXECUTE FUNCTION app.tax_certificate_guard()`
+- `tax_certificates_no_delete`: `BEFORE DELETE ON public.tax_certificates FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `tax_certificates_no_truncate`: `BEFORE TRUNCATE ON public.tax_certificates FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `tax_certificates_no_update`: `BEFORE UPDATE ON public.tax_certificates FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 
 ## Loans and advances
 
@@ -10119,7 +10165,7 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `report_favourites_own` (restrictive, ALL, to acube_app); using `((user_id = app.current_user_id()) AND app.current_user_has_permission('reports.view'::text))`; with check `((user_id = app.current_user_id()) AND app.current_user_has_permission('reports.view'::text))`
+- `report_favourites_own` (restrictive, ALL, to acube_app); using `((user_id = ( SELECT app.current_user_id() AS current_user_id)) AND ( SELECT app.current_user_has_permission('reports.view'::text) AS current_user_has_permission))`; with check `((user_id = ( SELECT app.current_user_id() AS current_user_id)) AND ( SELECT app.current_user_has_permission('reports.view'::text) AS current_user_has_permission))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ## Appraisals
@@ -10840,8 +10886,8 @@ Constraints and indexes:
 
 Row-level security policies:
 
-- `reminders_sent_insert` (restrictive, INSERT, to acube_app); with check `((sent_by = app.current_user_id()) AND (sent_on = ((now() AT TIME ZONE ( SELECT t.timezone FROM tenants t WHERE (t.id = reminders_sent.tenant_id))))::date))`
-- `reminders_sent_select` (restrictive, SELECT, to acube_app); using `(sent_by = app.current_user_id())`
+- `reminders_sent_insert` (restrictive, INSERT, to acube_app); with check `((sent_by = ( SELECT app.current_user_id() AS current_user_id)) AND (sent_on = ((now() AT TIME ZONE ( SELECT t.timezone FROM tenants t WHERE (t.id = reminders_sent.tenant_id))))::date))`
+- `reminders_sent_select` (restrictive, SELECT, to acube_app); using `(sent_by = ( SELECT app.current_user_id() AS current_user_id))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ### `notification_settings`
@@ -11880,6 +11926,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `statutory_rule_sha(p_rule jsonb)`                                                                                                                                                                                                                                                                            | `text`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | invoker  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `structure_manage_all()`                                                                                                                                                                                                                                                                                      | `boolean`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `suspend_company(p_tenant uuid, p_admin uuid, p_details jsonb)`                                                                                                                                                                                                                                               | `void`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `tax_certificate_guard()`                                                                                                                                                                                                                                                                                     | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `tax_declaration_snapshot()`                                                                                                                                                                                                                                                                                  | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `tax_declaration_window_write()`                                                                                                                                                                                                                                                                              | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `tax_declaration_write()`                                                                                                                                                                                                                                                                                     | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |

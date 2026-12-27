@@ -78,6 +78,13 @@ func (x problem) VisitRemovePayrollReportScheduleResponse(w http.ResponseWriter)
 	return x.Write(w)
 }
 func (x problem) VisitListPayrollEmployeesResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitGetMyTaxCertificatesResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListPayrollTaxCertificatesResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitIssuePayrollTaxCertificateResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
 
 // IMP-098: unlocking an approved run.
 func (x problem) VisitRequestPayrollRunUnlockResponse(w http.ResponseWriter) error { return x.Write(w) }

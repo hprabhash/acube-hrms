@@ -1640,6 +1640,10 @@ func (Unserved) UpdateMySkill(context.Context, UpdateMySkillRequestObject) (Upda
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetMyTaxCertificates(context.Context, GetMyTaxCertificatesRequestObject) (GetMyTaxCertificatesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetMyTaxDeclaration(context.Context, GetMyTaxDeclarationRequestObject) (GetMyTaxDeclarationResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -2181,6 +2185,14 @@ func (Unserved) ConfirmStatutoryRule(context.Context, ConfirmStatutoryRuleReques
 }
 
 func (Unserved) AddStatutoryRuleVersion(context.Context, AddStatutoryRuleVersionRequestObject) (AddStatutoryRuleVersionResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListPayrollTaxCertificates(context.Context, ListPayrollTaxCertificatesRequestObject) (ListPayrollTaxCertificatesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) IssuePayrollTaxCertificate(context.Context, IssuePayrollTaxCertificateRequestObject) (IssuePayrollTaxCertificateResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

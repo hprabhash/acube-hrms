@@ -25,7 +25,11 @@ export const UPLOAD_ACCEPT = ".pdf,.png,.jpg,.jpeg,application/pdf,image/png,ima
 const PURPOSE_LIMITS: Partial<Record<FilePurpose, { hint: string; max: number; types: readonly string[] }>> = {
   // Z-27e (D-14 (4)): the company logo or the signatory's signature.
   letterhead_image: { hint: "PNG or JPG, up to 1 MB", max: 1024 * 1024, types: ["image/png", "image/jpeg"] },
+  // UX-D-014 (D-81 (4)): an issued Form 16 / Form 130 part, the income-tax portal's signed PDF.
+  tax_certificate: { hint: "PDF, up to 10 MB", max: 10 * 1024 * 1024, types: ["application/pdf"] },
 };
+/** For a PDF-only input's `accept` (tax certificates). */
+export const PDF_ACCEPT = ".pdf,application/pdf";
 /** For a letterhead image input's `accept`. */
 export const IMAGE_ACCEPT = ".png,.jpg,.jpeg,image/png,image/jpeg";
 

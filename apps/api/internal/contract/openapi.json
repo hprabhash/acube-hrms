@@ -59112,6 +59112,251 @@
     }
    }
   },
+  "/payroll/tax-certificates": {
+   "get": {
+    "operationId": "listPayrollTaxCertificates",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Tax certificates of a tax year",
+    "description": "Everyone with a line in an approved or paid run of the tax year, with the parts of their certificate issued (the latest of each), and the parts the year's form has (A and B for Form 16 to 2025-26; A, B and C for Form 130 from 2026-27, provisional, BR-TAX-002).",
+    "x-acube-authorization": {
+     "permission": "payroll.filings.export",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (the outputs carry every employee's pay and numbers); also payroll.runs.manage."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "taxYear",
+      "in": "query",
+      "required": true,
+      "description": "The year the tax year starts in.",
+      "schema": {
+       "type": "integer",
+       "minimum": 2000,
+       "maximum": 2100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The year's certificates.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PayrollTaxCertificateList"
+        },
+        "example": {
+         "taxYear": 2025,
+         "form": "form16",
+         "parts": [
+          "A",
+          "B"
+         ],
+         "data": [
+          {
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "code": "E001",
+            "name": "Asha Rao"
+           },
+           "certificates": []
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "issuePayrollTaxCertificate",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Issue a part of an employee's tax certificate",
+    "description": "Attaches the signed PDF from the income-tax portal (a ready tax_certificate file the caller uploaded) as the employee's part for the tax year; issuing a part again replaces it (the earlier one stays on record). The employee is told, in the app and by email, with no attachment. 404 when the employee is not found; 422 /part (C only from 2026-27, Form 130) or /fileId (not a ready certificate file of the caller's, or already issued); 409 not_paid when the employee has no line in an approved or paid run of the year. Audited as payroll.tax_certificate_issued.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.filings.export",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (the outputs carry every employee's pay and numbers); also payroll.runs.manage."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "payroll.tax_certificate_issued",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TaxCertificateIssue"
+       },
+       "example": {
+        "employeeId": "00000000-0000-7000-8000-0000000000a5",
+        "taxYear": 2025,
+        "part": "A",
+        "fileId": "00000000-0000-7000-8000-0000000002f2"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Issued.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaxCertificate"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-0000000002f1",
+         "taxYear": 2025,
+         "form": "form16",
+         "part": "A",
+         "file": {
+          "id": "00000000-0000-7000-8000-0000000002f2",
+          "purpose": "tax_certificate",
+          "originalName": "ABCDE1234F_2026-27.pdf",
+          "contentType": "application/pdf",
+          "sizeBytes": 88211,
+          "status": "ready",
+          "createdAt": "2026-06-10T05:30:00Z"
+         },
+         "issuedAt": "2026-06-10T05:31:00Z"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/me/tax-certificates": {
+   "get": {
+    "operationId": "getMyTaxCertificates",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "My tax certificates",
+    "description": "The caller's issued Form 16 (to 2025-26) and Form 130 (from 2026-27) parts in force, newest tax year first. Each file downloads through getDownloadLink. Drafts are never listed (the Form 130 Part B/C draft stays payroll's export).",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own certificates (row-level security)."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The caller's certificates.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaxCertificateList"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-0000000002f1",
+           "taxYear": 2025,
+           "form": "form16",
+           "part": "A",
+           "file": {
+            "id": "00000000-0000-7000-8000-0000000002f2",
+            "purpose": "tax_certificate",
+            "originalName": "ABCDE1234F_2026-27.pdf",
+            "contentType": "application/pdf",
+            "sizeBytes": 88211,
+            "status": "ready",
+            "createdAt": "2026-06-10T05:30:00Z"
+           },
+           "issuedAt": "2026-06-10T05:31:00Z"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/payroll/statutory-output-settings": {
    "get": {
     "operationId": "getStatutoryOutputSettings",
@@ -82368,9 +82613,10 @@
      "policy_document",
      "letterhead_image",
      "leave_document",
-     "ticket_attachment"
+     "ticket_attachment",
+     "tax_certificate"
     ],
-    "description": "What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each)."
+    "description": "What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each); tax_certificate since UX-D-014 (an employee's issued Form 16 or Form 130 part from the income-tax portal: one PDF of up to 10 MB, uploaded by payroll holding payroll.filings.export for all branches)."
    },
    "FileInfo": {
     "type": "object",
@@ -103563,6 +103809,153 @@
      "employeeId": {
       "type": "string",
       "format": "uuid"
+     }
+    }
+   },
+   "TaxCertificatePart": {
+    "type": "string",
+    "enum": [
+     "A",
+     "B",
+     "C"
+    ],
+    "description": "The part of the certificate (UX-D-014; D-81 (4)): A and B for Form 16 (tax years to 2025-26); A, B and C for Form 130 (from 2026-27, Income-tax Rules 2026 rule 215). Provisional until the CA confirms (BR-TAX-002)."
+   },
+   "TaxCertificate": {
+    "type": "object",
+    "description": "An issued part of an employee's tax certificate for a tax year: the signed PDF from the income-tax portal that payroll attached; the latest of a part is in force. Never a draft.",
+    "required": [
+     "id",
+     "taxYear",
+     "form",
+     "part",
+     "file",
+     "issuedAt"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "taxYear": {
+      "type": "integer",
+      "description": "The year the tax year starts in (2025 for April 2025 to March 2026)."
+     },
+     "form": {
+      "type": "string",
+      "enum": [
+       "form16",
+       "form130"
+      ],
+      "description": "Form 16 to 2025-26; Form 130 from 2026-27."
+     },
+     "part": {
+      "$ref": "#/components/schemas/TaxCertificatePart"
+     },
+     "file": {
+      "$ref": "#/components/schemas/FileInfo"
+     },
+     "issuedAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "PayrollTaxCertificateRow": {
+    "type": "object",
+    "required": [
+     "employee",
+     "certificates"
+    ],
+    "properties": {
+     "employee": {
+      "$ref": "#/components/schemas/RunPeople"
+     },
+     "certificates": {
+      "type": "array",
+      "description": "The employee's issued parts in force for the year, by part.",
+      "items": {
+       "$ref": "#/components/schemas/TaxCertificate"
+      }
+     }
+    }
+   },
+   "PayrollTaxCertificateList": {
+    "type": "object",
+    "required": [
+     "taxYear",
+     "form",
+     "parts",
+     "data"
+    ],
+    "properties": {
+     "taxYear": {
+      "type": "integer"
+     },
+     "form": {
+      "type": "string",
+      "enum": [
+       "form16",
+       "form130"
+      ]
+     },
+     "parts": {
+      "type": "array",
+      "description": "The parts the year's form has.",
+      "items": {
+       "$ref": "#/components/schemas/TaxCertificatePart"
+      }
+     },
+     "data": {
+      "type": "array",
+      "description": "Everyone with a line in an approved or paid run of the tax year, by employee code.",
+      "items": {
+       "$ref": "#/components/schemas/PayrollTaxCertificateRow"
+      }
+     }
+    }
+   },
+   "TaxCertificateIssue": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "employeeId",
+     "taxYear",
+     "part",
+     "fileId"
+    ],
+    "properties": {
+     "employeeId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "taxYear": {
+      "type": "integer",
+      "minimum": 2000,
+      "maximum": 2100
+     },
+     "part": {
+      "$ref": "#/components/schemas/TaxCertificatePart"
+     },
+     "fileId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "A ready file of purpose tax_certificate the caller uploaded (a PDF)."
+     }
+    }
+   },
+   "TaxCertificateList": {
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "description": "The caller's issued parts in force, newest tax year first, then by part.",
+      "items": {
+       "$ref": "#/components/schemas/TaxCertificate"
+      }
      }
     }
    },

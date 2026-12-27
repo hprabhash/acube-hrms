@@ -90,6 +90,7 @@ func (h *Handlers) log() *slog.Logger {
 // policy_document: policies.manage for all branches (HR publishes the company's policies, IMP-176).
 // letterhead_image: organization.settings.manage for all branches (the org admin's logo and signature, Z-27e).
 // ticket_attachment: anyone signed in, as anyone may raise a ticket; attaching checks the ticket (Z-44b).
+// tax_certificate: payroll.filings.export for all branches (payroll issues the portal's certificates, UX-D-014).
 func mayUpload(ctx context.Context, tx db.Tx, b db.Binding, purpose string) error {
 	switch purpose {
 	case "ticket_attachment":
@@ -97,6 +98,11 @@ func mayUpload(ctx context.Context, tx db.Tx, b db.Binding, purpose string) erro
 	case "policy_document":
 		var ok bool
 		if err := tx.QueryRow(ctx, `SELECT app.bound_user_all_scope('policies.manage')`).Scan(&ok); err != nil || ok {
+			return err
+		}
+	case "tax_certificate":
+		var ok bool
+		if err := tx.QueryRow(ctx, `SELECT app.bound_user_all_scope('payroll.filings.export')`).Scan(&ok); err != nil || ok {
 			return err
 		}
 	case "letterhead_image":

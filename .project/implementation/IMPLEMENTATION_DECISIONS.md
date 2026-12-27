@@ -9064,3 +9064,15 @@ The same run found two more stale pinned lists, both updated with a comment:
   - It logs each row as it is measured.
   - `ACUBE_PERF_HOLD` keeps the seeded database for profiling.
   - Test 10's catalogue pins were brought up to date for 00242 to 00246.
+
+## IMP-395: Issued tax certificates (UX-D-014; owner decision D-81 (4))
+
+- **Decision (owner, D-81 (4)):** an employee downloads their own Form 16 / Form 130 once payroll issues it; every download is audited; drafts are never shown.
+- **What "issue" means here:** the certificate is generated and signed on the income-tax portal (TRACES), not by ACube. Payroll (payroll.filings.export for all branches, the permission of every statutory output) uploads each employee's signed PDF a part at a time on Statutory filings › Issued certificates. A new file purpose, `tax_certificate`, takes one PDF of up to 10 MB.
+- **Parts:** A and B for Form 16 (tax years to 2025-26); A, B and C for Form 130 (from 2026-27, Income-tax Rules 2026 rule 215, as the Form 130 Part B/C draft of IMP-178 already reads it). Provisional until the CA confirms (BR-TAX-002). A part C before 2026-27 is refused by the database and the API.
+- **Replacing:** issuing a part again replaces it; `tax_certificates` is append-only and the latest of a part is in force, so a corrected certificate never erases the first (tax records are kept, F7).
+- **Who is listed:** everyone with a line in an approved or paid run of the tax year, as for the Form 130 draft; issuing to someone not paid that year is 409 `not_paid`.
+- **Telling the employee:** a notification, `payroll.tax_certificate_issued`, in the app and by email, with no attachment; the title names the tax year by its first year ("the tax year from April 2025"), as notification parameters allow four-digit years only. The design's "notify me" button is not drawn: the notice is automatic.
+- **Reading:** the employee (row-level security and the file read rule) and payroll for all branches (`payroll.filings.export`, `payroll.salary.view` or `payroll.salary.manage`). A former employee keeps the Form 16 tab.
+- **Migration 00280:** while testing, db test 266 showed 11 policies written since 00255 (including 00277's and 00278's) calling a row-independent check per row. 00280 wraps them as `(SELECT app.f(...))`, generated from the catalog; each expression is unchanged once the wrap is removed.
+- **Tests:** db tests 289, 266, 10 and 16; Go TestTaxCertificates and the files package; web ux-d-014-form16, ux-d-014-issue-certificates and my-payroll-tabs; e2e my salary, year to date and Form 16, and Payroll › Statutory filings, on desktop and mobile.

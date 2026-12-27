@@ -7058,6 +7058,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/tax-certificates": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My tax certificates
+         * @description The caller's issued Form 16 (to 2025-26) and Form 130 (from 2026-27) parts in force, newest tax year first. Each file downloads through getDownloadLink. Drafts are never listed (the Form 130 Part B/C draft stays payroll's export).
+         */
+        readonly get: operations["getMyTaxCertificates"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/tax-declaration": {
         readonly parameters: {
             readonly query?: never;
@@ -9500,6 +9520,30 @@ export type paths = {
          * @description A new version of the family from its date (D-10), with its source, reliability tag (C needs the other reading) and the reason. A version of a date that already has one replaces it for the company. The date must fall after the last closed payroll month (409 closed_period), so closed runs keep their rules; the same rule again is 409 no_change; a rule not valid for its family is 422. While the family is locked (an adviser confirmed a version) only an adviser may add one, and theirs is recorded as confirmed (403 otherwise).
          */
         readonly post: operations["addStatutoryRuleVersion"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/tax-certificates": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Tax certificates of a tax year
+         * @description Everyone with a line in an approved or paid run of the tax year, with the parts of their certificate issued (the latest of each), and the parts the year's form has (A and B for Form 16 to 2025-26; A, B and C for Form 130 from 2026-27, provisional, BR-TAX-002).
+         */
+        readonly get: operations["listPayrollTaxCertificates"];
+        readonly put?: never;
+        /**
+         * Issue a part of an employee's tax certificate
+         * @description Attaches the signed PDF from the income-tax portal (a ready tax_certificate file the caller uploaded) as the employee's part for the tax year; issuing a part again replaces it (the earlier one stays on record). The employee is told, in the app and by email, with no attachment. 404 when the employee is not found; 422 /part (C only from 2026-27, Form 130) or /fileId (not a ready certificate file of the caller's, or already issued); 409 not_paid when the employee has no line in an approved or paid run of the year. Audited as payroll.tax_certificate_issued.
+         */
+        readonly post: operations["issuePayrollTaxCertificate"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -16331,10 +16375,10 @@ export type components = {
             readonly status: "pending" | "ready" | "rejected" | "deleted";
         };
         /**
-         * @description What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each).
+         * @description What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each); tax_certificate since UX-D-014 (an employee's issued Form 16 or Form 130 part from the income-tax portal: one PDF of up to 10 MB, uploaded by payroll holding payroll.filings.export for all branches).
          * @enum {string}
          */
-        readonly FilePurpose: "employee_document" | "tax_proof" | "claim_bill" | "policy_document" | "letterhead_image" | "leave_document" | "ticket_attachment";
+        readonly FilePurpose: "employee_document" | "tax_proof" | "claim_bill" | "policy_document" | "letterhead_image" | "leave_document" | "ticket_attachment" | "tax_certificate";
         /** @description When each statutory filing falls due, for the filing tracker and the compliance calendar (Z-28e; UX-D-038; owner decisions D-10, D-15, D-80 (10)): PF and ESI days after the wage month ends; the TDS deposit's day of the next month and March's day of April; each quarter's TDS statement (Form 138) as MM-DD; each LWF state's days after the month deducted; and each professional tax state's days after the statement's period ends (ptDays, empty by default: Karnataka keeps the PT register's s.6A rule, any other state has none until set). Provisional until the payroll adviser confirms it. */
         readonly FilingDueRule: {
             readonly esiDays: number;
@@ -19276,6 +19320,20 @@ export type components = {
             readonly templateBasicPercent?: components["schemas"]["Percent-2"];
             readonly templateHraMetroPercent?: components["schemas"]["Percent-2"];
             readonly templateHraPercent?: components["schemas"]["Percent-2"];
+        };
+        readonly PayrollTaxCertificateList: {
+            /** @description Everyone with a line in an approved or paid run of the tax year, by employee code. */
+            readonly data: readonly components["schemas"]["PayrollTaxCertificateRow"][];
+            /** @enum {string} */
+            readonly form: "form16" | "form130";
+            /** @description The parts the year's form has. */
+            readonly parts: readonly components["schemas"]["TaxCertificatePart"][];
+            readonly taxYear: number;
+        };
+        readonly PayrollTaxCertificateRow: {
+            /** @description The employee's issued parts in force for the year, by part. */
+            readonly certificates: readonly components["schemas"]["TaxCertificate"][];
+            readonly employee: components["schemas"]["RunPeople"];
         };
         readonly Payslip: {
             /** @description The account the net pay was credited to, masked to its last four digits ("••••4417"): the account the run's latest bank advice batch paid the employee into; null when no advice paid the line (the primary account on file is not named). Never the account number (UX-D-005). */
@@ -22270,6 +22328,42 @@ export type components = {
             readonly tenantId: string;
             readonly tenantName: string;
         };
+        /** @description An issued part of an employee's tax certificate for a tax year: the signed PDF from the income-tax portal that payroll attached; the latest of a part is in force. Never a draft. */
+        readonly TaxCertificate: {
+            readonly file: components["schemas"]["FileInfo"];
+            /**
+             * @description Form 16 to 2025-26; Form 130 from 2026-27.
+             * @enum {string}
+             */
+            readonly form: "form16" | "form130";
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            readonly issuedAt: string;
+            readonly part: components["schemas"]["TaxCertificatePart"];
+            /** @description The year the tax year starts in (2025 for April 2025 to March 2026). */
+            readonly taxYear: number;
+        };
+        readonly TaxCertificateIssue: {
+            /** Format: uuid */
+            readonly employeeId: string;
+            /**
+             * Format: uuid
+             * @description A ready file of purpose tax_certificate the caller uploaded (a PDF).
+             */
+            readonly fileId: string;
+            readonly part: components["schemas"]["TaxCertificatePart"];
+            readonly taxYear: number;
+        };
+        readonly TaxCertificateList: {
+            /** @description The caller's issued parts in force, newest tax year first, then by part. */
+            readonly data: readonly components["schemas"]["TaxCertificate"][];
+        };
+        /**
+         * @description The part of the certificate (UX-D-014; D-81 (4)): A and B for Form 16 (tax years to 2025-26); A, B and C for Form 130 (from 2026-27, Income-tax Rules 2026 rule 215). Provisional until the CA confirms (BR-TAX-002).
+         * @enum {string}
+         */
+        readonly TaxCertificatePart: "A" | "B" | "C";
         readonly TaxDeclaration: {
             /** @description Whether the employee may change it today. */
             readonly editable: boolean;
@@ -49950,6 +50044,52 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getMyTaxCertificates: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The caller's certificates. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000002f1",
+                     *           "taxYear": 2025,
+                     *           "form": "form16",
+                     *           "part": "A",
+                     *           "file": {
+                     *             "id": "00000000-0000-7000-8000-0000000002f2",
+                     *             "purpose": "tax_certificate",
+                     *             "originalName": "ABCDE1234F_2026-27.pdf",
+                     *             "contentType": "application/pdf",
+                     *             "sizeBytes": 88211,
+                     *             "status": "ready",
+                     *             "createdAt": "2026-06-10T05:30:00Z"
+                     *           },
+                     *           "issuedAt": "2026-06-10T05:31:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxCertificateList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getMyTaxDeclaration: {
         readonly parameters: {
             readonly query?: {
@@ -59695,6 +59835,115 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["StatutoryRuleFamily"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listPayrollTaxCertificates: {
+        readonly parameters: {
+            readonly query: {
+                /** @description The year the tax year starts in. */
+                readonly taxYear: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The year's certificates. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "taxYear": 2025,
+                     *       "form": "form16",
+                     *       "parts": [
+                     *         "A",
+                     *         "B"
+                     *       ],
+                     *       "data": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "E001",
+                     *             "name": "Asha Rao"
+                     *           },
+                     *           "certificates": []
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollTaxCertificateList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly issuePayrollTaxCertificate: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                 *       "taxYear": 2025,
+                 *       "part": "A",
+                 *       "fileId": "00000000-0000-7000-8000-0000000002f2"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TaxCertificateIssue"];
+            };
+        };
+        readonly responses: {
+            /** @description Issued. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000002f1",
+                     *       "taxYear": 2025,
+                     *       "form": "form16",
+                     *       "part": "A",
+                     *       "file": {
+                     *         "id": "00000000-0000-7000-8000-0000000002f2",
+                     *         "purpose": "tax_certificate",
+                     *         "originalName": "ABCDE1234F_2026-27.pdf",
+                     *         "contentType": "application/pdf",
+                     *         "sizeBytes": 88211,
+                     *         "status": "ready",
+                     *         "createdAt": "2026-06-10T05:30:00Z"
+                     *       },
+                     *       "issuedAt": "2026-06-10T05:31:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxCertificate"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];

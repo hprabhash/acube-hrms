@@ -32,6 +32,11 @@ test("Payroll › Statutory filings", async ({ page }, info) => {
   await expect(filings).toContainText("TDS deposit (salary)");
   await expect(filings.getByRole("button", { name: "Change the record of TDS deposit (salary) for October 2026" })).toBeEnabled();
   await main.getByRole("tab", { name: "Due" }).click();
+  // UX-D-014 (D-81 (4)): the issued certificates of the year, a column a part.
+  const certs = main.getByRole("table", { name: "Form 16 for 2025-26" });
+  await expect(certs.getByRole("row", { name: /Asha Rao/ })).toContainText("Issued 10 Jun 2026");
+  await expect(certs.getByRole("button", { name: "Replace Part A for Asha Rao" })).toBeEnabled();
+  await expect(main.getByText("0 of 2 people have every part issued.")).toBeVisible();
   // UX-D-038 (D-80 (10)): the header's Compliance calendar downloads the tax year's due dates.
   const download = page.waitForEvent("download");
   await main.getByRole("button", { name: "Compliance calendar" }).click();

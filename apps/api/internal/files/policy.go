@@ -81,6 +81,16 @@ var Policies = map[string]Policy{
 		Hint:        "PDF, PNG or JPG, up to 10 MB",
 		PerRecord:   5,
 	},
+	// UX-D-014 (D-81 (4)): an employee's issued Form 16 / Form 130 part, the income-tax portal's signed
+	// PDF, attached by payroll (payroll.filings.export for all branches).
+	"tax_certificate": {
+		MaxBytes:    10 * MiB,
+		Types:       map[string][]string{PDF: {".pdf"}},
+		UploadTTL:   15 * time.Minute,
+		DownloadTTL: 5 * time.Minute,
+		Hint:        "PDF, up to 10 MB",
+		PerRecord:   1,
+	},
 	"policy_document": {
 		MaxBytes:    10 * MiB,
 		Types:       map[string][]string{PDF: {".pdf"}},

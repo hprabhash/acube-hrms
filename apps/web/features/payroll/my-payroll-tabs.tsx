@@ -44,6 +44,8 @@ export function MyPayrollTabs({ api, current, former }: { api: ApiClient; curren
         // Z-27f: a former employee's read-only access has no proofs to send: their tab is not shown.
         ...(former ? [] : [{ id: "proofs", label: "Proofs", icon: "upload" as const, href: "/me/payroll?tab=proofs", ...(proofs ? { count: proofs } : {}) }]),
         { id: "stmt", label: "Tax statement", icon: "audit" as const, href: "/me/payroll?tab=stmt" },
+        // UX-D-014 (D-81 (4)): the issued Form 16 / Form 130, a former employee's too.
+        { id: "f16", label: "Form 16", icon: "folder" as const, href: "/me/payroll?tab=f16" },
       ]}
     />
   );

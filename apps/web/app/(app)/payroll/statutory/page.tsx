@@ -10,6 +10,7 @@ import { NoAccess, PageHeader, PageMain, buttonClass, cardClass } from "@/compon
 import { cn } from "@/lib/utils";
 import { StatutoryFilingsScreen } from "@/features/payroll/statutory-outputs";
 import { ComplianceCalendarScreen, FilingTrackerScreen } from "@/features/payroll/filing-tracker";
+import { TaxCertificatesScreen } from "@/features/payroll/tax-certificates";
 import { holdsForAllBranches } from "@/lib/grant-scope";
 import { businessDate, pageSession } from "@/lib/page-access";
 
@@ -57,10 +58,16 @@ export default async function StatutoryFilingsPage() {
               </h2>
               <p className="text-[13px] text-ac-fg-2">
                 A Part B/C draft for each employee and tax year, made from approved payroll runs. Verify each with your CA before you issue it.
+                Issue the signed certificate from the income-tax portal below; the employee downloads it from My payroll.
               </p>
-              <a href="#form-130" className={cn(buttonClass, "w-fit")}>
-                Go to the drafts
-              </a>
+              <div className="flex flex-wrap gap-2">
+                <a href="#form-130" className={cn(buttonClass, "w-fit")}>
+                  Go to the drafts
+                </a>
+                <a href="#certificates" className={cn(buttonClass, "w-fit")}>
+                  Issue certificates
+                </a>
+              </div>
             </section>
           </div>
         )}
@@ -73,6 +80,8 @@ export default async function StatutoryFilingsPage() {
         ) : (
           <NoAccess what="statutory filings" />
         )}
+        {/* UX-D-014 (D-81 (4)): the issued Form 16 / Form 130 of each employee. */}
+        {may && all("payroll.filings.export") && <TaxCertificatesScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />}
       </PageMain>
     </>
   );

@@ -38,9 +38,10 @@ describe("MyPayrollTabs", () => {
     render(<MyPayrollTabs api={api} current="sal" former={false} />);
     const nav = screen.getByRole("navigation", { name: "My payroll" });
     await within(nav).findByText("3");
-    expect(within(nav).getAllByRole("link").map((l) => l.textContent!.replace(/\d+$/, ""))).toEqual([
-      "Overview", "Payslips", "Salary", "YTD", "Declaration", "Proofs", "Tax statement",
+    expect(within(nav).getAllByRole("link").map((l) => l.textContent!.replace(/(?<=[a-z])\d+$/, ""))).toEqual([
+      "Overview", "Payslips", "Salary", "YTD", "Declaration", "Proofs", "Tax statement", "Form 16",
     ]);
+    expect(within(nav).getByRole("link", { name: "Form 16" }).getAttribute("href")).toBe("/me/payroll?tab=f16");
     expect(within(nav).getByRole("link", { name: "Salary" }).getAttribute("href")).toBe("/me/payroll?tab=sal");
     expect(within(nav).getByRole("link", { name: "YTD" }).getAttribute("href")).toBe("/me/payroll?tab=ytd");
   });

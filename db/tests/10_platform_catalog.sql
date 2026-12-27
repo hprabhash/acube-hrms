@@ -830,7 +830,7 @@ SELECT pg_temp.assert_eq(
   -- 00275 (UX-B-013): +1 definer, bound_user_is_recipient (acube_app), and +1 definer trigger, fulfil_document_request; to 797.
   -- 00277 (UX-D-023, D-80 (11)): +5 definer: number_payroll_run and guard_locked_attendance (triggers, no
   -- grant), attendance_locked, unlock_attendance and relock_attendance (acube_app); 797 to 802.
-  '804 e2a184da25cdee088e1e9b75e1415f7d', 'app function catalogue fingerprint');
+  '805 d65e125b403800349622d8dd09384436', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

@@ -2395,6 +2395,7 @@ const (
 	FilePurposeLeaveDocument    FilePurpose = "leave_document"
 	FilePurposeLetterheadImage  FilePurpose = "letterhead_image"
 	FilePurposePolicyDocument   FilePurpose = "policy_document"
+	FilePurposeTaxCertificate   FilePurpose = "tax_certificate"
 	FilePurposeTaxProof         FilePurpose = "tax_proof"
 	FilePurposeTicketAttachment FilePurpose = "ticket_attachment"
 )
@@ -2411,6 +2412,8 @@ func (e FilePurpose) Valid() bool {
 	case FilePurposeLetterheadImage:
 		return true
 	case FilePurposePolicyDocument:
+		return true
+	case FilePurposeTaxCertificate:
 		return true
 	case FilePurposeTaxProof:
 		return true
@@ -3966,6 +3969,24 @@ func (e PayrollRunVarianceCategoryKind) Valid() bool {
 	case Revisions:
 		return true
 	case Variable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PayrollTaxCertificateListForm.
+const (
+	PayrollTaxCertificateListFormForm130 PayrollTaxCertificateListForm = "form130"
+	PayrollTaxCertificateListFormForm16  PayrollTaxCertificateListForm = "form16"
+)
+
+// Valid indicates whether the value is a known member of the PayrollTaxCertificateListForm enum.
+func (e PayrollTaxCertificateListForm) Valid() bool {
+	switch e {
+	case PayrollTaxCertificateListFormForm130:
+		return true
+	case PayrollTaxCertificateListFormForm16:
 		return true
 	default:
 		return false
@@ -5781,6 +5802,45 @@ func (e SuspensionRequestSummaryStatus) Valid() bool {
 	case SuspensionRequestSummaryStatusDismissed:
 		return true
 	case SuspensionRequestSummaryStatusOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaxCertificateForm.
+const (
+	TaxCertificateFormForm130 TaxCertificateForm = "form130"
+	TaxCertificateFormForm16  TaxCertificateForm = "form16"
+)
+
+// Valid indicates whether the value is a known member of the TaxCertificateForm enum.
+func (e TaxCertificateForm) Valid() bool {
+	switch e {
+	case TaxCertificateFormForm130:
+		return true
+	case TaxCertificateFormForm16:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaxCertificatePart.
+const (
+	TaxCertificatePartA TaxCertificatePart = "A"
+	TaxCertificatePartB TaxCertificatePart = "B"
+	TaxCertificatePartC TaxCertificatePart = "C"
+)
+
+// Valid indicates whether the value is a known member of the TaxCertificatePart enum.
+func (e TaxCertificatePart) Valid() bool {
+	switch e {
+	case TaxCertificatePartA:
+		return true
+	case TaxCertificatePartB:
+		return true
+	case TaxCertificatePartC:
 		return true
 	default:
 		return false
@@ -11322,7 +11382,7 @@ type FileInfo struct {
 	Id           openapi_types.UUID `json:"id"`
 	OriginalName string             `json:"originalName"`
 
-	// Purpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each).
+	// Purpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each); tax_certificate since UX-D-014 (an employee's issued Form 16 or Form 130 part from the income-tax portal: one PDF of up to 10 MB, uploaded by payroll holding payroll.filings.export for all branches).
 	Purpose FilePurpose `json:"purpose"`
 
 	// RejectionReason Why a `rejected` file was refused when its upload was completed.
@@ -11337,7 +11397,7 @@ type FileInfoRejectionReason string
 // FileInfoStatus defines model for FileInfo.Status.
 type FileInfoStatus string
 
-// FilePurpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each).
+// FilePurpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each); tax_certificate since UX-D-014 (an employee's issued Form 16 or Form 130 part from the income-tax portal: one PDF of up to 10 MB, uploaded by payroll holding payroll.filings.export for all branches).
 type FilePurpose string
 
 // FilingDueRule When each statutory filing falls due, for the filing tracker and the compliance calendar (Z-28e; UX-D-038; owner decisions D-10, D-15, D-80 (10)): PF and ESI days after the wage month ends; the TDS deposit's day of the next month and March's day of April; each quarter's TDS statement (Form 138) as MM-DD; each LWF state's days after the month deducted; and each professional tax state's days after the statement's period ends (ptDays, empty by default: Karnataka keeps the PT register's s.6A rule, any other state has none until set). Provisional until the payroll adviser confirms it.
@@ -15245,6 +15305,27 @@ type PayrollSettingsWrite struct {
 	TemplateHraPercent *Percent2 `json:"templateHraPercent,omitempty"`
 }
 
+// PayrollTaxCertificateList defines model for PayrollTaxCertificateList.
+type PayrollTaxCertificateList struct {
+	// Data Everyone with a line in an approved or paid run of the tax year, by employee code.
+	Data []PayrollTaxCertificateRow    `json:"data"`
+	Form PayrollTaxCertificateListForm `json:"form"`
+
+	// Parts The parts the year's form has.
+	Parts   []TaxCertificatePart `json:"parts"`
+	TaxYear int                  `json:"taxYear"`
+}
+
+// PayrollTaxCertificateListForm defines model for PayrollTaxCertificateList.Form.
+type PayrollTaxCertificateListForm string
+
+// PayrollTaxCertificateRow defines model for PayrollTaxCertificateRow.
+type PayrollTaxCertificateRow struct {
+	// Certificates The employee's issued parts in force for the year, by part.
+	Certificates []TaxCertificate `json:"certificates"`
+	Employee     RunPeople        `json:"employee"`
+}
+
 // Payslip defines model for Payslip.
 type Payslip struct {
 	// BankAccount The account the net pay was credited to, masked to its last four digits ("••••4417"): the account the run's latest bank advice batch paid the employee into; null when no advice paid the line (the primary account on file is not named). Never the account number (UX-D-005).
@@ -19055,6 +19136,46 @@ type SuspensionRequestSummaryReasonCode string
 // SuspensionRequestSummaryStatus defines model for SuspensionRequestSummary.Status.
 type SuspensionRequestSummaryStatus string
 
+// TaxCertificate An issued part of an employee's tax certificate for a tax year: the signed PDF from the income-tax portal that payroll attached; the latest of a part is in force. Never a draft.
+type TaxCertificate struct {
+	File FileInfo `json:"file"`
+
+	// Form Form 16 to 2025-26; Form 130 from 2026-27.
+	Form     TaxCertificateForm `json:"form"`
+	Id       openapi_types.UUID `json:"id"`
+	IssuedAt time.Time          `json:"issuedAt"`
+
+	// Part The part of the certificate (UX-D-014; D-81 (4)): A and B for Form 16 (tax years to 2025-26); A, B and C for Form 130 (from 2026-27, Income-tax Rules 2026 rule 215). Provisional until the CA confirms (BR-TAX-002).
+	Part TaxCertificatePart `json:"part"`
+
+	// TaxYear The year the tax year starts in (2025 for April 2025 to March 2026).
+	TaxYear int `json:"taxYear"`
+}
+
+// TaxCertificateForm Form 16 to 2025-26; Form 130 from 2026-27.
+type TaxCertificateForm string
+
+// TaxCertificateIssue defines model for TaxCertificateIssue.
+type TaxCertificateIssue struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+
+	// FileId A ready file of purpose tax_certificate the caller uploaded (a PDF).
+	FileId openapi_types.UUID `json:"fileId"`
+
+	// Part The part of the certificate (UX-D-014; D-81 (4)): A and B for Form 16 (tax years to 2025-26); A, B and C for Form 130 (from 2026-27, Income-tax Rules 2026 rule 215). Provisional until the CA confirms (BR-TAX-002).
+	Part    TaxCertificatePart `json:"part"`
+	TaxYear int                `json:"taxYear"`
+}
+
+// TaxCertificateList defines model for TaxCertificateList.
+type TaxCertificateList struct {
+	// Data The caller's issued parts in force, newest tax year first, then by part.
+	Data []TaxCertificate `json:"data"`
+}
+
+// TaxCertificatePart The part of the certificate (UX-D-014; D-81 (4)): A and B for Form 16 (tax years to 2025-26); A, B and C for Form 130 (from 2026-27, Income-tax Rules 2026 rule 215). Provisional until the CA confirms (BR-TAX-002).
+type TaxCertificatePart string
+
 // TaxDeclaration defines model for TaxDeclaration.
 type TaxDeclaration struct {
 	// Editable Whether the employee may change it today.
@@ -20638,7 +20759,7 @@ type UploadCreate struct {
 	ContentType    string `json:"contentType"`
 	OriginalName   string `json:"originalName"`
 
-	// Purpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each).
+	// Purpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each); tax_certificate since UX-D-014 (an employee's issued Form 16 or Form 130 part from the income-tax portal: one PDF of up to 10 MB, uploaded by payroll holding payroll.filings.export for all branches).
 	Purpose   FilePurpose `json:"purpose"`
 	SizeBytes int         `json:"sizeBytes"`
 }
@@ -22444,6 +22565,18 @@ type AddStatutoryRuleVersionParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// ListPayrollTaxCertificatesParams defines parameters for ListPayrollTaxCertificates.
+type ListPayrollTaxCertificatesParams struct {
+	// TaxYear The year the tax year starts in.
+	TaxYear int `form:"taxYear" json:"taxYear"`
+}
+
+// IssuePayrollTaxCertificateParams defines parameters for IssuePayrollTaxCertificate.
+type IssuePayrollTaxCertificateParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListTaxDeclarationsParams defines parameters for ListTaxDeclarations.
 type ListTaxDeclarationsParams struct {
 	// TaxYear The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.
@@ -23696,6 +23829,9 @@ type ConfirmStatutoryRuleJSONRequestBody = StatutoryRuleConfirm
 
 // AddStatutoryRuleVersionJSONRequestBody defines body for AddStatutoryRuleVersion for application/json ContentType.
 type AddStatutoryRuleVersionJSONRequestBody = StatutoryRuleVersionCreate
+
+// IssuePayrollTaxCertificateJSONRequestBody defines body for IssuePayrollTaxCertificate for application/json ContentType.
+type IssuePayrollTaxCertificateJSONRequestBody = TaxCertificateIssue
 
 // SetTaxDeclarationWindowJSONRequestBody defines body for SetTaxDeclarationWindow for application/json ContentType.
 type SetTaxDeclarationWindowJSONRequestBody = TaxDeclarationWindow
@@ -25570,6 +25706,9 @@ type ServerInterface interface {
 	// UpdateMySkill Change a skill
 	// (PUT /me/skills/skills/{skillId})
 	UpdateMySkill(w http.ResponseWriter, r *http.Request, skillId openapi_types.UUID, params UpdateMySkillParams)
+	// GetMyTaxCertificates My tax certificates
+	// (GET /me/tax-certificates)
+	GetMyTaxCertificates(w http.ResponseWriter, r *http.Request)
 	// GetMyTaxDeclaration My tax declaration
 	// (GET /me/tax-declaration)
 	GetMyTaxDeclaration(w http.ResponseWriter, r *http.Request, params GetMyTaxDeclarationParams)
@@ -25978,6 +26117,12 @@ type ServerInterface interface {
 	// AddStatutoryRuleVersion Add a version of a statutory rule
 	// (POST /payroll/statutory-rules/{family}/versions)
 	AddStatutoryRuleVersion(w http.ResponseWriter, r *http.Request, family StatutoryRuleFamilyKey, params AddStatutoryRuleVersionParams)
+	// ListPayrollTaxCertificates Tax certificates of a tax year
+	// (GET /payroll/tax-certificates)
+	ListPayrollTaxCertificates(w http.ResponseWriter, r *http.Request, params ListPayrollTaxCertificatesParams)
+	// IssuePayrollTaxCertificate Issue a part of an employee's tax certificate
+	// (POST /payroll/tax-certificates)
+	IssuePayrollTaxCertificate(w http.ResponseWriter, r *http.Request, params IssuePayrollTaxCertificateParams)
 	// SetTaxDeclarationWindow Set the declaration window
 	// (PUT /payroll/tax-declaration-windows/{taxYear})
 	SetTaxDeclarationWindow(w http.ResponseWriter, r *http.Request, taxYear int)
@@ -28944,6 +29089,12 @@ func (_ Unimplemented) UpdateMySkill(w http.ResponseWriter, r *http.Request, ski
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetMyTaxCertificates My tax certificates
+// (GET /me/tax-certificates)
+func (_ Unimplemented) GetMyTaxCertificates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetMyTaxDeclaration My tax declaration
 // (GET /me/tax-declaration)
 func (_ Unimplemented) GetMyTaxDeclaration(w http.ResponseWriter, r *http.Request, params GetMyTaxDeclarationParams) {
@@ -29757,6 +29908,18 @@ func (_ Unimplemented) ConfirmStatutoryRule(w http.ResponseWriter, r *http.Reque
 // AddStatutoryRuleVersion Add a version of a statutory rule
 // (POST /payroll/statutory-rules/{family}/versions)
 func (_ Unimplemented) AddStatutoryRuleVersion(w http.ResponseWriter, r *http.Request, family StatutoryRuleFamilyKey, params AddStatutoryRuleVersionParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPayrollTaxCertificates Tax certificates of a tax year
+// (GET /payroll/tax-certificates)
+func (_ Unimplemented) ListPayrollTaxCertificates(w http.ResponseWriter, r *http.Request, params ListPayrollTaxCertificatesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// IssuePayrollTaxCertificate Issue a part of an employee's tax certificate
+// (POST /payroll/tax-certificates)
+func (_ Unimplemented) IssuePayrollTaxCertificate(w http.ResponseWriter, r *http.Request, params IssuePayrollTaxCertificateParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -44594,6 +44757,20 @@ func (siw *ServerInterfaceWrapper) UpdateMySkill(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetMyTaxCertificates operation middleware
+func (siw *ServerInterfaceWrapper) GetMyTaxCertificates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyTaxCertificates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMyTaxDeclaration operation middleware
 func (siw *ServerInterfaceWrapper) GetMyTaxDeclaration(w http.ResponseWriter, r *http.Request) {
 
@@ -48472,6 +48649,80 @@ func (siw *ServerInterfaceWrapper) AddStatutoryRuleVersion(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AddStatutoryRuleVersion(w, r, family, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPayrollTaxCertificates operation middleware
+func (siw *ServerInterfaceWrapper) ListPayrollTaxCertificates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPayrollTaxCertificatesParams
+
+	// ------------- Required query parameter "taxYear" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "taxYear", r.URL.Query(), &params.TaxYear, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "taxYear"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "taxYear", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPayrollTaxCertificates(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IssuePayrollTaxCertificate operation middleware
+func (siw *ServerInterfaceWrapper) IssuePayrollTaxCertificate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params IssuePayrollTaxCertificateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IssuePayrollTaxCertificate(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -56013,6 +56264,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/form130-draft/{taxYear}", wrapper.ExportPayrollForm130Draft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payroll/tax-certificates", wrapper.ListPayrollTaxCertificates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/tax-certificates", wrapper.IssuePayrollTaxCertificate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/tax-certificates", wrapper.GetMyTaxCertificates)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/statutory-output-settings", wrapper.GetStatutoryOutputSettings)
@@ -142744,6 +143004,147 @@ func (response UpdateMySkilldefaultApplicationProblemPlusJSONResponse) VisitUpda
 	return err
 }
 
+type GetMyTaxCertificatesRequestObject struct {
+}
+
+type GetMyTaxCertificatesResponseObject interface {
+	VisitGetMyTaxCertificatesResponse(w http.ResponseWriter) error
+}
+
+type GetMyTaxCertificates200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetMyTaxCertificates200JSONResponse struct {
+	Body    TaxCertificateList
+	Headers GetMyTaxCertificates200ResponseHeaders
+}
+
+func (response GetMyTaxCertificates200JSONResponse) VisitGetMyTaxCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyTaxCertificates401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyTaxCertificates401ApplicationProblemPlusJSONResponse) VisitGetMyTaxCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyTaxCertificates429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyTaxCertificates429ApplicationProblemPlusJSONResponse) VisitGetMyTaxCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyTaxCertificatesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetMyTaxCertificatesdefaultApplicationProblemPlusJSONResponse) VisitGetMyTaxCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMyTaxDeclarationRequestObject struct {
 	Params GetMyTaxDeclarationParams
 }
@@ -171143,6 +171544,416 @@ type AddStatutoryRuleVersiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response AddStatutoryRuleVersiondefaultApplicationProblemPlusJSONResponse) VisitAddStatutoryRuleVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPayrollTaxCertificatesRequestObject struct {
+	Params ListPayrollTaxCertificatesParams
+}
+
+type ListPayrollTaxCertificatesResponseObject interface {
+	VisitListPayrollTaxCertificatesResponse(w http.ResponseWriter) error
+}
+
+type ListPayrollTaxCertificates200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListPayrollTaxCertificates200JSONResponse struct {
+	Body    PayrollTaxCertificateList
+	Headers ListPayrollTaxCertificates200ResponseHeaders
+}
+
+func (response ListPayrollTaxCertificates200JSONResponse) VisitListPayrollTaxCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPayrollTaxCertificates401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListPayrollTaxCertificates401ApplicationProblemPlusJSONResponse) VisitListPayrollTaxCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPayrollTaxCertificates403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListPayrollTaxCertificates403ApplicationProblemPlusJSONResponse) VisitListPayrollTaxCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPayrollTaxCertificates429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListPayrollTaxCertificates429ApplicationProblemPlusJSONResponse) VisitListPayrollTaxCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPayrollTaxCertificatesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListPayrollTaxCertificatesdefaultApplicationProblemPlusJSONResponse) VisitListPayrollTaxCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssuePayrollTaxCertificateRequestObject struct {
+	Params IssuePayrollTaxCertificateParams
+	Body   *IssuePayrollTaxCertificateJSONRequestBody
+}
+
+type IssuePayrollTaxCertificateResponseObject interface {
+	VisitIssuePayrollTaxCertificateResponse(w http.ResponseWriter) error
+}
+
+type IssuePayrollTaxCertificate201ResponseHeaders struct {
+	XRequestId *string
+}
+
+type IssuePayrollTaxCertificate201JSONResponse struct {
+	Body    TaxCertificate
+	Headers IssuePayrollTaxCertificate201ResponseHeaders
+}
+
+func (response IssuePayrollTaxCertificate201JSONResponse) VisitIssuePayrollTaxCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssuePayrollTaxCertificate401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response IssuePayrollTaxCertificate401ApplicationProblemPlusJSONResponse) VisitIssuePayrollTaxCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssuePayrollTaxCertificate403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response IssuePayrollTaxCertificate403ApplicationProblemPlusJSONResponse) VisitIssuePayrollTaxCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssuePayrollTaxCertificate404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response IssuePayrollTaxCertificate404ApplicationProblemPlusJSONResponse) VisitIssuePayrollTaxCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssuePayrollTaxCertificate409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response IssuePayrollTaxCertificate409ApplicationProblemPlusJSONResponse) VisitIssuePayrollTaxCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssuePayrollTaxCertificate422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response IssuePayrollTaxCertificate422ApplicationProblemPlusJSONResponse) VisitIssuePayrollTaxCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssuePayrollTaxCertificate429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response IssuePayrollTaxCertificate429ApplicationProblemPlusJSONResponse) VisitIssuePayrollTaxCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssuePayrollTaxCertificatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response IssuePayrollTaxCertificatedefaultApplicationProblemPlusJSONResponse) VisitIssuePayrollTaxCertificateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -207681,6 +208492,9 @@ type StrictServerInterface interface {
 	// UpdateMySkill Change a skill
 	// (PUT /me/skills/skills/{skillId})
 	UpdateMySkill(ctx context.Context, request UpdateMySkillRequestObject) (UpdateMySkillResponseObject, error)
+	// GetMyTaxCertificates My tax certificates
+	// (GET /me/tax-certificates)
+	GetMyTaxCertificates(ctx context.Context, request GetMyTaxCertificatesRequestObject) (GetMyTaxCertificatesResponseObject, error)
 	// GetMyTaxDeclaration My tax declaration
 	// (GET /me/tax-declaration)
 	GetMyTaxDeclaration(ctx context.Context, request GetMyTaxDeclarationRequestObject) (GetMyTaxDeclarationResponseObject, error)
@@ -208089,6 +208903,12 @@ type StrictServerInterface interface {
 	// AddStatutoryRuleVersion Add a version of a statutory rule
 	// (POST /payroll/statutory-rules/{family}/versions)
 	AddStatutoryRuleVersion(ctx context.Context, request AddStatutoryRuleVersionRequestObject) (AddStatutoryRuleVersionResponseObject, error)
+	// ListPayrollTaxCertificates Tax certificates of a tax year
+	// (GET /payroll/tax-certificates)
+	ListPayrollTaxCertificates(ctx context.Context, request ListPayrollTaxCertificatesRequestObject) (ListPayrollTaxCertificatesResponseObject, error)
+	// IssuePayrollTaxCertificate Issue a part of an employee's tax certificate
+	// (POST /payroll/tax-certificates)
+	IssuePayrollTaxCertificate(ctx context.Context, request IssuePayrollTaxCertificateRequestObject) (IssuePayrollTaxCertificateResponseObject, error)
 	// SetTaxDeclarationWindow Set the declaration window
 	// (PUT /payroll/tax-declaration-windows/{taxYear})
 	SetTaxDeclarationWindow(ctx context.Context, request SetTaxDeclarationWindowRequestObject) (SetTaxDeclarationWindowResponseObject, error)
@@ -220429,6 +221249,30 @@ func (sh *strictHandler) UpdateMySkill(w http.ResponseWriter, r *http.Request, s
 	}
 }
 
+// GetMyTaxCertificates operation middleware
+func (sh *strictHandler) GetMyTaxCertificates(w http.ResponseWriter, r *http.Request) {
+	var request GetMyTaxCertificatesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyTaxCertificates(ctx, request.(GetMyTaxCertificatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyTaxCertificates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyTaxCertificatesResponseObject); ok {
+		if err := validResponse.VisitGetMyTaxCertificatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMyTaxDeclaration operation middleware
 func (sh *strictHandler) GetMyTaxDeclaration(w http.ResponseWriter, r *http.Request, params GetMyTaxDeclarationParams) {
 	var request GetMyTaxDeclarationRequestObject
@@ -224305,6 +225149,65 @@ func (sh *strictHandler) AddStatutoryRuleVersion(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AddStatutoryRuleVersionResponseObject); ok {
 		if err := validResponse.VisitAddStatutoryRuleVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPayrollTaxCertificates operation middleware
+func (sh *strictHandler) ListPayrollTaxCertificates(w http.ResponseWriter, r *http.Request, params ListPayrollTaxCertificatesParams) {
+	var request ListPayrollTaxCertificatesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPayrollTaxCertificates(ctx, request.(ListPayrollTaxCertificatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPayrollTaxCertificates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPayrollTaxCertificatesResponseObject); ok {
+		if err := validResponse.VisitListPayrollTaxCertificatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// IssuePayrollTaxCertificate operation middleware
+func (sh *strictHandler) IssuePayrollTaxCertificate(w http.ResponseWriter, r *http.Request, params IssuePayrollTaxCertificateParams) {
+	var request IssuePayrollTaxCertificateRequestObject
+
+	request.Params = params
+
+	var body IssuePayrollTaxCertificateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.IssuePayrollTaxCertificate(ctx, request.(IssuePayrollTaxCertificateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "IssuePayrollTaxCertificate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(IssuePayrollTaxCertificateResponseObject); ok {
+		if err := validResponse.VisitIssuePayrollTaxCertificateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

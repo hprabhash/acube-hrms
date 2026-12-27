@@ -3454,6 +3454,26 @@ Object.assign(LISTS, {
     suggested: { effectiveFrom: "2026-04-01", source: "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)", missing: 4 },
     data: CLAIM_TYPES,
   },
+  // UX-D-014 (D-81 (4)): the employee's issued Form 16 for 2025-26 (both parts), and payroll's list
+  // of the year (the mock ignores the taxYear query).
+  "/api/v1/me/tax-certificates": {
+    data: ["A", "B"].map((part, i) => ({
+      id: id(1790 + i), taxYear: 2025, form: "form16", part, issuedAt: "2026-06-10T05:31:00Z",
+      file: { id: id(1792 + i), purpose: "tax_certificate", originalName: `ABCDE1234F_Part${part}_2025-26.pdf`, contentType: "application/pdf", sizeBytes: 88211, status: "ready", createdAt: "2026-06-10T05:30:00Z" },
+    })),
+  },
+  "/api/v1/payroll/tax-certificates": {
+    taxYear: 2025,
+    form: "form16",
+    parts: ["A", "B"],
+    data: [
+      { employee: { id: id(5), code: "ATS-000001", name: "Asha Rao" }, certificates: [
+        { id: id(1790), taxYear: 2025, form: "form16", part: "A", issuedAt: "2026-06-10T05:31:00Z",
+          file: { id: id(1792), purpose: "tax_certificate", originalName: "ABCDE1234F_PartA_2025-26.pdf", contentType: "application/pdf", sizeBytes: 88211, status: "ready", createdAt: "2026-06-10T05:30:00Z" } },
+      ] },
+      { employee: { id: id(6), code: "ATS-000002", name: "Bala Iyer" }, certificates: [] },
+    ],
+  },
   // UX-D-014: the employee's salary revisions (the Salary tab and the overview's annual CTC).
   "/api/v1/me/salary": {
     data: [

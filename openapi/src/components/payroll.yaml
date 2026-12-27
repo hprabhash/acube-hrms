@@ -2791,3 +2791,91 @@ PayrollReportSchedulePut:
       type: integer
       minimum: 1
       maximum: 28
+TaxCertificatePart:
+  type: string
+  enum: [A, B, C]
+  description: >-
+    The part of the certificate (UX-D-014; D-81 (4)): A and B for Form 16 (tax years to 2025-26);
+    A, B and C for Form 130 (from 2026-27, Income-tax Rules 2026 rule 215). Provisional until the CA
+    confirms (BR-TAX-002).
+TaxCertificate:
+  type: object
+  description: >-
+    An issued part of an employee's tax certificate for a tax year: the signed PDF from the income-tax
+    portal that payroll attached; the latest of a part is in force. Never a draft.
+  required: [id, taxYear, form, part, file, issuedAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    taxYear:
+      type: integer
+      description: The year the tax year starts in (2025 for April 2025 to March 2026).
+    form:
+      type: string
+      enum: [form16, form130]
+      description: Form 16 to 2025-26; Form 130 from 2026-27.
+    part:
+      $ref: "#/TaxCertificatePart"
+    file:
+      $ref: "./files.yaml#/FileInfo"
+    issuedAt:
+      type: string
+      format: date-time
+TaxCertificateList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      description: The caller's issued parts in force, newest tax year first, then by part.
+      items:
+        $ref: "#/TaxCertificate"
+PayrollTaxCertificateRow:
+  type: object
+  required: [employee, certificates]
+  properties:
+    employee:
+      $ref: "#/RunPeople"
+    certificates:
+      type: array
+      description: The employee's issued parts in force for the year, by part.
+      items:
+        $ref: "#/TaxCertificate"
+PayrollTaxCertificateList:
+  type: object
+  required: [taxYear, form, parts, data]
+  properties:
+    taxYear:
+      type: integer
+    form:
+      type: string
+      enum: [form16, form130]
+    parts:
+      type: array
+      description: The parts the year's form has.
+      items:
+        $ref: "#/TaxCertificatePart"
+    data:
+      type: array
+      description: Everyone with a line in an approved or paid run of the tax year, by employee code.
+      items:
+        $ref: "#/PayrollTaxCertificateRow"
+TaxCertificateIssue:
+  type: object
+  additionalProperties: false
+  required: [employeeId, taxYear, part, fileId]
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+    taxYear:
+      type: integer
+      minimum: 2000
+      maximum: 2100
+    part:
+      $ref: "#/TaxCertificatePart"
+    fileId:
+      type: string
+      format: uuid
+      description: A ready file of purpose tax_certificate the caller uploaded (a PDF).

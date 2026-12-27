@@ -29,7 +29,7 @@ GROUPS = [
      "payroll_run_variable payroll_run_arrears payroll_run_leave_adjustments payroll_run_leave_encashments payroll_run_holds payroll_hold_releases payroll_run_unlocks payroll_bank_advices payroll_ytd_openings "
      "payroll_bank_advice_payments statutory_output_settings statutory_filing_records statutory_rule_versions statutory_rule_confirmations "
      "statutory_format_confirmations"),
-    ("Tax declarations", "tax_declaration_windows tax_declarations tax_declaration_submissions tax_declaration_changes tax_proofs tax_proof_files tax_proof_events tax_proof_reminders"),
+    ("Tax declarations", "tax_declaration_windows tax_declarations tax_declaration_submissions tax_declaration_changes tax_proofs tax_proof_files tax_proof_events tax_proof_reminders tax_certificates"),
     ("Loans and advances", "loan_settings employee_loans loan_perquisite_terms payroll_run_loan_recoveries"),
     ("Reimbursements", "claim_settings claim_types reimbursement_claims reimbursement_claim_files payroll_run_claim_payments"),
     ("Approvals and projects", "approval_requests approval_steps approval_settings approval_delegations approval_step_events clients projects project_assignments staffing_requests project_assignment_rates project_settings"),
@@ -110,6 +110,8 @@ DATA_CLASS.update({
     "attendance_unlocks": "Internal (who unlocked or locked again, and the reason, are Personal)",
     # UX-D-032 (D-81 (2)): a person's own payroll report email schedule; no figures.
     "payroll_report_schedules": "Internal",
+    # UX-D-014 (D-81 (4)): an employee's issued Form 16 / Form 130 part; the PDF holds PAN and tax figures.
+    "tax_certificates": "Sensitive (the certificate holds PAN, salary and tax figures)",
     "tax_proof_files": "Personal (contents may be Sensitive)",
     "reimbursement_claim_files": "Personal (contents may be Sensitive)",
     "leave_request_files": "Personal (contents may be Sensitive: a medical certificate)",

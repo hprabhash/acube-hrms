@@ -11,6 +11,7 @@ import {
   MyPayslipsScreen,
   MySalaryScreen,
   MyTaxProofsScreen,
+  MyForm16Screen,
   MyTaxStatementScreen,
   MyYtdScreen,
 } from "@/features/payroll/screens";
@@ -43,6 +44,8 @@ export default async function MyPayrollPage({
           <MyDeclarationScreen csrfToken={session.csrfToken} />
         ) : tab === "stmt" ? (
           <MyTaxStatementScreen csrfToken={session.csrfToken} />
+        ) : tab === "f16" ? (
+          <MyForm16Screen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />
         ) : tab === "proofs" ? (
           <MyTaxProofsScreen
             csrfToken={session.csrfToken}
