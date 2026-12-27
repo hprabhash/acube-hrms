@@ -777,7 +777,7 @@ AssetDueList:
 # Figures beside the inventory: counts of what the caller's own lists return. Nothing stored.
 AssetSummary:
   type: object
-  required: [total, byStatus, withinDays, warrantyEndingSoon, warrantyEnded, licences]
+  required: [total, byStatus, withinDays, warrantyEndingSoon, warrantyEnded, licences, byCategory, inStockByCategory]
   properties:
     total:
       type: integer
@@ -800,6 +800,27 @@ AssetSummary:
       type: integer
       minimum: 0
       description: The licences `GET /licences` returns to the caller (with `branchId`, that branch's).
+    byCategory:
+      $ref: "#/AssetCategoryCounts"
+      description: "UX-E-109 (D-79): the devices by category, for the asset directory's category chips."
+    inStockByCategory:
+      $ref: "#/AssetCategoryCounts"
+      description: 'UX-E-109 (D-79): the devices in stock by category ("8 laptops ready").'
+AssetCategoryCounts:
+  type: object
+  required: [laptop, desktop, monitor, phone, tablet, accessory, other]
+  properties:
+    laptop: { type: integer, minimum: 0 }
+    desktop: { type: integer, minimum: 0 }
+    monitor: { type: integer, minimum: 0 }
+    phone: { type: integer, minimum: 0 }
+    tablet: { type: integer, minimum: 0 }
+    accessory: { type: integer, minimum: 0 }
+    other: { type: integer, minimum: 0 }
+AssetSort:
+  type: string
+  enum: [tag, name, category, status, holder, purchaseDate, warrantyEnd]
+  description: "UX-E-104 (D-79): what the asset list is ordered by; the tag by default."
 AssetStatusCounts:
   type: object
   required: [in_stock, assigned, in_repair, retired]

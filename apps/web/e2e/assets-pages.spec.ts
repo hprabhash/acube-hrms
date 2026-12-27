@@ -51,6 +51,15 @@ test("asset inventory and a device", async ({ page }, info) => {
     path: `${EVIDENCE}/${info.project.name}-inventory.png`,
     fullPage: true,
   });
+  // UX-E-104 (D-79): Group by type, and the card view; back to the table for what follows.
+  await main.getByLabel("Group").selectOption("category");
+  await expect(table.getByRole("rowheader", { name: /^Laptop · \d+$/ })).toBeVisible();
+  await main.getByRole("button", { name: "Card view" }).click();
+  await expect(main.getByRole("list", { name: "Devices" }).first()).toContainText("Dell Vostro 3500");
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-inventory-cards.png`, fullPage: true });
+  await main.getByRole("button", { name: "Table view" }).click();
+  await main.getByLabel("Group").selectOption("none");
   await main.getByRole("button", { name: "Add asset" }).click();
   await expect(page.getByRole("dialog", { name: "Add asset" })).toBeVisible();
   await expectClean(page);
@@ -64,6 +73,8 @@ test("asset inventory and a device", async ({ page }, info) => {
   await table.getByRole("link", { name: "Lenovo ThinkPad T14 Gen 4", exact: true }).click();
   const handovers = main.getByRole("list", { name: "Handovers" });
   await expect(handovers).toContainText("Scratched lid", { timeout: 15_000 });
+  // UX-E-109 (D-79): the IT assets figures.
+  await expect(main.getByRole("region", { name: "The fleet at a glance" })).toContainText("Tagged assets");
   // Z-37a (D-27 (1), (4)): the branch and the day it is due back.
   await expect(main).toContainText("Chennai head office");
   await expect(handovers).toContainText(/Due back 31 Dec 2026|Overdue since 31 Dec 2026/);

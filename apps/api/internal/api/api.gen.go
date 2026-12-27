@@ -747,6 +747,39 @@ func (e AssetReturnNextStatus) Valid() bool {
 	}
 }
 
+// Defines values for AssetSort.
+const (
+	AssetSortCategory     AssetSort = "category"
+	AssetSortHolder       AssetSort = "holder"
+	AssetSortName         AssetSort = "name"
+	AssetSortPurchaseDate AssetSort = "purchaseDate"
+	AssetSortStatus       AssetSort = "status"
+	AssetSortTag          AssetSort = "tag"
+	AssetSortWarrantyEnd  AssetSort = "warrantyEnd"
+)
+
+// Valid indicates whether the value is a known member of the AssetSort enum.
+func (e AssetSort) Valid() bool {
+	switch e {
+	case AssetSortCategory:
+		return true
+	case AssetSortHolder:
+		return true
+	case AssetSortName:
+		return true
+	case AssetSortPurchaseDate:
+		return true
+	case AssetSortStatus:
+		return true
+	case AssetSortTag:
+		return true
+	case AssetSortWarrantyEnd:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AssetStatus.
 const (
 	AssetStatusAssigned AssetStatus = "assigned"
@@ -6780,6 +6813,24 @@ func (e ListAccountActionRequestsParamsStatus) Valid() bool {
 	}
 }
 
+// Defines values for ListAssetsParamsDir.
+const (
+	Asc  ListAssetsParamsDir = "asc"
+	Desc ListAssetsParamsDir = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListAssetsParamsDir enum.
+func (e ListAssetsParamsDir) Valid() bool {
+	switch e {
+	case Asc:
+		return true
+	case Desc:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAuditEventsParamsResult.
 const (
 	ListAuditEventsParamsResultFailure ListAuditEventsParamsResult = "failure"
@@ -8074,6 +8125,17 @@ type AssetAssign struct {
 // AssetCategory defines model for AssetCategory.
 type AssetCategory string
 
+// AssetCategoryCounts defines model for AssetCategoryCounts.
+type AssetCategoryCounts struct {
+	Accessory int `json:"accessory"`
+	Desktop   int `json:"desktop"`
+	Laptop    int `json:"laptop"`
+	Monitor   int `json:"monitor"`
+	Other     int `json:"other"`
+	Phone     int `json:"phone"`
+	Tablet    int `json:"tablet"`
+}
+
 // AssetCustody defines model for AssetCustody.
 type AssetCustody struct {
 	AcknowledgedAt *time.Time         `json:"acknowledgedAt"`
@@ -8430,6 +8492,9 @@ type AssetReturn struct {
 // AssetReturnNextStatus defines model for AssetReturn.NextStatus.
 type AssetReturnNextStatus string
 
+// AssetSort UX-E-104 (D-79): what the asset list is ordered by; the tag by default.
+type AssetSort string
+
 // AssetStatus assigned is set by a handover and cleared by a return; the others are chosen by IT.
 type AssetStatus string
 
@@ -8443,7 +8508,12 @@ type AssetStatusCounts struct {
 
 // AssetSummary defines model for AssetSummary.
 type AssetSummary struct {
-	ByStatus AssetStatusCounts `json:"byStatus"`
+	// ByCategory UX-E-109 (D-79): the devices by category, for the asset directory's category chips.
+	ByCategory AssetCategoryCounts `json:"byCategory"`
+	ByStatus   AssetStatusCounts   `json:"byStatus"`
+
+	// InStockByCategory UX-E-109 (D-79): the devices in stock by category ("8 laptops ready").
+	InStockByCategory AssetCategoryCounts `json:"inStockByCategory"`
 
 	// Licences The licences `GET /licences` returns to the caller (with `branchId`, that branch's).
 	Licences int `json:"licences"`
@@ -21635,12 +21705,21 @@ type ListAssetsParams struct {
 	BranchId *openapi_types.UUID `form:"branchId,omitempty" json:"branchId,omitempty"`
 	Q        *string             `form:"q,omitempty" json:"q,omitempty"`
 
+	// Sort UX-E-104 (D-79): the order, the tag by default; ties and the page cursor go by the tag. A device without the value (no holder, no purchase date, no warranty end) comes last.
+	Sort *AssetSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Dir Ascending by default.
+	Dir *ListAssetsParamsDir `form:"dir,omitempty" json:"dir,omitempty"`
+
 	// Cursor Opaque cursor from `page.nextCursor`.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 
 	// Limit Page size.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListAssetsParamsDir defines parameters for ListAssets.
+type ListAssetsParamsDir string
 
 // CreateAssetParams defines parameters for CreateAsset.
 type CreateAssetParams struct {
@@ -32597,6 +32676,32 @@ func (siw *ServerInterfaceWrapper) ListAssets(w http.ResponseWriter, r *http.Req
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "dir" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dir", r.URL.Query(), &params.Dir, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dir"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dir", Err: err})
 		}
 		return
 	}

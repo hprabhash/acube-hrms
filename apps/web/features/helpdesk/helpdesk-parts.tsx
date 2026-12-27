@@ -8,9 +8,10 @@
 // The Table / Card view toggle (.tview L1097-1099) draws the same tickets as cards (.tcards L1182,
 // .tcard L1258): the ticket, then its other columns as labelled lines, then Open. The choice is kept
 // in this browser, per table, as the design keeps it.
-import { useId, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ChartColumn, ChevronLeft, ChevronRight, CircleCheck, IndianRupee, Laptop, Layers, LayoutGrid, Search, Table as TableIcon, TriangleAlert, User, Warehouse, X } from "lucide-react";
+import { useId, useMemo, useState, type ReactNode } from "react";
+import { ChartColumn, ChevronLeft, ChevronRight, CircleCheck, IndianRupee, Laptop, Layers, Search, TriangleAlert, User, Warehouse, X } from "lucide-react";
 import { buttonClass, IconTip, inputClass } from "@/components/app/kit";
+import { ViewToggle, useView } from "@/components/app/view-toggle";
 import { FilterMenu, type FilterField as FilterMenuField, type FilterValue } from "@/components/app/filter-menu";
 import { RadioGroup } from "@/components/app/radio-group";
 import { avatarColour, initials } from "@/components/shell/account-menu";
@@ -222,32 +223,6 @@ function sorted(rows: readonly Ticket[], by: SortBy): Ticket[] {
 export const PAGE_SIZE = 25;
 
 // The view a table was last left in (the design's store("acube.view." + key)), read without an effect.
-type View = "table" | "cards";
-const viewListeners = new Set<() => void>();
-function watchView(onChange: () => void) {
-  viewListeners.add(onChange);
-  window.addEventListener("storage", onChange);
-  return () => {
-    viewListeners.delete(onChange);
-    window.removeEventListener("storage", onChange);
-  };
-}
-function readView(key: string): View {
-  try {
-    return window.localStorage.getItem(key) === "cards" ? "cards" : "table";
-  } catch {
-    return "table";
-  }
-}
-function writeView(key: string, view: View) {
-  try {
-    window.localStorage.setItem(key, view);
-  } catch {
-    // Storage is off: the choice lasts for this visit only, through the listeners below.
-  }
-  viewListeners.forEach((l) => l());
-}
-
 /** One labelled line of a ticket's card (.tckv). */
 function CardLine({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -284,11 +259,7 @@ export function TicketTable({
   const [groupBy, setGroupBy] = useState<GroupBy>("none");
   const [page, setPage] = useState(0);
   const viewKey = `acube.view.tickets.${viewer}`;
-  const view = useSyncExternalStore(
-    watchView,
-    () => readView(viewKey),
-    (): View => "table",
-  );
+  const view = useView(viewKey);
   const shown = useMemo(
     () => sorted(applyFilters(rows, filters).filter((t) => inSegment(t.status, seg) && matches(t, q)), sortBy),
     [rows, filters, seg, q, sortBy],
@@ -387,30 +358,8 @@ export function TicketTable({
             </button>
           ))}
         </RadioGroup>
-        {/* The view toggle (.tview L1097-1099; UX-E-200): two pressed buttons, each with its tooltip. */}
-        <div role="group" aria-label="View" className="flex gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5">
-          {(
-            [
-              ["table", "Table view", TableIcon],
-              ["cards", "Card view", LayoutGrid],
-            ] as const
-          ).map(([v, words, Icon]) => (
-            <IconTip key={v} tip={words}>
-              <button
-                type="button"
-                aria-label={words}
-                aria-pressed={view === v}
-                onClick={() => writeView(viewKey, v)}
-                className={cn(
-                  "grid h-[26px] w-[30px] place-items-center rounded-[7px] text-ac-muted outline-none ac-hit transition-colors duration-(--duration-fast) hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                  view === v && "bg-ac-card text-ac-fg shadow-(--ac-shadow)",
-                )}
-              >
-                <Icon aria-hidden="true" className="size-[15px]" />
-              </button>
-            </IconTip>
-          ))}
-        </div>
+        {/* The view toggle (.tview L1097-1099; UX-E-200), the kit's. */}
+        <ViewToggle storageKey={viewKey} view={view} />
         </div>
       </div>
       {filters.length > 0 && (

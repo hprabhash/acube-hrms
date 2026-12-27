@@ -6,7 +6,7 @@
 // BR-AST-001; owner decision 2026-12-16 item 16).
 import Link from "next/link";
 import { fullLoad } from "@/lib/full-load";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { Archive, ArrowLeft, ArrowRightLeft, CalendarClock, CircleAlert, Laptop, Pencil, Plus, QrCode as QrCodeIcon, Search, ShieldAlert, Undo2, Upload, UserRoundPlus, Wrench, Save } from "lucide-react";
 import {
@@ -47,6 +47,8 @@ import { dueWords } from "./held-assets";
 import { MaintenanceLog } from "./maintenance";
 import { CategoryIcon, WarrantyBar } from "./my-assets";
 import { AssetDirectory, type DirectoryStart } from "./asset-directory";
+import { SortMenu, type SortValue } from "@/components/app/sort-menu";
+import { ViewToggle, useView } from "@/components/app/view-toggle";
 import { Figure, Pending } from "./table-parts";
 import {
   ASSET_STATUS_WORDS,
@@ -109,6 +111,11 @@ export function AssetInventory({
   const [status, setStatus] = useState<AssetStatus | "">("");
   const [category, setCategory] = useState<AssetCategory | "">("");
   const [branchId, setBranchId] = useState("");
+  // UX-E-104 (D-79): the order (the API's, so every page follows it), the grouping of the rows on
+  // screen and the table or card view, kept in this browser as the design keeps it.
+  const [sort, setSort] = useState<SortValue>({ by: "tag", dir: "asc" });
+  const [group, setGroup] = useState<AssetGroup>("none");
+  const view = useView(VIEW_KEY);
   const branches = useBranches(api);
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
@@ -121,6 +128,8 @@ export function AssetInventory({
     ...(category ? { category } : {}),
     ...(branchId ? { branchId } : {}),
     ...(q ? { q } : {}),
+    ...(sort.by !== "tag" ? { sort: sort.by as AssetSortBy } : {}),
+    ...(sort.dir === "desc" ? { dir: "desc" as const } : {}),
   };
   const qkey = JSON.stringify(query);
   // The answer carries the filters it was asked with: while a new filter's answer is on its way the
@@ -149,6 +158,8 @@ export function AssetInventory({
   const extra = more?.key === qkey ? more : null;
   const rows =
     state.kind === "ok" ? [...state.data.data, ...(extra?.data ?? [])] : [];
+  // Groups keep the API's order inside them, in the field's own order; branchless devices last.
+  const groups = groupRows(rows, group);
   const next = extra
     ? extra.next
     : state.kind === "ok"
@@ -239,9 +250,9 @@ export function AssetInventory({
         tabs={<AssetTabs current="devices" counts={tabCounts(summary)} />}
       />
     <section aria-label="Devices" className={cn(cardClass, "min-w-0")}>
-      {/* One toolbar row (.tblbar L1045-1070; UX-E-104, 105): the inline search, the Type and
-          Branch filters and the status segment. Sort, group and the card view are not built:
-          the API sorts the list itself and pages by cursor (recorded). */}
+      {/* One toolbar row (.tblbar L1045-1070; UX-E-104, 105): the inline search, the Type filter,
+          Sort (the API's order, D-79), Group (the rows on screen), the Branch filter, the status
+          segment and the Table / Card view. */}
       <div className="flex flex-wrap items-center gap-2 px-4 py-3">
         <span className="relative max-[720px]:w-full">
           <Search
@@ -267,6 +278,19 @@ export function AssetInventory({
           {Object.entries(CATEGORY_WORDS).map(([value, label]) => (
             <option key={value} value={value}>
               {label}
+            </option>
+          ))}
+        </select>
+        <SortMenu options={SORTS} value={sort} onChange={setSort} />
+        <select
+          aria-label="Group"
+          value={group}
+          onChange={(e) => setGroup(e.target.value as AssetGroup)}
+          className={cn(inputClass, "h-8 w-auto max-w-full text-[13px]")}
+        >
+          {GROUPS.map(([v, words]) => (
+            <option key={v} value={v}>
+              {v === "none" ? words : `Group: ${words}`}
             </option>
           ))}
         </select>
@@ -317,6 +341,7 @@ export function AssetInventory({
             );
           })}
         </div>
+        <ViewToggle storageKey={VIEW_KEY} view={view} />
       </div>
       {state.kind === "loading" ? (
         <LoadingRows rows={5} label="Loading devices" />
@@ -330,6 +355,8 @@ export function AssetInventory({
               : "Add the first device to start the inventory."}
           </EmptyState>
         </div>
+      ) : view === "cards" ? (
+        <AssetCards groups={groups} group={group} today={today} />
       ) : (
         <ScrollRegion label="Devices, scrollable">
           <table
@@ -364,82 +391,19 @@ export function AssetInventory({
               </tr>
             </thead>
             <tbody>
-              {rows.map((a) => (
-                <tr
-                  key={a.id}
-                  className="border-b border-ac-border last:border-0"
-                >
-                  <td className={tdClass}>
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={cn(
-                          "grid size-9 shrink-0 place-items-center rounded-lg",
-                          a.status === "retired"
-                            ? "bg-ac-surface-2 text-ac-muted"
-                            : a.status === "in_repair"
-                              ? "bg-ac-warning-soft text-ac-warning"
-                              : "bg-ac-primary-soft text-ac-primary",
-                        )}
-                      >
-                        <CategoryIcon
-                          category={a.category}
-                          className="size-4"
-                        />
-                      </span>
-                      <div className="grid min-w-0">
-                        <a
-                          href={`/assets/${a.id}`}
-                          className="font-medium break-words text-ac-link hover:underline"
-                        >
-                          {a.name}
-                        </a>
-                        <span className="text-[12px] text-ac-muted">
-                          <span className="font-mono">{a.tag}</span>
-                          {a.serialNumber && <> · {a.serialNumber}</>}
-                        </span>
-                      </div>
-                    </div>
-                  </td>
-                  <td className={tdClass}>
-                    {a.holder ? (
-                      <span className="flex min-w-0 items-center gap-2">
-                        <Avatar name={a.holder.displayName} size="sm" />
-                        <span className="grid min-w-0">
-                          <span className="break-words text-ac-fg">{a.holder.displayName}</span>
-                          <span className="text-[12px] text-ac-muted">{a.status === "in_repair" ? "In repair" : "Custodian"}</span>
-                        </span>
-                      </span>
-                    ) : a.status === "retired" ? (
-                      <span className="text-ac-muted">—</span>
-                    ) : (
-                      <span className="grid">
-                        <span className="text-ac-muted">IT store</span>
-                        {a.status === "in_stock" && <span className="text-[12px] text-ac-success">Ready to assign</span>}
-                      </span>
-                    )}
-                  </td>
-                  <td className={tdClass}>
-                    {a.branch ? (
-                      a.branch.name
-                    ) : (
-                      <span className="text-ac-muted">{NO_BRANCH}</span>
-                    )}
-                  </td>
-                  <td className={tdClass}>
-                    <WarrantyBar asset={a} today={today} />
-                  </td>
-                  <td className={tdClass}>
-                    <AssetStatusPill status={a.status} />
-                  </td>
-                  <td className={cn(tdClass, "text-right whitespace-nowrap")}>
-                    {rupees(a.purchaseValue)}
-                  </td>
-                  <td className={cn(tdClass, "text-right")}>
-                    <Link href={`/assets/${a.id}`} aria-label={`Open ${a.name}`} className="text-[13px] font-medium text-ac-link hover:underline">
-                      Open
-                    </Link>
-                  </td>
-                </tr>
+              {groups.map(([g, list]) => (
+                <Fragment key={g || "all"}>
+                  {g && (
+                    <tr className="border-b border-ac-border bg-ac-surface-2">
+                      <th scope="rowgroup" colSpan={7} className="py-1.5 pl-4 text-left text-[12px] font-semibold text-ac-fg-2">
+                        {groupWords(group, g)} <span className="font-normal text-ac-muted tabular-nums">· {list.length}</span>
+                      </th>
+                    </tr>
+                  )}
+                  {list.map((a) => (
+                    <AssetRow key={a.id} a={a} today={today} />
+                  ))}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -479,6 +443,180 @@ export function AssetInventory({
   );
 }
 
+// ---- Sort, group and the card view (UX-E-104; D-79) ----
+
+type AssetSortBy = NonNullable<Parameters<typeof listAssets>[1]>["sort"] & string;
+const SORTS: { value: AssetSortBy | "tag"; label: string }[] = [
+  { value: "tag", label: "Tag" },
+  { value: "name", label: "Name" },
+  { value: "category", label: "Type" },
+  { value: "status", label: "Status" },
+  { value: "holder", label: "Assigned to" },
+  { value: "purchaseDate", label: "Purchase date" },
+  { value: "warrantyEnd", label: "Warranty end" },
+];
+type AssetGroup = "none" | "category" | "status" | "branch";
+const GROUPS: [AssetGroup, string][] = [
+  ["none", "No grouping"],
+  ["category", "Type"],
+  ["status", "Status"],
+  ["branch", "Branch"],
+];
+const VIEW_KEY = "acube.view.assets";
+const STATUS_ORDER: AssetStatus[] = ["assigned", "in_stock", "in_repair", "retired"];
+
+function groupRows(rows: readonly Asset[], group: AssetGroup): [string, Asset[]][] {
+  if (group === "none") return [["", [...rows]]];
+  const keyOf = (a: Asset) => (group === "category" ? a.category : group === "status" ? a.status : (a.branch?.name ?? NO_BRANCH));
+  const order =
+    group === "category"
+      ? Object.keys(CATEGORY_WORDS)
+      : group === "status"
+        ? STATUS_ORDER
+        : [...new Set(rows.map((a) => a.branch?.name).filter((n): n is string => !!n))].sort((x, y) => x.localeCompare(y, "en-IN")).concat(NO_BRANCH);
+  return order.map((k): [string, Asset[]] => [k, rows.filter((a) => keyOf(a) === k)]).filter(([, list]) => list.length > 0);
+}
+
+function groupWords(group: AssetGroup, key: string): string {
+  if (group === "category") return CATEGORY_WORDS[key as AssetCategory] ?? key;
+  if (group === "status") return ASSET_STATUS_WORDS[key as AssetStatus] ?? key;
+  return key;
+}
+
+function AssetTile({ a }: { a: Asset }) {
+  return (
+    <span
+      className={cn(
+        "grid size-9 shrink-0 place-items-center rounded-lg",
+        a.status === "retired" ? "bg-ac-surface-2 text-ac-muted" : a.status === "in_repair" ? "bg-ac-warning-soft text-ac-warning" : "bg-ac-primary-soft text-ac-primary",
+      )}
+    >
+      <CategoryIcon category={a.category} className="size-4" />
+    </span>
+  );
+}
+
+function Holder({ a }: { a: Asset }) {
+  return a.holder ? (
+    <span className="flex min-w-0 items-center gap-2">
+      <Avatar name={a.holder.displayName} size="sm" />
+      <span className="grid min-w-0">
+        <span className="break-words text-ac-fg">{a.holder.displayName}</span>
+        <span className="text-[12px] text-ac-muted">{a.status === "in_repair" ? "In repair" : "Custodian"}</span>
+      </span>
+    </span>
+  ) : a.status === "retired" ? (
+    <span className="text-ac-muted">—</span>
+  ) : (
+    <span className="grid">
+      <span className="text-ac-muted">IT store</span>
+      {a.status === "in_stock" && <span className="text-[12px] text-ac-success">Ready to assign</span>}
+    </span>
+  );
+}
+
+function AssetRow({ a, today }: { a: Asset; today: string }) {
+  return (
+    <tr className="border-b border-ac-border last:border-0">
+      <td className={tdClass}>
+        <div className="flex items-center gap-3">
+          <AssetTile a={a} />
+          <div className="grid min-w-0">
+            <a
+              href={`/assets/${a.id}`}
+              className="font-medium break-words text-ac-link hover:underline"
+            >
+              {a.name}
+            </a>
+            <span className="text-[12px] text-ac-muted">
+              <span className="font-mono">{a.tag}</span>
+              {a.serialNumber && <> · {a.serialNumber}</>}
+            </span>
+          </div>
+        </div>
+      </td>
+      <td className={tdClass}>
+        <Holder a={a} />
+      </td>
+      <td className={tdClass}>
+        {a.branch ? (
+          a.branch.name
+        ) : (
+          <span className="text-ac-muted">{NO_BRANCH}</span>
+        )}
+      </td>
+      <td className={tdClass}>
+        <WarrantyBar asset={a} today={today} />
+      </td>
+      <td className={tdClass}>
+        <AssetStatusPill status={a.status} />
+      </td>
+      <td className={cn(tdClass, "text-right whitespace-nowrap")}>
+        {rupees(a.purchaseValue)}
+      </td>
+      <td className={cn(tdClass, "text-right")}>
+        <Link href={`/assets/${a.id}`} aria-label={`Open ${a.name}`} className="text-[13px] font-medium text-ac-link hover:underline">
+          Open
+        </Link>
+      </td>
+    </tr>
+  );
+}
+
+/** The card view (.tcards; UX-E-104): the same devices, one card each, in the same groups. */
+function AssetCards({ groups, group, today }: { groups: [string, Asset[]][]; group: AssetGroup; today: string }) {
+  return (
+    <div className="grid gap-4 border-t border-ac-border p-4">
+      {groups.map(([g, list]) => (
+        <section key={g || "all"} aria-label={g ? `${groupWords(group, g)}, ${list.length}` : undefined} className="grid gap-2">
+          {g && (
+            <h3 className="text-[12px] font-semibold text-ac-fg-2">
+              {groupWords(group, g)} <span className="font-normal text-ac-muted tabular-nums">· {list.length}</span>
+            </h3>
+          )}
+          <ul aria-label="Devices" className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
+            {list.map((a) => (
+              <li key={a.id} className="grid content-start gap-3 rounded-[10px] border border-ac-border bg-ac-card p-4 shadow-xs">
+                <div className="flex items-start gap-3">
+                  <AssetTile a={a} />
+                  <div className="grid min-w-0 flex-1">
+                    <Link href={`/assets/${a.id}`} className="font-medium break-words text-ac-link hover:underline">
+                      {a.name}
+                    </Link>
+                    <span className="text-[12px] text-ac-muted">
+                      <span className="font-mono">{a.tag}</span>
+                      {a.serialNumber && <> · {a.serialNumber}</>}
+                    </span>
+                  </div>
+                  <AssetStatusPill status={a.status} />
+                </div>
+                <dl className="grid gap-2 text-[13px]">
+                  <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-2">
+                    <dt className="text-[12px] text-ac-muted">Assigned to</dt>
+                    <dd className="min-w-0">
+                      <Holder a={a} />
+                    </dd>
+                  </div>
+                  <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-2">
+                    <dt className="text-[12px] text-ac-muted">Branch</dt>
+                    <dd className="min-w-0 break-words">{a.branch ? a.branch.name : <span className="text-ac-muted">{NO_BRANCH}</span>}</dd>
+                  </div>
+                  <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-2">
+                    <dt className="text-[12px] text-ac-muted">Warranty</dt>
+                    <dd className="min-w-0">
+                      <WarrantyBar asset={a} today={today} />
+                    </dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 /** The KPI strip of the header card (.hk-stats L1037, kpis L2270; UX-E-100): devices, in stock, in
  * repair and warranties ending in the days asked. Each tile keeps its shape while the summary is on
  * its way; when it cannot be read the tiles say so and show no figure. The design's second lines
@@ -492,7 +630,13 @@ function InventoryKpis({ summary }: { summary: Loaded<AssetSummary> }) {
   return (
     <KpiStrip label="Inventory at a glance">
       <HkKpi icon={Laptop} tone="primary" label="Devices" value={figure(s?.total)} sub={sub(s ? `${s.byStatus.assigned.toLocaleString("en-IN")} assigned to people` : undefined)} />
-      <HkKpi icon={Archive} tone="success" label="In stock" value={figure(s?.byStatus.in_stock)} sub={sub(undefined, "Ready to hand over")} />
+      <HkKpi
+        icon={Archive}
+        tone="success"
+        label="In stock"
+        value={figure(s?.byStatus.in_stock)}
+        sub={sub(s ? `${s.inStockByCategory.laptop.toLocaleString("en-IN")} ${s.inStockByCategory.laptop === 1 ? "laptop" : "laptops"} ready` : undefined, "\u00a0")}
+      />
       <HkKpi icon={Wrench} tone="warning" label="In repair" value={figure(s?.byStatus.in_repair)} sub={sub(undefined, "Not available to hand over")} />
       <HkKpi
         icon={ShieldAlert}
@@ -806,11 +950,47 @@ export function AssetPage({
   /** The directory's search and category, from the page's address. */
   directory?: DirectoryStart;
 }) {
+  // UX-E-109 (D-79): the "IT assets" header card with the fleet's figures, and the directory's chips
+  // counted, from the inventory's summary (GET /asset-summary), a read of its own.
+  const [summary] = useLoad(() => assetSummary(device.api), [device.api]);
   return (
-    <div className="grid items-start gap-5 min-[900px]:grid-cols-[minmax(260px,330px)_minmax(0,1fr)]">
-      <AssetDirectory api={device.api} currentId={device.assetId} start={directory} />
-      <AssetDevice {...device} />
+    <div className="grid gap-5">
+      <PageHeader
+        title="IT assets"
+        description="Look up any tagged device, see who has it, and transfer, repair or recover it."
+        stats={<FleetKpis summary={summary} />}
+      />
+      <div className="grid items-start gap-5 min-[900px]:grid-cols-[minmax(260px,330px)_minmax(0,1fr)]">
+        <AssetDirectory api={device.api} currentId={device.assetId} start={directory} counts={summary.kind === "ok" ? summary.data : summary.kind === "loading" ? "loading" : undefined} />
+        <AssetDevice {...device} />
+      </div>
     </div>
+  );
+}
+
+/** The IT assets figures (Assets.dc.html .hk-stats L1012-1013; UX-E-109): tagged devices, assigned
+ * with its share of the fleet, in stock with the laptops ready, and in repair. The design's "Awaiting
+ * recovery" is not drawn: who is leaving is the exits' to tell, not every asset reader's (recorded). */
+function FleetKpis({ summary }: { summary: Loaded<AssetSummary> }) {
+  const s = summary.kind === "ok" ? summary.data : null;
+  const pending = summary.kind === "loading";
+  const figure = (n: number | undefined) => <Figure value={pending ? "loading" : (n ?? null)} />;
+  const sub = (ready: string | undefined) => (s ? (ready ?? "") : pending ? "\u00a0" : "Not available");
+  const live = s ? s.total - s.byStatus.retired : 0;
+  const laptops = s?.inStockByCategory.laptop ?? 0;
+  return (
+    <KpiStrip label="The fleet at a glance">
+      <HkKpi icon={Laptop} tone="primary" label="Tagged assets" value={figure(s?.total)} sub={sub(s ? `${s.byStatus.retired.toLocaleString("en-IN")} retired` : undefined)} />
+      <HkKpi
+        icon={UserRoundPlus}
+        tone="success"
+        label="Assigned"
+        value={figure(s?.byStatus.assigned)}
+        sub={sub(s ? (live > 0 ? `${Math.round((s.byStatus.assigned / live) * 100)}% of the fleet in use` : "No devices in use") : undefined)}
+      />
+      <HkKpi icon={Archive} tone="info" label="In stock" value={figure(s?.byStatus.in_stock)} sub={sub(s ? `${laptops.toLocaleString("en-IN")} ${laptops === 1 ? "laptop" : "laptops"} ready` : undefined)} />
+      <HkKpi icon={Wrench} tone="warning" label="Under repair" value={figure(s?.byStatus.in_repair)} sub={sub(s ? "Not available to hand over" : undefined)} />
+    </KpiStrip>
   );
 }
 

@@ -30,8 +30,12 @@ const laptop = {
 };
 const phone = { ...laptop, id: "a2", tag: "PHN-0301", category: "phone", name: "Samsung Galaxy A54", status: "in_stock", holder: null, refreshOn: null };
 const page = (data: unknown[], nextCursor: string | null = null) => ({ data, page: { limit: 25, nextCursor } });
-const SUMMARY = { total: 412, byStatus: { in_stock: 23, assigned: 377, in_repair: 6, retired: 6 }, withinDays: 90, warrantyEndingSoon: 14, warrantyEnded: 2, licences: 9 };
-const CBE = { total: 40, byStatus: { in_stock: 5, assigned: 33, in_repair: 1, retired: 1 }, withinDays: 90, warrantyEndingSoon: 3, warrantyEnded: 0, licences: 2 };
+// UX-E-109 (D-79): the counts by category, and in stock by category.
+const cats = (laptop: number, monitor: number, other: number) => ({ laptop, desktop: 0, monitor, phone: 0, tablet: 0, accessory: 0, other });
+const SUMMARY = { total: 412, byStatus: { in_stock: 23, assigned: 377, in_repair: 6, retired: 6 }, withinDays: 90, warrantyEndingSoon: 14, warrantyEnded: 2, licences: 9,
+  byCategory: cats(300, 100, 12), inStockByCategory: cats(10, 13, 0) };
+const CBE = { total: 40, byStatus: { in_stock: 5, assigned: 33, in_repair: 1, retired: 1 }, withinDays: 90, warrantyEndingSoon: 3, warrantyEnded: 0, licences: 2,
+  byCategory: cats(30, 10, 0), inStockByCategory: cats(1, 4, 0) };
 const BRANCHES = { data: [{ id: "b1", code: "CBE", name: "Coimbatore" }] };
 
 /** The inventory over a fake API: the list answers by its filters, the summary as `summary` says. */
@@ -49,7 +53,7 @@ describe("AssetInventory figures from the asset summary (UX-E-100, 101, 105, 107
     await screen.findByRole("table", { name: "Devices" });
     await waitFor(() => expect(kpis().textContent).toContain("412"));
     expect(calls.find((c) => c.url === "/asset-summary")?.search).toBe("?withinDays=90");
-    expect(tiles()).toEqual(["Devices412377 assigned to people", "In stock23Ready to hand over", "In repair6Not available to hand over", "Warranty ending · 90 days142 already ended"]);
+    expect(tiles()).toEqual(["Devices412377 assigned to people", "In stock2310 laptops ready", "In repair6Not available to hand over", "Warranty ending · 90 days142 already ended"]);
     const tabs = screen.getByRole("navigation", { name: "Asset sections" });
     expect(within(tabs).getByRole("link", { name: "Devices 412" }).getAttribute("aria-current")).toBe("page");
     expect(within(tabs).getByRole("link", { name: "Software licences 9" }).getAttribute("href")).toBe("/assets/licences");

@@ -149,7 +149,8 @@ const assetFrom = ` FROM assets a
 	LEFT JOIN employees e ON e.tenant_id = c.tenant_id AND e.id = c.employee_id
 	LEFT JOIN branches br ON br.tenant_id = a.tenant_id AND br.id = a.branch_id`
 
-func scanAsset(row pgx.Row) (api.Asset, error) {
+// scanAsset reads assetCols, then any extra columns into extra.
+func scanAsset(row pgx.Row, extra ...any) (api.Asset, error) {
 	var a api.Asset
 	var cat, status string
 	var pd, we *time.Time
@@ -158,8 +159,8 @@ func scanAsset(row pgx.Row) (api.Asset, error) {
 	var bid *openapi_types.UUID
 	var bname *string
 	var refresh *time.Time
-	if err := row.Scan(&a.Id, &a.Tag, &cat, &a.Name, &a.SerialNumber, &pd, &a.PurchaseValue, &a.Vendor, &we, &status, &a.Notes, &a.UpdatedAt, &hid, &hcode, &hname,
-		&bid, &bname, &refresh); err != nil {
+	if err := row.Scan(append([]any{&a.Id, &a.Tag, &cat, &a.Name, &a.SerialNumber, &pd, &a.PurchaseValue, &a.Vendor, &we, &status, &a.Notes, &a.UpdatedAt, &hid, &hcode, &hname,
+		&bid, &bname, &refresh}, extra...)...); err != nil {
 		return a, err
 	}
 	a.RefreshOn = dateOf(refresh)
@@ -242,6 +243,20 @@ func dateOf(t *time.Time) *openapi_types.Date {
 type cursor struct {
 	K string `json:"k"`
 	I string `json:"i"`
+	// UX-E-104: a sorted list's place: the order, the value (S) and whether it had none (N).
+	B string `json:"b,omitempty"`
+	S string `json:"s,omitempty"`
+	N bool   `json:"n,omitempty"`
+}
+
+// assetSorts are the list's orders (UX-E-104, D-79), each a text key; dates as ISO text sort as dates.
+var assetSorts = map[api.AssetSort]string{
+	api.AssetSortName:         `lower(a.name)`,
+	api.AssetSortCategory:     `a.category`,
+	api.AssetSortStatus:       `a.status`,
+	api.AssetSortHolder:       `lower(` + displayName + `)`,
+	api.AssetSortPurchaseDate: `to_char(a.purchase_date, 'YYYY-MM-DD')`,
+	api.AssetSortWarrantyEnd:  `to_char(a.warranty_end, 'YYYY-MM-DD')`,
 }
 
 func decodeCursor(s *string) (*cursor, error) {
@@ -301,28 +316,73 @@ func (h *Handlers) ListAssets(ctx context.Context, req api.ListAssetsRequestObje
 		if err != nil {
 			return err
 		}
+		// UX-E-104 (D-79): another order, by a text key with the devices without one last, then the
+		// tag; the tag descending when the order is.
+		if p.Sort != nil && !p.Sort.Valid() {
+			return module.Invalid("/sort", "invalid", "Sort by tag, name, category, status, holder, purchaseDate or warrantyEnd.")
+		}
+		if p.Dir != nil && !p.Dir.Valid() {
+			return module.Invalid("/dir", "invalid", "Give asc or desc.")
+		}
+		desc := p.Dir != nil && *p.Dir == "desc"
+		by, key := api.AssetSortTag, ""
+		if p.Sort != nil && *p.Sort != api.AssetSortTag {
+			by, key = *p.Sort, assetSorts[*p.Sort]
+		}
+		order := ` ORDER BY a.tag, a.id`
+		if desc {
+			order = ` ORDER BY a.tag DESC, a.id DESC`
+		}
+		if key != "" {
+			order = fmt.Sprintf(` ORDER BY (%s) IS NULL, %s%s, a.tag, a.id`, key, key, map[bool]string{true: " DESC", false: ""}[desc])
+		}
 		if c != nil {
+			if c.B != "" && c.B != string(by) || c.B == "" && key != "" {
+				return module.Invalid("/cursor", "invalid", "The page cursor is for another order.")
+			}
 			args = append(args, c.K, c.I)
-			where = append(where, fmt.Sprintf("(a.tag, a.id) > ($%d, $%d::uuid)", len(args)-1, len(args)))
+			t, i := len(args)-1, len(args)
+			switch {
+			case key == "" && desc:
+				where = append(where, fmt.Sprintf("(a.tag, a.id) < ($%d, $%d::uuid)", t, i))
+			case key == "":
+				where = append(where, fmt.Sprintf("(a.tag, a.id) > ($%d, $%d::uuid)", t, i))
+			case c.N:
+				// The page ended among the devices without the value: those after it by tag.
+				where = append(where, fmt.Sprintf("((%s) IS NULL AND (a.tag, a.id) > ($%d, $%d::uuid))", key, t, i))
+			default:
+				args = append(args, c.S)
+				v, cmp := len(args), map[bool]string{true: "<", false: ">"}[desc]
+				where = append(where, fmt.Sprintf("((%s) IS NULL OR %s %s $%d OR (%s = $%d AND (a.tag, a.id) > ($%d, $%d::uuid)))", key, key, cmp, v, key, v, t, i))
+			}
 		}
 		limit := limitOf(p.Limit)
 		args = append(args, limit+1)
-		q := `SELECT ` + assetCols + assetFrom
+		q := `SELECT ` + assetCols
+		if key != "" {
+			q += `, ` + key
+		} else {
+			q += `, NULL::text`
+		}
+		q += assetFrom
 		if len(where) > 0 {
 			q += ` WHERE ` + strings.Join(where, " AND ")
 		}
-		q += fmt.Sprintf(` ORDER BY a.tag, a.id LIMIT $%d`, len(args))
+		q += fmt.Sprintf(order+` LIMIT $%d`, len(args))
 		rows, err := tx.Query(ctx, q, args...)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
+		var keys []*string
 		for rows.Next() {
-			a, err := scanAsset(rows)
+			var k *string
+			a, err := scanAsset(rows, &k)
 			if err != nil {
 				return err
 			}
 			out.Data = append(out.Data, a)
+			keys = append(keys, k)
 		}
 		if err := rows.Err(); err != nil {
 			return err
@@ -331,7 +391,16 @@ func (h *Handlers) ListAssets(ctx context.Context, req api.ListAssetsRequestObje
 		if len(out.Data) > limit {
 			last := out.Data[limit-1]
 			out.Data = out.Data[:limit]
-			out.Page.NextCursor = encodeCursor(last.Tag, last.Id.String())
+			if key == "" {
+				out.Page.NextCursor = encodeCursor(last.Tag, last.Id.String())
+			} else {
+				next := cursor{K: last.Tag, I: last.Id.String(), B: string(by), N: keys[limit-1] == nil}
+				if keys[limit-1] != nil {
+					next.S = *keys[limit-1]
+				}
+				b, _ := json.Marshal(next)
+				out.Page.NextCursor = module.Ptr(base64.RawURLEncoding.EncodeToString(b))
+			}
 		}
 		return nil
 	})

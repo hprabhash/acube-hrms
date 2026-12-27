@@ -3677,6 +3677,11 @@ Object.assign(LISTS, {
     return {
       total: ASSETS.length,
       byStatus: Object.fromEntries(["in_stock", "assigned", "in_repair", "retired"].map((s) => [s, ASSETS.filter((a) => a.status === s).length])),
+      // UX-E-109 (D-79): by category, and in stock by category.
+      byCategory: Object.fromEntries(["laptop", "desktop", "monitor", "phone", "tablet", "accessory", "other"].map((c) => [c, ASSETS.filter((a) => a.category === c).length])),
+      inStockByCategory: Object.fromEntries(
+        ["laptop", "desktop", "monitor", "phone", "tablet", "accessory", "other"].map((c) => [c, ASSETS.filter((a) => a.category === c && a.status === "in_stock").length]),
+      ),
       withinDays: 90,
       warrantyEndingSoon: live.filter((a) => a.warrantyEnd >= today && a.warrantyEnd <= soon).length,
       warrantyEnded: live.filter((a) => a.warrantyEnd < today).length,

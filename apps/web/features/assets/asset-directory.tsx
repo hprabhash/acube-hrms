@@ -3,8 +3,8 @@
 // chips and the devices as rows (icon tile, name, tag and holder, status), the open device marked.
 // It reads the same paged list as the inventory (GET /assets, by cursor) with "Show more". Shown from
 // 900px; below that the device's page keeps its "All devices" link. The search and the category ride
-// on each row's link, so they are still set after opening another device. The chips carry no counts:
-// the list API pages by cursor and gives no totals.
+// on each row's link, so they are still set after opening another device. The chips carry the fleet's
+// count of each category from the inventory's summary (D-79), while it is read a placeholder.
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
@@ -16,7 +16,8 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { useNarrow } from "@/features/timesheets/use-narrow";
 import { CategoryIcon } from "./my-assets";
-import { ASSET_STATUS_WORDS, CATEGORY_WORDS, listAssets, type Asset, type AssetCategory, type AssetStatus } from "./assets-client";
+import { ASSET_STATUS_WORDS, CATEGORY_WORDS, listAssets, type Asset, type AssetCategory, type AssetStatus, type AssetSummary } from "./assets-client";
+import { Pending } from "./table-parts";
 
 export type DirectoryStart = { q?: string; category?: string };
 
@@ -37,13 +38,16 @@ function hrefOf(id: string, q: string, category: string): string {
   return `/assets/${id}${qs ? `?${qs}` : ""}`;
 }
 
-export function AssetDirectory({ api, currentId, start }: { api: ApiClient; currentId: string; start?: DirectoryStart }) {
+/** The chips' counts: the summary, on its way, or none (it could not be read). */
+type ChipCounts = AssetSummary | "loading" | undefined;
+
+export function AssetDirectory({ api, currentId, start, counts }: { api: ApiClient; currentId: string; start?: DirectoryStart; counts?: ChipCounts }) {
   const narrow = useNarrow();
   if (narrow) return null;
-  return <Directory api={api} currentId={currentId} start={start} />;
+  return <Directory api={api} currentId={currentId} start={start} counts={counts} />;
 }
 
-function Directory({ api, currentId, start }: { api: ApiClient; currentId: string; start?: DirectoryStart }) {
+function Directory({ api, currentId, start, counts }: { api: ApiClient; currentId: string; start?: DirectoryStart; counts?: ChipCounts }) {
   const startCategory = CATEGORIES.find((c) => c === start?.category) ?? "";
   const [typed, setTyped] = useState(start?.q ?? "");
   const [q, setQ] = useState((start?.q ?? "").trim());
@@ -95,6 +99,14 @@ function Directory({ api, currentId, start }: { api: ApiClient; currentId: strin
               )}
             >
               {c ? CATEGORY_WORDS[c] : "All"}
+              {counts === "loading" ? (
+                <Pending className="ml-1.5 h-3 w-4" />
+              ) : counts ? (
+                <>
+                  {" "}
+                  <span className="ml-1 text-[11px] font-normal text-ac-muted tabular-nums">{(c ? counts.byCategory[c] : counts.total).toLocaleString("en-IN")}</span>
+                </>
+              ) : null}
             </button>
           ))}
         </div>

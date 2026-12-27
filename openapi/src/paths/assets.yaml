@@ -343,6 +343,19 @@ assets:
         schema:
           type: string
           maxLength: 100
+      - name: sort
+        in: query
+        description: >-
+          UX-E-104 (D-79): the order, the tag by default; ties and the page cursor go by the tag. A
+          device without the value (no holder, no purchase date, no warranty end) comes last.
+        schema:
+          $ref: "../components/assets.yaml#/AssetSort"
+      - name: dir
+        in: query
+        description: Ascending by default.
+        schema:
+          type: string
+          enum: [asc, desc]
       - *cursor
       - *limit
     responses:
@@ -707,6 +720,8 @@ asset-summary:
               warrantyEndingSoon: 3
               warrantyEnded: 1
               licences: 6
+              byCategory: { laptop: 24, desktop: 4, monitor: 10, phone: 2, tablet: 0, accessory: 2, other: 0 }
+              inStockByCategory: { laptop: 5, desktop: 1, monitor: 3, phone: 0, tablet: 0, accessory: 0, other: 0 }
       "422": *r422
 
 team-assets:

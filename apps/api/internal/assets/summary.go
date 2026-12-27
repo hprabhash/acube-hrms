@@ -33,20 +33,30 @@ func (h *Handlers) GetAssetSummary(ctx context.Context, req api.GetAssetSummaryR
 			return err
 		}
 		s := &out.ByStatus
+		c, k := &out.ByCategory, &out.InStockByCategory
 		return tx.QueryRow(ctx, `WITH a AS MATERIALIZED (
-				SELECT x.branch_id, x.status, count(*) AS n,
+				SELECT x.branch_id, x.status, x.category, count(*) AS n,
 				       count(*) FILTER (WHERE x.status <> 'retired' AND x.warranty_end >= d.today AND x.warranty_end <= d.today + $1::int) AS soon,
 				       count(*) FILTER (WHERE x.status <> 'retired' AND x.warranty_end < d.today) AS ended
 				  FROM assets x CROSS JOIN (SELECT `+companyToday+` AS today) d
 				 WHERE ($2::uuid IS NULL OR x.branch_id = $2)
-				 GROUP BY x.branch_id, x.status)
+				 GROUP BY x.branch_id, x.status, x.category)
 			SELECT coalesce(sum(a.n), 0)::int,
 			       coalesce(sum(a.n) FILTER (WHERE a.status = 'in_stock'), 0)::int, coalesce(sum(a.n) FILTER (WHERE a.status = 'assigned'), 0)::int,
 			       coalesce(sum(a.n) FILTER (WHERE a.status = 'in_repair'), 0)::int, coalesce(sum(a.n) FILTER (WHERE a.status = 'retired'), 0)::int,
 			       coalesce(sum(a.soon), 0)::int, coalesce(sum(a.ended), 0)::int,
-			       (SELECT count(*) FROM software_licences l WHERE `+licenceReach+` AND ($2::uuid IS NULL OR l.branch_id = $2))::int
+			       (SELECT count(*) FROM software_licences l WHERE `+licenceReach+` AND ($2::uuid IS NULL OR l.branch_id = $2))::int,
+			       -- UX-E-109 (D-79): by category, and in stock by category.
+			       coalesce(sum(a.n) FILTER (WHERE a.category = 'laptop'), 0)::int, coalesce(sum(a.n) FILTER (WHERE a.category = 'laptop' AND a.status = 'in_stock'), 0)::int,
+			       coalesce(sum(a.n) FILTER (WHERE a.category = 'desktop'), 0)::int, coalesce(sum(a.n) FILTER (WHERE a.category = 'desktop' AND a.status = 'in_stock'), 0)::int,
+			       coalesce(sum(a.n) FILTER (WHERE a.category = 'monitor'), 0)::int, coalesce(sum(a.n) FILTER (WHERE a.category = 'monitor' AND a.status = 'in_stock'), 0)::int,
+			       coalesce(sum(a.n) FILTER (WHERE a.category = 'phone'), 0)::int, coalesce(sum(a.n) FILTER (WHERE a.category = 'phone' AND a.status = 'in_stock'), 0)::int,
+			       coalesce(sum(a.n) FILTER (WHERE a.category = 'tablet'), 0)::int, coalesce(sum(a.n) FILTER (WHERE a.category = 'tablet' AND a.status = 'in_stock'), 0)::int,
+			       coalesce(sum(a.n) FILTER (WHERE a.category = 'accessory'), 0)::int, coalesce(sum(a.n) FILTER (WHERE a.category = 'accessory' AND a.status = 'in_stock'), 0)::int,
+			       coalesce(sum(a.n) FILTER (WHERE a.category = 'other'), 0)::int, coalesce(sum(a.n) FILTER (WHERE a.category = 'other' AND a.status = 'in_stock'), 0)::int
 			  FROM a WHERE `+inReach, within, req.Params.BranchId).
-			Scan(&out.Total, &s.InStock, &s.Assigned, &s.InRepair, &s.Retired, &out.WarrantyEndingSoon, &out.WarrantyEnded, &out.Licences)
+			Scan(&out.Total, &s.InStock, &s.Assigned, &s.InRepair, &s.Retired, &out.WarrantyEndingSoon, &out.WarrantyEnded, &out.Licences,
+				&c.Laptop, &k.Laptop, &c.Desktop, &k.Desktop, &c.Monitor, &k.Monitor, &c.Phone, &k.Phone, &c.Tablet, &k.Tablet, &c.Accessory, &k.Accessory, &c.Other, &k.Other)
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err

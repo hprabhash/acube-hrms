@@ -91,6 +91,9 @@ export type AssetQuery = {
   category?: AssetCategory;
   branchId?: string;
   q?: string;
+  /** UX-E-104 (D-79): the order, the tag by default; the API pages in it. */
+  sort?: Schemas["AssetSort"];
+  dir?: "asc" | "desc";
   cursor?: string;
 };
 export const listAssets = async (

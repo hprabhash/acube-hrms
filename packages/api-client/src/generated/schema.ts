@@ -13928,6 +13928,15 @@ export type components = {
         };
         /** @enum {string} */
         readonly AssetCategory: "laptop" | "desktop" | "monitor" | "phone" | "tablet" | "accessory" | "other";
+        readonly AssetCategoryCounts: {
+            readonly accessory: number;
+            readonly desktop: number;
+            readonly laptop: number;
+            readonly monitor: number;
+            readonly other: number;
+            readonly phone: number;
+            readonly tablet: number;
+        };
         readonly AssetCustody: {
             /** Format: date-time */
             readonly acknowledgedAt: string | null;
@@ -14207,6 +14216,11 @@ export type components = {
             readonly returnedOn: string;
         };
         /**
+         * @description UX-E-104 (D-79): what the asset list is ordered by; the tag by default.
+         * @enum {string}
+         */
+        readonly AssetSort: "tag" | "name" | "category" | "status" | "holder" | "purchaseDate" | "warrantyEnd";
+        /**
          * @description assigned is set by a handover and cleared by a return; the others are chosen by IT.
          * @enum {string}
          */
@@ -14218,7 +14232,11 @@ export type components = {
             readonly retired: number;
         };
         readonly AssetSummary: {
+            /** @description UX-E-109 (D-79): the devices by category, for the asset directory's category chips. */
+            readonly byCategory: components["schemas"]["AssetCategoryCounts"];
             readonly byStatus: components["schemas"]["AssetStatusCounts"];
+            /** @description UX-E-109 (D-79): the devices in stock by category ("8 laptops ready"). */
+            readonly inStockByCategory: components["schemas"]["AssetCategoryCounts"];
             /** @description The licences `GET /licences` returns to the caller (with `branchId`, that branch's). */
             readonly licences: number;
             /** @description The devices `GET /assets` returns to the caller (with `branchId`, that branch's). */
@@ -26297,7 +26315,25 @@ export interface operations {
                      *       "withinDays": 90,
                      *       "warrantyEndingSoon": 3,
                      *       "warrantyEnded": 1,
-                     *       "licences": 6
+                     *       "licences": 6,
+                     *       "byCategory": {
+                     *         "laptop": 24,
+                     *         "desktop": 4,
+                     *         "monitor": 10,
+                     *         "phone": 2,
+                     *         "tablet": 0,
+                     *         "accessory": 2,
+                     *         "other": 0
+                     *       },
+                     *       "inStockByCategory": {
+                     *         "laptop": 5,
+                     *         "desktop": 1,
+                     *         "monitor": 3,
+                     *         "phone": 0,
+                     *         "tablet": 0,
+                     *         "accessory": 0,
+                     *         "other": 0
+                     *       }
                      *     }
                      */
                     readonly "application/json": components["schemas"]["AssetSummary"];
@@ -26318,9 +26354,13 @@ export interface operations {
                 readonly category?: components["schemas"]["AssetCategory"];
                 /** @description Opaque cursor from `page.nextCursor`. */
                 readonly cursor?: components["parameters"]["Cursor"];
+                /** @description Ascending by default. */
+                readonly dir?: "asc" | "desc";
                 /** @description Page size. */
                 readonly limit?: components["parameters"]["Limit"];
                 readonly q?: string;
+                /** @description UX-E-104 (D-79): the order, the tag by default; ties and the page cursor go by the tag. A device without the value (no holder, no purchase date, no warranty end) comes last. */
+                readonly sort?: components["schemas"]["AssetSort"];
                 readonly status?: components["schemas"]["AssetStatus"];
             };
             readonly header?: never;

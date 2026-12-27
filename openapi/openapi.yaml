@@ -44231,6 +44231,19 @@ paths:
           schema:
             type: string
             maxLength: 100
+        - name: sort
+          in: query
+          description: "UX-E-104 (D-79): the order, the tag by default; ties and the page cursor go by the tag. A device without the value (no holder, no purchase date, no warranty end) comes last."
+          schema:
+            $ref: "#/components/schemas/AssetSort"
+        - name: dir
+          in: query
+          description: Ascending by default.
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -45070,6 +45083,22 @@ paths:
                 warrantyEndingSoon: 3
                 warrantyEnded: 1
                 licences: 6
+                byCategory:
+                  laptop: 24
+                  desktop: 4
+                  monitor: 10
+                  phone: 2
+                  tablet: 0
+                  accessory: 2
+                  other: 0
+                inStockByCategory:
+                  laptop: 5
+                  desktop: 1
+                  monitor: 3
+                  phone: 0
+                  tablet: 0
+                  accessory: 0
+                  other: 0
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -76465,6 +76494,17 @@ components:
         loanerWanted:
           type: boolean
           description: D-80 (12) - ask for a loaner while the device is repaired; repairs only (422 /loanerWanted otherwise).
+    AssetSort:
+      type: string
+      enum:
+        - tag
+        - name
+        - category
+        - status
+        - holder
+        - purchaseDate
+        - warrantyEnd
+      description: "UX-E-104 (D-79): what the asset list is ordered by; the tag by default."
     AssetPage:
       type: object
       required:
@@ -76806,6 +76846,38 @@ components:
         retired:
           type: integer
           minimum: 0
+    AssetCategoryCounts:
+      type: object
+      required:
+        - laptop
+        - desktop
+        - monitor
+        - phone
+        - tablet
+        - accessory
+        - other
+      properties:
+        laptop:
+          type: integer
+          minimum: 0
+        desktop:
+          type: integer
+          minimum: 0
+        monitor:
+          type: integer
+          minimum: 0
+        phone:
+          type: integer
+          minimum: 0
+        tablet:
+          type: integer
+          minimum: 0
+        accessory:
+          type: integer
+          minimum: 0
+        other:
+          type: integer
+          minimum: 0
     AssetSummary:
       type: object
       required:
@@ -76815,6 +76887,8 @@ components:
         - warrantyEndingSoon
         - warrantyEnded
         - licences
+        - byCategory
+        - inStockByCategory
       properties:
         total:
           type: integer
@@ -76837,6 +76911,12 @@ components:
           type: integer
           minimum: 0
           description: The licences `GET /licences` returns to the caller (with `branchId`, that branch's).
+        byCategory:
+          $ref: "#/components/schemas/AssetCategoryCounts"
+          description: "UX-E-109 (D-79): the devices by category, for the asset directory's category chips."
+        inStockByCategory:
+          $ref: "#/components/schemas/AssetCategoryCounts"
+          description: 'UX-E-109 (D-79): the devices in stock by category ("8 laptops ready").'
     AssetImport:
       type: object
       additionalProperties: false
