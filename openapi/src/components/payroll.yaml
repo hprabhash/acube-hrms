@@ -2566,7 +2566,8 @@ PayrollReportExportRequest:
   additionalProperties: false
   required: [report]
   description: >-
-    A payroll table to export as CSV (owner decision D-08), with what its GET takes: the register
+    A payroll table to export as CSV (owner decision D-08), or as an Excel workbook or an A4 PDF
+    (format; UX-D-031, D-79), with what its GET takes: the register
     and the journal of an approved or paid run (runId); cost by department for a month (period);
     one employee's year to date (employeeId, taxYear); the tax declarations of a tax year (taxYear,
     the current one by default); gratuity on a day (asOf, today by default); the salary structure
@@ -2593,6 +2594,9 @@ PayrollReportExportRequest:
     asOf:
       type: string
       format: date
+    format:
+      $ref: "./reports.yaml#/ReportFileFormat"
+      description: UX-D-031 (D-79), the file's format; csv when left out.
 
 # ---- CTC bands by grade (Z-41b; KL-118; IMP-340) ----
 GradeBand:

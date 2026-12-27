@@ -15221,10 +15221,13 @@ type PayrollReimbursements struct {
 	VerifiedTotal Rupees `json:"verifiedTotal"`
 }
 
-// PayrollReportExportRequest A payroll table to export as CSV (owner decision D-08), with what its GET takes: the register and the journal of an approved or paid run (runId); cost by department for a month (period); one employee's year to date (employeeId, taxYear); the tax declarations of a tax year (taxYear, the current one by default); gratuity on a day (asOf, today by default); the salary structure today. A missing field is 422 required at its pointer.
+// PayrollReportExportRequest A payroll table to export as CSV (owner decision D-08), or as an Excel workbook or an A4 PDF (format; UX-D-031, D-79), with what its GET takes: the register and the journal of an approved or paid run (runId); cost by department for a month (period); one employee's year to date (employeeId, taxYear); the tax declarations of a tax year (taxYear, the current one by default); gratuity on a day (asOf, today by default); the salary structure today. A missing field is 422 required at its pointer.
 type PayrollReportExportRequest struct {
 	AsOf       *openapi_types.Date `json:"asOf,omitempty"`
 	EmployeeId *openapi_types.UUID `json:"employeeId,omitempty"`
+
+	// Format UX-D-031 (D-79), the file's format; csv when left out.
+	Format *ReportFileFormat `json:"format,omitempty"`
 
 	// Period The month, YYYY-MM.
 	Period *string                          `json:"period,omitempty"`
@@ -26594,7 +26597,7 @@ type ServerInterface interface {
 	// GetPayrollDepartmentCost Payroll cost by department for a month
 	// (GET /payroll/reports/department-cost)
 	GetPayrollDepartmentCost(w http.ResponseWriter, r *http.Request, params GetPayrollDepartmentCostParams)
-	// ExportPayrollReport Export a payroll table as CSV
+	// ExportPayrollReport Export a payroll table as CSV, Excel or PDF
 	// (POST /payroll/reports/exports)
 	ExportPayrollReport(w http.ResponseWriter, r *http.Request)
 	// GetPayrollGratuityLiability Gratuity liability on a day
@@ -30322,7 +30325,7 @@ func (_ Unimplemented) GetPayrollDepartmentCost(w http.ResponseWriter, r *http.R
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ExportPayrollReport Export a payroll table as CSV
+// ExportPayrollReport Export a payroll table as CSV, Excel or PDF
 // (POST /payroll/reports/exports)
 func (_ Unimplemented) ExportPayrollReport(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -213927,7 +213930,7 @@ type StrictServerInterface interface {
 	// GetPayrollDepartmentCost Payroll cost by department for a month
 	// (GET /payroll/reports/department-cost)
 	GetPayrollDepartmentCost(ctx context.Context, request GetPayrollDepartmentCostRequestObject) (GetPayrollDepartmentCostResponseObject, error)
-	// ExportPayrollReport Export a payroll table as CSV
+	// ExportPayrollReport Export a payroll table as CSV, Excel or PDF
 	// (POST /payroll/reports/exports)
 	ExportPayrollReport(ctx context.Context, request ExportPayrollReportRequestObject) (ExportPayrollReportResponseObject, error)
 	// GetPayrollGratuityLiability Gratuity liability on a day

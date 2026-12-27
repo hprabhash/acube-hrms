@@ -1,11 +1,10 @@
 package reports
 
 import (
-	"strings"
 	"time"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
-	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/xlsxfile"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/tablefile"
 )
 
 // Z-40d1 (owner decision D-24 (7)): a report's table as CSV (D-08), an Excel workbook or an A4 PDF,
@@ -34,17 +33,9 @@ func periodText(r api.SavedReportRun) string {
 	return day(r.From.Time) + " to " + day(r.To.Time)
 }
 
-// fileOf renders the table in format ("csv" when empty): the file's name (name's ".csv" swapped for
-// the format's extension), content type and bytes. title heads the sheet and the PDF.
+// fileOf renders the table in format ("csv" when empty), as tablefile.File.
 func fileOf(format, name, title, period string, header []string, rows [][]string, now time.Time) (string, string, []byte) {
-	base := strings.TrimSuffix(name, ".csv")
-	switch format {
-	case "xlsx":
-		return base + ".xlsx", xlsxfile.ContentType, xlsxfile.Bytes(title, header, rows)
-	case "pdf":
-		return base + ".pdf", "application/pdf", reportPDF(title, period, header, rows, now)
-	}
-	return name, "text/csv", CSV(header, rows)
+	return tablefile.File(format, name, title, period, header, rows, now)
 }
 
 // formatOf is the format asked, csv when none.

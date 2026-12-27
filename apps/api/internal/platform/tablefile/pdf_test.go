@@ -1,4 +1,4 @@
-package reports
+package tablefile
 
 import (
 	"bytes"
@@ -17,7 +17,7 @@ func TestReportPDF(t *testing.T) {
 		rows = append(rows, []string{fmt.Sprintf("Type %03d", i), "6.5", "3"})
 	}
 	rows = append(rows, []string{strings.Repeat("Longwordwithoutspaces", 12) + " end", "1", "1"})
-	b := reportPDF("Leave by type", "1 Nov 2026 to 30 Nov 2026", header, rows, time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC))
+	b := PDF("Leave by type", "1 Nov 2026 to 30 Nov 2026", header, rows, time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC))
 	if !bytes.HasPrefix(b, []byte("%PDF-1.4")) {
 		t.Fatal("not a PDF")
 	}
@@ -41,7 +41,7 @@ func TestReportPDF(t *testing.T) {
 		t.Fatalf("long text lost")
 	}
 	// No rows: the header and a line saying so.
-	empty := reportPDF("Leave by type", "1 Nov 2026 to 30 Nov 2026", header, nil, time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC))
+	empty := PDF("Leave by type", "1 Nov 2026 to 30 Nov 2026", header, nil, time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC))
 	if !bytes.Contains(empty, []byte("(No rows in this period.)")) || bytes.Count(empty, []byte("/Type /Page ")) != 1 {
 		t.Fatal("empty report")
 	}

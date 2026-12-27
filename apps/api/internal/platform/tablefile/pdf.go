@@ -1,4 +1,4 @@
-package reports
+package tablefile
 
 import (
 	"regexp"
@@ -8,6 +8,10 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/pdf"
 )
 
+// Package tablefile writes a table (a header row and rows of text) as one file: CSV, an Excel
+// workbook or an A4 PDF. The Reports page's exports (Z-40d1) and the payroll tables' (UX-D-031)
+// use it.
+//
 // Z-40d1 (owner decision D-24 (7)): a report's table as an A4 PDF, drawn with the platform's PDF writer
 // (standard Helvetica, WinAnsi: a character it cannot hold prints as "?"). Every page carries the
 // title, the period and the header row; cells wrap rather than being cut; numbers align right; pages
@@ -33,7 +37,7 @@ type pdfRow struct {
 	height float64
 }
 
-func reportPDF(title, period string, header []string, rows [][]string, created time.Time) []byte {
+func PDF(title, period string, header []string, rows [][]string, created time.Time) []byte {
 	d := pdf.New()
 	width := pdf.PageWidth - 2*pdfMargin
 	// Column widths: each column's widest text, kept between a floor and a cap, then scaled to fit.

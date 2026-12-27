@@ -8732,8 +8732,8 @@ export type paths = {
         readonly get?: never;
         readonly put?: never;
         /**
-         * Export a payroll table as CSV
-         * @description Makes the payroll register, the journal or a payroll report as its GET would show it, under the caller's read access, into a private CSV export file of the caller's (owner decision D-08): it needs payroll.reports.export besides the table's own read access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is refused (422, field error too_many_rows) and leaves no file. The register and the journal are made from approved or paid runs only (409 not_approved) and must add up to the run's totals. Download it through getFileDownloadLink; it is deleted after 24 hours. Audited with the table and its parameters, never the figures.
+         * Export a payroll table as CSV, Excel or PDF
+         * @description Makes the payroll register, the journal or a payroll report as its GET would show it, under the caller's read access, into a private export file of the caller's (owner decision D-08), CSV unless format asks for an Excel workbook or an A4 PDF (UX-D-031, D-79; the same files as the Reports page makes): it needs payroll.reports.export besides the table's own read access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is refused (422, field error too_many_rows) and leaves no file. The register and the journal are made from approved or paid runs only (409 not_approved) and must add up to the run's totals. Download it through getFileDownloadLink; it is deleted after 24 hours. Audited with the table and its parameters, never the figures.
          */
         readonly post: operations["exportPayrollReport"];
         readonly delete?: never;
@@ -19548,12 +19548,14 @@ export type components = {
             readonly verified: number;
             readonly verifiedTotal: components["schemas"]["Rupees"];
         };
-        /** @description A payroll table to export as CSV (owner decision D-08), with what its GET takes: the register and the journal of an approved or paid run (runId); cost by department for a month (period); one employee's year to date (employeeId, taxYear); the tax declarations of a tax year (taxYear, the current one by default); gratuity on a day (asOf, today by default); the salary structure today. A missing field is 422 required at its pointer. */
+        /** @description A payroll table to export as CSV (owner decision D-08), or as an Excel workbook or an A4 PDF (format; UX-D-031, D-79), with what its GET takes: the register and the journal of an approved or paid run (runId); cost by department for a month (period); one employee's year to date (employeeId, taxYear); the tax declarations of a tax year (taxYear, the current one by default); gratuity on a day (asOf, today by default); the salary structure today. A missing field is 422 required at its pointer. */
         readonly PayrollReportExportRequest: {
             /** Format: date */
             readonly asOf?: string;
             /** Format: uuid */
             readonly employeeId?: string;
+            /** @description UX-D-031 (D-79), the file's format; csv when left out. */
+            readonly format?: components["schemas"]["ReportFileFormat"];
             /** @description The month, YYYY-MM. */
             readonly period?: string;
             /** @enum {string} */

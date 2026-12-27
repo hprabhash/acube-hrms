@@ -74,8 +74,9 @@ const declarations = {
 };
 const ytd = { employee: asha, taxYear: 2026, months: [month("2026-10", "100000.00", "96800.00", "0.00"), month("2026-11", "100000.00", "96800.00", "0.00")] };
 
-function api(over: (c: Call) => [number, unknown?] | undefined = () => undefined) {
-  return routedApi((c) => {
+function api(over: (c: Call) => [number, unknown?] | undefined = () => undefined, hold?: (c: Call) => Promise<void> | undefined) {
+  return routedApi(async (c): Promise<[number, unknown?]> => {
+    await hold?.(c);
     const o = over(c);
     if (o) return o;
     if (c.url === "/payroll/runs") return [200, { data: [run("r2", "2026-12", "computed"), run("r1", "2026-11", "disbursed"), run("r0", "2026-10", "approved")] }];
@@ -115,6 +116,32 @@ describe("PayrollReports", () => {
     expect(await axeViolations(container)).toEqual([]);
 
     await exported(calls, { report: "register", runId: "r1" });
+  });
+
+  it("draws the report's figures inside its context card, holding their place while it is read (UX-D-031)", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const { api: client } = api(undefined, (c) => (c.url === "/payroll/runs/r1/register" ? gate : undefined));
+    render(<PayrollReports canExport openUrl={() => {}} api={client} canRuns canSalary={false} today="2026-12-14" />);
+    const ctx = await screen.findByRole("region", { name: "Salary register options" });
+    expect(ctx.querySelector("[aria-hidden='true'] .min-h-\\[74px\\]")).toBeTruthy();
+    expect(within(ctx).queryByRole("region", { name: "Register figures" })).toBeNull();
+    release();
+    const figures = await within(ctx).findByRole("region", { name: "Register figures" });
+    expect(within(figures).getByText("Net pay").parentElement!.textContent).toContain("₹1,43,600");
+    expect(ctx.querySelector("[aria-hidden='true'] .min-h-\\[74px\\]")).toBeNull();
+  });
+
+  it("exports the table as Excel or PDF too, Excel first as the design draws it (UX-D-031)", async () => {
+    const { api: client, calls } = api();
+    render(<PayrollReports canExport openUrl={() => {}} api={client} canRuns canSalary={false} today="2026-12-14" />);
+    expect(await screen.findByRole("rowheader", { name: /Asha A/ })).toBeTruthy();
+    const bar = screen.getByRole("group", { name: "Export" });
+    expect(within(bar).getAllByRole("button").map((b) => b.textContent)).toEqual(["Export CSV", "Export Excel", "Export PDF"]);
+    await userEvent.click(within(bar).getByRole("button", { name: "Export Excel" }));
+    await waitFor(() => expect(calls.filter((c) => c.url === "/payroll/reports/exports").at(-1)?.body).toEqual({ report: "register", runId: "r1", format: "xlsx" }));
+    await userEvent.click(within(bar).getByRole("button", { name: "Export PDF" }));
+    await waitFor(() => expect(calls.filter((c) => c.url === "/payroll/reports/exports").at(-1)?.body).toEqual({ report: "register", runId: "r1", format: "pdf" }));
   });
 
   // UX-D-030, UX-D-031 (PayrollReports.dc.html L2328, L1082-1090): the tabs in the header card, and

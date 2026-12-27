@@ -1794,11 +1794,12 @@ report-exports:
   post:
     operationId: exportPayrollReport
     tags: [Payroll]
-    summary: Export a payroll table as CSV
+    summary: Export a payroll table as CSV, Excel or PDF
     description: >-
       Makes the payroll register, the journal or a payroll report as its GET would show it, under
-      the caller's read access, into a private CSV export file of the caller's (owner decision
-      D-08): it needs payroll.reports.export besides the table's own read access; it waits (409
+      the caller's read access, into a private export file of the caller's (owner decision D-08),
+      CSV unless format asks for an Excel workbook or an A4 PDF (UX-D-031, D-79; the same files as
+      the Reports page makes): it needs payroll.reports.export besides the table's own read access; it waits (409
       export_running) while another export of the company runs; a person starts at most
       export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is
       refused (422, field error too_many_rows) and leaves no file. The register and the journal are
