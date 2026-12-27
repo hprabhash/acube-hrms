@@ -400,8 +400,9 @@ describe("the export's layout (UX-E-401 to 413)", () => {
         { employee: { ...ravi, employeeId: "e3" }, stage: "signed_off", removed: { at: "2026-12-20T10:00:00Z", reason: "Left", by: "Hema H" } },
       ] as never),
     ).toEqual([
-      { department: "Engineering", eligible: 2, selfReviews: 1, ratings: 1 },
-      { department: "No department", eligible: 1, selfReviews: 1, ratings: 0 },
+      // UX-E-406: whose self-review or rating waits, for the department's Remind.
+      { department: "Engineering", eligible: 2, selfReviews: 1, ratings: 1, waitingSelf: [mohan.employeeId], waitingRating: [] },
+      { department: "No department", eligible: 1, selfReviews: 1, ratings: 0, waitingSelf: [], waitingRating: [ravi.employeeId] },
     ]);
   });
 

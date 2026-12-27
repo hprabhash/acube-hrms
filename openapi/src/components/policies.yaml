@@ -305,7 +305,15 @@ PolicyReminderResult:
     reminded:
       type: integer
       minimum: 0
-      description: How many people were reminded in the app.
+      description: How many people were reminded.
+    alreadyToday:
+      type: integer
+      minimum: 0
+      description: With employeeIds, how many were already reminded about this version today (D-80 (7)).
+    notPending:
+      type: integer
+      minimum: 0
+      description: With employeeIds, how many no longer wait for it.
 PolicySettings:
   type: object
   description: "The policies settings (area policies, IMP-152): versioned, audited, lockable by an org admin."

@@ -473,6 +473,8 @@ paths:
     $ref: paths/attendance.yaml#/attendance-exports
   /attendance/team:
     $ref: paths/attendance.yaml#/attendance-team
+  /attendance/team/reminders:
+    $ref: paths/attendance.yaml#/attendance-team-reminders
   /attendance/today:
     $ref: paths/attendance.yaml#/attendance-today
   /attendance/overtime:
@@ -629,6 +631,8 @@ paths:
     $ref: paths/exports.yaml#/tax-declarations-exports
   /payroll/tax-declarations:
     $ref: paths/payroll.yaml#/tax-declarations
+  /payroll/tax-declarations/reminders:
+    $ref: paths/payroll.yaml#/tax-declaration-reminders
   /payroll/tax-declarations/{employeeId}:
     $ref: paths/payroll.yaml#/tax-declaration
   /payroll/tax-declaration-windows/{taxYear}:
@@ -755,6 +759,8 @@ paths:
     $ref: paths/appraisals.yaml#/mine-self-review
   /me/appraisals/{appraisalId}/self-review-draft:
     $ref: paths/appraisals.yaml#/mine-self-review-draft
+  /team/appraisals/reminders:
+    $ref: paths/appraisals.yaml#/team-appraisal-reminders
   /team/appraisals:
     $ref: paths/appraisals.yaml#/team
   /team/appraisals/{appraisalId}/rating:

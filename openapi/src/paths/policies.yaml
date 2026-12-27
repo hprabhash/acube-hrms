@@ -496,14 +496,23 @@ hr-policy-remind:
     tags: [Policies]
     summary: Remind the people who have not acknowledged
     description: >-
-      Tells everyone who has not acknowledged the latest version, in the app (never by email). Once a
-      day per document (409 reminded_recently); a document that asks for no acknowledgement, is
-      archived or has no version is 409 nothing_to_acknowledge. Nobody waiting reminds nobody.
+      Tells everyone who has not acknowledged the latest version, in the app and by email where the
+      company sends it. Once a day per document (409 reminded_recently); a document that asks for no
+      acknowledgement, is archived or has no version is 409 nothing_to_acknowledge. Nobody waiting
+      reminds nobody. With employeeIds (UX-E-008, D-80 (7)): only those of them still waiting, each at
+      most once a day per version whoever sends it, instead of the document's once-a-day reminder.
     security: *unsafe
     x-acube-authorization: *manage
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: internal
     x-acube-audit: policy.reminded
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: "../components/reminders.yaml#/ReminderInput"
+          example: { employeeIds: [00000000-0000-7000-8000-0000000000a5] }
     responses:
       <<: *guarded
       "200":
@@ -516,6 +525,7 @@ hr-policy-remind:
             example: { reminded: 28 }
       "404": *r404
       "409": *r409
+      "422": *r422
 
 settings:
   get:

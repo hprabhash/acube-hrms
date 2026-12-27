@@ -2,12 +2,11 @@
 // Payroll's tax declarations (TAX-001, TAX-003; IMP-106; Declarations.dc.html): the year's key
 // figures, everyone employed in it with status tabs, search and the regime filter, and a 480px
 // sheet with the declaration read-only, previous/next and Esc. Salary managers change someone
-// else's with a reason (audited beside it, IMP-105); payroll settings set the window. Not drawn,
-// because they wait for proofs (TAX-002) and email: proofs columns, review decisions,
-// "Remind pending" and "Export for TDS".
+// else's with a reason (audited beside it, IMP-105); payroll settings set the window. "Remind
+// pending" tells those not submitted, in the app and by email, once a day each (D-80 (7)).
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toasts } from "@/components/app/toast";
-import { CalendarDays, ChevronDown, ChevronUp, Save, Scale, Search } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronUp, Save, Scale, Search, Send } from "lucide-react";
 import { FilterMenu, type FilterValue } from "@/components/app/filter-menu";
 import { RadioGroup } from "@/components/app/radio-group";
 import type { ApiClient } from "@acube/api-client";
@@ -52,6 +51,7 @@ import {
   changeDeclaration,
   getDeclaration,
   listDeclarations,
+  remindDeclarations,
   setDeclarationWindow,
   type TaxDeclaration,
   type TaxDeclarationValues,
@@ -122,6 +122,7 @@ export function TaxDeclarations({
   const [filters, setFilters] = useState<FilterValue>({});
   const [open, setOpen] = useState<string | null>(null);
   const [windowOpen, setWindowOpen] = useState(false);
+  const [reminding, setReminding] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -159,6 +160,21 @@ export function TaxDeclarations({
   const list = state.data;
   const year = list.taxYear;
   const index = open ? shown.findIndex((d) => d.employee.id === open) : -1;
+  const pending = list.counts.employees - list.counts.submitted;
+  async function remind() {
+    setReminding(true);
+    const r = await remindDeclarations(api, year);
+    setReminding(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't send the reminders", description: failMessage(r) });
+    // No Undo: a reminder is a notification already sent (D-68).
+    const n = r.data.reminded;
+    if (n === 0) return void toasts.success({ title: "Already reminded today", description: "Everyone waiting was reminded today already. One reminder a day." });
+    toasts.success({
+      title: "Reminders sent",
+      description: `${n} ${n === 1 ? "person was" : "people were"} reminded in the app and by email.${r.data.alreadyToday > 0 ? ` ${r.data.alreadyToday} had been reminded today already.` : ""}`,
+    });
+  }
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
@@ -166,8 +182,12 @@ export function TaxDeclarations({
         title="Tax declarations"
         description={`Tax Year ${taxYearName(year)} investment declarations. Submitted declarations feed TDS from the next payroll run.`}
         actions={
-          (canWindow || canExport) && (
-            <>
+          <>
+              <button type="button" className={buttonClass} disabled={reminding || pending === 0} onClick={() => void remind()}>
+                <Busy busy={reminding} label="Reminding…" icon={Send}>
+                  Remind pending ({pending})
+                </Busy>
+              </button>
               {canWindow && (
                 <button
                   type="button"
@@ -187,8 +207,7 @@ export function TaxDeclarations({
                   primary
                 />
               )}
-            </>
-          )
+          </>
         }
         stats={
           <Kpis label="Declarations at a glance" stats inHeader>

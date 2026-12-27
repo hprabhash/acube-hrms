@@ -1,0 +1,51 @@
+# Reminders a person sends to people they may act on (owner decision D-80 (7), 2026-12-27): in the
+# app and by email, at most once a day per person per item, whoever sends them; audited.
+ReminderInput:
+  type: object
+  additionalProperties: false
+  required: [employeeIds]
+  properties:
+    employeeIds:
+      type: array
+      minItems: 1
+      maxItems: 200
+      uniqueItems: true
+      items:
+        type: string
+        format: uuid
+      description: The people to remind; each must be one the caller may act on and still waiting (else counted in notPending).
+ReminderResult:
+  type: object
+  required: [reminded, alreadyToday, notPending]
+  properties:
+    reminded:
+      type: integer
+      minimum: 0
+      description: How many were told now, in the app and by email.
+    alreadyToday:
+      type: integer
+      minimum: 0
+      description: How many were already reminded about this today, by anyone; they are not told again.
+    notPending:
+      type: integer
+      minimum: 0
+      description: How many the caller may not remind, or who no longer wait for it.
+TaxDeclarationReminderInput:
+  type: object
+  additionalProperties: false
+  required: [taxYear]
+  properties:
+    taxYear:
+      type: integer
+      minimum: 2000
+      maximum: 2100
+      description: The tax year starting in this year.
+    employeeIds:
+      type: array
+      minItems: 1
+      maxItems: 200
+      uniqueItems: true
+      items:
+        type: string
+        format: uuid
+      description: The people to remind; left out, everyone whose declaration for the year is not submitted.

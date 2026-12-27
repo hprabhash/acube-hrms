@@ -2,9 +2,13 @@
 // The team attendance view (Z-32c; owner decisions D-01, D-22b (8); KL-128 part): a manager's
 // current direct reports, each one's month in counts, read as their own month reads it. Marks are
 // recorded only; flags are questions for HR, never loss of pay until HR confirms one. In the current
-// month, "Today" first (D-77, UX-C-030): each report's day today with figures, as their month reads it.
+// month, "Today" first (D-77, UX-C-030): each report's day today with figures, as their month reads it;
+// "Remind" on someone not checked in tells them in the app and by email, once a day (D-80 (7)).
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { Busy } from "@/components/app/busy";
+import { goToSignIn } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { RadioGroup } from "@/components/app/radio-group";
 import type { ApiClient } from "@acube/api-client";
 import { EmptyState, ErrorState, LoadingRows, NoMatch, buttonClass, cardClass, inputClass, IconTip } from "@/components/app/kit";
@@ -12,7 +16,7 @@ import { useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { Avatar, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
-import { clock, monthName, shiftMonth, teamMonth, type AttendanceDay } from "./attendance-client";
+import { clock, monthName, remindCheckIn, shiftMonth, teamMonth, type AttendanceDay } from "./attendance-client";
 import { hm } from "./flags-logic";
 
 const COLUMNS = ["Worked days", "Leave", "Work from home", "Late", "Left early", "Missed check-out", "Flags", "Hours"] as const;
@@ -38,10 +42,24 @@ const STATUS_TONE: Record<TodayStatus, string> = {
   missing: "bg-ac-error-soft text-ac-error",
 };
 
-/** Today (D-77, UX-C-030; Attendance.dc.html L1076-1100): read only. Reminding someone is not built. */
-function TeamToday({ rows, today, timeZone }: { rows: readonly TodayRow[]; today: string; timeZone: string }) {
+/** Today (D-77, UX-C-030; Attendance.dc.html L1076-1100, L2356): one row a person; Remind on those not checked in. */
+function TeamToday({ api, rows, today, timeZone }: { api: ApiClient; rows: readonly TodayRow[]; today: string; timeZone: string }) {
   const [show, setShow] = useState<"all" | "away">("all");
   const [find, setFind] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [reminded, setReminded] = useState<ReadonlySet<string>>(new Set());
+  async function remind(id: string, name: string) {
+    setBusy(id);
+    const r = await remindCheckIn(api, [id]);
+    setBusy(null);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't send the reminder", description: failMessage(r) });
+    // No Undo: a reminder is a notification already sent (D-68).
+    if (r.data.notPending > 0) return void toasts.success({ title: "No reminder needed", description: `${name} has checked in, is away today or does not work today.` });
+    setReminded((s) => new Set(s).add(id));
+    if (r.data.reminded > 0) toasts.success({ title: `Reminder sent to ${name}`, description: "In the app and by email. One reminder a day." });
+    else toasts.success({ title: "Already reminded today", description: `${name} was reminded today already. One reminder a day.` });
+  }
   const people = rows.filter((r): r is TodayRow & { today: AttendanceDay } => !!r.today);
   const status = (r: { today: AttendanceDay }) => todayStatus(r.today);
   const late = (r: { today: AttendanceDay }) => r.today.marks.includes("late");
@@ -114,6 +132,9 @@ function TeamToday({ rows, today, timeZone }: { rows: readonly TodayRow[]; today
                 <th scope="col" className={thClass}>Status</th>
                 <th scope="col" className={thClass}>Check-in</th>
                 <th scope="col" className={thClass}>Location</th>
+                <th scope="col" className={thClass}>
+                  <span className="sr-only">Reminder</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -141,6 +162,24 @@ function TeamToday({ rows, today, timeZone }: { rows: readonly TodayRow[]; today
                     <td className={cn(tdClass, "text-ac-fg-2")}>
                       {first?.location === "inside" ? "In the office" : first?.location === "outside" ? "Outside the office" : s === "wfh" ? "Home" : "—"}
                     </td>
+                    <td className={cn(tdClass, "text-right whitespace-nowrap")}>
+                      {s === "missing" &&
+                        (reminded.has(r.employee.id) ? (
+                          <span className="text-[12px] text-ac-muted">Reminded</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className={cn(buttonClass, "h-7 px-2.5 text-[12px]")}
+                            aria-label={`Remind ${r.employee.displayName} to check in`}
+                            disabled={busy !== null}
+                            onClick={() => void remind(r.employee.id, r.employee.displayName)}
+                          >
+                            <Busy busy={busy === r.employee.id} label="Reminding…" icon={Bell}>
+                              Remind
+                            </Busy>
+                          </button>
+                        ))}
+                    </td>
                   </tr>
                 );
               })}
@@ -161,7 +200,7 @@ export function TeamAttendance({ api, today, timeZone = "Asia/Kolkata" }: { api:
 
   return (
     <>
-    {month === current && state.kind === "ok" && <TeamToday rows={state.data.data} today={today} timeZone={timeZone} />}
+    {month === current && state.kind === "ok" && <TeamToday api={api} rows={state.data.data} today={today} timeZone={timeZone} />}
     <section aria-labelledby="team-attendance-h" className={cn(cardClass, "min-w-0")}>
       <div className="flex items-center justify-between gap-3 border-b border-ac-border px-5 py-3">
         <h2 id="team-attendance-h" className="text-[15px] font-semibold text-ac-fg">

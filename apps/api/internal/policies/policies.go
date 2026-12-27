@@ -847,6 +847,21 @@ func (h *Handlers) RemindPolicyAcknowledgements(ctx context.Context, req api.Rem
 		if !required || archived || latest == nil {
 			return module.Conflict("nothing_to_acknowledge", "This document has no version waiting for acknowledgement")
 		}
+		// UX-E-008 (D-80 (7)): only the people named, each at most once a day per version.
+		if req.Body != nil {
+			var waiting []string
+			if err := tx.QueryRow(ctx, `SELECT coalesce(array_agg(s.employee_id::text), '{}') FROM app.policy_acknowledgement_status($1) s
+				WHERE s.acknowledged_at IS NULL AND s.employee_id = ANY ($2::uuid[])`, req.DocumentId, req.Body.EmployeeIds).Scan(&waiting); err != nil {
+				return err
+			}
+			told, already, err := module.Remind(ctx, tx, b, module.Reminder{Kind: "policy_acknowledgement", Item: latest.String(), Waiting: waiting,
+				Notice: module.Notice{Type: "policy.reminder"}, Action: "policy.reminded", EntityType: "policy_document", EntityID: req.DocumentId.String()})
+			if err != nil {
+				return err
+			}
+			out = api.PolicyReminderResult{Reminded: told, AlreadyToday: module.Ptr(already), NotPending: module.Ptr(len(req.Body.EmployeeIds) - len(waiting))}
+			return nil
+		}
 		var recent bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM policy_reminders WHERE document_id = $1 AND sent_at > now() - interval '24 hours')`,
 			req.DocumentId).Scan(&recent); err != nil {
@@ -858,6 +873,11 @@ func (h *Handlers) RemindPolicyAcknowledgements(ctx context.Context, req api.Rem
 		var waiting []string
 		if err := tx.QueryRow(ctx, `SELECT coalesce(array_agg(employee_id::text), '{}') FROM app.policy_acknowledgement_status($1) WHERE acknowledged_at IS NULL`,
 			req.DocumentId).Scan(&waiting); err != nil {
+			return err
+		}
+		// D-80 (7): nobody reminded about this version today, by anyone, is told again.
+		waiting, err = module.RecordReminders(ctx, tx, b, "policy_acknowledgement", latest.String(), waiting)
+		if err != nil {
 			return err
 		}
 		out.Reminded = len(waiting)

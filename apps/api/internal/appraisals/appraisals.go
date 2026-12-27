@@ -1150,18 +1150,22 @@ func (h *Handlers) RemindAppraisalCycle(ctx context.Context, req api.RemindAppra
 				AND (a.stage = 'manager_review' OR (a.stage = 'self_review' AND ` + overdue + `))
 				AND app.bound_user_covers_employee('appraisals.manage', a.employee_id) AND a.employee_id IS DISTINCT FROM $2`
 		}
-		if err := tx.QueryRow(ctx, q, req.CycleId, me).Scan(&waiting); err != nil {
+		// UX-E-406 (D-80 (7)): only the employees named (a department's), each recipient at most
+		// once a day per cycle and kind.
+		var named []openapi_types.UUID
+		if req.Body.EmployeeIds != nil {
+			named = *req.Body.EmployeeIds
+			q += ` AND a.employee_id = ANY ($3::uuid[])`
+		}
+		args := []any{req.CycleId, me}
+		if named != nil {
+			args = append(args, named)
+		}
+		if err := tx.QueryRow(ctx, q, args...).Scan(&waiting); err != nil {
 			return err
 		}
 		if len(waiting) == 0 {
 			return module.Conflict("nobody_waiting", "Nobody you cover is waiting for this")
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO appraisal_nudges (tenant_id, cycle_id, kind, recipients) VALUES ($1, $2, $3, $4)`,
-			b.TenantID, req.CycleId, kind, len(waiting)); err != nil {
-			if db.SQLState(err) == db.StateUnique {
-				return module.Conflict("already_reminded", "These people were reminded today already")
-			}
-			return err
 		}
 		notice := module.Notice{Type: "appraisal.self_review_due", Employees: waiting, Email: true}
 		due := managerDue
@@ -1171,6 +1175,33 @@ func (h *Handlers) RemindAppraisalCycle(ctx context.Context, req api.RemindAppra
 			notice.Type = "appraisal.rating_reminder"
 		}
 		notice.Params = map[string]string{"date": due.Format("2 Jan 2006")}
+		if named != nil {
+			told, already, err := module.Remind(ctx, tx, b, module.Reminder{Kind: "appraisal_" + kind, Item: req.CycleId.String(), Waiting: waiting,
+				Notice: notice, Action: "appraisal.reminded", EntityType: "appraisal_cycle", EntityID: req.CycleId.String()})
+			if err != nil {
+				return err
+			}
+			if told == 0 {
+				return module.Conflict("already_reminded", "These people were reminded today already")
+			}
+			out = api.AppraisalRemindResult{Kind: req.Body.Kind, Reminded: told, AlreadyToday: module.Ptr(already)}
+			return nil
+		}
+		// D-80 (7): nobody reminded about this cycle today, by anyone, is told again.
+		if waiting, err = module.RecordReminders(ctx, tx, b, "appraisal_"+kind, req.CycleId.String(), waiting); err != nil {
+			return err
+		}
+		if len(waiting) == 0 {
+			return module.Conflict("already_reminded", "These people were reminded today already")
+		}
+		notice.Employees = waiting
+		if _, err := tx.Exec(ctx, `INSERT INTO appraisal_nudges (tenant_id, cycle_id, kind, recipients) VALUES ($1, $2, $3, $4)`,
+			b.TenantID, req.CycleId, kind, len(waiting)); err != nil {
+			if db.SQLState(err) == db.StateUnique {
+				return module.Conflict("already_reminded", "These people were reminded today already")
+			}
+			return err
+		}
 		if err := module.Notify(ctx, tx, notice); err != nil {
 			return err
 		}

@@ -2436,3 +2436,36 @@ ytd-imports:
               $ref: "../components/people.yaml#/EmployeeImportResult"
             example: { rows: 2, problems: [{ line: 3, column: paid_through, message: "The month is within the tax year, April to March." }], created: 0 }
       "422": *r422
+
+tax-declaration-reminders:
+  post:
+    operationId: remindTaxDeclarations
+    tags: [Payroll]
+    summary: Remind employees whose tax declaration is not submitted
+    description: >-
+      UX-D-039 (D-80 (7)): tells each employee of the declarations list (or each one named) whose
+      declaration for the tax year is not submitted, in the app and by email, at most once a day per
+      person whoever sends it. Audited (reminder.sent).
+    security: *unsafe
+    x-acube-authorization: *declRead
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: reminder.sent
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/reminders.yaml#/TaxDeclarationReminderInput"
+          example: { taxYear: 2026 }
+    responses:
+      <<: *guarded
+      "200":
+        description: Reminded.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/reminders.yaml#/ReminderResult"
+            example: { reminded: 12, alreadyToday: 3, notPending: 0 }
+      "422": *r422

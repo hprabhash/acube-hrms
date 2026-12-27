@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00269
+- **Schema version:** migration 00270
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 229 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 787 functions of schema `app`.
+- **Contents:** 230 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 787 functions of schema `app`.
 
 ## Conventions
 
@@ -10526,6 +10526,40 @@ Row-level security policies:
 Triggers:
 
 - `notification_preferences_updated_at`: `BEFORE UPDATE ON public.notification_preferences FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
+
+### `reminders_sent`
+
+D-80 (7): each reminder a person sent, at most one a day per person per item (kind and item), in the company's day; who sent it. Never the message.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (employee_id, item, kind, sent_by, sent_on, tenant_id); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column        | Type                       | Null | Default | Description                                                                                                                                                                                   |
+| ------------- | -------------------------- | ---- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tenant_id`   | `uuid`                     | no   |         |                                                                                                                                                                                               |
+| `kind`        | `text`                     | no   |         |                                                                                                                                                                                               |
+| `item`        | `text`                     | no   |         | What the reminder is about: the day (check_in), the tax year (tax_declaration), the policy version (policy_acknowledgement) or the appraisal cycle (appraisal_self_review, appraisal_rating). |
+| `employee_id` | `uuid`                     | no   |         |                                                                                                                                                                                               |
+| `sent_on`     | `date`                     | no   |         | The company's day it was sent; one reminder a day per person per item.                                                                                                                        |
+| `sent_by`     | `uuid`                     | no   |         |                                                                                                                                                                                               |
+| `created_at`  | `timestamp with time zone` | no   | `now()` |                                                                                                                                                                                               |
+
+Constraints and indexes:
+
+- Primary key `reminders_sent_pkey`: `PRIMARY KEY (tenant_id, kind, item, employee_id, sent_on)`
+- Foreign key `reminders_sent_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `reminders_sent_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `reminders_sent_tenant_id_sent_by_fkey`: `FOREIGN KEY (tenant_id, sent_by) REFERENCES users(tenant_id, id)`
+- Check `reminders_sent_item_check`: `CHECK (((length(item) >= 1) AND (length(item) <= 64)))`
+- Check `reminders_sent_kind_check`: `CHECK ((kind = ANY (ARRAY['check_in'::text, 'tax_declaration'::text, 'policy_acknowledgement'::text, 'appraisal_self_review'::text, 'appraisal_rating'::text])))`
+- Index `reminders_sent_sender_idx`: `btree (tenant_id, sent_by, created_at DESC)`
+
+Row-level security policies:
+
+- `reminders_sent_insert` (restrictive, INSERT, to acube_app); with check `((sent_by = app.current_user_id()) AND (sent_on = ((now() AT TIME ZONE ( SELECT t.timezone FROM tenants t WHERE (t.id = reminders_sent.tenant_id))))::date))`
+- `reminders_sent_select` (restrictive, SELECT, to acube_app); using `(sent_by = app.current_user_id())`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ### `notification_settings`
 

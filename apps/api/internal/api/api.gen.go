@@ -7204,12 +7204,18 @@ type AppraisalRatingInput struct {
 
 // AppraisalRemindInput defines model for AppraisalRemindInput.
 type AppraisalRemindInput struct {
+	// EmployeeIds UX-E-406 (D-80 (7)): only these employees (a department's, say): those of them still waiting are reminded (self_review), or their appraisers (rating), each at most once a day per cycle whoever sends it, instead of the cycle's once-a-day reminder of everyone.
+	EmployeeIds *[]openapi_types.UUID `json:"employeeIds,omitempty"`
+
 	// Kind self_review reminds the employees whose self-review waits; rating, the appraisers whose rating waits.
 	Kind AppraisalReminderKind `json:"kind"`
 }
 
 // AppraisalRemindResult defines model for AppraisalRemindResult.
 type AppraisalRemindResult struct {
+	// AlreadyToday With employeeIds, how many were already reminded about this cycle today (D-80 (7)).
+	AlreadyToday *int `json:"alreadyToday,omitempty"`
+
 	// Kind self_review reminds the employees whose self-review waits; rating, the appraisers whose rating waits.
 	Kind AppraisalReminderKind `json:"kind"`
 
@@ -15465,7 +15471,13 @@ type PolicyPerson struct {
 
 // PolicyReminderResult defines model for PolicyReminderResult.
 type PolicyReminderResult struct {
-	// Reminded How many people were reminded in the app.
+	// AlreadyToday With employeeIds, how many were already reminded about this version today (D-80 (7)).
+	AlreadyToday *int `json:"alreadyToday,omitempty"`
+
+	// NotPending With employeeIds, how many no longer wait for it.
+	NotPending *int `json:"notPending,omitempty"`
+
+	// Reminded How many people were reminded.
 	Reminded int `json:"reminded"`
 }
 
@@ -16205,6 +16217,24 @@ type RecoveryCodes struct {
 type Ref struct {
 	Id   openapi_types.UUID `json:"id"`
 	Name string             `json:"name"`
+}
+
+// ReminderInput defines model for ReminderInput.
+type ReminderInput struct {
+	// EmployeeIds The people to remind; each must be one the caller may act on and still waiting (else counted in notPending).
+	EmployeeIds []openapi_types.UUID `json:"employeeIds"`
+}
+
+// ReminderResult defines model for ReminderResult.
+type ReminderResult struct {
+	// AlreadyToday How many were already reminded about this today, by anyone; they are not told again.
+	AlreadyToday int `json:"alreadyToday"`
+
+	// NotPending How many the caller may not remind, or who no longer wait for it.
+	NotPending int `json:"notPending"`
+
+	// Reminded How many were told now, in the app and by email.
+	Reminded int `json:"reminded"`
 }
 
 // ReportCadence Weekly on a weekday; monthly on a day 1 to 28; quarterly on that day of January, April, July and October.
@@ -18429,6 +18459,15 @@ type TaxDeclarationListItem struct {
 
 // TaxDeclarationListItemStatus defines model for TaxDeclarationListItem.Status.
 type TaxDeclarationListItemStatus string
+
+// TaxDeclarationReminderInput defines model for TaxDeclarationReminderInput.
+type TaxDeclarationReminderInput struct {
+	// EmployeeIds The people to remind; left out, everyone whose declaration for the year is not submitted.
+	EmployeeIds *[]openapi_types.UUID `json:"employeeIds,omitempty"`
+
+	// TaxYear The tax year starting in this year.
+	TaxYear int `json:"taxYear"`
+}
 
 // TaxDeclarationValues What the employee declares. Section names follow the design; limits are the engine's provisional defaults (BR-TAX-001, BR-TAX-002 open).
 type TaxDeclarationValues struct {
@@ -22287,6 +22326,9 @@ type SetGeofenceJSONRequestBody = BranchGeofencePut
 // ApproveOvertimeJSONRequestBody defines body for ApproveOvertime for application/json ContentType.
 type ApproveOvertimeJSONRequestBody = OvertimeApprovalPut
 
+// RemindTeamCheckInJSONRequestBody defines body for RemindTeamCheckIn for application/json ContentType.
+type RemindTeamCheckInJSONRequestBody = ReminderInput
+
 // StartAuditExportJSONRequestBody defines body for StartAuditExport for application/json ContentType.
 type StartAuditExportJSONRequestBody = AuditExportRequest
 
@@ -22565,6 +22607,9 @@ type UpdatePolicyDocumentJSONRequestBody = PolicyDocumentUpdate
 
 // SavePolicyDraftJSONRequestBody defines body for SavePolicyDraft for application/json ContentType.
 type SavePolicyDraftJSONRequestBody = PolicyDraftInput
+
+// RemindPolicyAcknowledgementsJSONRequestBody defines body for RemindPolicyAcknowledgements for application/json ContentType.
+type RemindPolicyAcknowledgementsJSONRequestBody = ReminderInput
 
 // PublishPolicyVersionJSONRequestBody defines body for PublishPolicyVersion for application/json ContentType.
 type PublishPolicyVersionJSONRequestBody = PolicyVersionInput
@@ -22878,6 +22923,9 @@ type SetTaxDeclarationWindowJSONRequestBody = TaxDeclarationWindow
 // ExportTaxDeclarationsJSONRequestBody defines body for ExportTaxDeclarations for application/json ContentType.
 type ExportTaxDeclarationsJSONRequestBody = TaxDeclarationExportRequest
 
+// RemindTaxDeclarationsJSONRequestBody defines body for RemindTaxDeclarations for application/json ContentType.
+type RemindTaxDeclarationsJSONRequestBody = TaxDeclarationReminderInput
+
 // ChangeTaxDeclarationJSONRequestBody defines body for ChangeTaxDeclaration for application/json ContentType.
 type ChangeTaxDeclarationJSONRequestBody = TaxDeclarationChange
 
@@ -23012,6 +23060,9 @@ type UpdateShiftJSONRequestBody = ShiftPatch
 
 // DecideStaffingRequestJSONRequestBody defines body for DecideStaffingRequest for application/json ContentType.
 type DecideStaffingRequestJSONRequestBody = StaffingRequestDecision
+
+// RemindTeamSelfReviewsJSONRequestBody defines body for RemindTeamSelfReviews for application/json ContentType.
+type RemindTeamSelfReviewsJSONRequestBody = ReminderInput
 
 // RateAppraisalJSONRequestBody defines body for RateAppraisal for application/json ContentType.
 type RateAppraisalJSONRequestBody = AppraisalRatingInput
@@ -23669,6 +23720,9 @@ type ServerInterface interface {
 	// ApproveOvertime Approve a direct report's overtime for a month
 	// (PUT /attendance/team/overtime/{employeeId})
 	ApproveOvertime(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params ApproveOvertimeParams)
+	// RemindTeamCheckIn Remind reports who have not checked in today
+	// (POST /attendance/team/reminders)
+	RemindTeamCheckIn(w http.ResponseWriter, r *http.Request)
 	// GetAttendanceToday Today's check-ins, late arrivals and outside-office check-ins
 	// (GET /attendance/today)
 	GetAttendanceToday(w http.ResponseWriter, r *http.Request, params GetAttendanceTodayParams)
@@ -25067,6 +25121,9 @@ type ServerInterface interface {
 	// ExportTaxDeclarations Export the tax declarations for TDS as CSV
 	// (POST /payroll/tax-declarations/exports)
 	ExportTaxDeclarations(w http.ResponseWriter, r *http.Request)
+	// RemindTaxDeclarations Remind employees whose tax declaration is not submitted
+	// (POST /payroll/tax-declarations/reminders)
+	RemindTaxDeclarations(w http.ResponseWriter, r *http.Request)
 	// GetTaxDeclaration One person's tax declaration
 	// (GET /payroll/tax-declarations/{employeeId})
 	GetTaxDeclaration(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params GetTaxDeclarationParams)
@@ -25445,6 +25502,9 @@ type ServerInterface interface {
 	// ListTeamAppraisals Appraisals I rate
 	// (GET /team/appraisals)
 	ListTeamAppraisals(w http.ResponseWriter, r *http.Request)
+	// RemindTeamSelfReviews Remind the people I appraise whose self-review waits
+	// (POST /team/appraisals/reminders)
+	RemindTeamSelfReviews(w http.ResponseWriter, r *http.Request)
 	// RateAppraisal Rate an appraisal
 	// (PUT /team/appraisals/{appraisalId}/rating)
 	RateAppraisal(w http.ResponseWriter, r *http.Request, appraisalId openapi_types.UUID)
@@ -25927,6 +25987,12 @@ func (_ Unimplemented) ListTeamOvertime(w http.ResponseWriter, r *http.Request, 
 // ApproveOvertime Approve a direct report's overtime for a month
 // (PUT /attendance/team/overtime/{employeeId})
 func (_ Unimplemented) ApproveOvertime(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params ApproveOvertimeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemindTeamCheckIn Remind reports who have not checked in today
+// (POST /attendance/team/reminders)
+func (_ Unimplemented) RemindTeamCheckIn(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28726,6 +28792,12 @@ func (_ Unimplemented) ExportTaxDeclarations(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// RemindTaxDeclarations Remind employees whose tax declaration is not submitted
+// (POST /payroll/tax-declarations/reminders)
+func (_ Unimplemented) RemindTaxDeclarations(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetTaxDeclaration One person's tax declaration
 // (GET /payroll/tax-declarations/{employeeId})
 func (_ Unimplemented) GetTaxDeclaration(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params GetTaxDeclarationParams) {
@@ -29479,6 +29551,12 @@ func (_ Unimplemented) CancelCompanySuspensionRequest(w http.ResponseWriter, r *
 // ListTeamAppraisals Appraisals I rate
 // (GET /team/appraisals)
 func (_ Unimplemented) ListTeamAppraisals(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemindTeamSelfReviews Remind the people I appraise whose self-review waits
+// (POST /team/appraisals/reminders)
+func (_ Unimplemented) RemindTeamSelfReviews(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -31803,6 +31881,20 @@ func (siw *ServerInterfaceWrapper) ApproveOvertime(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ApproveOvertime(w, r, employeeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemindTeamCheckIn operation middleware
+func (siw *ServerInterfaceWrapper) RemindTeamCheckIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemindTeamCheckIn(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -46755,6 +46847,20 @@ func (siw *ServerInterfaceWrapper) ExportTaxDeclarations(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// RemindTaxDeclarations operation middleware
+func (siw *ServerInterfaceWrapper) RemindTaxDeclarations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemindTaxDeclarations(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTaxDeclaration operation middleware
 func (siw *ServerInterfaceWrapper) GetTaxDeclaration(w http.ResponseWriter, r *http.Request) {
 
@@ -51163,6 +51269,20 @@ func (siw *ServerInterfaceWrapper) ListTeamAppraisals(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// RemindTeamSelfReviews operation middleware
+func (siw *ServerInterfaceWrapper) RemindTeamSelfReviews(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemindTeamSelfReviews(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RateAppraisal operation middleware
 func (siw *ServerInterfaceWrapper) RateAppraisal(w http.ResponseWriter, r *http.Request) {
 
@@ -53261,6 +53381,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/attendance/team", wrapper.ListTeamAttendance)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/attendance/team/reminders", wrapper.RemindTeamCheckIn)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/attendance/today", wrapper.GetAttendanceToday)
 	})
 	r.Group(func(r chi.Router) {
@@ -53537,6 +53660,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/payroll/tax-declarations", wrapper.ListTaxDeclarations)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/tax-declarations/reminders", wrapper.RemindTaxDeclarations)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/tax-declarations/{employeeId}", wrapper.GetTaxDeclaration)
 	})
 	r.Group(func(r chi.Router) {
@@ -53772,6 +53898,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/me/appraisals/{appraisalId}/self-review-draft", wrapper.SaveSelfReviewDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/team/appraisals/reminders", wrapper.RemindTeamSelfReviews)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/team/appraisals", wrapper.ListTeamAppraisals)
@@ -67457,6 +67586,198 @@ type ApproveOvertimedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ApproveOvertimedefaultApplicationProblemPlusJSONResponse) VisitApproveOvertimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindTeamCheckInRequestObject struct {
+	Body *RemindTeamCheckInJSONRequestBody
+}
+
+type RemindTeamCheckInResponseObject interface {
+	VisitRemindTeamCheckInResponse(w http.ResponseWriter) error
+}
+
+type RemindTeamCheckIn200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RemindTeamCheckIn200JSONResponse struct {
+	Body    ReminderResult
+	Headers RemindTeamCheckIn200ResponseHeaders
+}
+
+func (response RemindTeamCheckIn200JSONResponse) VisitRemindTeamCheckInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindTeamCheckIn401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemindTeamCheckIn401ApplicationProblemPlusJSONResponse) VisitRemindTeamCheckInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindTeamCheckIn403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemindTeamCheckIn403ApplicationProblemPlusJSONResponse) VisitRemindTeamCheckInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindTeamCheckIn422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RemindTeamCheckIn422ApplicationProblemPlusJSONResponse) VisitRemindTeamCheckInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindTeamCheckIn429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RemindTeamCheckIn429ApplicationProblemPlusJSONResponse) VisitRemindTeamCheckInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindTeamCheckIndefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RemindTeamCheckIndefaultApplicationProblemPlusJSONResponse) VisitRemindTeamCheckInResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -110595,6 +110916,7 @@ func (response SavePolicyDraftdefaultApplicationProblemPlusJSONResponse) VisitSa
 
 type RemindPolicyAcknowledgementsRequestObject struct {
 	DocumentId openapi_types.UUID `json:"documentId"`
+	Body       *RemindPolicyAcknowledgementsJSONRequestBody
 }
 
 type RemindPolicyAcknowledgementsResponseObject interface {
@@ -110727,6 +111049,31 @@ func (response RemindPolicyAcknowledgements409ApplicationProblemPlusJSONResponse
 		}
 	}
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindPolicyAcknowledgements422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RemindPolicyAcknowledgements422ApplicationProblemPlusJSONResponse) VisitRemindPolicyAcknowledgementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -165640,6 +165987,198 @@ func (response ExportTaxDeclarationsdefaultApplicationProblemPlusJSONResponse) V
 	return err
 }
 
+type RemindTaxDeclarationsRequestObject struct {
+	Body *RemindTaxDeclarationsJSONRequestBody
+}
+
+type RemindTaxDeclarationsResponseObject interface {
+	VisitRemindTaxDeclarationsResponse(w http.ResponseWriter) error
+}
+
+type RemindTaxDeclarations200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RemindTaxDeclarations200JSONResponse struct {
+	Body    ReminderResult
+	Headers RemindTaxDeclarations200ResponseHeaders
+}
+
+func (response RemindTaxDeclarations200JSONResponse) VisitRemindTaxDeclarationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindTaxDeclarations401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemindTaxDeclarations401ApplicationProblemPlusJSONResponse) VisitRemindTaxDeclarationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindTaxDeclarations403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemindTaxDeclarations403ApplicationProblemPlusJSONResponse) VisitRemindTaxDeclarationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindTaxDeclarations422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RemindTaxDeclarations422ApplicationProblemPlusJSONResponse) VisitRemindTaxDeclarationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindTaxDeclarations429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RemindTaxDeclarations429ApplicationProblemPlusJSONResponse) VisitRemindTaxDeclarationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindTaxDeclarationsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RemindTaxDeclarationsdefaultApplicationProblemPlusJSONResponse) VisitRemindTaxDeclarationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTaxDeclarationRequestObject struct {
 	EmployeeId openapi_types.UUID `json:"employeeId"`
 	Params     GetTaxDeclarationParams
@@ -191565,6 +192104,198 @@ func (response ListTeamAppraisalsdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type RemindTeamSelfReviewsRequestObject struct {
+	Body *RemindTeamSelfReviewsJSONRequestBody
+}
+
+type RemindTeamSelfReviewsResponseObject interface {
+	VisitRemindTeamSelfReviewsResponse(w http.ResponseWriter) error
+}
+
+type RemindTeamSelfReviews200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RemindTeamSelfReviews200JSONResponse struct {
+	Body    ReminderResult
+	Headers RemindTeamSelfReviews200ResponseHeaders
+}
+
+func (response RemindTeamSelfReviews200JSONResponse) VisitRemindTeamSelfReviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindTeamSelfReviews401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemindTeamSelfReviews401ApplicationProblemPlusJSONResponse) VisitRemindTeamSelfReviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindTeamSelfReviews403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemindTeamSelfReviews403ApplicationProblemPlusJSONResponse) VisitRemindTeamSelfReviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindTeamSelfReviews422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RemindTeamSelfReviews422ApplicationProblemPlusJSONResponse) VisitRemindTeamSelfReviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindTeamSelfReviews429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RemindTeamSelfReviews429ApplicationProblemPlusJSONResponse) VisitRemindTeamSelfReviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindTeamSelfReviewsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RemindTeamSelfReviewsdefaultApplicationProblemPlusJSONResponse) VisitRemindTeamSelfReviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RateAppraisalRequestObject struct {
 	AppraisalId openapi_types.UUID `json:"appraisalId"`
 	Body        *RateAppraisalJSONRequestBody
@@ -200103,6 +200834,9 @@ type StrictServerInterface interface {
 	// ApproveOvertime Approve a direct report's overtime for a month
 	// (PUT /attendance/team/overtime/{employeeId})
 	ApproveOvertime(ctx context.Context, request ApproveOvertimeRequestObject) (ApproveOvertimeResponseObject, error)
+	// RemindTeamCheckIn Remind reports who have not checked in today
+	// (POST /attendance/team/reminders)
+	RemindTeamCheckIn(ctx context.Context, request RemindTeamCheckInRequestObject) (RemindTeamCheckInResponseObject, error)
 	// GetAttendanceToday Today's check-ins, late arrivals and outside-office check-ins
 	// (GET /attendance/today)
 	GetAttendanceToday(ctx context.Context, request GetAttendanceTodayRequestObject) (GetAttendanceTodayResponseObject, error)
@@ -201501,6 +202235,9 @@ type StrictServerInterface interface {
 	// ExportTaxDeclarations Export the tax declarations for TDS as CSV
 	// (POST /payroll/tax-declarations/exports)
 	ExportTaxDeclarations(ctx context.Context, request ExportTaxDeclarationsRequestObject) (ExportTaxDeclarationsResponseObject, error)
+	// RemindTaxDeclarations Remind employees whose tax declaration is not submitted
+	// (POST /payroll/tax-declarations/reminders)
+	RemindTaxDeclarations(ctx context.Context, request RemindTaxDeclarationsRequestObject) (RemindTaxDeclarationsResponseObject, error)
 	// GetTaxDeclaration One person's tax declaration
 	// (GET /payroll/tax-declarations/{employeeId})
 	GetTaxDeclaration(ctx context.Context, request GetTaxDeclarationRequestObject) (GetTaxDeclarationResponseObject, error)
@@ -201879,6 +202616,9 @@ type StrictServerInterface interface {
 	// ListTeamAppraisals Appraisals I rate
 	// (GET /team/appraisals)
 	ListTeamAppraisals(ctx context.Context, request ListTeamAppraisalsRequestObject) (ListTeamAppraisalsResponseObject, error)
+	// RemindTeamSelfReviews Remind the people I appraise whose self-review waits
+	// (POST /team/appraisals/reminders)
+	RemindTeamSelfReviews(ctx context.Context, request RemindTeamSelfReviewsRequestObject) (RemindTeamSelfReviewsResponseObject, error)
 	// RateAppraisal Rate an appraisal
 	// (PUT /team/appraisals/{appraisalId}/rating)
 	RateAppraisal(ctx context.Context, request RateAppraisalRequestObject) (RateAppraisalResponseObject, error)
@@ -203784,6 +204524,37 @@ func (sh *strictHandler) ApproveOvertime(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ApproveOvertimeResponseObject); ok {
 		if err := validResponse.VisitApproveOvertimeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemindTeamCheckIn operation middleware
+func (sh *strictHandler) RemindTeamCheckIn(w http.ResponseWriter, r *http.Request) {
+	var request RemindTeamCheckInRequestObject
+
+	var body RemindTeamCheckInJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemindTeamCheckIn(ctx, request.(RemindTeamCheckInRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemindTeamCheckIn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemindTeamCheckInResponseObject); ok {
+		if err := validResponse.VisitRemindTeamCheckInResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -209486,6 +210257,16 @@ func (sh *strictHandler) RemindPolicyAcknowledgements(w http.ResponseWriter, r *
 	var request RemindPolicyAcknowledgementsRequestObject
 
 	request.DocumentId = documentId
+
+	var body RemindPolicyAcknowledgementsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.RemindPolicyAcknowledgements(ctx, request.(RemindPolicyAcknowledgementsRequestObject))
@@ -217172,6 +217953,37 @@ func (sh *strictHandler) ExportTaxDeclarations(w http.ResponseWriter, r *http.Re
 	}
 }
 
+// RemindTaxDeclarations operation middleware
+func (sh *strictHandler) RemindTaxDeclarations(w http.ResponseWriter, r *http.Request) {
+	var request RemindTaxDeclarationsRequestObject
+
+	var body RemindTaxDeclarationsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemindTaxDeclarations(ctx, request.(RemindTaxDeclarationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemindTaxDeclarations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemindTaxDeclarationsResponseObject); ok {
+		if err := validResponse.VisitRemindTaxDeclarationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetTaxDeclaration operation middleware
 func (sh *strictHandler) GetTaxDeclaration(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params GetTaxDeclarationParams) {
 	var request GetTaxDeclarationRequestObject
@@ -220722,6 +221534,37 @@ func (sh *strictHandler) ListTeamAppraisals(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListTeamAppraisalsResponseObject); ok {
 		if err := validResponse.VisitListTeamAppraisalsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemindTeamSelfReviews operation middleware
+func (sh *strictHandler) RemindTeamSelfReviews(w http.ResponseWriter, r *http.Request) {
+	var request RemindTeamSelfReviewsRequestObject
+
+	var body RemindTeamSelfReviewsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemindTeamSelfReviews(ctx, request.(RemindTeamSelfReviewsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemindTeamSelfReviews")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemindTeamSelfReviewsResponseObject); ok {
+		if err := validResponse.VisitRemindTeamSelfReviewsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

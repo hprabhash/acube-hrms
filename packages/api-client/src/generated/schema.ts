@@ -1075,6 +1075,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/attendance/team/reminders": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remind reports who have not checked in today
+         * @description UX-C-030 (D-80 (7)): tells each named report who has not checked in today, on a working day of their shift and not on approved leave, in the app and by email, at most once a day per person whoever sends it. Anyone else named is counted in notPending. Audited (reminder.sent).
+         */
+        readonly post: operations["remindTeamCheckIn"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/attendance/today": {
         readonly parameters: {
             readonly query?: never;
@@ -3647,7 +3667,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Remind the people the cycle waits for
-         * @description Z-39b (KL-166): HR reminds, in the app and by email where the company sends it, the employees whose self-review waits (kind self_review) or the appraisers whose rating waits (kind rating), among the employees the caller covers. Once a day per cycle and kind for the company (409 already_reminded); nobody waiting: 409 nobody_waiting; a closed cycle: 409 cycle_closed.
+         * @description Z-39b (KL-166): HR reminds, in the app and by email where the company sends it, the employees whose self-review waits (kind self_review) or the appraisers whose rating waits (kind rating), among the employees the caller covers. Once a day per cycle and kind for the company (409 already_reminded); nobody waiting: 409 nobody_waiting; a closed cycle: 409 cycle_closed. With employeeIds (UX-E-406, D-80 (7)), only those of them, each person at most once a day per cycle and kind whoever sends it; all of them reminded already today: 409 already_reminded.
          */
         readonly post: operations["remindAppraisalCycle"];
         readonly delete?: never;
@@ -4376,7 +4396,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Remind the people who have not acknowledged
-         * @description Tells everyone who has not acknowledged the latest version, in the app (never by email). Once a day per document (409 reminded_recently); a document that asks for no acknowledgement, is archived or has no version is 409 nothing_to_acknowledge. Nobody waiting reminds nobody.
+         * @description Tells everyone who has not acknowledged the latest version, in the app and by email where the company sends it. Once a day per document (409 reminded_recently); a document that asks for no acknowledgement, is archived or has no version is 409 nothing_to_acknowledge. Nobody waiting reminds nobody. With employeeIds (UX-E-008, D-80 (7)): only those of them still waiting, each at most once a day per version whoever sends it, instead of the document's once-a-day reminder.
          */
         readonly post: operations["remindPolicyAcknowledgements"];
         readonly delete?: never;
@@ -9191,6 +9211,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/tax-declarations/reminders": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remind employees whose tax declaration is not submitted
+         * @description UX-D-039 (D-80 (7)): tells each employee of the declarations list (or each one named) whose declaration for the tax year is not submitted, in the app and by email, at most once a day per person whoever sends it. Audited (reminder.sent).
+         */
+        readonly post: operations["remindTaxDeclarations"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/tax-proof-push": {
         readonly parameters: {
             readonly query?: never;
@@ -11482,6 +11522,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/team/appraisals/reminders": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remind the people I appraise whose self-review waits
+         * @description UX-E-413 (D-80 (7)): the appraiser's "Remind pending": tells each named person they appraise whose self-review still waits in an open cycle, in the app and by email, at most once a day per person and cycle whoever sends it. Anyone else named is counted in notPending. Audited (reminder.sent).
+         */
+        readonly post: operations["remindTeamSelfReviews"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/team/assets": {
         readonly parameters: {
             readonly query?: never;
@@ -12836,9 +12896,13 @@ export type components = {
          */
         readonly AppraisalReminderKind: "self_review" | "rating";
         readonly AppraisalRemindInput: {
+            /** @description UX-E-406 (D-80 (7)): only these employees (a department's, say): those of them still waiting are reminded (self_review), or their appraisers (rating), each at most once a day per cycle whoever sends it, instead of the cycle's once-a-day reminder of everyone. */
+            readonly employeeIds?: readonly string[];
             readonly kind: components["schemas"]["AppraisalReminderKind"];
         };
         readonly AppraisalRemindResult: {
+            /** @description With employeeIds, how many were already reminded about this cycle today (D-80 (7)). */
+            readonly alreadyToday?: number;
             readonly kind: components["schemas"]["AppraisalReminderKind"];
             /** @description How many people were reminded. */
             readonly reminded: number;
@@ -19238,7 +19302,11 @@ export type components = {
             readonly name: string;
         };
         readonly PolicyReminderResult: {
-            /** @description How many people were reminded in the app. */
+            /** @description With employeeIds, how many were already reminded about this version today (D-80 (7)). */
+            readonly alreadyToday?: number;
+            /** @description With employeeIds, how many no longer wait for it. */
+            readonly notPending?: number;
+            /** @description How many people were reminded. */
             readonly reminded: number;
         };
         readonly PolicySetting: {
@@ -19838,6 +19906,18 @@ export type components = {
             /** Format: uuid */
             readonly id: string;
             readonly name: string;
+        };
+        readonly ReminderInput: {
+            /** @description The people to remind; each must be one the caller may act on and still waiting (else counted in notPending). */
+            readonly employeeIds: readonly string[];
+        };
+        readonly ReminderResult: {
+            /** @description How many were already reminded about this today, by anyone; they are not told again. */
+            readonly alreadyToday: number;
+            /** @description How many the caller may not remind, or who no longer wait for it. */
+            readonly notPending: number;
+            /** @description How many were told now, in the app and by email. */
+            readonly reminded: number;
         };
         /**
          * @description Weekly on a weekday; monthly on a day 1 to 28; quarterly on that day of January, April, July and October.
@@ -21566,6 +21646,12 @@ export type components = {
             readonly status: "not_started" | "draft" | "submitted";
             /** Format: date-time */
             readonly updatedAt: string | null;
+        };
+        readonly TaxDeclarationReminderInput: {
+            /** @description The people to remind; left out, everyone whose declaration for the year is not submitted. */
+            readonly employeeIds?: readonly string[];
+            /** @description The tax year starting in this year. */
+            readonly taxYear: number;
         };
         /** @description The latest submitted declaration of the tax year per employee, as payroll runs use it (IMP-105); rows are the old-regime ones. The 80C limit is a provisional default. */
         readonly TaxDeclarationsReport: {
@@ -26763,6 +26849,50 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly remindTeamCheckIn: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeIds": [
+                 *         "00000000-0000-7000-8000-0000000000a5"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ReminderInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Reminded. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "reminded": 1,
+                     *       "alreadyToday": 0,
+                     *       "notPending": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ReminderResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
@@ -39744,7 +39874,18 @@ export interface operations {
             };
             readonly cookie?: never;
         };
-        readonly requestBody?: never;
+        readonly requestBody?: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeIds": [
+                 *         "00000000-0000-7000-8000-0000000000a5"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ReminderInput"];
+            };
+        };
         readonly responses: {
             /** @description Reminded. */
             readonly 200: {
@@ -39765,6 +39906,7 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -58241,6 +58383,48 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly remindTaxDeclarations: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "taxYear": 2026
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TaxDeclarationReminderInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Reminded. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "reminded": 12,
+                     *       "alreadyToday": 3,
+                     *       "notPending": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ReminderResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly pushTaxProofsToPayroll: {
         readonly parameters: {
             readonly query?: {
@@ -65373,6 +65557,50 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly remindTeamSelfReviews: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeIds": [
+                 *         "00000000-0000-7000-8000-0000000000a5"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ReminderInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Reminded. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "reminded": 1,
+                     *       "alreadyToday": 0,
+                     *       "notPending": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ReminderResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];

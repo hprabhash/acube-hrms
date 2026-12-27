@@ -248,6 +248,10 @@ func (Unserved) ApproveOvertime(context.Context, ApproveOvertimeRequestObject) (
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) RemindTeamCheckIn(context.Context, RemindTeamCheckInRequestObject) (RemindTeamCheckInResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetAttendanceToday(context.Context, GetAttendanceTodayRequestObject) (GetAttendanceTodayResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -2112,6 +2116,10 @@ func (Unserved) ExportTaxDeclarations(context.Context, ExportTaxDeclarationsRequ
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) RemindTaxDeclarations(context.Context, RemindTaxDeclarationsRequestObject) (RemindTaxDeclarationsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetTaxDeclaration(context.Context, GetTaxDeclarationRequestObject) (GetTaxDeclarationResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -2613,6 +2621,10 @@ func (Unserved) CancelCompanySuspensionRequest(context.Context, CancelCompanySus
 }
 
 func (Unserved) ListTeamAppraisals(context.Context, ListTeamAppraisalsRequestObject) (ListTeamAppraisalsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemindTeamSelfReviews(context.Context, RemindTeamSelfReviewsRequestObject) (RemindTeamSelfReviewsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

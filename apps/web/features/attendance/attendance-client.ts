@@ -182,6 +182,9 @@ export const decideFlag = (api: ApiClient, id: string, body: Schemas["Attendance
 // Z-32c (D-01, D-22b (8)): a manager's direct reports' month in counts.
 export type TeamAttendanceMonth = Schemas["TeamAttendance"];
 export const teamMonth = (api: ApiClient, month: string) => call<TeamAttendanceMonth>(() => api.GET("/attendance/team", { params: { query: { month } } }));
+// UX-C-030 (D-80 (7)): remind reports not checked in today, in the app and by email, once a day.
+export const remindCheckIn = (api: ApiClient, employeeIds: string[]) =>
+  call<Schemas["ReminderResult"]>(() => api.POST("/attendance/team/reminders", { body: { employeeIds } }));
 
 // Z-32d (D-08): a month's attendance as a private CSV export file of the caller's.
 export const exportAttendance = (api: ApiClient, body: Schemas["AttendanceExportRequest"]) =>

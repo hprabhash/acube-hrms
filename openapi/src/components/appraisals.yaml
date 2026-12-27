@@ -403,6 +403,18 @@ AppraisalRemindInput:
   properties:
     kind:
       $ref: "#/AppraisalReminderKind"
+    employeeIds:
+      type: array
+      minItems: 1
+      maxItems: 200
+      uniqueItems: true
+      items:
+        type: string
+        format: uuid
+      description: >-
+        UX-E-406 (D-80 (7)): only these employees (a department's, say): those of them still waiting
+        are reminded (self_review), or their appraisers (rating), each at most once a day per cycle
+        whoever sends it, instead of the cycle's once-a-day reminder of everyone.
 AppraisalRemindResult:
   type: object
   required: [kind, reminded]
@@ -413,6 +425,10 @@ AppraisalRemindResult:
       type: integer
       minimum: 1
       description: How many people were reminded.
+    alreadyToday:
+      type: integer
+      minimum: 0
+      description: With employeeIds, how many were already reminded about this cycle today (D-80 (7)).
 AppraisalRemoval:
   type: object
   required: [at, reason, by]

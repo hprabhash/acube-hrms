@@ -187,6 +187,10 @@ function DocumentDetail({
   const [publishOnLoad, setPublishOnLoad] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [reminding, setReminding] = useState(false);
+  // UX-E-008 (D-80 (7)): per-person reminders: who is selected, who was reminded here, which send is busy.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [remindedHere, setRemindedHere] = useState<ReadonlySet<string>>(new Set());
+  const [sending, setSending] = useState<string | null>(null);
   // The people table's search, department filter and page (Handbook L1179-1487, UX-E-008).
   const [q, setQ] = useState("");
   const [dept, setDept] = useState("");
@@ -206,6 +210,10 @@ function DocumentDetail({
   const shown = filtered.slice(at * ACK_PAGE, (at + 1) * ACK_PAGE);
   const acked = people.length - waiting.length;
   const asks = d.acknowledgementRequired && !d.archived && !!d.current;
+  // Who may still be picked for a reminder: waiting and not reminded from this page.
+  const remindable = (p: (typeof people)[number]) => asks && !p.acknowledgedAt && !remindedHere.has(p.employeeId);
+  const pickable = shown.filter(remindable);
+  const allPicked = pickable.length > 0 && pickable.every((p) => picked.has(p.employeeId));
   const status = new Map(versions.kind === "ok" ? versions.data.data.map((x) => [x.id, x.status] as const) : []);
 
   async function remind() {
@@ -217,9 +225,33 @@ function DocumentDetail({
     if (r.kind !== "ok") return void toasts.error({ title: "Couldn't send the reminders", description: refusal(r) });
     toasts.success({
       title: r.data.reminded === 0 ? "Nobody to remind" : "Reminders sent",
-      description: r.data.reminded === 0 ? "Nobody is waiting: everyone has acknowledged." : `${r.data.reminded} ${r.data.reminded === 1 ? "person was" : "people were"} reminded in the app.`,
+      description: r.data.reminded === 0 ? "Nobody is waiting: everyone has acknowledged." : `${r.data.reminded} ${r.data.reminded === 1 ? "person was" : "people were"} reminded in the app and by email.`,
     });
     reload();
+  }
+  async function remindSome(ids: string[], name?: string) {
+    setSending(name ? ids[0]! : "picked");
+    const r = await remindPending(api, d.id, ids);
+    setSending(null);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return void toasts.error({ title: name ? "Couldn't send the reminder" : "Couldn't send the reminders", description: refusal(r) });
+    setRemindedHere((s) => new Set([...s, ...ids]));
+    setPicked(new Set());
+    const told = r.data.reminded;
+    const already = r.data.alreadyToday ?? 0;
+    // No Undo: a reminder is a notification already sent (D-68).
+    if (told === 0)
+      toasts.success({
+        title: already > 0 ? "Already reminded today" : "Nobody to remind",
+        description: already > 0 ? "One reminder a day: they were reminded today already." : "They have acknowledged already.",
+      });
+    else if (name) toasts.success({ title: `Reminder sent to ${name}`, description: "In the app and by email. One reminder a day." });
+    else
+      toasts.success({
+        title: "Reminders sent",
+        description: `${told} ${told === 1 ? "person was" : "people were"} reminded in the app and by email.${already > 0 ? ` ${already} had been reminded today already.` : ""}`,
+      });
+    if ((r.data.notPending ?? 0) > 0) reload();
   }
   function published(next: PolicyDocument) {
     setDialog(null);
@@ -408,8 +440,15 @@ function DocumentDetail({
                     </option>
                   ))}
                 </select>
+                {picked.size > 0 && (
+                  <button type="button" className={cn(buttonClass, "h-8 text-[13px]")} disabled={sending !== null} onClick={() => void remindSome([...picked])}>
+                    <Busy busy={sending === "picked"} label="Reminding…" icon={Bell}>
+                      Remind {picked.size} selected
+                    </Busy>
+                  </button>
+                )}
               </div>
-              {lastRemindedAt && <p className="text-[12px] text-ac-muted">Last reminded {formatDateTime(lastRemindedAt, timeZone)}. Reminders are in the app, once a day.</p>}
+              {lastRemindedAt && <p className="text-[12px] text-ac-muted">Last reminded {formatDateTime(lastRemindedAt, timeZone)}. Reminders are in the app and by email, once a day.</p>}
               {shown.length === 0 ? (
                 <p className="text-[13px] text-ac-fg-2">
                   {needle || dept ? "Nobody matches the search or the department." : `Everyone asked has acknowledged ${versionName(d.current!).toLowerCase()}.`}
@@ -419,15 +458,52 @@ function DocumentDetail({
                   <table className="w-full min-w-[560px] text-left text-[13px]">
                     <thead className="text-[11px] font-semibold tracking-[.06em] text-ac-muted uppercase">
                       <tr className="border-y border-ac-border bg-ac-surface-2">
+                        {asks && (
+                          <th scope="col" className="w-9 py-2.5 pl-3">
+                            <input
+                              type="checkbox"
+                              aria-label="Select all waiting"
+                              className="size-4 accent-ac-primary"
+                              disabled={pickable.length === 0}
+                              checked={allPicked}
+                              onChange={() => setPicked(allPicked ? new Set() : new Set(pickable.map((p) => p.employeeId)))}
+                            />
+                          </th>
+                        )}
                         <th scope="col" className="px-3 py-2.5 font-semibold">Employee</th>
                         <th scope="col" className="py-2.5 pr-3 font-semibold">Department</th>
                         <th scope="col" className="py-2.5 pr-3 font-semibold">{versionName(d.current!)}</th>
                         <th scope="col" className="py-2.5 pr-3 font-semibold">Last acknowledged</th>
+                        {asks && (
+                          <th scope="col" className="py-2.5 pr-3">
+                            <span className="sr-only">Reminder</span>
+                          </th>
+                        )}
                       </tr>
                     </thead>
                     <tbody>
                       {shown.map((p) => (
                         <tr key={p.employeeId} className="border-b border-ac-border last:border-0">
+                          {asks && (
+                            <td className="py-2 pl-3">
+                              {remindable(p) && (
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Select ${p.name}`}
+                                  className="size-4 accent-ac-primary"
+                                  checked={picked.has(p.employeeId)}
+                                  onChange={() =>
+                                    setPicked((s) => {
+                                      const n = new Set(s);
+                                      if (n.has(p.employeeId)) n.delete(p.employeeId);
+                                      else n.add(p.employeeId);
+                                      return n;
+                                    })
+                                  }
+                                />
+                              )}
+                            </td>
+                          )}
                           <td className="px-3 py-2">
                             <span className="font-medium text-ac-fg">{p.name}</span> <span className="text-ac-muted">{p.employeeCode}</span>
                           </td>
@@ -441,7 +517,27 @@ function DocumentDetail({
                               <StatusPill status="pending" label="Waiting" />
                             )}
                           </td>
-                          <td className="py-2 text-ac-fg-2">{p.lastAcknowledgedVersion != null ? `Version ${p.lastAcknowledgedVersion}` : "Never"}</td>
+                          <td className="py-2 pr-3 text-ac-fg-2">{p.lastAcknowledgedVersion != null ? `Version ${p.lastAcknowledgedVersion}` : "Never"}</td>
+                          {asks && (
+                            <td className="py-2 pr-3 text-right whitespace-nowrap">
+                              {!p.acknowledgedAt &&
+                                (remindedHere.has(p.employeeId) ? (
+                                  <StatusPill status="info" label="Reminded" />
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className={cn(buttonClass, "h-7 px-2.5 text-[12px]")}
+                                    aria-label={`Remind ${p.name}`}
+                                    disabled={sending !== null}
+                                    onClick={() => void remindSome([p.employeeId], p.name)}
+                                  >
+                                    <Busy busy={sending === p.employeeId} label="Reminding…" icon={Bell}>
+                                      Remind
+                                    </Busy>
+                                  </button>
+                                ))}
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </tbody>
@@ -464,7 +560,7 @@ function DocumentDetail({
                 </nav>
               )}
               <p className="text-[12px] text-ac-muted">
-                You see whether each person acknowledged, never which chapters they read (D-67). Reminders go to everyone waiting at once, in the app, once a day.
+                You see whether each person acknowledged, never which chapters they read (D-67). Remind one person, those you select, or everyone waiting; in the app and by email, once a day each.
               </p>
             </section>
           ))}

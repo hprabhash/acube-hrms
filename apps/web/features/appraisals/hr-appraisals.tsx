@@ -151,10 +151,12 @@ function Meter({ n, of, fill, warn }: { n: number; of: number; fill: string; war
 /**
  * The Departments tab (L1484-1781, script L2764): each department's eligible people, self-review and
  * manager-review meters and its status, from the appraisals HR covers, by the department held at
- * the period's end (KL-169). "Behind" is the design's own mark, under half done (L2764). The
- * design's per-department Remind is not drawn: the API reminds a whole cycle once a day.
+ * the period's end (KL-169). "Behind" is the design's own mark, under half done (L2764). Remind
+ * (L2768; D-80 (7)) tells the department's people whose self-review waits, else the appraisers of
+ * those whose rating waits, each once a day.
  */
-function Departments({ rows, selfReview, open }: { rows: DepartmentRow[]; selfReview: boolean; open: boolean }) {
+function Departments({ rows, selfReview, open, onRemind }: { rows: DepartmentRow[]; selfReview: boolean; open: boolean; onRemind?: (d: DepartmentRow) => Promise<void> }) {
+  const [busy, setBusy] = useState<string | null>(null);
   if (rows.length === 0) return <p className="px-5 py-6 text-[13px] text-ac-fg-2">Nobody you cover is in this cycle.</p>;
   const th = "px-3 py-2.5 text-[11px] font-semibold tracking-[.06em] text-ac-muted uppercase";
   return (
@@ -176,9 +178,14 @@ function Departments({ rows, selfReview, open }: { rows: DepartmentRow[]; selfRe
             <th scope="col" className={th}>
               Manager reviews
             </th>
-            <th scope="col" className={cn(th, "pr-5")}>
+            <th scope="col" className={cn(th, onRemind ? "" : "pr-5")}>
               Status
             </th>
+            {onRemind && (
+              <th scope="col" className={cn(th, "pr-5")}>
+                <span className="sr-only">Reminder</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -215,6 +222,26 @@ function Departments({ rows, selfReview, open }: { rows: DepartmentRow[]; selfRe
                   </span>
                   {open && <span className="mt-0.5 block text-[11.5px] text-ac-muted">{behind ? "Below half done" : "Half or more done"}</span>}
                 </td>
+                {onRemind && (
+                  <td className="py-2.5 pr-5 text-right">
+                    {(d.waitingSelf.length > 0 || d.waitingRating.length > 0) && (
+                      <button
+                        type="button"
+                        className={cn(buttonClass, "h-7 px-2.5 text-[12px]")}
+                        aria-label={`Remind ${d.department}`}
+                        disabled={busy !== null}
+                        onClick={() => {
+                          setBusy(d.department);
+                          void onRemind(d).finally(() => setBusy(null));
+                        }}
+                      >
+                        <Busy busy={busy === d.department} label="Reminding…" icon={Mail}>
+                          Remind
+                        </Busy>
+                      </button>
+                    )}
+                  </td>
+                )}
               </tr>
             );
           })}
@@ -692,6 +719,20 @@ export function HrAppraisalCycle({
   const unsigned = counts.total - counts.signedOff;
   const done = doneCounts(counts);
   const depts = departmentRows(appraisals);
+  async function remindDepartment(d: DepartmentRow) {
+    const self = d.waitingSelf.length > 0;
+    const ids = self ? d.waitingSelf : d.waitingRating;
+    const r = await remindCycle(api, c.id, self ? "self_review" : "rating", ids);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't send the reminder", description: refusal(r) });
+    // No Undo: a reminder is a notification already sent (D-68).
+    const n = r.data.reminded;
+    toasts.success({
+      title: "Reminder sent",
+      description: `${d.department} · ${n} ${self ? (n === 1 ? "person" : "people") : n === 1 ? "appraiser" : "appraisers"}, in the app and by email.${(r.data.alreadyToday ?? 0) > 0 ? ` ${r.data.alreadyToday} had been reminded today already.` : ""}`,
+    });
+    reload();
+  }
   const toRatings = today ? daysBetween(today, c.managerReviewDue) : null;
   const tabs: ["overview" | "departments", string, number | undefined, "chart" | "grid"][] = [
     ["overview", "Overview", undefined, "chart"],
@@ -782,7 +823,7 @@ export function HrAppraisalCycle({
           <h2 id="cycle-depts-h" className="px-5 pt-4 pb-3 text-[15px] font-semibold text-ac-fg">
             Departments
           </h2>
-          <Departments rows={depts} selfReview={c.selfReviewEnabled} open={isOpen} />
+          <Departments rows={depts} selfReview={c.selfReviewEnabled} open={isOpen} onRemind={manage && isOpen ? remindDepartment : undefined} />
         </section>
       ) : (
       <>

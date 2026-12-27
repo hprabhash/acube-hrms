@@ -24576,6 +24576,84 @@
     }
    }
   },
+  "/attendance/team/reminders": {
+   "post": {
+    "operationId": "remindTeamCheckIn",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Remind reports who have not checked in today",
+    "description": "UX-C-030 (D-80 (7)): tells each named report who has not checked in today, on a working day of their shift and not on approved leave, in the app and by email, at most once a day per person whoever sends it. Anyone else named is counted in notPending. Audited (reminder.sent).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "team"
+     ],
+     "resourceCheck": "The caller's own current direct reports (app.bound_user_reports); no grant needed."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "reminder.sent",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReminderInput"
+       },
+       "example": {
+        "employeeIds": [
+         "00000000-0000-7000-8000-0000000000a5"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Reminded.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReminderResult"
+        },
+        "example": {
+         "reminded": 1,
+         "alreadyToday": 0,
+         "notPending": 0
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/attendance/today": {
    "get": {
     "operationId": "getAttendanceToday",
@@ -33754,6 +33832,82 @@
     }
    }
   },
+  "/payroll/tax-declarations/reminders": {
+   "post": {
+    "operationId": "remindTaxDeclarations",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Remind employees whose tax declaration is not submitted",
+    "description": "UX-D-039 (D-80 (7)): tells each employee of the declarations list (or each one named) whose declaration for the tax year is not submitted, in the app and by email, at most once a day per person whoever sends it. Audited (reminder.sent).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.salary.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. payroll.salary.manage and payroll.runs.manage also read."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "reminder.sent",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TaxDeclarationReminderInput"
+       },
+       "example": {
+        "taxYear": 2026
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Reminded.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReminderResult"
+        },
+        "example": {
+         "reminded": 12,
+         "alreadyToday": 3,
+         "notPending": 0
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/payroll/tax-declarations/{employeeId}": {
    "parameters": [
     {
@@ -41312,7 +41466,7 @@
      "Policies"
     ],
     "summary": "Remind the people who have not acknowledged",
-    "description": "Tells everyone who has not acknowledged the latest version, in the app (never by email). Once a day per document (409 reminded_recently); a document that asks for no acknowledgement, is archived or has no version is 409 nothing_to_acknowledge. Nobody waiting reminds nobody.",
+    "description": "Tells everyone who has not acknowledged the latest version, in the app and by email where the company sends it. Once a day per document (409 reminded_recently); a document that asks for no acknowledgement, is archived or has no version is 409 nothing_to_acknowledge. Nobody waiting reminds nobody. With employeeIds (UX-E-008, D-80 (7)): only those of them still waiting, each at most once a day per version whoever sends it, instead of the document's once-a-day reminder.",
     "security": [
      {
       "session": [],
@@ -41329,6 +41483,21 @@
     "x-acube-rate-limit": "standard-write",
     "x-acube-sensitivity": "internal",
     "x-acube-audit": "policy.reminded",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReminderInput"
+       },
+       "example": {
+        "employeeIds": [
+         "00000000-0000-7000-8000-0000000000a5"
+        ]
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "description": "Reminded.",
@@ -41359,6 +41528,9 @@
      },
      "409": {
       "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
      },
      "429": {
       "$ref": "#/components/responses/TooManyRequests"
@@ -41842,6 +42014,84 @@
      },
      "409": {
       "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/team/appraisals/reminders": {
+   "post": {
+    "operationId": "remindTeamSelfReviews",
+    "tags": [
+     "Appraisals"
+    ],
+    "summary": "Remind the people I appraise whose self-review waits",
+    "description": "UX-E-413 (D-80 (7)): the appraiser's \"Remind pending\": tells each named person they appraise whose self-review still waits in an open cycle, in the app and by email, at most once a day per person and cycle whoever sends it. Anyone else named is counted in notPending. Audited (reminder.sent).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "team"
+     ],
+     "resourceCheck": "The appraisals the caller is the appraiser of; no grant needed."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "reminder.sent",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReminderInput"
+       },
+       "example": {
+        "employeeIds": [
+         "00000000-0000-7000-8000-0000000000a5"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Reminded.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReminderResult"
+        },
+        "example": {
+         "reminded": 1,
+         "alreadyToday": 0,
+         "notPending": 0
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
      },
      "422": {
       "$ref": "#/components/responses/UnprocessableContent"
@@ -42672,7 +42922,7 @@
      "Appraisals"
     ],
     "summary": "Remind the people the cycle waits for",
-    "description": "Z-39b (KL-166): HR reminds, in the app and by email where the company sends it, the employees whose self-review waits (kind self_review) or the appraisers whose rating waits (kind rating), among the employees the caller covers. Once a day per cycle and kind for the company (409 already_reminded); nobody waiting: 409 nobody_waiting; a closed cycle: 409 cycle_closed.",
+    "description": "Z-39b (KL-166): HR reminds, in the app and by email where the company sends it, the employees whose self-review waits (kind self_review) or the appraisers whose rating waits (kind rating), among the employees the caller covers. Once a day per cycle and kind for the company (409 already_reminded); nobody waiting: 409 nobody_waiting; a closed cycle: 409 cycle_closed. With employeeIds (UX-E-406, D-80 (7)), only those of them, each person at most once a day per cycle and kind whoever sends it; all of them reminded already today: 409 already_reminded.",
     "security": [
      {
       "session": [],
@@ -83196,6 +83446,51 @@
      }
     }
    },
+   "ReminderInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "employeeIds"
+    ],
+    "properties": {
+     "employeeIds": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "The people to remind; each must be one the caller may act on and still waiting (else counted in notPending)."
+     }
+    }
+   },
+   "ReminderResult": {
+    "type": "object",
+    "required": [
+     "reminded",
+     "alreadyToday",
+     "notPending"
+    ],
+    "properties": {
+     "reminded": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many were told now, in the app and by email."
+     },
+     "alreadyToday": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many were already reminded about this today, by anyone; they are not told again."
+     },
+     "notPending": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many the caller may not remind, or who no longer wait for it."
+     }
+    }
+   },
    "AttendanceToday": {
     "type": "object",
     "description": "Z-92d (D-46). Today's attendance counts for the people overview; counts only.",
@@ -89478,6 +89773,32 @@
      }
     }
    },
+   "TaxDeclarationReminderInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "taxYear"
+    ],
+    "properties": {
+     "taxYear": {
+      "type": "integer",
+      "minimum": 2000,
+      "maximum": 2100,
+      "description": "The tax year starting in this year."
+     },
+     "employeeIds": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "The people to remind; left out, everyone whose declaration for the year is not submitted."
+     }
+    }
+   },
    "TaxDeclarationChange": {
     "type": "object",
     "additionalProperties": false,
@@ -93702,7 +94023,17 @@
      "reminded": {
       "type": "integer",
       "minimum": 0,
-      "description": "How many people were reminded in the app."
+      "description": "How many people were reminded."
+     },
+     "alreadyToday": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "With employeeIds, how many were already reminded about this version today (D-80 (7))."
+     },
+     "notPending": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "With employeeIds, how many no longer wait for it."
      }
     }
    },
@@ -94497,6 +94828,17 @@
     "properties": {
      "kind": {
       "$ref": "#/components/schemas/AppraisalReminderKind"
+     },
+     "employeeIds": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "UX-E-406 (D-80 (7)): only these employees (a department's, say): those of them still waiting are reminded (self_review), or their appraisers (rating), each at most once a day per cycle whoever sends it, instead of the cycle's once-a-day reminder of everyone."
      }
     }
    },
@@ -94514,6 +94856,11 @@
       "type": "integer",
       "minimum": 1,
       "description": "How many people were reminded."
+     },
+     "alreadyToday": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "With employeeIds, how many were already reminded about this cycle today (D-80 (7))."
      }
     }
    },

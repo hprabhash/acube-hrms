@@ -61,8 +61,12 @@ export const addPerson = (api: ApiClient, cycleId: string, employeeId: string, r
 export const removePerson = (api: ApiClient, appraisalId: string, reason: string) =>
   call<AppraisalRow>(() => api.POST("/hr/appraisals/{appraisalId}/remove", { params: one(appraisalId), body: { reason } }));
 // Z-39b (KL-166): remind those a cycle waits for, once a day per kind.
-export const remindCycle = (api: ApiClient, cycleId: string, kind: "self_review" | "rating") =>
-  call<Schemas["AppraisalRemindResult"]>(() => api.POST("/hr/appraisal-cycles/{cycleId}/remind", { params: cyc(cycleId), body: { kind } }));
+// UX-E-406 (D-80 (7)): with employeeIds, only those (a department's), each once a day whoever sends it.
+export const remindCycle = (api: ApiClient, cycleId: string, kind: "self_review" | "rating", employeeIds?: string[]) =>
+  call<Schemas["AppraisalRemindResult"]>(() => api.POST("/hr/appraisal-cycles/{cycleId}/remind", { params: cyc(cycleId), body: employeeIds ? { kind, employeeIds } : { kind } }));
+// UX-E-413 (D-80 (7)): the appraiser reminds those they appraise whose self-review waits.
+export const remindTeamSelfReviews = (api: ApiClient, employeeIds: string[]) =>
+  call<Schemas["ReminderResult"]>(() => api.POST("/team/appraisals/reminders", { body: { employeeIds } }));
 export const getSettings = (api: ApiClient) => call<AppraisalSettings>(() => api.GET("/appraisal-settings"));
 export const saveSettings = (api: ApiClient, body: AppraisalSettingsPut, etag: string) =>
   call<AppraisalSettings>(() => api.PUT("/appraisal-settings", { params: { header: { "If-Match": etag } }, body }));
@@ -268,7 +272,15 @@ export function doneCounts(c: AppraisalStageCounts) {
   return { selfReviews: c.total - c.selfReview, ratings: c.hrReview + c.signedOff };
 }
 
-export type DepartmentRow = { department: string; eligible: number; selfReviews: number; ratings: number };
+export type DepartmentRow = {
+  department: string;
+  eligible: number;
+  selfReviews: number;
+  ratings: number;
+  /** UX-E-406: whose self-review waits, and whose rating waits (their appraisers are reminded). */
+  waitingSelf: string[];
+  waitingRating: string[];
+};
 
 /** The appraisals in the cycle by the department they are appraised in (removed ones left out). */
 export function departmentRows(rows: readonly Pick<AppraisalRow, "employee" | "stage" | "removed">[]): DepartmentRow[] {
@@ -276,8 +288,10 @@ export function departmentRows(rows: readonly Pick<AppraisalRow, "employee" | "s
   for (const r of rows) {
     if (r.removed) continue;
     const name = r.employee.department || "No department";
-    const d = by.get(name) ?? { department: name, eligible: 0, selfReviews: 0, ratings: 0 };
+    const d = by.get(name) ?? { department: name, eligible: 0, selfReviews: 0, ratings: 0, waitingSelf: [], waitingRating: [] };
     d.eligible += 1;
+    if (r.stage === "self_review") d.waitingSelf.push(r.employee.employeeId);
+    if (r.stage === "manager_review") d.waitingRating.push(r.employee.employeeId);
     if (r.stage !== "self_review") d.selfReviews += 1;
     if (r.stage === "hr_review" || r.stage === "signed_off") d.ratings += 1;
     by.set(name, d);

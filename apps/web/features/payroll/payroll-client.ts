@@ -310,6 +310,9 @@ export const myTaxStatement = (api: ApiClient, taxYear?: number) => call<TaxStat
 export const myTaxEstimate = (api: ApiClient, taxYear: number) => call<TaxEstimate>(() => api.GET("/me/tax-declaration/estimate", year(taxYear)));
 export const listDeclarations = (api: ApiClient, taxYear?: number) =>
   call<Schemas["TaxDeclarationList"]>(() => api.GET("/payroll/tax-declarations", year(taxYear)));
+// UX-D-039 (D-80 (7)): remind those whose declaration is not submitted, in the app and by email, once a day.
+export const remindDeclarations = (api: ApiClient, taxYear: number) =>
+  call<Schemas["ReminderResult"]>(() => api.POST("/payroll/tax-declarations/reminders", { body: { taxYear } }));
 export const getDeclaration = (api: ApiClient, employeeId: string, taxYear: number) =>
   call<TaxDeclaration>(() => api.GET("/payroll/tax-declarations/{employeeId}", { params: { path: { employeeId }, query: { taxYear } } }));
 export const changeDeclaration = (api: ApiClient, employeeId: string, taxYear: number, body: Schemas["TaxDeclarationChange"]) =>

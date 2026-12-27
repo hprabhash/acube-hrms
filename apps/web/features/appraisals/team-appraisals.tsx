@@ -14,8 +14,8 @@
 // promotion" (outside the owner's simple appraisal).
 import { useMemo, useState, type ReactNode } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { Search, Star } from "lucide-react";
-import { EmptyState, ErrorState, FormDialog, LoadingRows, PageHeader, StatusPill, buttonClass, cardClass, inputClass } from "@/components/app/kit";
+import { Mail, Search, Star } from "lucide-react";
+import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, PageHeader, StatusPill, buttonClass, cardClass, inputClass } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { SortMenu, type SortValue } from "@/components/app/sort-menu";
 import { TableFoot, pageOf } from "@/features/assets/table-parts";
@@ -25,7 +25,7 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { toasts } from "@/components/app/toast";
 import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
-import { countStages, longTextError, rateAppraisal, ratingLine, stageCells, teamAppraisals, type Appraisal } from "./appraisals-client";
+import { countStages, longTextError, rateAppraisal, ratingLine, remindTeamSelfReviews, stageCells, teamAppraisals, type Appraisal } from "./appraisals-client";
 import { AppraisalContent, RatingChips, StageStrip, TextArea, refusal } from "./appraisal-parts";
 
 const DESCRIPTION = "Rate the people you appraise on the cycle's scale, with comments. HR signs each one off; ratings have no effect on pay.";
@@ -141,10 +141,36 @@ export function TeamAppraisals({ api, today = "", tabs }: { api: ApiClient; toda
   const [page, setPage] = useState(0);
   const list = useMemo(() => (state.kind === "ok" ? state.data.data : []), [state]);
   const open = list.find((a) => a.cycle.status === "open")?.cycle ?? list[0]?.cycle;
+  // UX-E-413 (L2737; D-80 (7)): "Remind pending" tells those whose self-review waits in an open cycle, once a day each.
+  const [reminding, setReminding] = useState(false);
+  const pending = [...new Set(list.filter((a) => a.cycle.status === "open" && a.stage === "self_review").map((a) => a.employee.employeeId))];
+  async function remindPending() {
+    setReminding(true);
+    const r = await remindTeamSelfReviews(api, pending);
+    setReminding(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't send the reminders", description: refusal(r) });
+    // No Undo: a reminder is a notification already sent (D-68).
+    const n = r.data.reminded;
+    if (n === 0) return void toasts.success({ title: "Already reminded today", description: "They were reminded today already. One reminder a day." });
+    toasts.success({
+      title: "Reminders sent",
+      description: `${n} ${n === 1 ? "person was" : "people were"} reminded in the app and by email.${r.data.alreadyToday > 0 ? ` ${r.data.alreadyToday} had been reminded today already.` : ""}`,
+    });
+  }
   const header = (
     <PageHeader
       title="Team appraisals"
       description={DESCRIPTION}
+      actions={
+        pending.length > 0 && (
+          <button type="button" className={buttonClass} disabled={reminding} onClick={() => void remindPending()}>
+            <Busy busy={reminding} label="Reminding…" icon={Mail}>
+              Remind pending ({pending.length})
+            </Busy>
+          </button>
+        )
+      }
       stats={open && <StageStrip cells={stageCells({ cycle: open, today, counts: countStages(list.filter((a) => a.cycle.id === open.id)) })} />}
       tabs={tabs}
     />

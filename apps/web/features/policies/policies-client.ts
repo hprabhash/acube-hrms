@@ -80,8 +80,9 @@ export const savePolicyDraft = (api: ApiClient, documentId: string, etag: string
 export const discardPolicyDraft = (api: ApiClient, documentId: string) =>
   call<void>(() => api.DELETE("/hr/policies/{documentId}/draft", { params: doc(documentId) }));
 export const audienceOptions = (api: ApiClient) => call<Schemas["PolicyAudienceOptions"]>(() => api.GET("/hr/policy-audiences"));
-export const remindPending = (api: ApiClient, documentId: string) =>
-  call<Schemas["PolicyReminderResult"]>(() => api.POST("/hr/policies/{documentId}/remind", { params: doc(documentId) }));
+// UX-E-008 (D-80 (7)): with employeeIds, only those people, each once a day whoever sends it.
+export const remindPending = (api: ApiClient, documentId: string, employeeIds?: string[]) =>
+  call<Schemas["PolicyReminderResult"]>(() => api.POST("/hr/policies/{documentId}/remind", { params: doc(documentId), body: employeeIds ? { employeeIds } : undefined }));
 export const getSettings = (api: ApiClient) => call<PolicySettings>(() => api.GET("/policy-document-settings"));
 export type PolicySettingsPut = Schemas["PolicySettingsPut"];
 export const saveSettings = (api: ApiClient, body: PolicySettingsPut, etag: string) =>

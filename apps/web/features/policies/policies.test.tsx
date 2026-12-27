@@ -172,6 +172,44 @@ function hrApi(over: (c: { url: string; method: string; body: unknown; headers: 
   });
 }
 
+// UX-E-008 (D-80 (7); Handbook.dc.html L2775, L1273): per-row Remind, then "Reminded"; select
+// waiting people and remind them together; each person once a day whoever sends it.
+describe("UX-E-008 per-person policy reminders", () => {
+  async function openAcks() {
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Employee handbook/ }));
+    const detail = await screen.findByRole("region", { name: "Employee handbook" });
+    await user.click(within(detail).getByRole("tab", { name: /Acknowledgements/ }));
+    return { user, detail };
+  }
+
+  it("reminds one person from their row", async () => {
+    const { api, calls } = hrApi((c) => (c.url === "/hr/policies/d1/remind" ? [200, { reminded: 1, alreadyToday: 0, notPending: 0 }] : undefined));
+    const { container } = render(<HrPolicies api={api} timeZone="Asia/Kolkata" today="2026-12-17" />);
+    const { user, detail } = await openAcks();
+    await user.click(within(detail).getByRole("button", { name: "Remind Ravi K" }));
+    expect(await screen.findByRole("status", { name: "Reminder sent to Ravi K" })).toBeTruthy();
+    expect(calls.at(-1)).toMatchObject({ url: "/hr/policies/d1/remind", method: "POST", body: { employeeIds: ["e2"] } });
+    expect(within(within(detail).getByRole("row", { name: /Ravi K/ })).getByText("Reminded")).toBeTruthy();
+    expect(within(detail).getByRole("button", { name: "Remind Meera S" })).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("reminds the people selected together, and says who was reminded today already", async () => {
+    const { api, calls } = hrApi((c) => (c.url === "/hr/policies/d1/remind" ? [200, { reminded: 1, alreadyToday: 1, notPending: 0 }] : undefined));
+    render(<HrPolicies api={api} timeZone="Asia/Kolkata" today="2026-12-17" />);
+    const { user, detail } = await openAcks();
+    expect(within(detail).queryByRole("button", { name: /selected/ })).toBeNull();
+    await user.click(within(detail).getByRole("checkbox", { name: "Select all waiting" }));
+    await user.click(within(detail).getByRole("button", { name: "Remind 2 selected" }));
+    const toast = await screen.findByRole("status", { name: "Reminders sent" });
+    expect(toast.textContent).toContain("1 person was reminded in the app and by email. 1 had been reminded today already.");
+    expect(calls.at(-1)?.body).toEqual({ employeeIds: ["e2", "e3"] });
+    expect(within(detail).queryByRole("button", { name: /selected/ })).toBeNull();
+    expect(within(detail).queryByRole("checkbox", { name: "Select Ravi K" })).toBeNull();
+  });
+});
+
 describe("HrPolicies", () => {
   it("lists the documents, shows who has not acknowledged and reminds them", async () => {
     const { api, calls } = hrApi((c) => (c.url === "/hr/policies/d1/remind" ? [200, { reminded: 2 }] : undefined));
@@ -194,7 +232,7 @@ describe("HrPolicies", () => {
     expect(await axeViolations(container)).toEqual([]);
     await user.click(within(detail).getByRole("button", { name: "Remind 2 waiting" }));
     // The outcome is a toast (D-68): its title names it, the sentence says what happened.
-    expect((await screen.findByRole("status", { name: "Reminders sent" })).textContent).toContain("2 people were reminded in the app.");
+    expect((await screen.findByRole("status", { name: "Reminders sent" })).textContent).toContain("2 people were reminded in the app and by email.");
     expect(calls.some((c) => c.method === "POST" && c.url === "/hr/policies/d1/remind")).toBe(true);
   });
 
