@@ -72,7 +72,7 @@ func TestTextEncoding(t *testing.T) {
 			t.Errorf("missing %q in\n%s", want, plain)
 		}
 	}
-	if strings.Contains(string(b), "(a") || !strings.Contains(string(b), "> Tj") {
+	if strings.Contains(string(b), ") Tj") || !strings.Contains(string(b), "> Tj") {
 		t.Error("the file holds glyph numbers, not literal text")
 	}
 	reg, bold := fontFor(false), fontFor(true)
@@ -142,6 +142,13 @@ func TestFontSubset(t *testing.T) {
 	}
 	if b := f.glyph('B'); len(sub.glyphData(b)) != 0 {
 		t.Error("an unused glyph is left empty")
+	}
+	// The whole file sums to 0xB1B0AFBA (head's checkSumAdjustment), and it has a version 3 post table.
+	if sum := checksum(file); sum != 0xB1B0AFBA {
+		t.Errorf("file checksum %#x, want 0xB1B0AFBA", sum)
+	}
+	if post := sub.tables["post"]; len(post) != 32 || post[0] != 0 || post[1] != 3 {
+		t.Errorf("post table %x", post)
 	}
 }
 

@@ -8,7 +8,8 @@ import (
 	"unicode/utf16"
 )
 
-// usedGlyphs is font i's drawn glyphs in order; a font drew nothing gets .notdef alone.
+// usedGlyphs is font i's drawn glyphs in order (none when the font drew nothing; the subset
+// always keeps .notdef).
 func (d *Doc) usedGlyphs(i int) []uint16 {
 	gs := make([]uint16, 0, len(d.used[i])+1)
 	for g := range d.used[i] {

@@ -128,6 +128,13 @@ func parseTTF(b []byte, name string) (*ttFont, error) {
 			f.tables[t] = raw[t]
 		}
 	}
+	// A version 3 post table (no glyph names; 32 bytes) with the font's own italic angle and
+	// underline metrics: some printer drivers and font converters want a post table.
+	if p := raw["post"]; len(p) >= 32 {
+		post := append([]byte(nil), p[:32]...)
+		binary.BigEndian.PutUint32(post, 0x00030000)
+		f.tables["post"] = post
+	}
 	return f, nil
 }
 
@@ -327,7 +334,13 @@ func sfnt(tables map[string][]byte) []byte {
 	}
 	out.Write(hdr)
 	out.Write(body.Bytes())
-	return out.Bytes()
+	file := out.Bytes()
+	// head's checkSumAdjustment: 0xB1B0AFBA less the whole file's checksum (taken with it at 0, as
+	// head's own table checksum above was).
+	if at, ok := headAt(hdr, n); ok {
+		binary.BigEndian.PutUint32(file[at+8:], 0xB1B0AFBA-checksum(file))
+	}
+	return file
 }
 
 func log2(n int) int {
@@ -356,4 +369,15 @@ func deflate(b []byte) []byte {
 	_, _ = w.Write(b)
 	_ = w.Close()
 	return out.Bytes()
+}
+
+// headAt is where the head table starts in a file whose table directory is hdr.
+func headAt(hdr []byte, n int) (int, bool) {
+	for i := range n {
+		r := hdr[12+16*i:]
+		if string(r[:4]) == "head" {
+			return int(binary.BigEndian.Uint32(r[8:])), true
+		}
+	}
+	return 0, false
 }
