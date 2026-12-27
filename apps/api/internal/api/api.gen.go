@@ -261,6 +261,42 @@ func (e AdvancesReportRowKind) Valid() bool {
 	}
 }
 
+// Defines values for AnnouncementIcon.
+const (
+	AnnouncementIconAlert      AnnouncementIcon = "alert"
+	AnnouncementIconCalendar   AnnouncementIcon = "calendar"
+	AnnouncementIconGraduation AnnouncementIcon = "graduation"
+	AnnouncementIconMegaphone  AnnouncementIcon = "megaphone"
+	AnnouncementIconPalm       AnnouncementIcon = "palm"
+	AnnouncementIconParty      AnnouncementIcon = "party"
+	AnnouncementIconReceipt    AnnouncementIcon = "receipt"
+	AnnouncementIconStar       AnnouncementIcon = "star"
+)
+
+// Valid indicates whether the value is a known member of the AnnouncementIcon enum.
+func (e AnnouncementIcon) Valid() bool {
+	switch e {
+	case AnnouncementIconAlert:
+		return true
+	case AnnouncementIconCalendar:
+		return true
+	case AnnouncementIconGraduation:
+		return true
+	case AnnouncementIconMegaphone:
+		return true
+	case AnnouncementIconPalm:
+		return true
+	case AnnouncementIconParty:
+		return true
+	case AnnouncementIconReceipt:
+		return true
+	case AnnouncementIconStar:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AnnouncementStatus.
 const (
 	AnnouncementStatusArchived  AnnouncementStatus = "archived"
@@ -6883,11 +6919,14 @@ type Announcement struct {
 	Audience   AnnouncementAudience `json:"audience"`
 
 	// AudienceSize The active users it is addressed to now.
-	AudienceSize   *int               `json:"audienceSize"`
-	Body           string             `json:"body"`
-	EmailRequested bool               `json:"emailRequested"`
-	Id             openapi_types.UUID `json:"id"`
-	Pinned         bool               `json:"pinned"`
+	AudienceSize   *int   `json:"audienceSize"`
+	Body           string `json:"body"`
+	EmailRequested bool   `json:"emailRequested"`
+
+	// Icon The post's icon (UX-E-214, D-79; Announcements.dc.html POSTS): a general notice, a date, a holiday, pay or tax, appraisals, an alert, training, or a celebration. Posts made before it have the megaphone.
+	Icon   AnnouncementIcon   `json:"icon"`
+	Id     openapi_types.UUID `json:"id"`
+	Pinned bool               `json:"pinned"`
 
 	// PublishAt When a scheduled post goes out.
 	PublishAt   *time.Time `json:"publishAt"`
@@ -6932,6 +6971,9 @@ type AnnouncementFeed struct {
 	Unread int                `json:"unread"`
 }
 
+// AnnouncementIcon The post's icon (UX-E-214, D-79; Announcements.dc.html POSTS): a general notice, a date, a holiday, pay or tax, appraisals, an alert, training, or a celebration. Posts made before it have the megaphone.
+type AnnouncementIcon string
+
 // AnnouncementInput defines model for AnnouncementInput.
 type AnnouncementInput struct {
 	Audience AnnouncementAudienceInput `json:"audience"`
@@ -6941,7 +6983,10 @@ type AnnouncementInput struct {
 
 	// EmailRequested Stored and shown as "Email requested"; email delivery waits for the notification unit (KL-108).
 	EmailRequested bool `json:"emailRequested"`
-	Pinned         bool `json:"pinned"`
+
+	// Icon The post's icon; the megaphone when left out.
+	Icon   *AnnouncementIcon `json:"icon,omitempty"`
+	Pinned bool              `json:"pinned"`
 
 	// PublishAt For when = schedule; in the future and at most a year ahead. Ignored otherwise.
 	PublishAt *time.Time `json:"publishAt"`
@@ -10692,14 +10737,17 @@ type FamilyRelation string
 
 // FeedAnnouncement A published post addressed to the caller.
 type FeedAnnouncement struct {
-	Audience    AnnouncementAudience `json:"audience"`
-	Body        string               `json:"body"`
-	Id          openapi_types.UUID   `json:"id"`
-	Pinned      bool                 `json:"pinned"`
-	PublishedAt time.Time            `json:"publishedAt"`
-	Read        bool                 `json:"read"`
-	ReadAt      *time.Time           `json:"readAt"`
-	Title       string               `json:"title"`
+	Audience AnnouncementAudience `json:"audience"`
+	Body     string               `json:"body"`
+
+	// Icon The post's icon (UX-E-214, D-79; Announcements.dc.html POSTS): a general notice, a date, a holiday, pay or tax, appraisals, an alert, training, or a celebration. Posts made before it have the megaphone.
+	Icon        AnnouncementIcon   `json:"icon"`
+	Id          openapi_types.UUID `json:"id"`
+	Pinned      bool               `json:"pinned"`
+	PublishedAt time.Time          `json:"publishedAt"`
+	Read        bool               `json:"read"`
+	ReadAt      *time.Time         `json:"readAt"`
+	Title       string             `json:"title"`
 }
 
 // FieldError defines model for FieldError.

@@ -92,7 +92,7 @@ const (
 	outAt     = `CASE WHEN app.announcement_state(a.status, a.publish_at) = 'published' THEN coalesce(a.published_at, a.publish_at) ELSE a.published_at END`
 )
 
-const postSelect = `SELECT a.id, a.title, a.body, ` + audienceCols + `, a.pinned, a.email_requested, ` + stateExpr + `, a.publish_at, ` + outAt + `,
+const postSelect = `SELECT a.id, a.title, a.body, ` + audienceCols + `, a.pinned, a.email_requested, a.icon, ` + stateExpr + `, a.publish_at, ` + outAt + `,
 	a.archived_at, (SELECT count(*) FROM announcement_reads r WHERE r.tenant_id = a.tenant_id AND r.announcement_id = a.id),
 	app.announcement_audience_size(a.id), a.updated_at, a.version` + audienceJoins
 
@@ -101,13 +101,13 @@ func scanPosts(rows pgx.Rows) ([]api.Announcement, error) {
 	out := []api.Announcement{}
 	for rows.Next() {
 		var p api.Announcement
-		var kind, status string
+		var kind, status, icon string
 		var version int
-		if err := rows.Scan(&p.Id, &p.Title, &p.Body, &kind, &p.Audience.Id, &p.Audience.Name, &p.Pinned, &p.EmailRequested, &status,
+		if err := rows.Scan(&p.Id, &p.Title, &p.Body, &kind, &p.Audience.Id, &p.Audience.Name, &p.Pinned, &p.EmailRequested, &icon, &status,
 			&p.PublishAt, &p.PublishedAt, &p.ArchivedAt, &p.Reads, &p.AudienceSize, &p.UpdatedAt, &version); err != nil {
 			return nil, err
 		}
-		p.Audience.Kind, p.Status, p.Version = api.AudienceKind(kind), api.AnnouncementStatus(status), etag(version)
+		p.Audience.Kind, p.Status, p.Version, p.Icon = api.AudienceKind(kind), api.AnnouncementStatus(status), etag(version), api.AnnouncementIcon(icon)
 		out = append(out, p)
 	}
 	return out, rows.Err()
@@ -128,7 +128,7 @@ func readPost(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Announc
 	return list[0], nil
 }
 
-const feedSelect = `SELECT a.id, a.title, a.body, ` + audienceCols + `, a.pinned, coalesce(a.published_at, a.publish_at), r.read_at` + audienceJoins + `
+const feedSelect = `SELECT a.id, a.title, a.body, ` + audienceCols + `, a.pinned, a.icon, coalesce(a.published_at, a.publish_at), r.read_at` + audienceJoins + `
 	LEFT JOIN announcement_reads r ON r.tenant_id = a.tenant_id AND r.announcement_id = a.id AND r.user_id = app.current_user_id()
 	WHERE app.announcement_state(a.status, a.publish_at) = 'published' AND app.bound_user_in_audience(a.audience_kind, a.branch_id, a.department_id) `
 
@@ -141,11 +141,11 @@ func readFeed(ctx context.Context, tx db.Tx, where string, args ...any) ([]api.F
 	out := []api.FeedAnnouncement{}
 	for rows.Next() {
 		var p api.FeedAnnouncement
-		var kind string
-		if err := rows.Scan(&p.Id, &p.Title, &p.Body, &kind, &p.Audience.Id, &p.Audience.Name, &p.Pinned, &p.PublishedAt, &p.ReadAt); err != nil {
+		var kind, icon string
+		if err := rows.Scan(&p.Id, &p.Title, &p.Body, &kind, &p.Audience.Id, &p.Audience.Name, &p.Pinned, &icon, &p.PublishedAt, &p.ReadAt); err != nil {
 			return nil, err
 		}
-		p.Audience.Kind, p.Read = api.AudienceKind(kind), p.ReadAt != nil
+		p.Audience.Kind, p.Read, p.Icon = api.AudienceKind(kind), p.ReadAt != nil, api.AnnouncementIcon(icon)
 		out = append(out, p)
 	}
 	return out, rows.Err()
@@ -252,7 +252,7 @@ func (h *Handlers) ListAnnouncements(ctx context.Context, req api.ListAnnounceme
 
 // fields are a post's values for the database, checked.
 type fields struct {
-	title, body, kind, status string
+	title, body, kind, status, icon string
 	branch, department        *openapi_types.UUID
 	publishAt                 *time.Time
 }
@@ -261,7 +261,14 @@ type fields struct {
 // pointer: lengths, an active branch or department of the company, and a schedule in the future
 // and at most a year ahead.
 func check(ctx context.Context, tx db.Tx, in api.AnnouncementInput) (fields, error) {
-	f := fields{title: strings.TrimSpace(in.Title), body: strings.TrimSpace(in.Body), kind: string(in.Audience.Kind)}
+	f := fields{title: strings.TrimSpace(in.Title), body: strings.TrimSpace(in.Body), kind: string(in.Audience.Kind), icon: string(api.AnnouncementIconMegaphone)}
+	// UX-E-214 (D-79): the post's icon, the megaphone when none is given.
+	if in.Icon != nil {
+		if !in.Icon.Valid() {
+			return f, module.Invalid("/icon", "unknown", "Choose one of the icons.")
+		}
+		f.icon = string(*in.Icon)
+	}
 	if n := len([]rune(f.title)); n < 1 || n > 120 {
 		return f, module.Invalid("/title", "length", "Give a title of 1 to 120 characters.")
 	}
@@ -352,9 +359,9 @@ func (h *Handlers) CreateAnnouncement(ctx context.Context, req api.CreateAnnounc
 			return err
 		}
 		var id openapi_types.UUID
-		if err := tx.QueryRow(ctx, `INSERT INTO announcements (tenant_id, title, body, audience_kind, branch_id, department_id, pinned, email_requested, status, publish_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-			b.TenantID, f.title, f.body, f.kind, f.branch, f.department, req.Body.Pinned, req.Body.EmailRequested, f.status, f.publishAt).Scan(&id); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO announcements (tenant_id, title, body, audience_kind, branch_id, department_id, pinned, email_requested, status, publish_at, icon)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+			b.TenantID, f.title, f.body, f.kind, f.branch, f.department, req.Body.Pinned, req.Body.EmailRequested, f.status, f.publishAt, f.icon).Scan(&id); err != nil {
 			return err
 		}
 		if f.status == "published" {
@@ -413,8 +420,8 @@ func (h *Handlers) UpdateAnnouncement(ctx context.Context, req api.UpdateAnnounc
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE announcements SET title = $2, body = $3, audience_kind = $4, branch_id = $5, department_id = $6,
-			pinned = $7, email_requested = $8, status = $9, publish_at = $10 WHERE id = $1`,
-			req.AnnouncementId, f.title, f.body, f.kind, f.branch, f.department, req.Body.Pinned, req.Body.EmailRequested, f.status, f.publishAt); err != nil {
+			pinned = $7, email_requested = $8, status = $9, publish_at = $10, icon = $11 WHERE id = $1`,
+			req.AnnouncementId, f.title, f.body, f.kind, f.branch, f.department, req.Body.Pinned, req.Body.EmailRequested, f.status, f.publishAt, f.icon); err != nil {
 			return err
 		}
 		if out, err = readPost(ctx, tx, req.AnnouncementId); err != nil {

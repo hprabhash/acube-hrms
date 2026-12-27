@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00262
+- **Schema version:** migration 00264
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 229 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 782 functions of schema `app`.
@@ -8028,29 +8028,30 @@ A company announcement to everyone, a branch or a department: draft, scheduled, 
 
 - **Row-level security:** yes
 - **Data class:** Internal
-- **Grants:** `acube_app` INSERT (audience_kind, body, branch_id, department_id, email_requested, id, pinned, publish_at, status, tenant_id, title), UPDATE (audience_kind, body, branch_id, department_id, email_requested, pinned, publish_at, status, title); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` INSERT (audience_kind, body, branch_id, department_id, email_requested, icon, id, pinned, publish_at, status, tenant_id, title), UPDATE (audience_kind, body, branch_id, department_id, email_requested, icon, pinned, publish_at, status, title); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column            | Type                       | Null | Default    |
-| ----------------- | -------------------------- | ---- | ---------- |
-| `id`              | `uuid`                     | no   | `uuidv7()` |
-| `tenant_id`       | `uuid`                     | no   |            |
-| `title`           | `text`                     | no   |            |
-| `body`            | `text`                     | no   |            |
-| `audience_kind`   | `text`                     | no   |            |
-| `branch_id`       | `uuid`                     | yes  |            |
-| `department_id`   | `uuid`                     | yes  |            |
-| `pinned`          | `boolean`                  | no   | `false`    |
-| `email_requested` | `boolean`                  | no   | `false`    |
-| `status`          | `text`                     | no   |            |
-| `publish_at`      | `timestamp with time zone` | yes  |            |
-| `published_at`    | `timestamp with time zone` | yes  |            |
-| `archived_at`     | `timestamp with time zone` | yes  |            |
-| `archived_from`   | `text`                     | yes  |            |
-| `created_by`      | `uuid`                     | no   |            |
-| `updated_by`      | `uuid`                     | no   |            |
-| `version`         | `integer`                  | no   | `1`        |
-| `created_at`      | `timestamp with time zone` | no   | `now()`    |
-| `updated_at`      | `timestamp with time zone` | no   | `now()`    |
+| Column            | Type                       | Null | Default             | Description                                                            |
+| ----------------- | -------------------------- | ---- | ------------------- | ---------------------------------------------------------------------- |
+| `id`              | `uuid`                     | no   | `uuidv7()`          |                                                                        |
+| `tenant_id`       | `uuid`                     | no   |                     |                                                                        |
+| `title`           | `text`                     | no   |                     |                                                                        |
+| `body`            | `text`                     | no   |                     |                                                                        |
+| `audience_kind`   | `text`                     | no   |                     |                                                                        |
+| `branch_id`       | `uuid`                     | yes  |                     |                                                                        |
+| `department_id`   | `uuid`                     | yes  |                     |                                                                        |
+| `pinned`          | `boolean`                  | no   | `false`             |                                                                        |
+| `email_requested` | `boolean`                  | no   | `false`             |                                                                        |
+| `status`          | `text`                     | no   |                     |                                                                        |
+| `publish_at`      | `timestamp with time zone` | yes  |                     |                                                                        |
+| `published_at`    | `timestamp with time zone` | yes  |                     |                                                                        |
+| `archived_at`     | `timestamp with time zone` | yes  |                     |                                                                        |
+| `archived_from`   | `text`                     | yes  |                     |                                                                        |
+| `created_by`      | `uuid`                     | no   |                     |                                                                        |
+| `updated_by`      | `uuid`                     | no   |                     |                                                                        |
+| `version`         | `integer`                  | no   | `1`                 |                                                                        |
+| `created_at`      | `timestamp with time zone` | no   | `now()`             |                                                                        |
+| `updated_at`      | `timestamp with time zone` | no   | `now()`             |                                                                        |
+| `icon`            | `text`                     | no   | `'megaphone'::text` | The post's icon (UX-E-214, D-79); the megaphone for posts made before. |
 
 Constraints and indexes:
 
@@ -8070,6 +8071,7 @@ Constraints and indexes:
 - Check `announcements_check3`: `CHECK (((status <> 'published'::text) OR (published_at IS NOT NULL)))`
 - Check `announcements_check4`: `CHECK (((status = 'archived'::text) = ((archived_at IS NOT NULL) AND (archived_from IS NOT NULL))))`
 - Check `announcements_check5`: `CHECK (((archived_from IS DISTINCT FROM 'published'::text) OR (published_at IS NOT NULL) OR (publish_at IS NOT NULL)))`
+- Check `announcements_icon_check`: `CHECK ((icon = ANY (ARRAY['megaphone'::text, 'calendar'::text, 'palm'::text, 'receipt'::text, 'star'::text, 'alert'::text, 'graduation'::text, 'party'::text])))`
 - Check `announcements_status_check`: `CHECK ((status = ANY (ARRAY['draft'::text, 'scheduled'::text, 'published'::text, 'archived'::text])))`
 - Check `announcements_title_check`: `CHECK (((length(btrim(title)) >= 1) AND (length(btrim(title)) <= 120)))`
 - Check `announcements_version_check`: `CHECK ((version >= 1))`
@@ -8855,7 +8857,7 @@ Constraints and indexes:
 - Foreign key `helpdesk_tickets_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Foreign key `helpdesk_tickets_tenant_id_requester_employee_id_fkey`: `FOREIGN KEY (tenant_id, requester_employee_id) REFERENCES employees(tenant_id, id)`
 - Foreign key `helpdesk_tickets_tenant_id_requester_user_id_fkey`: `FOREIGN KEY (tenant_id, requester_user_id) REFERENCES users(tenant_id, id)`
-- Check `helpdesk_tickets_category_check`: `CHECK ((category = ANY (ARRAY['it'::text, 'hr'::text, 'payroll'::text, 'facilities'::text])))`
+- Check `helpdesk_tickets_category_check`: `CHECK ((category = ANY (ARRAY['it'::text, 'hr'::text, 'payroll'::text, 'facilities'::text, 'reports'::text])))`
 - Check `helpdesk_tickets_check`: `CHECK ((assignee_user_id IS DISTINCT FROM requester_user_id))`
 - Check `helpdesk_tickets_check1`: `CHECK (((status <> ALL (ARRAY['in_progress'::text, 'waiting'::text])) OR (assignee_user_id IS NOT NULL)))`
 - Check `helpdesk_tickets_check2`: `CHECK (((status <> 'resolved'::text) OR (resolved_at IS NOT NULL)))`

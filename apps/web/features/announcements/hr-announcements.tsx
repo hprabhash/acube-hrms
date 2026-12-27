@@ -12,7 +12,7 @@ import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, Plus } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFirstErrorFocus } from "@/components/app/first-error-focus";
-import { Busy, buttonClass, cardClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass } from "@/components/app/kit";
+import { Busy, buttonClass, cardClass, EmptyState, ErrorState, IconTip, inputClass, LoadingRows, PageHeader, primaryClass } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
@@ -49,7 +49,7 @@ import {
   type Field,
   type When,
 } from "./announcement-logic";
-import { ghostSmall, PinnedChip, PostIcon, postCardClass, Problem, Segment, segOptionClass, segTrackClass, StatusBadge } from "./announcement-parts";
+import { ghostSmall, PinnedChip, POST_ICONS, PostIcon, postCardClass, Problem, Segment, segOptionClass, segTrackClass, StatusBadge } from "./announcement-parts";
 import { toasts } from "@/components/app/toast";
 
 // IMP-136: a post published now notifies its readers (IMP-135); one that comes out on its own at
@@ -204,7 +204,7 @@ function PostCard({ post: p, timeZone, now, busy, onAct, onEdit }: { post: Post;
   const open = p.status === "draft" || p.status === "scheduled";
   return (
     <article aria-labelledby={id} className={cn(postCardClass, "max-sm:flex-wrap")}>
-      <PostIcon />
+      <PostIcon icon={p.icon} />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <h2 id={id} className="text-[14px] font-semibold break-words text-ac-fg">
@@ -470,6 +470,35 @@ function AnnouncementForm({
                 {err("publishAt")}
               </div>
             )}
+            {/* UX-E-214 (D-79): the post's icon, drawn on its tile in every list. */}
+            <div className="grid gap-1.5">
+              <span id={`${ids.pin}-icon`} className={label}>
+                Icon
+              </span>
+              <RadioGroup aria-labelledby={`${ids.pin}-icon`} className="flex flex-wrap gap-1.5">
+                {POST_ICONS.map((i) => {
+                  const on = draft.icon === i.id;
+                  const Icon = i.icon;
+                  return (
+                    <IconTip key={i.id} tip={i.label}>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        aria-label={i.label}
+                        onClick={() => set({ icon: i.id })}
+                        className={cn(
+                          "ac-hit grid size-9 place-items-center rounded-[9px] border outline-none transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                          on ? "border-ac-primary bg-ac-primary-soft text-ac-primary-soft-fg" : "border-ac-border bg-ac-card text-ac-fg-2 hover:bg-ac-surface-2",
+                        )}
+                      >
+                        <Icon aria-hidden="true" className="size-4" strokeWidth={1.9} />
+                      </button>
+                    </IconTip>
+                  );
+                })}
+              </RadioGroup>
+            </div>
             <label htmlFor={ids.pin} className="flex cursor-pointer items-center gap-3 rounded-lg border border-ac-border bg-ac-surface-2 px-3 py-2.5">
               <span className="flex-1 text-[13px] text-ac-fg">Pin to the top</span>
               <Switch id={ids.pin} checked={draft.pinned} onCheckedChange={(v) => set({ pinned: v })} />

@@ -38736,6 +38736,7 @@
             "name": null
            },
            "pinned": true,
+           "icon": "palm",
            "publishedAt": "2026-12-15T04:30:00Z",
            "read": false,
            "readAt": null
@@ -38815,6 +38816,7 @@
           "name": null
          },
          "pinned": true,
+         "icon": "palm",
          "publishedAt": "2026-12-15T04:30:00Z",
          "read": true,
          "readAt": "2026-12-15T05:00:00Z"
@@ -38897,6 +38899,7 @@
            },
            "pinned": true,
            "emailRequested": false,
+           "icon": "palm",
            "status": "published",
            "publishAt": null,
            "publishedAt": "2026-12-15T04:30:00Z",
@@ -38971,6 +38974,7 @@
         },
         "pinned": true,
         "emailRequested": false,
+        "icon": "palm",
         "when": "now"
        }
       }
@@ -39006,6 +39010,7 @@
          },
          "pinned": true,
          "emailRequested": false,
+         "icon": "palm",
          "status": "published",
          "publishAt": null,
          "publishedAt": "2026-12-15T04:30:00Z",
@@ -39094,6 +39099,7 @@
         },
         "pinned": true,
         "emailRequested": false,
+        "icon": "palm",
         "when": "draft"
        }
       }
@@ -39126,6 +39132,7 @@
          },
          "pinned": true,
          "emailRequested": false,
+         "icon": "palm",
          "status": "draft",
          "publishAt": null,
          "publishedAt": null,
@@ -39227,6 +39234,7 @@
          },
          "pinned": true,
          "emailRequested": false,
+         "icon": "palm",
          "status": "published",
          "publishAt": null,
          "publishedAt": "2026-12-15T04:30:00Z",
@@ -39319,6 +39327,7 @@
          },
          "pinned": true,
          "emailRequested": false,
+         "icon": "palm",
          "status": "published",
          "publishAt": null,
          "publishedAt": "2026-12-15T04:30:00Z",
@@ -39411,6 +39420,7 @@
          },
          "pinned": false,
          "emailRequested": false,
+         "icon": "palm",
          "status": "published",
          "publishAt": null,
          "publishedAt": "2026-12-15T04:30:00Z",
@@ -39503,6 +39513,7 @@
          },
          "pinned": true,
          "emailRequested": false,
+         "icon": "palm",
          "status": "archived",
          "publishAt": null,
          "publishedAt": "2026-12-15T04:30:00Z",
@@ -39595,6 +39606,7 @@
          },
          "pinned": true,
          "emailRequested": false,
+         "icon": "palm",
          "status": "published",
          "publishAt": null,
          "publishedAt": "2026-12-15T04:30:00Z",
@@ -91927,6 +91939,30 @@
      }
     }
    },
+   "AnnouncementIcon": {
+    "type": "string",
+    "enum": [
+     "megaphone",
+     "calendar",
+     "palm",
+     "receipt",
+     "star",
+     "alert",
+     "graduation",
+     "party"
+    ],
+    "x-enum-varnames": [
+     "AnnouncementIconMegaphone",
+     "AnnouncementIconCalendar",
+     "AnnouncementIconPalm",
+     "AnnouncementIconReceipt",
+     "AnnouncementIconStar",
+     "AnnouncementIconAlert",
+     "AnnouncementIconGraduation",
+     "AnnouncementIconParty"
+    ],
+    "description": "The post's icon (UX-E-214, D-79; Announcements.dc.html POSTS): a general notice, a date, a holiday, pay or tax, appraisals, an alert, training, or a celebration. Posts made before it have the megaphone."
+   },
    "AudienceKind": {
     "type": "string",
     "enum": [
@@ -91973,11 +92009,15 @@
      "body",
      "audience",
      "pinned",
+     "icon",
      "publishedAt",
      "read",
      "readAt"
     ],
     "properties": {
+     "icon": {
+      "$ref": "#/components/schemas/AnnouncementIcon"
+     },
      "id": {
       "type": "string",
       "format": "uuid"
@@ -92048,6 +92088,7 @@
      "audience",
      "pinned",
      "emailRequested",
+     "icon",
      "status",
      "publishAt",
      "publishedAt",
@@ -92058,6 +92099,9 @@
      "version"
     ],
     "properties": {
+     "icon": {
+      "$ref": "#/components/schemas/AnnouncementIcon"
+     },
      "id": {
       "type": "string",
       "format": "uuid"
@@ -92226,6 +92270,10 @@
      "emailRequested": {
       "type": "boolean",
       "description": "Stored and shown as \"Email requested\"; email delivery waits for the notification unit (KL-108)."
+     },
+     "icon": {
+      "$ref": "#/components/schemas/AnnouncementIcon",
+      "description": "The post's icon; the megaphone when left out."
      },
      "when": {
       "$ref": "#/components/schemas/AnnouncementWhen"

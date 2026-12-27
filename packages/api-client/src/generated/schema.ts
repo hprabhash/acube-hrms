@@ -12531,6 +12531,7 @@ export type components = {
             readonly audienceSize: number | null;
             readonly body: string;
             readonly emailRequested: boolean;
+            readonly icon: components["schemas"]["AnnouncementIcon"];
             /** Format: uuid */
             readonly id: string;
             readonly pinned: boolean;
@@ -12571,12 +12572,19 @@ export type components = {
             readonly data: readonly components["schemas"]["FeedAnnouncement"][];
             readonly unread: number;
         };
+        /**
+         * @description The post's icon (UX-E-214, D-79; Announcements.dc.html POSTS): a general notice, a date, a holiday, pay or tax, appraisals, an alert, training, or a celebration. Posts made before it have the megaphone.
+         * @enum {string}
+         */
+        readonly AnnouncementIcon: "megaphone" | "calendar" | "palm" | "receipt" | "star" | "alert" | "graduation" | "party";
         readonly AnnouncementInput: {
             readonly audience: components["schemas"]["AnnouncementAudienceInput"];
             /** @description Plain text. */
             readonly body: string;
             /** @description Stored and shown as "Email requested"; email delivery waits for the notification unit (KL-108). */
             readonly emailRequested: boolean;
+            /** @description The post's icon; the megaphone when left out. */
+            readonly icon?: components["schemas"]["AnnouncementIcon"];
             readonly pinned: boolean;
             /**
              * Format: date-time
@@ -15613,6 +15621,7 @@ export type components = {
         readonly FeedAnnouncement: {
             readonly audience: components["schemas"]["AnnouncementAudience"];
             readonly body: string;
+            readonly icon: components["schemas"]["AnnouncementIcon"];
             /** Format: uuid */
             readonly id: string;
             readonly pinned: boolean;
@@ -23824,6 +23833,7 @@ export interface operations {
                      *             "name": null
                      *           },
                      *           "pinned": true,
+                     *           "icon": "palm",
                      *           "publishedAt": "2026-12-15T04:30:00Z",
                      *           "read": false,
                      *           "readAt": null
@@ -23868,6 +23878,7 @@ export interface operations {
                      *         "name": null
                      *       },
                      *       "pinned": true,
+                     *       "icon": "palm",
                      *       "publishedAt": "2026-12-15T04:30:00Z",
                      *       "read": true,
                      *       "readAt": "2026-12-15T05:00:00Z"
@@ -34621,6 +34632,7 @@ export interface operations {
                      *           },
                      *           "pinned": true,
                      *           "emailRequested": false,
+                     *           "icon": "palm",
                      *           "status": "published",
                      *           "publishAt": null,
                      *           "publishedAt": "2026-12-15T04:30:00Z",
@@ -34664,6 +34676,7 @@ export interface operations {
                  *       },
                  *       "pinned": true,
                  *       "emailRequested": false,
+                 *       "icon": "palm",
                  *       "when": "now"
                  *     }
                  */
@@ -34692,6 +34705,7 @@ export interface operations {
                      *       },
                      *       "pinned": true,
                      *       "emailRequested": false,
+                     *       "icon": "palm",
                      *       "status": "published",
                      *       "publishAt": null,
                      *       "publishedAt": "2026-12-15T04:30:00Z",
@@ -34736,6 +34750,7 @@ export interface operations {
                  *       },
                  *       "pinned": true,
                  *       "emailRequested": false,
+                 *       "icon": "palm",
                  *       "when": "draft"
                  *     }
                  */
@@ -34763,6 +34778,7 @@ export interface operations {
                      *       },
                      *       "pinned": true,
                      *       "emailRequested": false,
+                     *       "icon": "palm",
                      *       "status": "draft",
                      *       "publishAt": null,
                      *       "publishedAt": null,
@@ -34817,6 +34833,7 @@ export interface operations {
                      *       },
                      *       "pinned": true,
                      *       "emailRequested": false,
+                     *       "icon": "palm",
                      *       "status": "archived",
                      *       "publishAt": null,
                      *       "publishedAt": "2026-12-15T04:30:00Z",
@@ -34868,6 +34885,7 @@ export interface operations {
                      *       },
                      *       "pinned": true,
                      *       "emailRequested": false,
+                     *       "icon": "palm",
                      *       "status": "published",
                      *       "publishAt": null,
                      *       "publishedAt": "2026-12-15T04:30:00Z",
@@ -34919,6 +34937,7 @@ export interface operations {
                      *       },
                      *       "pinned": true,
                      *       "emailRequested": false,
+                     *       "icon": "palm",
                      *       "status": "published",
                      *       "publishAt": null,
                      *       "publishedAt": "2026-12-15T04:30:00Z",
@@ -34970,6 +34989,7 @@ export interface operations {
                      *       },
                      *       "pinned": true,
                      *       "emailRequested": false,
+                     *       "icon": "palm",
                      *       "status": "published",
                      *       "publishAt": null,
                      *       "publishedAt": "2026-12-15T04:30:00Z",
@@ -35021,6 +35041,7 @@ export interface operations {
                      *       },
                      *       "pinned": false,
                      *       "emailRequested": false,
+                     *       "icon": "palm",
                      *       "status": "published",
                      *       "publishAt": null,
                      *       "publishedAt": "2026-12-15T04:30:00Z",

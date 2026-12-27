@@ -27,6 +27,7 @@ const post = (over: Partial<Post> = {}): Post => ({
   body: "Each branch has its own list.",
   audience: { kind: "all", id: null, name: null },
   pinned: true,
+  icon: "megaphone",
   emailRequested: false,
   status: "published",
   publishAt: null,
@@ -85,7 +86,7 @@ describe("the form", () => {
   const filled = { ...emptyDraft(), title: "Power maintenance", body: "Backup power on Saturday." };
 
   it("starts as the design presets it: all branches, publish now, both switches off", () => {
-    expect(emptyDraft()).toEqual({ title: "", body: "", audience: { kind: "all" }, when: "now", publishAt: "", pinned: false, email: false });
+    expect(emptyDraft()).toEqual({ title: "", body: "", audience: { kind: "all" }, when: "now", publishAt: "", pinned: false, email: false, icon: "megaphone" });
   });
 
   it("asks for a title and a message, whitespace counting as empty (L1857)", () => {
@@ -136,6 +137,7 @@ describe("the form", () => {
       audience: { kind: "branch", id: "b2" },
       pinned: true,
       emailRequested: false,
+      icon: "megaphone",
       when: "now",
     });
     expect(toInput({ ...filled, title: "  Padded  ", when: "schedule", publishAt: "2026-12-18T17:00", email: true }, TZ)).toEqual({
@@ -144,6 +146,7 @@ describe("the form", () => {
       audience: { kind: "all" },
       pinned: false,
       emailRequested: true,
+      icon: "megaphone",
       when: "schedule",
       publishAt: "2026-12-18T11:30:00.000Z",
     });
@@ -158,6 +161,7 @@ describe("the form", () => {
       publishAt: "",
       pinned: true,
       email: true,
+      icon: "megaphone",
     });
     expect(fromPost(post({ status: "scheduled", publishedAt: null, publishAt: "2026-12-18T11:30:00Z" }), TZ)).toMatchObject({ when: "schedule", publishAt: "2026-12-18T17:00" });
   });

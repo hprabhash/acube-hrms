@@ -19,6 +19,7 @@ const P = (over: Partial<Post>): Post => ({
   body: "Each branch has its own list.",
   audience: { kind: "all", id: null, name: null },
   pinned: true,
+  icon: "megaphone",
   emailRequested: false,
   status: "published",
   publishAt: null,
@@ -283,6 +284,7 @@ describe("the New announcement drawer", () => {
       audience: { kind: "branch", id: "b2" },
       pinned: true,
       emailRequested: false,
+      icon: "megaphone",
       when: "schedule",
       publishAt: "2026-12-18T11:30:00.000Z",
     });

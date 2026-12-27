@@ -18,6 +18,7 @@ const F = (over: Partial<FeedPost>): FeedPost => ({
   body: "Each branch has its own list.\nOpen Holidays to see yours.",
   audience: { kind: "all", id: null, name: null },
   pinned: true,
+  icon: "megaphone",
   publishedAt: "2026-12-15T04:30:00Z",
   read: false,
   readAt: null,

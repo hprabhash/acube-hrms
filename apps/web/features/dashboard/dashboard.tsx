@@ -1152,7 +1152,7 @@ function PinnedAnnouncements({ api, timeZone }: { api: ApiClient; timeZone: stri
             <ul className={fullBleed}>
               {pinned.map((p) => (
                 <li key={p.id} className={cn(rowClass, "items-center")}>
-                  <PostIcon size="sm" />
+                  <PostIcon icon={p.icon} size="sm" />
                   <span className="min-w-0 flex-1">
                     <Link href={`/announcements#announcement-${p.id}`} className={cn("block text-[14px] break-words text-ac-fg hover:underline", !p.read && "font-semibold")}>
                       {p.title}

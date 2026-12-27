@@ -113,7 +113,7 @@ function FeedCard({ post: p, open, onToggle, timeZone, now }: { post: FeedPost; 
   const id = useId();
   return (
     <article id={`announcement-${p.id}`} aria-labelledby={`${id}-t`} className={cn(postCardClass, "scroll-mt-20")}>
-      <PostIcon />
+      <PostIcon icon={p.icon} />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <h2 id={`${id}-t`} className="min-w-0 text-[14px] text-ac-fg">

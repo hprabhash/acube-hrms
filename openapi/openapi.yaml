@@ -26881,6 +26881,7 @@ paths:
                       id: null
                       name: null
                     pinned: true
+                    icon: palm
                     publishedAt: "2026-12-15T04:30:00Z"
                     read: false
                     readAt: null
@@ -26934,6 +26935,7 @@ paths:
                   id: null
                   name: null
                 pinned: true
+                icon: palm
                 publishedAt: "2026-12-15T04:30:00Z"
                 read: true
                 readAt: "2026-12-15T05:00:00Z"
@@ -26992,6 +26994,7 @@ paths:
                       name: null
                     pinned: true
                     emailRequested: false
+                    icon: palm
                     status: published
                     publishAt: null
                     publishedAt: "2026-12-15T04:30:00Z"
@@ -27042,6 +27045,7 @@ paths:
                 kind: all
               pinned: true
               emailRequested: false
+              icon: palm
               when: now
       responses:
         "201":
@@ -27067,6 +27071,7 @@ paths:
                   name: null
                 pinned: true
                 emailRequested: false
+                icon: palm
                 status: published
                 publishAt: null
                 publishedAt: "2026-12-15T04:30:00Z"
@@ -27127,6 +27132,7 @@ paths:
                 kind: all
               pinned: true
               emailRequested: false
+              icon: palm
               when: draft
       responses:
         "200":
@@ -27150,6 +27156,7 @@ paths:
                   name: null
                 pinned: true
                 emailRequested: false
+                icon: palm
                 status: draft
                 publishAt: null
                 publishedAt: null
@@ -27221,6 +27228,7 @@ paths:
                   name: null
                 pinned: true
                 emailRequested: false
+                icon: palm
                 status: published
                 publishAt: null
                 publishedAt: "2026-12-15T04:30:00Z"
@@ -27286,6 +27294,7 @@ paths:
                   name: null
                 pinned: true
                 emailRequested: false
+                icon: palm
                 status: published
                 publishAt: null
                 publishedAt: "2026-12-15T04:30:00Z"
@@ -27351,6 +27360,7 @@ paths:
                   name: null
                 pinned: false
                 emailRequested: false
+                icon: palm
                 status: published
                 publishAt: null
                 publishedAt: "2026-12-15T04:30:00Z"
@@ -27416,6 +27426,7 @@ paths:
                   name: null
                 pinned: true
                 emailRequested: false
+                icon: palm
                 status: archived
                 publishAt: null
                 publishedAt: "2026-12-15T04:30:00Z"
@@ -27481,6 +27492,7 @@ paths:
                   name: null
                 pinned: true
                 emailRequested: false
+                icon: palm
                 status: published
                 publishAt: null
                 publishedAt: "2026-12-15T04:30:00Z"
@@ -64864,6 +64876,27 @@ components:
           enum:
             - queued
           description: The test email is in the encrypted outbox, to the caller's own sign-in email only.
+    AnnouncementIcon:
+      type: string
+      enum:
+        - megaphone
+        - calendar
+        - palm
+        - receipt
+        - star
+        - alert
+        - graduation
+        - party
+      x-enum-varnames:
+        - AnnouncementIconMegaphone
+        - AnnouncementIconCalendar
+        - AnnouncementIconPalm
+        - AnnouncementIconReceipt
+        - AnnouncementIconStar
+        - AnnouncementIconAlert
+        - AnnouncementIconGraduation
+        - AnnouncementIconParty
+      description: "The post's icon (UX-E-214, D-79; Announcements.dc.html POSTS): a general notice, a date, a holiday, pay or tax, appraisals, an alert, training, or a celebration. Posts made before it have the megaphone."
     AudienceKind:
       type: string
       enum:
@@ -64900,10 +64933,13 @@ components:
         - body
         - audience
         - pinned
+        - icon
         - publishedAt
         - read
         - readAt
       properties:
+        icon:
+          $ref: "#/components/schemas/AnnouncementIcon"
         id:
           type: string
           format: uuid
@@ -64955,6 +64991,7 @@ components:
         - audience
         - pinned
         - emailRequested
+        - icon
         - status
         - publishAt
         - publishedAt
@@ -64964,6 +65001,8 @@ components:
         - updatedAt
         - version
       properties:
+        icon:
+          $ref: "#/components/schemas/AnnouncementIcon"
         id:
           type: string
           format: uuid
@@ -65087,6 +65126,9 @@ components:
         emailRequested:
           type: boolean
           description: Stored and shown as "Email requested"; email delivery waits for the notification unit (KL-108).
+        icon:
+          $ref: "#/components/schemas/AnnouncementIcon"
+          description: The post's icon; the megaphone when left out.
         when:
           $ref: "#/components/schemas/AnnouncementWhen"
         publishAt:

@@ -14,6 +14,13 @@ AnnouncementWhen:
   type: string
   enum: [now, schedule, draft]
   description: Publish now, schedule for publishAt, or save as a draft.
+AnnouncementIcon:
+  type: string
+  enum: [megaphone, calendar, palm, receipt, star, alert, graduation, party]
+  x-enum-varnames: [AnnouncementIconMegaphone, AnnouncementIconCalendar, AnnouncementIconPalm, AnnouncementIconReceipt, AnnouncementIconStar, AnnouncementIconAlert, AnnouncementIconGraduation, AnnouncementIconParty]
+  description: >-
+    The post's icon (UX-E-214, D-79; Announcements.dc.html POSTS): a general notice, a date, a holiday,
+    pay or tax, appraisals, an alert, training, or a celebration. Posts made before it have the megaphone.
 AnnouncementAudience:
   type: object
   required: [kind, id, name]
@@ -48,6 +55,9 @@ AnnouncementInput:
     emailRequested:
       type: boolean
       description: Stored and shown as "Email requested"; email delivery waits for the notification unit (KL-108).
+    icon:
+      $ref: "#/AnnouncementIcon"
+      description: The post's icon; the megaphone when left out.
     when: { $ref: "#/AnnouncementWhen" }
     publishAt:
       type: [string, "null"]
@@ -56,8 +66,9 @@ AnnouncementInput:
 Announcement:
   type: object
   description: A post as HR manages it.
-  required: [id, title, body, audience, pinned, emailRequested, status, publishAt, publishedAt, archivedAt, reads, audienceSize, updatedAt, version]
+  required: [id, title, body, audience, pinned, emailRequested, icon, status, publishAt, publishedAt, archivedAt, reads, audienceSize, updatedAt, version]
   properties:
+    icon: { $ref: "#/AnnouncementIcon" }
     id: { type: string, format: uuid }
     title: { type: string }
     body: { type: string }
@@ -98,8 +109,9 @@ Announcements:
 FeedAnnouncement:
   type: object
   description: A published post addressed to the caller.
-  required: [id, title, body, audience, pinned, publishedAt, read, readAt]
+  required: [id, title, body, audience, pinned, icon, publishedAt, read, readAt]
   properties:
+    icon: { $ref: "#/AnnouncementIcon" }
     id: { type: string, format: uuid }
     title: { type: string }
     body: { type: string }

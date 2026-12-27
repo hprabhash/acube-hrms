@@ -117,7 +117,7 @@ export function happensOnce(value: string, timeZone: string): boolean {
 
 export type When = PostInput["when"];
 export type DraftAudience = { kind: "all" } | { kind: "branch" | "department"; id: string };
-export type Draft = { title: string; body: string; audience: DraftAudience; when: When; publishAt: string; pinned: boolean; email: boolean };
+export type Draft = { title: string; body: string; audience: DraftAudience; when: When; publishAt: string; pinned: boolean; email: boolean; icon: Post["icon"] };
 export type Field = "title" | "body" | "audience" | "publishAt";
 export type Errors = Partial<Record<Field, string>>;
 
@@ -126,7 +126,7 @@ export const BODY_MAX = 5000;
 const YEAR_MS = 365 * 86_400_000;
 
 /** The design's presets (L1968): all branches, publish now, both switches off. */
-export const emptyDraft = (): Draft => ({ title: "", body: "", audience: { kind: "all" }, when: "now", publishAt: "", pinned: false, email: false });
+export const emptyDraft = (): Draft => ({ title: "", body: "", audience: { kind: "all" }, when: "now", publishAt: "", pinned: false, email: false, icon: "megaphone" });
 
 /** A draft or a scheduled post, opened for editing. */
 export function fromPost(p: Post, timeZone: string): Draft {
@@ -138,6 +138,7 @@ export function fromPost(p: Post, timeZone: string): Draft {
     publishAt: p.status === "scheduled" && p.publishAt ? isoToZoned(p.publishAt, timeZone) : "",
     pinned: p.pinned,
     email: p.emailRequested,
+    icon: p.icon,
   };
 }
 
@@ -183,6 +184,7 @@ export function toInput(d: Draft, timeZone: string): PostInput {
     audience: d.audience.kind === "all" ? { kind: "all" } : { kind: d.audience.kind, id: d.audience.id },
     pinned: d.pinned,
     emailRequested: d.email,
+    icon: d.icon,
     when: d.when,
     ...(d.when === "schedule" ? { publishAt: zonedToIso(d.publishAt, timeZone) } : {}),
   };

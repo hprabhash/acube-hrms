@@ -5,11 +5,11 @@
 // pattern, and the confirmation message with an optional action (the design's toast with Undo,
 // L1326-1350, L1972), shown in place like the other module screens' messages.
 import { toasts } from "@/components/app/toast";
-import { Megaphone } from "lucide-react";
+import { CalendarDays, GraduationCap, Megaphone, PartyPopper, Receipt, Star, TreePalm, TriangleAlert, type LucideIcon } from "lucide-react";
 import { buttonClass } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { cn } from "@/lib/utils";
-import type { PostStatus } from "./announcements-client";
+import type { Post, PostStatus } from "./announcements-client";
 
 /** The design's pill: 22px high, 11px radius, 11px/600 (L1045). */
 const pill = "inline-flex h-[22px] shrink-0 items-center gap-[5px] rounded-[11px] px-2 text-[11px] font-semibold whitespace-nowrap";
@@ -48,13 +48,28 @@ export function UnreadChip() {
 
 /** The 40px icon tile (L1043): surface-2 whatever the status. The API keeps no icon per post, so
  * every post has the design's megaphone for new posts (L1975). */
-export function PostIcon({ size = "md" }: { size?: "sm" | "md" }) {
+export type PostIconName = Post["icon"];
+
+/** The post icons HR chooses from (UX-E-214, D-79; Announcements.dc.html POSTS), in the form's order. */
+export const POST_ICONS: { id: PostIconName; label: string; icon: LucideIcon }[] = [
+  { id: "megaphone", label: "General notice", icon: Megaphone },
+  { id: "calendar", label: "Date or deadline", icon: CalendarDays },
+  { id: "palm", label: "Holiday", icon: TreePalm },
+  { id: "receipt", label: "Pay or tax", icon: Receipt },
+  { id: "star", label: "Appraisal", icon: Star },
+  { id: "alert", label: "Alert", icon: TriangleAlert },
+  { id: "graduation", label: "Training", icon: GraduationCap },
+  { id: "party", label: "Celebration", icon: PartyPopper },
+];
+
+export function PostIcon({ icon = "megaphone", size = "md" }: { icon?: PostIconName; size?: "sm" | "md" }) {
+  const Icon = POST_ICONS.find((i) => i.id === icon)?.icon ?? Megaphone;
   return (
     <span
       aria-hidden="true"
       className={cn("grid shrink-0 place-items-center bg-ac-surface-2 text-ac-fg-2", size === "md" ? "size-10 rounded-xl" : "size-8 rounded-lg")}
     >
-      <Megaphone className={size === "md" ? "size-[18px]" : "size-4"} strokeWidth={1.9} />
+      <Icon className={size === "md" ? "size-[18px]" : "size-4"} strokeWidth={1.9} />
     </span>
   );
 }
