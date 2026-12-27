@@ -86,3 +86,6 @@ POST /tickets/{ticketId}/resolve added the new `reports` enum value to the `tick
 GET /reports/helpdesk added the new `reports` enum value to the `categories/items/category` response property for the response status `200`
 GET /reports/saved/{savedReportId}/run added the new `reports` enum value to the `helpdesk/oneOf[#/components/schemas/HelpdeskReport]/categories/items/category` response property for the response status `200`
 
+
+# UX-B-041 (migration 00273 review): AuditEvent.actor.type gains `unauthenticated`, the value the API already returns for an attempt before sign-in (auth.sign_in_failed and the other unauthenticated actions; audit_events_unauthenticated_actions); the contract had left it out. A new response enum value is compatible (docs/api/VERSIONING.md); approved as an owner-level default under the owner's directive of 2026-12-13, as for the FilePurpose values above; no external clients exist.
+GET /audit-events added the new `unauthenticated` enum value to the `data/items/actor/type` response property for the response status `200`

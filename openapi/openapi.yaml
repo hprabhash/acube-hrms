@@ -9823,7 +9823,7 @@ paths:
       tags:
         - People
       summary: Aadhaar (last 4 digits, masked)
-      description: The last 4 digits as XXXX XXXX 1234 with the consent they were recorded with, and the notice in force. Never the full number, which is not stored.
+      description: The last 4 digits as XXXX XXXX 1234 with the consent they were recorded with, and the notice in force. Never the full number, which is not stored. Each read is audited as employee.aadhaar_viewed, marked sensitive (aadhaar) when the person read is not the reader (D-80 (4)).
       x-acube-authorization:
         permission: employees.records.view
         scopes:
@@ -9832,7 +9832,7 @@ paths:
         resourceCheck: The employee must be within the caller's branch scope; employees.records.manage also reads. Managers hold neither and never see it.
       x-acube-rate-limit: standard-read
       x-acube-sensitivity: sensitive
-      x-acube-audit: none
+      x-acube-audit: employee.aadhaar_viewed
       responses:
         "200":
           description: The last 4 digits, masked.
@@ -49480,6 +49480,48 @@ paths:
             type: string
             maxLength: 100
             pattern: ^[a-z][a-z_]*(\.[a-z][a-z_]*)*$
+        - name: q
+          in: query
+          required: false
+          description: "UX-B-040 search: events whose actor's name, action, record type or request ID contains the words (case ignored), or whose address starts with them. 2 to 100 characters."
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - name: modules
+          in: query
+          required: false
+          description: "UX-B-040 Module filter: events whose action's first part is one of these (employee, payroll_run, auth...), at most 80; the screen sends each module's prefixes."
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 80
+            items:
+              type: string
+              maxLength: 50
+              pattern: ^[a-z][a-z_]*$
+        - name: result
+          in: query
+          required: false
+          description: UX-B-040 Result filter, as each event's result.
+          schema:
+            type: string
+            enum:
+              - success
+              - failure
+        - name: settings
+          in: query
+          required: false
+          description: 'UX-B-040 "Settings": true lists only changes of company settings (an action ending in settings_updated).'
+          schema:
+            type: boolean
+        - name: sensitive
+          in: query
+          required: false
+          description: 'D-80 (4) "Sensitive data": true lists only reads of someone else''s bank details, PAN, Aadhaar, salary, payslips or documents.'
+          schema:
+            type: boolean
         - name: entityType
           in: query
           schema:
@@ -49523,6 +49565,11 @@ paths:
                     details:
                       fields:
                         - preferredName
+                    result: success
+                    ip: 203.0.113.10
+                    client: Mozilla/5.0 (Windows NT 10.0; Win64; x64)
+                    sensitive: null
+                    changes: null
                 page:
                   limit: 25
                   nextCursor: null
@@ -49565,6 +49612,7 @@ paths:
                 date: "2026-12-06"
                 eventsToday: 42
                 failedSignInsToday: 1
+                sensitiveViewsToday: 3
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -77411,6 +77459,19 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MissingRate"
+    AuditChange:
+      type: object
+      required:
+        - field
+        - before
+        - after
+      properties:
+        field:
+          type: string
+        before:
+          description: The value before; null when it was not set.
+        after:
+          description: The value after; null when it was cleared.
     AuditEvent:
       type: object
       required:
@@ -77422,7 +77483,49 @@ components:
         - entityId
         - requestId
         - details
+        - result
+        - ip
+        - client
+        - sensitive
+        - changes
       properties:
+        result:
+          type: string
+          enum:
+            - success
+            - failure
+          description: failure for a refused or failed attempt (a failed or refused sign-in, a failed or locked re-authentication), from the action's name (app.audit_result); success otherwise. A decision to reject something is a success.
+        ip:
+          type:
+            - string
+            - "null"
+          description: The address of the session the event was made in; null for the system's events.
+        client:
+          type:
+            - string
+            - "null"
+          maxLength: 300
+          description: The user agent of that session; null for the system's events and before 00273.
+        sensitive:
+          description: 'D-80 (4): what a read of someone else''s record showed; null for every other event, a read of one''s own record included. These events are the log''s "Sensitive data".'
+          oneOf:
+            - type: string
+              enum:
+                - bank
+                - pan
+                - aadhaar
+                - salary
+                - payslip
+                - document
+            - type: "null"
+        changes:
+          description: "A change of company settings: each field with its value before and after. Never a person's data, a secret or a sensitive value; other events name their fields in details."
+          oneOf:
+            - type: array
+              maxItems: 50
+              items:
+                $ref: "#/components/schemas/AuditChange"
+            - type: "null"
         id:
           type: string
           format: uuid
@@ -77441,6 +77544,8 @@ components:
                 - user
                 - system
                 - platform
+                - unauthenticated
+              description: unauthenticated is an attempt before sign-in (a failed or refused sign-in, a password reset asked for), with no user.
             user:
               oneOf:
                 - $ref: "#/components/schemas/UserRef"
@@ -77484,6 +77589,7 @@ components:
         - date
         - eventsToday
         - failedSignInsToday
+        - sensitiveViewsToday
       properties:
         date:
           type: string
@@ -77497,6 +77603,10 @@ components:
           type: integer
           minimum: 0
           description: Of those, the `auth.sign_in_failed` and `auth.oidc_sign_in_failed` events.
+        sensitiveViewsToday:
+          type: integer
+          minimum: 0
+          description: Of those, reads of someone else's bank details, PAN, Aadhaar, salary, payslips or documents (D-80 (4)).
     AuditExportRequest:
       type: object
       additionalProperties: false

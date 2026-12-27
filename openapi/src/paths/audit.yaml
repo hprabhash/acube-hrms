@@ -108,6 +108,54 @@ audit-events:
           type: string
           maxLength: 100
           pattern: '^[a-z][a-z_]*(\.[a-z][a-z_]*)*$'
+      - name: q
+        in: query
+        required: false
+        description: >-
+          UX-B-040 search: events whose actor's name, action, record type or request ID contains
+          the words (case ignored), or whose address starts with them. 2 to 100 characters.
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 100
+      - name: modules
+        in: query
+        required: false
+        description: >-
+          UX-B-040 Module filter: events whose action's first part is one of these (employee,
+          payroll_run, auth...), at most 80; the screen sends each module's prefixes.
+        style: form
+        explode: true
+        schema:
+          type: array
+          maxItems: 80
+          items:
+            type: string
+            maxLength: 50
+            pattern: '^[a-z][a-z_]*$'
+      - name: result
+        in: query
+        required: false
+        description: UX-B-040 Result filter, as each event's result.
+        schema:
+          type: string
+          enum: [success, failure]
+      - name: settings
+        in: query
+        required: false
+        description: >-
+          UX-B-040 "Settings": true lists only changes of company settings (an action ending in
+          settings_updated).
+        schema:
+          type: boolean
+      - name: sensitive
+        in: query
+        required: false
+        description: >-
+          D-80 (4) "Sensitive data": true lists only reads of someone else's bank details, PAN,
+          Aadhaar, salary, payslips or documents.
+        schema:
+          type: boolean
       - name: entityType
         in: query
         schema:
@@ -150,6 +198,11 @@ audit-events:
                   entityId: 00000000-0000-7000-8000-0000000000a5
                   requestId: 01JEXAMPLE0000000000000011
                   details: { fields: [preferredName] }
+                  result: success
+                  ip: 203.0.113.10
+                  client: Mozilla/5.0 (Windows NT 10.0; Win64; x64)
+                  sensitive: null
+                  changes: null
               page: { limit: 25, nextCursor: null }
       "422": *r422
 
@@ -183,6 +236,7 @@ audit-summary:
               date: "2026-12-06"
               eventsToday: 42
               failedSignInsToday: 1
+              sensitiveViewsToday: 3
 
 audit-exports:
   post:

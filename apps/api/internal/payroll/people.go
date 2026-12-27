@@ -15,6 +15,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/statutory"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/structure"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
 )
 
 func (h *Handlers) ListPayrollEmployees(ctx context.Context, _ api.ListPayrollEmployeesRequestObject) (api.ListPayrollEmployeesResponseObject, error) {
@@ -84,7 +85,8 @@ func (h *Handlers) ListPayrollEmployees(ctx context.Context, _ api.ListPayrollEm
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		return audit(ctx, tx, b, "employee_salary.viewed", "payroll_employees", "")
+		// D-80 (4): the people's salaries, a sensitive view of others.
+		return db.RecordSensitiveRead(ctx, tx, b, "employee_salary.viewed", "payroll_employees", "", httpx.RequestIDFrom(ctx), "salary", "", nil)
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err

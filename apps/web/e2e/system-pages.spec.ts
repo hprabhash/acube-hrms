@@ -108,7 +108,7 @@ test("offline shows a banner in a live region, keeps the page usable and clears 
   await signInAs(page, "e2e-admin");
   await page.goto("/audit");
   await expect(page.getByRole("table", { name: "Audit events" })).toContainText("project.assignment_updated", { timeout: 15_000 });
-  const field = page.getByLabel("Action");
+  const field = page.getByLabel("Action", { exact: true });
   await field.fill("employee.updated");
 
   await context.setOffline(true);

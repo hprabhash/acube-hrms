@@ -104,6 +104,13 @@ func TestPerformance(t *testing.T) {
 		{name: "Roles", method: http.MethodGet, path: "/api/v1/roles"},
 		{name: "Signed in now", method: http.MethodGet, path: "/api/v1/live-sessions"},
 		{name: "Audit log, first page", method: http.MethodGet, path: "/api/v1/audit-events?limit=50"},
+		// UX-B-040 (migration 00273): the toolbar's filters at their worst, matching none of the 100,000
+		// events, so the whole log is read.
+		{name: "Audit log, sensitive data", method: http.MethodGet, path: "/api/v1/audit-events?limit=50&sensitive=true"},
+		{name: "Audit log, failed", method: http.MethodGet, path: "/api/v1/audit-events?limit=50&result=failure"},
+		{name: "Audit log, settings", method: http.MethodGet, path: "/api/v1/audit-events?limit=50&settings=true"},
+		{name: "Audit log, search", method: http.MethodGet, path: "/api/v1/audit-events?limit=50&q=zzqx"},
+		{name: "Audit log, module", method: http.MethodGet, path: "/api/v1/audit-events?limit=50&modules=helpdesk"},
 		{name: "Leave requests (HR)", method: http.MethodGet, path: "/api/v1/leave/requests?limit=25"},
 		{name: "Team leave", method: http.MethodGet, path: "/api/v1/leave/requests?team=true&from=" + from + "&to=" + to + "&limit=100"},
 		{name: "Attendance corrections (HR)", method: http.MethodGet, path: "/api/v1/attendance/corrections?limit=25"},

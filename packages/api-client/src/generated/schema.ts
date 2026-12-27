@@ -1964,7 +1964,7 @@ export type paths = {
         };
         /**
          * Aadhaar (last 4 digits, masked)
-         * @description The last 4 digits as XXXX XXXX 1234 with the consent they were recorded with, and the notice in force. Never the full number, which is not stored.
+         * @description The last 4 digits as XXXX XXXX 1234 with the consent they were recorded with, and the notice in force. Never the full number, which is not stored. Each read is audited as employee.aadhaar_viewed, marked sensitive (aadhaar) when the person read is not the reader (D-80 (4)).
          */
         readonly get: operations["getEmployeeAadhaar"];
         /**
@@ -13968,13 +13968,27 @@ export type components = {
          * @enum {string}
          */
         readonly AudienceKind: "all" | "branch" | "department";
+        readonly AuditChange: {
+            /** @description The value after; null when it was cleared. */
+            readonly after: unknown;
+            /** @description The value before; null when it was not set. */
+            readonly before: unknown;
+            readonly field: string;
+        };
         readonly AuditEvent: {
             readonly action: string;
             readonly actor: {
-                /** @enum {string} */
-                readonly type: "user" | "system" | "platform";
+                /**
+                 * @description unauthenticated is an attempt before sign-in (a failed or refused sign-in, a password reset asked for), with no user.
+                 * @enum {string}
+                 */
+                readonly type: "user" | "system" | "platform" | "unauthenticated";
                 readonly user: components["schemas"]["UserRef"] | null;
             };
+            /** @description A change of company settings: each field with its value before and after. Never a person's data, a secret or a sensitive value; other events name their fields in details. */
+            readonly changes: readonly components["schemas"]["AuditChange"][] | null;
+            /** @description The user agent of that session; null for the system's events and before 00273. */
+            readonly client: string | null;
             /** @description Event-specific fields. Never contains passwords, tokens or full account numbers. */
             readonly details: Record<string, never>;
             /** Format: uuid */
@@ -13982,9 +13996,18 @@ export type components = {
             readonly entityType: string;
             /** Format: uuid */
             readonly id: string;
+            /** @description The address of the session the event was made in; null for the system's events. */
+            readonly ip: string | null;
             /** Format: date-time */
             readonly occurredAt: string;
             readonly requestId: string | null;
+            /**
+             * @description failure for a refused or failed attempt (a failed or refused sign-in, a failed or locked re-authentication), from the action's name (app.audit_result); success otherwise. A decision to reject something is a success.
+             * @enum {string}
+             */
+            readonly result: "success" | "failure";
+            /** @description D-80 (4): what a read of someone else's record showed; null for every other event, a read of one's own record included. These events are the log's "Sensitive data". */
+            readonly sensitive: ("bank" | "pan" | "aadhaar" | "salary" | "payslip" | "document") | null;
             /** @description D-77 (UX-A-037): for an event on an employee record, the employee it is about, given only when the reader may also view that employee's record (employees.records.view or employees.records.manage covering them); audit.view alone names nobody. */
             readonly subject?: components["schemas"]["PersonRef"];
         };
@@ -14011,6 +14034,8 @@ export type components = {
             readonly eventsToday: number;
             /** @description Of those, the `auth.sign_in_failed` and `auth.oidc_sign_in_failed` events. */
             readonly failedSignInsToday: number;
+            /** @description Of those, reads of someone else's bank details, PAN, Aadhaar, salary, payslips or documents (D-80 (4)). */
+            readonly sensitiveViewsToday: number;
         };
         /** @description Masked. The full account number is never returned (HR-009, SEC-004). */
         readonly BankAccount: {
@@ -27176,6 +27201,16 @@ export interface operations {
                 readonly from?: string;
                 /** @description Page size. */
                 readonly limit?: components["parameters"]["Limit"];
+                /** @description UX-B-040 Module filter: events whose action's first part is one of these (employee, payroll_run, auth...), at most 80; the screen sends each module's prefixes. */
+                readonly modules?: readonly string[];
+                /** @description UX-B-040 search: events whose actor's name, action, record type or request ID contains the words (case ignored), or whose address starts with them. 2 to 100 characters. */
+                readonly q?: string;
+                /** @description UX-B-040 Result filter, as each event's result. */
+                readonly result?: "success" | "failure";
+                /** @description D-80 (4) "Sensitive data": true lists only reads of someone else's bank details, PAN, Aadhaar, salary, payslips or documents. */
+                readonly sensitive?: boolean;
+                /** @description UX-B-040 "Settings": true lists only changes of company settings (an action ending in settings_updated). */
+                readonly settings?: boolean;
                 readonly to?: string;
             };
             readonly header?: never;
@@ -27212,7 +27247,12 @@ export interface operations {
                      *             "fields": [
                      *               "preferredName"
                      *             ]
-                     *           }
+                     *           },
+                     *           "result": "success",
+                     *           "ip": "203.0.113.10",
+                     *           "client": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+                     *           "sensitive": null,
+                     *           "changes": null
                      *         }
                      *       ],
                      *       "page": {
@@ -27303,7 +27343,8 @@ export interface operations {
                      * @example {
                      *       "date": "2026-12-06",
                      *       "eventsToday": 42,
-                     *       "failedSignInsToday": 1
+                     *       "failedSignInsToday": 1,
+                     *       "sensitiveViewsToday": 3
                      *     }
                      */
                     readonly "application/json": components["schemas"]["AuditSummary"];

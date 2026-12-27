@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -102,6 +103,35 @@ func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsR
 		if p.ActionPrefix != nil && !actionPrefix.MatchString(*p.ActionPrefix) {
 			return module.Invalid("actionPrefix", "invalid", "Give the first part of an action name, such as employee.")
 		}
+		// UX-B-040: the toolbar's search, Module and Result filters and the Settings category.
+		var q *string
+		if p.Q != nil {
+			t := strings.TrimSpace(*p.Q)
+			if len([]rune(t)) < 2 {
+				return module.Invalid("q", "too_short", "Type 2 characters or more.")
+			}
+			q = &t
+		}
+		var modules []string
+		if p.Modules != nil && len(*p.Modules) > 0 {
+			modules = *p.Modules
+		}
+		// The narrowing kept as literal SQL (never the caller's text), so the planner uses the
+		// partial indexes of migration 00273 for the rare ones: sensitive views, failures, settings.
+		narrow := ""
+		if p.Sensitive != nil && *p.Sensitive {
+			narrow += " AND a.sensitive IS NOT NULL"
+		}
+		if p.Result != nil {
+			if *p.Result == api.ListAuditEventsParamsResultFailure {
+				narrow += " AND app.audit_result(a.action) = 'failure'"
+			} else {
+				narrow += " AND app.audit_result(a.action) = 'success'"
+			}
+		}
+		if p.Settings != nil && *p.Settings {
+			narrow += " AND right(a.action, 16) = 'settings_updated'"
+		}
 		cur, err := decodeCursor(p.Cursor)
 		if err != nil {
 			return err
@@ -119,13 +149,18 @@ func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsR
 				SELECT app.bound_user_covered_employees('employees.records.view') AS id
 				UNION SELECT app.bound_user_covered_employees('employees.records.manage'))
 			SELECT a.id, a.occurred_at, a.actor_type, a.actor_user_id, u.display_name,
-				a.action, a.entity_type, a.entity_id, a.request_id, a.details, sub.name, sub.code
+				a.action, a.entity_type, a.entity_id, a.request_id, a.details, sub.name, sub.code,
+				app.audit_result(a.action), host(a.ip), a.client, a.sensitive, a.changes
 			  FROM (SELECT a.* FROM audit_events a
 			         WHERE ($1::timestamptz IS NULL OR a.occurred_at >= $1) AND ($2::timestamptz IS NULL OR a.occurred_at < $2)
 			           AND ($3::text IS NULL OR a.action = $3) AND ($4::text IS NULL OR a.entity_type = $4)
 			           AND ($5::uuid IS NULL OR a.entity_id = $5) AND ($6::uuid IS NULL OR a.actor_user_id = $6)
 			           AND ($7::timestamptz IS NULL OR (a.occurred_at, a.id) < ($7, $8::uuid))
 			           AND ($10::text IS NULL OR a.action = $10 OR starts_with(a.action, $10 || '.'))
+			           AND ($11::text IS NULL OR strpos(lower(a.action), lower($11)) > 0 OR strpos(lower(a.entity_type), lower($11)) > 0
+			                OR strpos(lower(coalesce(a.request_id, '')), lower($11)) > 0 OR starts_with(coalesce(host(a.ip), ''), $11)
+			                OR a.actor_user_id IN (SELECT su.id FROM users su WHERE strpos(lower(su.display_name), lower($11)) > 0))
+			           AND ($12::text[] IS NULL OR split_part(a.action, '.', 1) = ANY ($12))`+narrow+`
 			         ORDER BY a.occurred_at DESC, a.id DESC LIMIT $9) a
 			  LEFT JOIN users u ON u.tenant_id = a.tenant_id AND u.id = a.actor_user_id
 			  LEFT JOIN LATERAL (SELECT coalesce(nullif(btrim(em.preferred_name), ''), em.first_name || ' ' || em.last_name) AS name, em.employee_code AS code
@@ -133,7 +168,7 @@ func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsR
 			                      WHERE a.entity_type = 'employee' AND em.tenant_id = a.tenant_id AND em.id = a.entity_id
 			                        AND em.id IN (SELECT r.id FROM readable r)) sub ON true
 			 ORDER BY a.occurred_at DESC, a.id DESC`,
-			p.From, p.To, p.Action, p.EntityType, p.EntityId, p.ActorUserId, at, id, limit+1, p.ActionPrefix)
+			p.From, p.To, p.Action, p.EntityType, p.EntityId, p.ActorUserId, at, id, limit+1, p.ActionPrefix, q, modules)
 		if err != nil {
 			return err
 		}
@@ -144,9 +179,23 @@ func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsR
 			var actor *openapi_types.UUID
 			var name *string
 			var details []byte
-			var subject, code *string
-			if err := rows.Scan(&e.Id, &e.OccurredAt, &actorType, &actor, &name, &e.Action, &e.EntityType, &e.EntityId, &e.RequestId, &details, &subject, &code); err != nil {
+			var subject, code, sensitive *string
+			var result string
+			var changes []byte
+			if err := rows.Scan(&e.Id, &e.OccurredAt, &actorType, &actor, &name, &e.Action, &e.EntityType, &e.EntityId, &e.RequestId, &details, &subject, &code,
+				&result, &e.Ip, &e.Client, &sensitive, &changes); err != nil {
 				return err
+			}
+			e.Result = api.AuditEventResult(result)
+			if sensitive != nil {
+				e.Sensitive = module.Ptr(api.AuditEventSensitive(*sensitive))
+			}
+			if changes != nil {
+				var c []api.AuditChange
+				if err := json.Unmarshal(changes, &c); err != nil {
+					return fmt.Errorf("activity: audit changes: %w", err)
+				}
+				e.Changes = &c
 			}
 			if len(out.Data) == limit {
 				last := out.Data[limit-1]
@@ -179,8 +228,8 @@ func (h *Handlers) ListAuditEvents(ctx context.Context, req api.ListAuditEventsR
 	return api.ListAuditEvents200JSONResponse{Body: out}, nil
 }
 
-// GetAuditSummary counts the log's events for the company's business date: all of them, and
-// the failed sign-ins (the two action names the sign-in paths write). It needs what the log
+// GetAuditSummary counts the log's events for the company's business date: all of them, the
+// failed sign-ins (the two action names the sign-in paths write) and the sensitive views (D-80 (4)). It needs what the log
 // needs, audit.view for all branches; row-level security keeps it to the caller's company.
 func (h *Handlers) GetAuditSummary(ctx context.Context, _ api.GetAuditSummaryRequestObject) (api.GetAuditSummaryResponseObject, error) {
 	var out api.AuditSummary
@@ -193,8 +242,8 @@ func (h *Handlers) GetAuditSummary(ctx context.Context, _ api.GetAuditSummaryReq
 		// (88 ms at the 95th percentile with 900 events in the day). No row is the database's
 		// refusal: a holder for some branches only, as with the event list.
 		var day time.Time
-		err := tx.QueryRow(ctx, `SELECT s.today, s.events, s.failed_sign_ins FROM app.audit_summary_today() s`).
-			Scan(&day, &out.EventsToday, &out.FailedSignInsToday)
+		err := tx.QueryRow(ctx, `SELECT s.today, s.events, s.failed_sign_ins, s.sensitive_views FROM app.audit_summary_today() s`).
+			Scan(&day, &out.EventsToday, &out.FailedSignInsToday, &out.SensitiveViewsToday)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return module.Refuse(httpx.Forbidden())
 		}

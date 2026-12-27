@@ -102,11 +102,13 @@ employee-aadhaar:
     summary: Aadhaar (last 4 digits, masked)
     description: >-
       The last 4 digits as XXXX XXXX 1234 with the consent they were recorded with, and the notice in
-      force. Never the full number, which is not stored.
+      force. Never the full number, which is not stored. Each read is audited as
+      employee.aadhaar_viewed, marked sensitive (aadhaar) when the person read is not the reader
+      (D-80 (4)).
     x-acube-authorization: *view
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: sensitive
-    x-acube-audit: none
+    x-acube-audit: employee.aadhaar_viewed
     responses:
       <<: *guarded
       "200":

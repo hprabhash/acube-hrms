@@ -18,6 +18,11 @@ const event = (id: string, over: Record<string, unknown> = {}) => ({
   entityId: "00000000-0000-7000-8000-0000000000a5",
   requestId: "req_7Hk2p9",
   details: { fields: ["firstName", "mobilePhone"] },
+  result: "success",
+  ip: "203.0.113.10",
+  client: null,
+  sensitive: null,
+  changes: null,
   ...over,
 });
 
@@ -42,7 +47,7 @@ describe("AuditLog", () => {
     const { api } = routedApi((c) => (c.url === "/audit-events" ? [200, page([event("a1")])] : [500]));
     render(<AuditLog api={api} timeZone="Asia/Kolkata" />);
     const table = await screen.findByRole("table", { name: "Audit events" });
-    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Time", "Actor", "Action", "Module", "Record", "Request ID", "Details"]);
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Time", "Actor", "Action", "Module", "Result", "IP address", "Details"]);
     const row = within(table).getAllByRole("row")[1]!;
     expect(within(row).getByText("Employee updated")).toBeTruthy();
     expect(within(row).getByText("employee.updated")).toBeTruthy();
@@ -52,14 +57,15 @@ describe("AuditLog", () => {
   it("lists events, filters by action and shows an event's details", async () => {
     const { api, calls } = routedApi((c) =>
       c.url === "/audit-events"
-        ? [200, page(c.search.includes("action=client.created") ? [] : [event("a1"), event("a2", { actor: { type: "system", user: null }, requestId: null, action: "user.sessions_revoked" })])]
+        ? [200, page(c.search.includes("action=client.created") ? [] : [event("a1"), event("a2", { actor: { type: "system", user: null }, requestId: null, ip: null, action: "user.sessions_revoked" })])]
         : [500],
     );
     const user = userEvent.setup();
     const { container } = render(<AuditLog api={api} timeZone="Asia/Kolkata" />);
     const table = await screen.findByRole("table", { name: "Audit events" });
     const rows = within(table).getAllByRole("row");
-    expect(rows[1]!.textContent).toMatch(/8 Dec 2026, 10:12:04.*Divya Natarajan.*employee\.updated.*employee.*req_7Hk2p9/);
+    // UX-B-041: the row has the design's Result and IP address; the record and request ID are in the sheet.
+    expect(rows[1]!.textContent).toMatch(/8 Dec 2026, 10:12:04.*Divya Natarajan.*employee\.updated.*Employee.*Success.*203\.0\.113\.10/);
     expect(rows[2]!.textContent).toMatch(/System.*user\.sessions_revoked.*—/);
     expect(screen.getByText("Audit records can't be edited or deleted.")).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
@@ -188,7 +194,7 @@ describe("AuditLog", () => {
 // UX-B-039 (Audit.dc.html L1017-1025): the key figures come from GET /audit-events/summary, a
 // request of their own that can take longer than the list, so the list never waits for it.
 describe("AuditLog key figures (UX-B-039)", () => {
-  const summary = { date: "2026-12-08", eventsToday: 1412, failedSignInsToday: 3 };
+  const summary = { date: "2026-12-08", eventsToday: 1412, failedSignInsToday: 3, sensitiveViewsToday: 2 };
 
   it("shows today's figures from their own request, with the events on screen before they arrive", async () => {
     let release: () => void = () => {};
@@ -204,16 +210,15 @@ describe("AuditLog key figures (UX-B-039)", () => {
     await screen.findByRole("table", { name: "Audit events" });
     const figures = screen.getByRole("region", { name: "Key figures" });
     expect(figures.getAttribute("aria-busy")).toBe("true");
-    expect(within(figures).getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Events today", "Failed sign-ins today"]);
+    expect(within(figures).getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Events today", "Sensitive views", "Failed sign-ins today"]);
     expect(within(figures).queryByText("1,412")).toBeNull();
     await act(async () => release());
     expect(await within(figures).findByText("1,412")).toBeTruthy();
     expect(within(within(figures).getByRole("group", { name: "Failed sign-ins today" })).getByText("3")).toBeTruthy();
     expect(within(figures).getByText("All recorded actions on 8 Dec 2026")).toBeTruthy();
     expect(figures.getAttribute("aria-busy")).toBeNull();
-    // Two figures only: the API classifies nothing as sensitive, and none is made up here.
-    expect(within(figures).getAllByRole("group")).toHaveLength(2);
-    expect(screen.queryByText(/sensitive/i)).toBeNull();
+    // D-80 (4): the sensitive views are the API's count, never made up here.
+    expect(within(within(figures).getByRole("group", { name: "Sensitive views" })).getByText("2")).toBeTruthy();
     expect(calls.filter((c) => c.url === "/audit-events/summary")).toHaveLength(1);
     expect(await axeViolations(container)).toEqual([]);
   });
@@ -286,7 +291,7 @@ describe("AuditLog categories (UX-B-040)", () => {
     const { container } = render(<AuditLog api={api} timeZone="Asia/Kolkata" />);
     await screen.findByRole("table", { name: "Audit events" });
     const segment = screen.getByRole("group", { name: "Category" });
-    expect(within(segment).getAllByRole("button").map((b) => b.textContent)).toEqual(["All", "Approvals", "Organisation settings", "Sign-in and security"]);
+    expect(within(segment).getAllByRole("button").map((b) => b.textContent)).toEqual(["All", "Sensitive data", "Approvals", "Settings", "Sign-in and security"]);
     expect(within(segment).getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
     expect(listCalls(calls).at(-1)!.get("actionPrefix")).toBeNull();
     expect(await axeViolations(container)).toEqual([]);
@@ -308,8 +313,9 @@ describe("AuditLog categories (UX-B-040)", () => {
 
     await user.click(within(segment).getByRole("button", { name: "Approvals" }));
     await waitFor(() => expect([listCalls(calls).at(-1)!.get("actionPrefix"), listCalls(calls).at(-1)!.get("entityType")]).toEqual(["approval", "session"]));
-    await user.click(within(segment).getByRole("button", { name: "Organisation settings" }));
-    await waitFor(() => expect(listCalls(calls).at(-1)!.get("actionPrefix")).toBe("organization"));
+    // UX-B-040: Settings is every company settings change, not one prefix.
+    await user.click(within(segment).getByRole("button", { name: "Settings" }));
+    await waitFor(() => expect([listCalls(calls).at(-1)!.get("settings"), listCalls(calls).at(-1)!.get("actionPrefix")]).toEqual(["true", null]));
     await user.click(within(segment).getByRole("button", { name: "All" }));
     await waitFor(() => expect([listCalls(calls).at(-1)!.get("actionPrefix"), listCalls(calls).at(-1)!.get("entityType")]).toEqual([null, "session"]));
     expect(screen.getByText("Every recorded action.")).toBeTruthy();
@@ -339,9 +345,9 @@ describe("AuditLog categories (UX-B-040)", () => {
     const user = userEvent.setup();
     render(<AuditLog api={api} timeZone="Asia/Kolkata" canExport pollMs={1} now={() => new Date("2026-12-20T06:00:00Z")} />);
     await screen.findByRole("table", { name: "Audit events" });
-    expect(screen.queryByText(/does not narrow by category/)).toBeNull();
+    expect(screen.queryByText(/Export log takes the period/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Sign-in and security" }));
-    expect(await screen.findByText(/Export log does not narrow by category/)).toBeTruthy();
+    expect(await screen.findByText(/Export log takes the period, action and record type only/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Export log" }));
     await waitFor(() => expect(calls.find((c) => c.url === "/audit-events/exports")).toBeTruthy());
     expect(calls.find((c) => c.url === "/audit-events/exports")!.body).toEqual({ from: "2026-11-20T18:30:00.000Z", to: "2026-12-20T18:30:00.000Z" });

@@ -248,7 +248,8 @@ func (h *Handlers) GetCtcReview(ctx context.Context, req api.GetCtcReviewRequest
 		for _, it := range items {
 			out.Data = append(out.Data, it.row)
 		}
-		return audit(ctx, tx, b, "employee_salary.ctc_review_viewed", "payroll_settings", b.TenantID)
+		// D-80 (4): everyone's CTC, a sensitive view of others.
+		return db.RecordSensitiveRead(ctx, tx, b, "employee_salary.ctc_review_viewed", "payroll_settings", b.TenantID, httpx.RequestIDFrom(ctx), "salary", "", nil)
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err

@@ -10,11 +10,12 @@
 \set a1 '''00000000-0000-7000-8000-0000000000a1'''
 UPDATE sessions SET ip = '198.51.100.10' WHERE id = '00000000-0000-7000-8000-0000000000a6';
 
--- Privileges: acube_app may supply only the event payload columns.
+-- Privileges: acube_app may supply only the event payload columns; since 00273 (D-80 (4)) also the
+-- sensitive mark of a read and a settings change's values, never the address or the client.
 SELECT pg_temp.assert_eq((SELECT string_agg(a.attname, ',' ORDER BY a.attname) FROM pg_attribute a
     WHERE a.attrelid = 'audit_events'::regclass AND a.attnum > 0 AND NOT a.attisdropped
       AND has_column_privilege('acube_app', 'audit_events', a.attname, 'INSERT')),
-  'action,actor_type,actor_user_id,details,entity_id,entity_type,request_id,tenant_id', 'audit columns acube_app may insert');
+  'action,actor_type,actor_user_id,changes,details,entity_id,entity_type,request_id,sensitive,tenant_id', 'audit columns acube_app may insert');
 SELECT pg_temp.assert_true(NOT has_table_privilege('acube_app', 'audit_events', 'INSERT')
   AND NOT has_any_column_privilege('acube_app', 'audit_events', 'UPDATE')
   AND NOT has_table_privilege('acube_app', 'audit_events', 'UPDATE, DELETE, TRUNCATE'), 'acube_app cannot update, delete or fully insert audit rows');
@@ -24,7 +25,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(r || ':' || p.proname, ',' ORDER BY 
    WHERE p.proname LIKE '%audit%' AND has_function_privilege(r, p.oid, 'EXECUTE')),
   -- 00254: audit_summary_today reads two counts of the bound company's day for an all-branch audit.view
   -- holder (db test 265); it writes nothing.
-  'acube_app:audit_summary_today,acube_platform:platform_list_audit_events', 'audit functions any runtime role can execute');
+  'acube_app:audit_result,acube_app:audit_summary_today,acube_platform:platform_list_audit_events', 'audit functions any runtime role can execute (00273: audit_result names an event''s result from its action, reading no table)');
 
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('a', 64)) \gset

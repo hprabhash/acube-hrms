@@ -1,19 +1,21 @@
 "use client";
-// The audit log (15-03; AUD-001): every recorded change in the company, newest first,
-// filtered by category (an action prefix), action, record type and business-day range, with an
-// event's details, under today's key figures (their own request; UX-B-039). It needs
+// The audit log (15-03; AUD-001): every recorded change in the company, newest first, with its
+// result and address, filtered by category (an action prefix, or the sensitive views of D-80 (4)),
+// action, record type and business-day range, with an event's details, changes, source and related
+// events, under today's key figures (their own request; UX-B-039). It needs
 // audit.view for all branches (IMP-065). Records are append-only. With audit.export, the filtered
 // period (the last 30 days when none is chosen) is exported to CSV in the background (Z-09a; owner
 // decision D-08): the file is the starter's alone, through a 5-minute link, for 24 hours.
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, Code, Download, FileText, Info, Lock } from "lucide-react";
+import { CircleCheck, ChevronDown, ChevronUp, Code, Download, FileText, GitCompare, Globe, Info, Layers, Link2, Lock, Search, TriangleAlert } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { EmptyState, ErrorState, IconTip, LoadingRows, TextField, buttonClass, cardClass, primaryClass, tabClass, tabStripClass, Busy, PageHeader } from "@/components/app/kit";
+import { EmptyState, ErrorState, IconTip, LoadingRows, StatusPill, TextField, buttonClass, cardClass, primaryClass, tabClass, tabStripClass, Busy, PageHeader } from "@/components/app/kit";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { getRetention } from "@/features/privacy/privacy-client";
 import { cn } from "@/lib/utils";
+import { FilterMenu, type FilterField, type FilterValue } from "@/components/app/filter-menu";
 import { ScrollRegion, formatDate, tdClass, thClass } from "@/features/employees/employees";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -35,26 +37,77 @@ import {
 const ACTION_RE = /^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/;
 const ENTITY_RE = /^[a-z][a-z_]{1,49}$/;
 
-/** The form's fields; the list is also narrowed by the category chosen on the segment (`prefix`). */
+/** The form's fields; the list is also narrowed by the toolbar: the category chosen on the segment
+ * (`prefix`), the search (`q`) and the Filter menu's modules and results (`pick`). */
 type Form = { action: string; entityType: string; from: string; to: string };
-type Filters = Form & { prefix: string };
+type Filters = Form & { prefix: string; q: string; pick: FilterValue };
 const BLANK: Form = { action: "", entityType: "", from: "", to: "" };
-const NONE: Filters = { ...BLANK, prefix: "" };
+const NONE: Filters = { ...BLANK, prefix: "", q: "", pick: {} };
 
-// The category segment (Audit.dc.html L2302; UX-B-040). GET /audit-events narrows by one action
-// prefix, so a category is offered only where it is exactly one prefix the log really writes:
-// approval.* (the approval steps decided, delegations and the approval settings), organization.*
-// (the organisation's settings, legal details, IP allow-list and list values) and auth.*
-// (sign-ins, sign-outs, passwords, two-step codes and sessions). The design's "Sensitive data" is
-// no one prefix (a reveal is employee.pan_revealed, a view employee_salary.viewed, and so on) and
-// the API classifies nothing as sensitive, so it is not offered; its "Settings" is narrowed to
-// the organisation's, the only settings that share a prefix; its "Sign-ins" is every auth.* action.
+// The Filter menu (Audit.dc.html L2303; UX-B-040): Module, each the action prefixes its events use
+// (app.application_audit_actions), and Result. The design's Severity is not recorded on an event.
+const MODULES: readonly (readonly [string, string])[] = [
+  ["Employees", "employee,employees,employee_records,aadhaar"],
+  ["Payroll", "payroll,payroll_run,payroll_report,payroll_settings,employee_salary,salary_component,salary_structure,loan,settlement,statutory_filing,statutory_format,statutory_rule,tax_declaration,tax_declaration_window,tax_proof"],
+  ["Leave", "leave,comp_off,holiday,holiday_calendar"],
+  ["Attendance", "attendance,attendance_flag,shift,wfh"],
+  ["Timesheets and projects", "timesheet,project,projects,client"],
+  ["Reimbursements", "claim,claim_type,reimbursement"],
+  ["IT assets", "asset,assets,asset_request,accessory"],
+  ["Helpdesk", "helpdesk"],
+  ["Onboarding", "onboarding"],
+  ["Exits", "exit,clearance"],
+  ["Appraisals", "appraisal,appraisals"],
+  ["Organisation", "organization,branch,department,designation,grade,job_opening,staffing,policy,policy_setting,announcement"],
+  ["Security", "auth,user,role,role_change,role_grant,account_action,first_admin,second_admin"],
+  ["System", "audit,company_suspension,email,licence,notification,reminder,report,retention,retention_terms,file"],
+];
+const FILTER_FIELDS: FilterField[] = [
+  { id: "module", label: "Module", icon: Layers, options: MODULES.map(([label, value]) => ({ label, value })) },
+  {
+    id: "result",
+    label: "Result",
+    icon: CircleCheck,
+    options: [
+      { label: "Success", value: "success" },
+      { label: "Failed", value: "failure" },
+    ],
+  },
+];
+const isNone = (f: Filters) => !(f.action || f.entityType || f.from || f.to || f.prefix || f.q || Object.keys(f.pick).length);
+
+// The category segment (Audit.dc.html L2302; UX-B-040), in the list's toolbar. "Sensitive data" is
+// the reads the API marks (D-80 (4): someone else's bank details, PAN, Aadhaar, salary, payslips or
+// documents; ?sensitive=true); "Settings" every company settings change (?settings=true, an action
+// ending in settings_updated); Approvals approval.* (the approval steps decided, delegations and
+// the approval settings); the design's "Sign-ins" is every auth.* action (sign-ins, sign-outs,
+// passwords, two-step codes and sessions).
+const SENSITIVE = "*sensitive";
+const SETTINGS = "*settings";
 const CATEGORIES = [
   { prefix: "", label: "All" },
+  { prefix: SENSITIVE, label: "Sensitive data" },
   { prefix: "approval", label: "Approvals" },
-  { prefix: "organization", label: "Organisation settings" },
+  { prefix: SETTINGS, label: "Settings" },
   { prefix: "auth", label: "Sign-in and security" },
 ] as const;
+
+/** What a sensitive view showed (D-80 (4)), in words. */
+const SENSITIVE_WORDS: Record<NonNullable<AuditEvent["sensitive"]>, string> = {
+  bank: "bank details",
+  pan: "PAN",
+  aadhaar: "Aadhaar",
+  salary: "salary",
+  payslip: "a payslip",
+  document: "a document",
+};
+const fieldWords = (f: string) => sentence(f.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_+/g, " ").toLowerCase().trim());
+function valueText(v: unknown): string {
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  return detailText(v);
+}
+const ResultPill = ({ result }: { result: AuditEvent["result"] }) => (result === "failure" ? <StatusPill status="rejected" label="Failed" /> : <StatusPill status="active" label="Success" />);
 
 function stamp(iso: string, timeZone: string) {
   return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone }).format(
@@ -63,7 +116,7 @@ function stamp(iso: string, timeZone: string) {
 }
 
 function actorName(e: AuditEvent) {
-  return e.actor.user?.displayName ?? (e.actor.type === "platform" ? "Platform" : "System");
+  return e.actor.user?.displayName ?? (e.actor.type === "platform" ? "Platform" : e.actor.type === "unauthenticated" ? "Not signed in" : "System");
 }
 
 function detailText(v: unknown): string {
@@ -118,6 +171,9 @@ export function AuditLog({
   now?: () => Date;
 }) {
   const [draft, setDraft] = useState<Form>(BLANK);
+  const [search, setSearch] = useState("");
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const searchId = useId();
   const [applied, setApplied] = useState<Filters>(NONE);
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [more, setMore] = useState<{ key: Filters; items: AuditEvent[]; cursor: string | null } | null>(null);
@@ -134,7 +190,11 @@ export function AuditLog({
 
   const query = (f: Filters): AuditQuery => ({
     ...(f.action ? { action: f.action } : {}),
-    ...(f.prefix ? { actionPrefix: f.prefix } : {}),
+    ...(f.prefix === SENSITIVE ? { sensitive: true } : f.prefix === SETTINGS ? { settings: true } : f.prefix ? { actionPrefix: f.prefix } : {}),
+    ...(f.q ? { q: f.q } : {}),
+    ...(f.pick.module?.length ? { modules: f.pick.module.flatMap((m) => m.split(",")) } : {}),
+    // Both results picked narrow nothing.
+    ...(f.pick.result?.length === 1 ? { result: f.pick.result[0] as "success" | "failure" } : {}),
     ...(f.entityType ? { entityType: f.entityType } : {}),
     ...(f.from ? { from: zonedMidnight(f.from, timeZone).toISOString() } : {}),
     ...(f.to ? { to: zonedMidnight(nextDay(f.to), timeZone).toISOString() } : {}),
@@ -152,11 +212,25 @@ export function AuditLog({
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setMore(null);
-    show({ ...f, prefix: applied.prefix });
+    show({ ...applied, ...f });
   }
   // No filter at all is the one NONE, which the empty and export words compare against.
   function show(f: Filters) {
-    setApplied(f.action || f.entityType || f.from || f.to || f.prefix ? f : NONE);
+    setApplied(isNone(f) ? NONE : f);
+  }
+  // The search applies on Enter: two characters at least, as the API takes; emptied, it is gone.
+  function applySearch(e: FormEvent) {
+    e.preventDefault();
+    const q = search.trim();
+    if (q.length === 1) return setSearchError("Type 2 characters or more.");
+    setSearchError(null);
+    if (q === applied.q) return;
+    setMore(null);
+    show({ ...applied, q });
+  }
+  function pickFilters(pick: FilterValue) {
+    setMore(null);
+    show({ ...applied, pick });
   }
   // A category applies at once, with the filters already applied (not what is typed and not yet applied).
   function pickCategory(prefix: string) {
@@ -166,6 +240,8 @@ export function AuditLog({
   }
   function clear() {
     setDraft(BLANK);
+    setSearch("");
+    setSearchError(null);
     setErrors({});
     setMore(null);
     setApplied(NONE);
@@ -224,6 +300,75 @@ export function AuditLog({
       </Busy>
     </button>
   ) : null;
+  // The list's toolbar (Audit.dc.html L1028-1049 .tblbar; UX-B-040): the search, the Filter menu and,
+  // on the right, the category segment (.tseg: a filter, so pressed buttons, not tabs). The line
+  // beneath says what the category lists, and is always there, so choosing one moves nothing.
+  const toolbar = (
+    <div role="search" aria-label="Audit events" className="grid gap-1.5 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <form noValidate onSubmit={applySearch} className="grid gap-1">
+          <label className="flex h-8 w-[250px] max-w-full items-center gap-2 rounded-lg border border-ac-input bg-ac-card px-2.5 text-ac-muted focus-within:ring-[3px] focus-within:ring-ac-ring/50">
+            <Search aria-hidden="true" className="size-3.5 shrink-0" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                if (searchError) setSearchError(null);
+              }}
+              placeholder="Search people, records, IPs or actions"
+              aria-label="Search people, records, IPs or actions"
+              aria-invalid={searchError ? true : undefined}
+              aria-describedby={searchError ? `${searchId}-error` : undefined}
+              maxLength={100}
+              className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-ac-fg outline-none placeholder:text-ac-muted"
+            />
+          </label>
+        </form>
+        <FilterMenu fields={FILTER_FIELDS} value={applied.pick} onChange={pickFilters} />
+        <div role="group" aria-label="Category" className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5">
+          {CATEGORIES.map((c) => {
+            const on = applied.prefix === c.prefix;
+            return (
+              <button
+                key={c.prefix || "all"}
+                type="button"
+                aria-pressed={on}
+                onClick={() => pickCategory(c.prefix)}
+                className={cn(
+                  "inline-flex h-[26px] items-center rounded-[7px] px-2.5 text-[12px] outline-none ac-hit transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                  on ? "bg-ac-card font-semibold text-ac-fg shadow-(--ac-shadow)" : "font-medium text-ac-muted hover:text-ac-fg",
+                )}
+              >
+                {c.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {/* One line, always there: the search's problem, or what the category lists. */}
+      {searchError ? (
+        <p id={`${searchId}-error`} className="text-[12px] text-ac-error">
+          {searchError}
+        </p>
+      ) : (
+        <p className="text-[12px] text-ac-muted">
+          {applied.prefix === SENSITIVE ? (
+            <>Reads of someone else&apos;s bank details, PAN, Aadhaar, salary, payslips or documents.</>
+          ) : applied.prefix === SETTINGS ? (
+            <>Changes of the company&apos;s settings, in every module.</>
+          ) : applied.prefix ? (
+            <>
+              Actions that start with <code className="font-mono text-ac-fg-2">{applied.prefix}</code>.
+            </>
+          ) : (
+            <>Every recorded action.</>
+          )}
+          {canExport && (applied.prefix || applied.q || Object.keys(applied.pick).length > 0) && " Export log takes the period, action and record type only."}
+        </p>
+      )}
+    </div>
+  );
   return (
     <div className="grid gap-4">
       {header ? (
@@ -233,36 +378,6 @@ export function AuditLog({
       )}
       <KeyFigures api={api} canSeeRetention={canSeeRetention} />
       <form noValidate onSubmit={apply} aria-label="Filter audit events" className={cn(cardClass, "grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto_auto] lg:items-end")}>
-        {/* The category segment (.tseg): a filter, so pressed buttons, not tabs. The line beside
-            it says what the choice lists, and is always there, so choosing one moves nothing. */}
-        <div className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div role="group" aria-label="Category" className="flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5">
-            {CATEGORIES.map((c) => {
-              const on = applied.prefix === c.prefix;
-              return (
-                <button
-                  key={c.prefix || "all"}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => pickCategory(c.prefix)}
-                  className={cn(
-                    "inline-flex h-[26px] items-center rounded-[7px] px-2.5 text-[12px] outline-none ac-hit transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                    on ? "bg-ac-card font-semibold text-ac-fg shadow-(--ac-shadow)" : "font-medium text-ac-muted hover:text-ac-fg",
-                  )}
-                >
-                  {c.label}
-                </button>
-              );
-            })}
-          </div>
-          {applied.prefix ? (
-            <p className="text-[12px] text-ac-muted">
-              Actions that start with <code className="font-mono text-ac-fg-2">{applied.prefix}</code>.{canExport && " Export log does not narrow by category."}
-            </p>
-          ) : (
-            <p className="text-[12px] text-ac-muted">Every recorded action.</p>
-          )}
-        </div>
         <TextField label="Action" placeholder="employee.updated" value={draft.action} onChange={set("action")} error={errors.action} />
         <TextField label="Record type" placeholder="employee" value={draft.entityType} onChange={set("entityType")} error={errors.entityType} />
         <TextField label="From" type="date" value={draft.from} onChange={set("from")} />
@@ -309,6 +424,72 @@ export function AuditLog({
           {problem}
         </p>
       )}
+      {/* One list card at one place, its toolbar first, so the toolbar (and what is typed in it)
+          stays while the list loads, empties or fails. */}
+      {state.kind !== "forbidden" && (
+        <section className={cn(cardClass, "overflow-hidden")} aria-label="Audit events list">
+          <div className={cn(state.kind === "ok" && items.length > 0 && "border-b border-ac-border")}>{toolbar}</div>
+          {state.kind === "ok" && items.length > 0 && (
+            <>
+            <ScrollRegion label="Audit events, scrollable">
+              <table aria-label="Audit events" className="w-full min-w-[760px] text-[13px]">
+                <thead className="bg-ac-muted-bg">
+                  <tr>
+                    {["Time", "Actor", "Action", "Module", "Result", "IP address"].map((h) => (
+                      <th key={h} scope="col" className={thClass}>
+                        {h}
+                      </th>
+                    ))}
+                    <th scope="col" className={thClass}>
+                      <span className="sr-only">Details</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-ac-border">
+                  {items.map((e) => (
+                    <tr key={e.id}>
+                      <td className={cn(tdClass, "whitespace-nowrap text-ac-fg")}>
+                        <time dateTime={e.occurredAt}>{stamp(e.occurredAt, timeZone)}</time>
+                      </td>
+                      <td className={tdClass}>
+                        <span className="block font-medium break-words text-ac-fg">{actorName(e)}</span>
+                        <span className="text-[12px] text-ac-muted">{e.actor.type === "user" ? "User" : e.actor.type === "platform" ? "Platform" : e.actor.type === "unauthenticated" ? "Sign-in attempt" : "Database"}</span>
+                      </td>
+                      <td className={tdClass}>
+                        <span className="block font-medium break-words text-ac-fg">{actionWords(e.action)}</span>
+                        <span className="font-mono text-[11px] break-all text-ac-muted">{e.action}</span>
+                      </td>
+                      <td className={cn(tdClass, "text-ac-fg-2")}>{moduleWords(e.action)}</td>
+                      <td className={tdClass}>
+                        <ResultPill result={e.result} />
+                      </td>
+                      <td className={cn(tdClass, "font-mono text-[12px] whitespace-nowrap text-ac-fg-2")}>{e.ip ?? "—"}</td>
+                      <td className={cn(tdClass, "text-right")}>
+                        <button type="button" className={cn(buttonClass, "h-7 border-transparent bg-transparent px-2.5 text-[12px]")} aria-label={`View ${e.action}`} onClick={() => setOpen(e)}>
+                          View
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ScrollRegion>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ac-border px-4 py-3 text-[12px] text-ac-muted">
+              {cursor ? (
+                <button type="button" className={buttonClass} onClick={() => void loadMore(cursor)}>
+                  Show more
+                </button>
+              ) : (
+                <span>
+                  Showing {items.length} event{items.length === 1 ? "" : "s"}
+                </span>
+              )}
+              <span>Audit records can&apos;t be edited or deleted.</span>
+            </div>
+            </>
+          )}
+        </section>
+      )}
       {state.kind === "loading" ? (
         <LoadingRows label="Loading audit events" />
       ) : state.kind === "forbidden" ? (
@@ -328,72 +509,15 @@ export function AuditLog({
         ) : (
           <EmptyState title="No audit events yet">Changes to people, access and settings are recorded here.</EmptyState>
         )
-      ) : (
-        <section className={cn(cardClass, "overflow-hidden")} aria-label="Audit events list">
-          <ScrollRegion label="Audit events, scrollable">
-            <table aria-label="Audit events" className="w-full min-w-[760px] text-[13px]">
-              <thead className="bg-ac-muted-bg">
-                <tr>
-                  {["Time", "Actor", "Action", "Module", "Record", "Request ID"].map((h) => (
-                    <th key={h} scope="col" className={thClass}>
-                      {h}
-                    </th>
-                  ))}
-                  <th scope="col" className={thClass}>
-                    <span className="sr-only">Details</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-ac-border">
-                {items.map((e) => (
-                  <tr key={e.id}>
-                    <td className={cn(tdClass, "whitespace-nowrap text-ac-fg")}>
-                      <time dateTime={e.occurredAt}>{stamp(e.occurredAt, timeZone)}</time>
-                    </td>
-                    <td className={tdClass}>
-                      <span className="block font-medium break-words text-ac-fg">{actorName(e)}</span>
-                      <span className="text-[12px] text-ac-muted">{e.actor.type === "user" ? "User" : e.actor.type === "platform" ? "Platform" : "Database"}</span>
-                    </td>
-                    <td className={tdClass}>
-                      <span className="block font-medium break-words text-ac-fg">{actionWords(e.action)}</span>
-                      <span className="font-mono text-[11px] break-all text-ac-muted">{e.action}</span>
-                    </td>
-                    <td className={cn(tdClass, "text-ac-fg-2")}>{moduleWords(e.action)}</td>
-                    <td className={cn(tdClass, "text-ac-fg-2")}>{e.entityType}</td>
-                    <td className={cn(tdClass, "font-mono text-[12px] break-all text-ac-fg-2")}>{e.requestId ?? "—"}</td>
-                    <td className={cn(tdClass, "text-right")}>
-                      <button type="button" className={cn(buttonClass, "h-7 border-transparent bg-transparent px-2.5 text-[12px]")} aria-label={`View ${e.action}`} onClick={() => setOpen(e)}>
-                        View
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollRegion>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ac-border px-4 py-3 text-[12px] text-ac-muted">
-            {cursor ? (
-              <button type="button" className={buttonClass} onClick={() => void loadMore(cursor)}>
-                Show more
-              </button>
-            ) : (
-              <span>
-                Showing {items.length} event{items.length === 1 ? "" : "s"}
-              </span>
-            )}
-            <span>Audit records can&apos;t be edited or deleted.</span>
-          </div>
-        </section>
-      )}
-      {open && <EventSheet event={open} events={items} timeZone={timeZone} onPick={setOpen} onClose={() => setOpen(null)} />}
+      ) : null}
+      {open && <EventSheet api={api} event={open} events={items} timeZone={timeZone} onPick={setOpen} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
-// The key figures (Audit.dc.html L1017-1025; UX-B-039): one card of cells, here the two figures
-// GET /audit-events/summary gives. The design's "Sensitive views" has no figure behind it (the log
-// classifies nothing as sensitive) and its "Failed sign-ins · last 24 hours" is today's here, as
-// the API counts it. Its "Retention" is the audit log's term in the retention settings (D-77), for
+// The key figures (Audit.dc.html L1017-1025, L2297; UX-B-039): one card of cells, the three figures
+// GET /audit-events/summary gives: the day's events, its sensitive views (D-80 (4)) and its failed
+// sign-ins (the design's "last 24 hours" is today's here, as the API counts it). Its "Retention" is the audit log's term in the retention settings (D-77), for
 // a viewer who may read them. The summary is counted on request and can take longer than the
 // list, so it is a load of its own: the list never waits for it, the cells hold their final shape
 // while it runs, and a failure stays inside the card.
@@ -407,6 +531,7 @@ function KeyFigures({ api, canSeeRetention }: { api: ApiClient; canSeeRetention:
   const data = state.kind === "ok" ? state.data : null;
   const cells = [
     { label: "Events today", value: data?.eventsToday, note: data ? `All recorded actions on ${formatDate(data.date)}` : "All recorded actions" },
+    { label: "Sensitive views", value: data?.sensitiveViewsToday, note: "Bank, ID, pay or documents seen by others" },
     { label: "Failed sign-ins today", value: data?.failedSignInsToday, note: "Failed sign-in attempts among them" },
   ];
   const retention = audit
@@ -451,20 +576,49 @@ function KeyFigures({ api, canSeeRetention }: { api: ApiClient; canSeeRetention:
   );
 }
 
-// The event's side sheet (Audit.dc.html L1393-1420; UX-B-042): an icon tile and the action, Overview
-// and Raw tabs, and previous and next over the events on screen. The design's Changes, Source and
-// Related tabs need before and after values, the client and linked events, which the event does
-// not carry.
-function EventSheet({ event, events, timeZone, onPick, onClose }: { event: AuditEvent; events: readonly AuditEvent[]; timeZone: string; onPick: (e: AuditEvent) => void; onClose: () => void }) {
-  const [tab, setTab] = useState<"overview" | "raw">("overview");
+// The event's side sheet (Audit.dc.html L1393-1420, L2319-2335; UX-B-042): an icon tile and the
+// action; Overview, Changes (a settings change field by field, before and after), Source (the
+// session's address and user agent), Related (the other events on the same record, read on
+// opening, at most 20) and Raw tabs; previous and next over the events on screen.
+type SheetTab = "overview" | "changes" | "source" | "related" | "raw";
+const RELATED_MAX = 20;
+function EventSheet({
+  api,
+  event,
+  events,
+  timeZone,
+  onPick,
+  onClose,
+}: {
+  api: ApiClient;
+  event: AuditEvent;
+  events: readonly AuditEvent[];
+  timeZone: string;
+  onPick: (e: AuditEvent) => void;
+  onClose: () => void;
+}) {
+  const [tab, setTab] = useState<SheetTab>("overview");
   const tabsId = useId();
   const at = events.findIndex((e) => e.id === event.id);
   const prev = at > 0 ? events[at - 1] : undefined;
   const next = at >= 0 && at < events.length - 1 ? events[at + 1] : undefined;
-  const tabs = [
-    ["overview", "Overview", Info],
-    ["raw", "Raw", Code],
-  ] as const;
+  const [relatedState, retryRelated] = useLoad(
+    () =>
+      event.entityId
+        ? listAuditEvents(api, { entityType: event.entityType, entityId: event.entityId, limit: RELATED_MAX + 1 })
+        : Promise.resolve({ kind: "ok" as const, data: { data: [] as AuditEvent[], nextCursor: null } }),
+    [api, event.id],
+  );
+  const related = relatedState.kind === "ok" ? relatedState.data.data.filter((e) => e.id !== event.id).slice(0, RELATED_MAX) : null;
+  const changes = event.changes ?? [];
+  const tabs: readonly (readonly [SheetTab, string, typeof Info, number | null])[] = [
+    ["overview", "Overview", Info, null],
+    ["changes", "Changes", GitCompare, changes.length || null],
+    ["source", "Source", Globe, null],
+    ["related", "Related", Link2, event.entityId && related ? related.length : null],
+    ["raw", "Raw", Code, null],
+  ];
+  const ids = tabs.map((t) => t[0]);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className={cn(drawerClass, "sm:max-w-[520px]")}>
@@ -480,8 +634,8 @@ function EventSheet({ event, events, timeZone, onPick, onClose }: { event: Audit
           </div>
         </div>
         <div className="flex items-center gap-2 border-b border-ac-border px-3">
-          <div role="tablist" aria-label="Event" className={cn(tabStripClass, "mx-0 flex-1 border-b-0")}>
-            {tabs.map(([id, label, Icon]) => (
+          <div role="tablist" aria-label="Event" className={cn(tabStripClass, "mx-0 flex-1 overflow-x-auto border-b-0")}>
+            {tabs.map(([id, label, Icon, count]) => (
               <button
                 key={id}
                 id={`${tabsId}-tab-${id}`}
@@ -494,15 +648,17 @@ function EventSheet({ event, events, timeZone, onPick, onClose }: { event: Audit
                 onKeyDown={(e) => {
                   if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
                     e.preventDefault();
-                    const other = tab === "overview" ? "raw" : "overview";
+                    const i = ids.indexOf(tab);
+                    const other = ids[(i + (e.key === "ArrowRight" ? 1 : ids.length - 1)) % ids.length]!;
                     setTab(other);
                     document.getElementById(`${tabsId}-tab-${other}`)?.focus();
                   }
                 }}
-                className={cn(tabClass(tab === id), "h-9 max-[900px]:h-11")}
+                className={cn(tabClass(tab === id), "h-9 shrink-0 max-[900px]:h-11")}
               >
                 <Icon aria-hidden="true" className="size-[15px]" strokeWidth={1.8} />
                 {label}
+                {count != null && <span className="ml-0.5 rounded-full bg-ac-surface-2 px-1.5 text-[11px] leading-4 font-semibold text-ac-fg-2 tabular-nums">{count}</span>}
               </button>
             ))}
           </div>
@@ -519,25 +675,104 @@ function EventSheet({ event, events, timeZone, onPick, onClose }: { event: Audit
         </div>
         <div role="tabpanel" id={`${tabsId}-pane`} aria-labelledby={`${tabsId}-tab-${tab}`} className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-5 py-4">
           {tab === "overview" ? (
+            <>
+              {event.sensitive && (
+                <p className="flex items-start gap-2 rounded-lg bg-ac-warning-soft px-3 py-2 text-[13px] text-ac-fg">
+                  <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-warning" />
+                  <span>Sensitive data viewed: {SENSITIVE_WORDS[event.sensitive]}. Someone else&apos;s record was read.</span>
+                </p>
+              )}
+              <dl className="grid grid-cols-[minmax(0,140px)_1fr] gap-x-4 gap-y-2 text-[13px]">
+                <dt className="text-ac-muted">Actor</dt>
+                <dd className="break-words text-ac-fg">
+                  {actorName(event)} ({event.actor.type})
+                </dd>
+                <dt className="text-ac-muted">Result</dt>
+                <dd>
+                  <ResultPill result={event.result} />
+                </dd>
+                <dt className="text-ac-muted">Record</dt>
+                <dd className="font-mono text-[12px] break-all text-ac-fg">
+                  {event.entityType}
+                  {event.entityId ? ` · ${event.entityId}` : ""}
+                </dd>
+                <dt className="text-ac-muted">Request ID</dt>
+                <dd className="font-mono text-[12px] break-all text-ac-fg">{event.requestId ?? "—"}</dd>
+                {Object.entries(event.details).map(([k, v]) => (
+                  <div key={k} className="contents">
+                    <dt className="text-ac-muted">{k}</dt>
+                    <dd className="break-words text-ac-fg">{detailText(v)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          ) : tab === "changes" ? (
+            changes.length ? (
+              <table aria-label="Changes" className="w-full table-fixed overflow-hidden rounded-xl border border-ac-border text-[12.5px]">
+                <thead className="bg-ac-surface-2 text-[11px] font-semibold tracking-[.04em] text-ac-muted uppercase">
+                  <tr>
+                    {["Field", "Before", "After"].map((h) => (
+                      <th key={h} scope="col" className="px-3 py-2 text-left font-semibold">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-ac-border">
+                  {changes.map((c) => (
+                    <tr key={c.field} className="align-top">
+                      <th scope="row" className="px-3 py-2 text-left font-medium break-words text-ac-fg-2">
+                        {fieldWords(c.field)}
+                      </th>
+                      <td className="px-3 py-2 break-words text-ac-muted line-through decoration-ac-muted/50">{valueText(c.before)}</td>
+                      <td className="px-3 py-2 font-medium break-words text-ac-fg">{valueText(c.after)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="text-[13px] text-ac-muted">This event changed no company settings. The fields it touched are under Overview.</p>
+            )
+          ) : tab === "source" ? (
             <dl className="grid grid-cols-[minmax(0,140px)_1fr] gap-x-4 gap-y-2 text-[13px]">
-              <dt className="text-ac-muted">Actor</dt>
-              <dd className="break-words text-ac-fg">
-                {actorName(event)} ({event.actor.type})
-              </dd>
-              <dt className="text-ac-muted">Record</dt>
-              <dd className="font-mono text-[12px] break-all text-ac-fg">
-                {event.entityType}
-                {event.entityId ? ` · ${event.entityId}` : ""}
-              </dd>
+              <dt className="text-ac-muted">IP address</dt>
+              <dd className="font-mono text-[12px] break-all text-ac-fg">{event.ip ?? "—"}</dd>
+              <dt className="text-ac-muted">User agent</dt>
+              <dd className="font-mono text-[12px] break-all text-ac-fg">{event.client ?? "—"}</dd>
               <dt className="text-ac-muted">Request ID</dt>
               <dd className="font-mono text-[12px] break-all text-ac-fg">{event.requestId ?? "—"}</dd>
-              {Object.entries(event.details).map(([k, v]) => (
-                <div key={k} className="contents">
-                  <dt className="text-ac-muted">{k}</dt>
-                  <dd className="break-words text-ac-fg">{detailText(v)}</dd>
-                </div>
-              ))}
+              {!event.ip && !event.client && <dd className="col-span-full text-[12px] text-ac-muted">Not recorded: the event was not made in a signed-in session.</dd>}
             </dl>
+          ) : tab === "related" ? (
+            !event.entityId ? (
+              <p className="text-[13px] text-ac-muted">This event is not about one record.</p>
+            ) : relatedState.kind === "loading" ? (
+              <LoadingRows label="Loading related events" />
+            ) : relatedState.kind === "signed_out" ? null : relatedState.kind !== "ok" ? (
+              <ErrorState message={failMessage(relatedState)} onRetry={retryRelated} />
+            ) : related && related.length ? (
+              <ul aria-label="Related events" className="grid gap-1.5">
+                {related.map((r) => (
+                  <li key={r.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTab("overview");
+                        onPick(r);
+                      }}
+                      className="grid w-full gap-0.5 rounded-lg border border-ac-border px-3 py-2 text-left outline-none ac-hit transition-colors duration-(--duration-fast) hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
+                    >
+                      <span className="text-[13px] font-medium text-ac-fg">{actionWords(r.action)}</span>
+                      <span className="text-[12px] text-ac-muted">
+                        {stamp(r.occurredAt, timeZone)} · {actorName(r)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[13px] text-ac-muted">No other events on this record.</p>
+            )
           ) : (
             <pre className="overflow-x-auto rounded-lg border border-ac-border bg-ac-surface-2 p-3 font-mono text-[12px] leading-5 whitespace-pre-wrap break-all text-ac-fg">
               {JSON.stringify(event.details, null, 2)}

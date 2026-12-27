@@ -33,7 +33,7 @@ test("an administrator finds a change in the audit log and reads their notificat
 
   // The audit log shows it, newest first, with who did it.
   await page.goto("/audit");
-  await main.getByLabel("Action").fill("client.created", { timeout: 15_000 });
+  await main.getByLabel("Action", { exact: true }).fill("client.created", { timeout: 15_000 });
   await main.getByRole("button", { name: "Apply" }).click();
   const events = main.getByRole("table", { name: "Audit events" });
   const first = events.getByRole("row").nth(1);
@@ -45,7 +45,7 @@ test("an administrator finds a change in the audit log and reads their notificat
   await page.keyboard.press("Escape");
 
   // A filter with nothing to find, then cleared.
-  await main.getByLabel("Action").fill("payroll.locked");
+  await main.getByLabel("Action", { exact: true }).fill("payroll.locked");
   await main.getByRole("button", { name: "Apply" }).click();
   await expect(main.getByText("No events match these filters")).toBeVisible();
   await main.getByRole("button", { name: "Clear filters" }).click();

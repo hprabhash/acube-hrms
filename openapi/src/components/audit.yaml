@@ -3,8 +3,40 @@
 AuditEvent:
   type: object
   required:
-    [id, occurredAt, actor, action, entityType, entityId, requestId, details]
+    [id, occurredAt, actor, action, entityType, entityId, requestId, details, result, ip, client, sensitive, changes]
   properties:
+    result:
+      type: string
+      enum: [success, failure]
+      description: >-
+        failure for a refused or failed attempt (a failed or refused sign-in, a failed or locked
+        re-authentication), from the action's name (app.audit_result); success otherwise. A
+        decision to reject something is a success.
+    ip:
+      type: [string, "null"]
+      description: The address of the session the event was made in; null for the system's events.
+    client:
+      type: [string, "null"]
+      maxLength: 300
+      description: The user agent of that session; null for the system's events and before 00273.
+    sensitive:
+      description: >-
+        D-80 (4): what a read of someone else's record showed; null for every other event, a read
+        of one's own record included. These events are the log's "Sensitive data".
+      oneOf:
+        - type: string
+          enum: [bank, pan, aadhaar, salary, payslip, document]
+        - type: "null"
+    changes:
+      description: >-
+        A change of company settings: each field with its value before and after. Never a
+        person's data, a secret or a sensitive value; other events name their fields in details.
+      oneOf:
+        - type: array
+          maxItems: 50
+          items:
+            $ref: "#/AuditChange"
+        - type: "null"
     id:
       type: string
       format: uuid
@@ -17,7 +49,8 @@ AuditEvent:
       properties:
         type:
           type: string
-          enum: [user, system, platform]
+          enum: [user, system, platform, unauthenticated]
+          description: unauthenticated is an attempt before sign-in (a failed or refused sign-in, a password reset asked for), with no user.
         user:
           oneOf:
             - $ref: "./common.yaml#/schemas/UserRef"
@@ -42,6 +75,16 @@ AuditEvent:
     details:
       type: object
       description: Event-specific fields. Never contains passwords, tokens or full account numbers.
+AuditChange:
+  type: object
+  required: [field, before, after]
+  properties:
+    field:
+      type: string
+    before:
+      description: The value before; null when it was not set.
+    after:
+      description: The value after; null when it was cleared.
 AuditEventPage:
   type: object
   required: [data, page]
@@ -120,7 +163,7 @@ Operation:
 # Figures beside the audit log (AUD-001): counts of the log's own events. Nothing stored.
 AuditSummary:
   type: object
-  required: [date, eventsToday, failedSignInsToday]
+  required: [date, eventsToday, failedSignInsToday, sensitiveViewsToday]
   properties:
     date:
       type: string
@@ -134,3 +177,7 @@ AuditSummary:
       type: integer
       minimum: 0
       description: Of those, the `auth.sign_in_failed` and `auth.oidc_sign_in_failed` events.
+    sensitiveViewsToday:
+      type: integer
+      minimum: 0
+      description: Of those, reads of someone else's bank details, PAN, Aadhaar, salary, payslips or documents (D-80 (4)).

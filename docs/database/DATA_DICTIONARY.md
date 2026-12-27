@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00272
+- **Schema version:** migration 00273
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 233 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 792 functions of schema `app`.
+- **Contents:** 233 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 794 functions of schema `app`.
 
 ## Conventions
 
@@ -2476,6 +2476,7 @@ Triggers:
 
 - `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.aadhaar_settings FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('aadhaar')`
 - `aadhaar_settings_no_delete`: `BEFORE DELETE ON public.aadhaar_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `aadhaar_settings_note_changes`: `AFTER UPDATE ON public.aadhaar_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `aadhaar_settings_updated_at`: `BEFORE UPDATE ON public.aadhaar_settings FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.aadhaar_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('aadhaar')`
 
@@ -2512,6 +2513,7 @@ Triggers:
 
 - `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.employee_record_settings FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('employee_records')`
 - `employee_record_settings_no_delete`: `BEFORE DELETE ON public.employee_record_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `employee_record_settings_note_changes`: `AFTER UPDATE ON public.employee_record_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `employee_record_settings_updated_at`: `BEFORE UPDATE ON public.employee_record_settings FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.employee_record_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('employee_records')`
 
@@ -3637,6 +3639,7 @@ Triggers:
 
 - `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.attendance_settings FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('attendance')`
 - `attendance_settings_no_delete`: `BEFORE DELETE ON public.attendance_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `attendance_settings_note_changes`: `AFTER UPDATE ON public.attendance_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `attendance_settings_updated_at`: `BEFORE UPDATE ON public.attendance_settings FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.attendance_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('attendance')`
 
@@ -4188,6 +4191,7 @@ Triggers:
 
 - `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.timesheet_settings FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('timesheets')`
 - `timesheet_settings_no_delete`: `BEFORE DELETE ON public.timesheet_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `timesheet_settings_note_changes`: `AFTER UPDATE ON public.timesheet_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `timesheet_settings_updated_at`: `BEFORE UPDATE ON public.timesheet_settings FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.timesheet_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('timesheets')`
 
@@ -4332,6 +4336,7 @@ Row-level security policies:
 Triggers:
 
 - `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.leave_settings FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('leave')`
+- `leave_settings_note_changes`: `AFTER UPDATE ON public.leave_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `leave_settings_recount`: `AFTER UPDATE OF weekly_off_days ON public.leave_settings FOR EACH ROW WHEN ((old.weekly_off_days IS DISTINCT FROM new.weekly_off_days)) EXECUTE FUNCTION app.recount_leave_on_weekly_offs()`
 - `leave_settings_updated_at`: `BEFORE UPDATE ON public.leave_settings FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.leave_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('leave')`
@@ -5055,6 +5060,7 @@ Triggers:
 
 - `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.asset_settings FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('assets')`
 - `asset_settings_no_delete`: `BEFORE DELETE ON public.asset_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `asset_settings_note_changes`: `AFTER UPDATE ON public.asset_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `asset_settings_updated_at`: `BEFORE UPDATE ON public.asset_settings FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.asset_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('assets')`
 
@@ -6511,6 +6517,7 @@ Triggers:
 
 - `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.statutory_output_settings FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('statutory_outputs')`
 - `statutory_output_settings_no_delete`: `BEFORE DELETE ON public.statutory_output_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `statutory_output_settings_note_changes`: `AFTER UPDATE ON public.statutory_output_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `statutory_output_settings_updated_at`: `BEFORE UPDATE ON public.statutory_output_settings FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.statutory_output_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('statutory_outputs')`
 
@@ -7177,6 +7184,7 @@ Triggers:
 
 - `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.loan_settings FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('loans')`
 - `loan_settings_no_delete`: `BEFORE DELETE ON public.loan_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `loan_settings_note_changes`: `AFTER UPDATE ON public.loan_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `loan_settings_updated_at`: `BEFORE UPDATE ON public.loan_settings FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.loan_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('loans')`
 
@@ -7377,6 +7385,7 @@ Triggers:
 
 - `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.claim_settings FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('claims')`
 - `claim_settings_no_delete`: `BEFORE DELETE ON public.claim_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `claim_settings_note_changes`: `AFTER UPDATE ON public.claim_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `claim_settings_updated_at`: `BEFORE UPDATE ON public.claim_settings FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.claim_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('claims')`
 
@@ -7770,6 +7779,7 @@ Triggers:
 
 - `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.approval_settings FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('approvals')`
 - `approval_settings_no_delete`: `BEFORE DELETE ON public.approval_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `approval_settings_note_changes`: `AFTER UPDATE ON public.approval_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `approval_settings_updated_at`: `BEFORE UPDATE ON public.approval_settings FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.approval_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('approvals')`
 
@@ -8154,6 +8164,7 @@ Triggers:
 - `project_settings_guard`: `BEFORE INSERT OR UPDATE ON public.project_settings FOR EACH ROW EXECUTE FUNCTION app.project_settings_guard()`
 - `project_settings_no_delete`: `BEFORE DELETE ON public.project_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `project_settings_no_truncate`: `BEFORE TRUNCATE ON public.project_settings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `project_settings_note_changes`: `AFTER UPDATE ON public.project_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.project_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('projects')`
 
 ## Announcements and policies
@@ -8324,6 +8335,7 @@ Triggers:
 
 - `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.policy_settings FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('policies')`
 - `policy_settings_no_delete`: `BEFORE DELETE ON public.policy_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `policy_settings_note_changes`: `AFTER UPDATE ON public.policy_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `policy_settings_updated_at`: `BEFORE UPDATE ON public.policy_settings FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.policy_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('policies')`
 
@@ -8948,6 +8960,7 @@ Triggers:
 - `onboarding_settings_guard`: `BEFORE INSERT OR UPDATE ON public.onboarding_settings FOR EACH ROW EXECUTE FUNCTION app.onboarding_settings_guard()`
 - `onboarding_settings_no_delete`: `BEFORE DELETE ON public.onboarding_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `onboarding_settings_no_truncate`: `BEFORE TRUNCATE ON public.onboarding_settings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `onboarding_settings_note_changes`: `AFTER UPDATE ON public.onboarding_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.onboarding_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('onboarding')`
 
 ## Help desk
@@ -9186,6 +9199,7 @@ Triggers:
 - `helpdesk_settings_guard`: `BEFORE INSERT OR UPDATE ON public.helpdesk_settings FOR EACH ROW EXECUTE FUNCTION app.helpdesk_settings_guard()`
 - `helpdesk_settings_no_delete`: `BEFORE DELETE ON public.helpdesk_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `helpdesk_settings_no_truncate`: `BEFORE TRUNCATE ON public.helpdesk_settings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `helpdesk_settings_note_changes`: `AFTER UPDATE ON public.helpdesk_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.helpdesk_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('helpdesk')`
 
 ### `helpdesk_ticket_ratings`
@@ -9505,6 +9519,7 @@ Triggers:
 - `exit_settings_guard`: `BEFORE INSERT OR UPDATE ON public.exit_settings FOR EACH ROW EXECUTE FUNCTION app.exit_settings_guard()`
 - `exit_settings_no_delete`: `BEFORE DELETE ON public.exit_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `exit_settings_no_truncate`: `BEFORE TRUNCATE ON public.exit_settings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `exit_settings_note_changes`: `AFTER UPDATE ON public.exit_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.exit_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('exits')`
 
 ### `settlements`
@@ -9999,6 +10014,7 @@ Triggers:
 - `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.appraisal_settings FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('appraisals')`
 - `appraisal_settings_guard`: `BEFORE INSERT OR UPDATE ON public.appraisal_settings FOR EACH ROW EXECUTE FUNCTION app.appraisal_settings_guard()`
 - `appraisal_settings_no_delete`: `BEFORE DELETE ON public.appraisal_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `appraisal_settings_note_changes`: `AFTER UPDATE ON public.appraisal_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.appraisal_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('appraisals')`
 
 ### `appraisal_cycles`
@@ -10327,6 +10343,7 @@ Triggers:
 - `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.retention_settings FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('retention')`
 - `retention_settings_no_delete`: `BEFORE DELETE ON public.retention_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `retention_settings_no_truncate`: `BEFORE TRUNCATE ON public.retention_settings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `retention_settings_note_changes`: `AFTER UPDATE ON public.retention_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `retention_settings_updated_at`: `BEFORE UPDATE ON public.retention_settings FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.retention_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('retention')`
 
@@ -10719,6 +10736,7 @@ Triggers:
 - `notification_settings_guard`: `BEFORE INSERT OR UPDATE ON public.notification_settings FOR EACH ROW EXECUTE FUNCTION app.notification_settings_guard()`
 - `notification_settings_no_delete`: `BEFORE DELETE ON public.notification_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `notification_settings_no_truncate`: `BEFORE TRUNCATE ON public.notification_settings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `notification_settings_note_changes`: `AFTER UPDATE ON public.notification_settings FOR EACH ROW EXECUTE FUNCTION app.note_settings_changes()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.notification_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('notifications')`
 
 ### `notification_templates`
@@ -10842,21 +10860,24 @@ Append-only tenant audit log. Written in the same transaction as the action. No 
 
 - **Row-level security:** yes
 - **Data class:** Personal
-- **Grants:** `acube_app` INSERT (action, actor_type, actor_user_id, details, entity_id, entity_type, request_id, tenant_id); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` INSERT (action, actor_type, actor_user_id, changes, details, entity_id, entity_type, request_id, sensitive, tenant_id); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column          | Type                       | Null | Default       |
-| --------------- | -------------------------- | ---- | ------------- |
-| `id`            | `uuid`                     | no   | `uuidv7()`    |
-| `tenant_id`     | `uuid`                     | no   |               |
-| `occurred_at`   | `timestamp with time zone` | no   | `now()`       |
-| `actor_type`    | `text`                     | no   |               |
-| `actor_user_id` | `uuid`                     | yes  |               |
-| `action`        | `text`                     | no   |               |
-| `entity_type`   | `text`                     | no   |               |
-| `entity_id`     | `uuid`                     | yes  |               |
-| `request_id`    | `text`                     | yes  |               |
-| `ip`            | `inet`                     | yes  |               |
-| `details`       | `jsonb`                    | no   | `'{}'::jsonb` |
+| Column          | Type                       | Null | Default       | Description                                                                                                               |
+| --------------- | -------------------------- | ---- | ------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `id`            | `uuid`                     | no   | `uuidv7()`    |                                                                                                                           |
+| `tenant_id`     | `uuid`                     | no   |               |                                                                                                                           |
+| `occurred_at`   | `timestamp with time zone` | no   | `now()`       |                                                                                                                           |
+| `actor_type`    | `text`                     | no   |               |                                                                                                                           |
+| `actor_user_id` | `uuid`                     | yes  |               |                                                                                                                           |
+| `action`        | `text`                     | no   |               |                                                                                                                           |
+| `entity_type`   | `text`                     | no   |               |                                                                                                                           |
+| `entity_id`     | `uuid`                     | yes  |               |                                                                                                                           |
+| `request_id`    | `text`                     | yes  |               |                                                                                                                           |
+| `ip`            | `inet`                     | yes  |               |                                                                                                                           |
+| `details`       | `jsonb`                    | no   | `'{}'::jsonb` |                                                                                                                           |
+| `sensitive`     | `text`                     | yes  |               | D-80 (4): what a read by someone else showed (bank, pan, aadhaar, salary, payslip, document); null for every other event. |
+| `client`        | `text`                     | yes  |               | The user agent of the session the event was made in (set by the bound-context trigger), at most 300 characters.           |
+| `changes`       | `jsonb`                    | yes  |               | A change of company settings: [{field, before, after}]; never a person's data, a secret or a sensitive value.             |
 
 Constraints and indexes:
 
@@ -10866,13 +10887,19 @@ Constraints and indexes:
 - Foreign key `audit_events_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Check `audit_events_action_check`: `CHECK ((action ~ '^[a-z][a-z_]*(\.[a-z][a-z_]*)+$'::text))`
 - Check `audit_events_actor_type_check`: `CHECK ((actor_type = ANY (ARRAY['user'::text, 'system'::text, 'platform'::text, 'unauthenticated'::text])))`
+- Check `audit_events_changes_check`: `CHECK (((jsonb_typeof(changes) = 'array'::text) AND ((jsonb_array_length(changes) >= 1) AND (jsonb_array_length(changes) <= 50))))`
 - Check `audit_events_check`: `CHECK (((actor_type = 'user'::text) = (actor_user_id IS NOT NULL)))`
+- Check `audit_events_client_check`: `CHECK ((length(client) <= 300))`
 - Check `audit_events_entity_type_check`: `CHECK ((entity_type ~ '^[a-z][a-z_]{1,49}$'::text))`
 - Check `audit_events_request_id_check`: `CHECK ((length(request_id) <= 100))`
 - Check `audit_events_request_id_opaque`: `CHECK ((request_id ~ '^[A-Za-z0-9_-]{1,100}$'::text))`
+- Check `audit_events_sensitive_check`: `CHECK ((sensitive = ANY (ARRAY['bank'::text, 'pan'::text, 'aadhaar'::text, 'salary'::text, 'payslip'::text, 'document'::text])))`
 - Check `audit_events_unauthenticated_actions`: `CHECK (((actor_type = 'unauthenticated'::text) = (action = ANY (ARRAY['auth.sign_in_failed'::text, 'auth.two_step_failed'::text, 'auth.oidc_sign_in_failed'::text, 'auth.password_reset_requested'::text, 'auth.sign_in_refused_exited'::text, 'auth.sign_in_network_refused'::text]))))`
 - Index `audit_events_actor_idx`: `btree (tenant_id, actor_user_id, occurred_at DESC) WHERE (actor_user_id IS NOT NULL)`
 - Index `audit_events_entity_idx`: `btree (tenant_id, entity_type, entity_id, occurred_at DESC)`
+- Index `audit_events_failure_idx`: `btree (tenant_id, occurred_at DESC) WHERE (app.audit_result(action) = 'failure'::text)`
+- Index `audit_events_sensitive_idx`: `btree (tenant_id, occurred_at DESC) WHERE (sensitive IS NOT NULL)`
+- Index `audit_events_settings_idx`: `btree (tenant_id, occurred_at DESC) WHERE ("right"(action, 16) = 'settings_updated'::text)`
 - Index `audit_events_time_idx`: `btree (tenant_id, occurred_at DESC)`
 
 Row-level security policies:
@@ -10882,6 +10909,7 @@ Row-level security policies:
 - `audit_containment_hidden` (restrictive, SELECT, to acube_app); using `((entity_id IS NULL) OR (entity_id IS DISTINCT FROM ( SELECT app.current_user_id() AS current_user_id)) OR (NOT (((action = 'account_action.requested'::text) AND ((details ->> 'action'::text) ~~ 'contain\_%'::text)) OR ((action = 'user.action_refused'::text) AND ((details ->> 'reason_code'::text) = 'no_eligible_approver'::text)) OR (action ~~ 'company\_suspension.%'::text))))`
 - `audit_reader` (restrictive, SELECT, to acube_app); using `( SELECT app.bound_user_all_scope('audit.view'::text) AS bound_user_all_scope)`
 - `audit_reserved_actions` (restrictive, INSERT, to acube_app); with check `(NOT (EXISTS ( SELECT 1 FROM app.database_audit_actions r WHERE (r.action = audit_events.action))))`
+- `audit_sensitive_reads` (restrictive, INSERT, to acube_app); with check `((sensitive IS NULL) OR (EXISTS ( SELECT 1 FROM app.sensitive_read_actions s WHERE ((s.action = audit_events.action) AND (s.kind = audit_events.sensitive)))))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
@@ -11101,7 +11129,8 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `attendance_wfh_days(p_employee uuid, p_from date, p_to date)`                                                                                                                                                                                                                                                | `TABLE(start_date date, end_date date)`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_app, acube_owner      | An employee's approved work-from-home ranges overlapping two dates (IMP-154, item 21), to the employee, their manager and attendance readers covering them.                                                                                                                                                                                                                                                                                                                                                                                             |
 | `audience_in(p_tenant uuid, p_kind text, p_id uuid)`                                                                                                                                                                                                                                                          | `uuid[]`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `audit_bound_context()`                                                                                                                                                                                                                                                                                       | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `audit_summary_today()`                                                                                                                                                                                                                                                                                       | `TABLE(today date, events bigint, failed_sign_ins bigint)`                                                                                                                                                                                                                                                                                                                                                                                                                                                                | definer  | acube_app, acube_owner      | UX-B-039: the bound company's date and its audit events and failed sign-ins of that day, for a caller holding audit.view for all branches; no row for anyone else. The audit_reader check made once, not per row.                                                                                                                                                                                                                                                                                                                                       |
+| `audit_result(p_action text)`                                                                                                                                                                                                                                                                                 | `text`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | invoker  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `audit_summary_today()`                                                                                                                                                                                                                                                                                       | `TABLE(today date, events bigint, failed_sign_ins bigint, sensitive_views bigint)`                                                                                                                                                                                                                                                                                                                                                                                                                                        | definer  | acube_app, acube_owner      | UX-B-039: the bound company's date and its audit events, failed sign-ins and sensitive views (D-80 (4)) of that day, for a caller holding audit.view for all branches; no row for anyone else.                                                                                                                                                                                                                                                                                                                                                          |
 | `auth_accept_invitation(p_token text, p_password_hash text, p_ip inet, p_user_agent text)`                                                                                                                                                                                                                    | `text`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | definer  | acube_auth, acube_owner     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `auth_accept_invitation_google(p_token text, p_issuer text, p_subject text, p_email text, p_hd text, p_assertion app.assertion, p_ip inet, p_user_agent text)`                                                                                                                                                | `text`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | definer  | acube_auth, acube_owner     | Accepts an invitation with a verified Google identity (IMP-148): the Google email must be the invitation's (any case), its domain and hosted domain must be on the company's list (D-36b), and the identity must be unlinked.                                                                                                                                                                                                                                                                                                                           |
 | `auth_complete_two_step(p_challenge_token text, p_assertion app.assertion, p_trust_device boolean, p_ip inet, p_user_agent text)`                                                                                                                                                                             | `TABLE(session_token text, trusted_device_token text)`                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | definer  | acube_auth, acube_owner     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -11438,6 +11467,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `night_consent_stamp()`                                                                                                                                                                                                                                                                                       | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `normalize_role_set(p_set jsonb)`                                                                                                                                                                                                                                                                             | `jsonb`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `note_presence_on_sign_in()`                                                                                                                                                                                                                                                                                  | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `note_settings_changes()`                                                                                                                                                                                                                                                                                     | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `notification_audience(p_kind text, p_id uuid)`                                                                                                                                                                                                                                                               | `uuid[]`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | definer  | acube_app, acube_owner      | The users of a notification audience (IMP-135): everyone, the employees in post, or those of a branch or department.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `notification_delivery_summary(p_days integer)`                                                                                                                                                                                                                                                               | `TABLE(status text, reason text, deliveries bigint)`                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | definer  | acube_app, acube_owner      | The bound company's email deliveries of the last 1-31 days by state, with a suppression's reason code only (IMP-150); all-branch organization.settings.manage.                                                                                                                                                                                                                                                                                                                                                                                          |
 | `notification_email_configured()`                                                                                                                                                                                                                                                                             | `boolean`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_app, acube_owner      | Whether a mailer key is installed, so notification email is queued (IMP-135).                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |

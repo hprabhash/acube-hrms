@@ -815,7 +815,9 @@ func (h *Handlers) ListEmployeeSalaries(ctx context.Context, req api.ListEmploye
 		if out.GradeBand, err = salaryBand(ctx, tx, req.EmployeeId); err != nil {
 			return err
 		}
-		return audit(ctx, tx, b, "employee_salary.viewed", "employee", req.EmployeeId.String())
+		// D-80 (4): a read of someone else's salary is a sensitive view.
+		return db.RecordSensitiveRead(ctx, tx, b, "employee_salary.viewed", "employee", req.EmployeeId.String(), httpx.RequestIDFrom(ctx),
+			"salary", req.EmployeeId.String(), nil)
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err

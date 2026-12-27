@@ -362,7 +362,8 @@ func (h *Handlers) ListPayrollRunLines(ctx context.Context, req api.ListPayrollR
 		for _, l := range lines {
 			out.Data = append(out.Data, l.line)
 		}
-		return audit(ctx, tx, b, "payroll_run.viewed", "payroll_run", req.RunId.String())
+		// D-80 (4): everyone's pay in the run, a sensitive view of others' payslips.
+		return db.RecordSensitiveRead(ctx, tx, b, "payroll_run.viewed", "payroll_run", req.RunId.String(), httpx.RequestIDFrom(ctx), "payslip", "", nil)
 	})
 	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
 		return pr, err
@@ -409,7 +410,9 @@ func (h *Handlers) GetPayrollRunLine(ctx context.Context, req api.GetPayrollRunL
 			return err
 		}
 		out.SalaryParts = &parts
-		return audit(ctx, tx, b, "payroll_run.viewed", "payroll_run", req.RunId.String())
+		// D-80 (4): one person's pay line (their payslip), a sensitive view unless it is the reader's own.
+		return db.RecordSensitiveRead(ctx, tx, b, "payroll_run.viewed", "payroll_run", req.RunId.String(), httpx.RequestIDFrom(ctx),
+			"payslip", l.Employee.Id.String(), map[string]string{"employee": l.Employee.Id.String()})
 	})
 	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
 		return pr, err

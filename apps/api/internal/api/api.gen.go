@@ -968,9 +968,10 @@ func (e AudienceKind) Valid() bool {
 
 // Defines values for AuditEventActorType.
 const (
-	AuditEventActorTypePlatform AuditEventActorType = "platform"
-	AuditEventActorTypeSystem   AuditEventActorType = "system"
-	AuditEventActorTypeUser     AuditEventActorType = "user"
+	AuditEventActorTypePlatform        AuditEventActorType = "platform"
+	AuditEventActorTypeSystem          AuditEventActorType = "system"
+	AuditEventActorTypeUnauthenticated AuditEventActorType = "unauthenticated"
+	AuditEventActorTypeUser            AuditEventActorType = "user"
 )
 
 // Valid indicates whether the value is a known member of the AuditEventActorType enum.
@@ -980,7 +981,57 @@ func (e AuditEventActorType) Valid() bool {
 		return true
 	case AuditEventActorTypeSystem:
 		return true
+	case AuditEventActorTypeUnauthenticated:
+		return true
 	case AuditEventActorTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuditEventResult.
+const (
+	AuditEventResultFailure AuditEventResult = "failure"
+	AuditEventResultSuccess AuditEventResult = "success"
+)
+
+// Valid indicates whether the value is a known member of the AuditEventResult enum.
+func (e AuditEventResult) Valid() bool {
+	switch e {
+	case AuditEventResultFailure:
+		return true
+	case AuditEventResultSuccess:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuditEventSensitive.
+const (
+	AuditEventSensitiveAadhaar  AuditEventSensitive = "aadhaar"
+	AuditEventSensitiveBank     AuditEventSensitive = "bank"
+	AuditEventSensitiveDocument AuditEventSensitive = "document"
+	AuditEventSensitivePan      AuditEventSensitive = "pan"
+	AuditEventSensitivePayslip  AuditEventSensitive = "payslip"
+	AuditEventSensitiveSalary   AuditEventSensitive = "salary"
+)
+
+// Valid indicates whether the value is a known member of the AuditEventSensitive enum.
+func (e AuditEventSensitive) Valid() bool {
+	switch e {
+	case AuditEventSensitiveAadhaar:
+		return true
+	case AuditEventSensitiveBank:
+		return true
+	case AuditEventSensitiveDocument:
+		return true
+	case AuditEventSensitivePan:
+		return true
+	case AuditEventSensitivePayslip:
+		return true
+	case AuditEventSensitiveSalary:
 		return true
 	default:
 		return false
@@ -6420,6 +6471,24 @@ func (e ListAccountActionRequestsParamsStatus) Valid() bool {
 	}
 }
 
+// Defines values for ListAuditEventsParamsResult.
+const (
+	ListAuditEventsParamsResultFailure ListAuditEventsParamsResult = "failure"
+	ListAuditEventsParamsResultSuccess ListAuditEventsParamsResult = "success"
+)
+
+// Valid indicates whether the value is a known member of the ListAuditEventsParamsResult enum.
+func (e ListAuditEventsParamsResult) Valid() bool {
+	switch e {
+	case ListAuditEventsParamsResultFailure:
+		return true
+	case ListAuditEventsParamsResultSuccess:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StartGoogleSignInParamsIntent.
 const (
 	StartGoogleSignInParamsIntentAcceptInvitation StartGoogleSignInParamsIntent = "accept_invitation"
@@ -8454,28 +8523,60 @@ type AttendanceToday struct {
 // AudienceKind Everyone in the company, one branch, or one department (the employee's current position).
 type AudienceKind string
 
+// AuditChange defines model for AuditChange.
+type AuditChange struct {
+	// After The value after; null when it was cleared.
+	After any `json:"after"`
+
+	// Before The value before; null when it was not set.
+	Before any    `json:"before"`
+	Field  string `json:"field"`
+}
+
 // AuditEvent defines model for AuditEvent.
 type AuditEvent struct {
 	Action string `json:"action"`
 	Actor  struct {
+		// Type unauthenticated is an attempt before sign-in (a failed or refused sign-in, a password reset asked for), with no user.
 		Type AuditEventActorType `json:"type"`
 		User *UserRef            `json:"user"`
 	} `json:"actor"`
+
+	// Changes A change of company settings: each field with its value before and after. Never a person's data, a secret or a sensitive value; other events name their fields in details.
+	Changes *[]AuditChange `json:"changes"`
+
+	// Client The user agent of that session; null for the system's events and before 00273.
+	Client *string `json:"client"`
 
 	// Details Event-specific fields. Never contains passwords, tokens or full account numbers.
 	Details    map[string]any      `json:"details"`
 	EntityId   *openapi_types.UUID `json:"entityId"`
 	EntityType string              `json:"entityType"`
 	Id         openapi_types.UUID  `json:"id"`
-	OccurredAt time.Time           `json:"occurredAt"`
-	RequestId  *string             `json:"requestId"`
+
+	// Ip The address of the session the event was made in; null for the system's events.
+	Ip         *string   `json:"ip"`
+	OccurredAt time.Time `json:"occurredAt"`
+	RequestId  *string   `json:"requestId"`
+
+	// Result failure for a refused or failed attempt (a failed or refused sign-in, a failed or locked re-authentication), from the action's name (app.audit_result); success otherwise. A decision to reject something is a success.
+	Result AuditEventResult `json:"result"`
+
+	// Sensitive D-80 (4): what a read of someone else's record showed; null for every other event, a read of one's own record included. These events are the log's "Sensitive data".
+	Sensitive *AuditEventSensitive `json:"sensitive"`
 
 	// Subject D-77 (UX-A-037): for an event on an employee record, the employee it is about, given only when the reader may also view that employee's record (employees.records.view or employees.records.manage covering them); audit.view alone names nobody.
 	Subject *PersonRef `json:"subject,omitempty"`
 }
 
-// AuditEventActorType defines model for AuditEvent.Actor.Type.
+// AuditEventActorType unauthenticated is an attempt before sign-in (a failed or refused sign-in, a password reset asked for), with no user.
 type AuditEventActorType string
+
+// AuditEventResult failure for a refused or failed attempt (a failed or refused sign-in, a failed or locked re-authentication), from the action's name (app.audit_result); success otherwise. A decision to reject something is a success.
+type AuditEventResult string
+
+// AuditEventSensitive defines model for AuditEvent.Sensitive.
+type AuditEventSensitive string
 
 // AuditEventPage defines model for AuditEventPage.
 type AuditEventPage struct {
@@ -8501,6 +8602,9 @@ type AuditSummary struct {
 
 	// FailedSignInsToday Of those, the `auth.sign_in_failed` and `auth.oidc_sign_in_failed` events.
 	FailedSignInsToday int `json:"failedSignInsToday"`
+
+	// SensitiveViewsToday Of those, reads of someone else's bank details, PAN, Aadhaar, salary, payslips or documents (D-80 (4)).
+	SensitiveViewsToday int `json:"sensitiveViewsToday"`
 }
 
 // BankAccount Masked. The full account number is never returned (HR-009, SEC-004).
@@ -20757,10 +20861,25 @@ type ListAuditEventsParams struct {
 	Action *string    `form:"action,omitempty" json:"action,omitempty"`
 
 	// ActionPrefix The leading part or parts of the action name, usually its module: `employee` lists `employee.created` and `employee.updated`, not `employee_bank.updated`.
-	ActionPrefix *string             `form:"actionPrefix,omitempty" json:"actionPrefix,omitempty"`
-	EntityType   *string             `form:"entityType,omitempty" json:"entityType,omitempty"`
-	EntityId     *openapi_types.UUID `form:"entityId,omitempty" json:"entityId,omitempty"`
-	ActorUserId  *openapi_types.UUID `form:"actorUserId,omitempty" json:"actorUserId,omitempty"`
+	ActionPrefix *string `form:"actionPrefix,omitempty" json:"actionPrefix,omitempty"`
+
+	// Q UX-B-040 search: events whose actor's name, action, record type or request ID contains the words (case ignored), or whose address starts with them. 2 to 100 characters.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Modules UX-B-040 Module filter: events whose action's first part is one of these (employee, payroll_run, auth...), at most 80; the screen sends each module's prefixes.
+	Modules *[]string `form:"modules,omitempty" json:"modules,omitempty"`
+
+	// Result UX-B-040 Result filter, as each event's result.
+	Result *ListAuditEventsParamsResult `form:"result,omitempty" json:"result,omitempty"`
+
+	// Settings UX-B-040 "Settings": true lists only changes of company settings (an action ending in settings_updated).
+	Settings *bool `form:"settings,omitempty" json:"settings,omitempty"`
+
+	// Sensitive D-80 (4) "Sensitive data": true lists only reads of someone else's bank details, PAN, Aadhaar, salary, payslips or documents.
+	Sensitive   *bool               `form:"sensitive,omitempty" json:"sensitive,omitempty"`
+	EntityType  *string             `form:"entityType,omitempty" json:"entityType,omitempty"`
+	EntityId    *openapi_types.UUID `form:"entityId,omitempty" json:"entityId,omitempty"`
+	ActorUserId *openapi_types.UUID `form:"actorUserId,omitempty" json:"actorUserId,omitempty"`
 
 	// Cursor Opaque cursor from `page.nextCursor`.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -20768,6 +20887,9 @@ type ListAuditEventsParams struct {
 	// Limit Page size.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListAuditEventsParamsResult defines parameters for ListAuditEvents.
+type ListAuditEventsParamsResult string
 
 // StartAuditExportParams defines parameters for StartAuditExport.
 type StartAuditExportParams struct {
@@ -32301,6 +32423,71 @@ func (siw *ServerInterfaceWrapper) ListAuditEvents(w http.ResponseWriter, r *htt
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "actionPrefix"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actionPrefix", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "modules" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "modules", r.URL.Query(), &params.Modules, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "modules"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "modules", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "result" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "result", r.URL.Query(), &params.Result, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "result"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "result", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "settings" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "settings", r.URL.Query(), &params.Settings, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "settings"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "settings", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sensitive" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sensitive", r.URL.Query(), &params.Sensitive, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sensitive"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sensitive", Err: err})
 		}
 		return
 	}
