@@ -40,8 +40,8 @@ describe("the head office and open roles (UX-B-026)", () => {
     const user = userEvent.setup();
     render(<BranchesPanel api={api} canManage />);
     await screen.findByRole("list", { name: "Branches" });
-    expect(screen.queryByRole("button", { name: "Make Chennai the head office" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Make Kochi the head office" }));
+    expect(screen.queryByRole("button", { name: "Make head office: Chennai" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Make head office: Kochi" }));
     expect(await screen.findByRole("status", { name: "Kochi is the head office" })).toBeTruthy();
     const put = calls.find((c) => c.method === "PUT")!;
     expect(put.url).toBe("/branches/koc/head-office");

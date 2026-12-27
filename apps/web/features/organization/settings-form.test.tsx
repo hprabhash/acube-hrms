@@ -1,6 +1,6 @@
 // Settings · security (15-01-c1; ORG-003, BR-SEC-001): the approved security settings,
 // saved together with If-Match; only changed values are sent; refusals land on fields.
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
@@ -267,17 +267,29 @@ describe("SecuritySettingsForm layout (UX-B-036)", () => {
   });
 });
 
-// UX-B-035 (Settings.dc.html L1084-1086, L2175-2178): the header's stat tiles, only for what this
-// page has read: the number of settings shown and when they last changed.
+// UX-B-035 (Settings.dc.html L1084-1086, L2175-2178): the header's stat tiles are the figures every
+// settings section shares (SettingsGlance, from GET /policy-settings; its own tests).
 describe("SecuritySettingsForm header stats (UX-B-035)", () => {
-  it("draws the page header with the two stats it knows", async () => {
-    render(<SecuritySettingsForm api={api().api} canManage timeZone="Asia/Kolkata" header={{ title: "Settings", description: "Security settings for Acme." }} />);
+  it("draws the page header with the shared settings figures", async () => {
+    const areas = {
+      data: [
+        { area: "organization", title: "Security and sign-in", statutory: false, version: 3, source: "x", canEdit: true, canLock: true, changedBy: "Asha A", changedAt: "2026-12-05T00:00:00Z", lock: null },
+        { area: "leave", title: "Leave settings and types", statutory: false, version: 1, source: "x", canEdit: true, canLock: true, changedBy: null, changedAt: null, lock: null },
+      ],
+    };
+    const { api: client } = routedApi((c) => (c.url === "/policy-settings" ? [200, areas] : [200, settings, { etag: '"7"' }]));
+    render(<SecuritySettingsForm api={client} canManage timeZone="Asia/Kolkata" header={{ title: "Settings", description: "Security settings for Acme." }} />);
     expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
     expect(screen.getByText("Security settings for Acme.")).toBeTruthy();
     await screen.findByLabelText("Minimum length");
     const stats = screen.getByRole("list", { name: "Settings at a glance" });
-    expect(within(stats).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Settings11In 4 groups", "Last change5 Dec 2026Security, 05:30"]);
-    // Nothing the page has not read: no branch overrides, no security checks.
+    await waitFor(() =>
+      expect(within(stats).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+        "Settings2Areas, each versioned and audited",
+        "Last change5 Dec 2026Asha A · Security and sign-in",
+      ]),
+    );
+    // Nothing the product has no data for: no branch overrides, no security checks.
     expect(screen.queryByText("Branch overrides")).toBeNull();
     expect(screen.queryByText("Security checks")).toBeNull();
   });

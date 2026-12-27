@@ -3,11 +3,12 @@
 // the org admin (all-branch organization.settings.manage) changes them. The API checks again.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
-import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
+import { NoAccess, PageMain } from "@/components/app/kit";
 import { RetentionSettingsScreen } from "@/features/privacy/screens";
 import { SettingsWrap } from "@/features/notifications/settings-sections";
 import { holdsForAllBranches } from "@/lib/grant-scope";
 import { pageSession } from "@/lib/page-access";
+import { SettingsHeader } from "@/features/policy-settings/settings-header";
 
 export const metadata: Metadata = { title: "Data retention" };
 
@@ -19,7 +20,13 @@ export default async function RetentionSettingsRoute() {
     <>
       <AppHeader title="Data retention" />
       <PageMain>
-        <PageHeader title="Settings" description={`How long ${session.organization.name} keeps each kind of record.`} />
+        <SettingsHeader
+          description={`How long ${session.organization.name} keeps each kind of record.`}
+          csrfToken={session.csrfToken}
+          timeZone={session.organization.timezone}
+          glance={manage}
+          auditLog={holdsForAllBranches(session.permissions, "audit.view")}
+        />
         {/* The Settings section library beside the section (UX-B-035; Settings.dc.html `st-wrap`). */}
         <SettingsWrap current={manage ? "retention" : null}>
           {view ? <RetentionSettingsScreen csrfToken={session.csrfToken} canManage={manage} /> : <NoAccess what="the data retention settings" />}

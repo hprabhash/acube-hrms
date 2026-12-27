@@ -249,12 +249,12 @@ export function BranchesPanel({ api, canManage, canSetShift = false, canOpenHoli
                         <button
                           type="button"
                           className={cn(buttonClass, "h-7 px-2.5 text-[12px]")}
-                          aria-label={`Make ${b.name} the head office`}
                           disabled={moving !== null}
                           onClick={() => void makeHeadOffice(b)}
                         >
+                          {/* The visible words start the accessible name (WCAG 2.5.3), the branch after them. */}
                           <Busy busy={moving === b.id} label="Changing…">
-                            Make head office
+                            Make head office<span className="sr-only">: {b.name}</span>
                           </Busy>
                         </button>
                       )}

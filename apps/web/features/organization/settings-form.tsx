@@ -12,16 +12,16 @@
 // design's "Audit log" action (L2172).
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Check, CircleAlert, FileText, History, Lock, RotateCcw, Shield, SlidersVertical, type LucideIcon } from "lucide-react";
+import { Check, CircleAlert, FileText, Lock, RotateCcw, Shield } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, ErrorState, LoadingRows, PageHeader, buttonClass, primaryClass } from "@/components/app/kit";
-import { Skeleton } from "@/components/ui/skeleton";
 import { fieldMessage, goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { getSettings, updateSettings, type Settings, type SettingsPatch } from "./org-client";
 import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
+import { SettingsGlance } from "@/features/policy-settings/settings-glance";
 
 type Key = keyof SettingsPatch;
 type Spec = { key: Key; label: string; unit: string; min: number; max?: number; hint?: string };
@@ -142,8 +142,6 @@ export function SecuritySettingsForm({
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  const changedAt = saved ? new Date(saved.settings.updatedAt) : null;
-  const clock = (opts: Intl.DateTimeFormatOptions) => (changedAt ? new Intl.DateTimeFormat("en-IN", { ...opts, timeZone }).format(changedAt).replace(/\bSept\b/, "Sep") : null);
   const frame = (content: ReactNode) => (
     <>
       {header && (
@@ -158,18 +156,8 @@ export function SecuritySettingsForm({
               </Link>
             ) : undefined
           }
-          stats={
-            <ul aria-label="Settings at a glance" className="grid grid-cols-2 border-t border-ac-border max-sm:grid-cols-1">
-              <Stat icon={SlidersVertical} tone="bg-ac-primary-soft text-ac-primary" label="Settings" value={String(SPECS.length)} sub={`In ${GROUPS.length} groups`} />
-              <Stat
-                icon={History}
-                tone="bg-ac-surface-2 text-ac-fg-2"
-                label="Last change"
-                value={clock({ day: "numeric", month: "short", year: "numeric" })}
-                sub={changedAt && `Security, ${clock({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`}
-              />
-            </ul>
-          }
+          // The settings' figures, shared by every settings section (UX-B-035).
+          stats={<SettingsGlance api={api} timeZone={timeZone} />}
         />
       )}
       {wrap ? wrap(content) : content}
@@ -338,21 +326,6 @@ export function SecuritySettingsForm({
 
 /** A header stat tile (.st-stat): a toned icon, the label, the value and a line under it. A value
  * still loading keeps its place. */
-function Stat({ icon: Icon, tone, label, value, sub }: { icon: LucideIcon; tone: string; label: string; value: string | null; sub: string | null }) {
-  return (
-    <li className="flex items-start gap-3 border-ac-border px-5 py-3.5 not-first:border-l max-sm:not-first:border-t max-sm:not-first:border-l-0">
-      <span aria-hidden="true" className={cn("grid size-[34px] shrink-0 place-items-center rounded-[10px]", tone)}>
-        <Icon className="size-[17px]" strokeWidth={1.9} />
-      </span>
-      <span className="min-w-0">
-        <span className="block text-[12px] text-ac-muted">{label}</span>
-        {value === null ? <Skeleton className="my-1 h-4 w-24 rounded" /> : <span className="block text-[17px] leading-[1.3] font-bold text-ac-fg num">{value}</span>}
-        {sub === null ? <Skeleton className="h-3 w-16 rounded" /> : <span className="block text-[11.5px] text-ac-muted">{sub}</span>}
-      </span>
-    </li>
-  );
-}
-
 /** A setting's row (.st-row): the label, its "Edited · undo" marker and hint on the left; the
  * control with its unit on the right. */
 function NumberField({
