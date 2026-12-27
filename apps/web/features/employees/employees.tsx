@@ -37,6 +37,7 @@ import {
   statutoryNumber,
   createEmployee,
   inviteEmployee,
+  invitationProblem,
   listBankAccounts,
   getEmployee,
   getProfileStatus,
@@ -1577,21 +1578,6 @@ function Role({ x, shift }: { x: Employee; shift: string | null }) {
 }
 
 /** Words for an invitation the server did not send. */
-function invitationProblem(f: Fail): string {
-  if (f.kind === "conflict") {
-    switch (f.code) {
-      case "no_work_email":
-        return "Add a work email before sending an invitation: Edit profile, then Work email.";
-      case "already_signed_in":
-        return "This person already signs in. Nothing was sent.";
-      case "invitation_refused":
-        return "This invitation can't be sent. The work email may already belong to another account.";
-    }
-  }
-  if (f.kind === "not_found") return "This employee can't be found, or is outside your branches.";
-  return failMessage(f);
-}
-
 function BankAccounts({ api, employee, canManage, onAdded }: { api: ApiClient; employee: Employee; canManage: boolean; onAdded: (text: string) => void }) {
   const [state, reload] = useLoad(() => listBankAccounts(api, employee.id), [api, employee.id]);
   const [adding, setAdding] = useState(false);

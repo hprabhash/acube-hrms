@@ -14,8 +14,16 @@ test("the roles and permissions tab", async ({ page }, info) => {
   const main = page.getByRole("main");
   await main.getByRole("list", { name: "Roles" }).getByRole("button", { name: /HR/ }).click({ timeout: 15_000 });
   await expect(main.getByRole("table", { name: "Permissions in the HR role" })).toBeVisible();
+  // UX-B-033: the live count on Signed in now, and Invite user beside the title.
+  const tabs = main.getByRole("navigation", { name: "Users and roles sections" });
+  await expect(tabs.getByRole("link", { name: /Signed in now/ })).toContainText(/\d/);
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-roles.png`, fullPage: true });
+  await main.getByRole("button", { name: "Invite user" }).click();
+  const dialog = page.getByRole("dialog", { name: "Invite a user" });
+  await expect(dialog.getByLabel("Find a person")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-invite-user.png` });
 });
 
 test("the people tab and a person's access", async ({ page }, info) => {

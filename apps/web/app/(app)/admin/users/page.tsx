@@ -4,8 +4,8 @@
 // 04-06 Second administrator (KL-116, IMP-389) for all-branch role assigners.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
-import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
-import { LiveSessionsScreen, PeopleScreen, RolesScreen, SecondAdminScreen, SecurityRequestsScreen } from "@/features/access/screens";
+import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
+import { InviteUserScreen, LiveSessionsScreen, PeopleScreen, RolesScreen, SecondAdminScreen, SecurityRequestsScreen, UsersTabsScreen } from "@/features/access/screens";
 import { pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Users & roles" };
@@ -33,7 +33,18 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         <PageHeader
           title="Users & roles"
           description="Grant roles and manage sign-in. The database checks every change; this screen only shows what the server answers."
-          tabs={tab ? <TabLinks label="Users and roles sections" current={tab} tabs={tabs.map((t) => ({ ...t, href: `/admin/users?tab=${t.id}` }))} /> : undefined}
+          // UX-B-033: Invite user picks a person to invite; the directory lists them, so it needs both rights.
+          actions={can("employees.invitations.create") && can("employees.directory.view") ? <InviteUserScreen csrfToken={session.csrfToken} /> : undefined}
+          tabs={
+            tab ? (
+              <UsersTabsScreen
+                csrfToken={session.csrfToken}
+                current={tab}
+                tabs={tabs.map((t) => ({ ...t, href: `/admin/users?tab=${t.id}` }))}
+                countSessions={can("users.view")}
+              />
+            ) : undefined
+          }
         />
         {tab ? (
           <>

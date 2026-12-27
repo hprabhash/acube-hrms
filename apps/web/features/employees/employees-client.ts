@@ -1,7 +1,7 @@
 // Browser calls for employee records (03-02 directory, 01-02 a person's profile; HR-001 to
 // HR-004, HR-016). Every answer goes through the shared result mapping (lib/api-result.ts).
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { call, type Result } from "@/lib/api-result";
+import { call, failMessage, type Fail, type Result } from "@/lib/api-result";
 
 export type Employee = Schemas["Employee"];
 export type EmployeeSummary = Schemas["EmployeeSummary"];
@@ -123,6 +123,21 @@ export const changeBankAccount = (api: ApiClient, employeeId: string, accountId:
 };
 export const inviteEmployee = (api: ApiClient, employeeId: string) =>
   call<Invitation>(() => api.POST("/employees/{employeeId}/invitation", { params: { path: { employeeId } } }));
+/** Why an invitation was not sent, for the employee record and Users & roles' Invite user. */
+export function invitationProblem(f: Fail): string {
+  if (f.kind === "conflict") {
+    switch (f.code) {
+      case "no_work_email":
+        return "Add a work email before sending an invitation: Edit profile, then Work email.";
+      case "already_signed_in":
+        return "This person already signs in. Nothing was sent.";
+      case "invitation_refused":
+        return "This invitation can't be sent. The work email may already belong to another account.";
+    }
+  }
+  if (f.kind === "not_found") return "This employee can't be found, or is outside your branches.";
+  return failMessage(f);
+}
 
 export const getMyProfile = (api: ApiClient) => call<MyProfile>(() => api.GET("/me/profile"));
 export const listMyBankAccounts = async (api: ApiClient): Promise<Result<BankAccount[]>> => {
