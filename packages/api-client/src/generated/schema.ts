@@ -17793,7 +17793,7 @@ export type components = {
             readonly period: string | null;
             readonly principal: components["schemas"]["Rupees"];
         };
-        /** @description The loan and advance policy (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001): provisional defaults salary advances on (up to 100% of one month's net pay, interest-free, 2 to 6 months) and personal loans off, with IMP-108's values kept for when they are switched on. A change applies to requests made after it; a loan keeps the terms it was requested under. */
+        /** @description The loan and advance policy (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001): provisional defaults salary advances on (up to 100% of one month's net pay, interest-free, 1 to 3 months since D-81 (3); 2 to 6 before) and personal loans off, with IMP-108's values kept for when they are switched on. A change applies to requests made after it; a loan keeps the terms it was requested under. */
         readonly LoanSettings: {
             readonly advanceMonths: components["schemas"]["MonthRange"];
             /** @description An advance is limited to this percentage of the net pay of the latest paid monthly payslip (100 is one month's net pay, the owner's answer and the most allowed). Advances are interest-free. */

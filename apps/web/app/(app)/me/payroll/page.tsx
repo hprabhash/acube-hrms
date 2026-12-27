@@ -11,6 +11,7 @@ import {
   MyPayslipsScreen,
   MySalaryScreen,
   MyTaxProofsScreen,
+  MyAdvanceScreen,
   MyForm16Screen,
   MyTaxStatementScreen,
   MyYtdScreen,
@@ -30,7 +31,8 @@ export default async function MyPayrollPage({
   const asked = (await searchParams).tab;
   // Z-27f: a former employee's read-only access has no proofs to send: their tab is not shown.
   const former = session.formerAccessUntil != null;
-  const tab = MY_PAYROLL_TABS.find((t) => t === asked && !(former && t === "proofs")) ?? "overview";
+  // UX-D-014: nor an advance to ask for.
+  const tab = MY_PAYROLL_TABS.find((t) => t === asked && !(former && (t === "proofs" || t === "adv"))) ?? "overview";
   return (
     <>
       <AppHeader title="Payroll" />
@@ -44,6 +46,8 @@ export default async function MyPayrollPage({
           <MyDeclarationScreen csrfToken={session.csrfToken} />
         ) : tab === "stmt" ? (
           <MyTaxStatementScreen csrfToken={session.csrfToken} />
+        ) : tab === "adv" ? (
+          <MyAdvanceScreen csrfToken={session.csrfToken} />
         ) : tab === "f16" ? (
           <MyForm16Screen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />
         ) : tab === "proofs" ? (

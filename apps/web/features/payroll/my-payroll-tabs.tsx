@@ -46,6 +46,8 @@ export function MyPayrollTabs({ api, current, former }: { api: ApiClient; curren
         { id: "stmt", label: "Tax statement", icon: "audit" as const, href: "/me/payroll?tab=stmt" },
         // UX-D-014 (D-81 (4)): the issued Form 16 / Form 130, a former employee's too.
         { id: "f16", label: "Form 16", icon: "folder" as const, href: "/me/payroll?tab=f16" },
+        // UX-D-014, UX-D-020 (D-81 (3)): the salary advance; not for a former employee.
+        ...(former ? [] : [{ id: "adv", label: "Advance", icon: "wallet" as const, href: "/me/payroll?tab=adv" }]),
       ]}
     />
   );

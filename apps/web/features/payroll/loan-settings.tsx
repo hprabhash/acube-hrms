@@ -1,7 +1,7 @@
 "use client";
 // Payroll › Settings › Loans and advances (IMP-165; IMP-164 API; owner decision 2026-12-16 item 12,
 // BR-LOAN-001): which products employees may request and their values. Salary advances are on
-// (up to one month's net pay, interest-free, 2 to 6 months); personal loans are off and can be
+// (up to one month's net pay, interest-free, 1 to 3 months since D-81 (3)); personal loans are off and can be
 // turned on later, with IMP-108's values kept. A payroll setting (payroll.settings.manage),
 // versioned, audited and lockable by an org admin in Admin › Policy settings; a change applies to
 // requests made after it, and loans already requested keep their terms.

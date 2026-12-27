@@ -39,7 +39,7 @@ describe("MyPayrollTabs", () => {
     const nav = screen.getByRole("navigation", { name: "My payroll" });
     await within(nav).findByText("3");
     expect(within(nav).getAllByRole("link").map((l) => l.textContent!.replace(/(?<=[a-z])\d+$/, ""))).toEqual([
-      "Overview", "Payslips", "Salary", "YTD", "Declaration", "Proofs", "Tax statement", "Form 16",
+      "Overview", "Payslips", "Salary", "YTD", "Declaration", "Proofs", "Tax statement", "Form 16", "Advance",
     ]);
     expect(within(nav).getByRole("link", { name: "Form 16" }).getAttribute("href")).toBe("/me/payroll?tab=f16");
     expect(within(nav).getByRole("link", { name: "Salary" }).getAttribute("href")).toBe("/me/payroll?tab=sal");
@@ -51,6 +51,8 @@ describe("MyPayrollTabs", () => {
     render(<MyPayrollTabs api={api} current="slips" former />);
     expect(await screen.findByText("3")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Proofs/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Advance" })).toBeNull(); // nothing to ask for after leaving
+    expect(screen.getByRole("link", { name: "Form 16" })).toBeTruthy(); // the certificate still is
     expect(calls.some((c) => c.url === "/me/tax-proofs")).toBe(false);
   });
 });

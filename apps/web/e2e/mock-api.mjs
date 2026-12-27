@@ -3801,7 +3801,7 @@ Object.assign(LISTS, {
   },  "/api/v1/loan-settings": {
     advancesEnabled: true,
     advanceNetPercent: 100,
-    advanceMonths: { min: 2, max: 6 },
+    advanceMonths: { min: 1, max: 3 }, // D-81 (3), 00281
     personalLoansEnabled: false,
     loanLimit: "300000.00",
     loanMinServiceYears: 1,
@@ -3809,7 +3809,7 @@ Object.assign(LISTS, {
     interestFreeUpTo: "20000.00",
     annualRateBp: 600,
     shareGuidelinePct: 40,
-    source: "Owner decision 2026-12-16 (item 12); provisional default (BR-LOAN-001)",
+    source: "Owner decisions 2026-12-16 (item 12) and D-81 (3) 2026-12-27; provisional default (BR-LOAN-001)",
     version: '"1"',
   },
   "/api/v1/timesheet-settings": {

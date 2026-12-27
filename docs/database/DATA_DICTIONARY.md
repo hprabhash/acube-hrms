@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00280
+- **Schema version:** migration 00281
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 238 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 805 functions of schema `app`.
@@ -7312,8 +7312,8 @@ Per company: the loan and advance policy (IMP-164; owner decision 2026-12-16 ite
 | `tenant_id`                | `uuid`                     | no   |             |                                                                                                                                                                                                               |
 | `advances_enabled`         | `boolean`                  | no   | `true`      | Whether employees may request a salary advance (on).                                                                                                                                                          |
 | `advance_net_percent`      | `smallint`                 | no   | `100`       | An advance is limited to this percentage of the net pay of the employee's latest paid monthly payslip (100: one month's net pay, the owner's answer and the most allowed). Advances are always interest-free. |
-| `advance_min_months`       | `smallint`                 | no   | `2`         | The fewest months an advance is recovered over (2).                                                                                                                                                           |
-| `advance_max_months`       | `smallint`                 | no   | `6`         | The most months an advance is recovered over (6).                                                                                                                                                             |
+| `advance_min_months`       | `smallint`                 | no   | `1`         | The fewest months an advance is recovered over (1; D-81 (3)).                                                                                                                                                 |
+| `advance_max_months`       | `smallint`                 | no   | `3`         | The most months an advance is recovered over (3; D-81 (3)).                                                                                                                                                   |
 | `personal_loans_enabled`   | `boolean`                  | no   | `false`     | Whether employees may request a personal loan (off: the owner's answer; can be turned on later).                                                                                                              |
 | `loan_limit`               | `numeric(12,2)`            | no   | `300000.00` | The largest personal loan, in whole rupees (Rs 3,00,000, IMP-108 provisional default).                                                                                                                        |
 | `loan_min_service_years`   | `smallint`                 | no   | `1`         | The years of service a personal loan needs (1).                                                                                                                                                               |

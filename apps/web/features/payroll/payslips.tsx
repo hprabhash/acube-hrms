@@ -24,6 +24,7 @@ import { progress } from "./tax-proofs-logic";
 import { days, fileStem, monthName, money, runName, shortMonth, taxYearOf, taxYearSlips } from "./payroll-logic";
 import { PayBreakdown } from "./run";
 import { shown } from "@/features/organization/legal-details-client";
+import { myTaxCertificates, certificateForm, taxYearName } from "./tax-certificates-client";
 
 type Summary = Schemas["PayslipSummary"];
 type Payslip = Schemas["Payslip"];
@@ -70,7 +71,7 @@ export function MyPayroll({ api, today }: { api: ApiClient; /** The company's to
       </section>
       <div className="grid grid-cols-2 items-start gap-5 max-[760px]:grid-cols-1">
         <NetPayTrend year={year} />
-        <ToDo api={api} taxYear={ty} />
+        <ToDo api={api} taxYear={ty} paidLastYear={slips.some((s) => taxYearOf(s.period) === ty - 1)} />
       </div>
     </div>
   );
@@ -262,11 +263,13 @@ function NetPayTrend({ year }: { year: Summary[] }) {
 
 type Todo = { title: string; sub: string; done: boolean; action: string; href: string };
 
-/** To do this year (L1212-1217, L2568-2572): the declaration, the regime, the proofs and the tax
- * statement, each from its own read. Proofs count on the old regime only (MyTaxProofs.regime). */
-function ToDo({ api, taxYear }: { api: ApiClient; taxYear: number }) {
+/** To do this year (L1212-1217, L2568-2572): the declaration, the regime, the proofs, the tax
+ * statement and the year just ended's Form 16 (UX-D-020; D-81 (4)), each from its own read. Proofs
+ * count on the old regime only (MyTaxProofs.regime). */
+function ToDo({ api, taxYear, paidLastYear }: { api: ApiClient; taxYear: number; paidLastYear: boolean }) {
   const [decl] = useLoad(() => myDeclaration(api, taxYear), [api, taxYear]);
   const [proofs] = useLoad(() => myTaxProofs(api, taxYear), [api, taxYear]);
+  const [certs] = useLoad(() => myTaxCertificates(api), [api]);
   const items: Todo[] = [];
   if (decl.kind === "ok") {
     const d = decl.data;
@@ -298,6 +301,19 @@ function ToDo({ api, taxYear }: { api: ApiClient; taxYear: number }) {
       });
   }
   items.push({ title: `Tax statement for ${yearName(taxYear).replace("Tax year ", "")}`, sub: "The year's tax worked out from your declaration", done: true, action: "View", href: "/me/payroll?tab=stmt" });
+  // The year just ended's certificate, once the read answers: ready once any part is issued.
+  if (certs.kind === "ok") {
+    const last = taxYear - 1;
+    const issued = certs.data.filter((c) => c.taxYear === last);
+    if (issued.length > 0 || paidLastYear)
+      items.push({
+        title: `${certificateForm(last)} for ${taxYearName(last)}`,
+        sub: issued.length > 0 ? `Issued ${formatDate(issued.map((c) => c.issuedAt).sort().at(-1)!.slice(0, 10))}` : "Not issued yet · you'll be told when it's ready",
+        done: issued.length > 0,
+        action: issued.length > 0 ? "Download" : "View",
+        href: "/me/payroll?tab=f16",
+      });
+  }
   const loading = decl.kind === "loading" || proofs.kind === "loading";
   return (
     <section aria-labelledby="todo-h" className={panel}>

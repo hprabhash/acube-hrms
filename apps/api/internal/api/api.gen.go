@@ -13252,7 +13252,7 @@ type LoanScheduleRow struct {
 	Principal Rupees `json:"principal"`
 }
 
-// LoanSettings The loan and advance policy (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001): provisional defaults salary advances on (up to 100% of one month's net pay, interest-free, 2 to 6 months) and personal loans off, with IMP-108's values kept for when they are switched on. A change applies to requests made after it; a loan keeps the terms it was requested under.
+// LoanSettings The loan and advance policy (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001): provisional defaults salary advances on (up to 100% of one month's net pay, interest-free, 1 to 3 months since D-81 (3); 2 to 6 before) and personal loans off, with IMP-108's values kept for when they are switched on. A change applies to requests made after it; a loan keeps the terms it was requested under.
 type LoanSettings struct {
 	AdvanceMonths MonthRange `json:"advanceMonths"`
 

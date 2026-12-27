@@ -518,6 +518,20 @@ describe("MyPayroll", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  // UX-D-020 (D-81 (4)): the year just ended's Form 16, to download once payroll issues it.
+  it("lists last year's Form 16: waiting, then ready to download", async () => {
+    const cert = { id: "c1", taxYear: 2025, form: "form16", part: "A", issuedAt: "2026-06-10T05:31:00Z",
+      file: { id: "f1", purpose: "tax_certificate", originalName: "A.pdf", contentType: "application/pdf", sizeBytes: 1, status: "ready", createdAt: "2026-06-10T05:30:00Z" } };
+    const first = render(<MyPayroll api={overviewApi((url) => (url === "/me/tax-certificates" ? [200, { data: [] }] : undefined)).api} today="2026-12-20" />);
+    const waiting = await within(await screen.findByRole("region", { name: "To do this year" })).findByText("Form 16 for 2025-26");
+    expect(waiting.parentElement!.textContent).toContain("Not issued yet · you'll be told when it's ready");
+    first.unmount();
+    render(<MyPayroll api={overviewApi((url) => (url === "/me/tax-certificates" ? [200, { data: [cert] }] : undefined)).api} today="2026-12-20" />);
+    const todo = await screen.findByRole("region", { name: "To do this year" });
+    expect(await within(todo).findByText("Form 16 for 2025-26")).toBeTruthy();
+    expect(within(todo).getByRole("link", { name: "Download: Form 16 for 2025-26" }).getAttribute("href")).toBe("/me/payroll?tab=f16");
+  });
+
   it("keeps the payslips when the year's tax and the to-do list can't be read", async () => {
     const { api: client } = overviewApi((url) => (url === "/me/payslips" ? undefined : url.startsWith("/me/payslips/") ? undefined : [500]));
     render(<MyPayroll api={client} />);

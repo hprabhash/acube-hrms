@@ -3,7 +3,7 @@ package loanplan
 // A company's loan settings (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001): which
 // products are offered and their values, a version of the loans area of the policy settings
 // framework (IMP-152). The defaults are salary advances only (up to one month's net pay,
-// interest-free, 2 to 6 months) with personal loans off and IMP-108's values kept for when they
+// interest-free, 1 to 3 months since D-81 (3), 00281) with personal loans off and IMP-108's values kept for when they
 // are switched on. The cheap-loan perquisite threshold stays the coded tax value (BR-TAX-002).
 
 import (

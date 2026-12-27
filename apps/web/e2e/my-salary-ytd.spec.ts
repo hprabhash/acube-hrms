@@ -6,7 +6,7 @@ import { expectClean, signInAs } from "./checks";
 // component tests (ux-d-014-salary-ytd.test.tsx).
 const EVIDENCE = "../../.project/implementation/evidence/payroll";
 
-test("my salary, year to date and Form 16", async ({ page }, info) => {
+test("my salary, year to date, Form 16 and advance", async ({ page }, info) => {
   test.setTimeout(60_000);
   await signInAs(page, "e2e-employee");
   await page.goto("/me/payroll?tab=sal");
@@ -32,4 +32,13 @@ test("my salary, year to date and Form 16", async ({ page }, info) => {
   await expect(main.getByRole("region", { name: "Form 130 · 2026-27" })).toContainText("Year in progress");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-form16.png`, fullPage: true });
+
+  // UX-D-014, UX-D-020 (D-81 (3)): the salary advance; the mock's advance is open.
+  await main.getByRole("navigation", { name: "My payroll" }).getByRole("link", { name: "Advance" }).click();
+  const advance = main.getByRole("region", { name: "Salary advance" });
+  await expect(advance).toContainText("You have an advance open.", { timeout: 15_000 });
+  await expect(advance.getByRole("button", { name: "Request an advance" })).toBeDisabled();
+  await expect(main.getByRole("region", { name: "Your advances" })).toContainText("LN-2026-014");
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-advance.png`, fullPage: true });
 });
