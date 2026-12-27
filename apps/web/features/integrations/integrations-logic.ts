@@ -30,6 +30,20 @@ export const INITIALS: Record<Key, string> = {
   jira_cloud: "J",
 };
 
+/** Each provider's tile colour token (tokens.css; UX-B-038). */
+export const TILE: Record<Key, string> = {
+  google_sign_in: "var(--ac-provider-google)",
+  email_delivery: "var(--ac-provider-email)",
+  bank_advice: "var(--ac-provider-bank)",
+  microsoft_sign_in: "var(--ac-provider-microsoft)",
+  microsoft_teams: "var(--ac-provider-teams)",
+  slack: "var(--ac-provider-slack)",
+  essl_biometric: "var(--ac-provider-essl)",
+  hdfc_salary_file: "var(--ac-provider-hdfc)",
+  traces: "var(--ac-provider-traces)",
+  jira_cloud: "var(--ac-provider-jira)",
+};
+
 /** What the integration does, in one sentence; for one not available, what it would do. */
 const WHAT: Record<Key, string> = {
   google_sign_in: "People sign in with the Google account linked to their sign-in. An email at your domain never lets anyone in by itself.",

@@ -17,7 +17,7 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { toasts } from "@/components/app/toast";
 import { DOMAIN_MESSAGE, checkDomain, listIntegrations, setGoogleAllowed, setGoogleDomains, type Integration } from "./integrations-client";
-import { CATEGORY, INITIALS, cardOf } from "./integrations-logic";
+import { CATEGORY, INITIALS, TILE, cardOf } from "./integrations-logic";
 import { X } from "lucide-react";
 
 const TONE = {
@@ -133,14 +133,12 @@ function IntegrationCard({
   const c = cardOf(i);
   const available = i.status === "available";
   return (
-    <article aria-labelledby={`${id}-name`} className={cn(cardClass, "flex flex-col gap-3 rounded-xl p-4 transition-colors duration-(--duration-fast) hover:border-ac-border-strong")}>
+    <article aria-labelledby={`${id}-name`} className={cn(cardClass, "flex flex-col gap-3 rounded-xl p-4 transition-[border-color,box-shadow] duration-(--duration-fast) hover:border-ac-border-strong hover:shadow-[0_8px_20px_-14px_rgba(16,36,62,.3)]")}>
       <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
-          className={cn(
-            "grid size-10 shrink-0 place-items-center rounded-[11px] text-[12px] font-extrabold",
-            available ? "bg-ac-primary text-white" : "bg-ac-hover text-ac-fg-2",
-          )}
+          style={{ background: TILE[i.key] }}
+          className="grid size-10 shrink-0 place-items-center rounded-[11px] text-[12px] font-extrabold text-white"
         >
           {INITIALS[i.key]}
         </span>
