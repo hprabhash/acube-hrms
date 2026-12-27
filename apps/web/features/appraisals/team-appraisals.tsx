@@ -122,6 +122,7 @@ function RateDialog({ api, a, onOpenChange, onSaved }: { api: ApiClient; a: Appr
       <div className="grid gap-1 rounded-lg border border-ac-border px-3 py-2 text-[13px]">
         <span className="text-[12px] font-semibold tracking-wide text-ac-muted uppercase">Self-review</span>
         <span className="max-h-40 overflow-y-auto break-words whitespace-pre-wrap text-ac-fg">{a.selfReview ?? "No self-review was written."}</span>
+        {a.selfScore && <span className="text-[12px] text-ac-fg-2">{`Their score: ${ratingLine(a.selfScore, a.cycle.ratingLabels[a.selfScore - 1] ?? "")}`}</span>}
       </div>
       <RatingChips labels={a.cycle.ratingLabels} value={rating} error={errors.rating} disabled={busy} onChange={setRating} />
       <TextArea label="Comments" value={comments} error={errors.comments} disabled={busy} onChange={setComments} hint="Shown to the employee after HR signs off." />
@@ -257,6 +258,9 @@ export function TeamAppraisals({ api, today = "", tabs }: { api: ApiClient; toda
                   Self-review
                 </th>
                 <th scope="col" className={cn(th, "text-right")}>
+                  Self score
+                </th>
+                <th scope="col" className={cn(th, "text-right")}>
                   Your rating
                 </th>
                 <th scope="col" className={th}>
@@ -270,7 +274,7 @@ export function TeamAppraisals({ api, today = "", tabs }: { api: ApiClient; toda
             <tbody>
               {shown.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-[13px] text-ac-muted">
+                  <td colSpan={6} className="px-4 py-8 text-center text-[13px] text-ac-muted">
                     {segment === "todo" && !needle && !self ? "Nobody is waiting for your rating." : "Nothing matches."}
                   </td>
                 </tr>
@@ -297,6 +301,8 @@ export function TeamAppraisals({ api, today = "", tabs }: { api: ApiClient; toda
                     <td className="px-3 py-2.5">
                       <Badge tone={selfTone}>{selfWord}</Badge>
                     </td>
+                    {/* D-80 (14): the employee's own score; never the rating. */}
+                    <td className="px-3 py-2.5 text-right text-ac-fg-2 tabular-nums">{a.selfScore ? ratingLine(a.selfScore, a.cycle.ratingLabels[a.selfScore - 1] ?? "") : "—"}</td>
                     <td className="px-3 py-2.5 text-right text-ac-fg-2 tabular-nums">{a.rating ? ratingLine(a.rating.rating, a.rating.label) : "—"}</td>
                     <td className="px-3 py-2.5">
                       <Badge tone={tone}>{word}</Badge>

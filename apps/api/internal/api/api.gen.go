@@ -7063,9 +7063,12 @@ type Appraisal struct {
 
 	// SelfReviewDraft Z-39c (KL-166): the employee's own unsent draft, only in their own view while the self-review is still to be written; absent for everyone else.
 	SelfReviewDraft *SelfReviewDraft `json:"selfReviewDraft"`
-	SelfSubmittedAt *time.Time       `json:"selfSubmittedAt"`
-	SignedOffAt     *time.Time       `json:"signedOffAt"`
-	SignedOffBy     *string          `json:"signedOffBy"`
+
+	// SelfScore UX-E-409 (D-80 (14)): the score the employee gave themselves with the self-review, on the cycle's scale (label i is score i); null when none was given, and wherever the self-review is not shown. Never the rating, which stays the appraiser's.
+	SelfScore       *int       `json:"selfScore"`
+	SelfSubmittedAt *time.Time `json:"selfSubmittedAt"`
+	SignedOffAt     *time.Time `json:"signedOffAt"`
+	SignedOffBy     *string    `json:"signedOffBy"`
 
 	// Stage Where the appraisal is: waiting for the employee's self-review, for the appraiser's rating, for HR's sign-off, or signed off. In that order; without a self-review when the cycle asks for none or its due date passed.
 	Stage AppraisalStage `json:"stage"`
@@ -17317,6 +17320,9 @@ type SelfReviewDraft struct {
 type SelfReviewInput struct {
 	// SelfReview Written once; 422 /selfReview when blank or longer than 4,000 characters.
 	SelfReview string `json:"selfReview"`
+
+	// SelfScore Optional (D-80 (14)): the employee's own score, 1 to the number of the cycle's rating labels (422 /selfScore out_of_scale); given with the self-review only. It never changes the rating.
+	SelfScore *int `json:"selfScore"`
 }
 
 // Session defines model for Session.

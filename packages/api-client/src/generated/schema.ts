@@ -5069,7 +5069,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Submit my self-review
-         * @description Once, while the appraisal waits for it (409 self_review_closed otherwise, also once the appraiser has rated), in an open cycle (409 cycle_closed); then it goes to the appraiser, who is told. Up to 4,000 characters (422 /selfReview).
+         * @description Once, while the appraisal waits for it (409 self_review_closed otherwise, also once the appraiser has rated), in an open cycle (409 cycle_closed); then it goes to the appraiser, who is told. Up to 4,000 characters (422 /selfReview). With it, optionally, the employee's own score on the cycle's scale (D-80 (14); 422 /selfScore), shown to the appraiser; it never changes the rating.
          */
         readonly post: operations["submitSelfReview"];
         readonly delete?: never;
@@ -12692,6 +12692,8 @@ export type components = {
             readonly selfReview: string | null;
             /** @description Z-39c (KL-166): the employee's own unsent draft, only in their own view while the self-review is still to be written; absent for everyone else. */
             readonly selfReviewDraft?: components["schemas"]["SelfReviewDraft"] | null;
+            /** @description UX-E-409 (D-80 (14)): the score the employee gave themselves with the self-review, on the cycle's scale (label i is score i); null when none was given, and wherever the self-review is not shown. Never the rating, which stays the appraiser's. */
+            readonly selfScore: number | null;
             /** Format: date-time */
             readonly selfSubmittedAt: string | null;
             /** Format: date-time */
@@ -20779,6 +20781,8 @@ export type components = {
         readonly SelfReviewInput: {
             /** @description Written once; 422 /selfReview when blank or longer than 4,000 characters. */
             readonly selfReview: string;
+            /** @description Optional (D-80 (14)): the employee's own score, 1 to the number of the cycle's rating labels (422 /selfScore out_of_scale); given with the self-review only. It never changes the rating. */
+            readonly selfScore?: number | null;
         };
         readonly Session: {
             /** Format: date-time */
@@ -35872,6 +35876,7 @@ export interface operations {
                      *       },
                      *       "stage": "hr_review",
                      *       "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *       "selfScore": 4,
                      *       "selfSubmittedAt": "2026-12-20T11:00:00Z",
                      *       "rating": {
                      *         "rating": 4,
@@ -36094,6 +36099,7 @@ export interface operations {
                      *       },
                      *       "stage": "signed_off",
                      *       "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *       "selfScore": 4,
                      *       "selfSubmittedAt": "2026-12-20T11:00:00Z",
                      *       "rating": {
                      *         "rating": 4,
@@ -42209,6 +42215,7 @@ export interface operations {
                      *           },
                      *           "stage": "signed_off",
                      *           "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *           "selfScore": 4,
                      *           "selfSubmittedAt": "2026-12-20T11:00:00Z",
                      *           "rating": {
                      *             "rating": 4,
@@ -42250,7 +42257,8 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
-                 *       "selfReview": "Shipped the leave module and cut payroll run time by half."
+                 *       "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                 *       "selfScore": 4
                  *     }
                  */
                 readonly "application/json": components["schemas"]["SelfReviewInput"];
@@ -42302,6 +42310,7 @@ export interface operations {
                      *       },
                      *       "stage": "manager_review",
                      *       "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *       "selfScore": 4,
                      *       "selfSubmittedAt": "2026-12-20T11:00:00Z",
                      *       "rating": null,
                      *       "signedOffAt": null,
@@ -65244,6 +65253,7 @@ export interface operations {
                      *           },
                      *           "stage": "hr_review",
                      *           "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *           "selfScore": 4,
                      *           "selfSubmittedAt": "2026-12-20T11:00:00Z",
                      *           "rating": {
                      *             "rating": 4,
@@ -65338,6 +65348,7 @@ export interface operations {
                      *       },
                      *       "stage": "hr_review",
                      *       "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *       "selfScore": 4,
                      *       "selfSubmittedAt": "2026-12-20T11:00:00Z",
                      *       "rating": {
                      *         "rating": 4,

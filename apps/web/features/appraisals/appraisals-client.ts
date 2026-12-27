@@ -29,8 +29,10 @@ export const saveSelfReviewDraft = (api: ApiClient, appraisalId: string, selfRev
   call<Schemas["SelfReviewDraft"]>(() =>
     api.PUT("/me/appraisals/{appraisalId}/self-review-draft", { params: { path: { appraisalId } }, body: { selfReview } }),
   );
-export const submitSelfReview = (api: ApiClient, appraisalId: string, selfReview: string) =>
-  call<Appraisal>(() => api.POST("/me/appraisals/{appraisalId}/self-review", { params: one(appraisalId), body: { selfReview } }));
+export const submitSelfReview = (api: ApiClient, appraisalId: string, selfReview: string, selfScore?: number) =>
+  call<Appraisal>(() =>
+    api.POST("/me/appraisals/{appraisalId}/self-review", { params: one(appraisalId), body: { selfReview, ...(selfScore ? { selfScore } : {}) } }),
+  );
 
 // ---- An appraiser's ----
 export const teamAppraisals = (api: ApiClient) => call<Schemas["Appraisals"]>(() => api.GET("/team/appraisals"));

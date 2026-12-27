@@ -149,7 +149,7 @@ Appraisal:
   description: >-
     One employee's appraisal in a cycle as the caller may see it. The rating is null until the caller
     may read it: the employee reads it after HR's sign-off; HR never reads their own before it.
-  required: [id, cycle, employee, appraiser, stage, selfReview, selfSubmittedAt, rating, signedOffAt, signedOffBy, onProbation, canSelfReview, canRate, canSignOff, canChangeAppraiser, appraiserCannotSignIn]
+  required: [id, cycle, employee, appraiser, stage, selfReview, selfScore, selfSubmittedAt, rating, signedOffAt, signedOffBy, onProbation, canSelfReview, canRate, canSignOff, canChangeAppraiser, appraiserCannotSignIn]
   properties:
     id:
       type: string
@@ -167,6 +167,14 @@ Appraisal:
       $ref: "#/AppraisalStage"
     selfReview:
       type: [string, "null"]
+    selfScore:
+      type: [integer, "null"]
+      minimum: 1
+      maximum: 10
+      description: >-
+        UX-E-409 (D-80 (14)): the score the employee gave themselves with the self-review, on the
+        cycle's scale (label i is score i); null when none was given, and wherever the self-review is
+        not shown. Never the rating, which stays the appraiser's.
     selfReviewDraft:
       description: >-
         Z-39c (KL-166): the employee's own unsent draft, only in their own view while the self-review
@@ -346,6 +354,11 @@ SelfReviewInput:
       minLength: 1
       maxLength: 4000
       description: Written once; 422 /selfReview when blank or longer than 4,000 characters.
+    selfScore:
+      type: [integer, "null"]
+      description: >-
+        Optional (D-80 (14)): the employee's own score, 1 to the number of the cycle's rating labels
+        (422 /selfScore out_of_scale); given with the self-review only. It never changes the rating.
 AppraisalRatingInput:
   type: object
   additionalProperties: false

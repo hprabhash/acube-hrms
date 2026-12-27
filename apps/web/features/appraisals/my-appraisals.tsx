@@ -20,7 +20,7 @@ import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
 import { formatDate, formatDateTime } from "@/features/security/format";
 import { todayIn } from "@/features/notifications/notifications-logic";
 import { longTextError, myAppraisals, ratingLine, saveSelfReviewDraft, stageCells, stagePill, submitSelfReview, type Appraisal } from "./appraisals-client";
-import { AppraisalContent, Problem, StageStrip, TextArea, refusal } from "./appraisal-parts";
+import { AppraisalContent, Problem, RatingChips, StageStrip, TextArea, refusal } from "./appraisal-parts";
 
 const DESCRIPTION = "Your yearly appraisal: your self-review, your manager's rating with comments, and HR's sign-off. No effect on pay.";
 
@@ -33,6 +33,8 @@ function hiddenRating(a: Appraisal): string {
 
 function SelfReviewForm({ api, a, timeZone, onSaved }: { api: ApiClient; a: Appraisal; timeZone: string; onSaved: (a: Appraisal) => void }) {
   const [text, setText] = useState(a.selfReviewDraft?.selfReview ?? "");
+  // D-80 (14): an optional score on the cycle's scale, sent with the review.
+  const [score, setScore] = useState("");
   const [savedAt, setSavedAt] = useState<string | null>(a.selfReviewDraft?.savedAt ?? null);
   const [error, setError] = useState<string | undefined>();
   const [problem, setProblem] = useState<string | null>(null);
@@ -60,10 +62,11 @@ function SelfReviewForm({ api, a, timeZone, onSaved }: { api: ApiClient; a: Appr
     setProblem(null);
     if (e) return;
     setBusy(true);
-    const r = await submitSelfReview(api, a.id, text.trim());
+    const r = await submitSelfReview(api, a.id, text.trim(), score ? Number(score) : undefined);
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") return onSaved(r.data);
+    if (r.kind === "invalid" && r.fields.selfScore) return setProblem("Choose a score on the cycle's scale.");
     if (r.kind === "invalid") return setError("Write your self-review in 1 to 4,000 characters.");
     setProblem(refusal(r));
   }
@@ -83,6 +86,15 @@ function SelfReviewForm({ api, a, timeZone, onSaved }: { api: ApiClient; a: Appr
         error={error}
         onChange={setText}
         hint={`What went well this year, and what you would do differently. Save a draft as often as you like; only you can read it. You submit it once${a.cycle.selfReviewDue ? `; due ${dayLabel(a.cycle.selfReviewDue)}` : ""}.`}
+      />
+      <RatingChips
+        labels={a.cycle.ratingLabels}
+        value={score}
+        disabled={busy || drafting}
+        onChange={setScore}
+        label="Your score (optional)"
+        empty="No score"
+        hint="On the cycle's scale. Your appraiser sees it beside your self-review. It does not change your rating."
       />
       {problem && <Problem>{problem}</Problem>}
       {/* The footer bar (L1157-1160): the note, then Save draft and Submit on the right. */}

@@ -133,6 +133,7 @@ _appraisal: &appraisal
   appraiser: *mohan
   stage: signed_off
   selfReview: "Shipped the leave module and cut payroll run time by half."
+  selfScore: 4
   selfSubmittedAt: "2026-12-20T11:00:00Z"
   rating: *rating
   signedOffAt: "2027-01-12T09:30:00Z"
@@ -201,7 +202,8 @@ mine-self-review:
     description: >-
       Once, while the appraisal waits for it (409 self_review_closed otherwise, also once the appraiser
       has rated), in an open cycle (409 cycle_closed); then it goes to the appraiser, who is told. Up
-      to 4,000 characters (422 /selfReview).
+      to 4,000 characters (422 /selfReview). With it, optionally, the employee's own score on the
+      cycle's scale (D-80 (14); 422 /selfScore), shown to the appraiser; it never changes the rating.
     security: *unsafe
     x-acube-authorization: *own
     x-acube-rate-limit: standard-write
@@ -213,7 +215,7 @@ mine-self-review:
         application/json:
           schema:
             $ref: "../components/appraisals.yaml#/SelfReviewInput"
-          example: { selfReview: "Shipped the leave module and cut payroll run time by half." }
+          example: { selfReview: "Shipped the leave module and cut payroll run time by half.", selfScore: 4 }
     responses:
       <<: *self
       "200":

@@ -62,6 +62,7 @@ type appraisal struct {
 	Appraiser          *person
 	Stage              string
 	SelfReview         *string
+	SelfScore          *int // UX-E-409 (D-80 (14))
 	Rating             *rating
 	SignedOffAt        *string
 	CanSelfReview      bool

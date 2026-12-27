@@ -127,19 +127,26 @@ export function RatingChips({
   onChange,
   error,
   disabled,
+  label = "Overall rating",
+  empty = "Choose a rating",
+  hint,
 }: {
   labels: readonly string[];
   value: string;
   onChange: (v: string) => void;
   error?: string;
   disabled?: boolean;
+  /** The group's name and what it says before a choice; the self score (D-80 (14)) is "No score". */
+  label?: string;
+  empty?: string;
+  hint?: string;
 }) {
   const id = useId();
   const picked = value ? labels[Number(value) - 1] : undefined;
   return (
     <div className="grid gap-1.5">
       <span id={`${id}-l`} className="text-[13px] text-ac-fg">
-        Overall rating
+        {label}
       </span>
       <div className="flex flex-wrap items-center gap-3">
         <RadioGroup
@@ -171,8 +178,9 @@ export function RatingChips({
             );
           })}
         </RadioGroup>
-        <span className="text-[12px] text-ac-fg-2">{picked ?? "Choose a rating"}</span>
+        <span className="text-[12px] text-ac-fg-2">{picked ?? empty}</span>
       </div>
+      {hint && <p className="text-[12px] text-ac-muted">{hint}</p>}
       {error && (
         <p id={`${id}-e`} className="text-[12px] text-ac-error">
           {error}
@@ -244,7 +252,11 @@ export function AppraisalContent({ a, ratingHidden }: { a: Appraisal; ratingHidd
       <section className="grid gap-1">
         <h3 className="text-[12px] font-semibold tracking-wide text-ac-muted uppercase">Self-review</h3>
         {a.selfReview ? (
-          <p className="break-words whitespace-pre-wrap text-ac-fg">{a.selfReview}</p>
+          <>
+            <p className="break-words whitespace-pre-wrap text-ac-fg">{a.selfReview}</p>
+            {/* D-80 (14): the employee's own score, given with the review; never the rating. */}
+            {a.selfScore && <p className="text-[12px] text-ac-fg-2">{`Self score: ${ratingLine(a.selfScore, a.cycle.ratingLabels[a.selfScore - 1] ?? "")}`}</p>}
+          </>
         ) : (
           <p className="text-ac-fg-2">
             {!a.cycle.selfReviewEnabled ? "This cycle asks for no self-review." : a.stage === "self_review" && a.cycle.status === "open" ? "Not written yet." : "No self-review was written."}

@@ -256,12 +256,13 @@ var appraisalSelect = selectAppraisals(false)
 var leanSelect = selectAppraisals(true)
 
 func selectAppraisals(lean bool) string {
-	selfReview, comments := `a.self_review`, `r.comments`
+	// UX-E-409 (D-80 (14)): the self score goes where the self-review goes.
+	selfReview, selfScore, comments := `a.self_review`, `a.self_score`, `r.comments`
 	if lean {
-		selfReview, comments = `NULL::text`, `NULL::text`
+		selfReview, selfScore, comments = `NULL::text`, `NULL::smallint`, `NULL::text`
 	}
 	return `SELECT ` + cycleCols + `,
-	a.id, a.stage, ` + selfReview + `, a.self_submitted_at, a.signed_off_at, so.display_name,
+	a.id, a.stage, ` + selfReview + `, ` + selfScore + `, a.self_submitted_at, a.signed_off_at, so.display_name,
 	e.id, e.employee_code, e.first_name || ' ' || e.last_name, ` + department("e") + `,
 	m.id, m.employee_code, m.first_name || ' ' || m.last_name, ` + department("m") + `,
 	app.bound_user_covers_employee('appraisals.manage', a.employee_id), ` + overdue + `,
@@ -322,12 +323,16 @@ func readWith(ctx context.Context, tx db.Tx, sel string, me *openapi_types.UUID,
 		var rating *int
 		var comments, ratedBy *string
 		var ratedAt *time.Time
-		a.Cycle, err = scanCycle(rows, &a.Id, &stage, &a.SelfReview, &a.SelfSubmittedAt, &a.SignedOffAt, &a.SignedOffBy,
+		var selfScore *int16
+		a.Cycle, err = scanCycle(rows, &a.Id, &stage, &a.SelfReview, &selfScore, &a.SelfSubmittedAt, &a.SignedOffAt, &a.SignedOffBy,
 			&a.Employee.EmployeeId, &a.Employee.EmployeeCode, &a.Employee.Name, &a.Employee.Department,
 			&mID, &mCode, &mName, &mDept, &covers, &late, &signsIn, &rating, &comments, &ratedAt, &ratedBy,
 			&status, &f.added, &removedAt, &removedReason, &removedBy)
 		if err != nil {
 			return nil, err
+		}
+		if selfScore != nil {
+			a.SelfScore = module.Ptr(int(*selfScore))
 		}
 		// Z-39a (D-31 (2), (3), (7)).
 		a.OnProbation, f.onNotice, f.covers = status == "probation", status == "on_notice", covers
@@ -521,7 +526,19 @@ func (h *Handlers) SubmitSelfReview(ctx context.Context, req api.SubmitSelfRevie
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE appraisals SET self_review = $2 WHERE tenant_id = app.current_tenant_id() AND id = $1`, req.AppraisalId, text); err != nil {
+		// D-80 (14): the employee's own score, optional, on the cycle's scale; never the rating.
+		if s := req.Body.SelfScore; s != nil {
+			var scale int
+			if err := tx.QueryRow(ctx, `SELECT cardinality(c.rating_labels) FROM appraisals a JOIN appraisal_cycles c ON c.tenant_id = a.tenant_id AND c.id = a.cycle_id
+				WHERE a.tenant_id = app.current_tenant_id() AND a.id = $1`, req.AppraisalId).Scan(&scale); err != nil {
+				return err
+			}
+			if *s < 1 || *s > scale {
+				return module.Invalid("/selfScore", "out_of_scale", "Give a score from 1 to "+strconv.Itoa(scale)+", on the cycle's scale.")
+			}
+		}
+		if _, err := tx.Exec(ctx, `UPDATE appraisals SET self_review = $2, self_score = $3 WHERE tenant_id = app.current_tenant_id() AND id = $1`,
+			req.AppraisalId, text, req.Body.SelfScore); err != nil {
 			return err
 		}
 		// Z-39c (KL-166): the draft is done with.

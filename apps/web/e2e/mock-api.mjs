@@ -107,6 +107,7 @@ const APPRAISAL = (id, employee, stage, over = {}) => ({
   appraiser: APPRAISAL_PERSON("110", "Meena Subramaniam", "Engineering"),
   stage,
   selfReview: null,
+  selfScore: null, // UX-E-409 (D-80 (14))
   selfSubmittedAt: null,
   rating: null,
   signedOffAt: null,
@@ -2387,6 +2388,7 @@ Object.assign(LISTS, {
     data: [
       APPRAISAL("0190a0a0-0000-7000-8000-00000000a7c4", APPRAISAL_PERSON("113", "Venkata Subramanian Ramachandran Iyer", null), "manager_review", {
         selfReview: LONG_SELF_REVIEW,
+        selfScore: 4,
         selfSubmittedAt: "2026-12-17T05:30:00Z",
         canRate: true,
         onProbation: true,
