@@ -131,7 +131,6 @@ function IntegrationCard({
 }) {
   const id = useId();
   const c = cardOf(i);
-  const available = i.status === "available";
   return (
     <article aria-labelledby={`${id}-name`} className={cn(cardClass, "flex flex-col gap-3 rounded-xl p-4 transition-[border-color,box-shadow] duration-(--duration-fast) hover:border-ac-border-strong hover:shadow-[0_8px_20px_-14px_rgba(16,36,62,.3)]")}>
       <div className="flex items-center gap-3">
