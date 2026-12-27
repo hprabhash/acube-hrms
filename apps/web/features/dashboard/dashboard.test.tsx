@@ -51,7 +51,7 @@ const FEED = [
   feedPost("f3", "Coimbatore office: power maintenance", false, false, "2026-12-11T04:30:00Z"),
 ];
 
-function api(over: { balances?: number; checkedIn?: boolean; feed?: number | typeof FEED } = {}) {
+function api(over: { balances?: number; checkedIn?: boolean; feed?: number | typeof FEED; holdMonth?: boolean; holdProfile?: boolean } = {}) {
   let checkedIn = over.checkedIn ?? false;
   return routedApi((c) => {
     // Announcements (IMP-116): the pinned card reads the caller's feed.
@@ -60,7 +60,7 @@ function api(over: { balances?: number; checkedIn?: boolean; feed?: number | typ
       const data = over.feed ?? FEED;
       return [200, { unread: data.filter((p) => !p.read).length, data }];
     }
-    if (c.url === "/me/profile") return [200, profile];
+    if (c.url === "/me/profile") return over.holdProfile ? new Promise<never>(() => {}) : [200, profile];
     if (c.url === "/me/leave/balances")
       return over.balances
         ? [over.balances, { status: over.balances, title: "Failed" }]
@@ -128,6 +128,8 @@ function api(over: { balances?: number; checkedIn?: boolean; feed?: number | typ
         },
       ];
     }
+    // The month's days (the day's shift, Z-51c): held unanswered when a test asks.
+    if (over.holdMonth && c.url === "/me/attendance/days") return new Promise<never>(() => {});
     if (c.url === "/me/attendance/today")
       return [
         200,
@@ -352,14 +354,16 @@ describe("Dashboard", () => {
     expect(screen.queryByRole("status", { name: "Loading leave balance" })).toBeNull();
   });
 
-  it("holds the role to two lines on a phone from the start, while the position loads (NFR-04a, CLS)", async () => {
+  it("holds the role to two lines on a phone or tablet from the start, while the position loads (NFR-04a, CLS)", async () => {
     // The role starts as the company's name and becomes "designation · department · branch",
     // which wraps to two lines on a phone, and a long one to six; it moved the avatar and every
     // card below it (phone dashboard CLS 0.11, found by the web-vitals check). Two lines are held
     // from the start and the text is cut after the second; the whole role stays in the text.
     const { unmount } = render(<Dashboard api={api().api} {...props} />);
     const role = screen.getByText("Acubetech");
-    expect(role.className.split(" ")).toEqual(expect.arrayContaining(["max-sm:min-h-[2lh]", "max-sm:line-clamp-2"]));
+    // A tablet too (below the desktop layout): there the role ran to two or three lines beside the
+    // avatar and moved it and every card below (tablet dashboard CLS 0.094, the web-vitals check).
+    expect(role.className.split(" ")).toEqual(expect.arrayContaining(["max-lg:min-h-[2lh]", "max-lg:line-clamp-2"]));
     expect(await screen.findByText("Engineer · Engineering · Chennai head office")).toBe(role);
     unmount();
     // Without an employee record the role stays the company's name: nothing to reserve.
@@ -390,6 +394,52 @@ describe("Dashboard", () => {
     expect(rows.className.split(" ")).not.toContain("invisible");
     expect(screen.queryByRole("status", { name: "Loading your dashboard" })).toBeNull();
     expect(screen.getByRole("heading", { name: /^This week/ })).toBeTruthy();
+  });
+
+  it("keeps the Today card's placeholder until the day's shift is known, so its ring and timeline do not push it taller (NFR-04a, CLS)", async () => {
+    // The day's punches came first and the shift's ring and timeline after, which pushed the
+    // check-out button and every card below down (dashboard CLS 0.026 to 0.06, the web-vitals check).
+    render(<Dashboard api={api({ checkedIn: true, holdMonth: true }).api} {...props} />);
+    await new Promise((r) => setTimeout(r, 50));
+    const today = screen.getByRole("region", { name: "Today" });
+    expect(within(today).getByRole("status", { name: "Loading attendance" })).toBeTruthy();
+    expect(within(today).queryByRole("button", { name: "Check out" })).toBeNull();
+  });
+
+  it("keeps the Today card's placeholder until the branch is known too, so the Location fact does not push it taller (NFR-04a, CLS)", async () => {
+    render(<Dashboard api={api({ checkedIn: true, holdProfile: true }).api} {...props} />);
+    await new Promise((r) => setTimeout(r, 50));
+    const today = screen.getByRole("region", { name: "Today" });
+    expect(within(today).getByRole("status", { name: "Loading attendance" })).toBeTruthy();
+  });
+
+  it("keeps even the rows' placeholder out of sight while the Today card loads, as the card grows above it (NFR-04a, CLS)", async () => {
+    // On a tablet or a phone the Today card sits above the rows; the rows' shimmer moved down as
+    // the card was drawn (tablet dashboard CLS 0.044, the web-vitals check).
+    render(<Dashboard api={api({ checkedIn: true, holdMonth: true }).api} {...props} />);
+    const holder = screen.getByRole("status", { name: "Loading your dashboard" });
+    expect(holder.parentElement?.className.split(" ")).toContain("invisible");
+  });
+
+  it("keeps the rows below hidden until the Today card has drawn (NFR-04a, CLS)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      render(<Dashboard api={api({ checkedIn: true, holdMonth: true }).api} {...props} />);
+      const rows = screen.getByTestId("dash-rows");
+      // Every read of the rows answers; the Today card's shift does not.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+      });
+      expect(screen.getByRole("heading", { name: /^This week/ })).toBeTruthy();
+      expect(rows.getAttribute("aria-busy")).toBe("true");
+      // A read that never settles hides them for no more than three seconds.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      expect(rows.getAttribute("aria-busy")).toBe("false");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("draws the design's hero: an avatar beside the greeting", async () => {

@@ -237,7 +237,10 @@ function useSettled(key: string, ...states: Loaded<unknown>[]) {
   }, [report, key, done]);
 }
 
-const LOWER_ROW_LOADS = ["retention", "shared", "this-week", "requests", "projects", "notifications", "pinned"];
+// "today": the hero's Today card, which grows when its shift arrives, moved the rows when they
+// were already shown (NFR-04a); they wait for it too.
+const HEAD_LOADS = ["today"];
+const LOWER_ROW_LOADS = ["today", "retention", "shared", "this-week", "requests", "projects", "notifications", "pinned"];
 
 function SettledRetention({ api, show }: { api: ApiClient; show: boolean }) {
   const report = useContext(Settle);
@@ -245,18 +248,24 @@ function SettledRetention({ api, show }: { api: ApiClient; show: boolean }) {
   return <RetentionReminder api={api} show={show} onSettled={settled} />;
 }
 
-function SettledRows({ keys, children }: { keys: string[]; children: ReactNode }) {
+/** The rows below the hero, shown once every load in `keys` has settled. `head` (the hero row) is
+ * shown at once, but inside the same group, so its loads can hold the rows too. While a load of
+ * `headKeys` is out, even the rows' placeholder is kept out of sight: the head grows above it as
+ * it is drawn, and a visible placeholder moving down is a layout shift (NFR-04a). */
+function SettledRows({ keys, headKeys = [], head, children }: { keys: string[]; headKeys?: string[]; head?: ReactNode; children: ReactNode }) {
   // The loads still out; once none is, the rows stay shown (a retry later does not hide them).
   const pending = useRef<Set<string> | null>(null);
   const [ready, setReady] = useState(false);
+  const [headDrawn, setHeadDrawn] = useState(headKeys.length === 0);
   const report = useCallback(
     (key: string, done: boolean) => {
       pending.current ??= new Set(keys);
       if (done) pending.current.delete(key);
       else pending.current.add(key);
+      if (headKeys.every((k) => !pending.current?.has(k))) setHeadDrawn(true);
       if (pending.current.size === 0) setReady(true);
     },
-    [keys],
+    [keys, headKeys],
   );
   useEffect(() => {
     if (ready) return;
@@ -265,12 +274,14 @@ function SettledRows({ keys, children }: { keys: string[]; children: ReactNode }
   }, [ready]);
   return (
     <Settle.Provider value={report}>
-      <div className="relative min-w-0">
+      {head}
+      {/* The wrapper too is out of sight until the rows are ready: a visible box moving is a shift. */}
+      <div className={cn("relative min-w-0", !ready && "invisible")}>
         <div data-testid="dash-rows" aria-busy={!ready} className={cn("grid gap-5 [&>*]:min-w-0", !ready && "invisible")}>
           {children}
         </div>
         {!ready && (
-          <div className="absolute inset-x-0 top-0">
+          <div className={cn("absolute inset-x-0 top-0", headDrawn ? "visible" : "invisible")}>
             <LoadingRows rows={3} label="Loading your dashboard" />
           </div>
         )}
@@ -319,6 +330,10 @@ function EmployeeDashboard(p: DashboardProps) {
     : p.organization;
   return (
     <div className="ac-dash grid gap-5">
+      <SettledRows
+        keys={LOWER_ROW_LOADS}
+        headKeys={HEAD_LOADS}
+        head={
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <div className="grid content-start gap-5">
           <Hero {...p} role={role}>
@@ -329,12 +344,13 @@ function EmployeeDashboard(p: DashboardProps) {
           </Hero>
           <NextHoliday state={holidays} retry={retryHolidays} today={today} />
         </div>
-        <Today api={api} today={today} timeZone={timeZone} branch={position?.branch.name ?? null} />
+        <Today api={api} today={today} timeZone={timeZone} branch={position?.branch.name ?? null} branchKnown={profile.kind !== "loading"} />
       </div>
+        }
+      >
       {/* UX-A-022: the export's rows (Main.dc.html L1113-1170): This week, Leave balance and
           "Timesheets & requests" side by side at 1.5 / 1 / 1.1, then projects, holidays and
           notifications at 1.2 / 1 / 1.2; each wraps under the others when there is no room. */}
-      <SettledRows keys={LOWER_ROW_LOADS}>
       {/* Z-42's reminder heads the rows below the hero, shown with them: above the hero, it
           appeared once its answer came back and moved the whole dashboard down. */}
       <SettledRetention api={api} show={!!p.canManageSettings} />
@@ -400,10 +416,11 @@ function Hero({
             {firstName ? `${greeting}, ${firstName}` : greeting}
           </h1>
           {/* NFR-04a: the role becomes "designation · department · branch" once the profile
-              loads. On a phone it is held to two lines from the start (cut after the second, as
-              a long designation, department and branch ran to six beside the avatar), so nothing
-              moves; wider, it takes a line or two beside the Today card. */}
-          <p className={cn("mt-0.5 text-[13px] text-ac-fg-2", hasEmployee && "max-sm:min-h-[2lh]", "max-sm:line-clamp-2")}>{role}</p>
+              loads. Below the desktop layout (a phone or a tablet) it is held to two lines from
+              the start and cut after the second (a long designation, department and branch ran to
+              six beside the avatar on a phone, three on a tablet), so nothing moves; on a desktop
+              it takes its lines beside the Today card. */}
+          <p className={cn("mt-0.5 text-[13px] text-ac-fg-2", hasEmployee && "max-lg:min-h-[2lh]", "max-lg:line-clamp-2")}>{role}</p>
         </div>
       </div>
       {children}
@@ -539,12 +556,15 @@ function Today({
   today,
   timeZone,
   branch = null,
+  branchKnown = true,
 }: {
   api: ApiClient;
   today: string;
   timeZone: string;
   /** Z-51g (KL-97): the position's branch, for the Location fact; null while unknown. */
   branch?: string | null;
+  /** False while the branch is still being read: the card waits for it (NFR-04a). */
+  branchKnown?: boolean;
 }) {
   const [loaded, retry] = useLoad(() => getToday(api), [api]);
   // Z-51c (IMP-348): the day's scheduled shift, for the ring and the timeline; none drawn without it.
@@ -552,7 +572,11 @@ function Today({
   const dayShift = month.kind === "ok" ? (month.data.data.find((d) => d.date === today)?.shift ?? null) : null;
   // The day as re-read after a punch; it replaces the first load until the next retry.
   const [fresh, setFresh] = useState<Loaded<Schemas["Today"]> | null>(null);
-  const state = fresh ?? loaded;
+  // NFR-04a: the card is drawn once the shift and the branch are known too (or their reads failed),
+  // so the ring, the timeline and the Location fact arrive with it instead of pushing it taller after.
+  const state: Loaded<Schemas["Today"]> =
+    fresh ?? (loaded.kind === "ok" && (month.kind === "loading" || !branchKnown) ? { kind: "loading" } : loaded);
+  useSettled("today", state);
   const [busy, setBusy] = useState(false);
   // "Worked so far" advances each minute while checked in (CX-DASH-1).
   const checkedIn = state.kind === "ok" && state.data.checkedIn;
