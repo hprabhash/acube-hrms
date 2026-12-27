@@ -3456,6 +3456,24 @@ Object.assign(LISTS, {
   },
   // UX-D-014 (D-81 (4)): the employee's issued Form 16 for 2025-26 (both parts), and payroll's list
   // of the year (the mock ignores the taxYear query).
+  // UX-D-021 (D-78 (4)): voluntary PF, off; and payroll's one request waiting.
+  "/api/v1/me/vpf": {
+    percent: 0, since: null, taxYear: 2026, changedThisYear: false, pending: null, wagesMonthly: "50000.00", pfMember: true, pfOption: "none", history: [],
+  },
+  "/api/v1/payroll/vpf": {
+    data: [
+      {
+        employee: { id: id(1964), code: "ATS-000031", name: "Venkataraghavan Subramaniam Iyer-Rajagopalachari" },
+        election: { id: id(1965), percent: 15, status: "pending", requestedAt: "2026-12-20T05:30:00Z", decidedAt: null, decisionReason: null, startPeriod: null },
+        current: 0,
+      },
+      {
+        employee: { id: id(1966), code: "ATS-000012", name: "Meera Krishnan" },
+        election: { id: id(1967), percent: 10, status: "approved", requestedAt: "2026-11-02T05:30:00Z", decidedAt: "2026-11-03T05:30:00Z", decisionReason: null, startPeriod: "2026-11" },
+        current: 10,
+      },
+    ],
+  },
   "/api/v1/me/tax-certificates": {
     data: ["A", "B"].map((part, i) => ({
       id: id(1790 + i), taxYear: 2025, form: "form16", part, issuedAt: "2026-06-10T05:31:00Z",

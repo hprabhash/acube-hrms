@@ -1760,6 +1760,18 @@ func (Unserved) UpdateMyVisa(context.Context, UpdateMyVisaRequestObject) (Update
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetMyVpf(context.Context, GetMyVpfRequestObject) (GetMyVpfResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RequestMyVpf(context.Context, RequestMyVpfRequestObject) (RequestMyVpfResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelMyVpf(context.Context, CancelMyVpfRequestObject) (CancelMyVpfResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListMyWorkFromHome(context.Context, ListMyWorkFromHomeRequestObject) (ListMyWorkFromHomeResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -2249,6 +2261,18 @@ func (Unserved) UndoTaxProofDecision(context.Context, UndoTaxProofDecisionReques
 }
 
 func (Unserved) VerifyTaxProof(context.Context, VerifyTaxProofRequestObject) (VerifyTaxProofResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListPayrollVpf(context.Context, ListPayrollVpfRequestObject) (ListPayrollVpfResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ApprovePayrollVpf(context.Context, ApprovePayrollVpfRequestObject) (ApprovePayrollVpfResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RejectPayrollVpf(context.Context, RejectPayrollVpfRequestObject) (RejectPayrollVpfResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

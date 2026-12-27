@@ -2879,3 +2879,76 @@ TaxCertificateIssue:
       type: string
       format: uuid
       description: A ready file of purpose tax_certificate the caller uploaded (a PDF).
+VpfStatus:
+  type: string
+  enum: [pending, approved, rejected, cancelled]
+  description: A voluntary PF request's state (UX-D-021; D-78 (4)).
+VpfElection:
+  type: object
+  additionalProperties: false
+  required: [id, percent, status, requestedAt, decidedAt, decisionReason, startPeriod]
+  description: >-
+    A voluntary PF request: a percentage of basic plus DA (the wages-class earnings, uncapped), 0 to turn
+    it off. An approval starts with the company's month it is made in (startPeriod); provisional (D-78 (4)).
+  properties:
+    id: { type: string, format: uuid }
+    percent: { type: integer, minimum: 0, maximum: 100 }
+    status: { $ref: "#/VpfStatus" }
+    requestedAt: { type: string, format: date-time }
+    decidedAt: { type: [string, "null"], format: date-time }
+    decisionReason: { type: [string, "null"], description: Payroll's reason for a rejection. }
+    startPeriod:
+      type: [string, "null"]
+      pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+      description: The first month an approved request is deducted (YYYY-MM).
+PfOption:
+  type: string
+  enum: [none, employee, joint]
+  description: >-
+    The employee's PF on wages above the ceiling, as payroll records it (Z-21c): none (PF on the
+    ceiling's wages), employee (the employee alone on the full wages) or joint (both shares).
+MyVpf:
+  type: object
+  additionalProperties: false
+  required: [percent, since, taxYear, changedThisYear, pending, wagesMonthly, pfMember, pfOption, history]
+  properties:
+    percent: { type: integer, minimum: 0, maximum: 100, description: The percentage in force this month; 0 when off. }
+    since:
+      type: [string, "null"]
+      pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+      description: The month the percentage in force started (YYYY-MM); null when never set.
+    taxYear: { type: integer, description: "The current tax year (April to March), named by its first year." }
+    changedThisYear: { type: boolean, description: An approval already starts in this tax year; the next change waits for April (D-78 (4)). }
+    pending: { oneOf: [{ $ref: "#/VpfElection" }, { type: "null" }] }
+    wagesMonthly:
+      oneOf: [{ $ref: "#/Rupees" }, { type: "null" }]
+      description: The monthly basic plus DA (wages-class earnings) of the salary in force; null without a salary.
+    pfMember: { type: boolean, description: PF is deducted from the employee's salary; VPF needs it. }
+    pfOption: { $ref: "#/PfOption" }
+    history:
+      type: array
+      items: { $ref: "#/VpfElection" }
+      description: The employee's requests, newest first.
+VpfRequest:
+  type: object
+  additionalProperties: false
+  required: [percent]
+  properties:
+    percent: { type: integer, minimum: 0, maximum: 100 }
+PayrollVpfElection:
+  type: object
+  additionalProperties: false
+  required: [employee, election, current]
+  properties:
+    employee: { $ref: "#/RunPeople" }
+    election: { $ref: "#/VpfElection" }
+    current: { type: integer, minimum: 0, maximum: 100, description: The employee's percentage in force now. }
+PayrollVpfList:
+  type: object
+  additionalProperties: false
+  required: [data]
+  properties:
+    data:
+      type: array
+      items: { $ref: "#/PayrollVpfElection" }
+      description: Pending requests, oldest first, then the 50 latest decisions.

@@ -142,6 +142,8 @@ test("my tax declaration", async ({ page }, info) => {
   const main = page.getByRole("main");
   await expect(main.getByRole("radio", { name: /New regime/ })).toContainText("₹26,000", { timeout: 15_000 });
   await expect(main.getByText("Limit reached. Extra amounts won't reduce tax.")).toBeVisible();
+  // UX-D-021: beside the regime, the PF contribution payroll recorded.
+  await expect(main.getByRole("region", { name: "PF contribution" }).getByRole("listitem").and(main.locator("[aria-current]"))).toContainText("Capped at the wage ceiling");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-declaration.png`, fullPage: true });
   for (const [step, check, shot] of [
@@ -222,6 +224,11 @@ test("loans and advances", async ({ page }, info) => {
   await page.goto("/payroll/loans");
   await expect(main.getByRole("table", { name: "Loan requests" })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByRole("table", { name: "Active loans" }).getByText("Settling next run")).toBeVisible();
+  // UX-D-021 (D-78 (4)): voluntary PF requests, decided by the same approvers.
+  const vpf = main.getByRole("region", { name: "Voluntary PF requests" });
+  await expect(vpf).toContainText("0% → 15% of basic");
+  await expect(vpf.getByRole("button", { name: /^Approve voluntary PF for Venkataraghavan/ })).toBeVisible();
+  await expect(vpf).toContainText("Approved from Nov 2026");
   if (info.project.name.startsWith("desktop"))
     await expect(page.getByRole("navigation").getByRole("link", { name: "Loans & advances" })).toBeVisible();
   await expectClean(page);

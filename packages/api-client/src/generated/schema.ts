@@ -7586,6 +7586,52 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/vpf": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My voluntary PF
+         * @description The percentage in force, a request waiting for payroll, whether this tax year's change is used, the monthly basic plus DA it is worked on, the PF option payroll recorded, and the caller's requests. Needs an employee record (409 no_employee_record).
+         */
+        readonly get: operations["getMyVpf"];
+        readonly put?: never;
+        /**
+         * Ask for a voluntary PF percentage
+         * @description Asks payroll for a percentage of basic plus DA, 0 to turn it off; 422 /percent when it is the percentage in force. One request at a time (409 vpf_pending); once an approval starts in this tax year, the next waits for April (409 changed_this_year); PF must be deducted from the caller's salary (409 not_pf_member).
+         */
+        readonly post: operations["requestMyVpf"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/vpf/{electionId}/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly electionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel my voluntary PF request
+         * @description Withdraws a request payroll has not decided (409 not_pending). Someone else's is 404.
+         */
+        readonly post: operations["cancelMyVpf"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/work-from-home": {
         readonly parameters: {
             readonly query?: never;
@@ -9825,6 +9871,70 @@ export type paths = {
          * @description Verifies a proof under review or waiting for information, at the amount given or, when absent, the lower of the proof and the declared amount. Never above that (422 /verified); a lower amount needs a reason (422 /reason). Never the caller's own proof (403). 409 state from any other status, year_closed once the tax year's March run is approved.
          */
         readonly post: operations["verifyTaxProof"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/vpf": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Voluntary PF requests
+         * @description Requests waiting for a decision, oldest first, then the latest decisions, with each person's percentage in force.
+         */
+        readonly get: operations["listPayrollVpf"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/vpf/{electionId}/approve": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly electionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve a voluntary PF request
+         * @description It starts with this month (the company's today): the regular run not yet approved deducts it. Only a pending request (409 not_pending); one approval a tax year (409 changed_this_year). The employee is told.
+         */
+        readonly post: operations["approvePayrollVpf"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/vpf/{electionId}/reject": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly electionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Reject a voluntary PF request
+         * @description With a reason the employee sees. Only a pending request (409 not_pending). The employee is told.
+         */
+        readonly post: operations["rejectPayrollVpf"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -18285,6 +18395,24 @@ export type components = {
                 readonly waitingOnMe: number;
             };
         };
+        readonly MyVpf: {
+            /** @description An approval already starts in this tax year; the next change waits for April (D-78 (4)). */
+            readonly changedThisYear: boolean;
+            /** @description The employee's requests, newest first. */
+            readonly history: readonly components["schemas"]["VpfElection"][];
+            readonly pending: components["schemas"]["VpfElection"] | null;
+            /** @description The percentage in force this month; 0 when off. */
+            readonly percent: number;
+            /** @description PF is deducted from the employee's salary; VPF needs it. */
+            readonly pfMember: boolean;
+            readonly pfOption: components["schemas"]["PfOption"];
+            /** @description The month the percentage in force started (YYYY-MM); null when never set. */
+            readonly since: string | null;
+            /** @description The current tax year (April to March), named by its first year. */
+            readonly taxYear: number;
+            /** @description The monthly basic plus DA (wages-class earnings) of the salary in force; null without a salary. */
+            readonly wagesMonthly: components["schemas"]["Rupees"] | null;
+        };
         readonly NamedRef: {
             readonly code: string;
             /** Format: uuid */
@@ -19335,6 +19463,16 @@ export type components = {
             readonly certificates: readonly components["schemas"]["TaxCertificate"][];
             readonly employee: components["schemas"]["RunPeople"];
         };
+        readonly PayrollVpfElection: {
+            /** @description The employee's percentage in force now. */
+            readonly current: number;
+            readonly election: components["schemas"]["VpfElection"];
+            readonly employee: components["schemas"]["RunPeople"];
+        };
+        readonly PayrollVpfList: {
+            /** @description Pending requests, oldest first, then the 50 latest decisions. */
+            readonly data: readonly components["schemas"]["PayrollVpfElection"][];
+        };
         readonly Payslip: {
             /** @description The account the net pay was credited to, masked to its last four digits ("••••4417"): the account the run's latest bank advice batch paid the employee into; null when no advice paid the line (the primary account on file is not named). Never the account number (UX-D-005). */
             readonly bankAccount: string | null;
@@ -19484,6 +19622,11 @@ export type components = {
          * @enum {string}
          */
         readonly PfHigherWages: "none" | "employee" | "joint";
+        /**
+         * @description The employee's PF on wages above the ceiling, as payroll records it (Z-21c): none (PF on the ceiling's wages), employee (the employee alone on the full wages) or joint (both shares).
+         * @enum {string}
+         */
+        readonly PfOption: "none" | "employee" | "joint";
         readonly PfRule: {
             readonly adminMinimum: components["schemas"]["Rupees"];
             readonly adminPercent: components["schemas"]["Percent-2"];
@@ -23697,6 +23840,29 @@ export type components = {
             readonly validUntil: string;
             readonly visaType: string;
         };
+        /** @description A voluntary PF request: a percentage of basic plus DA (the wages-class earnings, uncapped), 0 to turn it off. An approval starts with the company's month it is made in (startPeriod); provisional (D-78 (4)). */
+        readonly VpfElection: {
+            /** Format: date-time */
+            readonly decidedAt: string | null;
+            /** @description Payroll's reason for a rejection. */
+            readonly decisionReason: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly percent: number;
+            /** Format: date-time */
+            readonly requestedAt: string;
+            /** @description The first month an approved request is deducted (YYYY-MM). */
+            readonly startPeriod: string | null;
+            readonly status: components["schemas"]["VpfStatus"];
+        };
+        readonly VpfRequest: {
+            readonly percent: number;
+        };
+        /**
+         * @description A voluntary PF request's state (UX-D-021; D-78 (4)).
+         * @enum {string}
+         */
+        readonly VpfStatus: "pending" | "approved" | "rejected" | "cancelled";
         /**
          * @description For the Code on Wages test: wages (basic, DA, retaining allowance) or excluded (other allowances). A deduction is none.
          * @enum {string}
@@ -52076,6 +52242,144 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getMyVpf: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The caller's voluntary PF. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "percent": 10,
+                     *       "since": "2026-12",
+                     *       "taxYear": 2026,
+                     *       "changedThisYear": true,
+                     *       "pending": null,
+                     *       "wagesMonthly": "50000.00",
+                     *       "pfMember": true,
+                     *       "pfOption": "none",
+                     *       "history": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000002f3",
+                     *           "percent": 10,
+                     *           "status": "approved",
+                     *           "requestedAt": "2026-12-02T05:30:00Z",
+                     *           "decidedAt": "2026-12-03T05:30:00Z",
+                     *           "decisionReason": null,
+                     *           "startPeriod": "2026-12"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyVpf"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly requestMyVpf: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "percent": 10
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["VpfRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description Requested. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000002f3",
+                     *       "percent": 10,
+                     *       "status": "pending",
+                     *       "requestedAt": "2026-12-02T05:30:00Z",
+                     *       "decidedAt": null,
+                     *       "decisionReason": null,
+                     *       "startPeriod": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["VpfElection"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelMyVpf: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly electionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Cancelled. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000002f3",
+                     *       "percent": 10,
+                     *       "status": "cancelled",
+                     *       "requestedAt": "2026-12-02T05:30:00Z",
+                     *       "decidedAt": "2026-12-03T05:30:00Z",
+                     *       "decisionReason": null,
+                     *       "startPeriod": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["VpfElection"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listMyWorkFromHome: {
         readonly parameters: {
             readonly query?: never;
@@ -60920,6 +61224,160 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TaxProof"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listPayrollVpf: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "election": {
+                     *             "id": "00000000-0000-7000-8000-0000000002f3",
+                     *             "percent": 10,
+                     *             "status": "pending",
+                     *             "requestedAt": "2026-12-02T05:30:00Z",
+                     *             "decidedAt": null,
+                     *             "decisionReason": null,
+                     *             "startPeriod": null
+                     *           },
+                     *           "current": 0
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollVpfList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly approvePayrollVpf: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly electionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Approved. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "election": {
+                     *         "id": "00000000-0000-7000-8000-0000000002f3",
+                     *         "percent": 10,
+                     *         "status": "approved",
+                     *         "requestedAt": "2026-12-02T05:30:00Z",
+                     *         "decidedAt": "2026-12-03T05:30:00Z",
+                     *         "decisionReason": null,
+                     *         "startPeriod": "2026-12"
+                     *       },
+                     *       "current": 10
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollVpfElection"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly rejectPayrollVpf: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly electionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Please speak to payroll about the percentage first"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LoanReason"];
+            };
+        };
+        readonly responses: {
+            /** @description Rejected. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "election": {
+                     *         "id": "00000000-0000-7000-8000-0000000002f3",
+                     *         "percent": 10,
+                     *         "status": "rejected",
+                     *         "requestedAt": "2026-12-02T05:30:00Z",
+                     *         "decidedAt": "2026-12-03T05:30:00Z",
+                     *         "decisionReason": "Please speak to payroll about the percentage first",
+                     *         "startPeriod": null
+                     *       },
+                     *       "current": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollVpfElection"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];

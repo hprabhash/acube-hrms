@@ -112,8 +112,9 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- 00211 (Z-41c1): employee.skill_* and employee.certification_*.
   -- 00212 (Z-41c2): employee_records.settings_updated.
   -- 00213 (Z-41d): employee.passport_* and employee.visa_*.
+  -- 00282 (UX-D-021, D-78 (4)): vpf.requested, .cancelled, .approved and .rejected.
   -- 00249 (D-61 (d)): staffing.requested, staffing.fulfilled and staffing.declined.
-  'timesheet.hours_exported,timesheet.settings_updated,timesheet.week_copied,timesheet.week_reopened,timesheet.week_submitted,timesheet.week_withdrawn,wfh.cancelled,wfh.requested',
+  'timesheet.hours_exported,timesheet.settings_updated,timesheet.week_copied,timesheet.week_reopened,timesheet.week_submitted,timesheet.week_withdrawn,vpf.approved,vpf.cancelled,vpf.rejected,vpf.requested,wfh.cancelled,wfh.requested',
   'application event names (contract-derived allowlist)');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM app.application_audit_actions a JOIN app.database_audit_actions d USING (action)), 0::bigint, 'a name both allowed and reserved');
 -- Every name a database function writes is reserved, and no function still writes an old name.

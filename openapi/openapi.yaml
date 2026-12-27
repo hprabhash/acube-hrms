@@ -25954,6 +25954,168 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/vpf:
+    get:
+      operationId: getMyVpf
+      tags:
+        - Payroll
+      summary: My voluntary PF
+      description: The percentage in force, a request waiting for payroll, whether this tax year's change is used, the monthly basic plus DA it is worked on, the PF option payroll recorded, and the caller's requests. Needs an employee record (409 no_employee_record).
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own requests.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The caller's voluntary PF.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyVpf"
+              example:
+                percent: 10
+                since: 2026-12
+                taxYear: 2026
+                changedThisYear: true
+                pending: null
+                wagesMonthly: "50000.00"
+                pfMember: true
+                pfOption: none
+                history:
+                  - id: 00000000-0000-7000-8000-0000000002f3
+                    percent: 10
+                    status: approved
+                    requestedAt: "2026-12-02T05:30:00Z"
+                    decidedAt: "2026-12-03T05:30:00Z"
+                    decisionReason: null
+                    startPeriod: 2026-12
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: requestMyVpf
+      tags:
+        - Payroll
+      summary: Ask for a voluntary PF percentage
+      description: Asks payroll for a percentage of basic plus DA, 0 to turn it off; 422 /percent when it is the percentage in force. One request at a time (409 vpf_pending); once an approval starts in this tax year, the next waits for April (409 changed_this_year); PF must be deducted from the caller's salary (409 not_pf_member).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own requests.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: vpf.requested
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VpfRequest"
+            example:
+              percent: 10
+      responses:
+        "201":
+          description: Requested.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VpfElection"
+              example:
+                id: 00000000-0000-7000-8000-0000000002f3
+                percent: 10
+                status: pending
+                requestedAt: "2026-12-02T05:30:00Z"
+                decidedAt: null
+                decisionReason: null
+                startPeriod: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/vpf/{electionId}/cancel:
+    parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: cancelMyVpf
+      tags:
+        - Payroll
+      summary: Cancel my voluntary PF request
+      description: Withdraws a request payroll has not decided (409 not_pending). Someone else's is 404.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own requests.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: vpf.cancelled
+      responses:
+        "200":
+          description: Cancelled.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VpfElection"
+              example:
+                id: 00000000-0000-7000-8000-0000000002f3
+                percent: 10
+                status: cancelled
+                requestedAt: "2026-12-02T05:30:00Z"
+                decidedAt: "2026-12-03T05:30:00Z"
+                decisionReason: null
+                startPeriod: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /me/gratuity:
     get:
       operationId: getMyGratuity
@@ -38288,6 +38450,186 @@ paths:
                       instalment: "10000.00"
                       closing: "0.00"
                   perquisiteTerms: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/vpf:
+    get:
+      operationId: listPayrollVpf
+      tags:
+        - Payroll
+      summary: Voluntary PF requests
+      description: Requests waiting for a decision, oldest first, then the latest decisions, with each person's percentage in force.
+      x-acube-authorization:
+        permission: payroll.salary.view
+        scopes:
+          - all
+        resourceCheck: All-branch grants only. payroll.salary.manage and payroll.runs.manage also read.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The requests.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollVpfList"
+              example:
+                data:
+                  - employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      code: ATS-000001
+                      name: Asha A
+                    election:
+                      id: 00000000-0000-7000-8000-0000000002f3
+                      percent: 10
+                      status: pending
+                      requestedAt: "2026-12-02T05:30:00Z"
+                      decidedAt: null
+                      decisionReason: null
+                      startPeriod: null
+                    current: 0
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/vpf/{electionId}/approve:
+    parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: approvePayrollVpf
+      tags:
+        - Payroll
+      summary: Approve a voluntary PF request
+      description: "It starts with this month (the company's today): the regular run not yet approved deducts it. Only a pending request (409 not_pending); one approval a tax year (409 changed_this_year). The employee is told."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.salary.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only. Never the caller's own request (403).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: vpf.approved
+      responses:
+        "200":
+          description: Approved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollVpfElection"
+              example:
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  code: ATS-000001
+                  name: Asha A
+                election:
+                  id: 00000000-0000-7000-8000-0000000002f3
+                  percent: 10
+                  status: approved
+                  requestedAt: "2026-12-02T05:30:00Z"
+                  decidedAt: "2026-12-03T05:30:00Z"
+                  decisionReason: null
+                  startPeriod: 2026-12
+                current: 10
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/vpf/{electionId}/reject:
+    parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: rejectPayrollVpf
+      tags:
+        - Payroll
+      summary: Reject a voluntary PF request
+      description: With a reason the employee sees. Only a pending request (409 not_pending). The employee is told.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.salary.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only. Never the caller's own request (403).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: vpf.rejected
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoanReason"
+            example:
+              reason: Please speak to payroll about the percentage first
+      responses:
+        "200":
+          description: Rejected.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollVpfElection"
+              example:
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  code: ATS-000001
+                  name: Asha A
+                election:
+                  id: 00000000-0000-7000-8000-0000000002f3
+                  percent: 10
+                  status: rejected
+                  requestedAt: "2026-12-02T05:30:00Z"
+                  decidedAt: "2026-12-03T05:30:00Z"
+                  decisionReason: Please speak to payroll about the percentage first
+                  startPeriod: null
+                current: 0
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -66167,6 +66509,122 @@ components:
           description: The first month recovered if approved this month (YYYY-MM).
         endPeriod:
           type: string
+    VpfStatus:
+      type: string
+      enum:
+        - pending
+        - approved
+        - rejected
+        - cancelled
+      description: A voluntary PF request's state (UX-D-021; D-78 (4)).
+    VpfElection:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - percent
+        - status
+        - requestedAt
+        - decidedAt
+        - decisionReason
+        - startPeriod
+      description: "A voluntary PF request: a percentage of basic plus DA (the wages-class earnings, uncapped), 0 to turn it off. An approval starts with the company's month it is made in (startPeriod); provisional (D-78 (4))."
+      properties:
+        id:
+          type: string
+          format: uuid
+        percent:
+          type: integer
+          minimum: 0
+          maximum: 100
+        status:
+          $ref: "#/components/schemas/VpfStatus"
+        requestedAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        decisionReason:
+          type:
+            - string
+            - "null"
+          description: Payroll's reason for a rejection.
+        startPeriod:
+          type:
+            - string
+            - "null"
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+          description: The first month an approved request is deducted (YYYY-MM).
+    PfOption:
+      type: string
+      enum:
+        - none
+        - employee
+        - joint
+      description: "The employee's PF on wages above the ceiling, as payroll records it (Z-21c): none (PF on the ceiling's wages), employee (the employee alone on the full wages) or joint (both shares)."
+    MyVpf:
+      type: object
+      additionalProperties: false
+      required:
+        - percent
+        - since
+        - taxYear
+        - changedThisYear
+        - pending
+        - wagesMonthly
+        - pfMember
+        - pfOption
+        - history
+      properties:
+        percent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: The percentage in force this month; 0 when off.
+        since:
+          type:
+            - string
+            - "null"
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+          description: The month the percentage in force started (YYYY-MM); null when never set.
+        taxYear:
+          type: integer
+          description: The current tax year (April to March), named by its first year.
+        changedThisYear:
+          type: boolean
+          description: An approval already starts in this tax year; the next change waits for April (D-78 (4)).
+        pending:
+          oneOf:
+            - $ref: "#/components/schemas/VpfElection"
+            - type: "null"
+        wagesMonthly:
+          oneOf:
+            - $ref: "#/components/schemas/Rupees"
+            - type: "null"
+          description: The monthly basic plus DA (wages-class earnings) of the salary in force; null without a salary.
+        pfMember:
+          type: boolean
+          description: PF is deducted from the employee's salary; VPF needs it.
+        pfOption:
+          $ref: "#/components/schemas/PfOption"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/VpfElection"
+          description: The employee's requests, newest first.
+    VpfRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - percent
+      properties:
+        percent:
+          type: integer
+          minimum: 0
+          maximum: 100
     MyGratuity:
       type: object
       description: The caller's gratuity (IMP-110); a provisional default (BR-GRT-001 open), not a payout statement.
@@ -71910,6 +72368,34 @@ components:
           type: string
           minLength: 3
           maxLength: 300
+    PayrollVpfElection:
+      type: object
+      additionalProperties: false
+      required:
+        - employee
+        - election
+        - current
+      properties:
+        employee:
+          $ref: "#/components/schemas/RunPeople"
+        election:
+          $ref: "#/components/schemas/VpfElection"
+        current:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: The employee's percentage in force now.
+    PayrollVpfList:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/PayrollVpfElection"
+          description: Pending requests, oldest first, then the 50 latest decisions.
     LoanSettings:
       type: object
       description: "The loan and advance policy (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001): provisional defaults salary advances on (up to 100% of one month's net pay, interest-free, 1 to 3 months since D-81 (3); 2 to 6 before) and personal loans off, with IMP-108's values kept for when they are switched on. A change applies to requests made after it; a loan keeps the terms it was requested under."

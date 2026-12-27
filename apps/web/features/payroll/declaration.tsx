@@ -6,6 +6,7 @@
 // line, "Submit to payroll" and the window. Not built: the PF contribution card (voluntary PF)
 // and proofs (TAX-002).
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
+import { PfContributionCard } from "./vpf";
 import { ChevronLeft, ChevronRight, Info, Lock, Save, Send } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import {
@@ -346,8 +347,8 @@ function DeclarationForm({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* The design's .pgrid2 (one column below 760px); one column below 1100px until its PF card is built, so the regime card isn't squeezed (IMP-106). */}
-      <div className="grid grid-cols-2 items-start gap-5 max-[1100px]:grid-cols-1">
+      {/* The design's .pgrid2 (one column below 760px): the regime card beside the PF contribution card (UX-D-021). */}
+      <div className="grid grid-cols-2 items-start gap-5 max-[760px]:grid-cols-1">
         <RegimeCard
           estimate={estimate}
           regime={draft.regime}
@@ -357,6 +358,7 @@ function DeclarationForm({
           onPick={(regime) => set((v) => ({ ...v, regime }))}
           onSave={saveRegime}
         />
+        <PfContributionCard api={api} />
       </div>
       {draft.regime === "new" && (
         <div

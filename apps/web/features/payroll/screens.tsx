@@ -194,8 +194,8 @@ export function MyTaxStatementScreen({ csrfToken }: { csrfToken: string }) {
 }
 
 /** My payroll's Salary and YTD tabs (UX-D-014). */
-export function MySalaryScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
-  return <MySalaryTab api={useApi(csrfToken)} today={today} />;
+export function MySalaryScreen({ csrfToken, today, former = false }: { csrfToken: string; today: string; former?: boolean }) {
+  return <MySalaryTab api={useApi(csrfToken)} today={today} vpf={!former} />;
 }
 export function MyYtdScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
   return <MyYtdTab api={useApi(csrfToken)} today={today} />;

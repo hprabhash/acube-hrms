@@ -16,6 +16,12 @@ test("my salary, year to date, Form 16 and advance", async ({ page }, info) => {
   await expect(structure.getByRole("row", { name: /Gross pay/ })).toContainText("₹98,333");
   await expect(structure).toContainText("Deductions in your Nov 2026 payslip");
   await expect(main.getByRole("region", { name: "Revision history" })).toContainText("+16.7%");
+  // UX-D-021 (D-78 (4)): voluntary PF, off; choosing 10% shows what it adds.
+  const vpf = main.getByRole("region", { name: "Voluntary PF (VPF)" });
+  await expect(vpf).toContainText("Off");
+  await vpf.getByLabel("Extra contribution").selectOption("10");
+  await expect(vpf).toContainText("₹5,000 more a month");
+  await expect(vpf.getByRole("button", { name: "Ask payroll" })).toBeEnabled();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-salary.png`, fullPage: true });
 

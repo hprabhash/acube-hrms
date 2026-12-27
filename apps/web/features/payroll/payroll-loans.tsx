@@ -18,6 +18,7 @@ import { approveLoan, payrollLoans, rejectLoan, setLoanTerms, settleLoan } from 
 import { KIND_WORDS } from "./loans";
 import { money, monthName, paise, shortMonth } from "./payroll-logic";
 import { Busy } from "@/components/app/busy";
+import { PayrollVpfSection } from "./vpf";
 
 type List = Schemas["PayrollLoans"];
 type Row = Schemas["PayrollLoan"];
@@ -117,6 +118,8 @@ export function PayrollLoans({
 
       <Requests rows={d.requests} decides={decides} own={(r) => canManage && r.employee.id === selfId} busy={busy} onApprove={approve} onReject={(row) => setAsk({ mode: "reject", row })} />
       <Active rows={d.active} decides={decides} onSettle={(row) => setAsk({ mode: "settle", row })} onTerms={setTerms} />
+      {/* UX-D-021 (D-78 (4)): the same approvers decide voluntary PF requests. */}
+      <PayrollVpfSection api={api} canManage={canManage} selfId={selfId} />
 
       {terms && (
         <TermsDialog

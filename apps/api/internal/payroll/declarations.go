@@ -782,8 +782,8 @@ func sum80C(v api.TaxDeclarationValues) (statutory.Paise, error) {
 func ownProvidentFund(ctx context.Context, tx db.Tx, me openapi_types.UUID, start time.Time) (statutory.Paise, error) {
 	var paid, last string
 	var lastPeriod *time.Time
-	err := tx.QueryRow(ctx, `SELECT coalesce(sum(l.pf_employee), 0)::text,
-		       coalesce((array_agg(l.pf_employee ORDER BY r.period DESC) FILTER (WHERE r.kind = 'regular'))[1], 0)::text,
+	err := tx.QueryRow(ctx, `SELECT coalesce(sum(l.pf_employee + l.pf_voluntary), 0)::text,
+		       coalesce((array_agg(l.pf_employee + l.pf_voluntary ORDER BY r.period DESC) FILTER (WHERE r.kind = 'regular'))[1], 0)::text,
 		       max(r.period) FILTER (WHERE r.kind = 'regular')
 		FROM payroll_run_lines l JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
 		WHERE l.employee_id = $1 AND r.status = 'disbursed' AND r.period >= $2 AND r.period < $3`,

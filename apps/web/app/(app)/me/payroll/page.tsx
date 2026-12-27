@@ -39,7 +39,7 @@ export default async function MyPayrollPage({
       <PageMain>
         <MyPayrollHeader current={tab} former={former} csrfToken={session.csrfToken} />
         {tab === "sal" ? (
-          <MySalaryScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />
+          <MySalaryScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} former={former} />
         ) : tab === "ytd" ? (
           <MyYtdScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />
         ) : tab === "decl" ? (

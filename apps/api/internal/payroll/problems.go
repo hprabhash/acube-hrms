@@ -130,3 +130,11 @@ func (x problem) VisitExportTaxDeclarationsResponse(w http.ResponseWriter) error
 func (x problem) VisitExportLoanRecoveryScheduleResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
+
+// UX-D-021: voluntary PF.
+func (x problem) VisitGetMyVpfResponse(w http.ResponseWriter) error          { return x.Write(w) }
+func (x problem) VisitRequestMyVpfResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitCancelMyVpfResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitListPayrollVpfResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitApprovePayrollVpfResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitRejectPayrollVpfResponse(w http.ResponseWriter) error  { return x.Write(w) }

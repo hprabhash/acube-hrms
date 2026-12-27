@@ -2,8 +2,8 @@
 // My payroll's Salary and YTD tabs (UX-D-014; Payslips.dc.html L1329-1372; KL-101).
 //  - Salary: the salary structure in force (each component a month and a year, gross pay), the
 //    deductions and take-home exactly as on the latest regular payslip (payroll's own figures; none
-//    are recomputed here), where the monthly CTC goes, and the revision history. The design's VPF
-//    card is UX-D-021.
+//    are recomputed here), where the monthly CTC goes, the voluntary PF card (UX-D-021, vpf.tsx) and
+//    the revision history.
 //  - YTD: a tax year's paid payslips by month (my-ytd-logic.ts): the totals, net pay month by month,
 //    the summary table and its CSV. Months not paid yet stay empty: no projection.
 import { useMemo, useState } from "react";
@@ -18,6 +18,7 @@ import { formatDate, ScrollRegion, tdClass, thClass } from "@/features/employees
 import { myPayslip, myPayslips, mySalary } from "./payroll-client";
 import { changePercent, money, paise, rupees, shortMonth, taxYearOf } from "./payroll-logic";
 import { ytdCsv, ytdMonths, ytdRowLabels, ytdTotals } from "./my-ytd-logic";
+import { VpfCard } from "./vpf";
 
 const panel = cn(cardClass, "flex min-w-0 flex-col gap-3.5 px-5 py-[18px]");
 const panelHead = "flex-1 text-[15px] leading-[22px] font-semibold text-ac-fg";
@@ -26,7 +27,7 @@ const yearName = (y: number) => `${y}-${String((y + 1) % 100).padStart(2, "0")}`
 
 // ---- Salary ----
 
-export function MySalaryTab({ api, today }: { api: ApiClient; today: string }) {
+export function MySalaryTab({ api, today, vpf = true }: { api: ApiClient; today: string; /** UX-D-021: not for a former employee. */ vpf?: boolean }) {
   const [salaries, reload] = useLoad(() => mySalary(api), [api]);
   const [slips] = useLoad(() => myPayslips(api), [api]);
   const latest = useMemo(() => {
@@ -81,6 +82,7 @@ export function MySalaryTab({ api, today }: { api: ApiClient; today: string }) {
       </section>
       <div className="flex min-w-0 flex-col gap-5">
         <CtcSplit salary={current} />
+        {vpf && <VpfCard api={api} />}
         <section aria-labelledby="rev-h" className={panel}>
           <h2 id="rev-h" className={panelHead}>
             Revision history

@@ -1316,6 +1316,10 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	if err := addLoans(ctx, tx, run, period, people, rules); err != nil {
 		return err
 	}
+	// UX-D-021: the voluntary PF in force (regular runs only).
+	if err := addVPF(ctx, tx, period, people, order); err != nil {
+		return err
+	}
 	if err := addClaims(ctx, tx, run, period, people); err != nil {
 		return err
 	}
@@ -1324,7 +1328,7 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	// this month (IMP-092); IMP-193 (M1): and the PF wages those off-cycle runs charged, so the month
 	// charges only the ceiling's headroom left.
 	rows, err = tx.Query(ctx, `SELECT l.employee_id, sum(l.taxable)::text, sum(l.tds)::text,
-		coalesce(sum(l.gross - l.reimbursed) FILTER (WHERE p.period >= $3), 0.00)::text, sum(l.pf_employee)::text,
+		coalesce(sum(l.gross - l.reimbursed) FILTER (WHERE p.period >= $3), 0.00)::text, sum(l.pf_employee + l.pf_voluntary)::text,
 		count(DISTINCT p.period) FILTER (WHERE p.kind = 'regular' AND p.period < $2), sum(l.pt)::text,
 		coalesce(sum(coalesce(l.pf_edli_wages, l.pf_wages)) FILTER (WHERE p.period = $2), 0)::text,
 		coalesce(sum(l.pf_wages) FILTER (WHERE p.period = $2), 0)::text
@@ -1502,20 +1506,20 @@ func storeLines(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.U
 			lop_days, gross, taxable, deductions, net, pf_wages, pf_employee, pf_employer_epf, pf_eps, pf_edli, pf_admin, esi_employee,
 			esi_employer, pt, lwf_employee, lwf_employer, tds, projected_taxable, held, flags, error, monthly_earnings, variable_earnings, arrears_earnings,
 			lop_leave_days, pan_last5, reimbursed, pf_eps_wages, pf_edli_wages, pf_eps_govt_wages, pf_ceiling_parts, leave_adjustment, decrease_recovered, loan_perquisite,
-			pf_arrears)
+			pf_arrears, pf_voluntary)
 			SELECT u.id, $1, $2, u.emp, u.sal, u.pd, u.paid, u.lop, u.gross, u.taxable, u.ded, u.net, u.pfw, u.pfe, u.epf, u.eps,
 			  u.edli, u.adm, u.esie, u.esir, u.pt, u.lwfe, u.lwfr, u.tds, u.proj, u.held, string_to_array(u.flags, ','), u.err, u.mon, u.var, u.arr, u.lv, u.pan, u.rb,
-			  u.epsw, u.edliw, u.govw, u.parts::jsonb, u.ladj, u.rec, u.perq, u.pfarr::jsonb
+			  u.epsw, u.edliw, u.govw, u.parts::jsonb, u.ladj, u.rec, u.perq, u.pfarr::jsonb, u.vpf
 			FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::int[], $7::numeric[], $8::numeric[], $9::numeric[], $10::numeric[],
 			  $11::numeric[], $12::numeric[], $13::numeric[], $14::numeric[], $15::numeric[], $16::numeric[], $17::numeric[],
 			  $18::numeric[], $19::numeric[], $20::numeric[], $21::numeric[], $22::numeric[], $23::numeric[], $24::numeric[],
 			  $25::numeric[], $26::bool[], $27::text[], $28::text[], $29::numeric[], $30::numeric[], $31::numeric[], $32::numeric[], $33::text[], $34::numeric[],
-			  $35::numeric[], $36::numeric[], $37::numeric[], $38::text[], $39::numeric[], $40::numeric[], $41::numeric[], $42::text[])
+			  $35::numeric[], $36::numeric[], $37::numeric[], $38::text[], $39::numeric[], $40::numeric[], $41::numeric[], $42::text[], $43::numeric[])
 			  AS u(id, emp, sal, pd, paid, lop, gross, taxable, ded, net, pfw, pfe, epf, eps, edli, adm, esie, esir, pt, lwfe, lwfr,
-			       tds, proj, held, flags, err, mon, var, arr, lv, pan, rb, epsw, edliw, govw, parts, ladj, rec, perq, pfarr)`,
+			       tds, proj, held, flags, err, mon, var, arr, lv, pan, rb, epsw, edliw, govw, parts, ladj, rec, perq, pfarr, vpf)`,
 			b.TenantID, run, l.id, l.emp, l.sal, l.pd, l.paid, l.lop, l.gross, l.taxable, l.ded, l.net, l.pfw, l.pfe, l.epf, l.eps,
 			l.edli, l.adm, l.esie, l.esir, l.pt, l.lwfe, l.lwfr, l.tds, l.proj, l.held, l.flags, l.err, l.mon, l.vari, l.arr, l.lopLeave, l.pan, l.rb,
-			l.epsw, l.edliw, l.govw, l.parts, l.ladj, l.rec, l.perq, l.pfArrears); err != nil {
+			l.epsw, l.edliw, l.govw, l.parts, l.ladj, l.rec, l.perq, l.pfArrears, l.vpf); err != nil {
 			return err
 		}
 	}
@@ -1560,6 +1564,7 @@ type lineArrays struct {
 	govw                                                          []string // the government EPS base (IMP-187)
 	ladj                                                          []string // late unpaid leave in gross (Z-23b)
 	perq                                                          []string // the loans' perquisite (Z-25c)
+	vpf                                                           []string // voluntary PF (UX-D-021)
 	rec                                                           []string // back-dated decreases recovered (Z-23c)
 	adj                                                           leaveArrays
 	enc                                                           encashArrays // year-end leave encashment paid (Z-27g)
@@ -1605,7 +1610,7 @@ func (a *lineArrays) add(id, salary string, l payrun.Line, pan string) {
 		{&a.pt, l.PT}, {&a.lwfe, l.LWFEmployee}, {&a.lwfr, l.LWFEmployer}, {&a.tds, l.TDS}, {&a.proj, l.ProjectedTaxable},
 		{&a.mon, l.MonthlyEarnings}, {&a.vari, l.VariableEarnings}, {&a.arr, l.ArrearsEarnings}, {&a.rb, l.Reimbursed},
 		{&a.epsw, l.PF.EPSWages}, {&a.edliw, l.PF.EDLIWages}, {&a.govw, l.PF.EPSGovtWages}, {&a.ladj, l.LeaveAdjustment}, {&a.rec, l.Recovered},
-		{&a.perq, l.LoanPerquisite},
+		{&a.perq, l.LoanPerquisite}, {&a.vpf, l.VPF},
 	} {
 		*x.to = append(*x.to, x.v.String())
 	}

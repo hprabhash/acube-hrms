@@ -693,6 +693,10 @@ paths:
     $ref: paths/loans.yaml#/me-loan-quote
   /me/loans/{loanId}/cancel:
     $ref: paths/loans.yaml#/me-loan-cancel
+  /me/vpf:
+    $ref: paths/vpf.yaml#/me-vpf
+  /me/vpf/{electionId}/cancel:
+    $ref: paths/vpf.yaml#/me-vpf-cancel
   /me/gratuity:
     $ref: paths/loans.yaml#/me-gratuity
   /me/gratuity/estimate:
@@ -927,6 +931,12 @@ paths:
     $ref: paths/loans.yaml#/payroll-loan-settle
   /payroll/loans/{loanId}/perquisite-terms:
     $ref: paths/loans.yaml#/payroll-loan-perquisite-terms
+  /payroll/vpf:
+    $ref: paths/vpf.yaml#/payroll-vpf
+  /payroll/vpf/{electionId}/approve:
+    $ref: paths/vpf.yaml#/payroll-vpf-approve
+  /payroll/vpf/{electionId}/reject:
+    $ref: paths/vpf.yaml#/payroll-vpf-reject
   /loan-settings:
     $ref: paths/loans.yaml#/loan-settings
   /payroll/employees:

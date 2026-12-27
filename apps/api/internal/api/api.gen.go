@@ -4065,6 +4065,27 @@ func (e PfHigherWages) Valid() bool {
 	}
 }
 
+// Defines values for PfOption.
+const (
+	PfOptionEmployee PfOption = "employee"
+	PfOptionJoint    PfOption = "joint"
+	PfOptionNone     PfOption = "none"
+)
+
+// Valid indicates whether the value is a known member of the PfOption enum.
+func (e PfOption) Valid() bool {
+	switch e {
+	case PfOptionEmployee:
+		return true
+	case PfOptionJoint:
+		return true
+	case PfOptionNone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PlatformCompanyHealthStatus.
 const (
 	PlatformCompanyHealthStatusActive    PlatformCompanyHealthStatus = "active"
@@ -6645,6 +6666,30 @@ func (e VariablePayComponentKind) Valid() bool {
 	case VariablePayComponentKindDeduction:
 		return true
 	case VariablePayComponentKindEarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VpfStatus.
+const (
+	VpfStatusApproved  VpfStatus = "approved"
+	VpfStatusCancelled VpfStatus = "cancelled"
+	VpfStatusPending   VpfStatus = "pending"
+	VpfStatusRejected  VpfStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the VpfStatus enum.
+func (e VpfStatus) Valid() bool {
+	switch e {
+	case VpfStatusApproved:
+		return true
+	case VpfStatusCancelled:
+		return true
+	case VpfStatusPending:
+		return true
+	case VpfStatusRejected:
 		return true
 	default:
 		return false
@@ -13873,6 +13918,34 @@ type MyTickets struct {
 	} `json:"kpis"`
 }
 
+// MyVpf defines model for MyVpf.
+type MyVpf struct {
+	// ChangedThisYear An approval already starts in this tax year; the next change waits for April (D-78 (4)).
+	ChangedThisYear bool `json:"changedThisYear"`
+
+	// History The employee's requests, newest first.
+	History []VpfElection `json:"history"`
+	Pending *VpfElection  `json:"pending"`
+
+	// Percent The percentage in force this month; 0 when off.
+	Percent int `json:"percent"`
+
+	// PfMember PF is deducted from the employee's salary; VPF needs it.
+	PfMember bool `json:"pfMember"`
+
+	// PfOption The employee's PF on wages above the ceiling, as payroll records it (Z-21c): none (PF on the ceiling's wages), employee (the employee alone on the full wages) or joint (both shares).
+	PfOption PfOption `json:"pfOption"`
+
+	// Since The month the percentage in force started (YYYY-MM); null when never set.
+	Since *string `json:"since"`
+
+	// TaxYear The current tax year (April to March), named by its first year.
+	TaxYear int `json:"taxYear"`
+
+	// WagesMonthly The monthly basic plus DA (wages-class earnings) of the salary in force; null without a salary.
+	WagesMonthly *Rupees `json:"wagesMonthly"`
+}
+
 // NamedRef defines model for NamedRef.
 type NamedRef struct {
 	Code string             `json:"code"`
@@ -15326,6 +15399,22 @@ type PayrollTaxCertificateRow struct {
 	Employee     RunPeople        `json:"employee"`
 }
 
+// PayrollVpfElection defines model for PayrollVpfElection.
+type PayrollVpfElection struct {
+	// Current The employee's percentage in force now.
+	Current int `json:"current"`
+
+	// Election A voluntary PF request: a percentage of basic plus DA (the wages-class earnings, uncapped), 0 to turn it off. An approval starts with the company's month it is made in (startPeriod); provisional (D-78 (4)).
+	Election VpfElection `json:"election"`
+	Employee RunPeople   `json:"employee"`
+}
+
+// PayrollVpfList defines model for PayrollVpfList.
+type PayrollVpfList struct {
+	// Data Pending requests, oldest first, then the 50 latest decisions.
+	Data []PayrollVpfElection `json:"data"`
+}
+
 // Payslip defines model for Payslip.
 type Payslip struct {
 	// BankAccount The account the net pay was credited to, masked to its last four digits ("••••4417"): the account the run's latest bank advice batch paid the employee into; null when no advice paid the line (the primary account on file is not named). Never the account number (UX-D-005).
@@ -15543,6 +15632,9 @@ type PfCeilingPart struct {
 
 // PfHigherWages EPF on wages above the ceiling (Z-21c): none; employee, the employee alone (EPF Scheme 2026 para 19: the employer need not match; admin charges on them); joint (para 9(4): both shares on the full wages, the employer's above EPS to EPF; EPS and EDLI on the ceiling). Provisional, CA to confirm.
 type PfHigherWages string
+
+// PfOption The employee's PF on wages above the ceiling, as payroll records it (Z-21c): none (PF on the ceiling's wages), employee (the employee alone on the full wages) or joint (both shares).
+type PfOption string
 
 // PfRule defines model for PfRule.
 type PfRule struct {
@@ -20990,6 +21082,31 @@ type VisaWrite struct {
 	VisaType   string             `json:"visaType"`
 }
 
+// VpfElection A voluntary PF request: a percentage of basic plus DA (the wages-class earnings, uncapped), 0 to turn it off. An approval starts with the company's month it is made in (startPeriod); provisional (D-78 (4)).
+type VpfElection struct {
+	DecidedAt *time.Time `json:"decidedAt"`
+
+	// DecisionReason Payroll's reason for a rejection.
+	DecisionReason *string            `json:"decisionReason"`
+	Id             openapi_types.UUID `json:"id"`
+	Percent        int                `json:"percent"`
+	RequestedAt    time.Time          `json:"requestedAt"`
+
+	// StartPeriod The first month an approved request is deducted (YYYY-MM).
+	StartPeriod *string `json:"startPeriod"`
+
+	// Status A voluntary PF request's state (UX-D-021; D-78 (4)).
+	Status VpfStatus `json:"status"`
+}
+
+// VpfRequest defines model for VpfRequest.
+type VpfRequest struct {
+	Percent int `json:"percent"`
+}
+
+// VpfStatus A voluntary PF request's state (UX-D-021; D-78 (4)).
+type VpfStatus string
+
 // WageClass For the Code on Wages test: wages (basic, DA, retaining allowance) or excluded (other allowances). A deduction is none.
 type WageClass string
 
@@ -22394,6 +22511,12 @@ type UpdateMyVisaParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// RequestMyVpfParams defines parameters for RequestMyVpf.
+type RequestMyVpfParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // RequestWorkFromHomeParams defines parameters for RequestWorkFromHome.
 type RequestWorkFromHomeParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
@@ -23695,6 +23818,9 @@ type AddMyVisaJSONRequestBody = VisaWrite
 // UpdateMyVisaJSONRequestBody defines body for UpdateMyVisa for application/json ContentType.
 type UpdateMyVisaJSONRequestBody = VisaWrite
 
+// RequestMyVpfJSONRequestBody defines body for RequestMyVpf for application/json ContentType.
+type RequestMyVpfJSONRequestBody = VpfRequest
+
 // RequestWorkFromHomeJSONRequestBody defines body for RequestWorkFromHome for application/json ContentType.
 type RequestWorkFromHomeJSONRequestBody = WorkFromHomeCreate
 
@@ -23853,6 +23979,9 @@ type RejectTaxProofJSONRequestBody = TaxProofReason
 
 // VerifyTaxProofJSONRequestBody defines body for VerifyTaxProof for application/json ContentType.
 type VerifyTaxProofJSONRequestBody = TaxProofVerify
+
+// RejectPayrollVpfJSONRequestBody defines body for RejectPayrollVpf for application/json ContentType.
+type RejectPayrollVpfJSONRequestBody = LoanReason
 
 // PlatformSignInJSONRequestBody defines body for PlatformSignIn for application/json ContentType.
 type PlatformSignInJSONRequestBody = PlatformSignInRequest
@@ -25796,6 +25925,15 @@ type ServerInterface interface {
 	// UpdateMyVisa Change a visa
 	// (PUT /me/visas/{visaId})
 	UpdateMyVisa(w http.ResponseWriter, r *http.Request, visaId openapi_types.UUID, params UpdateMyVisaParams)
+	// GetMyVpf My voluntary PF
+	// (GET /me/vpf)
+	GetMyVpf(w http.ResponseWriter, r *http.Request)
+	// RequestMyVpf Ask for a voluntary PF percentage
+	// (POST /me/vpf)
+	RequestMyVpf(w http.ResponseWriter, r *http.Request, params RequestMyVpfParams)
+	// CancelMyVpf Cancel my voluntary PF request
+	// (POST /me/vpf/{electionId}/cancel)
+	CancelMyVpf(w http.ResponseWriter, r *http.Request, electionId openapi_types.UUID)
 	// ListMyWorkFromHome My work-from-home requests
 	// (GET /me/work-from-home)
 	ListMyWorkFromHome(w http.ResponseWriter, r *http.Request)
@@ -26165,6 +26303,15 @@ type ServerInterface interface {
 	// VerifyTaxProof Verify a tax proof
 	// (POST /payroll/tax-proofs/{proofId}/verify)
 	VerifyTaxProof(w http.ResponseWriter, r *http.Request, proofId openapi_types.UUID)
+	// ListPayrollVpf Voluntary PF requests
+	// (GET /payroll/vpf)
+	ListPayrollVpf(w http.ResponseWriter, r *http.Request)
+	// ApprovePayrollVpf Approve a voluntary PF request
+	// (POST /payroll/vpf/{electionId}/approve)
+	ApprovePayrollVpf(w http.ResponseWriter, r *http.Request, electionId openapi_types.UUID)
+	// RejectPayrollVpf Reject a voluntary PF request
+	// (POST /payroll/vpf/{electionId}/reject)
+	RejectPayrollVpf(w http.ResponseWriter, r *http.Request, electionId openapi_types.UUID)
 	// ListPermissions Permission catalogue
 	// (GET /permissions)
 	ListPermissions(w http.ResponseWriter, r *http.Request)
@@ -29269,6 +29416,24 @@ func (_ Unimplemented) UpdateMyVisa(w http.ResponseWriter, r *http.Request, visa
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetMyVpf My voluntary PF
+// (GET /me/vpf)
+func (_ Unimplemented) GetMyVpf(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RequestMyVpf Ask for a voluntary PF percentage
+// (POST /me/vpf)
+func (_ Unimplemented) RequestMyVpf(w http.ResponseWriter, r *http.Request, params RequestMyVpfParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelMyVpf Cancel my voluntary PF request
+// (POST /me/vpf/{electionId}/cancel)
+func (_ Unimplemented) CancelMyVpf(w http.ResponseWriter, r *http.Request, electionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListMyWorkFromHome My work-from-home requests
 // (GET /me/work-from-home)
 func (_ Unimplemented) ListMyWorkFromHome(w http.ResponseWriter, r *http.Request) {
@@ -30004,6 +30169,24 @@ func (_ Unimplemented) UndoTaxProofDecision(w http.ResponseWriter, r *http.Reque
 // VerifyTaxProof Verify a tax proof
 // (POST /payroll/tax-proofs/{proofId}/verify)
 func (_ Unimplemented) VerifyTaxProof(w http.ResponseWriter, r *http.Request, proofId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPayrollVpf Voluntary PF requests
+// (GET /payroll/vpf)
+func (_ Unimplemented) ListPayrollVpf(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApprovePayrollVpf Approve a voluntary PF request
+// (POST /payroll/vpf/{electionId}/approve)
+func (_ Unimplemented) ApprovePayrollVpf(w http.ResponseWriter, r *http.Request, electionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RejectPayrollVpf Reject a voluntary PF request
+// (POST /payroll/vpf/{electionId}/reject)
+func (_ Unimplemented) RejectPayrollVpf(w http.ResponseWriter, r *http.Request, electionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -45661,6 +45844,87 @@ func (siw *ServerInterfaceWrapper) UpdateMyVisa(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetMyVpf operation middleware
+func (siw *ServerInterfaceWrapper) GetMyVpf(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyVpf(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestMyVpf operation middleware
+func (siw *ServerInterfaceWrapper) RequestMyVpf(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RequestMyVpfParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestMyVpf(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelMyVpf operation middleware
+func (siw *ServerInterfaceWrapper) CancelMyVpf(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "electionId" -------------
+	var electionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "electionId", chi.URLParam(r, "electionId"), &electionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "electionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelMyVpf(w, r, electionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMyWorkFromHome operation middleware
 func (siw *ServerInterfaceWrapper) ListMyWorkFromHome(w http.ResponseWriter, r *http.Request) {
 
@@ -49149,6 +49413,72 @@ func (siw *ServerInterfaceWrapper) VerifyTaxProof(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.VerifyTaxProof(w, r, proofId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPayrollVpf operation middleware
+func (siw *ServerInterfaceWrapper) ListPayrollVpf(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPayrollVpf(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApprovePayrollVpf operation middleware
+func (siw *ServerInterfaceWrapper) ApprovePayrollVpf(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "electionId" -------------
+	var electionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "electionId", chi.URLParam(r, "electionId"), &electionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "electionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApprovePayrollVpf(w, r, electionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectPayrollVpf operation middleware
+func (siw *ServerInterfaceWrapper) RejectPayrollVpf(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "electionId" -------------
+	var electionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "electionId", chi.URLParam(r, "electionId"), &electionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "electionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectPayrollVpf(w, r, electionId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -55726,6 +56056,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/me/loans/{loanId}/cancel", wrapper.CancelMyLoan)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/vpf", wrapper.GetMyVpf)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/vpf", wrapper.RequestMyVpf)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/vpf/{electionId}/cancel", wrapper.CancelMyVpf)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/gratuity", wrapper.GetMyGratuity)
 	})
 	r.Group(func(r chi.Router) {
@@ -56156,6 +56495,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/payroll/loans/{loanId}/perquisite-terms", wrapper.SetLoanPerquisiteTerms)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payroll/vpf", wrapper.ListPayrollVpf)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/vpf/{electionId}/approve", wrapper.ApprovePayrollVpf)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/vpf/{electionId}/reject", wrapper.RejectPayrollVpf)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/loan-settings", wrapper.GetLoanSettings)
@@ -148647,6 +148995,577 @@ func (response UpdateMyVisadefaultApplicationProblemPlusJSONResponse) VisitUpdat
 	return err
 }
 
+type GetMyVpfRequestObject struct {
+}
+
+type GetMyVpfResponseObject interface {
+	VisitGetMyVpfResponse(w http.ResponseWriter) error
+}
+
+type GetMyVpf200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetMyVpf200JSONResponse struct {
+	Body    MyVpf
+	Headers GetMyVpf200ResponseHeaders
+}
+
+func (response GetMyVpf200JSONResponse) VisitGetMyVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyVpf401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyVpf401ApplicationProblemPlusJSONResponse) VisitGetMyVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyVpf409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyVpf409ApplicationProblemPlusJSONResponse) VisitGetMyVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyVpf429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyVpf429ApplicationProblemPlusJSONResponse) VisitGetMyVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyVpfdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetMyVpfdefaultApplicationProblemPlusJSONResponse) VisitGetMyVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestMyVpfRequestObject struct {
+	Params RequestMyVpfParams
+	Body   *RequestMyVpfJSONRequestBody
+}
+
+type RequestMyVpfResponseObject interface {
+	VisitRequestMyVpfResponse(w http.ResponseWriter) error
+}
+
+type RequestMyVpf201ResponseHeaders struct {
+	ETag       *string
+	Location   *string
+	XRequestId *string
+}
+
+type RequestMyVpf201JSONResponse struct {
+	Body    VpfElection
+	Headers RequestMyVpf201ResponseHeaders
+}
+
+func (response RequestMyVpf201JSONResponse) VisitRequestMyVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestMyVpf401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RequestMyVpf401ApplicationProblemPlusJSONResponse) VisitRequestMyVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestMyVpf409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RequestMyVpf409ApplicationProblemPlusJSONResponse) VisitRequestMyVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestMyVpf422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RequestMyVpf422ApplicationProblemPlusJSONResponse) VisitRequestMyVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestMyVpf429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RequestMyVpf429ApplicationProblemPlusJSONResponse) VisitRequestMyVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestMyVpfdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RequestMyVpfdefaultApplicationProblemPlusJSONResponse) VisitRequestMyVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyVpfRequestObject struct {
+	ElectionId openapi_types.UUID `json:"electionId"`
+}
+
+type CancelMyVpfResponseObject interface {
+	VisitCancelMyVpfResponse(w http.ResponseWriter) error
+}
+
+type CancelMyVpf200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type CancelMyVpf200JSONResponse struct {
+	Body    VpfElection
+	Headers CancelMyVpf200ResponseHeaders
+}
+
+func (response CancelMyVpf200JSONResponse) VisitCancelMyVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyVpf401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyVpf401ApplicationProblemPlusJSONResponse) VisitCancelMyVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyVpf404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyVpf404ApplicationProblemPlusJSONResponse) VisitCancelMyVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyVpf409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyVpf409ApplicationProblemPlusJSONResponse) VisitCancelMyVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyVpf429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyVpf429ApplicationProblemPlusJSONResponse) VisitCancelMyVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyVpfdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CancelMyVpfdefaultApplicationProblemPlusJSONResponse) VisitCancelMyVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMyWorkFromHomeRequestObject struct {
 }
 
@@ -174874,6 +175793,632 @@ type VerifyTaxProofdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response VerifyTaxProofdefaultApplicationProblemPlusJSONResponse) VisitVerifyTaxProofResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPayrollVpfRequestObject struct {
+}
+
+type ListPayrollVpfResponseObject interface {
+	VisitListPayrollVpfResponse(w http.ResponseWriter) error
+}
+
+type ListPayrollVpf200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListPayrollVpf200JSONResponse struct {
+	Body    PayrollVpfList
+	Headers ListPayrollVpf200ResponseHeaders
+}
+
+func (response ListPayrollVpf200JSONResponse) VisitListPayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPayrollVpf401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListPayrollVpf401ApplicationProblemPlusJSONResponse) VisitListPayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPayrollVpf403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListPayrollVpf403ApplicationProblemPlusJSONResponse) VisitListPayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPayrollVpf429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListPayrollVpf429ApplicationProblemPlusJSONResponse) VisitListPayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPayrollVpfdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListPayrollVpfdefaultApplicationProblemPlusJSONResponse) VisitListPayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovePayrollVpfRequestObject struct {
+	ElectionId openapi_types.UUID `json:"electionId"`
+}
+
+type ApprovePayrollVpfResponseObject interface {
+	VisitApprovePayrollVpfResponse(w http.ResponseWriter) error
+}
+
+type ApprovePayrollVpf200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ApprovePayrollVpf200JSONResponse struct {
+	Body    PayrollVpfElection
+	Headers ApprovePayrollVpf200ResponseHeaders
+}
+
+func (response ApprovePayrollVpf200JSONResponse) VisitApprovePayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovePayrollVpf401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ApprovePayrollVpf401ApplicationProblemPlusJSONResponse) VisitApprovePayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovePayrollVpf403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ApprovePayrollVpf403ApplicationProblemPlusJSONResponse) VisitApprovePayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovePayrollVpf404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApprovePayrollVpf404ApplicationProblemPlusJSONResponse) VisitApprovePayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovePayrollVpf409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApprovePayrollVpf409ApplicationProblemPlusJSONResponse) VisitApprovePayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovePayrollVpf429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ApprovePayrollVpf429ApplicationProblemPlusJSONResponse) VisitApprovePayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovePayrollVpfdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ApprovePayrollVpfdefaultApplicationProblemPlusJSONResponse) VisitApprovePayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectPayrollVpfRequestObject struct {
+	ElectionId openapi_types.UUID `json:"electionId"`
+	Body       *RejectPayrollVpfJSONRequestBody
+}
+
+type RejectPayrollVpfResponseObject interface {
+	VisitRejectPayrollVpfResponse(w http.ResponseWriter) error
+}
+
+type RejectPayrollVpf200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RejectPayrollVpf200JSONResponse struct {
+	Body    PayrollVpfElection
+	Headers RejectPayrollVpf200ResponseHeaders
+}
+
+func (response RejectPayrollVpf200JSONResponse) VisitRejectPayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectPayrollVpf401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RejectPayrollVpf401ApplicationProblemPlusJSONResponse) VisitRejectPayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectPayrollVpf403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RejectPayrollVpf403ApplicationProblemPlusJSONResponse) VisitRejectPayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectPayrollVpf404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RejectPayrollVpf404ApplicationProblemPlusJSONResponse) VisitRejectPayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectPayrollVpf409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RejectPayrollVpf409ApplicationProblemPlusJSONResponse) VisitRejectPayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectPayrollVpf422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RejectPayrollVpf422ApplicationProblemPlusJSONResponse) VisitRejectPayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectPayrollVpf429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RejectPayrollVpf429ApplicationProblemPlusJSONResponse) VisitRejectPayrollVpfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectPayrollVpfdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RejectPayrollVpfdefaultApplicationProblemPlusJSONResponse) VisitRejectPayrollVpfResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -208582,6 +210127,15 @@ type StrictServerInterface interface {
 	// UpdateMyVisa Change a visa
 	// (PUT /me/visas/{visaId})
 	UpdateMyVisa(ctx context.Context, request UpdateMyVisaRequestObject) (UpdateMyVisaResponseObject, error)
+	// GetMyVpf My voluntary PF
+	// (GET /me/vpf)
+	GetMyVpf(ctx context.Context, request GetMyVpfRequestObject) (GetMyVpfResponseObject, error)
+	// RequestMyVpf Ask for a voluntary PF percentage
+	// (POST /me/vpf)
+	RequestMyVpf(ctx context.Context, request RequestMyVpfRequestObject) (RequestMyVpfResponseObject, error)
+	// CancelMyVpf Cancel my voluntary PF request
+	// (POST /me/vpf/{electionId}/cancel)
+	CancelMyVpf(ctx context.Context, request CancelMyVpfRequestObject) (CancelMyVpfResponseObject, error)
 	// ListMyWorkFromHome My work-from-home requests
 	// (GET /me/work-from-home)
 	ListMyWorkFromHome(ctx context.Context, request ListMyWorkFromHomeRequestObject) (ListMyWorkFromHomeResponseObject, error)
@@ -208951,6 +210505,15 @@ type StrictServerInterface interface {
 	// VerifyTaxProof Verify a tax proof
 	// (POST /payroll/tax-proofs/{proofId}/verify)
 	VerifyTaxProof(ctx context.Context, request VerifyTaxProofRequestObject) (VerifyTaxProofResponseObject, error)
+	// ListPayrollVpf Voluntary PF requests
+	// (GET /payroll/vpf)
+	ListPayrollVpf(ctx context.Context, request ListPayrollVpfRequestObject) (ListPayrollVpfResponseObject, error)
+	// ApprovePayrollVpf Approve a voluntary PF request
+	// (POST /payroll/vpf/{electionId}/approve)
+	ApprovePayrollVpf(ctx context.Context, request ApprovePayrollVpfRequestObject) (ApprovePayrollVpfResponseObject, error)
+	// RejectPayrollVpf Reject a voluntary PF request
+	// (POST /payroll/vpf/{electionId}/reject)
+	RejectPayrollVpf(ctx context.Context, request RejectPayrollVpfRequestObject) (RejectPayrollVpfResponseObject, error)
 	// ListPermissions Permission catalogue
 	// (GET /permissions)
 	ListPermissions(ctx context.Context, request ListPermissionsRequestObject) (ListPermissionsResponseObject, error)
@@ -222089,6 +223652,89 @@ func (sh *strictHandler) UpdateMyVisa(w http.ResponseWriter, r *http.Request, vi
 	}
 }
 
+// GetMyVpf operation middleware
+func (sh *strictHandler) GetMyVpf(w http.ResponseWriter, r *http.Request) {
+	var request GetMyVpfRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyVpf(ctx, request.(GetMyVpfRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyVpf")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyVpfResponseObject); ok {
+		if err := validResponse.VisitGetMyVpfResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestMyVpf operation middleware
+func (sh *strictHandler) RequestMyVpf(w http.ResponseWriter, r *http.Request, params RequestMyVpfParams) {
+	var request RequestMyVpfRequestObject
+
+	request.Params = params
+
+	var body RequestMyVpfJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RequestMyVpf(ctx, request.(RequestMyVpfRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestMyVpf")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestMyVpfResponseObject); ok {
+		if err := validResponse.VisitRequestMyVpfResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelMyVpf operation middleware
+func (sh *strictHandler) CancelMyVpf(w http.ResponseWriter, r *http.Request, electionId openapi_types.UUID) {
+	var request CancelMyVpfRequestObject
+
+	request.ElectionId = electionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelMyVpf(ctx, request.(CancelMyVpfRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelMyVpf")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelMyVpfResponseObject); ok {
+		if err := validResponse.VisitCancelMyVpfResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListMyWorkFromHome operation middleware
 func (sh *strictHandler) ListMyWorkFromHome(w http.ResponseWriter, r *http.Request) {
 	var request ListMyWorkFromHomeRequestObject
@@ -225622,6 +227268,89 @@ func (sh *strictHandler) VerifyTaxProof(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(VerifyTaxProofResponseObject); ok {
 		if err := validResponse.VisitVerifyTaxProofResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPayrollVpf operation middleware
+func (sh *strictHandler) ListPayrollVpf(w http.ResponseWriter, r *http.Request) {
+	var request ListPayrollVpfRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPayrollVpf(ctx, request.(ListPayrollVpfRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPayrollVpf")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPayrollVpfResponseObject); ok {
+		if err := validResponse.VisitListPayrollVpfResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApprovePayrollVpf operation middleware
+func (sh *strictHandler) ApprovePayrollVpf(w http.ResponseWriter, r *http.Request, electionId openapi_types.UUID) {
+	var request ApprovePayrollVpfRequestObject
+
+	request.ElectionId = electionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApprovePayrollVpf(ctx, request.(ApprovePayrollVpfRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApprovePayrollVpf")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApprovePayrollVpfResponseObject); ok {
+		if err := validResponse.VisitApprovePayrollVpfResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RejectPayrollVpf operation middleware
+func (sh *strictHandler) RejectPayrollVpf(w http.ResponseWriter, r *http.Request, electionId openapi_types.UUID) {
+	var request RejectPayrollVpfRequestObject
+
+	request.ElectionId = electionId
+
+	var body RejectPayrollVpfJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RejectPayrollVpf(ctx, request.(RejectPayrollVpfRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RejectPayrollVpf")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RejectPayrollVpfResponseObject); ok {
+		if err := validResponse.VisitRejectPayrollVpfResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

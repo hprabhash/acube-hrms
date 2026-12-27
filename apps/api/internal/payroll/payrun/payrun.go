@@ -181,6 +181,9 @@ type Employee struct {
 	// higher pension. EPSDeferred: the member defers the pension, so EPS goes on to the rule's age (60).
 	PFOption    statutory.PFOption
 	EPSDeferred bool
+	// VPFPercent (UX-D-021; D-78 (4)): the approved voluntary PF in force, a percentage of the month's
+	// basic plus DA (wages-class earnings, uncapped); 0 when off. Provisional.
+	VPFPercent int
 	// PFFullCharged is the EPF wages the month's other approved runs charged in full (above the ceiling
 	// for a member with a higher-wage option; else PFWagesCharged), Z-21c.
 	PFFullCharged Paise
@@ -303,7 +306,10 @@ type Line struct {
 	PFBase  Paise
 	// PFArrears is the part of PF the month's arrears charged (Z-28c2): PF less what the line would
 	// charge without them, for an arrear return; zero without arrears.
-	PFArrears   statutory.PFResult
+	PFArrears statutory.PFResult
+	// VPF is the month's voluntary PF (UX-D-021): VPFPercent of the wages-class earnings, to the rupee, after EPF and
+	// before TDS; with the employee's PF for 80C. Only where EPF is deducted.
+	VPF         Paise
 	ESIEmployee Paise
 	ESIEmployer Paise
 	PT          Paise
@@ -575,6 +581,11 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 			l.PFArrears = pfDifference(l.PF, b.PF)
 		}
 		statutoryItem("EPF", "Employee provident fund", l.PF.Employee)
+		if e.VPFPercent > 0 && l.PF.Employee > 0 {
+			// D-78 (4): of basic plus DA, the wages-class earnings, without the Code on Wages' add-back.
+			l.VPF = VPFOf(wages, e.VPFPercent)
+			statutoryItem(VPFCode, "Voluntary provident fund", l.VPF)
+		}
 		if e.EPSNotMember {
 			if _, ceiling, ok := rules.CeilingRise(end); ok && monthlyPFWages(e.Salary) <= ceiling {
 				l.Flags = append(l.Flags, FlagEPSEnrol)
@@ -690,7 +701,7 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 		return Line{}, err
 	}
 	thisHRA, thisBasic := paidHRABasic(e, l.Items)
-	tax, err := yearTax(rules, s, e, period, l.ProjectedTaxable, l.PF.Employee, future, pt, thisHRA, thisBasic)
+	tax, err := yearTax(rules, s, e, period, l.ProjectedTaxable, l.PF.Employee+l.VPF, future, pt, thisHRA, thisBasic)
 	if err != nil {
 		return Line{}, err
 	}
@@ -943,4 +954,15 @@ func age(born *time.Time, on time.Time) int {
 		return 0
 	}
 	return statutory.AgeOn(*born, on)
+}
+
+// VPFCode is the voluntary PF deduction's item code (UX-D-021).
+const VPFCode = "VPF"
+
+// VPFOf is pct percent of the PF wages before the ceiling, rounded to the rupee, half up.
+func VPFOf(base Paise, pct int) Paise {
+	if base <= 0 || pct <= 0 {
+		return 0
+	}
+	return Paise((int64(base)*int64(pct) + 5000) / 10000 * 100)
 }
