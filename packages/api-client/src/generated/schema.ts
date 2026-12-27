@@ -10492,6 +10492,52 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/reports/favourites": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * List my favourite reports
+         * @description The reports the caller has starred, newest first. Starring changes nothing the caller may open.
+         */
+        readonly get: operations["listReportFavourites"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/reports/favourites/{reportKey}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly reportKey: components["schemas"]["SavedReportKey"];
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Star a report
+         * @description Adds the report to the caller's favourites; starring one already starred changes nothing. At most 50.
+         */
+        readonly put: operations["addReportFavourite"];
+        readonly post?: never;
+        /**
+         * Unstar a report
+         * @description Removes the report from the caller's favourites; one not starred changes nothing.
+         */
+        readonly delete: operations["removeReportFavourite"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/reports/headcount": {
         readonly parameters: {
             readonly query?: never;
@@ -19679,6 +19725,10 @@ export type components = {
              * @description Last day of the period, or headcount's day.
              */
             readonly to: string;
+        };
+        /** @description The caller's starred reports (UX-E-415), newest first. */
+        readonly ReportFavourites: {
+            readonly data: readonly components["schemas"]["SavedReportKey"][];
         };
         /**
          * @description Z-40d1 (owner decision D-24 (7)): the export file's format. csv, UTF-8 with a byte order mark (D-08); xlsx, an Excel workbook of one sheet with numbers as numbers and no formulas; pdf, an A4 table with the title and period on every page (standard fonts: characters outside Western European text print as "?").
@@ -61709,6 +61759,78 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listReportFavourites: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The caller's favourites. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         "headcount",
+                     *         "leave"
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ReportFavourites"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addReportFavourite: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly reportKey: components["schemas"]["SavedReportKey"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeReportFavourite: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly reportKey: components["schemas"]["SavedReportKey"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

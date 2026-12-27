@@ -20596,6 +20596,115 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /reports/favourites:
+    get:
+      operationId: listReportFavourites
+      tags:
+        - Reports
+      summary: List my favourite reports
+      description: The reports the caller has starred, newest first. Starring changes nothing the caller may open.
+      x-acube-authorization:
+        permission: reports.view
+        scopes:
+          - branch
+          - all
+        resourceCheck: The caller's own favourites only; nobody reads another's.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The caller's favourites.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportFavourites"
+              example:
+                data:
+                  - headcount
+                  - leave
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /reports/favourites/{reportKey}:
+    parameters:
+      - name: reportKey
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/SavedReportKey"
+    put:
+      operationId: addReportFavourite
+      tags:
+        - Reports
+      summary: Star a report
+      description: Adds the report to the caller's favourites; starring one already starred changes nothing. At most 50.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: reports.view
+        scopes:
+          - branch
+          - all
+        resourceCheck: The caller's own favourites only; nobody reads another's.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: removeReportFavourite
+      tags:
+        - Reports
+      summary: Unstar a report
+      description: Removes the report from the caller's favourites; one not starred changes nothing.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: reports.view
+        scopes:
+          - branch
+          - all
+        resourceCheck: The caller's own favourites only; nobody reads another's.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /me/assets:
     get:
       operationId: listMyAssets
@@ -60368,6 +60477,18 @@ components:
           oneOf:
             - $ref: "#/components/schemas/ReportFileFormat"
             - type: "null"
+    ReportFavourites:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      description: The caller's starred reports (UX-E-415), newest first.
+      properties:
+        data:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/SavedReportKey"
     AssetTag:
       type: string
       pattern: ^[A-Z0-9][A-Z0-9-]{1,19}$

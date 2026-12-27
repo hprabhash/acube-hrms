@@ -51,6 +51,8 @@ export function ReportLibrary({
   current,
   onPick,
   saved = null,
+  favourites = null,
+  onStar,
   sub,
 }: {
   items: LibraryItem[];
@@ -58,6 +60,10 @@ export function ReportLibrary({
   onPick: (id: string) => void;
   /** The viewer's saved reports, the first group; null leaves the group out. */
   saved?: LibraryLink[] | null;
+  /** The viewer's starred reports (UX-E-415), newest first; null while unknown or unavailable, which
+   * leaves the stars out. */
+  favourites?: string[] | null;
+  onStar?: (id: string, on: boolean) => void;
   /** The line under the title. */
   sub: string;
 }) {
@@ -67,11 +73,68 @@ export function ReportLibrary({
   const q = query.trim().toLowerCase();
   const groups: { id: string; label: string; icon: LucideIcon; tint: string; rows: ReactNode[] }[] = [];
   const favs = (saved ?? []).filter((s) => !q || matches(q, s.name, s.desc));
+  const starred = new Set(favourites ?? []);
+  // A report's row: its name is the button (WCAG 2.5.3; with the description inside it, the browser
+  // suite's check found the two differ), its hit area and focus ring the whole row, the description
+  // describing it; the star (Reports.dc.html .slib-star) sits above the row's hit area.
+  const row = (i: LibraryItem, group: string) => {
+    const on = i.id === current;
+    const nameId = `${headId}-${group}-${i.id}`;
+    const fav = starred.has(i.id);
+    return (
+      <li
+        key={i.id}
+        data-on={on}
+        className={cn(
+          "group/it relative min-w-0 rounded-[8px] py-2 pl-3 transition-colors duration-(--duration-fast)",
+          favourites && onStar ? "pr-9" : "pr-1.5",
+          on ? "bg-ac-primary-soft before:absolute before:top-2 before:bottom-2 before:-left-[11px] before:w-0.5 before:rounded-[1px] before:bg-ac-primary" : "hover:bg-ac-surface-2",
+        )}
+      >
+        <button
+          type="button"
+          id={nameId}
+          aria-current={on ? "true" : undefined}
+          aria-describedby={`${nameId}-d`}
+          onClick={() => onPick(i.id)}
+          className={cn(
+            "block max-w-full truncate text-left text-[13px] text-ac-fg outline-none after:absolute after:inset-0 after:rounded-[8px] focus-visible:after:ring-[3px] focus-visible:after:ring-ac-ring/50",
+            on ? "font-semibold" : "font-medium",
+          )}
+        >
+          {i.name}
+        </button>
+        <span id={`${nameId}-d`} className="mt-px block truncate text-[11.5px] text-ac-muted">
+          {i.desc}
+        </span>
+        {favourites && onStar && (
+          <IconTip tip={fav ? "Remove from favourites" : "Add to favourites"}>
+            <button
+              type="button"
+              aria-pressed={fav}
+              aria-label={fav ? `Remove ${i.name} from favourites` : `Add ${i.name} to favourites`}
+              onClick={() => onStar(i.id, !fav)}
+              className={cn(
+                "ac-hit absolute top-1/2 right-1 z-[1] grid size-7 -translate-y-1/2 place-items-center rounded-[7px] outline-none transition-[opacity,color,transform] duration-(--duration-fast) hover:scale-110 hover:text-ac-star focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 motion-reduce:transition-none motion-reduce:hover:scale-100",
+                fav ? "text-ac-star opacity-100" : "text-ac-muted opacity-0 group-hover/it:opacity-100 [@media(hover:none)]:opacity-100",
+              )}
+            >
+              <Star aria-hidden="true" className="size-3.5" strokeWidth={1.8} fill={fav ? "currentColor" : "none"} />
+            </button>
+          </IconTip>
+        )}
+      </li>
+    );
+  };
+  // The favourites head the library while nothing is searched (Reports.dc.html script L2255).
+  const favItems = q ? [] : (favourites ?? []).map((id) => items.find((i) => i.id === id)).filter((i): i is LibraryItem => !!i);
+  if (favItems.length > 0)
+    groups.push({ id: "favourites", label: "Favourites", icon: Star, tint: "bg-ac-warning-soft text-ac-warning", rows: favItems.map((i) => row(i, "favourites")) });
   if (saved && saved.length > 0 && favs.length > 0)
     groups.push({
       id: "saved",
       label: "Saved reports",
-      icon: Star,
+      icon: Bookmark,
       tint: "bg-ac-warning-soft text-ac-warning",
       rows: favs.map((s) => (
         <li key={s.id} className="relative flex min-w-0 items-center rounded-[8px] transition-colors duration-(--duration-fast) hover:bg-ac-surface-2">
@@ -88,40 +151,7 @@ export function ReportLibrary({
     groups.push({
       id: g,
       ...GROUPS[g],
-      rows: list.map((i) => {
-        const on = i.id === current;
-        const nameId = `${headId}-${i.id}`;
-        return (
-          <li
-            key={i.id}
-            data-on={on}
-            className={cn(
-              "relative min-w-0 rounded-[8px] py-2 pr-1.5 pl-3 transition-colors duration-(--duration-fast)",
-              on ? "bg-ac-primary-soft before:absolute before:top-2 before:bottom-2 before:-left-[11px] before:w-0.5 before:rounded-[1px] before:bg-ac-primary" : "hover:bg-ac-surface-2",
-            )}
-          >
-            {/* The button is the name, so its name is what it shows (WCAG 2.5.3; with the description
-                inside it, the browser suite's check found the two differ). Its hit area and focus ring
-                are the whole row, and the description describes it. */}
-            <button
-              type="button"
-              id={nameId}
-              aria-current={on ? "true" : undefined}
-              aria-describedby={`${nameId}-d`}
-              onClick={() => onPick(i.id)}
-              className={cn(
-                "block max-w-full truncate text-left text-[13px] text-ac-fg outline-none after:absolute after:inset-0 after:rounded-[8px] focus-visible:after:ring-[3px] focus-visible:after:ring-ac-ring/50",
-                on ? "font-semibold" : "font-medium",
-              )}
-            >
-              {i.name}
-            </button>
-            <span id={`${nameId}-d`} className="mt-px block truncate text-[11.5px] text-ac-muted">
-              {i.desc}
-            </span>
-          </li>
-        );
-      }),
+      rows: list.map((i) => row(i, g)),
     });
   }
   const allOpen = groups.every((g) => !closed.has(g.id));

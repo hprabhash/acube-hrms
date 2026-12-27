@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00261
+- **Schema version:** migration 00262
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 228 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 782 functions of schema `app`.
+- **Contents:** 229 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 782 functions of schema `app`.
 
 ## Conventions
 
@@ -9791,6 +9791,33 @@ Constraints and indexes:
 
 Row-level security policies:
 
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+### `report_favourites`
+
+A report a person starred (UX-E-415; D-79, owner 2026-12-27), listed first in their report library. Theirs only; never shared.
+
+- **Row-level security:** yes
+- **Data class:** Internal (a person's own starred reports; the user ID is Personal)
+- **Grants:** `acube_app` DELETE, SELECT; `acube_app` INSERT (report_key, tenant_id); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column       | Type                       | Null | Default                 |
+| ------------ | -------------------------- | ---- | ----------------------- |
+| `tenant_id`  | `uuid`                     | no   |                         |
+| `user_id`    | `uuid`                     | no   | `app.current_user_id()` |
+| `report_key` | `text`                     | no   |                         |
+| `created_at` | `timestamp with time zone` | no   | `now()`                 |
+
+Constraints and indexes:
+
+- Primary key `report_favourites_pkey`: `PRIMARY KEY (tenant_id, user_id, report_key)`
+- Foreign key `report_favourites_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `report_favourites_tenant_id_user_id_fkey`: `FOREIGN KEY (tenant_id, user_id) REFERENCES users(tenant_id, id) ON DELETE CASCADE`
+- Check `report_favourites_report_key_check`: `CHECK ((report_key = ANY (ARRAY['headcount'::text, 'movement'::text, 'leave'::text, 'attendance'::text, 'timesheets'::text, 'billable_expenses'::text, 'project_income'::text, 'utilisation'::text, 'assets'::text, 'helpdesk'::text, 'claims_advances'::text, 'access_review'::text])))`
+
+Row-level security policies:
+
+- `report_favourites_own` (restrictive, ALL, to acube_app); using `((user_id = app.current_user_id()) AND app.current_user_has_permission('reports.view'::text))`; with check `((user_id = app.current_user_id()) AND app.current_user_has_permission('reports.view'::text))`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ## Appraisals

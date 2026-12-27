@@ -30,6 +30,8 @@
   --ac-fg-2: #424245;
   --ac-muted: #646467;
   --ac-faint: #ADADAF;
+  /* A starred report (Reports.dc.html .slib-star #E3A35E; UX-E-415): darkened to 3.4:1 on the card, the 3:1 a state's graphic needs (WCAG 1.4.11; IMP-074). */
+  --ac-star: #C27A2C;
   --ac-link: #3766A2;
   /* border */
   --ac-border: #E4E7EC;
@@ -151,6 +153,7 @@
   --ac-fg-2: #CFCFCF;
   --ac-muted: #A3A3A3;
   --ac-faint: #5E5E5E;
+  --ac-star: #E3A35E;
   --ac-link: #8CAFEF;
   /* border */
   --ac-border: #252525;

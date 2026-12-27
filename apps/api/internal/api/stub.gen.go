@@ -2396,6 +2396,18 @@ func (Unserved) ExportReport(context.Context, ExportReportRequestObject) (Export
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListReportFavourites(context.Context, ListReportFavouritesRequestObject) (ListReportFavouritesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemoveReportFavourite(context.Context, RemoveReportFavouriteRequestObject) (RemoveReportFavouriteResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddReportFavourite(context.Context, AddReportFavouriteRequestObject) (AddReportFavouriteResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetHeadcountReport(context.Context, GetHeadcountReportRequestObject) (GetHeadcountReportResponseObject, error) {
 	return nil, ErrNotImplemented
 }

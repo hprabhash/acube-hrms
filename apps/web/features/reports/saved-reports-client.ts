@@ -152,3 +152,14 @@ export function scheduleLabel(
 export function dayOptions(): { value: string; label: string }[] {
   return [...Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), label: `The ${ordinal(i + 1)}` })), { value: "31", label: "The last day" }];
 }
+
+// UX-E-415 (D-79): the viewer's own starred reports, listed first in the report library.
+export type ReportKey = Schemas["SavedReportKey"];
+export const listFavourites = (api: ApiClient) =>
+  call<Schemas["ReportFavourites"]>(() => api.GET("/reports/favourites"));
+export const setFavourite = (api: ApiClient, reportKey: ReportKey, on: boolean) =>
+  call<void>(() =>
+    on
+      ? api.PUT("/reports/favourites/{reportKey}", { params: { path: { reportKey } } })
+      : api.DELETE("/reports/favourites/{reportKey}", { params: { path: { reportKey } } }),
+  );

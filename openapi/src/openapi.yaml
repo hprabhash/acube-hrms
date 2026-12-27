@@ -563,6 +563,10 @@ paths:
     $ref: paths/saved-reports.yaml#/saved-report-audience
   /reports/saved/{savedReportId}/schedule:
     $ref: paths/saved-reports.yaml#/saved-report-schedule
+  /reports/favourites:
+    $ref: paths/saved-reports.yaml#/report-favourites
+  /reports/favourites/{reportKey}:
+    $ref: paths/saved-reports.yaml#/report-favourite
   /me/assets:
     $ref: paths/assets.yaml#/me-assets
   /me/licences:

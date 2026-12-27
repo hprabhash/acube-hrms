@@ -406,3 +406,66 @@ saved-report-schedule:
       <<: *guarded
       "204": *r204
       "404": *r404
+
+# Favourites (UX-E-415; D-79): the caller's own starred reports, listed first in the report library.
+# A personal preference: never shared, never shown to anyone else, not audited.
+report-favourites:
+  get:
+    operationId: listReportFavourites
+    tags: [Reports]
+    summary: List my favourite reports
+    description: The reports the caller has starred, newest first. Starring changes nothing the caller may open.
+    x-acube-authorization: &favourite
+      permission: reports.view
+      scopes: [branch, all]
+      resourceCheck: The caller's own favourites only; nobody reads another's.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The caller's favourites.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/saved-reports.yaml#/ReportFavourites"
+            example:
+              data: [headcount, leave]
+
+report-favourite:
+  parameters:
+    - name: reportKey
+      in: path
+      required: true
+      schema:
+        $ref: "../components/saved-reports.yaml#/SavedReportKey"
+  put:
+    operationId: addReportFavourite
+    tags: [Reports]
+    summary: Star a report
+    description: Adds the report to the caller's favourites; starring one already starred changes nothing.
+    security: *unsafe
+    x-acube-authorization: *favourite
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+  delete:
+    operationId: removeReportFavourite
+    tags: [Reports]
+    summary: Unstar a report
+    description: Removes the report from the caller's favourites; one not starred changes nothing.
+    security: *unsafe
+    x-acube-authorization: *favourite
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404

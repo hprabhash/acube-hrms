@@ -17,7 +17,8 @@ import {
   buttonClass,
   cardClass,
 } from "@/components/app/kit";
-import { useLoad } from "@/components/app/use-load";
+import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { ExportFormats } from "./export-formats";
 import { Count, DrillContext, DrillDialog, rowOf, type DrillAsk } from "./drill";
 import { failMessage } from "@/lib/api-result";
@@ -61,7 +62,7 @@ import { money, paise, rupees } from "@/features/payroll/payroll-logic";
 import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
 import { SaveReportDialog } from "./save-report-dialog";
 import { PeriodControl, ReportLibrary, type LibraryGroupId, type LibraryItem, type LibraryLink } from "./report-library";
-import { listSaved } from "./saved-reports-client";
+import { listFavourites, listSaved, setFavourite, type ReportKey } from "./saved-reports-client";
 
 export type ReportId =
   | "headcount"
@@ -203,6 +204,31 @@ export function Reports({
       live = false;
     };
   }, [api, savedNote]);
+  // UX-E-415 (D-79): the viewer's starred reports; a failure to read them leaves the stars out.
+  const [favourites, setFavourites] = useState<string[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    void listFavourites(api).then((r) => {
+      if (live && r.kind === "ok") setFavourites([...r.data.data]);
+    });
+    return () => {
+      live = false;
+    };
+  }, [api]);
+  // Optimistic: the star changes at once and goes back, with a toast, if the change fails.
+  async function star(id: string, on: boolean) {
+    const before = favourites ?? [];
+    setFavourites(on ? [id, ...before.filter((f) => f !== id)] : before.filter((f) => f !== id));
+    const r = await setFavourite(api, id as ReportKey, on);
+    if (r.kind === "signed_out") return goToSignIn();
+    const name = TITLES[id as ReportId] ?? "The report";
+    if (r.kind !== "ok") {
+      // Undo this change only; another star changed meanwhile stays.
+      setFavourites((now) => (on ? (now ?? []).filter((f) => f !== id) : [...(now ?? []).filter((f) => f !== id), id]));
+      return void toasts.error({ title: on ? "Not added to favourites" : "Not removed from favourites", description: failMessage(r) });
+    }
+    toasts.success({ title: on ? "Added to favourites" : "Removed from favourites", description: name });
+  }
   const [branches, setBranches] = useState<
     { value: string; label: string }[] | null
   >(null);
@@ -299,6 +325,8 @@ export function Reports({
         current={tab}
         onPick={(id) => setTab(id as ReportId)}
         saved={savedList}
+        favourites={favourites}
+        onStar={(id, on) => void star(id, on)}
         sub={`${items.length} ${items.length === 1 ? "report" : "reports"} for your access`}
       />
       <div className="grid min-w-0 flex-[999_1_620px] gap-4">

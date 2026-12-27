@@ -337,3 +337,14 @@ SavedReportAudience:
       description: Active users of the company who can open the saved report, by name.
       items:
         $ref: "./common.yaml#/schemas/UserRef"
+ReportFavourites:
+  type: object
+  additionalProperties: false
+  required: [data]
+  description: The caller's starred reports (UX-E-415), newest first.
+  properties:
+    data:
+      type: array
+      maxItems: 50
+      items:
+        $ref: "#/SavedReportKey"
