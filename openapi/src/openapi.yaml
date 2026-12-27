@@ -295,6 +295,16 @@ paths:
     $ref: paths/access.yaml#/role-grant-request-cancel
   /employees/exports:
     $ref: paths/exports.yaml#/employees-exports
+  /employees/bulk/announce:
+    $ref: paths/bulk-people.yaml#/bulk-announce
+  /employees/bulk/manager:
+    $ref: paths/bulk-people.yaml#/bulk-manager
+  /employees/bulk/branch:
+    $ref: paths/bulk-people.yaml#/bulk-branch
+  /employees/bulk/document-request:
+    $ref: paths/bulk-people.yaml#/bulk-document-request
+  /employees/bulk/revoke-access:
+    $ref: paths/bulk-people.yaml#/bulk-revoke-access
   /employees:
     $ref: paths/people.yaml#/employees
   /employee-imports:
@@ -1075,6 +1085,8 @@ paths:
     $ref: paths/projects.yaml#/resource-planner
   /resource-planner/settings:
     $ref: paths/projects.yaml#/resource-planner-settings
+  /me/document-requests:
+    $ref: paths/bulk-people.yaml#/me-document-requests
   /me/profile/about:
     $ref: paths/profile-changes.yaml#/me-profile-about
   /me/profile/contact:

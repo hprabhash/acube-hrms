@@ -440,6 +440,26 @@ func (Unserved) CreateEmployee(context.Context, CreateEmployeeRequestObject) (Cr
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) BulkAnnounce(context.Context, BulkAnnounceRequestObject) (BulkAnnounceResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) BulkMoveBranch(context.Context, BulkMoveBranchRequestObject) (BulkMoveBranchResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) BulkRequestDocument(context.Context, BulkRequestDocumentRequestObject) (BulkRequestDocumentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) BulkAssignManager(context.Context, BulkAssignManagerRequestObject) (BulkAssignManagerResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) BulkRevokeAccess(context.Context, BulkRevokeAccessRequestObject) (BulkRevokeAccessResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ExportEmployeeDirectory(context.Context, ExportEmployeeDirectoryRequestObject) (ExportEmployeeDirectoryResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1321,6 +1341,10 @@ func (Unserved) RequestCompOff(context.Context, RequestCompOffRequestObject) (Re
 }
 
 func (Unserved) CancelMyCompOff(context.Context, CancelMyCompOffRequestObject) (CancelMyCompOffResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyDocumentRequests(context.Context, ListMyDocumentRequestsRequestObject) (ListMyDocumentRequestsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

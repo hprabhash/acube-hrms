@@ -89,3 +89,15 @@ GET /reports/saved/{savedReportId}/run added the new `reports` enum value to the
 
 # UX-B-041 (migration 00273 review): AuditEvent.actor.type gains `unauthenticated`, the value the API already returns for an attempt before sign-in (auth.sign_in_failed and the other unauthenticated actions; audit_events_unauthenticated_actions); the contract had left it out. A new response enum value is compatible (docs/api/VERSIONING.md); approved as an owner-level default under the owner's directive of 2026-12-13, as for the FilePurpose values above; no external clients exist.
 GET /audit-events added the new `unauthenticated` enum value to the `data/items/actor/type` response property for the response status `200`
+
+# UX-B-013 (migration 00275, owner decision D-80 (13)): AnnouncementAudience.kind gains `people`, the audience of a post the directory's Announce sends to selected people. A new response enum value is compatible (docs/api/VERSIONING.md); approved as an owner-level default under the owner's directive of 2026-12-13, as for the values above; no external clients exist.
+GET /announcements added the new `people` enum value to the `data/items/audience/kind` response property for the response status `200`
+POST /announcements/{announcementId}/read added the new `people` enum value to the `audience/kind` response property for the response status `200`
+GET /hr/announcements added the new `people` enum value to the `data/items/audience/kind` response property for the response status `200`
+POST /hr/announcements added the new `people` enum value to the `audience/kind` response property for the response status `201`
+PUT /hr/announcements/{announcementId} added the new `people` enum value to the `audience/kind` response property for the response status `200`
+POST /hr/announcements/{announcementId}/archive added the new `people` enum value to the `audience/kind` response property for the response status `200`
+POST /hr/announcements/{announcementId}/pin added the new `people` enum value to the `audience/kind` response property for the response status `200`
+POST /hr/announcements/{announcementId}/publish added the new `people` enum value to the `audience/kind` response property for the response status `200`
+POST /hr/announcements/{announcementId}/restore added the new `people` enum value to the `audience/kind` response property for the response status `200`
+POST /hr/announcements/{announcementId}/unpin added the new `people` enum value to the `audience/kind` response property for the response status `200`

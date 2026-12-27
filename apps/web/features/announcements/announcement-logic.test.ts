@@ -44,6 +44,8 @@ describe("card words", () => {
   it("names the audience: the design's All branches, or the branch or department", () => {
     expect(audienceWords({ kind: "all", id: null, name: null })).toBe("All branches");
     expect(audienceWords({ kind: "branch", id: "b1", name: "Coimbatore" })).toBe("Coimbatore");
+    // UX-B-013: a post the directory sent to selected people.
+    expect(audienceWords({ kind: "people", id: null, name: null })).toBe("Selected people");
     expect(audienceWords({ kind: "department", id: "d1", name: "Engineering" })).toBe("Engineering");
   });
 

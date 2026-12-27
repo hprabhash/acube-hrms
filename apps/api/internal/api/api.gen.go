@@ -950,6 +950,7 @@ const (
 	AudienceKindAll        AudienceKind = "all"
 	AudienceKindBranch     AudienceKind = "branch"
 	AudienceKindDepartment AudienceKind = "department"
+	AudienceKindPeople     AudienceKind = "people"
 )
 
 // Valid indicates whether the value is a known member of the AudienceKind enum.
@@ -960,6 +961,8 @@ func (e AudienceKind) Valid() bool {
 	case AudienceKindBranch:
 		return true
 	case AudienceKindDepartment:
+		return true
+	case AudienceKindPeople:
 		return true
 	default:
 		return false
@@ -1083,6 +1086,72 @@ func (e BloodGroup) Valid() bool {
 	case BloodGroupO:
 		return true
 	case BloodGroupO1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BulkOutcome.
+const (
+	BulkOutcomeDone    BulkOutcome = "done"
+	BulkOutcomeSkipped BulkOutcome = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the BulkOutcome enum.
+func (e BulkOutcome) Valid() bool {
+	switch e {
+	case BulkOutcomeDone:
+		return true
+	case BulkOutcomeSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BulkSkipReason.
+const (
+	BulkSkipAlreadyDisabled  BulkSkipReason = "already_disabled"
+	BulkSkipAlreadyRequested BulkSkipReason = "already_requested"
+	BulkSkipExited           BulkSkipReason = "exited"
+	BulkSkipNoAccount        BulkSkipReason = "no_account"
+	BulkSkipNoExitDate       BulkSkipReason = "no_exit_date"
+	BulkSkipNoPosition       BulkSkipReason = "no_position"
+	BulkSkipNotAfterCurrent  BulkSkipReason = "not_after_current"
+	BulkSkipNotFound         BulkSkipReason = "not_found"
+	BulkSkipRefused          BulkSkipReason = "refused"
+	BulkSkipSameBranch       BulkSkipReason = "same_branch"
+	BulkSkipSameManager      BulkSkipReason = "same_manager"
+	BulkSkipSelfManager      BulkSkipReason = "self_manager"
+)
+
+// Valid indicates whether the value is a known member of the BulkSkipReason enum.
+func (e BulkSkipReason) Valid() bool {
+	switch e {
+	case BulkSkipAlreadyDisabled:
+		return true
+	case BulkSkipAlreadyRequested:
+		return true
+	case BulkSkipExited:
+		return true
+	case BulkSkipNoAccount:
+		return true
+	case BulkSkipNoExitDate:
+		return true
+	case BulkSkipNoPosition:
+		return true
+	case BulkSkipNotAfterCurrent:
+		return true
+	case BulkSkipNotFound:
+		return true
+	case BulkSkipRefused:
+		return true
+	case BulkSkipSameBranch:
+		return true
+	case BulkSkipSameManager:
+		return true
+	case BulkSkipSelfManager:
 		return true
 	default:
 		return false
@@ -4668,6 +4737,48 @@ func (e ReportPeopleReport) Valid() bool {
 	}
 }
 
+// Defines values for RequestableDocumentType.
+const (
+	RequestableAddressProof      RequestableDocumentType = "address_proof"
+	RequestableAppointmentLetter RequestableDocumentType = "appointment_letter"
+	RequestableBankProof         RequestableDocumentType = "bank_proof"
+	RequestableDegreeCertificate RequestableDocumentType = "degree_certificate"
+	RequestableExperienceLetter  RequestableDocumentType = "experience_letter"
+	RequestableOfferLetter       RequestableDocumentType = "offer_letter"
+	RequestableOther             RequestableDocumentType = "other"
+	RequestablePanCard           RequestableDocumentType = "pan_card"
+	RequestablePassport          RequestableDocumentType = "passport"
+	RequestableRelievingLetter   RequestableDocumentType = "relieving_letter"
+)
+
+// Valid indicates whether the value is a known member of the RequestableDocumentType enum.
+func (e RequestableDocumentType) Valid() bool {
+	switch e {
+	case RequestableAddressProof:
+		return true
+	case RequestableAppointmentLetter:
+		return true
+	case RequestableBankProof:
+		return true
+	case RequestableDegreeCertificate:
+		return true
+	case RequestableExperienceLetter:
+		return true
+	case RequestableOfferLetter:
+		return true
+	case RequestableOther:
+		return true
+	case RequestablePanCard:
+		return true
+	case RequestablePassport:
+		return true
+	case RequestableRelievingLetter:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ResourcePlannerScope.
 const (
 	ResourcePlannerScopeAll     ResourcePlannerScope = "all"
@@ -7132,13 +7243,13 @@ type Announcement struct {
 
 // AnnouncementAudience defines model for AnnouncementAudience.
 type AnnouncementAudience struct {
-	// Id The branch or department; null for everyone.
+	// Id The branch or department; null for everyone and for selected people.
 	Id *openapi_types.UUID `json:"id"`
 
-	// Kind Everyone in the company, one branch, or one department (the employee's current position).
+	// Kind Everyone in the company, one branch, one department (the employee's current position), or people selected in the directory (UX-B-013; set only by bulkAnnounce, never by the editor).
 	Kind AudienceKind `json:"kind"`
 
-	// Name The branch's or department's name; null for everyone.
+	// Name The branch's or department's name; null for everyone and for selected people.
 	Name *string `json:"name"`
 }
 
@@ -7147,7 +7258,7 @@ type AnnouncementAudienceInput struct {
 	// Id An active branch or department of the company; required unless kind is all.
 	Id *openapi_types.UUID `json:"id,omitempty"`
 
-	// Kind Everyone in the company, one branch, or one department (the employee's current position).
+	// Kind Everyone in the company, one branch, one department (the employee's current position), or people selected in the directory (UX-B-013; set only by bulkAnnounce, never by the editor).
 	Kind AudienceKind `json:"kind"`
 }
 
@@ -8520,7 +8631,7 @@ type AttendanceToday struct {
 	WorkFromHome *int `json:"workFromHome,omitempty"`
 }
 
-// AudienceKind Everyone in the company, one branch, or one department (the employee's current position).
+// AudienceKind Everyone in the company, one branch, one department (the employee's current position), or people selected in the directory (UX-B-013; set only by bulkAnnounce, never by the editor).
 type AudienceKind string
 
 // AuditChange defines model for AuditChange.
@@ -8885,6 +8996,64 @@ type BranchSummary struct {
 	// PtRegistered Whether the branch's Professional Tax registration is recorded in the company's legal details.
 	PtRegistered bool `json:"ptRegistered"`
 }
+
+// BulkActionResult defines model for BulkActionResult.
+type BulkActionResult struct {
+	// AnnouncementId The announcement published to the people (bulkAnnounce); null otherwise or when no one was left.
+	AnnouncementId *openapi_types.UUID `json:"announcementId"`
+	Done           int                 `json:"done"`
+	Results        []struct {
+		EmployeeId openapi_types.UUID `json:"employeeId"`
+
+		// Name The person's name; null when skipped as not_found.
+		Name    *string         `json:"name"`
+		Outcome BulkOutcome     `json:"outcome"`
+		Reason  *BulkSkipReason `json:"reason"`
+	} `json:"results"`
+	Skipped int `json:"skipped"`
+}
+
+// BulkAnnounce defines model for BulkAnnounce.
+type BulkAnnounce struct {
+	// Body Plain text.
+	Body           string      `json:"body"`
+	EmailRequested bool        `json:"emailRequested"`
+	EmployeeIds    EmployeeIds `json:"employeeIds"`
+	Title          string      `json:"title"`
+}
+
+// BulkAssignManager defines model for BulkAssignManager.
+type BulkAssignManager struct {
+	EffectiveFrom openapi_types.Date `json:"effectiveFrom"`
+	EmployeeIds   EmployeeIds        `json:"employeeIds"`
+	ManagerId     openapi_types.UUID `json:"managerId"`
+}
+
+// BulkDocumentRequest defines model for BulkDocumentRequest.
+type BulkDocumentRequest struct {
+	// DocumentType A document type HR may ask for (the Aadhaar card has its own consented flow).
+	DocumentType RequestableDocumentType `json:"documentType"`
+	EmployeeIds  EmployeeIds             `json:"employeeIds"`
+	Note         *string                 `json:"note,omitempty"`
+}
+
+// BulkMoveBranch defines model for BulkMoveBranch.
+type BulkMoveBranch struct {
+	BranchId      openapi_types.UUID `json:"branchId"`
+	EffectiveFrom openapi_types.Date `json:"effectiveFrom"`
+	EmployeeIds   EmployeeIds        `json:"employeeIds"`
+}
+
+// BulkOutcome defines model for BulkOutcome.
+type BulkOutcome string
+
+// BulkPeople defines model for BulkPeople.
+type BulkPeople struct {
+	EmployeeIds []openapi_types.UUID `json:"employeeIds"`
+}
+
+// BulkSkipReason defines model for BulkSkipReason.
+type BulkSkipReason string
 
 // BusinessLimit A business limit: at most perUnit a km, night or day (Z-26a; D-18 (1)). A claim above the rate times its quantity is flagged, not refused; approving the excess needs a reason. Null without one; on an update, leaving it out removes it.
 type BusinessLimit struct {
@@ -9905,6 +10074,20 @@ type DisableUserRequest struct {
 type DocumentPerson struct {
 	Name   string             `json:"name"`
 	UserId openapi_types.UUID `json:"userId"`
+}
+
+// DocumentRequest defines model for DocumentRequest.
+type DocumentRequest struct {
+	// DocumentType A document type HR may ask for (the Aadhaar card has its own consented flow).
+	DocumentType RequestableDocumentType `json:"documentType"`
+	Id           openapi_types.UUID      `json:"id"`
+	Note         *string                 `json:"note"`
+	RequestedAt  time.Time               `json:"requestedAt"`
+}
+
+// DocumentRequestList defines model for DocumentRequestList.
+type DocumentRequestList struct {
+	Data []DocumentRequest `json:"data"`
 }
 
 // DocumentStatus `pending_review` when the employee uploaded it (or a manager, on their own record); `verified` when a documents manager uploaded or verified it; `rejected` with a note.
@@ -16700,6 +16883,9 @@ type RequestPerson struct {
 	UserId      openapi_types.UUID `json:"userId"`
 }
 
+// RequestableDocumentType A document type HR may ask for (the Aadhaar card has its own consented flow).
+type RequestableDocumentType string
+
 // ResourcePlanner Allocation by person for a month (IMP-140, PRJ-006), planned from assignments, not timesheets. Never a rate.
 type ResourcePlanner struct {
 	Kpis struct {
@@ -20639,6 +20825,9 @@ type YearToDateReport struct {
 	TaxYear int               `json:"taxYear"`
 }
 
+// EmployeeIds defines model for employeeIds.
+type EmployeeIds = []openapi_types.UUID
+
 // Cursor defines model for Cursor.
 type Cursor = string
 
@@ -21074,6 +21263,36 @@ type ListEmployeesParamsSort string
 
 // CreateEmployeeParams defines parameters for CreateEmployee.
 type CreateEmployeeParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// BulkAnnounceParams defines parameters for BulkAnnounce.
+type BulkAnnounceParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// BulkMoveBranchParams defines parameters for BulkMoveBranch.
+type BulkMoveBranchParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// BulkRequestDocumentParams defines parameters for BulkRequestDocument.
+type BulkRequestDocumentParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// BulkAssignManagerParams defines parameters for BulkAssignManager.
+type BulkAssignManagerParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// BulkRevokeAccessParams defines parameters for BulkRevokeAccess.
+type BulkRevokeAccessParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
@@ -22789,6 +23008,21 @@ type UpdateEmployeeRecordSettingsJSONRequestBody = EmployeeRecordSettingsPut
 // CreateEmployeeJSONRequestBody defines body for CreateEmployee for application/json ContentType.
 type CreateEmployeeJSONRequestBody = EmployeeCreate
 
+// BulkAnnounceJSONRequestBody defines body for BulkAnnounce for application/json ContentType.
+type BulkAnnounceJSONRequestBody = BulkAnnounce
+
+// BulkMoveBranchJSONRequestBody defines body for BulkMoveBranch for application/json ContentType.
+type BulkMoveBranchJSONRequestBody = BulkMoveBranch
+
+// BulkRequestDocumentJSONRequestBody defines body for BulkRequestDocument for application/json ContentType.
+type BulkRequestDocumentJSONRequestBody = BulkDocumentRequest
+
+// BulkAssignManagerJSONRequestBody defines body for BulkAssignManager for application/json ContentType.
+type BulkAssignManagerJSONRequestBody = BulkAssignManager
+
+// BulkRevokeAccessJSONRequestBody defines body for BulkRevokeAccess for application/json ContentType.
+type BulkRevokeAccessJSONRequestBody = BulkPeople
+
 // ExportEmployeeDirectoryJSONRequestBody defines body for ExportEmployeeDirectory for application/json ContentType.
 type ExportEmployeeDirectoryJSONRequestBody = ListExportRequest
 
@@ -24261,6 +24495,21 @@ type ServerInterface interface {
 	// CreateEmployee Create an employee
 	// (POST /employees)
 	CreateEmployee(w http.ResponseWriter, r *http.Request, params CreateEmployeeParams)
+	// BulkAnnounce Announce to the selected people
+	// (POST /employees/bulk/announce)
+	BulkAnnounce(w http.ResponseWriter, r *http.Request, params BulkAnnounceParams)
+	// BulkMoveBranch Move the selected people to a branch
+	// (POST /employees/bulk/branch)
+	BulkMoveBranch(w http.ResponseWriter, r *http.Request, params BulkMoveBranchParams)
+	// BulkRequestDocument Ask the selected people to upload a document
+	// (POST /employees/bulk/document-request)
+	BulkRequestDocument(w http.ResponseWriter, r *http.Request, params BulkRequestDocumentParams)
+	// BulkAssignManager Assign a reporting manager to the selected people
+	// (POST /employees/bulk/manager)
+	BulkAssignManager(w http.ResponseWriter, r *http.Request, params BulkAssignManagerParams)
+	// BulkRevokeAccess Revoke the selected people's portal access
+	// (POST /employees/bulk/revoke-access)
+	BulkRevokeAccess(w http.ResponseWriter, r *http.Request, params BulkRevokeAccessParams)
 	// ExportEmployeeDirectory Export the employee directory as CSV
 	// (POST /employees/exports)
 	ExportEmployeeDirectory(w http.ResponseWriter, r *http.Request)
@@ -24924,6 +25173,9 @@ type ServerInterface interface {
 	// CancelMyCompOff Withdraw my compensatory off request
 	// (POST /me/comp-off/{compOffId}/cancel)
 	CancelMyCompOff(w http.ResponseWriter, r *http.Request, compOffId openapi_types.UUID)
+	// ListMyDocumentRequests Documents HR asked me to upload
+	// (GET /me/document-requests)
+	ListMyDocumentRequests(w http.ResponseWriter, r *http.Request)
 	// ListMyDocuments My documents
 	// (GET /me/documents)
 	ListMyDocuments(w http.ResponseWriter, r *http.Request)
@@ -26699,6 +26951,36 @@ func (_ Unimplemented) CreateEmployee(w http.ResponseWriter, r *http.Request, pa
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// BulkAnnounce Announce to the selected people
+// (POST /employees/bulk/announce)
+func (_ Unimplemented) BulkAnnounce(w http.ResponseWriter, r *http.Request, params BulkAnnounceParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// BulkMoveBranch Move the selected people to a branch
+// (POST /employees/bulk/branch)
+func (_ Unimplemented) BulkMoveBranch(w http.ResponseWriter, r *http.Request, params BulkMoveBranchParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// BulkRequestDocument Ask the selected people to upload a document
+// (POST /employees/bulk/document-request)
+func (_ Unimplemented) BulkRequestDocument(w http.ResponseWriter, r *http.Request, params BulkRequestDocumentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// BulkAssignManager Assign a reporting manager to the selected people
+// (POST /employees/bulk/manager)
+func (_ Unimplemented) BulkAssignManager(w http.ResponseWriter, r *http.Request, params BulkAssignManagerParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// BulkRevokeAccess Revoke the selected people's portal access
+// (POST /employees/bulk/revoke-access)
+func (_ Unimplemented) BulkRevokeAccess(w http.ResponseWriter, r *http.Request, params BulkRevokeAccessParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ExportEmployeeDirectory Export the employee directory as CSV
 // (POST /employees/exports)
 func (_ Unimplemented) ExportEmployeeDirectory(w http.ResponseWriter, r *http.Request) {
@@ -28022,6 +28304,12 @@ func (_ Unimplemented) RequestCompOff(w http.ResponseWriter, r *http.Request, pa
 // CancelMyCompOff Withdraw my compensatory off request
 // (POST /me/comp-off/{compOffId}/cancel)
 func (_ Unimplemented) CancelMyCompOff(w http.ResponseWriter, r *http.Request, compOffId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMyDocumentRequests Documents HR asked me to upload
+// (GET /me/document-requests)
+func (_ Unimplemented) ListMyDocumentRequests(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -34099,6 +34387,211 @@ func (siw *ServerInterfaceWrapper) CreateEmployee(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateEmployee(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BulkAnnounce operation middleware
+func (siw *ServerInterfaceWrapper) BulkAnnounce(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params BulkAnnounceParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BulkAnnounce(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BulkMoveBranch operation middleware
+func (siw *ServerInterfaceWrapper) BulkMoveBranch(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params BulkMoveBranchParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BulkMoveBranch(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BulkRequestDocument operation middleware
+func (siw *ServerInterfaceWrapper) BulkRequestDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params BulkRequestDocumentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BulkRequestDocument(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BulkAssignManager operation middleware
+func (siw *ServerInterfaceWrapper) BulkAssignManager(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params BulkAssignManagerParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BulkAssignManager(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BulkRevokeAccess operation middleware
+func (siw *ServerInterfaceWrapper) BulkRevokeAccess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params BulkRevokeAccessParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BulkRevokeAccess(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41724,6 +42217,20 @@ func (siw *ServerInterfaceWrapper) CancelMyCompOff(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CancelMyCompOff(w, r, compOffId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyDocumentRequests operation middleware
+func (siw *ServerInterfaceWrapper) ListMyDocumentRequests(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyDocumentRequests(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -53851,6 +54358,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/employees/exports", wrapper.ExportEmployeeDirectory)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/employees/bulk/announce", wrapper.BulkAnnounce)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/employees/bulk/manager", wrapper.BulkAssignManager)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/employees/bulk/branch", wrapper.BulkMoveBranch)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/employees/bulk/document-request", wrapper.BulkRequestDocument)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/employees/bulk/revoke-access", wrapper.BulkRevokeAccess)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/employees", wrapper.ListEmployees)
 	})
 	r.Group(func(r chi.Router) {
@@ -55313,6 +55835,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/resource-planner/settings", wrapper.UpdatePlannerSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/document-requests", wrapper.ListMyDocumentRequests)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/me/profile/about", wrapper.UpdateMyAbout)
@@ -78278,6 +78803,971 @@ type CreateEmployeedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateEmployeedefaultApplicationProblemPlusJSONResponse) VisitCreateEmployeeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkAnnounceRequestObject struct {
+	Params BulkAnnounceParams
+	Body   *BulkAnnounceJSONRequestBody
+}
+
+type BulkAnnounceResponseObject interface {
+	VisitBulkAnnounceResponse(w http.ResponseWriter) error
+}
+
+type BulkAnnounce200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type BulkAnnounce200JSONResponse struct {
+	Body    BulkActionResult
+	Headers BulkAnnounce200ResponseHeaders
+}
+
+func (response BulkAnnounce200JSONResponse) VisitBulkAnnounceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkAnnounce401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response BulkAnnounce401ApplicationProblemPlusJSONResponse) VisitBulkAnnounceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkAnnounce403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response BulkAnnounce403ApplicationProblemPlusJSONResponse) VisitBulkAnnounceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkAnnounce422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response BulkAnnounce422ApplicationProblemPlusJSONResponse) VisitBulkAnnounceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkAnnounce429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response BulkAnnounce429ApplicationProblemPlusJSONResponse) VisitBulkAnnounceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkAnnouncedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response BulkAnnouncedefaultApplicationProblemPlusJSONResponse) VisitBulkAnnounceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkMoveBranchRequestObject struct {
+	Params BulkMoveBranchParams
+	Body   *BulkMoveBranchJSONRequestBody
+}
+
+type BulkMoveBranchResponseObject interface {
+	VisitBulkMoveBranchResponse(w http.ResponseWriter) error
+}
+
+type BulkMoveBranch200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type BulkMoveBranch200JSONResponse struct {
+	Body    BulkActionResult
+	Headers BulkMoveBranch200ResponseHeaders
+}
+
+func (response BulkMoveBranch200JSONResponse) VisitBulkMoveBranchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkMoveBranch401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response BulkMoveBranch401ApplicationProblemPlusJSONResponse) VisitBulkMoveBranchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkMoveBranch403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response BulkMoveBranch403ApplicationProblemPlusJSONResponse) VisitBulkMoveBranchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkMoveBranch422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response BulkMoveBranch422ApplicationProblemPlusJSONResponse) VisitBulkMoveBranchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkMoveBranch429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response BulkMoveBranch429ApplicationProblemPlusJSONResponse) VisitBulkMoveBranchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkMoveBranchdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response BulkMoveBranchdefaultApplicationProblemPlusJSONResponse) VisitBulkMoveBranchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkRequestDocumentRequestObject struct {
+	Params BulkRequestDocumentParams
+	Body   *BulkRequestDocumentJSONRequestBody
+}
+
+type BulkRequestDocumentResponseObject interface {
+	VisitBulkRequestDocumentResponse(w http.ResponseWriter) error
+}
+
+type BulkRequestDocument200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type BulkRequestDocument200JSONResponse struct {
+	Body    BulkActionResult
+	Headers BulkRequestDocument200ResponseHeaders
+}
+
+func (response BulkRequestDocument200JSONResponse) VisitBulkRequestDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkRequestDocument401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response BulkRequestDocument401ApplicationProblemPlusJSONResponse) VisitBulkRequestDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkRequestDocument403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response BulkRequestDocument403ApplicationProblemPlusJSONResponse) VisitBulkRequestDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkRequestDocument422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response BulkRequestDocument422ApplicationProblemPlusJSONResponse) VisitBulkRequestDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkRequestDocument429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response BulkRequestDocument429ApplicationProblemPlusJSONResponse) VisitBulkRequestDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkRequestDocumentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response BulkRequestDocumentdefaultApplicationProblemPlusJSONResponse) VisitBulkRequestDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkAssignManagerRequestObject struct {
+	Params BulkAssignManagerParams
+	Body   *BulkAssignManagerJSONRequestBody
+}
+
+type BulkAssignManagerResponseObject interface {
+	VisitBulkAssignManagerResponse(w http.ResponseWriter) error
+}
+
+type BulkAssignManager200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type BulkAssignManager200JSONResponse struct {
+	Body    BulkActionResult
+	Headers BulkAssignManager200ResponseHeaders
+}
+
+func (response BulkAssignManager200JSONResponse) VisitBulkAssignManagerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkAssignManager401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response BulkAssignManager401ApplicationProblemPlusJSONResponse) VisitBulkAssignManagerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkAssignManager403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response BulkAssignManager403ApplicationProblemPlusJSONResponse) VisitBulkAssignManagerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkAssignManager422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response BulkAssignManager422ApplicationProblemPlusJSONResponse) VisitBulkAssignManagerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkAssignManager429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response BulkAssignManager429ApplicationProblemPlusJSONResponse) VisitBulkAssignManagerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkAssignManagerdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response BulkAssignManagerdefaultApplicationProblemPlusJSONResponse) VisitBulkAssignManagerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkRevokeAccessRequestObject struct {
+	Params BulkRevokeAccessParams
+	Body   *BulkRevokeAccessJSONRequestBody
+}
+
+type BulkRevokeAccessResponseObject interface {
+	VisitBulkRevokeAccessResponse(w http.ResponseWriter) error
+}
+
+type BulkRevokeAccess200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type BulkRevokeAccess200JSONResponse struct {
+	Body    BulkActionResult
+	Headers BulkRevokeAccess200ResponseHeaders
+}
+
+func (response BulkRevokeAccess200JSONResponse) VisitBulkRevokeAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkRevokeAccess401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response BulkRevokeAccess401ApplicationProblemPlusJSONResponse) VisitBulkRevokeAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkRevokeAccess403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response BulkRevokeAccess403ApplicationProblemPlusJSONResponse) VisitBulkRevokeAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkRevokeAccess422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response BulkRevokeAccess422ApplicationProblemPlusJSONResponse) VisitBulkRevokeAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkRevokeAccess429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response BulkRevokeAccess429ApplicationProblemPlusJSONResponse) VisitBulkRevokeAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkRevokeAccessdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response BulkRevokeAccessdefaultApplicationProblemPlusJSONResponse) VisitBulkRevokeAccessResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -126868,6 +128358,147 @@ type CancelMyCompOffdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CancelMyCompOffdefaultApplicationProblemPlusJSONResponse) VisitCancelMyCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyDocumentRequestsRequestObject struct {
+}
+
+type ListMyDocumentRequestsResponseObject interface {
+	VisitListMyDocumentRequestsResponse(w http.ResponseWriter) error
+}
+
+type ListMyDocumentRequests200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListMyDocumentRequests200JSONResponse struct {
+	Body    DocumentRequestList
+	Headers ListMyDocumentRequests200ResponseHeaders
+}
+
+func (response ListMyDocumentRequests200JSONResponse) VisitListMyDocumentRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyDocumentRequests401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyDocumentRequests401ApplicationProblemPlusJSONResponse) VisitListMyDocumentRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyDocumentRequests429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyDocumentRequests429ApplicationProblemPlusJSONResponse) VisitListMyDocumentRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyDocumentRequestsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListMyDocumentRequestsdefaultApplicationProblemPlusJSONResponse) VisitListMyDocumentRequestsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -203594,6 +205225,21 @@ type StrictServerInterface interface {
 	// CreateEmployee Create an employee
 	// (POST /employees)
 	CreateEmployee(ctx context.Context, request CreateEmployeeRequestObject) (CreateEmployeeResponseObject, error)
+	// BulkAnnounce Announce to the selected people
+	// (POST /employees/bulk/announce)
+	BulkAnnounce(ctx context.Context, request BulkAnnounceRequestObject) (BulkAnnounceResponseObject, error)
+	// BulkMoveBranch Move the selected people to a branch
+	// (POST /employees/bulk/branch)
+	BulkMoveBranch(ctx context.Context, request BulkMoveBranchRequestObject) (BulkMoveBranchResponseObject, error)
+	// BulkRequestDocument Ask the selected people to upload a document
+	// (POST /employees/bulk/document-request)
+	BulkRequestDocument(ctx context.Context, request BulkRequestDocumentRequestObject) (BulkRequestDocumentResponseObject, error)
+	// BulkAssignManager Assign a reporting manager to the selected people
+	// (POST /employees/bulk/manager)
+	BulkAssignManager(ctx context.Context, request BulkAssignManagerRequestObject) (BulkAssignManagerResponseObject, error)
+	// BulkRevokeAccess Revoke the selected people's portal access
+	// (POST /employees/bulk/revoke-access)
+	BulkRevokeAccess(ctx context.Context, request BulkRevokeAccessRequestObject) (BulkRevokeAccessResponseObject, error)
 	// ExportEmployeeDirectory Export the employee directory as CSV
 	// (POST /employees/exports)
 	ExportEmployeeDirectory(ctx context.Context, request ExportEmployeeDirectoryRequestObject) (ExportEmployeeDirectoryResponseObject, error)
@@ -204257,6 +205903,9 @@ type StrictServerInterface interface {
 	// CancelMyCompOff Withdraw my compensatory off request
 	// (POST /me/comp-off/{compOffId}/cancel)
 	CancelMyCompOff(ctx context.Context, request CancelMyCompOffRequestObject) (CancelMyCompOffResponseObject, error)
+	// ListMyDocumentRequests Documents HR asked me to upload
+	// (GET /me/document-requests)
+	ListMyDocumentRequests(ctx context.Context, request ListMyDocumentRequestsRequestObject) (ListMyDocumentRequestsResponseObject, error)
 	// ListMyDocuments My documents
 	// (GET /me/documents)
 	ListMyDocuments(ctx context.Context, request ListMyDocumentsRequestObject) (ListMyDocumentsResponseObject, error)
@@ -208555,6 +210204,171 @@ func (sh *strictHandler) CreateEmployee(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateEmployeeResponseObject); ok {
 		if err := validResponse.VisitCreateEmployeeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BulkAnnounce operation middleware
+func (sh *strictHandler) BulkAnnounce(w http.ResponseWriter, r *http.Request, params BulkAnnounceParams) {
+	var request BulkAnnounceRequestObject
+
+	request.Params = params
+
+	var body BulkAnnounceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.BulkAnnounce(ctx, request.(BulkAnnounceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BulkAnnounce")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BulkAnnounceResponseObject); ok {
+		if err := validResponse.VisitBulkAnnounceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BulkMoveBranch operation middleware
+func (sh *strictHandler) BulkMoveBranch(w http.ResponseWriter, r *http.Request, params BulkMoveBranchParams) {
+	var request BulkMoveBranchRequestObject
+
+	request.Params = params
+
+	var body BulkMoveBranchJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.BulkMoveBranch(ctx, request.(BulkMoveBranchRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BulkMoveBranch")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BulkMoveBranchResponseObject); ok {
+		if err := validResponse.VisitBulkMoveBranchResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BulkRequestDocument operation middleware
+func (sh *strictHandler) BulkRequestDocument(w http.ResponseWriter, r *http.Request, params BulkRequestDocumentParams) {
+	var request BulkRequestDocumentRequestObject
+
+	request.Params = params
+
+	var body BulkRequestDocumentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.BulkRequestDocument(ctx, request.(BulkRequestDocumentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BulkRequestDocument")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BulkRequestDocumentResponseObject); ok {
+		if err := validResponse.VisitBulkRequestDocumentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BulkAssignManager operation middleware
+func (sh *strictHandler) BulkAssignManager(w http.ResponseWriter, r *http.Request, params BulkAssignManagerParams) {
+	var request BulkAssignManagerRequestObject
+
+	request.Params = params
+
+	var body BulkAssignManagerJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.BulkAssignManager(ctx, request.(BulkAssignManagerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BulkAssignManager")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BulkAssignManagerResponseObject); ok {
+		if err := validResponse.VisitBulkAssignManagerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BulkRevokeAccess operation middleware
+func (sh *strictHandler) BulkRevokeAccess(w http.ResponseWriter, r *http.Request, params BulkRevokeAccessParams) {
+	var request BulkRevokeAccessRequestObject
+
+	request.Params = params
+
+	var body BulkRevokeAccessJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.BulkRevokeAccess(ctx, request.(BulkRevokeAccessRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BulkRevokeAccess")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BulkRevokeAccessResponseObject); ok {
+		if err := validResponse.VisitBulkRevokeAccessResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -214997,6 +216811,30 @@ func (sh *strictHandler) CancelMyCompOff(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CancelMyCompOffResponseObject); ok {
 		if err := validResponse.VisitCancelMyCompOffResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMyDocumentRequests operation middleware
+func (sh *strictHandler) ListMyDocumentRequests(w http.ResponseWriter, r *http.Request) {
+	var request ListMyDocumentRequestsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyDocumentRequests(ctx, request.(ListMyDocumentRequestsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyDocumentRequests")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyDocumentRequestsResponseObject); ok {
+		if err := validResponse.VisitListMyDocumentRequestsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

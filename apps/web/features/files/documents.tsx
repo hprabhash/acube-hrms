@@ -5,12 +5,12 @@
 // own, pending review; a documents manager's, verified), Verify and Reject with a note for
 // documents managers, the rejected status with its note, and a "No documents yet" state.
 import { useId, useState } from "react";
-import { Upload } from "lucide-react";
+import { FileQuestion, Upload } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, buttonClass, cardClass, EmptyState, ErrorState, FormDialog, LoadingRows, primaryClass, SelectField, StatusPill } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
-import { failMessage } from "@/lib/api-result";
+import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import {
   attachDocument,
@@ -19,6 +19,7 @@ import {
   DOCUMENT_TYPES,
   downloadLink,
   listDocuments,
+  listMyDocumentRequests,
   rejectDocument,
   verifyDocument,
   type DocumentScope,
@@ -58,6 +59,11 @@ export function DocumentsPanel({
   putFetch?: typeof fetch;
 }) {
   const [state, reload] = useLoad(() => listDocuments(api, scope), [api, scope.kind, scope.kind === "employee" ? scope.employeeId : ""]);
+  // UX-B-013 (00275): on the person's own page, the documents HR asked for and not yet added.
+  const [asked, reloadAsked] = useLoad(
+    () => (scope.kind === "me" ? listMyDocumentRequests(api) : Promise.resolve<Result<never[]>>({ kind: "ok", data: [] })),
+    [api, scope.kind],
+  );
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<EmployeeDocument | null>(null);
@@ -101,6 +107,22 @@ export function DocumentsPanel({
         </h2>
         {state.kind === "ok" && state.data.length > 0 && upload}
       </div>
+      {asked.kind === "ok" && asked.data.length > 0 && (
+        <section aria-labelledby="docs-asked-h" className={cn(cardClass, "border-ac-warning/40 bg-ac-warning-soft px-4 py-3")}>
+          <h3 id="docs-asked-h" className="flex items-center gap-2 text-[13.5px] font-semibold text-ac-fg">
+            <FileQuestion aria-hidden="true" className="size-4 text-ac-warning" />
+            HR asked you to upload
+          </h3>
+          <ul className="mt-1.5 grid gap-1 text-[13px] text-ac-fg">
+            {asked.data.map((r) => (
+              <li key={r.id} className="[overflow-wrap:anywhere]">
+                <span className="font-medium">{documentLabel(r.documentType)}</span>
+                {r.note && <span className="text-ac-muted">{` · ${r.note}`}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {state.kind === "loading" ? (
         <LoadingRows rows={3} label="Loading documents" />
       ) : state.kind !== "ok" ? (
@@ -185,6 +207,7 @@ export function DocumentsPanel({
             const label = documentLabel(d.documentType);
             toasts.success({ title: "Document uploaded", description: d.status === "verified" ? `${label} uploaded and verified.` : `${label} uploaded. HR will review it.` });
             reload();
+            reloadAsked();
           }}
         />
       )}

@@ -7,7 +7,9 @@
 import { dropParam, onQuickAction } from "@/features/shell/header-logic";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { BadgeCheck, CalendarDays, IdCard, LayoutGrid, Mail, Pencil, Phone, Plus, TableProperties, Undo2, UserRound, Save, ArrowUpDown, Building2, Search, Users, X } from "lucide-react";
+import { BadgeCheck, CalendarDays, IdCard, LayoutGrid, Mail, Pencil, Phone, Plus, TableProperties, Undo2, UserRound, Save, ArrowUpDown, Building2, Search, Users, X, Megaphone, UsersRound, FolderInput, Lock } from "lucide-react";
+import { SelectionBar, type SelectionAction } from "@/components/app/selection-bar";
+import { BulkActionDialog, type BulkKind, type Selected } from "./bulk-actions";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, PageHeader, SelectField, StatusPill, TabCount, TabIcon, TextField, buttonClass, cardClass, primaryClass, tabClass, tabStripClass, IconTip, inputClass } from "@/components/app/kit";
 import { FormDrawer } from "@/components/app/form-drawer";
@@ -194,6 +196,9 @@ function useChoices(api: ApiClient) {
 
 // ---- 03-02 Directory ----
 
+/** UX-B-013: the most people one bulk action takes (the API's limit, D-80 (13)). */
+const BULK_MAX = 200;
+
 type Query = { q?: string; status?: EmployeeStatus; branchId?: string; departmentId?: string; sort?: DirectorySort };
 
 // The directory's two views (Employees.dc.html `.tview`, `.tcards`; UX-B-014). The choice is
@@ -299,10 +304,19 @@ export function EmployeeDirectory({
   startAdding = false,
   header,
   canExport = false,
+  canAnnounce = false,
+  canManageDocuments = false,
+  canManageUsers = false,
 }: {
   api: ApiClient;
   canViewRecords: boolean;
   canManage: boolean;
+  /** UX-B-013 (D-80 (13)): the bulk actions each right allows: Announce (announcements.manage),
+   * Send document request (employees.documents.manage), Revoke portal access (users.manage);
+   * Assign manager and Move branch come with canManage. */
+  canAnnounce?: boolean;
+  canManageDocuments?: boolean;
+  canManageUsers?: boolean;
   /** D-75 (UX-B-011): Export, the whole directory as a private CSV file, for employees.export holders. */
   canExport?: boolean;
   /** Opened from the top bar's quick action (IMP-075); only for someone who may add. */
@@ -328,6 +342,8 @@ export function EmployeeDirectory({
   const generation = useRef(0);
   const toolbarId = useId();
   const [view, setView] = useDirectoryView();
+  const [selected, setSelected] = useState<Selected[]>([]);
+  const [bulk, setBulk] = useState<BulkKind | null>(null);
 
   const key = JSON.stringify(query);
   // The query the rows on screen answer; until the current one's answer arrives, the old
@@ -421,6 +437,26 @@ export function EmployeeDirectory({
   const statusCounts = page.kind === "ok" ? page.data.statusCounts : undefined;
   const countOf = (id: "" | EmployeeStatus) => (statusCounts ? (id ? statusCounts[id] : STATUSES.reduce((n, x) => n + (x.id ? statusCounts[x.id] : 0), 0)) : undefined);
   const showJoined = rows.some((x) => joinedOn(x));
+
+  // UX-B-013: the rows picked for a bulk action, in the order picked, at most 200 (the API's limit).
+  const bulkActions: SelectionAction[] = [
+    ...(canAnnounce ? [{ label: "Announce", icon: Megaphone, primary: true, onClick: () => setBulk("announce") }] : []),
+    ...(canManage
+      ? [
+          { label: "Assign manager", icon: UsersRound, onClick: () => setBulk("manager") },
+          { label: "Move branch", icon: Building2, onClick: () => setBulk("branch") },
+        ]
+      : []),
+    ...(canManageDocuments ? [{ label: "Send document request", icon: FolderInput, onClick: () => setBulk("document") }] : []),
+    ...(canManageUsers ? [{ label: "Revoke portal access", icon: Lock, danger: true, onClick: () => setBulk("revoke") }] : []),
+  ] as SelectionAction[];
+  const selectable = bulkActions.length > 0 && view === "table";
+  const picked = new Set(selected.map((s) => s.id));
+  const full = selected.length >= BULK_MAX;
+  const togglePerson = (x: EmployeeSummary, on: boolean) =>
+    setSelected((s) => (on ? (s.length >= BULK_MAX || s.some((y) => y.id === x.id) ? s : [...s, { id: x.id, name: x.displayName }]) : s.filter((y) => y.id !== x.id)));
+  const allOnScreen = rows.slice(0, BULK_MAX);
+  const everyPicked = rows.length > 0 && allOnScreen.every((x) => picked.has(x.id));
   const headings = ["Employee", "Department", "Designation", "Branch", "Manager", "Status", ...(showJoined ? ["Joined"] : [])];
 
   // Add employee beside the title (Employees.dc.html L2228, plus icon); inside the card only when
@@ -626,9 +662,23 @@ export function EmployeeDirectory({
             )
           ) : (
           <ScrollRegion label="Employees, scrollable">
-            <table aria-label="Employees" className={cn("w-full border-collapse text-[13px]", showJoined ? "min-w-[1000px]" : "min-w-[900px]")}>
+            <table aria-label="Employees" className={cn("w-full border-collapse text-[13px]", showJoined ? "min-w-[1040px]" : "min-w-[940px]")}>
               <thead className="bg-ac-surface-2">
                 <tr>
+                  {selectable && (
+                    <th scope="col" className={cn(thClass, "w-10 pr-0")}>
+                      <input
+                        type="checkbox"
+                        aria-label="Select all on screen"
+                        className="size-4 accent-(--ac-primary)"
+                        checked={everyPicked}
+                        ref={(el) => {
+                          if (el) el.indeterminate = selected.length > 0 && !everyPicked;
+                        }}
+                        onChange={(e) => setSelected(e.target.checked ? allOnScreen.map((x) => ({ id: x.id, name: x.displayName })) : [])}
+                      />
+                    </th>
+                  )}
                   {headings.map((h) => (
                     <th key={h} scope="col" className={thClass}>
                       {h}
@@ -645,14 +695,26 @@ export function EmployeeDirectory({
                 {/* No match is a row inside the table (Employees.dc.html L1184), not a second card (UX-B-049). */}
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={canViewRecords ? 7 : 6} className="px-4 py-10 text-center">
+                    <td colSpan={headings.length + (canViewRecords ? 1 : 0) + (selectable ? 1 : 0)} className="px-4 py-10 text-center">
                       <p className="text-[13px] font-semibold text-ac-fg">No one matches</p>
                       <p className="mt-1 text-[12px] text-ac-muted">Try another name, status or branch.</p>
                     </td>
                   </tr>
                 )}
                 {rows.map((x) => (
-                  <tr key={x.id}>
+                  <tr key={x.id} className={cn(picked.has(x.id) && "bg-ac-primary-soft/40")}>
+                    {selectable && (
+                      <td className={cn(tdClass, "w-10 pr-0")}>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${x.displayName}`}
+                          className="size-4 accent-(--ac-primary)"
+                          checked={picked.has(x.id)}
+                          disabled={full && !picked.has(x.id)}
+                          onChange={(e) => togglePerson(x, e.target.checked)}
+                        />
+                      </td>
+                    )}
                     <th scope="row" className={cn(tdClass, "text-left font-normal")}>
                       <span className="flex items-center gap-3">
                         <Avatar name={x.displayName} size="sm" />
@@ -741,6 +803,28 @@ export function EmployeeDirectory({
             setAdding(false);
             toasts.success({ title: "Employee added", description: `${x.displayName} added as ${x.employeeCode}. Send an invitation from their profile when they need to sign in.` });
             reload();
+          }}
+        />
+      )}
+      {selectable && (
+        <SelectionBar
+          count={selected.length}
+          noun={["person", "people"]}
+          selectAll={rows.length <= BULK_MAX ? { n: rows.length, onClick: () => setSelected(rows.map((x) => ({ id: x.id, name: x.displayName }))) } : undefined}
+          actions={bulkActions}
+          onClear={() => setSelected([])}
+        />
+      )}
+      {bulk && (
+        <BulkActionDialog
+          api={api}
+          kind={bulk}
+          selected={selected}
+          branches={choices?.branches ?? null}
+          onClose={(finished, changed) => {
+            setBulk(null);
+            if (finished) setSelected([]);
+            if (changed) reload();
           }}
         />
       )}

@@ -1,0 +1,256 @@
+# Shared response sets (YAML anchors; expanded when bundled).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+  public: &public
+    "429": *r429
+    default: *rDefault
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  cursor: &cursor
+    $ref: "../components/common.yaml#/parameters/Cursor"
+  limit: &limit
+    $ref: "../components/common.yaml#/parameters/Limit"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+
+_recordsManage: &recordsManage
+  permission: employees.records.manage
+  scopes: [branch, all]
+  resourceCheck: Every selected person must be in one of the caller's branches (branch) or the company (all); others are skipped as not_found.
+_bulkResponses: &bulkResponses
+  "200":
+    description: >-
+      What happened to each person, in the order given: done, or skipped with the reason. One
+      person's refusal never stops the others.
+    headers: *requestId
+    content:
+      application/json:
+        schema:
+          $ref: "../components/bulk-people.yaml#/BulkActionResult"
+        example:
+          done: 1
+          skipped: 1
+          announcementId: null
+          results:
+            - { employeeId: 00000000-0000-7000-8000-0000000000a5, name: Asha A, outcome: done, reason: null }
+            - { employeeId: 00000000-0000-7000-8000-0000000000a6, name: null, outcome: skipped, reason: not_found }
+  "422": *r422
+
+bulk-announce:
+  post:
+    operationId: bulkAnnounce
+    tags: [People]
+    summary: Announce to the selected people
+    description: >-
+      UX-B-013 (D-80 (13)): publishes an announcement now to the selected people only (audience
+      kind people), in their feed and notified (by email too when asked). At most 200 people; a
+      person the caller cannot see is skipped (not_found), as one who has left (exited). Each
+      person is audited (employee.bulk_action) and the post as any (announcement.created).
+    security: *unsafe
+    x-acube-authorization:
+      permission: announcements.manage
+      scopes: [all]
+      resourceCheck: Every selected person must be an employee of the caller's company; others are skipped as not_found.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: employee.bulk_action
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/bulk-people.yaml#/BulkAnnounce"
+          example: { employeeIds: [00000000-0000-7000-8000-0000000000a5], title: Team offsite, body: The team offsite is on 9 January., emailRequested: false }
+    responses:
+      <<: [*guarded, *bulkResponses]
+
+bulk-manager:
+  post:
+    operationId: bulkAssignManager
+    tags: [People]
+    summary: Assign a reporting manager to the selected people
+    description: >-
+      UX-B-013 (D-80 (13)): a new position for each person from the date, the same branch,
+      department and designation with the new manager, as one person's change (the current one
+      ends the day before). Skipped: not_found (outside the caller's branches), exited,
+      no_position, self_manager (the manager themself), same_manager, not_after_current. At most
+      200 people; each audited (employee.bulk_action, and employee.position_changed when done).
+    security: *unsafe
+    x-acube-authorization: *recordsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: employee.bulk_action
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/bulk-people.yaml#/BulkAssignManager"
+          example: { employeeIds: [00000000-0000-7000-8000-0000000000a5], managerId: 00000000-0000-7000-8000-0000000000a7, effectiveFrom: "2027-01-01" }
+    responses:
+      <<: [*guarded, *bulkResponses]
+
+bulk-branch:
+  post:
+    operationId: bulkMoveBranch
+    tags: [People]
+    summary: Move the selected people to a branch
+    description: >-
+      UX-B-013 (D-80 (13)): a new position for each person from the date, in the branch, with the
+      same department, designation and manager, as one person's transfer. The branch must be
+      active and within the caller's grant. Skipped: not_found, exited, no_position, same_branch,
+      not_after_current. At most 200 people; each audited.
+    security: *unsafe
+    x-acube-authorization: *recordsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: employee.bulk_action
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/bulk-people.yaml#/BulkMoveBranch"
+          example: { employeeIds: [00000000-0000-7000-8000-0000000000a5], branchId: 00000000-0000-7000-8000-0000000000a2, effectiveFrom: "2027-01-01" }
+    responses:
+      <<: [*guarded, *bulkResponses]
+
+bulk-document-request:
+  post:
+    operationId: bulkRequestDocument
+    tags: [People]
+    summary: Ask the selected people to upload a document
+    description: >-
+      UX-B-013 (D-80 (13); migration 00275): an open request a person for the document type (any
+      but the Aadhaar card) with an optional note, and a notification (document.requested). The
+      request is fulfilled when the person adds a document of that type. Skipped: not_found
+      (outside the caller's documents grant), exited, already_requested (one open a type). At
+      most 200 people; each audited.
+    security: *unsafe
+    x-acube-authorization:
+      permission: employees.documents.manage
+      scopes: [branch, all]
+      resourceCheck: Every selected person must be in one of the caller's branches (branch) or the company (all); others are skipped as not_found.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: employee.bulk_action
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/bulk-people.yaml#/BulkDocumentRequest"
+          example: { employeeIds: [00000000-0000-7000-8000-0000000000a5], documentType: address_proof, note: Your current address }
+    responses:
+      <<: [*guarded, *bulkResponses]
+
+bulk-revoke-access:
+  post:
+    operationId: bulkRevokeAccess
+    tags: [People]
+    summary: Revoke the selected people's portal access
+    description: >-
+      UX-B-013 (D-80 (13)): disables sign-in (reason left_company) and ends every session, as
+      Disable sign-in, only for people with an exit date. Skipped: not_found, no_exit_date,
+      no_account, already_disabled, refused (the account rules refuse it, for example the last
+      administrator or someone the caller cannot outrank). At most 200 people; each audited
+      (employee.bulk_action, and user.disabled when done).
+    security: *unsafe
+    x-acube-authorization:
+      permission: users.manage
+      scopes: [all]
+      resourceCheck: Every selected person must be an employee of the caller's company; others are skipped as not_found.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: employee.bulk_action
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/bulk-people.yaml#/BulkPeople"
+          example: { employeeIds: [00000000-0000-7000-8000-0000000000a5] }
+    responses:
+      <<: [*guarded, *bulkResponses]
+
+me-document-requests:
+  get:
+    operationId: listMyDocumentRequests
+    tags: [My account]
+    summary: Documents HR asked me to upload
+    description: UX-B-013 (00275) the caller's open document requests, newest first.
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: The caller's own requests only.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The open requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/bulk-people.yaml#/DocumentRequestList"
+            example:
+              data:
+                - { id: 00000000-0000-7000-8000-0000000000d1, documentType: address_proof, note: Your current address, requestedAt: "2026-12-27T05:00:00Z" }

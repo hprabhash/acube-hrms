@@ -29,17 +29,34 @@ export function DirectoryScreen({
   startAdding,
   header,
   canExport = false,
+  canAnnounce = false,
+  canManageDocuments = false,
+  canManageUsers = false,
 }: {
   csrfToken: string;
   canViewRecords: boolean;
   canManage: boolean;
+  /** UX-B-013: the bulk actions' rights. */
+  canAnnounce?: boolean;
+  canManageDocuments?: boolean;
+  canManageUsers?: boolean;
   startAdding?: boolean;
   header?: { title: string; description?: ReactNode; actions?: ReactNode };
   /** D-75: the directory export, for employees.export holders. */
   canExport?: boolean;
 }) {
   return (
-    <EmployeeDirectory api={useApi(csrfToken)} canViewRecords={canViewRecords} canManage={canManage} startAdding={startAdding} header={header} canExport={canExport} />
+    <EmployeeDirectory
+      api={useApi(csrfToken)}
+      canViewRecords={canViewRecords}
+      canManage={canManage}
+      startAdding={startAdding}
+      header={header}
+      canExport={canExport}
+      canAnnounce={canAnnounce}
+      canManageDocuments={canManageDocuments}
+      canManageUsers={canManageUsers}
+    />
   );
 }
 

@@ -130,7 +130,9 @@ func readPost(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Announc
 
 const feedSelect = `SELECT a.id, a.title, a.body, ` + audienceCols + `, a.pinned, a.icon, coalesce(a.published_at, a.publish_at), r.read_at` + audienceJoins + `
 	LEFT JOIN announcement_reads r ON r.tenant_id = a.tenant_id AND r.announcement_id = a.id AND r.user_id = app.current_user_id()
-	WHERE app.announcement_state(a.status, a.publish_at) = 'published' AND app.bound_user_in_audience(a.audience_kind, a.branch_id, a.department_id) `
+	WHERE app.announcement_state(a.status, a.publish_at) = 'published'
+	  AND (app.bound_user_in_audience(a.audience_kind, a.branch_id, a.department_id)
+	       OR (a.audience_kind = 'people' AND app.bound_user_is_recipient(a.id))) `
 
 func readFeed(ctx context.Context, tx db.Tx, where string, args ...any) ([]api.FeedAnnouncement, error) {
 	rows, err := tx.Query(ctx, feedSelect+where+` ORDER BY a.pinned DESC, coalesce(a.published_at, a.publish_at) DESC, a.id DESC`, args...)
@@ -320,6 +322,22 @@ func check(ctx context.Context, tx db.Tx, in api.AnnouncementInput) (fields, err
 // notifyPublished tells the post's audience, less its publisher, that it is out (IMP-135): in the
 // app always, by email only when HR asked for it (KL-108). A scheduled post that comes out on its
 // own is notified by the worker's job instead (app.announcements_due_run, Z-45b).
+// recipients are the user accounts of a post's selected people.
+func recipients(ctx context.Context, tx db.Tx, id openapi_types.UUID) ([]string, error) {
+	rows, err := tx.Query(ctx, `SELECT e.user_id::text FROM announcement_recipients r
+		JOIN employees e ON e.tenant_id = r.tenant_id AND e.id = r.employee_id
+		WHERE r.announcement_id = $1 AND e.user_id IS NOT NULL ORDER BY 1`, id)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+// NotifyPublished tells a published post's audience (UX-B-013: the directory's Announce too).
+func NotifyPublished(ctx context.Context, tx db.Tx, b db.Binding, id openapi_types.UUID) error {
+	return notifyPublished(ctx, tx, b, id)
+}
+
 func notifyPublished(ctx context.Context, tx db.Tx, b db.Binding, id openapi_types.UUID) error {
 	var kind string
 	var branch, department *string
@@ -336,6 +354,9 @@ func notifyPublished(ctx context.Context, tx db.Tx, b db.Binding, id openapi_typ
 		people, err = module.Audience(ctx, tx, module.AudienceBranch, branch)
 	case "department":
 		people, err = module.Audience(ctx, tx, module.AudienceDepartment, department)
+	case "people":
+		// UX-B-013: the people the directory's Announce selected (00275).
+		people, err = recipients(ctx, tx, id)
 	default:
 		people, err = module.Audience(ctx, tx, module.AudienceEveryone, nil)
 	}

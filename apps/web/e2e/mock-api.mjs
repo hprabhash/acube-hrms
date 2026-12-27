@@ -2295,6 +2295,8 @@ Object.assign(LISTS, {
   },
   // Documents (IMP-120): every status, a long file name and a long review note.
   "/api/v1/me/documents": { data: documents(false) },
+  // UX-B-013: a document HR asked for from the directory's bulk bar.
+  "/api/v1/me/document-requests": { data: [{ id: "0190a0a0-0000-7000-8000-00000000d0r1", documentType: "address_proof", note: "Your current address, for the branch move", requestedAt: "2026-12-14T05:00:00Z" }] },
   [`/api/v1/employees/${id(802)}/documents`]: { data: documents(true) },
   [`/api/v1/employees/${id(802)}/pan`]: { status: "operative", masked: "•••••3412K", updatedAt: "2026-10-01T05:00:00Z" },
   [`/api/v1/employees/${id(802)}/pt-exemption`]: { class: null, updatedAt: null },

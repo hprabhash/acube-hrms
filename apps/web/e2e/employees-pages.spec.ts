@@ -39,6 +39,35 @@ test("the directory's card view and its switch", async ({ page }, info) => {
   await expect(main.getByRole("table", { name: "Employees" })).toBeVisible();
 });
 
+// UX-B-013: the bulk bar over the selected rows, and an action's dialog, at every size.
+test("the directory's bulk bar", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/hr/employees");
+  const main = page.getByRole("main");
+  if ((page.viewportSize()?.width ?? 0) < 720) await main.getByRole("button", { name: "Table view" }).click({ timeout: 15_000 });
+  const table = main.getByRole("table", { name: "Employees" });
+  const boxes = table.getByRole("checkbox", { name: /^Select (?!all)/ });
+  await boxes.nth(0).check({ timeout: 15_000 });
+  await boxes.nth(1).check();
+  const bar = page.getByRole("toolbar", { name: "Bulk actions for 2 people" });
+  await expect(bar).toBeVisible();
+  // The bar floats inside the screen and never widens the page.
+  const box = await bar.boundingBox();
+  expect(box && box.x >= 0 && box.x + box.width <= (page.viewportSize()?.width ?? 0) + 1).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-directory-bulk.png` });
+  await bar.getByRole("button", { name: "Move branch" }).click();
+  const dialog = page.getByRole("dialog", { name: "Move 2 people to a branch" });
+  await expect(dialog.getByLabel("Branch")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-directory-bulk-move.png` });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await bar.getByRole("button", { name: "Clear selection" }).click();
+  await expect(page.getByRole("toolbar", { name: /^Bulk actions/ })).toHaveCount(0);
+});
+
 test("the add-employee dialog fits", async ({ page }, info) => {
   await signInAs(page, "e2e-admin");
   await page.goto("/hr/employees");
@@ -132,6 +161,8 @@ test("documents: HR's tab with review actions, and my documents with the upload 
   await page.goto("/me/profile/documents");
   await expect(main.getByRole("table", { name: "Documents" })).toContainText("university seal", { timeout: 15_000 });
   await expect(main.getByRole("button", { name: /^Verify/ })).toHaveCount(0);
+  // UX-B-013: what HR asked for from the directory.
+  await expect(main.getByRole("region", { name: "HR asked you to upload" })).toContainText("Address proof");
   await expectClean(page);
   await page.screenshot({ path: `${DOCS}/${info.project.name}-mine.png`, fullPage: true });
   await main.getByRole("button", { name: "Upload document" }).click();

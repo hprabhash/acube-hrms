@@ -55,3 +55,10 @@ export const rejectDocument = (api: ApiClient, employeeId: string, documentId: s
 /** A short-lived link; each request is audited. */
 export const downloadLink = (api: ApiClient, fileId: string) =>
   call<DownloadLink>(() => api.GET("/files/{fileId}/download-link", { params: { path: { fileId } } }));
+
+/** UX-B-013 (00275): the documents HR asked the person to upload, not yet added. */
+export type DocumentRequest = Schemas["DocumentRequest"];
+export const listMyDocumentRequests = async (api: ApiClient): Promise<Result<DocumentRequest[]>> => {
+  const r = await call<{ data: readonly DocumentRequest[] }>(() => api.GET("/me/document-requests"));
+  return r.kind === "ok" ? { kind: "ok", data: Array.from(r.data.data) } : r;
+};

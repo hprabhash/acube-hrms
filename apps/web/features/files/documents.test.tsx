@@ -57,6 +57,19 @@ describe("DocumentsPanel", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("lists the documents HR asked the person for, on their own page only (UX-B-013)", async () => {
+    const asked = (c: Call): Reply | undefined =>
+      c.url === "/me/document-requests" ? [200, { data: [{ id: "r1", documentType: "address_proof", note: "Your current address", requestedAt: "2026-12-27T05:00:00Z" }] }] : undefined;
+    const { container } = render(<DocumentsPanel api={fake(asked).api} scope={{ kind: "me" }} canUpload />);
+    const box = await screen.findByRole("region", { name: "HR asked you to upload" });
+    expect(within(box).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Address proof · Your current address"]);
+    expect(await axeViolations(container)).toEqual([]);
+    const hr = fake(asked);
+    render(<DocumentsPanel api={hr.api} scope={{ kind: "employee", employeeId: "e1" }} canUpload />);
+    await screen.findAllByRole("table", { name: "Documents" });
+    expect(hr.calls.some((c) => c.url === "/me/document-requests")).toBe(false);
+  });
+
   it("shows an empty state that invites an upload, and an error with a retry", async () => {
     render(<DocumentsPanel api={fake(undefined, []).api} scope={{ kind: "me" }} canUpload />);
     expect(await screen.findByText("No documents yet")).toBeTruthy();

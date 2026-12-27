@@ -35,6 +35,8 @@ function shortWhen(iso: string, timeZone: string, now: Date): string {
 /** The design's audience words (L1955-1961): "All branches" for everyone, else the name. */
 export function audienceWords(a: Audience): string {
   if (a.kind === "all") return "All branches";
+  // UX-B-013: a post the directory's Announce sent to selected people.
+  if (a.kind === "people") return "Selected people";
   return a.name ?? (a.kind === "branch" ? "A branch" : "A department");
 }
 
@@ -133,7 +135,8 @@ export function fromPost(p: Post, timeZone: string): Draft {
   return {
     title: p.title,
     body: p.body,
-    audience: p.audience.kind === "all" || !p.audience.id ? { kind: "all" } : { kind: p.audience.kind, id: p.audience.id },
+    // A post to selected people is published at once, so it is never edited; were it, it would go to everyone.
+    audience: p.audience.kind === "all" || p.audience.kind === "people" || !p.audience.id ? { kind: "all" } : { kind: p.audience.kind, id: p.audience.id },
     when: p.status === "scheduled" ? "schedule" : "draft",
     publishAt: p.status === "scheduled" && p.publishAt ? isoToZoned(p.publishAt, timeZone) : "",
     pinned: p.pinned,

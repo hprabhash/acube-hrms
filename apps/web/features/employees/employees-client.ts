@@ -129,3 +129,35 @@ export const listMyBankAccounts = async (api: ApiClient): Promise<Result<BankAcc
   const r = await call<{ data: readonly BankAccount[] }>(() => api.GET("/me/bank-accounts"));
   return r.kind === "ok" ? { kind: "ok", data: Array.from(r.data.data) } : r;
 };
+
+// UX-B-013 (D-80 (13)): the directory's bulk actions, each person done or skipped with the reason.
+export type BulkResult = Schemas["BulkActionResult"];
+export type BulkSkipReason = Schemas["BulkSkipReason"];
+export type RequestableDocumentType = Schemas["RequestableDocumentType"];
+const once = () => ({ header: { "Idempotency-Key": crypto.randomUUID() } });
+export const bulkAnnounce = (api: ApiClient, body: Schemas["BulkAnnounce"]) =>
+  call<BulkResult>(() => api.POST("/employees/bulk/announce", { params: once(), body }));
+export const bulkAssignManager = (api: ApiClient, body: Schemas["BulkAssignManager"]) =>
+  call<BulkResult>(() => api.POST("/employees/bulk/manager", { params: once(), body }));
+export const bulkMoveBranch = (api: ApiClient, body: Schemas["BulkMoveBranch"]) =>
+  call<BulkResult>(() => api.POST("/employees/bulk/branch", { params: once(), body }));
+export const bulkRequestDocument = (api: ApiClient, body: Schemas["BulkDocumentRequest"]) =>
+  call<BulkResult>(() => api.POST("/employees/bulk/document-request", { params: once(), body }));
+export const bulkRevokeAccess = (api: ApiClient, employeeIds: string[]) =>
+  call<BulkResult>(() => api.POST("/employees/bulk/revoke-access", { params: once(), body: { employeeIds } }));
+
+/** Why a person was skipped, in words. */
+export const SKIP_WORDS: Record<BulkSkipReason, string> = {
+  not_found: "Outside your access",
+  exited: "Has left the company",
+  no_position: "No position today",
+  self_manager: "Is the new manager",
+  same_manager: "Already reports to them",
+  same_branch: "Already in that branch",
+  not_after_current: "Their current position starts on or after that date",
+  already_requested: "Already asked for this document",
+  no_account: "Has no sign-in account",
+  no_exit_date: "No exit date: start the exit first",
+  already_disabled: "Sign-in already disabled",
+  refused: "The account rules refuse it",
+};

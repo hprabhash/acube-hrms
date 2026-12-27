@@ -3135,6 +3135,106 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employees/bulk/announce": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Announce to the selected people
+         * @description UX-B-013 (D-80 (13)): publishes an announcement now to the selected people only (audience kind people), in their feed and notified (by email too when asked). At most 200 people; a person the caller cannot see is skipped (not_found), as one who has left (exited). Each person is audited (employee.bulk_action) and the post as any (announcement.created).
+         */
+        readonly post: operations["bulkAnnounce"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/bulk/branch": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Move the selected people to a branch
+         * @description UX-B-013 (D-80 (13)): a new position for each person from the date, in the branch, with the same department, designation and manager, as one person's transfer. The branch must be active and within the caller's grant. Skipped: not_found, exited, no_position, same_branch, not_after_current. At most 200 people; each audited.
+         */
+        readonly post: operations["bulkMoveBranch"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/bulk/document-request": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Ask the selected people to upload a document
+         * @description UX-B-013 (D-80 (13); migration 00275): an open request a person for the document type (any but the Aadhaar card) with an optional note, and a notification (document.requested). The request is fulfilled when the person adds a document of that type. Skipped: not_found (outside the caller's documents grant), exited, already_requested (one open a type). At most 200 people; each audited.
+         */
+        readonly post: operations["bulkRequestDocument"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/bulk/manager": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Assign a reporting manager to the selected people
+         * @description UX-B-013 (D-80 (13)): a new position for each person from the date, the same branch, department and designation with the new manager, as one person's change (the current one ends the day before). Skipped: not_found (outside the caller's branches), exited, no_position, self_manager (the manager themself), same_manager, not_after_current. At most 200 people; each audited (employee.bulk_action, and employee.position_changed when done).
+         */
+        readonly post: operations["bulkAssignManager"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/bulk/revoke-access": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Revoke the selected people's portal access
+         * @description UX-B-013 (D-80 (13)): disables sign-in (reason left_company) and ends every session, as Disable sign-in, only for people with an exit date. Skipped: not_found, no_exit_date, no_account, already_disabled, refused (the account rules refuse it, for example the last administrator or someone the caller cannot outrank). At most 200 people; each audited (employee.bulk_action, and user.disabled when done).
+         */
+        readonly post: operations["bulkRevokeAccess"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employees/exports": {
         readonly parameters: {
             readonly query?: never;
@@ -5638,6 +5738,26 @@ export type paths = {
          * @description A pending request only; anything else is a 409 not_cancellable (Z-30b).
          */
         readonly post: operations["cancelMyCompOff"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/document-requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Documents HR asked me to upload
+         * @description UX-B-013 (00275) the caller's open document requests, newest first.
+         */
+        readonly get: operations["listMyDocumentRequests"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -12817,11 +12937,11 @@ export type components = {
         readonly AnnouncementAudience: {
             /**
              * Format: uuid
-             * @description The branch or department; null for everyone.
+             * @description The branch or department; null for everyone and for selected people.
              */
             readonly id: string | null;
             readonly kind: components["schemas"]["AudienceKind"];
-            /** @description The branch's or department's name; null for everyone. */
+            /** @description The branch's or department's name; null for everyone and for selected people. */
             readonly name: string | null;
         };
         readonly AnnouncementAudienceInput: {
@@ -13984,10 +14104,10 @@ export type components = {
             readonly workFromHome?: number;
         };
         /**
-         * @description Everyone in the company, one branch, or one department (the employee's current position).
+         * @description Everyone in the company, one branch, one department (the employee's current position), or people selected in the directory (UX-B-013; set only by bulkAnnounce, never by the editor).
          * @enum {string}
          */
-        readonly AudienceKind: "all" | "branch" | "department";
+        readonly AudienceKind: "all" | "branch" | "department" | "people";
         readonly AuditChange: {
             /** @description The value after; null when it was cleared. */
             readonly after: unknown;
@@ -14295,6 +14415,56 @@ export type components = {
             /** @description Whether the branch's Professional Tax registration is recorded in the company's legal details. */
             readonly ptRegistered: boolean;
         };
+        readonly BulkActionResult: {
+            /**
+             * Format: uuid
+             * @description The announcement published to the people (bulkAnnounce); null otherwise or when no one was left.
+             */
+            readonly announcementId: string | null;
+            readonly done: number;
+            readonly results: readonly {
+                /** Format: uuid */
+                readonly employeeId: string;
+                /** @description The person's name; null when skipped as not_found. */
+                readonly name: string | null;
+                readonly outcome: components["schemas"]["BulkOutcome"];
+                readonly reason: components["schemas"]["BulkSkipReason"] | null;
+            }[];
+            readonly skipped: number;
+        };
+        readonly BulkAnnounce: {
+            /** @description Plain text. */
+            readonly body: string;
+            readonly emailRequested: boolean;
+            readonly employeeIds: components["schemas"]["employeeIds"];
+            readonly title: string;
+        };
+        readonly BulkAssignManager: {
+            /** Format: date */
+            readonly effectiveFrom: string;
+            readonly employeeIds: components["schemas"]["employeeIds"];
+            /** Format: uuid */
+            readonly managerId: string;
+        };
+        readonly BulkDocumentRequest: {
+            readonly documentType: components["schemas"]["RequestableDocumentType"];
+            readonly employeeIds: components["schemas"]["employeeIds"];
+            readonly note?: string;
+        };
+        readonly BulkMoveBranch: {
+            /** Format: uuid */
+            readonly branchId: string;
+            /** Format: date */
+            readonly effectiveFrom: string;
+            readonly employeeIds: components["schemas"]["employeeIds"];
+        };
+        /** @enum {string} */
+        readonly BulkOutcome: "done" | "skipped";
+        readonly BulkPeople: {
+            readonly employeeIds: readonly string[];
+        };
+        /** @enum {string} */
+        readonly BulkSkipReason: "not_found" | "exited" | "no_position" | "self_manager" | "same_manager" | "same_branch" | "not_after_current" | "already_requested" | "no_account" | "no_exit_date" | "already_disabled" | "refused";
         /** @description A business limit: at most perUnit a km, night or day (Z-26a; D-18 (1)). A claim above the rate times its quantity is flagged, not refused; approving the excess needs a reason. Null without one; on an update, leaving it out removes it. */
         readonly BusinessLimit: {
             readonly perUnit: components["schemas"]["Rupees"];
@@ -15069,6 +15239,17 @@ export type components = {
             /** Format: uuid */
             readonly userId: string;
         };
+        readonly DocumentRequest: {
+            readonly documentType: components["schemas"]["RequestableDocumentType"];
+            /** Format: uuid */
+            readonly id: string;
+            readonly note: string | null;
+            /** Format: date-time */
+            readonly requestedAt: string;
+        };
+        readonly DocumentRequestList: {
+            readonly data: readonly components["schemas"]["DocumentRequest"][];
+        };
         /**
          * @description `pending_review` when the employee uploaded it (or a manager, on their own record); `verified` when a documents manager uploaded or verified it; `rejected` with a note.
          * @enum {string}
@@ -15314,6 +15495,7 @@ export type components = {
         readonly EmployeeIdPrefixPut: {
             readonly prefix: string;
         };
+        readonly employeeIds: readonly string[];
         /** @description Z-41a (owner decision D-32) the employee ID prefix, the next code and the lock. */
         readonly EmployeeIdSettings: {
             /** @description True once the company has an employee; the prefix then never changes. */
@@ -20319,6 +20501,11 @@ export type components = {
             readonly sendTime: string;
             readonly weekday?: number | null;
         };
+        /**
+         * @description A document type HR may ask for (the Aadhaar card has its own consented flow).
+         * @enum {string}
+         */
+        readonly RequestableDocumentType: "offer_letter" | "appointment_letter" | "pan_card" | "passport" | "degree_certificate" | "experience_letter" | "relieving_letter" | "address_proof" | "bank_proof" | "other";
         readonly RequestPerson: {
             readonly displayName: string;
             /** Format: uuid */
@@ -34469,6 +34656,320 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly bulkAnnounce: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeIds": [
+                 *         "00000000-0000-7000-8000-0000000000a5"
+                 *       ],
+                 *       "title": "Team offsite",
+                 *       "body": "The team offsite is on 9 January.",
+                 *       "emailRequested": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["BulkAnnounce"];
+            };
+        };
+        readonly responses: {
+            /** @description What happened to each person, in the order given: done, or skipped with the reason. One person's refusal never stops the others. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "done": 1,
+                     *       "skipped": 1,
+                     *       "announcementId": null,
+                     *       "results": [
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *           "name": "Asha A",
+                     *           "outcome": "done",
+                     *           "reason": null
+                     *         },
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a6",
+                     *           "name": null,
+                     *           "outcome": "skipped",
+                     *           "reason": "not_found"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["BulkActionResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly bulkMoveBranch: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeIds": [
+                 *         "00000000-0000-7000-8000-0000000000a5"
+                 *       ],
+                 *       "branchId": "00000000-0000-7000-8000-0000000000a2",
+                 *       "effectiveFrom": "2027-01-01"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["BulkMoveBranch"];
+            };
+        };
+        readonly responses: {
+            /** @description What happened to each person, in the order given: done, or skipped with the reason. One person's refusal never stops the others. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "done": 1,
+                     *       "skipped": 1,
+                     *       "announcementId": null,
+                     *       "results": [
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *           "name": "Asha A",
+                     *           "outcome": "done",
+                     *           "reason": null
+                     *         },
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a6",
+                     *           "name": null,
+                     *           "outcome": "skipped",
+                     *           "reason": "not_found"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["BulkActionResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly bulkRequestDocument: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeIds": [
+                 *         "00000000-0000-7000-8000-0000000000a5"
+                 *       ],
+                 *       "documentType": "address_proof",
+                 *       "note": "Your current address"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["BulkDocumentRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description What happened to each person, in the order given: done, or skipped with the reason. One person's refusal never stops the others. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "done": 1,
+                     *       "skipped": 1,
+                     *       "announcementId": null,
+                     *       "results": [
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *           "name": "Asha A",
+                     *           "outcome": "done",
+                     *           "reason": null
+                     *         },
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a6",
+                     *           "name": null,
+                     *           "outcome": "skipped",
+                     *           "reason": "not_found"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["BulkActionResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly bulkAssignManager: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeIds": [
+                 *         "00000000-0000-7000-8000-0000000000a5"
+                 *       ],
+                 *       "managerId": "00000000-0000-7000-8000-0000000000a7",
+                 *       "effectiveFrom": "2027-01-01"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["BulkAssignManager"];
+            };
+        };
+        readonly responses: {
+            /** @description What happened to each person, in the order given: done, or skipped with the reason. One person's refusal never stops the others. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "done": 1,
+                     *       "skipped": 1,
+                     *       "announcementId": null,
+                     *       "results": [
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *           "name": "Asha A",
+                     *           "outcome": "done",
+                     *           "reason": null
+                     *         },
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a6",
+                     *           "name": null,
+                     *           "outcome": "skipped",
+                     *           "reason": "not_found"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["BulkActionResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly bulkRevokeAccess: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeIds": [
+                 *         "00000000-0000-7000-8000-0000000000a5"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["BulkPeople"];
+            };
+        };
+        readonly responses: {
+            /** @description What happened to each person, in the order given: done, or skipped with the reason. One person's refusal never stops the others. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "done": 1,
+                     *       "skipped": 1,
+                     *       "announcementId": null,
+                     *       "results": [
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *           "name": "Asha A",
+                     *           "outcome": "done",
+                     *           "reason": null
+                     *         },
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a6",
+                     *           "name": null,
+                     *           "outcome": "skipped",
+                     *           "reason": "not_found"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["BulkActionResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly exportEmployeeDirectory: {
         readonly parameters: {
             readonly query?: never;
@@ -44505,6 +45006,42 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyDocumentRequests: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The open requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000d1",
+                     *           "documentType": "address_proof",
+                     *           "note": "Your current address",
+                     *           "requestedAt": "2026-12-27T05:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["DocumentRequestList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

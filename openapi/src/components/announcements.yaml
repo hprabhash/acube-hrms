@@ -2,8 +2,10 @@
 # "IMP-115 and IMP-116"); no statutory or HR policy rule is involved.
 AudienceKind:
   type: string
-  enum: [all, branch, department]
-  description: Everyone in the company, one branch, or one department (the employee's current position).
+  enum: [all, branch, department, people]
+  description: >-
+    Everyone in the company, one branch, one department (the employee's current position), or
+    people selected in the directory (UX-B-013; set only by bulkAnnounce, never by the editor).
 AnnouncementStatus:
   type: string
   enum: [draft, scheduled, published, archived]
@@ -29,10 +31,10 @@ AnnouncementAudience:
     id:
       type: [string, "null"]
       format: uuid
-      description: The branch or department; null for everyone.
+      description: The branch or department; null for everyone and for selected people.
     name:
       type: [string, "null"]
-      description: The branch's or department's name; null for everyone.
+      description: The branch's or department's name; null for everyone and for selected people.
 AnnouncementAudienceInput:
   type: object
   additionalProperties: false

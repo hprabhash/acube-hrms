@@ -64,6 +64,9 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Se
             canManage={can("employees.records.manage")}
             startAdding={addNew === "1"}
             canExport={can("employees.export")}
+            canAnnounce={can("announcements.manage")}
+            canManageDocuments={can("employees.documents.manage")}
+            canManageUsers={can("users.manage")}
             header={{ title, description, actions: links }}
           />
         ) : (
