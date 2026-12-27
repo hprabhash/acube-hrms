@@ -183,6 +183,9 @@ func readWeek(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Timeshe
 	if w.Employee, err = person(ctx, tx, emp); err != nil {
 		return w, err
 	}
+	if w.TargetHours, err = weekTarget(ctx, tx, emp, ws); err != nil {
+		return w, err
+	}
 	if w.Entries, err = readEntries(ctx, tx, id, w.Rules.DonePercentEnabled); err != nil {
 		return w, err
 	}
@@ -204,6 +207,79 @@ func readWeek(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Timeshe
 	}
 	w.Approver, err = approverName(ctx, tx, emp, w.ApprovalRequestId)
 	return w, err
+}
+
+// weekTarget is UX-C-009 (D-78 (3)): the week's scheduled shift hours on its working days, net of
+// breaks, less published holidays and approved leave (half a day's hours for a half day); nil when
+// no shift applies to any day, or app.employee_shift_days gives the caller nothing for the person.
+func weekTarget(ctx context.Context, tx db.Tx, emp openapi_types.UUID, ws time.Time) (*float32, error) {
+	end := ws.AddDate(0, 0, 6)
+	rows, err := tx.Query(ctx, `SELECT work_date,
+	    CASE WHEN shift_id IS NULL OR NOT extract(isodow FROM work_date)::smallint = ANY (weekdays) THEN NULL
+	         WHEN kind = 'flexi' THEN net_minutes
+	         ELSE (extract(epoch FROM end_time - start_time) / 60)::int + CASE WHEN end_time < start_time THEN 1440 ELSE 0 END - break_minutes END
+	  FROM app.employee_shift_days($1, $2, $3)`, emp, ws, end)
+	if err != nil {
+		return nil, err
+	}
+	minutes := map[string]int{}
+	for rows.Next() {
+		var d time.Time
+		var m *int
+		if err := rows.Scan(&d, &m); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if m != nil && *m > 0 {
+			minutes[d.Format(time.DateOnly)] = *m
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(minutes) == 0 {
+		return nil, nil
+	}
+	cal, err := leave.ReadCalendar(ctx, tx, emp, ws, end)
+	if err != nil {
+		return nil, err
+	}
+	away := map[string]float64{} // the share of the day on approved leave: 1 or 0.5
+	lr, err := tx.Query(ctx, `SELECT start_date, end_date, start_half, end_half FROM app.attendance_leave_days($1, $2, $3)`, emp, ws, end)
+	if err != nil {
+		return nil, err
+	}
+	for lr.Next() {
+		var from, to time.Time
+		var sh, eh string
+		if err := lr.Scan(&from, &to, &sh, &eh); err != nil {
+			lr.Close()
+			return nil, err
+		}
+		for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
+			share := 1.0
+			if (d.Equal(from) && sh == "second_half") || (d.Equal(to) && eh == "first_half") {
+				share = 0.5
+			}
+			if k := d.Format(time.DateOnly); share > away[k] {
+				away[k] = share
+			}
+		}
+	}
+	lr.Close()
+	if err := lr.Err(); err != nil {
+		return nil, err
+	}
+	total := 0.0
+	for day, m := range minutes {
+		if _, holiday := cal.Holidays[day]; holiday {
+			continue
+		}
+		total += float64(m) * (1 - away[day])
+	}
+	h := float32(math.Round(total/60*100) / 100)
+	return &h, nil
 }
 
 // weekID is the caller's saved week starting ws, or nil.
@@ -235,6 +311,9 @@ func readMyWeek(ctx context.Context, tx db.Tx, me openapi_types.UUID, ws time.Ti
 	}
 	w.Overdue = time.Now().After(w.Rules.DeadlineAt)
 	if w.Employee, err = person(ctx, tx, me); err != nil {
+		return w, err
+	}
+	if w.TargetHours, err = weekTarget(ctx, tx, me, ws); err != nil {
 		return w, err
 	}
 	w.Approver, err = approverName(ctx, tx, me, nil)

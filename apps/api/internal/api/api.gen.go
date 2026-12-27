@@ -19697,6 +19697,9 @@ type TimesheetWeek struct {
 	Status      TimesheetStatus `json:"status"`
 	SubmittedAt *time.Time      `json:"submittedAt"`
 
+	// TargetHours UX-C-009 (D-78 (3)): the week's expected hours - the person's scheduled shift hours (net of breaks) on its working days, less published holidays and approved leave (half a day for a half day). Null when no shift applies to any day of the week, or the caller may not read the person's shifts.
+	TargetHours *float32 `json:"targetHours"`
+
 	// UpdatedAt When an entry or the week last changed ("All changes saved").
 	UpdatedAt *time.Time `json:"updatedAt"`
 

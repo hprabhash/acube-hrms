@@ -3,10 +3,9 @@
 // the checks before submitting and the recent weeks, plus the 4px-radius status badge the header band
 // and the recent weeks share (UX-C-003, UX-C-009 to UX-C-011).
 //
-// The design's donut ring and "Left to log" measure the week against a weekly target hours. A week
-// carries no such value for the employee (TimesheetWeek has the daily limit only), so both are left
-// out rather than drawn against an invented 40 h (UX-C-009; recorded as a gap). Day bars are scaled
-// against the week's daily limit, which the API does give.
+// The design's donut ring and "Left to log" measure the week against its target hours: the shift's
+// scheduled hours less holidays and approved leave, from the API (UX-C-009, D-78 (3)); without a
+// shift there is no target and both are left out. Day bars are scaled against the daily limit.
 import { Check, Info, X } from "lucide-react";
 import { LoadingRows, cardClass } from "@/components/app/kit";
 import type { Loaded } from "@/components/app/use-load";
@@ -107,6 +106,11 @@ export function WeekSummary({
             ? `+${hrs(diff)} over estimate`
             : `${hrs(-diff)} under estimate`;
   const over = diff > 0 && est > 0;
+  const target = week.targetHours != null && week.targetHours > 0 ? week.targetHours : null;
+  const pct = target ? Math.round((actual / target) * 100) : 0;
+  // The design's ring: r 34 in an 84 box, 9 wide; the arc stops at a full circle.
+  const C = 2 * Math.PI * 34;
+  const arc = Math.min(1, target ? actual / target : 0) * C;
   return (
     <section
       aria-labelledby="sum-h"
@@ -120,7 +124,30 @@ export function WeekSummary({
           {weekLabel(week.weekStart)} · {n} {n === 1 ? "entry" : "entries"}
         </p>
       </header>
-      <div className="flex flex-col gap-1.5 px-[18px]">
+      <div className="flex items-center gap-4 px-[18px]">
+        {target && (
+          <svg width="84" height="84" viewBox="0 0 84 84" role="img" aria-label={`${hrs(actual)} of ${hrs(target)}`} className="shrink-0">
+            <circle cx="42" cy="42" r="34" fill="none" strokeWidth="9" className="stroke-ac-surface-2" />
+            <circle
+              cx="42"
+              cy="42"
+              r="34"
+              fill="none"
+              strokeWidth="9"
+              strokeLinecap="round"
+              transform="rotate(-90 42 42)"
+              strokeDasharray={`${arc} ${C}`}
+              className="stroke-ac-c2 transition-[stroke-dasharray] duration-(--duration-slow) ease-(--ease-out)"
+            />
+            <text x="42" y="42" textAnchor="middle" fontSize="16" fontWeight="700" className="fill-ac-fg">
+              {`${pct}%`}
+            </text>
+            <text x="42" y="56" textAnchor="middle" fontSize="10" className="fill-ac-muted">
+              {`of ${hrs(target)}`}
+            </text>
+          </svg>
+        )}
+      <div className="flex flex-1 flex-col gap-1.5">
         <dl className="contents">
           <div className="flex items-baseline justify-between text-[12.5px] text-ac-muted">
             <dt>Actual</dt>
@@ -134,6 +161,12 @@ export function WeekSummary({
               {hrs(est)}
             </dd>
           </div>
+          {target && (
+            <div className="flex items-baseline justify-between text-[12.5px] text-ac-muted">
+              <dt>Left to log</dt>
+              <dd className="num text-[15px] font-bold text-ac-fg">{hrs(Math.max(0, target - actual))}</dd>
+            </div>
+          )}
         </dl>
         {variance && (
           <p
@@ -148,6 +181,8 @@ export function WeekSummary({
             {variance}
           </p>
         )}
+        {!target && <p className="text-[11.5px] text-ac-muted">No weekly target: no shift is set for this week.</p>}
+      </div>
       </div>
       <div
         role="img"

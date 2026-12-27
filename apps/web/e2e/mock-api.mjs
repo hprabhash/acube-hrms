@@ -1053,6 +1053,8 @@ const tsWeek = (ws) => ({
   updatedAt: `${plusDays(ws, 5)}T04:10:00Z`,
   approver: "Karthik Raman Subramanian Iyer",
   dailyLimitHours: 12,
+  // UX-C-009 (D-78 (3)): the shift's 5 days of 8 hours.
+  targetHours: 40,
   // IMP-161: the week's rules (due the next Monday 12:00 IST), submitted late, not reopened.
   rules: { version: 1, deadlineAt: `${plusDays(ws, 7)}T06:30:00Z`, noteAboveHours: 9, donePercentEnabled: false, reopenEnabled: true },
   late: true,

@@ -127,7 +127,7 @@ TimesheetReopened:
       type: string
 TimesheetWeek:
   type: object
-  required: [id, employee, weekStart, status, approvalRequestId, decisionComment, submittedAt, updatedAt, approver, dailyLimitHours, entries, rules, late, overdue, reopened, canReopen, canWithdraw, queries]
+  required: [id, employee, weekStart, status, approvalRequestId, decisionComment, submittedAt, updatedAt, approver, dailyLimitHours, targetHours, entries, rules, late, overdue, reopened, canReopen, canWithdraw, queries]
   properties:
     id:
       type: [string, "null"]
@@ -158,6 +158,13 @@ TimesheetWeek:
     dailyLimitHours:
       type: number
       description: The most actual hours a day (12, provisional; BR-TIM-001).
+    targetHours:
+      type: [number, "null"]
+      minimum: 0
+      description: >-
+        UX-C-009 (D-78 (3)): the week's expected hours - the person's scheduled shift hours (net of breaks)
+        on its working days, less published holidays and approved leave (half a day for a half day). Null when
+        no shift applies to any day of the week, or the caller may not read the person's shifts.
     entries:
       type: array
       items:

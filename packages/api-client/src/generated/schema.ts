@@ -22413,6 +22413,8 @@ export type components = {
             readonly status: components["schemas"]["TimesheetStatus"];
             /** Format: date-time */
             readonly submittedAt: string | null;
+            /** @description UX-C-009 (D-78 (3)): the week's expected hours - the person's scheduled shift hours (net of breaks) on its working days, less published holidays and approved leave (half a day for a half day). Null when no shift applies to any day of the week, or the caller may not read the person's shifts. */
+            readonly targetHours: number | null;
             /**
              * Format: date-time
              * @description When an entry or the week last changed ("All changes saved").
@@ -49005,6 +49007,7 @@ export interface operations {
                      *       "updatedAt": "2026-12-01T08:01:00Z",
                      *       "approver": "Priya Venkatesh",
                      *       "dailyLimitHours": 12,
+                     *       "targetHours": 40,
                      *       "entries": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000f8",
@@ -49088,6 +49091,7 @@ export interface operations {
                      *       "updatedAt": "2026-12-01T08:01:00Z",
                      *       "approver": "Priya Venkatesh",
                      *       "dailyLimitHours": 12,
+                     *       "targetHours": 40,
                      *       "entries": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000f8",
@@ -49292,6 +49296,7 @@ export interface operations {
                      *       "updatedAt": "2026-12-01T08:01:00Z",
                      *       "approver": "Priya Venkatesh",
                      *       "dailyLimitHours": 12,
+                     *       "targetHours": 40,
                      *       "entries": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000f8",
@@ -49375,6 +49380,7 @@ export interface operations {
                      *       "updatedAt": "2026-12-01T08:01:00Z",
                      *       "approver": "Priya Venkatesh",
                      *       "dailyLimitHours": 12,
+                     *       "targetHours": 40,
                      *       "entries": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000f8",
@@ -67129,6 +67135,7 @@ export interface operations {
                      *       "updatedAt": "2026-12-01T08:01:00Z",
                      *       "approver": "Priya Venkatesh",
                      *       "dailyLimitHours": 12,
+                     *       "targetHours": 40,
                      *       "entries": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000f8",
@@ -67318,6 +67325,7 @@ export interface operations {
                      *       "updatedAt": "2026-12-01T08:01:00Z",
                      *       "approver": "Priya Venkatesh",
                      *       "dailyLimitHours": 12,
+                     *       "targetHours": 40,
                      *       "entries": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000f8",

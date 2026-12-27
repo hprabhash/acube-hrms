@@ -25350,6 +25350,7 @@
          "updatedAt": "2026-12-01T08:01:00Z",
          "approver": "Priya Venkatesh",
          "dailyLimitHours": 12,
+         "targetHours": 40,
          "entries": [
           {
            "id": "00000000-0000-7000-8000-0000000000f8",
@@ -25681,6 +25682,7 @@
          "updatedAt": "2026-12-01T08:01:00Z",
          "approver": "Priya Venkatesh",
          "dailyLimitHours": 12,
+         "targetHours": 40,
          "entries": [
           {
            "id": "00000000-0000-7000-8000-0000000000f8",
@@ -25805,6 +25807,7 @@
          "updatedAt": "2026-12-01T08:01:00Z",
          "approver": "Priya Venkatesh",
          "dailyLimitHours": 12,
+         "targetHours": 40,
          "entries": [
           {
            "id": "00000000-0000-7000-8000-0000000000f8",
@@ -25929,6 +25932,7 @@
          "updatedAt": "2026-12-01T08:01:00Z",
          "approver": "Priya Venkatesh",
          "dailyLimitHours": 12,
+         "targetHours": 40,
          "entries": [
           {
            "id": "00000000-0000-7000-8000-0000000000f8",
@@ -26590,6 +26594,7 @@
          "updatedAt": "2026-12-01T08:01:00Z",
          "approver": "Priya Venkatesh",
          "dailyLimitHours": 12,
+         "targetHours": 40,
          "entries": [
           {
            "id": "00000000-0000-7000-8000-0000000000f8",
@@ -26721,6 +26726,7 @@
          "updatedAt": "2026-12-01T08:01:00Z",
          "approver": "Priya Venkatesh",
          "dailyLimitHours": 12,
+         "targetHours": 40,
          "entries": [
           {
            "id": "00000000-0000-7000-8000-0000000000f8",
@@ -83496,6 +83502,7 @@
      "updatedAt",
      "approver",
      "dailyLimitHours",
+     "targetHours",
      "entries",
      "rules",
      "late",
@@ -83562,6 +83569,14 @@
      "dailyLimitHours": {
       "type": "number",
       "description": "The most actual hours a day (12, provisional; BR-TIM-001)."
+     },
+     "targetHours": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "UX-C-009 (D-78 (3)): the week's expected hours - the person's scheduled shift hours (net of breaks) on its working days, less published holidays and approved leave (half a day for a half day). Null when no shift applies to any day of the week, or the caller may not read the person's shifts."
      },
      "entries": {
       "type": "array",

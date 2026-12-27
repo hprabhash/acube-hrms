@@ -102,6 +102,7 @@ _week: &week
   updatedAt: "2026-12-01T08:01:00Z"
   approver: Priya Venkatesh
   dailyLimitHours: 12
+  targetHours: 40
   entries: [*entry]
   rules: { version: 1, deadlineAt: "2026-12-07T06:30:00Z", noteAboveHours: 9, donePercentEnabled: false, reopenEnabled: true }
   late: null
