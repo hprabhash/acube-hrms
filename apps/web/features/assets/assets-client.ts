@@ -295,6 +295,10 @@ export const listRequests = async (
       }
     : r;
 };
+/** UX-E-120 (D-79): approve, or reject with one note, up to 50 submitted requests at once. */
+export const advanceRequestsInBulk = (api: ApiClient, body: Schemas["AssetRequestBulkAdvance"]) =>
+  call<Schemas["AssetRequestBulkResult"]>(() => api.POST("/asset-requests/bulk-advance", { body }));
+
 export const advanceRequest = (
   api: ApiClient,
   requestId: string,

@@ -422,16 +422,16 @@ func (e ApprovalBulkDecisionDecision) Valid() bool {
 
 // Defines values for ApprovalBulkResultDataOutcome.
 const (
-	Decided ApprovalBulkResultDataOutcome = "decided"
-	Refused ApprovalBulkResultDataOutcome = "refused"
+	ApprovalBulkResultDataOutcomeDecided ApprovalBulkResultDataOutcome = "decided"
+	ApprovalBulkResultDataOutcomeRefused ApprovalBulkResultDataOutcome = "refused"
 )
 
 // Valid indicates whether the value is a known member of the ApprovalBulkResultDataOutcome enum.
 func (e ApprovalBulkResultDataOutcome) Valid() bool {
 	switch e {
-	case Decided:
+	case ApprovalBulkResultDataOutcomeDecided:
 		return true
-	case Refused:
+	case ApprovalBulkResultDataOutcomeRefused:
 		return true
 	default:
 		return false
@@ -663,6 +663,42 @@ func (e AssetRequestAdvanceStatus) Valid() bool {
 	case AssetRequestAdvanceStatusRejected:
 		return true
 	case AssetRequestAdvanceStatusWithVendor:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetRequestBulkAdvanceStatus.
+const (
+	AssetRequestBulkAdvanceStatusApproved AssetRequestBulkAdvanceStatus = "approved"
+	AssetRequestBulkAdvanceStatusRejected AssetRequestBulkAdvanceStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the AssetRequestBulkAdvanceStatus enum.
+func (e AssetRequestBulkAdvanceStatus) Valid() bool {
+	switch e {
+	case AssetRequestBulkAdvanceStatusApproved:
+		return true
+	case AssetRequestBulkAdvanceStatusRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetRequestBulkResultDataOutcome.
+const (
+	AssetRequestBulkResultDataOutcomeAdvanced AssetRequestBulkResultDataOutcome = "advanced"
+	AssetRequestBulkResultDataOutcomeRefused  AssetRequestBulkResultDataOutcome = "refused"
+)
+
+// Valid indicates whether the value is a known member of the AssetRequestBulkResultDataOutcome enum.
+func (e AssetRequestBulkResultDataOutcome) Valid() bool {
+	switch e {
+	case AssetRequestBulkResultDataOutcomeAdvanced:
+		return true
+	case AssetRequestBulkResultDataOutcomeRefused:
 		return true
 	default:
 		return false
@@ -8389,6 +8425,31 @@ type AssetRequestAdvance struct {
 
 // AssetRequestAdvanceStatus defines model for AssetRequestAdvance.Status.
 type AssetRequestAdvanceStatus string
+
+// AssetRequestBulkAdvance defines model for AssetRequestBulkAdvance.
+type AssetRequestBulkAdvance struct {
+	// Note Shown to each requester. Required to reject.
+	Note       *string                       `json:"note"`
+	RequestIds []openapi_types.UUID          `json:"requestIds"`
+	Status     AssetRequestBulkAdvanceStatus `json:"status"`
+}
+
+// AssetRequestBulkAdvanceStatus defines model for AssetRequestBulkAdvance.Status.
+type AssetRequestBulkAdvanceStatus string
+
+// AssetRequestBulkResult defines model for AssetRequestBulkResult.
+type AssetRequestBulkResult struct {
+	Data []struct {
+		// Code Why a request was refused: bad_stage, not_found, forbidden, or another problem's code.
+		Code      *string                           `json:"code"`
+		Message   *string                           `json:"message"`
+		Outcome   AssetRequestBulkResultDataOutcome `json:"outcome"`
+		RequestId openapi_types.UUID                `json:"requestId"`
+	} `json:"data"`
+}
+
+// AssetRequestBulkResultDataOutcome defines model for AssetRequestBulkResult.Data.Outcome.
+type AssetRequestBulkResultDataOutcome string
 
 // AssetRequestInsights D-77 (UX-E-119): the requests in the caller's reach, whatever the stage filter and the page, raised in each of the last 8 weeks (Monday to Sunday in the company's time zone, this week last) and raised this calendar quarter by kind; the loaners out and overdue (D-80 (12)); and how long closed requests took against their SLA (D-78 (9)).
 type AssetRequestInsights struct {
@@ -23676,6 +23737,9 @@ type DecideApprovalStepJSONRequestBody = ApprovalDecision
 // ImportAssetsJSONRequestBody defines body for ImportAssets for application/json ContentType.
 type ImportAssetsJSONRequestBody = AssetImport
 
+// AdvanceAssetRequestsInBulkJSONRequestBody defines body for AdvanceAssetRequestsInBulk for application/json ContentType.
+type AdvanceAssetRequestsInBulkJSONRequestBody = AssetRequestBulkAdvance
+
 // ExportAssetRequestsJSONRequestBody defines body for ExportAssetRequests for application/json ContentType.
 type ExportAssetRequestsJSONRequestBody = ListExportRequest
 
@@ -25099,6 +25163,9 @@ type ServerInterface interface {
 	// ListAssetRequests Requests to IT
 	// (GET /asset-requests)
 	ListAssetRequests(w http.ResponseWriter, r *http.Request, params ListAssetRequestsParams)
+	// AdvanceAssetRequestsInBulk Approve or reject several submitted requests at once
+	// (POST /asset-requests/bulk-advance)
+	AdvanceAssetRequestsInBulk(w http.ResponseWriter, r *http.Request)
 	// ExportAssetRequests Export the asset requests as CSV
 	// (POST /asset-requests/exports)
 	ExportAssetRequests(w http.ResponseWriter, r *http.Request)
@@ -27390,6 +27457,12 @@ func (_ Unimplemented) ImportAssets(w http.ResponseWriter, r *http.Request) {
 // ListAssetRequests Requests to IT
 // (GET /asset-requests)
 func (_ Unimplemented) ListAssetRequests(w http.ResponseWriter, r *http.Request, params ListAssetRequestsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdvanceAssetRequestsInBulk Approve or reject several submitted requests at once
+// (POST /asset-requests/bulk-advance)
+func (_ Unimplemented) AdvanceAssetRequestsInBulk(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32498,6 +32571,20 @@ func (siw *ServerInterfaceWrapper) ListAssetRequests(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAssetRequests(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdvanceAssetRequestsInBulk operation middleware
+func (siw *ServerInterfaceWrapper) AdvanceAssetRequestsInBulk(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdvanceAssetRequestsInBulk(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -57673,6 +57760,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/asset-requests", wrapper.ListAssetRequests)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/asset-requests/bulk-advance", wrapper.AdvanceAssetRequestsInBulk)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/asset-requests/{requestId}/advance", wrapper.AdvanceAssetRequest)
 	})
 	r.Group(func(r chi.Router) {
@@ -63765,6 +63855,198 @@ type ListAssetRequestsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListAssetRequestsdefaultApplicationProblemPlusJSONResponse) VisitListAssetRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdvanceAssetRequestsInBulkRequestObject struct {
+	Body *AdvanceAssetRequestsInBulkJSONRequestBody
+}
+
+type AdvanceAssetRequestsInBulkResponseObject interface {
+	VisitAdvanceAssetRequestsInBulkResponse(w http.ResponseWriter) error
+}
+
+type AdvanceAssetRequestsInBulk200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type AdvanceAssetRequestsInBulk200JSONResponse struct {
+	Body    AssetRequestBulkResult
+	Headers AdvanceAssetRequestsInBulk200ResponseHeaders
+}
+
+func (response AdvanceAssetRequestsInBulk200JSONResponse) VisitAdvanceAssetRequestsInBulkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdvanceAssetRequestsInBulk401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AdvanceAssetRequestsInBulk401ApplicationProblemPlusJSONResponse) VisitAdvanceAssetRequestsInBulkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdvanceAssetRequestsInBulk403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AdvanceAssetRequestsInBulk403ApplicationProblemPlusJSONResponse) VisitAdvanceAssetRequestsInBulkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdvanceAssetRequestsInBulk422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response AdvanceAssetRequestsInBulk422ApplicationProblemPlusJSONResponse) VisitAdvanceAssetRequestsInBulkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdvanceAssetRequestsInBulk429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response AdvanceAssetRequestsInBulk429ApplicationProblemPlusJSONResponse) VisitAdvanceAssetRequestsInBulkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdvanceAssetRequestsInBulkdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response AdvanceAssetRequestsInBulkdefaultApplicationProblemPlusJSONResponse) VisitAdvanceAssetRequestsInBulkResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -212214,6 +212496,9 @@ type StrictServerInterface interface {
 	// ListAssetRequests Requests to IT
 	// (GET /asset-requests)
 	ListAssetRequests(ctx context.Context, request ListAssetRequestsRequestObject) (ListAssetRequestsResponseObject, error)
+	// AdvanceAssetRequestsInBulk Approve or reject several submitted requests at once
+	// (POST /asset-requests/bulk-advance)
+	AdvanceAssetRequestsInBulk(ctx context.Context, request AdvanceAssetRequestsInBulkRequestObject) (AdvanceAssetRequestsInBulkResponseObject, error)
 	// ExportAssetRequests Export the asset requests as CSV
 	// (POST /asset-requests/exports)
 	ExportAssetRequests(ctx context.Context, request ExportAssetRequestsRequestObject) (ExportAssetRequestsResponseObject, error)
@@ -215158,6 +215443,37 @@ func (sh *strictHandler) ListAssetRequests(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAssetRequestsResponseObject); ok {
 		if err := validResponse.VisitListAssetRequestsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdvanceAssetRequestsInBulk operation middleware
+func (sh *strictHandler) AdvanceAssetRequestsInBulk(w http.ResponseWriter, r *http.Request) {
+	var request AdvanceAssetRequestsInBulkRequestObject
+
+	var body AdvanceAssetRequestsInBulkJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AdvanceAssetRequestsInBulk(ctx, request.(AdvanceAssetRequestsInBulkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdvanceAssetRequestsInBulk")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdvanceAssetRequestsInBulkResponseObject); ok {
+		if err := validResponse.VisitAdvanceAssetRequestsInBulkResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

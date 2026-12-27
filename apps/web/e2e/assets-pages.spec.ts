@@ -126,6 +126,16 @@ test("asset requests", async ({ page }, info) => {
   await page.screenshot({
     path: `${EVIDENCE}/${info.project.name}-reject.png`,
   });
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  // UX-E-120 (D-79): the submitted requests selected together, approved in one step.
+  await table.getByRole("checkbox", { name: "Select all requests waiting for a decision" }).check();
+  const bar = page.getByRole("toolbar", { name: /^Bulk actions for \d+ requests?$/ });
+  await expect(bar).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-requests-bulk.png` });
+  await bar.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByRole("dialog", { name: /^Approve \d+ requests?$/ })).toContainText("Note for each person");
+  await expectClean(page);
 });
 
 // Z-37b (D-27 (6)): software licences, one licence with its seats, and the employee's own.

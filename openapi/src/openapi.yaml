@@ -1089,6 +1089,8 @@ paths:
     $ref: paths/exports.yaml#/asset-requests-exports
   /asset-requests:
     $ref: paths/assets.yaml#/asset-requests
+  /asset-requests/bulk-advance:
+    $ref: paths/assets.yaml#/asset-request-bulk-advance
   /asset-requests/{requestId}/advance:
     $ref: paths/assets.yaml#/asset-request-advance
   /asset-requests/{requestId}/loaner:

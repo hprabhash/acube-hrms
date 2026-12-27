@@ -547,7 +547,7 @@ func (h *Handlers) DecideApprovalsInBulk(ctx context.Context, req api.DecideAppr
 	}, len(req.Body.Items))
 	for i, it := range req.Body.Items {
 		o := &out.Data[i]
-		o.RequestId, o.StepId, o.Outcome = it.RequestId, it.StepId, api.Decided
+		o.RequestId, o.StepId, o.Outcome = it.RequestId, it.StepId, api.ApprovalBulkResultDataOutcomeDecided
 		err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 			return decide(ctx, tx, b, it.RequestId, it.StepId, approve, comment, nil, true)
 		})
@@ -563,7 +563,7 @@ func (h *Handlers) DecideApprovalsInBulk(ctx context.Context, req api.DecideAppr
 		if len(p.P.Errors) > 0 {
 			msg = p.P.Errors[0].Message
 		}
-		o.Outcome, o.Code, o.Message = api.Refused, module.Ptr(p.P.Code), module.Ptr(msg)
+		o.Outcome, o.Code, o.Message = api.ApprovalBulkResultDataOutcomeRefused, module.Ptr(p.P.Code), module.Ptr(msg)
 	}
 	return api.DecideApprovalsInBulk200JSONResponse{Body: out}, nil
 }

@@ -1348,49 +1348,116 @@ func (h *Handlers) AdvanceAssetRequest(ctx context.Context, req api.AdvanceAsset
 		if err := needAssetManage(ctx, tx); err != nil {
 			return err
 		}
-		var status string
-		var mine, manages bool
-		err := tx.QueryRow(ctx, `SELECT status, app.bound_user_is_employee(employee_id), app.bound_user_covers_employee('assets.manage', employee_id)
-			FROM asset_requests WHERE id = $1 FOR UPDATE`, req.RequestId).Scan(&status, &mine, &manages)
-		if errors.Is(err, pgx.ErrNoRows) || mine {
-			return module.NotFound()
-		}
-		if err != nil {
-			return err
-		}
-		if !manages {
-			return module.Refuse(httpx.Forbidden())
-		}
-		to := string(in.Status)
-		ok := false
-		for _, s := range next[status] {
-			ok = ok || s == to
-		}
-		if !ok {
-			return module.Conflict("bad_stage", fmt.Sprintf("A request that is %s can't move to %s.", strings.ReplaceAll(status, "_", " "), strings.ReplaceAll(to, "_", " ")))
-		}
-		note := trimmed(in.Note)
-		if to == "rejected" && note == nil {
-			return module.Invalid("/note", "required", "Say why the request is rejected.")
-		}
-		// Without a new note the requester keeps the last one IT gave (CL-S13-1 #1).
-		if _, err := tx.Exec(ctx, `UPDATE asset_requests SET status = $2, resolution_note = COALESCE($3, resolution_note) WHERE id = $1`, req.RequestId, to, note); err != nil {
-			return err
-		}
-		var requester string
-		if err := tx.QueryRow(ctx, `SELECT employee_id::text FROM asset_requests WHERE id = $1`, req.RequestId).Scan(&requester); err != nil {
-			return err
-		}
-		if err := module.Notify(ctx, tx, module.Notice{Type: "asset.request_updated", Employees: []string{requester}, Email: true}); err != nil {
-			return err
-		}
-		if out, err = readRequest(ctx, tx, req.RequestId); err != nil {
-			return err
-		}
-		return audit(ctx, tx, b, "asset_request.advanced", "asset_request", req.RequestId.String())
+		var err error
+		out, err = advanceRequest(ctx, tx, b, req.RequestId, string(in.Status), trimmed(in.Note))
+		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err
 	}
 	return api.AdvanceAssetRequest200JSONResponse{Body: out}, nil
+}
+
+// advanceRequest moves one request to the stage `to`, as advanceAssetRequest describes: the
+// caller must cover its requester and not be them, the move must be allowed from where it is,
+// and a rejection needs the note. The requester is told; the move is audited.
+func advanceRequest(ctx context.Context, tx db.Tx, b db.Binding, id openapi_types.UUID, to string, note *string) (api.AssetRequest, error) {
+	var out api.AssetRequest
+	var status string
+	var mine, manages bool
+	err := tx.QueryRow(ctx, `SELECT status, app.bound_user_is_employee(employee_id), app.bound_user_covers_employee('assets.manage', employee_id)
+		FROM asset_requests WHERE id = $1 FOR UPDATE`, id).Scan(&status, &mine, &manages)
+	if errors.Is(err, pgx.ErrNoRows) || mine {
+		return out, module.NotFound()
+	}
+	if err != nil {
+		return out, err
+	}
+	if !manages {
+		return out, module.Refuse(httpx.Forbidden())
+	}
+	ok := false
+	for _, s := range next[status] {
+		ok = ok || s == to
+	}
+	if !ok {
+		return out, module.Conflict("bad_stage", fmt.Sprintf("A request that is %s can't move to %s.", strings.ReplaceAll(status, "_", " "), strings.ReplaceAll(to, "_", " ")))
+	}
+	if to == "rejected" && note == nil {
+		return out, module.Invalid("/note", "required", "Say why the request is rejected.")
+	}
+	// Without a new note the requester keeps the last one IT gave (CL-S13-1 #1).
+	if _, err := tx.Exec(ctx, `UPDATE asset_requests SET status = $2, resolution_note = COALESCE($3, resolution_note) WHERE id = $1`, id, to, note); err != nil {
+		return out, err
+	}
+	var requester string
+	if err := tx.QueryRow(ctx, `SELECT employee_id::text FROM asset_requests WHERE id = $1`, id).Scan(&requester); err != nil {
+		return out, err
+	}
+	if err := module.Notify(ctx, tx, module.Notice{Type: "asset.request_updated", Employees: []string{requester}, Email: true}); err != nil {
+		return out, err
+	}
+	if out, err = readRequest(ctx, tx, id); err != nil {
+		return out, err
+	}
+	return out, audit(ctx, tx, b, "asset_request.advanced", "asset_request", id.String())
+}
+
+// AdvanceAssetRequestsInBulk (UX-E-120; D-79): approves, or rejects with one note, up to 50
+// submitted requests, each in its own transaction as one advance; a refusal never stops the rest.
+func (h *Handlers) AdvanceAssetRequestsInBulk(ctx context.Context, req api.AdvanceAssetRequestsInBulkRequestObject) (api.AdvanceAssetRequestsInBulkResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("assets: no body")
+	}
+	in := *req.Body
+	to := string(in.Status)
+	note := trimmed(in.Note)
+	// The whole call is refused up front: a caller without assets.manage, an empty or long list,
+	// a stage other than approve or reject, or a rejection without its note.
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if err := needAssetManage(ctx, tx); err != nil {
+			return err
+		}
+		switch {
+		case to != "approved" && to != "rejected":
+			return module.Invalid("/status", "invalid", "Requests are approved or rejected in bulk.")
+		case len(in.RequestIds) == 0 || len(in.RequestIds) > 50:
+			return module.Invalid("/requestIds", "invalid", "Choose between 1 and 50 requests.")
+		case to == "rejected" && note == nil:
+			return module.Invalid("/note", "required", "Say why the requests are rejected.")
+		}
+		return nil
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	var out api.AssetRequestBulkResult
+	out.Data = make([]struct {
+		Code      *string                               `json:"code"`
+		Message   *string                               `json:"message"`
+		Outcome   api.AssetRequestBulkResultDataOutcome `json:"outcome"`
+		RequestId openapi_types.UUID                    `json:"requestId"`
+	}, len(in.RequestIds))
+	for i, id := range in.RequestIds {
+		o := &out.Data[i]
+		o.RequestId, o.Outcome = id, api.AssetRequestBulkResultDataOutcomeAdvanced
+		err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+			_, err := advanceRequest(ctx, tx, b, id, to, note)
+			return err
+		})
+		if err == nil {
+			continue
+		}
+		p, ok, err := module.Respond(ctx, err)
+		if !ok {
+			// Requests before this one are moved and stay so; the caller sees the failure and reloads.
+			return nil, err
+		}
+		msg := p.P.Title
+		if len(p.P.Errors) > 0 {
+			msg = p.P.Errors[0].Message
+		}
+		o.Outcome, o.Code, o.Message = api.AssetRequestBulkResultDataOutcomeRefused, module.Ptr(p.P.Code), module.Ptr(msg)
+	}
+	return api.AdvanceAssetRequestsInBulk200JSONResponse{Body: out}, nil
 }

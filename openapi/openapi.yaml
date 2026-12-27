@@ -46370,6 +46370,61 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /asset-requests/bulk-advance:
+    post:
+      operationId: advanceAssetRequestsInBulk
+      tags:
+        - Assets
+      summary: Approve or reject several submitted requests at once
+      description: "UX-E-120 (owner decision D-79): one confirmation approves, or rejects with one note, up to 50 submitted requests, as advanceAssetRequest would one by one: each in its own transaction, each audited (asset_request.advanced), each requester told. A rejection needs the note, given to each request. A request no longer submitted is refused (bad_stage), one the caller may not act on is refused (not_found or forbidden), and nobody moves their own (not_found). One refusal never stops the others; each request's outcome is returned in the order sent."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.manage
+        scopes:
+          - all
+          - branch
+        resourceCheck: "As for reading: the asset's branch (or an all-branch grant for one without a branch), and for a request the requester's branch. Out of reach is 404."
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: asset_request.advanced
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetRequestBulkAdvance"
+            example:
+              status: approved
+              requestIds:
+                - 00000000-0000-7000-8000-0000000000fc
+      responses:
+        "200":
+          description: Each request's outcome, in the order sent.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetRequestBulkResult"
+              example:
+                data:
+                  - requestId: 00000000-0000-7000-8000-0000000000fc
+                    outcome: advanced
+                    code: null
+                    message: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /asset-requests/{requestId}/advance:
     parameters:
       - name: requestId
@@ -77512,6 +77567,64 @@ components:
           description: Every existing category (422 /categories missing otherwise; hide one instead), then any new ones. Names are unique whatever the case.
           items:
             $ref: "#/components/schemas/AccessoryCategoryPut"
+    AssetRequestBulkAdvance:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - requestIds
+      properties:
+        status:
+          type: string
+          enum:
+            - approved
+            - rejected
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+          description: Shown to each requester. Required to reject.
+        requestIds:
+          type: array
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+    AssetRequestBulkResult:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required:
+              - requestId
+              - outcome
+              - code
+              - message
+            properties:
+              requestId:
+                type: string
+                format: uuid
+              outcome:
+                type: string
+                enum:
+                  - advanced
+                  - refused
+              code:
+                description: "Why a request was refused: bad_stage, not_found, forbidden, or another problem's code."
+                type:
+                  - string
+                  - "null"
+              message:
+                type:
+                  - string
+                  - "null"
     AssetRequestAdvance:
       type: object
       additionalProperties: false

@@ -509,6 +509,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/asset-requests/bulk-advance": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve or reject several submitted requests at once
+         * @description UX-E-120 (owner decision D-79): one confirmation approves, or rejects with one note, up to 50 submitted requests, as advanceAssetRequest would one by one: each in its own transaction, each audited (asset_request.advanced), each requester told. A rejection needs the note, given to each request. A request no longer submitted is refused (bad_stage), one the caller may not act on is refused (not_found or forbidden), and nobody moves their own (not_found). One refusal never stops the others; each request's outcome is returned in the order sent.
+         */
+        readonly post: operations["advanceAssetRequestsInBulk"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/asset-requests/exports": {
         readonly parameters: {
             readonly query?: never;
@@ -14128,6 +14148,24 @@ export type components = {
             /** @enum {string} */
             readonly status: "approved" | "rejected" | "with_vendor" | "ready" | "closed";
         };
+        readonly AssetRequestBulkAdvance: {
+            /** @description Shown to each requester. Required to reject. */
+            readonly note?: string | null;
+            readonly requestIds: readonly string[];
+            /** @enum {string} */
+            readonly status: "approved" | "rejected";
+        };
+        readonly AssetRequestBulkResult: {
+            readonly data: readonly {
+                /** @description Why a request was refused: bad_stage, not_found, forbidden, or another problem's code. */
+                readonly code: string | null;
+                readonly message: string | null;
+                /** @enum {string} */
+                readonly outcome: "advanced" | "refused";
+                /** Format: uuid */
+                readonly requestId: string;
+            }[];
+        };
         /** @description D-77 (UX-E-119): the requests in the caller's reach, whatever the stage filter and the page, raised in each of the last 8 weeks (Monday to Sunday in the company's time zone, this week last) and raised this calendar quarter by kind; the loaners out and overdue (D-80 (12)); and how long closed requests took against their SLA (D-78 (9)). */
         readonly AssetRequestInsights: {
             readonly loanersOut: number;
@@ -26235,6 +26273,56 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly advanceAssetRequestsInBulk: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "status": "approved",
+                 *       "requestIds": [
+                 *         "00000000-0000-7000-8000-0000000000fc"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AssetRequestBulkAdvance"];
+            };
+        };
+        readonly responses: {
+            /** @description Each request's outcome, in the order sent. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "requestId": "00000000-0000-7000-8000-0000000000fc",
+                     *           "outcome": "advanced",
+                     *           "code": null,
+                     *           "message": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetRequestBulkResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];

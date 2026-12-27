@@ -35,6 +35,7 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ListExportButton } from "@/features/files/list-export";
 import { toasts } from "@/components/app/toast";
+import { SelectionBar } from "@/components/app/selection-bar";
 import { Avatar, ScrollRegion, formatDate, tdClass, thClass } from "@/features/employees/employees";
 import { HkKpi, KpiStrip } from "@/features/helpdesk/helpdesk-parts";
 import { RequestStatusPill, StageTrack } from "./my-assets";
@@ -51,6 +52,7 @@ import {
   STAGE_ACTIONS,
   URGENCY_WORDS,
   advanceRequest,
+  advanceRequestsInBulk,
   handOverLoaner,
   listAssets,
   listRequests,
@@ -132,6 +134,16 @@ export function AssetRequests({
       )
     : rows;
   const stagesFor = (q: AssetRequest) => (canManage && q.employee.id !== myEmployeeId ? (NEXT_STAGES[q.status] ?? []) : []);
+  // UX-E-120 (D-79): submitted requests the caller may decide are selected for a bulk approval or
+  // rejection (ITApprovals L2276), at most 50 at once. The selection is of the rows on screen: a
+  // row the search hides or a move takes out of the list leaves it.
+  const selectable = (q: AssetRequest) => q.status === "submitted" && stagesFor(q).length > 0;
+  const [selected, setSelected] = useState<string[]>([]);
+  const [deciding, setDeciding] = useState<"approved" | "rejected" | null>(null);
+  const pickable = shown.filter(selectable);
+  const chosen = pickable.filter((q) => selected.includes(q.id));
+  const full = chosen.length >= BULK_MAX;
+  const everyPicked = pickable.length > 0 && pickable.every((q) => selected.includes(q.id));
   // While another segment's or stage's answer is on its way the rows are still the last one's, and
   // their next page is not this one's: Show more waits for the answer.
   const fresh = state.kind === "ok" && state.data.key === key;
@@ -276,6 +288,21 @@ export function AssetRequests({
             >
               <thead>
                 <tr className="border-b border-ac-border">
+                  {canManage && (
+                    <th scope="col" className={cn(thClass, "w-10 pr-0")}>
+                      <input
+                        type="checkbox"
+                        aria-label="Select all requests waiting for a decision"
+                        disabled={pickable.length === 0 || pickable.length > BULK_MAX}
+                        checked={everyPicked}
+                        ref={(el) => {
+                          if (el) el.indeterminate = chosen.length > 0 && !everyPicked;
+                        }}
+                        onChange={(e) => setSelected(e.target.checked ? pickable.map((q) => q.id) : [])}
+                        className="size-4 accent-[var(--color-ac-primary)]"
+                      />
+                    </th>
+                  )}
                   <th scope="col" className={thClass}>
                     Person
                   </th>
@@ -301,8 +328,22 @@ export function AssetRequests({
                   return (
                     <tr
                       key={q.id}
-                      className="border-b border-ac-border align-top last:border-0"
+                      className={cn("border-b border-ac-border align-top last:border-0", selected.includes(q.id) && selectable(q) && "bg-ac-selected")}
                     >
+                      {canManage && (
+                        <td className={cn(tdClass, "w-10 pr-0")}>
+                          {selectable(q) && (
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${q.employee.displayName}'s ${KIND_WORDS[q.kind].toLowerCase()} request`}
+                              checked={selected.includes(q.id)}
+                              disabled={full && !selected.includes(q.id)}
+                              onChange={(e) => setSelected((s) => (e.target.checked ? [...s, q.id] : s.filter((x) => x !== q.id)))}
+                              className="mt-2.5 size-4 accent-[var(--color-ac-primary)]"
+                            />
+                          )}
+                        </td>
+                      )}
                       <td className={tdClass}>
                         <div className="flex items-center gap-2.5">
                           <Avatar name={q.employee.displayName} />
@@ -433,6 +474,30 @@ export function AssetRequests({
           </div>
         )}
       </section>
+      <SelectionBar
+        count={chosen.length}
+        noun={["request", "requests"]}
+        selectAll={pickable.length <= BULK_MAX ? { n: pickable.length, onClick: () => setSelected(pickable.map((q) => q.id)) } : undefined}
+        actions={[
+          { label: "Approve", icon: Check, primary: true, onClick: () => setDeciding("approved") },
+          { label: "Reject", icon: X, danger: true, onClick: () => setDeciding("rejected") },
+        ]}
+        onClear={() => setSelected([])}
+      />
+      {deciding && chosen.length > 0 && (
+        <BulkDecisionDialog
+          api={api}
+          to={deciding}
+          requests={chosen}
+          onClose={() => setDeciding(null)}
+          onDone={() => {
+            setDeciding(null);
+            setSelected([]);
+            setMore(null);
+            reload();
+          }}
+        />
+      )}
       {opened && (
         <RequestSheet
           request={opened}
@@ -600,6 +665,77 @@ function AdvanceDialog({
         maxLength={1000}
         error={error}
         hint={rejecting ? undefined : "For example, where to collect it."}
+        onChange={(e) => setNote(e.target.value)}
+      />
+    </FormDialog>
+  );
+}
+
+const BULK_MAX = 50;
+
+/** The bulk decision (UX-E-120; D-79): approve with an optional note, or reject with the reason,
+ * each selected request as one move would; the outcome is a toast naming any request refused. */
+function BulkDecisionDialog({
+  api,
+  to,
+  requests,
+  onClose,
+  onDone,
+}: {
+  api: ApiClient;
+  to: "approved" | "rejected";
+  requests: AssetRequest[];
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const rejecting = to === "rejected";
+  const words = `${requests.length} ${requests.length === 1 ? "request" : "requests"}`;
+
+  async function submit() {
+    if (rejecting && !note.trim()) return setError("Give the reason; each person sees it.");
+    setError(undefined);
+    setProblem(null);
+    setBusy(true);
+    const r = await advanceRequestsInBulk(api, { status: to, note: note.trim() || null, requestIds: requests.map((q) => q.id) });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "invalid") return setError("Give the reason; each person sees it.");
+    if (r.kind !== "ok") return setProblem(failMessage(r));
+    const refused = r.data.data.filter((x) => x.outcome === "refused");
+    const done = r.data.data.length - refused.length;
+    const verb = rejecting ? "rejected" : "approved";
+    const names = refused.map((x) => requests.find((q) => q.id === x.requestId)?.employee.displayName ?? "A request").join(", ");
+    if (done > 0)
+      toasts.success({
+        title: `${done} ${done === 1 ? "request" : "requests"} ${verb}`,
+        description: refused.length > 0 ? `Not ${verb}, moved or out of reach: ${names}.` : "Each person is told by email.",
+      });
+    else toasts.error({ title: `No request ${verb}`, description: `Each was moved by someone else or is out of reach: ${names}.` });
+    onDone();
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`${rejecting ? "Reject" : "Approve"} ${words}`}
+      description={requests.map((q) => `${q.employee.displayName}: ${KIND_WORDS[q.kind].toLowerCase()}`).join(" · ")}
+      submitLabel={`${rejecting ? "Reject" : "Approve"} ${words}`}
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      <TextField
+        label={rejecting ? "Reason" : "Note for each person (optional)"}
+        value={note}
+        required={rejecting}
+        maxLength={1000}
+        error={error}
+        hint={rejecting ? "Each person sees it." : "For example, where to collect it."}
         onChange={(e) => setNote(e.target.value)}
       />
     </FormDialog>

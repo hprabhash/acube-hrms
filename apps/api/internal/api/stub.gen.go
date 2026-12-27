@@ -116,6 +116,10 @@ func (Unserved) ListAssetRequests(context.Context, ListAssetRequestsRequestObjec
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) AdvanceAssetRequestsInBulk(context.Context, AdvanceAssetRequestsInBulkRequestObject) (AdvanceAssetRequestsInBulkResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ExportAssetRequests(context.Context, ExportAssetRequestsRequestObject) (ExportAssetRequestsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

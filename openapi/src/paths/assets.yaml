@@ -897,6 +897,44 @@ asset-request-advance:
       "409": *r409
       "422": *r422
 
+asset-request-bulk-advance:
+  post:
+    operationId: advanceAssetRequestsInBulk
+    tags: [Assets]
+    summary: Approve or reject several submitted requests at once
+    description: >-
+      UX-E-120 (owner decision D-79): one confirmation approves, or rejects with one note, up to 50
+      submitted requests, as advanceAssetRequest would one by one: each in its own transaction,
+      each audited (asset_request.advanced), each requester told. A rejection needs the note, given
+      to each request. A request no longer submitted is refused (bad_stage), one the caller may not
+      act on is refused (not_found or forbidden), and nobody moves their own (not_found). One
+      refusal never stops the others; each request's outcome is returned in the order sent.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: asset_request.advanced
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/assets.yaml#/AssetRequestBulkAdvance"
+          example: { status: approved, requestIds: [00000000-0000-7000-8000-0000000000fc] }
+    responses:
+      <<: *guarded
+      "200":
+        description: Each request's outcome, in the order sent.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetRequestBulkResult"
+            example:
+              data:
+                - { requestId: 00000000-0000-7000-8000-0000000000fc, outcome: advanced, code: null, message: null }
+      "422": *r422
+
 _licence: &licence
   id: 00000000-0000-7000-8000-0000000000e1
   name: Figma Professional
