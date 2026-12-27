@@ -6,25 +6,25 @@ import { paise, rupees, shortMonth, taxYearOf } from "./payroll-logic";
 
 type Summary = Schemas["PayslipSummary"];
 export type YtdMonth = { period: string; paid: boolean; gross: string; deductions: string; tds: string; net: string };
-const FIGURES = ["gross", "deductions", "tds", "net"] as const;
+type Figure = "gross" | "deductions" | "tds" | "net";
 
 export function ytdMonths(slips: readonly Summary[], taxYear: number): YtdMonth[] {
   return Array.from({ length: 12 }, (_, i) => {
     const m = (i + 3) % 12; // April first
     const period = `${taxYear + (i >= 9 ? 1 : 0)}-${String(m + 1).padStart(2, "0")}`;
     const here = slips.filter((s) => s.period === period && taxYearOf(s.period) === taxYear);
-    const sum = (k: (typeof FIGURES)[number]) => rupees(here.reduce((t, s) => t + paise(s[k]), 0n));
+    const sum = (k: Figure) => rupees(here.reduce((t, s) => t + paise(s[k]), 0n));
     return { period, paid: here.length > 0, gross: sum("gross"), deductions: sum("deductions"), tds: sum("tds"), net: sum("net") };
   });
 }
 
 export function ytdTotals(months: readonly YtdMonth[]) {
   const paid = months.filter((m) => m.paid);
-  const sum = (k: (typeof FIGURES)[number]) => rupees(paid.reduce((t, m) => t + paise(m[k]), 0n));
+  const sum = (k: Figure) => rupees(paid.reduce((t, m) => t + paise(m[k]), 0n));
   return { months: paid.length, gross: sum("gross"), deductions: sum("deductions"), tds: sum("tds"), net: sum("net") };
 }
 
-const ROWS: [(typeof FIGURES)[number], string][] = [
+const ROWS: [Figure, string][] = [
   ["gross", "Gross pay"],
   ["deductions", "Deductions"],
   ["tds", "of which income tax (TDS)"],
