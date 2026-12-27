@@ -9,7 +9,7 @@ import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain, buttonClass, cardClass } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
 import { StatutoryFilingsScreen } from "@/features/payroll/statutory-outputs";
-import { FilingTrackerScreen } from "@/features/payroll/filing-tracker";
+import { ComplianceCalendarScreen, FilingTrackerScreen } from "@/features/payroll/filing-tracker";
 import { holdsForAllBranches } from "@/lib/grant-scope";
 import { businessDate, pageSession } from "@/lib/page-access";
 
@@ -28,10 +28,16 @@ export default async function StatutoryFilingsPage() {
           description="PF, ESI, professional tax, LWF and TDS filings with their due dates and the challans recorded; the EPF ECR and the ESI and professional tax registers of each approved payroll run, and a Form 130 Part B/C draft for each employee. Every file is a draft to verify with your CA before filing; making one is recorded in the audit log."
           actions={
             may ? (
-              <Link className={buttonClass} href="/payroll/settings/statutory-outputs">
-                <Settings aria-hidden="true" className="size-4" />
-                Output settings
-              </Link>
+              <>
+                <Link className={buttonClass} href="/payroll/settings/statutory-outputs">
+                  <Settings aria-hidden="true" className="size-4" />
+                  Output settings
+                </Link>
+                {/* UX-D-038 (Statutory.dc.html L2256; D-80 (10)): the tax year's due dates as an .ics file. */}
+                {all("payroll.filings.export") && (
+                  <ComplianceCalendarScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />
+                )}
+              </>
             ) : undefined
           }
         />

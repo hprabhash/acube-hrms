@@ -4,6 +4,8 @@
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { call } from "@/lib/api-result";
 import { dayWords } from "@/features/exits/exits-logic";
+import { dayEventsIcs } from "@/features/organization/ics";
+import { money } from "./payroll-logic";
 
 export type StatutoryFiling = Schemas["StatutoryFiling"];
 export type FilingList = Schemas["StatutoryFilingList"];
@@ -79,3 +81,21 @@ export function filingBody(kind: FilingKind, v: FilingValues): FilingRecordPut {
     ...(v.note.trim() ? { note: v.note.trim() } : {}),
   };
 }
+
+/** UX-D-038 (D-80 (10); Statutory.dc.html "Compliance calendar"): the tax year's filings as an
+ * iCalendar file, one all-day event a filing on its due date; a filed one says so. Each event says the
+ * date is provisional, with its source, while the adviser has not confirmed filing_due. */
+export function complianceIcs(list: FilingList, stamp: string): string {
+  const note = list.provisional ? `Provisional due date (${list.source}): verify with your payroll adviser.` : `Due date: ${list.source}.`;
+  return dayEventsIcs(
+    list.filings.map((f) => ({
+      uid: `${f.kind}-${f.period}@filings.acube-hrms`,
+      date: f.dueDate,
+      summary: `${f.record ? "Filed" : "Due"}: ${f.name}, ${f.periodLabel}`,
+      description: [`${f.authority}.`, f.deducted ? `Amount ${money(f.deducted)}.` : "", note].filter(Boolean).join(" "),
+    })),
+    { product: "Statutory filings", name: `Statutory filings ${list.taxYear}`, stamp },
+  );
+}
+
+export const complianceFileName = (taxYear: string) => `Compliance_calendar_${taxYear}.ics`;

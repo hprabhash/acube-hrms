@@ -11292,6 +11292,33 @@ type FileInfoStatus string
 // FilePurpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each).
 type FilePurpose string
 
+// FilingDueRule When each statutory filing falls due, for the filing tracker and the compliance calendar (Z-28e; UX-D-038; owner decisions D-10, D-15, D-80 (10)): PF and ESI days after the wage month ends; the TDS deposit's day of the next month and March's day of April; each quarter's TDS statement (Form 138) as MM-DD; each LWF state's days after the month deducted; and each professional tax state's days after the statement's period ends (ptDays, empty by default: Karnataka keeps the PT register's s.6A rule, any other state has none until set). Provisional until the payroll adviser confirms it.
+type FilingDueRule struct {
+	EsiDays int `json:"esiDays"`
+
+	// LwfDays Days after the month deducted, by the LWF states the payroll knows.
+	LwfDays struct {
+		KA *int `json:"KA,omitempty"`
+		MH *int `json:"MH,omitempty"`
+		TN *int `json:"TN,omitempty"`
+		TS *int `json:"TS,omitempty"`
+	} `json:"lwfDays"`
+	PfDays int `json:"pfDays"`
+
+	// PtDays Days after the statement's period ends, by the PT schemes payroll settings allow; empty by default.
+	PtDays *struct {
+		GJ        *int `json:"GJ,omitempty"`
+		KA        *int `json:"KA,omitempty"`
+		MH        *int `json:"MH,omitempty"`
+		TNCHENNAI *int `json:"TN-CHENNAI,omitempty"`
+		TS        *int `json:"TS,omitempty"`
+		WB        *int `json:"WB,omitempty"`
+	} `json:"ptDays,omitempty"`
+	StatementDue       []string `json:"statementDue"`
+	TdsDepositDay      int      `json:"tdsDepositDay"`
+	TdsMarchDepositDay int      `json:"tdsMarchDepositDay"`
+}
+
 // Form130DraftRequest defines model for Form130DraftRequest.
 type Form130DraftRequest struct {
 	EmployeeId openapi_types.UUID `json:"employeeId"`
@@ -18679,6 +18706,9 @@ type StatutoryFilingList struct {
 	// Provisional True while the payroll adviser has not confirmed the filing_due version in force (D-10).
 	Provisional bool `json:"provisional"`
 
+	// PtDueUnset UX-D-038 (owner decision D-80 (10)): the name of the company's professional tax state when filing_due sets no due date for it (ptDays starts empty; Karnataka keeps the PT register's s.6A rule). Its statements are left out until payroll sets one. Absent otherwise.
+	PtDueUnset *string `json:"ptDueUnset,omitempty"`
+
 	// Source The source of the due dates in force.
 	Source  string `json:"source"`
 	TaxYear string `json:"taxYear"`
@@ -18814,7 +18844,7 @@ type StatutoryRuleConfirmation struct {
 
 // StatutoryRuleFamily defines model for StatutoryRuleFamily.
 type StatutoryRuleFamily struct {
-	// Family The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, id_formats, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
+	// Family The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, id_formats, filing_due, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
 	Family StatutoryRuleFamilyKey `json:"family"`
 
 	// Locked Whether an adviser has confirmed a version of this family: then only an adviser may add a version, and theirs is recorded as confirmed.
@@ -18824,7 +18854,7 @@ type StatutoryRuleFamily struct {
 	Versions []StatutoryRuleVersion `json:"versions"`
 }
 
-// StatutoryRuleFamilyKey The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, id_formats, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
+// StatutoryRuleFamilyKey The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, id_formats, filing_due, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
 type StatutoryRuleFamilyKey = string
 
 // StatutoryRuleList defines model for StatutoryRuleList.
@@ -24184,6 +24214,32 @@ func (t *StatutoryRule) FromIdFormatsRule(v IdFormatsRule) error {
 
 // MergeIdFormatsRule performs a merge with any union data inside the StatutoryRule, using the provided IdFormatsRule
 func (t *StatutoryRule) MergeIdFormatsRule(v IdFormatsRule) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsFilingDueRule returns the union data inside the StatutoryRule as a FilingDueRule
+func (t StatutoryRule) AsFilingDueRule() (FilingDueRule, error) {
+	var body FilingDueRule
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromFilingDueRule overwrites any union data inside the StatutoryRule as the provided FilingDueRule
+func (t *StatutoryRule) FromFilingDueRule(v FilingDueRule) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeFilingDueRule performs a merge with any union data inside the StatutoryRule, using the provided FilingDueRule
+func (t *StatutoryRule) MergeFilingDueRule(v FilingDueRule) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err

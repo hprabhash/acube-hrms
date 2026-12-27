@@ -32,6 +32,10 @@ test("Payroll › Statutory filings", async ({ page }, info) => {
   await expect(filings).toContainText("TDS deposit (salary)");
   await expect(filings.getByRole("button", { name: "Change the record of TDS deposit (salary) for October 2026" })).toBeEnabled();
   await main.getByRole("tab", { name: "Due" }).click();
+  // UX-D-038 (D-80 (10)): the header's Compliance calendar downloads the tax year's due dates.
+  const download = page.waitForEvent("download");
+  await main.getByRole("button", { name: "Compliance calendar" }).click();
+  expect((await download).suggestedFilename()).toBe("Compliance_calendar_2026-27.ics");
   if (info.project.name.startsWith("desktop"))
     await expect(page.getByRole("navigation").locator('a[href="/payroll/statutory"]')).toBeVisible();
   await expectClean(page);

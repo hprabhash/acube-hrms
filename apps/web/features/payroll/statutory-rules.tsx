@@ -44,7 +44,9 @@ import {
   familyState,
   familyTitle,
   isLocked,
+  ruleBody,
   ruleRows,
+  stateRows,
   statusLine,
   tagWords,
   validateRule,
@@ -68,6 +70,8 @@ const TABS: [Tab, string][] = [
   ["bonus", "Bonus"],
   ["tax", "Income tax"],
   ["no_pan", "Tax without a PAN"],
+  // UX-D-038 (D-80 (10)): the filing tracker's and compliance calendar's due dates.
+  ["filing_due", "Due dates"],
   ["formats", "File formats"],
 ];
 
@@ -227,6 +231,32 @@ function RuleFields({
           }
           case "bands":
             return <BandsField key={key} field={f} value={v as Obj[] | undefined} path={here} errors={errors} onChange={onChange} disabled={disabled} />;
+          case "monthDays":
+            return (
+              <fieldset key={key} className="grid gap-2">
+                <legend className="mb-1 text-[13px] text-ac-fg">{f.label}</legend>
+                {f.hint && <p className="text-[12px] text-ac-muted">{f.hint}</p>}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {f.labels.map((label, i) => (
+                    <TextField
+                      key={label}
+                      label={`${label} (MM-DD)`}
+                      inputMode="numeric"
+                      value={String(((v ?? []) as string[])[i] ?? "")}
+                      error={errors[`${key}.${i}`]}
+                      disabled={disabled}
+                      onChange={(e) => {
+                        const next = [...((v ?? []) as string[])];
+                        next[i] = e.target.value.trim();
+                        onChange(here, next);
+                      }}
+                    />
+                  ))}
+                </div>
+              </fieldset>
+            );
+          case "stateDays":
+            return <StateDaysField key={key} field={f} value={v} path={here} errors={errors} onChange={onChange} disabled={disabled} />;
           case "group":
             return (
               <fieldset key={key} className="grid gap-3 rounded-lg border border-ac-border px-4 py-3">
@@ -237,6 +267,67 @@ function RuleFields({
         }
       })}
     </>
+  );
+}
+
+/** UX-D-038: days per state code (LWF, professional tax), as rows the person adds and removes. */
+function StateDaysField({
+  field: f,
+  value,
+  path,
+  errors,
+  onChange,
+  disabled,
+}: {
+  field: Extract<Field, { kind: "stateDays" }>;
+  value: unknown;
+  path: string[];
+  errors: Record<string, string>;
+  onChange: (path: (string | number)[], v: unknown) => void;
+  disabled: boolean;
+}) {
+  const key = path.join(".");
+  const rows = stateRows(value).map(([code, days]) => ({ code, days }));
+  const set = (next: { code: string; days: unknown }[]) => onChange(path, next);
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-1 text-[13px] text-ac-fg">{f.label}</legend>
+      {rows.length === 0 && <p className="text-[12px] text-ac-muted">{f.none}</p>}
+      {rows.map((r, i) => (
+        <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-2">
+          <TextField
+            label={`State code ${i + 1}`}
+            value={r.code}
+            spellCheck={false}
+            error={errors[`${key}.${i}.code`]}
+            disabled={disabled}
+            onChange={(e) => set(rows.map((x, j) => (j === i ? { ...x, code: e.target.value.trim().toUpperCase() } : x)))}
+          />
+          <TextField
+            label={`Days ${i + 1}`}
+            inputMode="numeric"
+            value={String(r.days ?? "")}
+            error={errors[`${key}.${i}.days`]}
+            disabled={disabled}
+            onChange={(e) => {
+              const t = e.target.value.trim();
+              set(rows.map((x, j) => (j === i ? { ...x, days: /^\d{1,3}$/.test(t) ? Number(t) : t } : x)));
+            }}
+          />
+          <button
+            type="button"
+            className={cn(buttonClass, "mt-6")}
+            disabled={disabled}
+            onClick={() => set(rows.filter((_, j) => j !== i))}
+          >
+            Remove<span className="sr-only"> state {i + 1}</span>
+          </button>
+        </div>
+      ))}
+      <button type="button" className={cn(buttonClass, "w-fit")} disabled={disabled} onClick={() => set([...rows, { code: "", days: "" }])}>
+        Add a state
+      </button>
+    </fieldset>
   );
 }
 
@@ -340,7 +431,7 @@ function NewVersionDialog({
     setBusy(true);
     const r = await addStatutoryRuleVersion(api, family, {
       effectiveFrom,
-      rule: rule as never,
+      rule: ruleBody(family, rule) as never,
       source: { ref: ref.trim(), tag, alternative: tag === "C" ? alternative.trim() : null },
       reason: reason.trim(),
     });

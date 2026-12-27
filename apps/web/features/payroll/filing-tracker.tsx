@@ -6,19 +6,22 @@
 // Payroll marks each filed with the number the authority gave (a TDS deposit's BSR code too).
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createApiClient, type ApiClient } from "@acube/api-client";
-import { cardClass, buttonClass, EmptyState, ErrorState, FormDialog, LoadingRows, TextField } from "@/components/app/kit";
+import { Busy, cardClass, buttonClass, EmptyState, ErrorState, FormDialog, LoadingRows, TextField } from "@/components/app/kit";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { failMessage, type Result } from "@/lib/api-result";
 import { goToSignIn } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { cn } from "@/lib/utils";
-import { Landmark } from "lucide-react";
+import { Calendar, Landmark } from "lucide-react";
+import { saveFile } from "@/lib/save-file";
 import { FilterMenu, type FilterValue } from "@/components/app/filter-menu";
 import { dayWords } from "@/features/exits/exits-logic";
 import { money } from "./payroll-logic";
 import { Kpi, Kpis } from "./payroll-reports";
 import {
   checkFiling,
+  complianceFileName,
+  complianceIcs,
   filingBody,
   filingStatus,
   listFilings,
@@ -110,6 +113,12 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
               {state.data.provisional ? "Provisional due dates" : "Due dates"}: {state.data.source}.
               {state.data.provisional ? " The payroll adviser confirms them in Payroll › Statutory rules." : ""}
             </p>
+            {state.data.ptDueUnset && (
+              // UX-D-038 (D-80 (10)): PT due dates start empty per state; Karnataka keeps s.6A.
+              <p className="text-[12.5px] text-ac-warning">
+                {`Professional tax due dates for ${state.data.ptDueUnset} are not set, so its statements are not listed. Set them in Payroll › Statutory rules › Due dates.`}
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <FilterMenu
@@ -368,4 +377,37 @@ function RemoveRecord({ api, filing: f, onClose, onRemoved }: { api: ApiClient; 
 export function FilingTrackerScreen({ csrfToken, today, canRecord }: { csrfToken: string; today: string; canRecord: boolean }) {
   const api = useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
   return <FilingTracker api={api} today={today} canRecord={canRecord} />;
+}
+
+/** UX-D-038 (Statutory.dc.html L2256, lucide calendar; D-80 (10)): the header's "Compliance
+ * calendar", the tax year's due dates as an .ics file made in the browser from the tracker's list. */
+export function ComplianceCalendarButton({ api, today }: { api: ApiClient; today: string }) {
+  const [busy, setBusy] = useState(false);
+  async function download() {
+    setBusy(true);
+    const r = await listFilings(api, taxYearStart(today));
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") {
+      toasts.error({
+        title: "Couldn't make the compliance calendar",
+        description: r.kind === "forbidden" ? "Only those who export statutory filings for every branch can download it." : failMessage(r),
+      });
+      return;
+    }
+    saveFile(complianceFileName(r.data.taxYear), new Blob([complianceIcs(r.data, new Date().toISOString())], { type: "text/calendar;charset=utf-8" }));
+    toasts.success({ title: "Compliance calendar downloaded", description: `The ${r.data.taxYear} due dates, to add to your calendar.` });
+  }
+  return (
+    <button type="button" className={buttonClass} disabled={busy} onClick={() => void download()}>
+      <Busy busy={busy} label="Making the calendar" icon={Calendar}>
+        Compliance calendar
+      </Busy>
+    </button>
+  );
+}
+
+export function ComplianceCalendarScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
+  const api = useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
+  return <ComplianceCalendarButton api={api} today={today} />;
 }

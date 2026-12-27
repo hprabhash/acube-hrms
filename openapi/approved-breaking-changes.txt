@@ -101,3 +101,7 @@ POST /hr/announcements/{announcementId}/pin added the new `people` enum value to
 POST /hr/announcements/{announcementId}/publish added the new `people` enum value to the `audience/kind` response property for the response status `200`
 POST /hr/announcements/{announcementId}/restore added the new `people` enum value to the `audience/kind` response property for the response status `200`
 POST /hr/announcements/{announcementId}/unpin added the new `people` enum value to the `audience/kind` response property for the response status `200`
+# UX-D-038 (owner decision D-80 (10)): the statutory rule family filing_due, which the API already stored and listed, becomes editable: StatutoryRule's oneOf gains FilingDueRule and the family key pattern gains filing_due. A new response shape for a family the API already returned is compatible (docs/api/VERSIONING.md); approved as an owner-level default under the owner's directive of 2026-12-13, as for the values above; no external clients exist.
+GET /payroll/statutory-rules added `#/components/schemas/FilingDueRule` to the `data/items/versions/items/rule` response property `oneOf` list for the response status `200`
+POST /payroll/statutory-rules/{family}/confirmations added `#/components/schemas/FilingDueRule` to the `versions/items/rule` response property `oneOf` list for the response status `201`
+POST /payroll/statutory-rules/{family}/versions added `#/components/schemas/FilingDueRule` to the `versions/items/rule` response property `oneOf` list for the response status `201`

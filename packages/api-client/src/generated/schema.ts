@@ -16289,6 +16289,30 @@ export type components = {
          * @enum {string}
          */
         readonly FilePurpose: "employee_document" | "tax_proof" | "claim_bill" | "policy_document" | "letterhead_image" | "leave_document" | "ticket_attachment";
+        /** @description When each statutory filing falls due, for the filing tracker and the compliance calendar (Z-28e; UX-D-038; owner decisions D-10, D-15, D-80 (10)): PF and ESI days after the wage month ends; the TDS deposit's day of the next month and March's day of April; each quarter's TDS statement (Form 138) as MM-DD; each LWF state's days after the month deducted; and each professional tax state's days after the statement's period ends (ptDays, empty by default: Karnataka keeps the PT register's s.6A rule, any other state has none until set). Provisional until the payroll adviser confirms it. */
+        readonly FilingDueRule: {
+            readonly esiDays: number;
+            /** @description Days after the month deducted, by the LWF states the payroll knows. */
+            readonly lwfDays: {
+                readonly KA?: number;
+                readonly MH?: number;
+                readonly TN?: number;
+                readonly TS?: number;
+            };
+            readonly pfDays: number;
+            /** @description Days after the statement's period ends, by the PT schemes payroll settings allow; empty by default. */
+            readonly ptDays?: {
+                readonly GJ?: number;
+                readonly KA?: number;
+                readonly MH?: number;
+                readonly "TN-CHENNAI"?: number;
+                readonly TS?: number;
+                readonly WB?: number;
+            };
+            readonly statementDue: readonly string[];
+            readonly tdsDepositDay: number;
+            readonly tdsMarchDepositDay: number;
+        };
         readonly Form130DraftRequest: {
             /** Format: uuid */
             readonly employeeId: string;
@@ -21967,6 +21991,8 @@ export type components = {
             readonly filings: readonly components["schemas"]["StatutoryFiling"][];
             /** @description True while the payroll adviser has not confirmed the filing_due version in force (D-10). */
             readonly provisional: boolean;
+            /** @description UX-D-038 (owner decision D-80 (10)): the name of the company's professional tax state when filing_due sets no due date for it (ptDays starts empty; Karnataka keeps the PT register's s.6A rule). Its statements are left out until payroll sets one. Absent otherwise. */
+            readonly ptDueUnset?: string;
             /** @description The source of the due dates in force. */
             readonly source: string;
             readonly taxYear: string;
@@ -22053,7 +22079,7 @@ export type components = {
             readonly ptStatementFrequency?: components["schemas"]["PtStatementFrequency"];
         };
         /** @description The family's rule. Amounts are rupees and rates percentages, as decimal strings. */
-        readonly StatutoryRule: components["schemas"]["PfRule"] | components["schemas"]["EsiRule"] | components["schemas"]["PtRule"] | components["schemas"]["LwfRule"] | components["schemas"]["GratuityRule"] | components["schemas"]["BonusRule"] | components["schemas"]["TaxRule"] | components["schemas"]["NoPanRule"] | components["schemas"]["LoanPerquisiteRule"] | components["schemas"]["SettlementRule"] | components["schemas"]["ExitCompensationRule"] | components["schemas"]["IdFormatsRule"];
+        readonly StatutoryRule: components["schemas"]["PfRule"] | components["schemas"]["EsiRule"] | components["schemas"]["PtRule"] | components["schemas"]["LwfRule"] | components["schemas"]["GratuityRule"] | components["schemas"]["BonusRule"] | components["schemas"]["TaxRule"] | components["schemas"]["NoPanRule"] | components["schemas"]["LoanPerquisiteRule"] | components["schemas"]["SettlementRule"] | components["schemas"]["ExitCompensationRule"] | components["schemas"]["IdFormatsRule"] | components["schemas"]["FilingDueRule"];
         readonly StatutoryRuleConfirm: {
             /** Format: date */
             readonly effectiveFrom: string;
@@ -22073,7 +22099,7 @@ export type components = {
             /** @description Every version, oldest first. */
             readonly versions: readonly components["schemas"]["StatutoryRuleVersion"][];
         };
-        /** @description The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, id_formats, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN). */
+        /** @description The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, id_formats, filing_due, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN). */
         readonly StatutoryRuleFamilyKey: string;
         readonly StatutoryRuleList: {
             /** @description Whether the caller is a payroll adviser (payroll.statutory.confirm across all branches). */
