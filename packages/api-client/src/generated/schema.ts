@@ -6542,6 +6542,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/profile/about": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Write my About paragraph
+         * @description UX-B-019 (owner decision D-79; migration 00274): the caller's own About paragraph on the profile, at most 500 characters, plain text; empty clears it. Read with the record by those who may read it. If-Match carries the profile's ETag (428 without, 412 when stale). Audited (employee.about_updated), never the text.
+         */
+        readonly put: operations["updateMyAbout"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/profile/contact": {
         readonly parameters: {
             readonly query?: never;
@@ -15160,6 +15180,8 @@ export type components = {
         };
         /** @description Full record. Fields marked `x-acube-restricted` are returned only to callers with `employees.records.view` at branch or all scope, and are null otherwise (people managers see the limited team view). */
         readonly Employee: {
+            /** @description UX-B-019 (00274) the person's About paragraph, written by themself on My profile. */
+            readonly about?: string | null;
             /** Format: date */
             readonly birthDate: string | null;
             readonly contact?: components["schemas"]["EmployeeContact"];
@@ -16130,6 +16152,12 @@ export type components = {
             readonly level?: number;
             readonly name?: string;
             readonly status?: components["schemas"]["ActiveStatus"];
+        };
+        readonly GradeRef: {
+            readonly code: string;
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
         };
         /**
          * @description Why a request lost its binding (v16 11.7, r5 D.8).
@@ -17612,6 +17640,10 @@ export type components = {
             /** @description Leavers who resigned (owner decision D-24 (2)). */
             readonly voluntaryLeavers: number;
         };
+        /** @description The About paragraph, plain text; empty clears it. */
+        readonly MyAbout: {
+            readonly about: string;
+        };
         readonly MyAccessory: {
             /** Format: uuid */
             readonly assignmentId: string;
@@ -17756,11 +17788,18 @@ export type components = {
         };
         /** @description The caller's account and employee record (PORT-002) with their contact details (IMP-142). The server says which fields the caller edits at once (editable), which only HR changes (hrOwned, "Ask HR to change") and which go through a change request (changeRequest); the screens never decide ownership themselves. Empty lists without an employee record. */
         readonly MyProfile: {
+            /** @description UX-B-019 (00274) the caller's About paragraph, edited with updateMyAbout. */
+            readonly about?: string | null;
             readonly changeRequest: readonly components["schemas"]["ProfileField"][];
             readonly contact: components["schemas"]["EmployeeContact"] | null;
             readonly editable: readonly components["schemas"]["ProfileField"][];
             readonly employee: components["schemas"]["EmployeeSummary"] | null;
             readonly hrOwned: readonly components["schemas"]["ProfileField"][];
+            /**
+             * Format: date
+             * @description UX-B-019 the caller's own joining date (their Tenure and work anniversary); null without an employee record.
+             */
+            readonly joiningDate?: string | null;
             readonly user: components["schemas"]["AccountUser"];
         };
         /** @description Z-91c (PRJ-004) the caller's hours by project, all time and in the company's current month. */
@@ -19753,6 +19792,8 @@ export type components = {
             readonly branch: components["schemas"]["Ref"];
             readonly department: components["schemas"]["Ref"];
             readonly designation: components["schemas"]["Ref"];
+            /** @description UX-B-019: the grade of the current designation (its code and name), null when the designation has none. */
+            readonly grade?: components["schemas"]["GradeRef"] | null;
             readonly reportingManager: components["schemas"]["PersonRef"] | null;
         };
         readonly Preference: {
@@ -47841,6 +47882,60 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateMyAbout: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "about": "Platform engineer; I look after the payroll services and mentor new joiners."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["MyAbout"];
+            };
+        };
+        readonly responses: {
+            /** @description The profile after the edit. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "user": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "email": "asha@tenant-a.example",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "employee": null,
+                     *       "contact": null,
+                     *       "editable": [],
+                     *       "hrOwned": [],
+                     *       "changeRequest": []
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyProfile"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

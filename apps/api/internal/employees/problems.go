@@ -5,6 +5,7 @@ package employees
 import "net/http"
 
 func (x problem) VisitUpdateMyContactResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitUpdateMyAboutResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitCreateMyChangeRequestResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitListMyChangeRequestsResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitCancelMyChangeRequestResponse(w http.ResponseWriter) error { return x.Write(w) }

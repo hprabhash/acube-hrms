@@ -66126,6 +66126,100 @@
     }
    }
   },
+  "/me/profile/about": {
+   "put": {
+    "operationId": "updateMyAbout",
+    "tags": [
+     "My account"
+    ],
+    "summary": "Write my About paragraph",
+    "description": "UX-B-019 (owner decision D-79; migration 00274): the caller's own About paragraph on the profile, at most 500 characters, plain text; empty clears it. Read with the record by those who may read it. If-Match carries the profile's ETag (428 without, 412 when stale). Audited (employee.about_updated), never the text.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own records; another user's IDs return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "employee.about_updated",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MyAbout"
+       },
+       "example": {
+        "about": "Platform engineer; I look after the payroll services and mentor new joiners."
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The profile after the edit.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MyProfile"
+        },
+        "example": {
+         "user": {
+          "id": "00000000-0000-7000-8000-0000000000a1",
+          "email": "asha@tenant-a.example",
+          "displayName": "Asha A"
+         },
+         "employee": null,
+         "contact": null,
+         "editable": [],
+         "hrOwned": [],
+         "changeRequest": []
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/me/profile/contact": {
    "patch": {
     "operationId": "updateMyContact",
@@ -73342,6 +73436,26 @@
      }
     }
    },
+   "GradeRef": {
+    "type": "object",
+    "required": [
+     "id",
+     "code",
+     "name"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "code": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    }
+   },
    "PositionSummary": {
     "type": "object",
     "required": [
@@ -73359,6 +73473,17 @@
      },
      "designation": {
       "$ref": "#/components/schemas/Ref"
+     },
+     "grade": {
+      "description": "UX-B-019: the grade of the current designation (its code and name), null when the designation has none.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/GradeRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "reportingManager": {
       "oneOf": [
@@ -73606,6 +73731,22 @@
       "items": {
        "$ref": "#/components/schemas/ProfileField"
       }
+     },
+     "joiningDate": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date",
+      "description": "UX-B-019 the caller's own joining date (their Tenure and work anniversary); null without an employee record."
+     },
+     "about": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500,
+      "description": "UX-B-019 (00274) the caller's About paragraph, edited with updateMyAbout."
      }
     }
    },
@@ -80064,6 +80205,15 @@
        "null"
       ],
       "format": "date",
+      "x-acube-restricted": "employees.records.view at branch or all scope"
+     },
+     "about": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500,
+      "description": "UX-B-019 (00274) the person's About paragraph, written by themself on My profile.",
       "x-acube-restricted": "employees.records.view at branch or all scope"
      },
      "gender": {
@@ -106809,6 +106959,20 @@
      },
      "benchBelowPercent": {
       "type": "integer"
+     }
+    }
+   },
+   "MyAbout": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "about"
+    ],
+    "description": "The About paragraph, plain text; empty clears it.",
+    "properties": {
+     "about": {
+      "type": "string",
+      "maxLength": 500
      }
     }
    },

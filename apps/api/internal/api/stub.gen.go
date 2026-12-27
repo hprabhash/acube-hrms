@@ -1528,6 +1528,10 @@ func (Unserved) GetMyProfileStatus(context.Context, GetMyProfileStatusRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) UpdateMyAbout(context.Context, UpdateMyAboutRequestObject) (UpdateMyAboutResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) UpdateMyContact(context.Context, UpdateMyContactRequestObject) (UpdateMyContactResponseObject, error) {
 	return nil, ErrNotImplemented
 }

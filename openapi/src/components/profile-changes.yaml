@@ -38,6 +38,15 @@ ProfileField:
      emergencyContactRelation, emergencyContactPhone, legalName, birthDate, gender, joiningDate, employeeCode, workEmail,
      position, department, designation, branch, reportingManager, status, permanentAddress, permanentCity, permanentPin,
      bankAccount, pan]
+MyAbout:
+  type: object
+  additionalProperties: false
+  required: [about]
+  description: The About paragraph, plain text; empty clears it.
+  properties:
+    about:
+      type: string
+      maxLength: 500
 MyContactPatch:
   type: object
   additionalProperties: false

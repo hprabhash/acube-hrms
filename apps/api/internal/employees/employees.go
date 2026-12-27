@@ -53,7 +53,8 @@ const displayName = `coalesce(nullif(btrim(e.preferred_name), ''), e.first_name 
 const today = `(SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t)`
 
 // positionJoin adds the position in effect on the company's business date (p), its branch,
-// department and designation, and the reporting manager (m), to employees e.
+// department and designation, the designation's grade (gr, UX-B-019), and the reporting manager
+// (m), to employees e.
 const positionJoin = `
   LEFT JOIN employee_positions p ON p.tenant_id = e.tenant_id AND p.employee_id = e.id
         AND p.effective_from <= ` + today + `
@@ -61,31 +62,38 @@ const positionJoin = `
   LEFT JOIN branches br ON br.tenant_id = p.tenant_id AND br.id = p.branch_id
   LEFT JOIN departments dp ON dp.tenant_id = p.tenant_id AND dp.id = p.department_id
   LEFT JOIN designations dg ON dg.tenant_id = p.tenant_id AND dg.id = p.designation_id
+  LEFT JOIN grades gr ON gr.tenant_id = dg.tenant_id AND gr.id = dg.grade_id
   LEFT JOIN employees m ON m.tenant_id = p.tenant_id AND m.id = p.reporting_manager_id`
 
 // positionCols are the position columns read with positionJoin, in scanPosition's order.
 const positionCols = `p.id, br.id, br.name, dp.id, dp.name, dg.id, dg.name, m.id, m.employee_code,
-  coalesce(nullif(btrim(m.preferred_name), ''), m.first_name || ' ' || m.last_name)`
+  coalesce(nullif(btrim(m.preferred_name), ''), m.first_name || ' ' || m.last_name), gr.id, gr.code, gr.name`
 
 type positionRow struct {
-	id, branchID, deptID, desigID, managerID      *openapi_types.UUID
-	branch, dept, desig, managerCode, managerName *string
+	id, branchID, deptID, desigID, managerID, gradeID *openapi_types.UUID
+	branch, dept, desig, managerCode, managerName     *string
+	gradeCode, gradeName                              *string
 }
 
 func (r *positionRow) dest() []any {
-	return []any{&r.id, &r.branchID, &r.branch, &r.deptID, &r.dept, &r.desigID, &r.desig, &r.managerID, &r.managerCode, &r.managerName}
+	return []any{&r.id, &r.branchID, &r.branch, &r.deptID, &r.dept, &r.desigID, &r.desig, &r.managerID, &r.managerCode, &r.managerName,
+		&r.gradeID, &r.gradeCode, &r.gradeName}
 }
 
 func (r *positionRow) summary() *api.PositionSummary {
 	if r.id == nil {
 		return nil
 	}
-	return &api.PositionSummary{
+	s := &api.PositionSummary{
 		Branch:           api.Ref{Id: *r.branchID, Name: *r.branch},
 		Department:       api.Ref{Id: *r.deptID, Name: *r.dept},
 		Designation:      api.Ref{Id: *r.desigID, Name: *r.desig},
 		ReportingManager: personRef(r.managerID, r.managerCode, r.managerName),
 	}
+	if r.gradeID != nil {
+		s.Grade = &api.GradeRef{Id: *r.gradeID, Code: *r.gradeCode, Name: *r.gradeName}
+	}
+	return s
 }
 
 func personRef(id *openapi_types.UUID, code, name *string) *api.PersonRef {
@@ -277,7 +285,7 @@ func (h *Handlers) ListEmployees(ctx context.Context, req api.ListEmployeesReque
 
 const employeeCols = `e.id, e.employee_code, e.first_name, e.middle_name, e.last_name, e.preferred_name, ` + displayName + `,
   e.work_email, e.mobile_phone, e.birth_date, e.joining_date, e.exit_date, e.status, e.user_id IS NOT NULL, e.updated_at, e.gender,
-  e.employment_type, e.contract_ends, e.work_percent, COALESCE((SELECT u.status FROM users u WHERE u.tenant_id = e.tenant_id AND u.id = e.user_id), 'none'), ` + contactCols + `, ` + positionCols
+  e.employment_type, e.contract_ends, e.work_percent, COALESCE((SELECT u.status FROM users u WHERE u.tenant_id = e.tenant_id AND u.id = e.user_id), 'none'), e.about, ` + contactCols + `, ` + positionCols
 
 func loadEmployee(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Employee, time.Time, error) {
 	var x api.Employee
@@ -289,7 +297,7 @@ func loadEmployee(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Emp
 	var pr positionRow
 	var c api.EmployeeContact
 	dest := append(append([]any{&x.Id, &x.EmployeeCode, &x.FirstName, &x.MiddleName, &x.LastName, &x.PreferredName, &x.DisplayName,
-		&work, &x.MobilePhone, &birth, &joining, &exit, &status, &x.HasSignIn, &updated, &x.Gender, &employment, &ends, &x.WorkPercent, &x.SignInStatus}, contactDest(&c)...), pr.dest()...)
+		&work, &x.MobilePhone, &birth, &joining, &exit, &status, &x.HasSignIn, &updated, &x.Gender, &employment, &ends, &x.WorkPercent, &x.SignInStatus, &x.About}, contactDest(&c)...), pr.dest()...)
 	err := tx.QueryRow(ctx, `SELECT `+employeeCols+` FROM employees e`+positionJoin+` WHERE e.id = $1`, id).Scan(dest...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return x, updated, module.NotFound()

@@ -20,7 +20,7 @@ import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listBranches, listDepartments, listDesignations } from "@/features/organization/org-client";
 import { employeeMonth, type AttendanceMonth } from "@/features/attendance/attendance-client";
-import { employeeBalances, type LeaveBalance } from "@/features/leave/leave-client";
+import { employeeBalances, listRequests, type LeaveBalance, type LeaveRequest } from "@/features/leave/leave-client";
 import {
   addBankAccount,
   changeBankAccount,
@@ -1051,6 +1051,17 @@ export function EmployeeProfile({
   const departmentId = canViewDirectory ? current?.x.position?.department.id : undefined;
   const [monthState, reloadMonth] = useReadFor<AttendanceMonth>(employeeId, shownId, () => (canMonth ? employeeMonth(api, employeeId, day.slice(0, 7)) : notAsked<AttendanceMonth>()), [api, employeeId, day, canMonth]);
   const [balances, reloadBalances] = useReadFor<LeaveBalance[]>(employeeId, shownId, () => (canLeave ? employeeBalances(api, employeeId, Number(day.slice(0, 4))) : notAsked<LeaveBalance[]>()), [api, employeeId, day, canLeave]);
+  // Coming up (UX-B-019): the person's approved leave from today, for a viewer who reads their leave.
+  const [comingLeave, reloadComingLeave] = useReadFor<LeaveRequest[]>(
+    employeeId,
+    shownId,
+    async () => {
+      if (!canLeave) return notAsked<LeaveRequest[]>();
+      const r = await listRequests(api, { employeeId, status: "approved", from: day });
+      return r.kind === "ok" ? { kind: "ok", data: [...r.data.data] } : r;
+    },
+    [api, employeeId, day, canLeave],
+  );
   const [skillsLoad, reloadSkills] = useReadFor<SkillsView>(employeeId, shownId, () => (canSkills ? getSkills(api, { kind: "employee", employeeId, name: "" }) : notAsked<SkillsView>()), [api, employeeId, canSkills]);
   // D-77 (UX-B-018): the Documents tab's count, from the record's document list, for a viewer who
   // may see the documents; read again on leaving the tab, where an upload may have added one.
@@ -1268,6 +1279,9 @@ export function EmployeeProfile({
               department: position?.department.name,
               branch: position?.branch.name,
               manager,
+              designation: position?.designation.name,
+              grade: position?.grade,
+              about: x.about,
               employment: employmentWords(x),
               birthDate: x.birthDate,
             }}
@@ -1276,6 +1290,7 @@ export function EmployeeProfile({
             reads={{
               month: canMonth ? { state: monthState, retry: reloadMonth } : undefined,
               balances: canLeave ? { state: balances, retry: reloadBalances } : undefined,
+              leave: canLeave ? { state: comingLeave, retry: reloadComingLeave } : undefined,
               skills: canSkills ? { state: skillsState, retry: reloadSkills } : undefined,
               team: departmentId ? { state: team, retry: reloadTeam } : undefined,
               status: { state: marked && marked.id === shownId ? { kind: "ok", data: marked.s } : statusLoad, retry: reloadStatus },

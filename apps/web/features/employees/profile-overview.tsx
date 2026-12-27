@@ -4,26 +4,26 @@
 // strength (D-80 (1): the company's items, each done or not), Leave balance, Team and Coming up. HR's record and My profile both draw it, each from the reads its
 // viewer may already make; a panel whose read the viewer has no right to is not drawn.
 //
-// Left out because the API has nothing to draw them from (never invented):
-// - The Grade stat: an employee record carries no grade.
-// - The About paragraph: an employee record carries no biography.
-// - "Avg week" in the month panel: the hours worked in the month are shown as they are.
-// - Coming up beyond holidays (proofs due, appraisal dates): no read lists a person's coming dates.
+// The Grade stat is the designation's grade, with the designation beneath (the design's "Since"
+// date is not drawn: a grade has no start date of its own). The About paragraph is the person's own
+// (00274), written on My profile. Coming up lists the published holidays (My profile only: the
+// holiday calendars are a settings read) and the person's approved leave from today, where the
+// viewer may read it. Proofs due and appraisal dates are not listed: no read gives a person's.
 import type { ReactNode } from "react";
-import { Briefcase, Building2, CalendarDays, Check, Clock3, Gift, MapPin, Star, Users, type LucideIcon } from "lucide-react";
+import { Award, Briefcase, Building2, CalendarDays, Check, Clock3, Gift, MapPin, Star, Users, type LucideIcon } from "lucide-react";
 import { ErrorState, buttonClass } from "@/components/app/kit";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Loaded } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import type { AttendanceMonth } from "@/features/attendance/attendance-client";
-import { hours, monthName, shortDay } from "@/features/attendance/attendance-client";
-import type { LeaveBalance } from "@/features/leave/leave-client";
+import { monthName, shortDay } from "@/features/attendance/attendance-client";
+import type { LeaveBalance, LeaveRequest } from "@/features/leave/leave-client";
 import type { Holiday } from "@/features/organization/org-client";
 import { dayCount, leaveSummary } from "@/features/dashboard/dashboard-logic";
 import { STRENGTH_LABELS, type EmployeePage, type ProfileStatus } from "./employees-client";
 import { STATUS_LABEL, proficiencyLabel, type SkillsView } from "./skills-client";
-import { anniversary, dayAndMonth, monthSummary, teamOf, tenure, tenureWords } from "./profile-logic";
+import { anniversary, avgWeekHours, comingUp, dayAndMonth, monthSummary, teamOf, tenure, tenureWords, type ComingItem } from "./profile-logic";
 
 /** One read of the Overview: its state and its retry. Left undefined when the viewer may not make it. */
 export type Read<T> = { state: Loaded<T>; retry: () => void };
@@ -33,6 +33,8 @@ export type OverviewReads = {
   skills?: Read<SkillsView>;
   team?: Read<EmployeePage>;
   holidays?: Read<Holiday[]>;
+  /** The person's approved leave from today, for Coming up. */
+  leave?: Read<LeaveRequest[]>;
   /** D-80 (1): Profile strength, from the profile's status. */
   status?: Read<ProfileStatus>;
 };
@@ -44,6 +46,10 @@ export type OverviewPerson = {
   department?: string;
   branch?: string;
   manager?: { id: string; displayName: string } | null;
+  designation?: string;
+  grade?: { code: string; name: string } | null;
+  /** The person's own paragraph (00274). */
+  about?: string | null;
   /** Only where the viewer already sees them (HR's record). */
   employment?: string;
   birthDate?: string | null;
@@ -202,7 +208,7 @@ function MonthPanel({ read, today, action }: { read: Read<AttendanceMonth>; toda
             ["From home", dayCount(s.workFromHome), "bg-ac-c4"],
             ["Leave", dayCount(s.leave), "bg-ac-warning"],
             ["Holiday", dayCount(s.holiday), "bg-ac-success"],
-            ["Hours", hours(s.minutes), ""],
+            ["Avg week", avgWeekHours(m.data, today, m.month), ""],
           ];
           return (
             <>
@@ -359,30 +365,51 @@ function TeamPanel({ read, person, link }: { read: Read<EmployeePage>; person: O
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function ComingUpPanel({ read }: { read: Read<Holiday[]> }) {
+const COMING_WORDS: Record<ComingItem["kind"], string> = { holiday: "Holiday", optional: "Optional holiday", tentative: "Holiday", leave: "Approved leave" };
+
+/** Both reads as one: loading while either loads, the first failure with its own retry. */
+function both(holidays: Read<Holiday[]> | undefined, leave: Read<LeaveRequest[]> | undefined): Read<[Holiday[], LeaveRequest[]]> {
+  const h = holidays?.state ?? { kind: "ok" as const, data: [] };
+  const l = leave?.state ?? { kind: "ok" as const, data: [] };
+  if (h.kind !== "ok" && h.kind !== "loading") return { state: h, retry: holidays!.retry };
+  if (l.kind !== "ok" && l.kind !== "loading") return { state: l, retry: leave!.retry };
+  if (h.kind === "loading" || l.kind === "loading") return { state: { kind: "loading" }, retry: () => {} };
+  return { state: { kind: "ok", data: [h.data, l.data] }, retry: () => {} };
+}
+
+function ComingUpPanel({ holidays, leave, today }: { holidays?: Read<Holiday[]>; leave?: Read<LeaveRequest[]>; today: string }) {
   return (
     <Panel id="ov-up-h" title="Coming up">
-      <Body read={read} what="coming holidays">
-        {(list) =>
-          list.length === 0 ? (
-            <Quiet>No more published holidays.</Quiet>
+      <Body read={both(holidays, leave)} what="coming dates">
+        {([hs, ls]) => {
+          const list = comingUp(today, hs, ls, 4);
+          return list.length === 0 ? (
+            <Quiet>{holidays ? "No more published holidays or approved leave." : "No approved leave coming up."}</Quiet>
           ) : (
             <ol className="grid gap-3 px-[18px] pt-3 pb-4">
-              {list.map((h) => (
-                <li key={h.id} className="flex min-w-0 items-center gap-3">
-                  <span aria-hidden="true" className="w-11 flex-none rounded-[9px] bg-ac-success-soft py-[5px] text-center leading-[1.05] text-ac-success">
-                    <span className="num block text-[16px] font-bold">{Number(h.date.slice(8, 10))}</span>
-                    <span className="block text-[10px] font-semibold tracking-[.08em] uppercase">{MONTHS[Number(h.date.slice(5, 7)) - 1]}</span>
+              {list.map((x) => (
+                <li key={x.key} className="flex min-w-0 items-center gap-3">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "w-11 flex-none rounded-[9px] py-[5px] text-center leading-[1.05]",
+                      x.kind === "leave" ? "bg-ac-warning-soft text-ac-warning" : "bg-ac-success-soft text-ac-success",
+                    )}
+                  >
+                    <span className="num block text-[16px] font-bold">{Number(x.date.slice(8, 10))}</span>
+                    <span className="block text-[10px] font-semibold tracking-[.08em] uppercase">{MONTHS[Number(x.date.slice(5, 7)) - 1]}</span>
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-semibold [overflow-wrap:anywhere] text-ac-fg">{h.name}</span>
-                    <span className="block text-[12px] text-ac-muted">{`${h.optional ? "Optional holiday" : "Holiday"} · ${shortDay(h.date)}${h.tentative ? " · date not confirmed" : ""}`}</span>
+                    <span className="block text-[13px] font-semibold [overflow-wrap:anywhere] text-ac-fg">{x.title}</span>
+                    <span className="block text-[12px] text-ac-muted">
+                      {`${COMING_WORDS[x.kind]} · ${shortDay(x.date)}${x.endDate !== x.date ? ` – ${shortDay(x.endDate)}` : ""}${x.kind === "tentative" ? " · date not confirmed" : ""}`}
+                    </span>
                   </span>
                 </li>
               ))}
             </ol>
-          )
-        }
+          );
+        }}
       </Body>
     </Panel>
   );
@@ -449,6 +476,7 @@ export function ProfileOverview({
   year,
   reads,
   aboutAction,
+  aboutText,
   monthAction,
   skillsAction,
   leaveAction,
@@ -461,6 +489,8 @@ export function ProfileOverview({
   year: number;
   reads: OverviewReads;
   aboutAction?: ReactNode;
+  /** Drawn in place of the About paragraph (My profile's editor). */
+  aboutText?: ReactNode;
   monthAction?: ReactNode;
   skillsAction?: ReactNode;
   leaveAction?: ReactNode;
@@ -475,6 +505,8 @@ export function ProfileOverview({
   const stats: Stat[] = [];
   if (months != null && person.joiningDate)
     stats.push({ label: "Tenure", value: tenureWords(months), sub: `Since ${shortDay(person.joiningDate)}`, icon: Clock3, tone: "bg-ac-primary-soft text-ac-primary-soft-fg" });
+  if (person.grade)
+    stats.push({ label: "Grade", value: `${person.grade.code} · ${person.grade.name}`, sub: person.designation ?? "", icon: Award, tone: "bg-ac-success-soft text-ac-success" });
   if (reads.balances) {
     const s = reads.balances.state;
     const sum = s.kind === "ok" ? leaveSummary(s.data) : null;
@@ -502,13 +534,14 @@ export function ProfileOverview({
   if (person.birthDate) about.push([Gift, "Birthday", dayAndMonth(person.birthDate)]);
   if (next) about.push([Star, "Work anniversary", next.years > 0 ? `${next.day} · ${next.years} ${next.years === 1 ? "year" : "years"} in ${next.year}` : next.day]);
 
-  const side = Boolean(reads.status || reads.balances || reads.team || reads.holidays);
+  const side = Boolean(reads.status || reads.balances || reads.team || reads.holidays || reads.leave);
   return (
     <div className="grid min-w-0 gap-5">
       <Stats stats={stats} />
       <div className={cn("grid min-w-0 items-start gap-5", side && "min-[1181px]:grid-cols-[minmax(0,1fr)_360px]")}>
         <div className="grid min-w-0 content-start gap-5">
           <Panel id="ov-about-h" title="About" note="Role, location and key dates" action={aboutAction}>
+            {aboutText ?? (person.about ? <p className="border-b border-ac-border px-[18px] pt-4 pb-3.5 text-[13.5px] leading-[1.55] whitespace-pre-line [overflow-wrap:anywhere] text-ac-fg">{person.about}</p> : null)}
             {about.length === 0 ? (
               <Quiet>No position in effect today.</Quiet>
             ) : (
@@ -528,7 +561,7 @@ export function ProfileOverview({
             {reads.status && <StrengthPanel read={reads.status} />}
             {reads.balances && <LeavePanel read={reads.balances} year={year} action={leaveAction} />}
             {reads.team && <TeamPanel read={reads.team} person={person} link={teamLink} />}
-            {reads.holidays && <ComingUpPanel read={reads.holidays} />}
+            {(reads.holidays || reads.leave) && <ComingUpPanel holidays={reads.holidays} leave={reads.leave} today={today} />}
           </div>
         )}
       </div>

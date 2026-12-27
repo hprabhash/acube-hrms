@@ -81,3 +81,39 @@ export function teamOf(rows: readonly TeamRow[], selfId: string, manager: { id: 
   }
   return list;
 }
+
+/**
+ * The month's "Avg week" (Profile.dc.html L1121, "40.3h"): the hours worked in the month so far
+ * (through today, or the whole month once it has passed) per 7 of its days, to one decimal. A dash
+ * without any hours. `month` (YYYY-MM) defaults to the first day's month.
+ */
+export function avgWeekHours(days: readonly { date: string; workedMinutes: number }[], today: string, month = days[0]?.date.slice(0, 7)): string {
+  if (!month) return "—";
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const length = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const through = today.slice(0, 7) === month ? Number(today.slice(8, 10)) : today.slice(0, 7) > month ? length : 0;
+  const minutes = days.filter((d) => d.date.slice(0, 7) === month && Number(d.date.slice(8, 10)) <= through).reduce((n, d) => n + d.workedMinutes, 0);
+  if (through === 0 || minutes <= 0) return "—";
+  return `${((minutes * 7) / through / 60).toFixed(1)}h`;
+}
+
+export type ComingItem = { key: string; kind: "holiday" | "optional" | "tentative" | "leave"; date: string; endDate: string; title: string };
+type ComingHoliday = { id: string; date: string; name: string; optional: boolean; tentative?: boolean };
+type ComingLeave = { id: string; startDate: string; endDate: string; status: string; leaveType: { name: string } };
+
+/**
+ * Coming up (Profile.dc.html L1128): the published holidays from today and the person's approved
+ * leave not yet over, by date, the first `max`; on one day a holiday comes first. Pending, rejected
+ * or cancelled leave is not listed. The panel words each item.
+ */
+export function comingUp(today: string, holidays: readonly ComingHoliday[], leave: readonly ComingLeave[], max: number): ComingItem[] {
+  const items: ComingItem[] = [
+    ...holidays
+      .filter((h) => h.date >= today)
+      .map((h): ComingItem => ({ key: `h-${h.id}`, kind: h.tentative ? "tentative" : h.optional ? "optional" : "holiday", date: h.date, endDate: h.date, title: h.name })),
+    ...leave
+      .filter((l) => l.status === "approved" && l.endDate >= today)
+      .map((l): ComingItem => ({ key: `l-${l.id}`, kind: "leave", date: l.startDate, endDate: l.endDate, title: l.leaveType.name })),
+  ];
+  return items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.kind === "leave" ? 1 : -1)).slice(0, max);
+}

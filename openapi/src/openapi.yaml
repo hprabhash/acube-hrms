@@ -1075,6 +1075,8 @@ paths:
     $ref: paths/projects.yaml#/resource-planner
   /resource-planner/settings:
     $ref: paths/projects.yaml#/resource-planner-settings
+  /me/profile/about:
+    $ref: paths/profile-changes.yaml#/me-profile-about
   /me/profile/contact:
     $ref: paths/profile-changes.yaml#/me-profile-contact
   /me/change-requests:

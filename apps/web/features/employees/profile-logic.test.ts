@@ -1,7 +1,7 @@
 // Profile figures (UX-B-014, UX-B-019): tenure, the work anniversary, the month's day counts and
 // the team list. Pure arithmetic over what the API returns; no rule is decided here.
 import { describe, expect, it } from "vitest";
-import { anniversary, dayAndMonth, joinedOn, monthSummary, teamOf, tenure, tenureWords } from "./profile-logic";
+import { anniversary, avgWeekHours, comingUp, dayAndMonth, joinedOn, monthSummary, teamOf, tenure, tenureWords } from "./profile-logic";
 
 describe("tenure", () => {
   it("counts whole calendar months from joining", () => {
@@ -86,5 +86,46 @@ describe("joinedOn", () => {
     expect(joinedOn({ id: "e1" })).toBeUndefined();
     expect(joinedOn({ id: "e1", joiningDate: null })).toBeUndefined();
     expect(joinedOn(null)).toBeUndefined();
+  });
+});
+
+// UX-B-019 (Profile.dc.html L1121, L1128): the month's Avg week and the Coming up list.
+describe("avgWeekHours", () => {
+  const day = (date: string, workedMinutes: number) => ({ date, workedMinutes });
+  it("averages the hours over the days of the month so far, per 7 days, to one decimal", () => {
+    // 2,400 minutes in the first 14 days: 40 hours a fortnight, 20 a week.
+    const days = [day("2026-12-01", 1200), day("2026-12-08", 1200), day("2026-12-20", 600)];
+    expect(avgWeekHours(days, "2026-12-14")).toBe("20.0h");
+  });
+  it("takes the whole month once it has passed", () => {
+    expect(avgWeekHours([day("2026-11-03", 30 * 60 * 2)], "2026-12-27", "2026-11")).toBe("14.0h");
+  });
+  it("is a dash without any hours", () => {
+    expect(avgWeekHours([day("2026-12-01", 0)], "2026-12-14")).toBe("—");
+  });
+});
+
+describe("comingUp", () => {
+  const holiday = (date: string, name: string) => ({ id: name, date, name, optional: false, tentative: false });
+  const leave = (startDate: string, endDate: string, status: string, name = "Casual leave") => ({
+    id: startDate + status, startDate, endDate, status, leaveType: { id: "t", name }, days: "2",
+  });
+  it("lists holidays and approved leave not yet ended, by date, at most four", () => {
+    const list = comingUp(
+      "2026-12-20",
+      [holiday("2026-12-25", "Christmas"), holiday("2027-01-15", "Pongal")],
+      [leave("2026-12-18", "2026-12-22", "approved"), leave("2026-12-28", "2026-12-29", "pending"), leave("2027-01-04", "2027-01-05", "approved", "Earned leave"), leave("2026-12-01", "2026-12-02", "approved")],
+      4,
+    );
+    expect(list.map((x) => [x.kind, x.date, x.endDate, x.title])).toEqual([
+      ["leave", "2026-12-18", "2026-12-22", "Casual leave"],
+      ["holiday", "2026-12-25", "2026-12-25", "Christmas"],
+      ["leave", "2027-01-04", "2027-01-05", "Earned leave"],
+      ["holiday", "2027-01-15", "2027-01-15", "Pongal"],
+    ]);
+  });
+  it("keeps the first four", () => {
+    const hs = ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25"].map((d) => holiday(d, d));
+    expect(comingUp("2026-12-20", hs, [], 4)).toHaveLength(4);
   });
 });

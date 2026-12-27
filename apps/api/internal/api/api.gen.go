@@ -10046,6 +10046,8 @@ type EmailTestStatusStatus string
 
 // Employee Full record. Fields marked `x-acube-restricted` are returned only to callers with `employees.records.view` at branch or all scope, and are null otherwise (people managers see the limited team view).
 type Employee struct {
+	// About UX-B-019 (00274) the person's About paragraph, written by themself on My profile.
+	About     *string             `json:"about"`
 	BirthDate *openapi_types.Date `json:"birthDate"`
 
 	// Contact The employee's contact details (IMP-142). Personal data.
@@ -11239,6 +11241,13 @@ type GradePatch struct {
 	Level  *int          `json:"level,omitempty"`
 	Name   *string       `json:"name,omitempty"`
 	Status *ActiveStatus `json:"status,omitempty"`
+}
+
+// GradeRef defines model for GradeRef.
+type GradeRef struct {
+	Code string             `json:"code"`
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
 }
 
 // GrantInvalidationCause Why a request lost its binding (v16 11.7, r5 D.8).
@@ -13208,6 +13217,11 @@ type MovementReport struct {
 	VoluntaryLeavers int `json:"voluntaryLeavers"`
 }
 
+// MyAbout The About paragraph, plain text; empty clears it.
+type MyAbout struct {
+	About string `json:"about"`
+}
+
 // MyAccessory defines model for MyAccessory.
 type MyAccessory struct {
 	AssignmentId openapi_types.UUID `json:"assignmentId"`
@@ -13382,12 +13396,17 @@ type MyOnboarding struct {
 
 // MyProfile The caller's account and employee record (PORT-002) with their contact details (IMP-142). The server says which fields the caller edits at once (editable), which only HR changes (hrOwned, "Ask HR to change") and which go through a change request (changeRequest); the screens never decide ownership themselves. Empty lists without an employee record.
 type MyProfile struct {
+	// About UX-B-019 (00274) the caller's About paragraph, edited with updateMyAbout.
+	About         *string          `json:"about"`
 	ChangeRequest []ProfileField   `json:"changeRequest"`
 	Contact       *EmployeeContact `json:"contact"`
 	Editable      []ProfileField   `json:"editable"`
 	Employee      *EmployeeSummary `json:"employee"`
 	HrOwned       []ProfileField   `json:"hrOwned"`
-	User          AccountUser      `json:"user"`
+
+	// JoiningDate UX-B-019 the caller's own joining date (their Tenure and work anniversary); null without an employee record.
+	JoiningDate *openapi_types.Date `json:"joiningDate"`
+	User        AccountUser         `json:"user"`
 }
 
 // MyProjectHours Z-91c (PRJ-004) the caller's hours by project, all time and in the company's current month.
@@ -16044,7 +16063,10 @@ type PositionSummary struct {
 	Department Ref `json:"department"`
 
 	// Designation A reference to another record, with a display label.
-	Designation      Ref        `json:"designation"`
+	Designation Ref `json:"designation"`
+
+	// Grade UX-B-019: the grade of the current designation (its code and name), null when the designation has none.
+	Grade            *GradeRef  `json:"grade"`
 	ReportingManager *PersonRef `json:"reportingManager"`
 }
 
@@ -21743,6 +21765,12 @@ type SetMyPassportParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// UpdateMyAboutParams defines parameters for UpdateMyAbout.
+type UpdateMyAboutParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // UpdateMyContactParams defines parameters for UpdateMyContact.
 type UpdateMyContactParams struct {
 	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
@@ -23099,6 +23127,9 @@ type SetMyPassportJSONRequestBody = PassportWrite
 
 // ChangeMyPasswordJSONRequestBody defines body for ChangeMyPassword for application/json ContentType.
 type ChangeMyPasswordJSONRequestBody = ChangePasswordRequest
+
+// UpdateMyAboutJSONRequestBody defines body for UpdateMyAbout for application/json ContentType.
+type UpdateMyAboutJSONRequestBody = MyAbout
 
 // UpdateMyContactJSONRequestBody defines body for UpdateMyContact for application/json ContentType.
 type UpdateMyContactJSONRequestBody = MyContactPatch
@@ -25046,6 +25077,9 @@ type ServerInterface interface {
 	// GetMyProfileStatus My profile's verification and strength
 	// (GET /me/profile-status)
 	GetMyProfileStatus(w http.ResponseWriter, r *http.Request)
+	// UpdateMyAbout Write my About paragraph
+	// (PUT /me/profile/about)
+	UpdateMyAbout(w http.ResponseWriter, r *http.Request, params UpdateMyAboutParams)
 	// UpdateMyContact Edit my contact details
 	// (PATCH /me/profile/contact)
 	UpdateMyContact(w http.ResponseWriter, r *http.Request, params UpdateMyContactParams)
@@ -28294,6 +28328,12 @@ func (_ Unimplemented) GetMyProfile(w http.ResponseWriter, r *http.Request) {
 // GetMyProfileStatus My profile's verification and strength
 // (GET /me/profile-status)
 func (_ Unimplemented) GetMyProfileStatus(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMyAbout Write my About paragraph
+// (PUT /me/profile/about)
+func (_ Unimplemented) UpdateMyAbout(w http.ResponseWriter, r *http.Request, params UpdateMyAboutParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -43126,6 +43166,51 @@ func (siw *ServerInterfaceWrapper) GetMyProfileStatus(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// UpdateMyAbout operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMyAbout(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateMyAboutParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMyAbout(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // UpdateMyContact operation middleware
 func (siw *ServerInterfaceWrapper) UpdateMyContact(w http.ResponseWriter, r *http.Request) {
 
@@ -55228,6 +55313,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/resource-planner/settings", wrapper.UpdatePlannerSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/me/profile/about", wrapper.UpdateMyAbout)
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/me/profile/contact", wrapper.UpdateMyContact)
@@ -136212,6 +136300,234 @@ func (response GetMyProfileStatusdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type UpdateMyAboutRequestObject struct {
+	Params UpdateMyAboutParams
+	Body   *UpdateMyAboutJSONRequestBody
+}
+
+type UpdateMyAboutResponseObject interface {
+	VisitUpdateMyAboutResponse(w http.ResponseWriter) error
+}
+
+type UpdateMyAbout200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type UpdateMyAbout200JSONResponse struct {
+	Body    MyProfile
+	Headers UpdateMyAbout200ResponseHeaders
+}
+
+func (response UpdateMyAbout200JSONResponse) VisitUpdateMyAboutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyAbout401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMyAbout401ApplicationProblemPlusJSONResponse) VisitUpdateMyAboutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyAbout404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMyAbout404ApplicationProblemPlusJSONResponse) VisitUpdateMyAboutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyAbout412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMyAbout412ApplicationProblemPlusJSONResponse) VisitUpdateMyAboutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyAbout422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMyAbout422ApplicationProblemPlusJSONResponse) VisitUpdateMyAboutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyAbout429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMyAbout429ApplicationProblemPlusJSONResponse) VisitUpdateMyAboutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyAboutdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateMyAboutdefaultApplicationProblemPlusJSONResponse) VisitUpdateMyAboutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UpdateMyContactRequestObject struct {
 	Params UpdateMyContactParams
 	Body   *UpdateMyContactJSONRequestBody
@@ -204094,6 +204410,9 @@ type StrictServerInterface interface {
 	// GetMyProfileStatus My profile's verification and strength
 	// (GET /me/profile-status)
 	GetMyProfileStatus(ctx context.Context, request GetMyProfileStatusRequestObject) (GetMyProfileStatusResponseObject, error)
+	// UpdateMyAbout Write my About paragraph
+	// (PUT /me/profile/about)
+	UpdateMyAbout(ctx context.Context, request UpdateMyAboutRequestObject) (UpdateMyAboutResponseObject, error)
 	// UpdateMyContact Edit my contact details
 	// (PATCH /me/profile/contact)
 	UpdateMyContact(ctx context.Context, request UpdateMyContactRequestObject) (UpdateMyContactResponseObject, error)
@@ -216065,6 +216384,39 @@ func (sh *strictHandler) GetMyProfileStatus(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMyProfileStatusResponseObject); ok {
 		if err := validResponse.VisitGetMyProfileStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateMyAbout operation middleware
+func (sh *strictHandler) UpdateMyAbout(w http.ResponseWriter, r *http.Request, params UpdateMyAboutParams) {
+	var request UpdateMyAboutRequestObject
+
+	request.Params = params
+
+	var body UpdateMyAboutJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateMyAbout(ctx, request.(UpdateMyAboutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateMyAbout")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateMyAboutResponseObject); ok {
+		if err := validResponse.VisitUpdateMyAboutResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

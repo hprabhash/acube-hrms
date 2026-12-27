@@ -4691,8 +4691,13 @@ Object.assign(LISTS["/api/v1/me/profile"], {
   editable: ["preferredName", "mobilePhone", "personalEmail", "currentAddress", "currentCity", "currentPin", "emergencyContactName", "emergencyContactRelation", "emergencyContactPhone"],
   hrOwned: ["legalName", "birthDate", "gender", "joiningDate", "employeeCode", "workEmail", "position", "department", "designation", "branch", "reportingManager", "status", "permanentAddress", "permanentCity", "permanentPin"],
   changeRequest: ["bankAccount", "pan"],
+  // UX-B-019 (00274): the person's own joining date and About paragraph, and the designation's grade.
+  joiningDate: "2021-07-12",
+  about: "Builds the services behind the retail and insurance products, and mentors two engineers on the Platform team.",
 });
+LISTS["/api/v1/me/profile"].employee.position.grade = { id: id(961), code: "G4", name: "Senior" };
 LISTS[`/api/v1/employees/${id(802)}`].contact = PC_CONTACT;
+LISTS[`/api/v1/employees/${id(802)}`].about = LISTS["/api/v1/me/profile"].about;
 LISTS["/api/v1/me/change-requests"] = { data: PC_MINE };
 LISTS["/api/v1/change-requests"] = { data: PC_INBOX };
 for (const c of PC_INBOX) LISTS[`/api/v1/change-requests/${c.id}`] = { ...c, current: PC_CURRENT };

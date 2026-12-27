@@ -13,12 +13,13 @@
 
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE "C") FROM app.database_audit_actions),
   -- 00177 (Z-32e): attendance_flag.reraised.
+  -- 00274 (UX-B-019, D-79): employee.about_updated.
   'account_action.approved,account_action.cancelled,account_action.invalidated,account_action.rejected,account_action.requested,attendance.device_punches_received,attendance_flag.reopened,attendance_flag.reraised,'
   'auth.identity_linked,auth.identity_unlinked,auth.invitation_accepted,auth.oidc_sign_in_failed,auth.password_changed,auth.password_rehashed,auth.password_reset_completed,'
   -- 00055 (IMP-124, AUTH-013): auth.session_ended_exited and auth.sign_in_refused_exited.
   -- 00244 (D-52, IMP-393): auth.sign_in_network_refused and organization.ip_allowlist_*; 00245 (IMP-394) the platform's switch-off.
   'auth.password_reset_requested,auth.reauth_failed,auth.reauth_locked,auth.recovery_code_used,auth.recovery_codes_regenerated,auth.session_ended_exited,auth.sign_in_failed,auth.sign_in_network_refused,auth.sign_in_refused_exited,auth.totp_enabled,'
-  'auth.totp_removed,auth.two_step_failed,branch.created,branch.updated,clearance.cancelled,clearance.completed,clearance.email_requested,clearance.expired,clearance.invalidated,clearance.started,clearance.superseded,company_suspension.actioned,company_suspension.cancelled,company_suspension.dismissed,company_suspension.requested,email.test_requested,employee.aadhaar_purged,employee.contact_updated,employee.created,'
+  'auth.totp_removed,auth.two_step_failed,branch.created,branch.updated,clearance.cancelled,clearance.completed,clearance.email_requested,clearance.expired,clearance.invalidated,clearance.started,clearance.superseded,company_suspension.actioned,company_suspension.cancelled,company_suspension.dismissed,company_suspension.requested,email.test_requested,employee.aadhaar_purged,employee.about_updated,employee.contact_updated,employee.created,'
   -- 00009 D2 (r5 D.2, D.3 #22): user.role_revoked, user.disabled and user.enabled moved here;
   -- user.action_refused is database-only.
   -- 00009 D3: user.role_granted moved here; role_grant.* are database-only. D4: role_change.*. D5: user.invitation_revoked, user.invited.

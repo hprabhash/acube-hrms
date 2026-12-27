@@ -4,7 +4,7 @@
 // Employment show their record. They edit their own contact details at once, ask HR to change what
 // HR holds, and send bank account and PAN changes for approval (IMP-143; profile-changes.tsx).
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import {
   EmptyState,
@@ -12,9 +12,11 @@ import {
   LoadingRows,
   buttonClass,
   cardClass,
+  primaryClass,
 } from "@/components/app/kit";
+import { Busy } from "@/components/app/busy";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useLoad } from "@/components/app/use-load";
+import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -35,10 +37,10 @@ import {
 } from "./employees";
 import { myMonth } from "@/features/attendance/attendance-client";
 import { upcomingHolidays } from "@/features/dashboard/dashboard-logic";
-import { myBalances } from "@/features/leave/leave-client";
+import { myBalances, myRequests, type LeaveRequest } from "@/features/leave/leave-client";
 import { listMyHolidays, type Holiday } from "@/features/organization/org-client";
 import { BankStatus } from "./bank-status";
-import { listMyChangeRequests } from "./profile-changes-client";
+import { listMyChangeRequests, updateMyAbout } from "./profile-changes-client";
 import {
   BankChangeDrawer,
   ContactCard,
@@ -100,7 +102,17 @@ export function MyProfileView({
           {/* The section's heading, for the outline: the name above is the h1 and the cards below are h3. */}
           <h2 className="sr-only">{sectionLabel(section)}</h2>
           {section === "overview" ? (
-            <MyOverviewPanel api={api} profile={current.data} today={day} canViewDirectory={canViewDirectory} />
+            <MyOverviewPanel
+              api={api}
+              profile={current.data}
+              etag={current.etag}
+              today={day}
+              canViewDirectory={canViewDirectory}
+              onSaved={(data, etag) => {
+                setSaved({ data, etag });
+                toasts.success({ title: "About saved", description: "Your About paragraph is saved and recorded in the audit log." });
+              }}
+            />
           ) : section === "personal" ? (
             <>
               <ContactCard
@@ -133,7 +145,21 @@ function notAsked<T>(): Promise<Result<T>> {
 // The Overview's panels (UX-B-019), each from a read the person already makes elsewhere: their
 // attendance month (Attendance), leave balances (Leave), skills (the Skills tab) and holidays (the
 // dashboard). The Team panel reads the directory, so it is drawn only for someone who may.
-function MyOverviewPanel({ api, profile, today, canViewDirectory }: { api: ApiClient; profile: MyProfile; today: string; canViewDirectory: boolean }) {
+function MyOverviewPanel({
+  api,
+  profile,
+  etag,
+  today,
+  canViewDirectory,
+  onSaved,
+}: {
+  api: ApiClient;
+  profile: MyProfile;
+  etag?: string;
+  today: string;
+  canViewDirectory: boolean;
+  onSaved: (next: MyProfile, etag?: string) => void;
+}) {
   const x = profile.employee!;
   const position = x.position;
   const year = Number(today.slice(0, 4));
@@ -152,9 +178,22 @@ function MyOverviewPanel({ api, profile, today, canViewDirectory }: { api: ApiCl
   const [team, reloadTeam] = useLoad<EmployeePage>(() => (departmentId ? listEmployees(api, { departmentId }) : notAsked<EmployeePage>()), [api, departmentId]);
   // D-80 (1): Profile strength, the company's items each done or not.
   const [status, reloadStatus] = useLoad(() => getMyProfileStatus(api), [api]);
+  // Coming up: the person's own requests, newest start first, so the first page holds the coming ones.
+  const [leave, reloadLeave] = useLoad(async (): Promise<Result<LeaveRequest[]>> => {
+    const r = await myRequests(api);
+    return r.kind === "ok" ? { kind: "ok", data: [...r.data.data] } : r;
+  }, [api]);
   return (
     <ProfileOverview
-      person={{ id: x.id, joiningDate: joinedOn(x), department: position?.department.name, branch: position?.branch.name, manager: position?.reportingManager }}
+      person={{
+        id: x.id,
+        joiningDate: profile.joiningDate ?? joinedOn(x),
+        department: position?.department.name,
+        branch: position?.branch.name,
+        manager: position?.reportingManager,
+        designation: position?.designation.name,
+        grade: position?.grade,
+      }}
       today={today}
       year={year}
       reads={{
@@ -162,10 +201,12 @@ function MyOverviewPanel({ api, profile, today, canViewDirectory }: { api: ApiCl
         balances: { state: balances, retry: reloadBalances },
         skills: { state: skills, retry: reloadSkills },
         holidays: { state: holidays, retry: reloadHolidays },
+        leave: { state: leave, retry: reloadLeave },
         team: departmentId ? { state: team, retry: reloadTeam } : undefined,
         status: { state: status, retry: reloadStatus },
       }}
       aboutAction={<RequestChange api={api} profile={profile} className={panelActionClass} />}
+      aboutText={<AboutEditor api={api} about={profile.about ?? null} etag={etag} onSaved={onSaved} />}
       monthAction={
         <Link href="/attendance" className={panelActionClass}>
           Attendance
@@ -187,6 +228,83 @@ function MyOverviewPanel({ api, profile, today, canViewDirectory }: { api: ApiCl
         </Link>
       )}
     />
+  );
+}
+
+const ABOUT_MAX = 500;
+
+// The About paragraph (Profile.dc.html L1120; UX-B-019, 00274): the person's own, plain text, at
+// most 500 characters, saved against the profile's version. Empty clears it.
+function AboutEditor({ api, about, etag, onSaved }: { api: ApiClient; about: string | null; etag?: string; onSaved: (next: MyProfile, etag?: string) => void }) {
+  const id = useId();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const frame = "border-b border-ac-border px-[18px] pt-4 pb-3.5";
+  if (draft === null)
+    return (
+      <div className={cn(frame, "flex min-w-0 items-start gap-3")}>
+        <p className={cn("min-w-0 flex-1 text-[13.5px] leading-[1.55] whitespace-pre-line [overflow-wrap:anywhere]", about ? "text-ac-fg" : "text-ac-muted")}>
+          {about ?? "Add a few lines about your work for your colleagues."}
+        </p>
+        <button type="button" className={cn(buttonClass, "h-7 shrink-0 px-2.5 text-[12px]")} onClick={() => setDraft(about ?? "")}>
+          {about ? "Edit about" : "Add about"}
+        </button>
+      </div>
+    );
+  async function save() {
+    if (draft === null) return;
+    setProblem(null);
+    if (/[<>]/.test(draft)) return setProblem("Write plain text, without < or >.");
+    if (!etag) return setProblem("Your profile can't be edited right now. Refresh the page.");
+    setBusy(true);
+    const r = await updateMyAbout(api, etag, draft.trim());
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") {
+      setDraft(null);
+      return onSaved(r.data, r.etag);
+    }
+    if (r.kind === "stale") return setProblem("Your profile changed since you opened it. Refresh the page and edit again.");
+    setProblem(failMessage(r));
+  }
+  return (
+    <form
+      className={cn(frame, "grid gap-2")}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <label htmlFor={id} className="text-[12.5px] font-semibold text-ac-fg">
+        About you
+      </label>
+      <textarea
+        id={id}
+        value={draft}
+        maxLength={ABOUT_MAX}
+        rows={3}
+        aria-describedby={`${id}-count`}
+        onChange={(e) => setDraft(e.target.value)}
+        className="min-h-20 w-full resize-y rounded-lg border border-ac-input bg-ac-card px-3 py-2 text-[13.5px] leading-[1.55] text-ac-fg outline-none focus-visible:border-ac-ring focus-visible:ring-[3px] focus-visible:ring-ac-ring/30"
+      />
+      <p id={`${id}-count`} className="num text-[12px] text-ac-muted">{`${draft.length} of ${ABOUT_MAX}`}</p>
+      {problem && (
+        <p role="alert" className="rounded-lg bg-ac-error-soft px-3 py-2 text-[13px] text-ac-error">
+          {problem}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <button type="submit" className={primaryClass} disabled={busy}>
+          <Busy busy={busy} label="Saving">
+            Save
+          </Busy>
+        </button>
+        <button type="button" className={buttonClass} disabled={busy} onClick={() => (setDraft(null), setProblem(null))}>
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
 

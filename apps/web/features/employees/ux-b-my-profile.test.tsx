@@ -54,6 +54,7 @@ const skills = {
 const holiday = (id: string, date: string, name: string) => ({ id, date, name, optional: false, tentative: false, branch: null, choice: null });
 const mate = (id: string, name: string) => ({ ...employee, id, employeeCode: `ATS-${id}`, displayName: name, workEmail: null, position: { ...position, designation: ref("g2", "Engineer") } });
 
+const leaveRequest = (id: string, startDate: string, endDate: string, status: string) => ({ id, startDate, endDate, status, leaveType: { id: "CL", code: "CL", name: "Casual leave", paid: true }, days: "2" });
 function server(mine: object = profile, on?: (c: Call) => Reply | undefined) {
   return routedApi((c) => {
     const special = on?.(c);
@@ -64,6 +65,8 @@ function server(mine: object = profile, on?: (c: Call) => Reply | undefined) {
     if (c.url === "/me/attendance/days") return [200, month];
     if (c.url === "/me/leave/balances") return [200, { data: [balance("EL", "Earned leave", "11.5", "18")] }];
     if (c.url === "/me/skills") return [200, skills];
+    if (c.url === "/me/leave/requests")
+      return [200, { data: [leaveRequest("l1", "2026-12-28", "2026-12-29", "approved"), leaveRequest("l2", "2026-12-30", "2026-12-30", "pending"), leaveRequest("l0", "2026-12-01", "2026-12-02", "approved")], page: { limit: 100, nextCursor: null } }];
     if (c.url === "/me/holidays") return [200, { data: c.search === "?year=2026" ? [holiday("h0", "2026-01-26", "Republic Day"), holiday("h1", "2026-12-25", "Christmas")] : [holiday("h2", "2027-01-14", "Pongal")] }];
     if (c.url === "/employees") return [200, { data: [mate("e-a", "Asha"), employee], page: { limit: 25, nextCursor: null } }];
     return [500];
@@ -162,10 +165,12 @@ describe("the My profile hero (UX-B-020, UX-B-021, UX-B-022)", () => {
 
 describe("the My profile Overview (UX-B-019)", () => {
   it("draws the stats and the panels from the person's own reads", async () => {
-    const { api, calls } = server({ ...profile, employee: { ...employee, joiningDate: "2021-07-12" } });
+    // The person's own joining date and paragraph come with My profile (UX-B-019, 00274).
+    const { api, calls } = server({ ...profile, joiningDate: "2021-07-12", about: "Builds the services behind the retail products.", employee: { ...employee, position: { ...position, grade: { id: "gr4", code: "G4", name: "Senior" } } } });
     const { container } = render(<MyProfileView api={api} section="overview" today="2026-12-16" {...view} />);
     const glance = await screen.findByRole("region", { name: "At a glance" });
     expect(within(glance).getByText("Tenure").nextSibling?.textContent).toBe("5y 5mSince 12 Jul 2021");
+    expect(within(glance).getByText("Grade").nextSibling?.textContent).toBe("G4 · SeniorSenior Engineer");
     expect((await within(glance).findByText("11.5 days")).nextSibling?.textContent).toBe("Available in 2026");
 
     const about = screen.getByRole("region", { name: "About" });
@@ -173,6 +178,8 @@ describe("the My profile Overview (UX-B-019)", () => {
     // Nothing the person could not see before: no birthday, no employment type.
     expect(Array.from(about.querySelectorAll("dt")).map((d) => d.textContent)).toEqual(["Department", "Location", "Shift", "Work anniversary"]);
     expect(within(about).getByRole("button", { name: "Request a change" })).toBeTruthy();
+    expect(within(about).getByText("Builds the services behind the retail products.")).toBeTruthy();
+    expect(within(about).getByRole("button", { name: "Edit about" })).toBeTruthy();
 
     const work = screen.getByRole("region", { name: "December at work" });
     expect(within(work).getByText("Worked").nextSibling?.textContent).toBe("1 day");
@@ -184,7 +191,11 @@ describe("the My profile Overview (UX-B-019)", () => {
     expect((await within(leave).findAllByRole("listitem")).map((li) => li.textContent)).toEqual(["Earned leave11.5 / 18"]);
     expect(within(leave).getByRole("link", { name: "Apply" }).getAttribute("href")).toBe("/leave?apply=1");
     const coming = screen.getByRole("region", { name: "Coming up" });
-    expect((await within(coming).findAllByRole("listitem")).map((li) => li.textContent)).toEqual(["25DecChristmasHoliday · 25 Dec 2026", "14JanPongalHoliday · 14 Jan 2027"]);
+    expect((await within(coming).findAllByRole("listitem")).map((li) => li.textContent)).toEqual([
+      "25DecChristmasHoliday · 25 Dec 2026",
+      "28DecCasual leaveApproved leave · 28 Dec 2026 – 29 Dec 2026",
+      "14JanPongalHoliday · 14 Jan 2027",
+    ]);
 
     // No directory right: no Team panel and no directory call. Profile strength from the company's items (D-80 (1)).
     expect(screen.queryByRole("region", { name: "Team" })).toBeNull();
@@ -192,6 +203,27 @@ describe("the My profile Overview (UX-B-019)", () => {
     expect(within(await screen.findByRole("region", { name: "Profile strength" })).getByRole("img", { name: "Profile strength: 50%" })).toBeTruthy();
     expect(calls.filter((c) => c.url === "/me/profile")).toHaveLength(1);
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("lets the person write their About paragraph, against the profile's version", async () => {
+    const user = userEvent.setup();
+    const after = { ...profile, about: "I look after the payroll services." };
+    const { api, calls } = server(profile, (c) => (c.method === "PUT" && c.url === "/me/profile/about" ? [200, after, { etag: '"v2"' }] : undefined));
+    render(<MyProfileView api={api} section="overview" today="2026-12-16" {...view} />);
+    const about = await screen.findByRole("region", { name: "About" });
+    expect(within(about).getByText("Add a few lines about your work for your colleagues.")).toBeTruthy();
+    await user.click(within(about).getByRole("button", { name: "Add about" }));
+    const box = within(about).getByRole("textbox", { name: "About you" });
+    expect(box.getAttribute("maxlength")).toBe("500");
+    await user.type(box, "I look after the payroll services.");
+    expect(within(about).getByText("34 of 500")).toBeTruthy();
+    await user.click(within(about).getByRole("button", { name: "Save" }));
+    expect(await within(about).findByText("I look after the payroll services.")).toBeTruthy();
+    const put = calls.find((c) => c.method === "PUT" && c.url === "/me/profile/about")!;
+    expect(put.body).toEqual({ about: "I look after the payroll services." });
+    expect(put.headers.get("If-Match")).toBe('"v1"');
+    expect(within(about).queryByRole("textbox")).toBeNull();
+    expect(within(about).getByRole("button", { name: "Edit about" })).toBeTruthy();
   });
 
   it("draws the Team panel for someone who may read the directory", async () => {

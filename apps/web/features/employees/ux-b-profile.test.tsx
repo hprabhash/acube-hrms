@@ -9,7 +9,7 @@ import { axeViolations } from "@/test/axe";
 import { EmployeeProfile } from "./employees";
 
 const ref = (id: string, name: string) => ({ id, name });
-const position = { branch: ref("b1", "Chennai head office"), department: ref("d1", "Engineering"), designation: ref("g1", "Senior Engineer"), reportingManager: { id: "e-k", employeeCode: "ATS-000002", displayName: "Karthik Raman" } };
+const position = { branch: ref("b1", "Chennai head office"), department: ref("d1", "Engineering"), designation: ref("g1", "Senior Engineer"), grade: { id: "gr4", code: "G4", name: "Senior" }, reportingManager: { id: "e-k", employeeCode: "ATS-000002", displayName: "Karthik Raman" } };
 const record = {
   id: "e-d",
   employeeCode: "ATS-000418",
@@ -27,6 +27,7 @@ const record = {
   employmentType: "full_time",
   workPercent: 100,
   contractEnds: null,
+  about: "Builds the services behind the retail products.",
   hasSignIn: true,
   signInStatus: "active",
   status: "active",
@@ -82,6 +83,7 @@ const skills = {
   ],
 };
 
+const leaveRequest = (id: string, startDate: string, endDate: string, status: string) => ({ id, startDate, endDate, status, leaveType: { id: "CL", code: "CL", name: "Casual leave", paid: true }, days: "2" });
 function server(on?: (c: Call) => Reply | undefined) {
   return routedApi((c) => {
     const special = on?.(c);
@@ -94,6 +96,7 @@ function server(on?: (c: Call) => Reply | undefined) {
     if (c.url === "/employees/e-d/attendance/days") return [200, month];
     if (c.url === "/employees/e-d/leave/balances") return [200, { data: [balance("EL", "Earned leave", "11.5", "18"), balance("CL", "Casual leave", "5", "8"), balance("LOP", "Loss of pay", null, null)] }];
     if (c.url === "/employees/e-d/skills") return [200, skills];
+    if (c.url === "/leave/requests") return [200, { data: [leaveRequest("l1", "2026-12-28", "2026-12-29", "approved"), leaveRequest("l2", "2027-01-05", "2027-01-05", "pending")], page: { limit: 25, nextCursor: null } }];
     if (c.url === "/employees")
       return [200, { data: [mate("e-a", "Asha"), { ...mate("e-d", "Divya N") }, mate("e-k", "Karthik Raman", "active", "Engineering Manager"), mate("e-x", "Xavier", "exited")], page: { limit: 25, nextCursor: null }, total: 4, statusCounts: { onboarding: 0, probation: 0, active: 3, on_notice: 0, exited: 1 } }];
     return [500];
@@ -205,11 +208,15 @@ describe("the Overview (UX-B-019)", () => {
     const panel = await screen.findByRole("tabpanel", { name: "Overview" });
     const glance = within(panel).getByRole("region", { name: "At a glance" });
     expect(within(glance).getByText("Tenure").nextSibling?.textContent).toBe("5y 5mSince 12 Jul 2021");
+    // The designation's grade, with the designation beneath.
+    expect(within(glance).getByText("Grade").nextSibling?.textContent).toBe("G4 · SeniorSenior Engineer");
     expect((await within(glance).findByText("16.5 days")).nextSibling?.textContent).toBe("Available in 2026");
     // Three people in the department have not left; the person is one of them.
     expect((await within(glance).findByText("3 people")).nextSibling?.textContent).toBe("Engineering");
 
     const about = within(panel).getByRole("region", { name: "About" });
+    // The person's own paragraph, read with the record (00274).
+    expect(within(about).getByText("Builds the services behind the retail products.")).toBeTruthy();
     expect(Array.from(about.querySelectorAll("dt")).map((d) => d.textContent)).toEqual(["Department", "Location", "Shift", "Employment", "Birthday", "Work anniversary"]);
     expect(within(about).getByText("Birthday").nextSibling?.textContent).toBe("14 March");
     expect(within(about).getByText("Work anniversary").nextSibling?.textContent).toBe("12 July · 6 years in 2027");
@@ -218,7 +225,8 @@ describe("the Overview (UX-B-019)", () => {
     expect(within(work).getByText("Worked").nextSibling?.textContent).toBe("1 day");
     expect(within(work).getByText("From home").nextSibling?.textContent).toBe("1 day");
     expect(within(work).getByText("Holiday").nextSibling?.textContent).toBe("1 day");
-    expect(within(work).getByText("Hours").nextSibling?.textContent).toBe("15h 30m");
+    // 930 minutes in the 16 days so far: 6.8 hours a week.
+    expect(within(work).getByText("Avg week").nextSibling?.textContent).toBe("6.8h");
     expect(within(work).getByRole("img", { name: "December attendance, day by day" }).children).toHaveLength(4);
 
     const skillsPanel = within(panel).getByRole("region", { name: "Skills & certifications" });
@@ -233,9 +241,12 @@ describe("the Overview (UX-B-019)", () => {
     expect(within(team).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["KRKarthik RamanEngineering ManagerManager", "AAshaEngineer"]);
     expect(within(team).getByRole("link", { name: "See all 3 in the directory" }).getAttribute("href")).toBe("/hr/employees");
 
-    // D-80 (1): Profile strength from the company's items. Not drawn for another person: no read gives their holidays.
+    // D-80 (1): Profile strength from the company's items. Coming up lists the person's approved
+    // leave from today; their holidays are a settings read, not the record's.
     expect(within(panel).getByRole("region", { name: "Profile strength" })).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
+    const coming = within(panel).getByRole("region", { name: "Coming up" });
+    expect((await within(coming).findAllByRole("listitem")).map((li) => li.textContent)).toEqual(["28DecCasual leaveApproved leave · 28 Dec 2026 – 29 Dec 2026"]);
+    expect(calls.find((c) => c.url === "/leave/requests")!.search).toBe("?limit=25&employeeId=e-d&status=approved&from=2026-12-16");
     expect(calls.find((c) => c.url === "/employees")!.search).toBe("?departmentId=d1");
     expect(calls.find((c) => c.url === "/employees/e-d/leave/balances")!.search).toBe("?year=2026");
     expect(calls.find((c) => c.url === "/employees/e-d/attendance/days")!.search).toBe("?month=2026-12");
