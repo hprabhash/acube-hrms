@@ -75,7 +75,7 @@ func TestPayslipPaidAccountAndReleasedHold(t *testing.T) {
 	if !held.Held || !inList || account(held) != "none" {
 		t.Fatalf("Nila while held: held %v, in the list %v, account %s", held.Held, inList, account(held))
 	}
-	if pdf := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/payslips/"+held.LineID+"/pdf", n, nil), 200, "Nila's PDF, held"); !strings.Contains(pdf, "On hold: not paid to the bank") {
+	if pdf := apitest.PDFText([]byte(apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/payslips/"+held.LineID+"/pdf", n, nil), 200, "Nila's PDF, held"))); !strings.Contains(pdf, "On hold: not paid to the bank") {
 		t.Fatal("the held payslip's PDF does not say it is on hold")
 	}
 

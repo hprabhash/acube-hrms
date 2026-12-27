@@ -136,7 +136,7 @@ func sampleHandbook(chapters int) handbookPDF {
 }
 
 func TestRenderHandbook(t *testing.T) {
-	one := renderHandbook(sampleHandbook(1))
+	one := plain(renderHandbook(sampleHandbook(1)))
 	if !bytes.HasPrefix(one, []byte("%PDF-1.4")) || !bytes.Contains(one, []byte("(Employee handbook) Tj")) || !bytes.Contains(one, []byte("(Page 1 of 1) Tj")) {
 		t.Fatalf("one chapter: %.300s", one)
 	}
@@ -145,7 +145,7 @@ func TestRenderHandbook(t *testing.T) {
 			t.Errorf("missing %s", want)
 		}
 	}
-	many := renderHandbook(sampleHandbook(12))
+	many := plain(renderHandbook(sampleHandbook(12)))
 	pages := regexp.MustCompile(`/Type /Pages /Kids \[[^\]]*\] /Count (\d+)`).FindSubmatch(many)
 	if pages == nil || string(pages[1]) == "1" {
 		t.Fatalf("twelve chapters on one page? %s", pages)
@@ -154,13 +154,13 @@ func TestRenderHandbook(t *testing.T) {
 	if !bytes.Contains(many, []byte("(Page "+n+" of "+n+") Tj")) || !bytes.Contains(many, []byte("(Changed in this version: Annual leave is now 20 days.) Tj")) {
 		t.Fatalf("the last page's number, or the change mark, of %s pages", n)
 	}
-	if !bytes.Equal(many, renderHandbook(sampleHandbook(12))) {
+	if !bytes.Equal(many, plain(renderHandbook(sampleHandbook(12)))) {
 		t.Fatal("the same version drew two different files")
 	}
 	// Outside WinAnsi prints as "?" (platform/pdf), never breaks the file.
 	v := sampleHandbook(1)
 	v.chapters[0].title = "छुट्टी Leave"
-	if out := renderHandbook(v); !bytes.Contains(out, []byte("(1. ?????? Leave)")) {
+	if out := plain(renderHandbook(v)); !bytes.Contains(out, []byte("(1. ?????? Leave)")) {
 		t.Fatal("non-WinAnsi title")
 	}
 	if name := pdfFileName("Employee handbook (India) / 2027", v); name != "Employee-handbook-India-2027-v4.2.pdf" {
@@ -181,7 +181,7 @@ func TestRenderHandbookSplitsATallTableRow(t *testing.T) {
 	}
 	v := sampleHandbook(1)
 	v.chapters[0].body = "| Rule | Detail |\n|---|---|\n| Long | " + strings.TrimSpace(cell.String()) + " |\n| After | the long row |\n"
-	out := renderHandbook(v)
+	out := plain(renderHandbook(v))
 	for _, tok := range []string{"t0000", "t0450", "t0899", "the long row"} {
 		if !bytes.Contains(out, []byte(tok)) {
 			t.Fatalf("%s is not in the PDF", tok)

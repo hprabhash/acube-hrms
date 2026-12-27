@@ -91,8 +91,8 @@ func TestPayslipEmployeeFacts(t *testing.T) {
 	}
 
 	// The PDF prints the same facts, masked.
-	pdf := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/payslips/"+novLine+"/pdf", a, nil), 200, "the PDF")
-	for _, want := range []string{"(Senior Test Engineer) Tj", "(Platform Test) Tj", "(5 Jan 2026) Tj", `(\225\225\225\225 \225\225\225\225 0777) Tj`,
+	pdf := apitest.PDFText([]byte(apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/payslips/"+novLine+"/pdf", a, nil), 200, "the PDF")))
+	for _, want := range []string{"(Senior Test Engineer) Tj", "(Platform Test) Tj", "(5 Jan 2026) Tj", "(•••• •••• 0777) Tj",
 		"(" + nov.NetInWords + ") Tj"} {
 		if !strings.Contains(pdf, want) {
 			t.Errorf("the PDF lacks %s", want)

@@ -216,7 +216,8 @@ func (s *draftPage) para(text string, size float64) {
 	}
 }
 
-// money writes paise as "Rs 1,23,456.00" (Indian grouping), with a minus sign when negative.
+// money writes paise as "₹1,23,456.00" (Indian grouping), with a minus sign when negative; the
+// PDFs embed Inter, which has the rupee sign (UX-D-011, D-83).
 func money(p statutory.Paise) string {
 	sign := ""
 	if p < 0 {
@@ -235,7 +236,7 @@ func money(p statutory.Paise) string {
 		}
 		whole = strings.Join(parts, ",") + "," + last
 	}
-	return fmt.Sprintf("%sRs %s.%02d", sign, whole, int64(p)%100)
+	return fmt.Sprintf("%s₹%s.%02d", sign, whole, int64(p)%100)
 }
 
 // Form130PDF draws the draft and names its file.

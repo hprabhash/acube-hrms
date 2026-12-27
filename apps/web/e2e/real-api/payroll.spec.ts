@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { pdfText } from "./pdf-text";
 
 // Payroll end to end against the real API (PAY-002..008, IMP-086): the payroll person saves
 // the settings with provident fund on, adds Basic (PF wages) and a special allowance, builds a
@@ -250,7 +251,8 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   expect(pdf.suggestedFilename()).toMatch(/^Payslip_\d{4}-\d{2}\.pdf$/);
   const pdfBody = await readFile((await pdf.path()) ?? "", "latin1");
   expect(pdfBody.startsWith("%PDF-1.4")).toBe(true);
-  expect(pdfBody).toContain("(Rs 1,00,000.00) Tj");
+  // Drawn in embedded Inter (UX-D-011): the amount with the rupee sign, read through the font's map.
+  expect(pdfText(pdfBody).split("\n")).toContain("₹1,00,000.00");
 
   // An off-cycle run (IMP-092), opened from the run's header: a one-time ₹20,000 for Kavin,
   // with no loss of pay and no comparison; approved by the checker, paid, then a payslip of

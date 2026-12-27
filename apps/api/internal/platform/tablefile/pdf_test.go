@@ -18,6 +18,7 @@ func TestReportPDF(t *testing.T) {
 	}
 	rows = append(rows, []string{strings.Repeat("Longwordwithoutspaces", 12) + " end", "1", "1"})
 	b := PDF("Leave by type", "1 Nov 2026 to 30 Nov 2026", header, rows, time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC))
+	b = plain(b)
 	if !bytes.HasPrefix(b, []byte("%PDF-1.4")) {
 		t.Fatal("not a PDF")
 	}
@@ -42,6 +43,7 @@ func TestReportPDF(t *testing.T) {
 	}
 	// No rows: the header and a line saying so.
 	empty := PDF("Leave by type", "1 Nov 2026 to 30 Nov 2026", header, nil, time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC))
+	empty = plain(empty)
 	if !bytes.Contains(empty, []byte("(No rows in this period.)")) || bytes.Count(empty, []byte("/Type /Page ")) != 1 {
 		t.Fatal("empty report")
 	}

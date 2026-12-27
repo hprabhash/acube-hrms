@@ -1,9 +1,9 @@
 package policies
 
 // A version's chapters drawn as an A4 PDF (D-66: the PDF is an extra; the text in the app is the
-// handbook). platform/pdf writes the standard Helvetica fonts in WinAnsi with no font embedded, so
-// a character outside Western European Latin (Devanagari, Tamil, most emoji) prints as "?": a
-// known limitation of the rendered PDF, not of the text, which the app shows in full. HR can still
+// handbook). platform/pdf draws in embedded Inter (UX-D-011), which has Latin, Greek, Cyrillic and
+// the rupee sign but no Indian scripts, so Devanagari, Tamil and most emoji print as "?": a known
+// limitation of the rendered PDF, not of the text, which the app shows in full. HR can still
 // publish an uploaded PDF with the version for such text. Output is deterministic for the same
 // version: two passes, the first to count the pages for "Page n of N".
 
@@ -245,7 +245,9 @@ func (w *pdfWriter) lines(spans []span, size, width float64, allBold bool) [][]w
 }
 
 // runs joins a line's neighbouring words in the same font, so each run is one piece of text in
-// the file (a space is as wide in Helvetica as in Helvetica-Bold, so the layout is unchanged).
+// the file. The line was measured word by word with the regular space; Inter's bold space is a
+// little narrower, so a bold run may end up to half a point per space short of its measure, which
+// leaves a hair more room before the next run and never overflows the line.
 func runs(line []word) []word {
 	var out []word
 	for i, wd := range line {

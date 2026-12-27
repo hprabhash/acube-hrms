@@ -124,7 +124,7 @@ func TestTheFilingTracker(t *testing.T) {
 
 	// Z-28e3 (KL-156 F3): Form 130's Part B prints the challan and the quarter's Form 138 receipt number.
 	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/payroll/filings/tds_statement/2026-27-Q3", pay, map[string]any{"filedOn": "2026-12-20", "reference": "QQ1234567"}), 200, "Q3's statement")
-	draft := string(exportedFile(t, e, pay, e.Do(http.MethodPost, "/api/v1/payroll/form130-draft/2026", pay, map[string]any{"employeeId": asha})).Content)
+	draft := apitest.PDFText(exportedFile(t, e, pay, e.Do(http.MethodPost, "/api/v1/payroll/form130-draft/2026", pay, map[string]any{"employeeId": asha})).Content)
 	for _, want := range []string{"(challan 00013, BSR code 0510308, 7 Nov 2026) Tj", "(QQ1234567) Tj", "(Not recorded) Tj"} {
 		if !strings.Contains(draft, want) {
 			t.Fatalf("the draft lacks %s", want)

@@ -13,7 +13,7 @@ import (
 // use it.
 //
 // Z-40d1 (owner decision D-24 (7)): a report's table as an A4 PDF, drawn with the platform's PDF writer
-// (standard Helvetica, WinAnsi: a character it cannot hold prints as "?"). Every page carries the
+// (embedded Inter, UX-D-011: a character Inter has no glyph for prints as "?"). Every page carries the
 // title, the period and the header row; cells wrap rather than being cut; numbers align right; pages
 // are numbered "Page n of m".
 

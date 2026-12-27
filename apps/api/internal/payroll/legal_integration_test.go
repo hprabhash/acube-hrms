@@ -47,7 +47,7 @@ func TestPayslipLegalDetails(t *testing.T) {
 	pdf := func(line string) string {
 		t.Helper()
 		w := e.Do(http.MethodGet, "/api/v1/me/payslips/"+line+"/pdf", a, nil)
-		return apitest.Status(t, w, 200, "the PDF")
+		return apitest.PDFText([]byte(apitest.Status(t, w, 200, "the PDF")))
 	}
 
 	// October is approved before anything is entered: Not set.

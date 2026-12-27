@@ -45,21 +45,22 @@ var generated = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 // the net pay with the credited account, the amount in words and the tax year to date.
 func TestPayslipPDF(t *testing.T) {
 	b, name := payslipPDF("Acube Technologies", slip(), generated)
+	b = plain(b)
 	if name != "Payslip_2026-11.pdf" {
 		t.Fatalf("file name %q", name)
 	}
 	for _, want := range []string{
 		"(Acube Technologies) Tj", "(Payslip) Tj", "(November 2026) Tj", "(Pay date 30 Nov 2026) Tj",
-		"(Asha Rao) Tj", "(ATS-000001) Tj", `(\225\225\225\225\2253412K) Tj`, "(Head office) Tj",
-		"(Senior Engineer) Tj", "(Platform) Tj", "(5 Jan 2026) Tj", `(\225\225\225\225 \225\225\225\225 7781) Tj`, "(Paid days) Tj",
+		"(Asha Rao) Tj", "(ATS-000001) Tj", `(•••••3412K) Tj`, "(Head office) Tj",
+		"(Senior Engineer) Tj", "(Platform) Tj", "(5 Jan 2026) Tj", `(•••• •••• 7781) Tj`, "(Paid days) Tj",
 		"(28.5 of 30 \\(1.5 loss of pay\\)) Tj",
-		"(Earnings) Tj", "(House rent allowance) Tj", "(Rs 61,728.25) Tj", "(Gross earnings) Tj", "(Rs 1,23,456.50) Tj",
-		"(Deductions) Tj", "(Income tax \\(TDS\\)) Tj", `(\226 Rs 1,256.50) Tj`, "(Total deductions) Tj", "(Rs 3,456.50) Tj",
-		"(Net pay) Tj", `( \267 credited to account \225\225\225\2254417) Tj`, "(Rs 1,20,000.00) Tj",
+		"(Earnings) Tj", "(House rent allowance) Tj", "(₹61,728.25) Tj", "(Gross earnings) Tj", "(₹1,23,456.50) Tj",
+		"(Deductions) Tj", "(Income tax \\(TDS\\)) Tj", `(– ₹1,256.50) Tj`, "(Total deductions) Tj", "(₹3,456.50) Tj",
+		"(Net pay) Tj", `( · credited to account ••••4417) Tj`, "(₹1,20,000.00) Tj",
 		"(Rupees One lakh twenty thousand only) Tj",
-		"(Year to date) Tj", "(Rs 9,87,652.00) Tj", "(Rs 27,652.00) Tj", "(Rs 10,052.00) Tj",
-		"(EPF \\(employer\\)) Tj", "(Rs 1,800.00) Tj", "(EPS) Tj", "(EDLI) Tj",
-		"(Projected taxable salary for the year) Tj", "(Rs 14,81,478.00) Tj",
+		"(Year to date) Tj", "(₹9,87,652.00) Tj", "(₹27,652.00) Tj", "(₹10,052.00) Tj",
+		"(EPF \\(employer\\)) Tj", "(₹1,800.00) Tj", "(EPS) Tj", "(EDLI) Tj",
+		"(Projected taxable salary for the year) Tj", "(₹14,81,478.00) Tj",
 		"(Generated on 14 Dec 2026. Computed by ACUBE HRMS.) Tj",
 	} {
 		if !bytes.Contains(b, []byte(want)) {
@@ -71,7 +72,7 @@ func TestPayslipPDF(t *testing.T) {
 			t.Errorf("unexpected %s", absent)
 		}
 	}
-	if again, _ := payslipPDF("Acube Technologies", slip(), generated); !bytes.Equal(b, again) {
+	if again, _ := payslipPDF("Acube Technologies", slip(), generated); !bytes.Equal(b, plain(again)) {
 		t.Error("the same payslip must give the same file")
 	}
 }
@@ -82,11 +83,12 @@ func TestPayslipPDFOffCycleHeldNoPAN(t *testing.T) {
 	p.Kind, p.Label, p.Held, p.Pan, p.Branch, p.LopDays = api.PayrollRunKindOffCycle, &label, true, nil, nil, 0
 	p.Uan, p.BankAccount, p.Designation = nil, nil, nil
 	b, name := payslipPDF("Acube", p, generated)
+	b = plain(b)
 	if name != "Payslip_2026-11-off-cycle-festival-bonus.pdf" {
 		t.Fatalf("file name %q", name)
 	}
-	for _, want := range []string{"(Festival bonus \\267 November 2026) Tj", "(On hold: not paid to the bank) Tj", "(Not furnished) Tj", "(28.5 of 30) Tj",
-		"(Not recorded) Tj", "( \\267 on hold, not paid to the bank) Tj"} {
+	for _, want := range []string{"(Festival bonus · November 2026) Tj", "(On hold: not paid to the bank) Tj", "(Not furnished) Tj", "(28.5 of 30) Tj",
+		"(Not recorded) Tj", "( · on hold, not paid to the bank) Tj"} {
 		if !bytes.Contains(b, []byte(want)) {
 			t.Errorf("missing %s", want)
 		}
@@ -100,6 +102,7 @@ func TestPayslipPDFPages(t *testing.T) {
 		p.Items = append(p.Items, api.PayslipItem{Code: fmt.Sprintf("A%d", i), Name: fmt.Sprintf("Allowance %d", i), Kind: api.PayslipItemKindEarning, Value: "10.00"})
 	}
 	b, _ := payslipPDF("Acube", p, generated)
+	b = plain(b)
 	if n := bytes.Count(b, []byte("/Type /Page ")); n < 2 {
 		t.Fatalf("%d page(s)", n)
 	}
@@ -109,8 +112,8 @@ func TestPayslipPDFPages(t *testing.T) {
 }
 
 func TestIndianRupees(t *testing.T) {
-	for in, want := range map[string]string{"0.00": "Rs 0.00", "999.5": "Rs 999.50", "1000.00": "Rs 1,000.00", "123456.78": "Rs 1,23,456.78",
-		"12345678.00": "Rs 1,23,45,678.00", "-2500.00": "-Rs 2,500.00", "7": "Rs 7.00"} {
+	for in, want := range map[string]string{"0.00": "₹0.00", "999.5": "₹999.50", "1000.00": "₹1,000.00", "123456.78": "₹1,23,456.78",
+		"12345678.00": "₹1,23,45,678.00", "-2500.00": "-₹2,500.00", "7": "₹7.00"} {
 		if got := indianRupees(in); got != want {
 			t.Errorf("%s: %q, want %q", in, got, want)
 		}

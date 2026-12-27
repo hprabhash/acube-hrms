@@ -92,9 +92,9 @@ func TestZ43eYearToDateImport(t *testing.T) {
 	k.approve(sep)
 	// The Form 130 draft counts the opening as this employer's pay before ACUBE's months: its gross in
 	// the year's total paid and its TDS in the tax deducted, each with September's.
-	rs := func(p int64) string { return fmt.Sprintf("(Rs %s.%02d) Tj", indian(p/100), p%100) }
+	rs := func(p int64) string { return fmt.Sprintf("(₹%s.%02d) Tj", indian(p/100), p%100) }
 	draft := func() string {
-		return string(exportedFile(t, e, k.pay, e.Do(http.MethodPost, "/api/v1/payroll/form130-draft/2026", k.pay, map[string]any{"employeeId": asha})).Content)
+		return apitest.PDFText(exportedFile(t, e, k.pay, e.Do(http.MethodPost, "/api/v1/payroll/form130-draft/2026", k.pay, map[string]any{"employeeId": asha})).Content)
 	}
 	paid, tds := 160000000+money(t, after.Gross), 2000000+money(t, after.Tds)
 	if with := draft(); !strings.Contains(with, rs(paid)) || !strings.Contains(with, rs(tds)) {

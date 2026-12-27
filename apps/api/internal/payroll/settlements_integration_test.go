@@ -183,7 +183,7 @@ func TestSettlementRun(t *testing.T) {
 		!strings.Contains(w.Header().Get("Content-Disposition"), "Settlement_ATS-000001.pdf") {
 		t.Fatalf("statement: %d %v", w.Code, w.Header())
 	}
-	if !strings.Contains(w.Body.String(), "(Employer details) Tj") || !strings.Contains(w.Body.String(), "(Registered name) Tj") {
+	if text := apitest.PDFText(w.Body.Bytes()); !strings.Contains(text, "(Employer details) Tj") || !strings.Contains(text, "(Registered name) Tj") {
 		t.Fatal("KL-150: the statement carries no employer details")
 	}
 	hs := apitest.JSON[settlementDetail](t, e.Do(http.MethodGet, "/api/v1/hr/exits/"+ashaExit+"/settlement", exHR, nil), 200)

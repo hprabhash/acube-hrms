@@ -62,7 +62,7 @@ func TestPayrollReportExportFormats(t *testing.T) {
 	}
 
 	pdf := apitest.JSON[payrollExport](t, e.Do(http.MethodPost, ex, rep, register("pdf")), 200)
-	doc := e.Download(rep, pdf.FileID)
+	doc := []byte(apitest.PDFText(e.Download(rep, pdf.FileID)))
 	if pdf.FileName != "payroll-register-2026-11.pdf" || pdf.Rows != csv.Rows || !bytes.HasPrefix(doc, []byte("%PDF-1.4")) ||
 		!bytes.Contains(doc, []byte("(Payroll register) Tj")) || !bytes.Contains(doc, []byte("(November 2026) Tj")) {
 		t.Fatalf("pdf: %+v", pdf)

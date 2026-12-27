@@ -266,8 +266,8 @@ func (h *Handlers) RecordPolicyChapterRead(ctx context.Context, req api.RecordPo
 	return api.RecordPolicyChapterRead204Response{}, nil
 }
 
-// DownloadPolicyVersionPdf renders the version's chapters as a PDF (D-66). The fonts are the
-// standard WinAnsi ones (platform/pdf): characters outside them print as "?"; see handbook_pdf.go.
+// DownloadPolicyVersionPdf renders the version's chapters as a PDF (D-66), in embedded Inter
+// (platform/pdf): characters Inter has no glyph for print as "?"; see handbook_pdf.go.
 // A version without chapters has only its uploaded file: 409 use_file_download.
 func (h *Handlers) DownloadPolicyVersionPdf(ctx context.Context, req api.DownloadPolicyVersionPdfRequestObject) (api.DownloadPolicyVersionPdfResponseObject, error) {
 	var body []byte

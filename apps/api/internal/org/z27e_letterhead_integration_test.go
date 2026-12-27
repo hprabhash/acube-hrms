@@ -106,14 +106,14 @@ func TestLettersCarryTheLetterhead(t *testing.T) {
 	if rel.Code != 200 {
 		t.Fatalf("relieving letter: %d %s", rel.Code, rel.Body.String())
 	}
-	pdf := rel.Body.String()
+	pdf := apitest.PDFText(rel.Body.Bytes())
 	if !strings.Contains(pdf, "(Dear Lata Rao,) Tj") || !strings.Contains(pdf, "You leave") || strings.Contains(pdf, "This is to confirm") {
 		t.Error("the relieving letter does not carry HR's wording")
 	}
 	if n := strings.Count(pdf, "/Subtype /Image"); n != 2 {
 		t.Errorf("the relieving letter carries %d images, want the logo and the signature", n)
 	}
-	cert := e.Do(http.MethodGet, "/api/v1/hr/exits/"+exit+"/letters/service_certificate", hr, nil).Body.String()
+	cert := apitest.PDFText(e.Do(http.MethodGet, "/api/v1/hr/exits/"+exit+"/letters/service_certificate", hr, nil).Body.Bytes())
 	if !strings.Contains(cert, "This is to certify that Lata Rao") || strings.Count(cert, "/Subtype /Image") != 2 {
 		t.Error("the service certificate lost its built-in wording or its letterhead")
 	}

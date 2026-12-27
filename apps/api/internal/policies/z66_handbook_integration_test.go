@@ -263,7 +263,7 @@ func TestHandbookHTMLVersions(t *testing.T) {
 		!strings.Contains(w.Header().Get("Content-Disposition"), "attachment") || !strings.Contains(w.Header().Get("Content-Disposition"), ".pdf") {
 		t.Fatalf("pdf: %d %v %.40q", w.Code, w.Header(), w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), "(Employee handbook)") {
+	if !strings.Contains(apitest.PDFText(w.Body.Bytes()), "(Employee handbook)") {
 		t.Fatal("the PDF names the document")
 	}
 

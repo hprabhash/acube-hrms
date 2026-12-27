@@ -56,7 +56,7 @@ func TestPayslipTemplate(t *testing.T) {
 	pdfText := func(who apitest.Session, url string) string {
 		t.Helper()
 		w := e.Do(http.MethodGet, url, who, nil)
-		return apitest.Status(t, w, 200, url)
+		return apitest.PDFText([]byte(apitest.Status(t, w, 200, url)))
 	}
 	before := pdfText(a, "/api/v1/me/payslips/"+line+"/pdf")
 	if !strings.Contains(before, "(Year to date) Tj") || strings.Contains(before, "(Projected annual tax) Tj") || strings.Contains(before, "(Leave left on") {

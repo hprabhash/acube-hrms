@@ -460,7 +460,8 @@ func wrapLines(d *pdf.Doc, lines []string, size, w float64) []string {
 
 func zeroAmount(v string) bool { return strings.Trim(strings.ReplaceAll(v, ".", ""), "0") == "" }
 
-// indianRupees writes "123456.5" as "Rs 1,23,456.50".
+// indianRupees writes "123456.5" as "₹1,23,456.50" (the PDFs embed Inter, which has the rupee
+// sign: UX-D-011, D-83).
 func indianRupees(v string) string {
 	sign := ""
 	if strings.HasPrefix(v, "-") {
@@ -483,5 +484,5 @@ func indianRupees(v string) string {
 		}
 		whole = strings.Join(parts, ",") + "," + last
 	}
-	return sign + "Rs " + whole + "." + frac
+	return sign + "₹" + whole + "." + frac
 }

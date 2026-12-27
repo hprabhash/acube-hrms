@@ -233,7 +233,7 @@ func TestPayrollRunLifecycle(t *testing.T) {
 		cd != `attachment; filename="Payslip_2026-11.pdf"` || cc != "no-store" {
 		t.Fatalf("headers: %q %q %q", ct, cd, cc)
 	}
-	if b := pdf.Body.String(); !strings.HasPrefix(b, "%PDF-1.4") || !strings.Contains(b, "(Rs 95,133.00) Tj") || !strings.Contains(b, "(ATS-000001) Tj") ||
+	if b := apitest.PDFText(pdf.Body.Bytes()); !strings.HasPrefix(b, "%PDF-1.4") || !strings.Contains(b, "(₹95,133.00) Tj") || !strings.Contains(b, "(ATS-000001) Tj") ||
 		!strings.Contains(b, "(On hold: not paid to the bank) Tj") {
 		t.Fatal("the PDF does not carry the payslip")
 	}

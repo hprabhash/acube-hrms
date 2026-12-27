@@ -60,7 +60,7 @@ func TestReportFileFormats(t *testing.T) {
 	}
 
 	pdf := apitest.JSON[export](t, e.Do(http.MethodPost, "/api/v1/reports/exports", hr, body("pdf")), 200)
-	doc := e.Download(hr, pdf.FileID)
+	doc := []byte(apitest.PDFText(e.Download(hr, pdf.FileID)))
 	if pdf.FileName != "headcount-2026-12-01.pdf" || !bytes.HasPrefix(doc, []byte("%PDF-1.4")) ||
 		!bytes.Contains(doc, []byte("(Headcount) Tj")) || !bytes.Contains(doc, []byte("(On 1 Dec 2026) Tj")) {
 		t.Fatalf("pdf: %+v", pdf)
@@ -70,7 +70,7 @@ func TestReportFileFormats(t *testing.T) {
 	// A saved report, as PDF, headed by its name.
 	r := save(t, e, hr, map[string]any{"name": "Month end", "reportKey": "headcount", "period": "fixed_dates", "from": "2026-12-01", "to": "2026-12-01"})
 	sp := apitest.JSON[export](t, e.Do(http.MethodPost, "/api/v1/reports/saved/"+r.ID+"/export?format=pdf", hr, nil), 200)
-	if sp.FileName != "headcount-2026-12-01.pdf" || !bytes.Contains(e.Download(hr, sp.FileID), []byte("(Month end: Headcount) Tj")) {
+	if sp.FileName != "headcount-2026-12-01.pdf" || !strings.Contains(apitest.PDFText(e.Download(hr, sp.FileID)), "(Month end: Headcount) Tj") {
 		t.Fatalf("saved pdf: %+v", sp)
 	}
 	// Audited with the format, never the figures.

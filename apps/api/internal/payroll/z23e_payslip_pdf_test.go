@@ -2,6 +2,8 @@ package payroll
 
 import (
 	"bytes"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,14 +29,20 @@ func TestPayslipPDFShowsSalaryParts(t *testing.T) {
 	p.SalaryParts = &parts
 	p.Items = append(p.Items, api.PayslipItem{Code: "SAL_REC", Name: "Excess salary recovered for Oct 2026", Kind: api.PayslipItemKindEarning, Value: "-1500.00"})
 	b, _ := payslipPDF("Acube Technologies", p, generated)
+	b = plain(b)
 	for _, want := range []string{
-		"(Salary in parts) Tj", "(1 Nov 2026 to 15 Nov 2026, 13 days paid) Tj", "(Rs 43,333.00) Tj",
-		"(16 Nov 2026 to 30 Nov 2026, 14.5 days paid) Tj", "(Rs 61,667.00) Tj",
-		"(Excess salary recovered for Oct 2026) Tj", "(-Rs 1,500.00) Tj",
+		"(Salary in parts) Tj", "(1 Nov 2026 to 15 Nov 2026, 13 days paid) Tj", "(₹43,333.00) Tj",
+		"(16 Nov 2026 to 30 Nov 2026, 14.5 days paid) Tj", "(₹61,667.00) Tj",
+		"(-₹1,500.00) Tj",
 	} {
 		if !bytes.Contains(b, []byte(want)) {
 			t.Errorf("missing %s", want)
 		}
+	}
+	// A long item name wraps in its column (Inter, UX-D-011); its words are all drawn, in order.
+	if drawn := strings.Join(regexp.MustCompile(`\(([^)]*)\) Tj`).FindAllString(string(b), -1), " "); !strings.Contains(
+		regexp.MustCompile(`\) Tj \(`).ReplaceAllString(drawn, " "), "Excess salary recovered for Oct 2026") {
+		t.Errorf("the recovery's name is not drawn whole: %s", drawn)
 	}
 	one := parts[:1]
 	p.SalaryParts = &one
