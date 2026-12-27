@@ -8487,6 +8487,15 @@ type AttendanceFlagPage struct {
 // AttendanceFlagStatus open waits for HR; confirmed_lop is loss of pay, read by payroll as unpaid leave is (an absence a whole day, a half day half); dismissed is not.
 type AttendanceFlagStatus string
 
+// AttendanceLock defines model for AttendanceLock.
+type AttendanceLock struct {
+	// LockedAt When the run was approved, which locked the month's attendance.
+	LockedAt time.Time `json:"lockedAt"`
+
+	// Unlock HR's open unlock of the month, or null while it is locked.
+	Unlock *AttendanceUnlock `json:"unlock"`
+}
+
 // AttendanceMonth defines model for AttendanceMonth.
 type AttendanceMonth struct {
 	// CorrectionDays KL-119 (D-22b (3); IMP-388): how many days back a correction may be asked for, the company's attendance setting; a day in a month whose payroll is approved is never correctable.
@@ -8629,6 +8638,20 @@ type AttendanceToday struct {
 
 	// WorkFromHome D-77 people with approved work from home today, checked in or not.
 	WorkFromHome *int `json:"workFromHome,omitempty"`
+}
+
+// AttendanceUnlock defines model for AttendanceUnlock.
+type AttendanceUnlock struct {
+	Reason     string    `json:"reason"`
+	UnlockedAt time.Time `json:"unlockedAt"`
+
+	// UnlockedBy Display name.
+	UnlockedBy *string `json:"unlockedBy"`
+}
+
+// AttendanceUnlockRequest defines model for AttendanceUnlockRequest.
+type AttendanceUnlockRequest struct {
+	Reason string `json:"reason"`
 }
 
 // AudienceKind Everyone in the company, one branch, one department (the employee's current position), or people selected in the directory (UX-B-013; set only by bulkAnnounce, never by the editor).
@@ -14656,6 +14679,9 @@ type PayrollRun struct {
 	// Period The month, like "2026-11".
 	Period string `json:"period"`
 
+	// Reference UX-D-023 (D-80 (11)): PR-<period>-<nn>, the run's number within its month in the order the runs were opened, like "PR-2026-12-01". Set by the database; never changes.
+	Reference string `json:"reference"`
+
 	// Status draft: inputs open, not computed since the last change. computed: ready for review and approval. approved: locked; approved by someone other than who computed it. disbursed: paid, payslips released to employees.
 	Status PayrollRunStatus `json:"status"`
 	Totals PayrollRunTotals `json:"totals"`
@@ -14686,7 +14712,10 @@ type PayrollRunDetail struct {
 	AfterCutoff []RunAfterCutoff `json:"afterCutoff"`
 	ApprovedAt  *time.Time       `json:"approvedAt"`
 	ApprovedBy  *string          `json:"approvedBy"`
-	ComputedAt  *time.Time       `json:"computedAt"`
+
+	// AttendanceLock UX-D-023 (D-80 (11)): an approved or paid regular run's month is locked for attendance corrections from its approval; HR may unlock it (POST /attendance/locks/{period}/unlock). Null for other runs and states.
+	AttendanceLock *AttendanceLock `json:"attendanceLock"`
+	ComputedAt     *time.Time      `json:"computedAt"`
 
 	// ComputedBy Display name.
 	ComputedBy *string `json:"computedBy"`
@@ -14727,6 +14756,9 @@ type PayrollRunDetail struct {
 	// Period The month, like "2026-11".
 	Period   string       `json:"period"`
 	Problems []RunProblem `json:"problems"`
+
+	// Reference UX-D-023 (D-80 (11)): PR-<period>-<nn>, the run's number within its month in the order the runs were opened, like "PR-2026-12-01". Set by the database; never changes.
+	Reference string `json:"reference"`
 
 	// Status draft: inputs open, not computed since the last change. computed: ready for review and approval. approved: locked; approved by someone other than who computed it. disbursed: paid, payslips released to employees.
 	Status    PayrollRunStatus `json:"status"`
@@ -22930,6 +22962,9 @@ type DecideAttendanceFlagJSONRequestBody = AttendanceFlagDecision
 // SetGeofenceJSONRequestBody defines body for SetGeofence for application/json ContentType.
 type SetGeofenceJSONRequestBody = BranchGeofencePut
 
+// UnlockAttendanceMonthJSONRequestBody defines body for UnlockAttendanceMonth for application/json ContentType.
+type UnlockAttendanceMonthJSONRequestBody = AttendanceUnlockRequest
+
 // ApproveOvertimeJSONRequestBody defines body for ApproveOvertime for application/json ContentType.
 type ApproveOvertimeJSONRequestBody = OvertimeApprovalPut
 
@@ -24339,6 +24374,12 @@ type ServerInterface interface {
 	// SetGeofence Set a branch's geofence
 	// (PUT /attendance/geofences/{branchId})
 	SetGeofence(w http.ResponseWriter, r *http.Request, branchId openapi_types.UUID)
+	// RelockAttendanceMonth Lock an unlocked payroll month's attendance again
+	// (POST /attendance/locks/{period}/relock)
+	RelockAttendanceMonth(w http.ResponseWriter, r *http.Request, period string)
+	// UnlockAttendanceMonth Unlock a payroll month's attendance
+	// (POST /attendance/locks/{period}/unlock)
+	UnlockAttendanceMonth(w http.ResponseWriter, r *http.Request, period string)
 	// ListAttendanceOvertime Overtime counted in a month
 	// (GET /attendance/overtime)
 	ListAttendanceOvertime(w http.ResponseWriter, r *http.Request, params ListAttendanceOvertimeParams)
@@ -26639,6 +26680,18 @@ func (_ Unimplemented) ListGeofences(w http.ResponseWriter, r *http.Request) {
 // SetGeofence Set a branch's geofence
 // (PUT /attendance/geofences/{branchId})
 func (_ Unimplemented) SetGeofence(w http.ResponseWriter, r *http.Request, branchId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RelockAttendanceMonth Lock an unlocked payroll month's attendance again
+// (POST /attendance/locks/{period}/relock)
+func (_ Unimplemented) RelockAttendanceMonth(w http.ResponseWriter, r *http.Request, period string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UnlockAttendanceMonth Unlock a payroll month's attendance
+// (POST /attendance/locks/{period}/unlock)
+func (_ Unimplemented) UnlockAttendanceMonth(w http.ResponseWriter, r *http.Request, period string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32506,6 +32559,58 @@ func (siw *ServerInterfaceWrapper) SetGeofence(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetGeofence(w, r, branchId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RelockAttendanceMonth operation middleware
+func (siw *ServerInterfaceWrapper) RelockAttendanceMonth(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "period" -------------
+	var period string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "period", chi.URLParam(r, "period"), &period, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RelockAttendanceMonth(w, r, period)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnlockAttendanceMonth operation middleware
+func (siw *ServerInterfaceWrapper) UnlockAttendanceMonth(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "period" -------------
+	var period string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "period", chi.URLParam(r, "period"), &period, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnlockAttendanceMonth(w, r, period)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -54747,6 +54852,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/employees/{employeeId}/leave/adjustments", wrapper.AdjustLeaveBalance)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/attendance/locks/{period}/unlock", wrapper.UnlockAttendanceMonth)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/attendance/locks/{period}/relock", wrapper.RelockAttendanceMonth)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/attendance/today", wrapper.GetMyAttendanceToday)
 	})
 	r.Group(func(r chi.Router) {
@@ -68155,6 +68266,450 @@ type SetGeofencedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SetGeofencedefaultApplicationProblemPlusJSONResponse) VisitSetGeofenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RelockAttendanceMonthRequestObject struct {
+	Period string `json:"period"`
+}
+
+type RelockAttendanceMonthResponseObject interface {
+	VisitRelockAttendanceMonthResponse(w http.ResponseWriter) error
+}
+
+type RelockAttendanceMonth204ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RelockAttendanceMonth204Response struct {
+	Headers RelockAttendanceMonth204ResponseHeaders
+}
+
+func (response RelockAttendanceMonth204Response) VisitRelockAttendanceMonthResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type RelockAttendanceMonth401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RelockAttendanceMonth401ApplicationProblemPlusJSONResponse) VisitRelockAttendanceMonthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RelockAttendanceMonth403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RelockAttendanceMonth403ApplicationProblemPlusJSONResponse) VisitRelockAttendanceMonthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RelockAttendanceMonth404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RelockAttendanceMonth404ApplicationProblemPlusJSONResponse) VisitRelockAttendanceMonthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RelockAttendanceMonth409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RelockAttendanceMonth409ApplicationProblemPlusJSONResponse) VisitRelockAttendanceMonthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RelockAttendanceMonth429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RelockAttendanceMonth429ApplicationProblemPlusJSONResponse) VisitRelockAttendanceMonthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RelockAttendanceMonthdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RelockAttendanceMonthdefaultApplicationProblemPlusJSONResponse) VisitRelockAttendanceMonthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlockAttendanceMonthRequestObject struct {
+	Period string `json:"period"`
+	Body   *UnlockAttendanceMonthJSONRequestBody
+}
+
+type UnlockAttendanceMonthResponseObject interface {
+	VisitUnlockAttendanceMonthResponse(w http.ResponseWriter) error
+}
+
+type UnlockAttendanceMonth204ResponseHeaders struct {
+	XRequestId *string
+}
+
+type UnlockAttendanceMonth204Response struct {
+	Headers UnlockAttendanceMonth204ResponseHeaders
+}
+
+func (response UnlockAttendanceMonth204Response) VisitUnlockAttendanceMonthResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type UnlockAttendanceMonth401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UnlockAttendanceMonth401ApplicationProblemPlusJSONResponse) VisitUnlockAttendanceMonthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlockAttendanceMonth403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UnlockAttendanceMonth403ApplicationProblemPlusJSONResponse) VisitUnlockAttendanceMonthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlockAttendanceMonth404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UnlockAttendanceMonth404ApplicationProblemPlusJSONResponse) VisitUnlockAttendanceMonthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlockAttendanceMonth409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UnlockAttendanceMonth409ApplicationProblemPlusJSONResponse) VisitUnlockAttendanceMonthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlockAttendanceMonth422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UnlockAttendanceMonth422ApplicationProblemPlusJSONResponse) VisitUnlockAttendanceMonthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlockAttendanceMonth429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UnlockAttendanceMonth429ApplicationProblemPlusJSONResponse) VisitUnlockAttendanceMonthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlockAttendanceMonthdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UnlockAttendanceMonthdefaultApplicationProblemPlusJSONResponse) VisitUnlockAttendanceMonthResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -205285,6 +205840,12 @@ type StrictServerInterface interface {
 	// SetGeofence Set a branch's geofence
 	// (PUT /attendance/geofences/{branchId})
 	SetGeofence(ctx context.Context, request SetGeofenceRequestObject) (SetGeofenceResponseObject, error)
+	// RelockAttendanceMonth Lock an unlocked payroll month's attendance again
+	// (POST /attendance/locks/{period}/relock)
+	RelockAttendanceMonth(ctx context.Context, request RelockAttendanceMonthRequestObject) (RelockAttendanceMonthResponseObject, error)
+	// UnlockAttendanceMonth Unlock a payroll month's attendance
+	// (POST /attendance/locks/{period}/unlock)
+	UnlockAttendanceMonth(ctx context.Context, request UnlockAttendanceMonthRequestObject) (UnlockAttendanceMonthResponseObject, error)
 	// ListAttendanceOvertime Overtime counted in a month
 	// (GET /attendance/overtime)
 	ListAttendanceOvertime(ctx context.Context, request ListAttendanceOvertimeRequestObject) (ListAttendanceOvertimeResponseObject, error)
@@ -208920,6 +209481,65 @@ func (sh *strictHandler) SetGeofence(w http.ResponseWriter, r *http.Request, bra
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetGeofenceResponseObject); ok {
 		if err := validResponse.VisitSetGeofenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RelockAttendanceMonth operation middleware
+func (sh *strictHandler) RelockAttendanceMonth(w http.ResponseWriter, r *http.Request, period string) {
+	var request RelockAttendanceMonthRequestObject
+
+	request.Period = period
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RelockAttendanceMonth(ctx, request.(RelockAttendanceMonthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RelockAttendanceMonth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RelockAttendanceMonthResponseObject); ok {
+		if err := validResponse.VisitRelockAttendanceMonthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnlockAttendanceMonth operation middleware
+func (sh *strictHandler) UnlockAttendanceMonth(w http.ResponseWriter, r *http.Request, period string) {
+	var request UnlockAttendanceMonthRequestObject
+
+	request.Period = period
+
+	var body UnlockAttendanceMonthJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UnlockAttendanceMonth(ctx, request.(UnlockAttendanceMonthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnlockAttendanceMonth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnlockAttendanceMonthResponseObject); ok {
+		if err := validResponse.VisitUnlockAttendanceMonthResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

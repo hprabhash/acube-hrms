@@ -993,6 +993,52 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/attendance/locks/{period}/relock": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The month, `YYYY-MM`. */
+                readonly period: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Lock an unlocked payroll month's attendance again
+         * @description Ends HR's open unlock of the month: corrections for its days are refused again. 409 not_unlocked when the month has no open unlock. Audited by the database (attendance.relocked).
+         */
+        readonly post: operations["relockAttendanceMonth"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/attendance/locks/{period}/unlock": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The month, `YYYY-MM`. */
+                readonly period: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Unlock a payroll month's attendance
+         * @description Approving a month's regular payroll run locks that month's attendance: no correction for a day in it may be asked for or approved (409 period_closed). HR unlocks it with a reason so corrections can be made again, until it is locked again. 409 not_locked when the month is not locked (no approved run, or already unlocked); 404 is not answered for a well-formed month. Audited by the database (attendance.unlocked).
+         */
+        readonly post: operations["unlockAttendanceMonth"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/attendance/overtime": {
         readonly parameters: {
             readonly query?: never;
@@ -14023,6 +14069,15 @@ export type components = {
          * @enum {string}
          */
         readonly AttendanceFlagStatus: "open" | "confirmed_lop" | "dismissed";
+        readonly AttendanceLock: {
+            /**
+             * Format: date-time
+             * @description When the run was approved, which locked the month's attendance.
+             */
+            readonly lockedAt: string;
+            /** @description HR's open unlock of the month, or null while it is locked. */
+            readonly unlock: components["schemas"]["AttendanceUnlock"] | null;
+        };
         readonly AttendanceMonth: {
             /** @description KL-119 (D-22b (3); IMP-388): how many days back a correction may be asked for, the company's attendance setting; a day in a month whose payroll is approved is never correctable. */
             readonly correctionDays: number;
@@ -14124,6 +14179,16 @@ export type components = {
             readonly outsideOffice: number;
             /** @description D-77 people with approved work from home today, checked in or not. */
             readonly workFromHome?: number;
+        };
+        readonly AttendanceUnlock: {
+            readonly reason: string;
+            /** Format: date-time */
+            readonly unlockedAt: string;
+            /** @description Display name. */
+            readonly unlockedBy: string | null;
+        };
+        readonly AttendanceUnlockRequest: {
+            readonly reason: string;
         };
         /**
          * @description Everyone in the company, one branch, one department (the employee's current position), or people selected in the directory (UX-B-013; set only by bulkAnnounce, never by the editor).
@@ -18871,6 +18936,8 @@ export type components = {
             readonly payDate: string;
             /** @description The month, like "2026-11". */
             readonly period: string;
+            /** @description UX-D-023 (D-80 (11)): PR-<period>-<nn>, the run's number within its month in the order the runs were opened, like "PR-2026-12-01". Set by the database; never changes. */
+            readonly reference: string;
             readonly status: components["schemas"]["PayrollRunStatus"];
             readonly totals: components["schemas"]["PayrollRunTotals"];
             /** @description The open request to unlock this approved run, or null (IMP-098). */
@@ -18892,6 +18959,8 @@ export type components = {
         readonly PayrollRunDetail: components["schemas"]["PayrollRun"] & {
             /** @description The month's inputs recorded after the cutoff, oldest first; empty before the run is computed. */
             readonly afterCutoff: readonly components["schemas"]["RunAfterCutoff"][];
+            /** @description UX-D-023 (D-80 (11)): an approved or paid regular run's month is locked for attendance corrections from its approval; HR may unlock it (POST /attendance/locks/{period}/unlock). Null for other runs and states. */
+            readonly attendanceLock: components["schemas"]["AttendanceLock"] | null;
             readonly counts: {
                 /** @description How many different branches the people on the run's lines belong to, each placed as their line is (the last position on or before the month's last day); a person with no position by then adds none. */
                 readonly branches?: number;
@@ -27115,6 +27184,72 @@ export interface operations {
                      */
                     readonly "application/json": components["schemas"]["BranchGeofence"];
                 };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly relockAttendanceMonth: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The month, `YYYY-MM`. */
+                readonly period: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Locked again. */
+            readonly 204: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly unlockAttendanceMonth: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The month, `YYYY-MM`. */
+                readonly period: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Device punches for 28 to 30 November arrived late"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AttendanceUnlockRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description Unlocked. */
+            readonly 204: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
@@ -55198,6 +55333,7 @@ export interface operations {
                      *       "data": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-000000000f50",
+                     *           "reference": "PR-2026-11-01",
                      *           "kind": "regular",
                      *           "label": null,
                      *           "period": "2026-11",
@@ -55268,6 +55404,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "reference": "PR-2026-11-01",
                      *       "kind": "regular",
                      *       "label": null,
                      *       "period": "2026-11",
@@ -55292,6 +55429,7 @@ export interface operations {
                      *         "releasedNet": "0.00"
                      *       },
                      *       "unlock": null,
+                     *       "attendanceLock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
                      *       "inputCutoff": "2026-11-25",
@@ -55376,6 +55514,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "reference": "PR-2026-11-01",
                      *       "kind": "regular",
                      *       "label": null,
                      *       "period": "2026-11",
@@ -55400,6 +55539,7 @@ export interface operations {
                      *         "releasedNet": "0.00"
                      *       },
                      *       "unlock": null,
+                     *       "attendanceLock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
                      *       "inputCutoff": "2026-11-25",
@@ -55483,6 +55623,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "reference": "PR-2026-11-01",
                      *       "kind": "regular",
                      *       "label": null,
                      *       "period": "2026-11",
@@ -55507,6 +55648,7 @@ export interface operations {
                      *         "releasedNet": "0.00"
                      *       },
                      *       "unlock": null,
+                     *       "attendanceLock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
                      *       "inputCutoff": "2026-11-25",
@@ -55717,6 +55859,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "reference": "PR-2026-11-01",
                      *       "kind": "regular",
                      *       "label": null,
                      *       "period": "2026-11",
@@ -55741,6 +55884,7 @@ export interface operations {
                      *         "releasedNet": "0.00"
                      *       },
                      *       "unlock": null,
+                     *       "attendanceLock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
                      *       "inputCutoff": "2026-11-25",
@@ -55825,6 +55969,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "reference": "PR-2026-11-01",
                      *       "kind": "regular",
                      *       "label": null,
                      *       "period": "2026-11",
@@ -55849,6 +55994,7 @@ export interface operations {
                      *         "releasedNet": "0.00"
                      *       },
                      *       "unlock": null,
+                     *       "attendanceLock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
                      *       "inputCutoff": "2026-11-25",
@@ -56963,6 +57109,7 @@ export interface operations {
                      * @example {
                      *       "run": {
                      *         "id": "00000000-0000-7000-8000-000000000f50",
+                     *         "reference": "PR-2026-11-01",
                      *         "kind": "regular",
                      *         "label": null,
                      *         "period": "2026-11",
@@ -57119,6 +57266,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "reference": "PR-2026-11-01",
                      *       "kind": "regular",
                      *       "label": null,
                      *       "period": "2026-11",
@@ -57148,6 +57296,10 @@ export interface operations {
                      *         "requestedBy": "Payroll",
                      *         "requestedAt": "2026-11-29T05:00:00Z",
                      *         "youRequested": true
+                     *       },
+                     *       "attendanceLock": {
+                     *         "lockedAt": "2026-11-28T09:00:00Z",
+                     *         "unlock": null
                      *       },
                      *       "problems": [],
                      *       "inputsChanged": [],
@@ -57234,6 +57386,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "reference": "PR-2026-11-01",
                      *       "kind": "regular",
                      *       "label": null,
                      *       "period": "2026-11",
@@ -57258,6 +57411,7 @@ export interface operations {
                      *         "releasedNet": "0.00"
                      *       },
                      *       "unlock": null,
+                     *       "attendanceLock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
                      *       "inputCutoff": "2026-11-25",
@@ -57351,6 +57505,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "reference": "PR-2026-11-01",
                      *       "kind": "regular",
                      *       "label": null,
                      *       "period": "2026-11",
@@ -57375,6 +57530,10 @@ export interface operations {
                      *         "releasedNet": "0.00"
                      *       },
                      *       "unlock": null,
+                     *       "attendanceLock": {
+                     *         "lockedAt": "2026-11-28T09:00:00Z",
+                     *         "unlock": null
+                     *       },
                      *       "problems": [],
                      *       "inputsChanged": [],
                      *       "inputCutoff": "2026-11-25",

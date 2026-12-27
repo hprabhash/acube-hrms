@@ -232,6 +232,14 @@ func (Unserved) SetGeofence(context.Context, SetGeofenceRequestObject) (SetGeofe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) RelockAttendanceMonth(context.Context, RelockAttendanceMonthRequestObject) (RelockAttendanceMonthResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UnlockAttendanceMonth(context.Context, UnlockAttendanceMonthRequestObject) (UnlockAttendanceMonthResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAttendanceOvertime(context.Context, ListAttendanceOvertimeRequestObject) (ListAttendanceOvertimeResponseObject, error) {
 	return nil, ErrNotImplemented
 }

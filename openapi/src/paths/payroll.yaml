@@ -690,6 +690,7 @@ me-salary:
 _people: &people { id: 00000000-0000-7000-8000-0000000000a5, code: ATS-000001, name: Asha A }
 _run: &run
   id: 00000000-0000-7000-8000-000000000f50
+  reference: PR-2026-11-01
   kind: regular
   label: null
   period: "2026-11"
@@ -706,6 +707,7 @@ _run: &run
   unlock: null
 _runDetail: &runDetail
   <<: *run
+  attendanceLock: null
   problems: []
   inputsChanged: []
   inputCutoff: "2026-11-25"
@@ -1240,6 +1242,7 @@ run-unlock:
               <<: *runDetail
               status: approved
               youComputed: false
+              attendanceLock: { lockedAt: "2026-11-28T09:00:00Z", unlock: null }
               approvedAt: "2026-11-28T09:00:00Z"
               approvedBy: Checker
               unlock: { id: 00000000-0000-7000-8000-000000000f70, reason: Diwali bonus entered twice, requestedBy: Payroll, requestedAt: "2026-11-29T05:00:00Z", youRequested: true }

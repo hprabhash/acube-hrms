@@ -24574,6 +24574,154 @@
     }
    }
   },
+  "/attendance/locks/{period}/unlock": {
+   "parameters": [
+    {
+     "name": "period",
+     "in": "path",
+     "required": true,
+     "description": "The month, `YYYY-MM`.",
+     "schema": {
+      "type": "string",
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "unlockAttendanceMonth",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Unlock a payroll month's attendance",
+    "description": "Approving a month's regular payroll run locks that month's attendance: no correction for a day in it may be asked for or approved (409 period_closed). HR unlocks it with a reason so corrections can be made again, until it is locked again. 409 not_locked when the month is not locked (no approved run, or already unlocked); 404 is not answered for a well-formed month. Audited by the database (attendance.unlocked).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "attendance.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; the lock covers the whole company's month."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "attendance.unlocked",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AttendanceUnlockRequest"
+       },
+       "example": {
+        "reason": "Device punches for 28 to 30 November arrived late"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Unlocked.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/attendance/locks/{period}/relock": {
+   "parameters": [
+    {
+     "name": "period",
+     "in": "path",
+     "required": true,
+     "description": "The month, `YYYY-MM`.",
+     "schema": {
+      "type": "string",
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "relockAttendanceMonth",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Lock an unlocked payroll month's attendance again",
+    "description": "Ends HR's open unlock of the month: corrections for its days are refused again. 409 not_unlocked when the month has no open unlock. Audited by the database (attendance.relocked).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "attendance.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; the lock covers the whole company's month."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "attendance.relocked",
+    "responses": {
+     "204": {
+      "description": "Locked again.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/me/attendance/today": {
    "get": {
     "operationId": "getMyAttendanceToday",
@@ -54660,6 +54808,7 @@
          "data": [
           {
            "id": "00000000-0000-7000-8000-000000000f50",
+           "reference": "PR-2026-11-01",
            "kind": "regular",
            "label": null,
            "period": "2026-11",
@@ -54766,6 +54915,7 @@
         },
         "example": {
          "id": "00000000-0000-7000-8000-000000000f50",
+         "reference": "PR-2026-11-01",
          "kind": "regular",
          "label": null,
          "period": "2026-11",
@@ -54790,6 +54940,7 @@
           "releasedNet": "0.00"
          },
          "unlock": null,
+         "attendanceLock": null,
          "problems": [],
          "inputsChanged": [],
          "inputCutoff": "2026-11-25",
@@ -54909,6 +55060,7 @@
         },
         "example": {
          "id": "00000000-0000-7000-8000-000000000f50",
+         "reference": "PR-2026-11-01",
          "kind": "regular",
          "label": null,
          "period": "2026-11",
@@ -54933,6 +55085,7 @@
           "releasedNet": "0.00"
          },
          "unlock": null,
+         "attendanceLock": null,
          "problems": [],
          "inputsChanged": [],
          "inputCutoff": "2026-11-25",
@@ -56238,6 +56391,7 @@
         },
         "example": {
          "id": "00000000-0000-7000-8000-000000000f50",
+         "reference": "PR-2026-11-01",
          "kind": "regular",
          "label": null,
          "period": "2026-11",
@@ -56262,6 +56416,7 @@
           "releasedNet": "0.00"
          },
          "unlock": null,
+         "attendanceLock": null,
          "problems": [],
          "inputsChanged": [],
          "inputCutoff": "2026-11-25",
@@ -56387,6 +56542,7 @@
         },
         "example": {
          "id": "00000000-0000-7000-8000-000000000f50",
+         "reference": "PR-2026-11-01",
          "kind": "regular",
          "label": null,
          "period": "2026-11",
@@ -56411,6 +56567,7 @@
           "releasedNet": "0.00"
          },
          "unlock": null,
+         "attendanceLock": null,
          "problems": [],
          "inputsChanged": [],
          "inputCutoff": "2026-11-25",
@@ -56549,6 +56706,7 @@
         },
         "example": {
          "id": "00000000-0000-7000-8000-000000000f50",
+         "reference": "PR-2026-11-01",
          "kind": "regular",
          "label": null,
          "period": "2026-11",
@@ -56578,6 +56736,10 @@
           "requestedBy": "Payroll",
           "requestedAt": "2026-11-29T05:00:00Z",
           "youRequested": true
+         },
+         "attendanceLock": {
+          "lockedAt": "2026-11-28T09:00:00Z",
+          "unlock": null
          },
          "problems": [],
          "inputsChanged": [],
@@ -56707,6 +56869,7 @@
         },
         "example": {
          "id": "00000000-0000-7000-8000-000000000f50",
+         "reference": "PR-2026-11-01",
          "kind": "regular",
          "label": null,
          "period": "2026-11",
@@ -56731,6 +56894,7 @@
           "releasedNet": "0.00"
          },
          "unlock": null,
+         "attendanceLock": null,
          "problems": [],
          "inputsChanged": [],
          "inputCutoff": "2026-11-25",
@@ -56869,6 +57033,7 @@
         },
         "example": {
          "id": "00000000-0000-7000-8000-000000000f50",
+         "reference": "PR-2026-11-01",
          "kind": "regular",
          "label": null,
          "period": "2026-11",
@@ -56893,6 +57058,10 @@
           "releasedNet": "0.00"
          },
          "unlock": null,
+         "attendanceLock": {
+          "lockedAt": "2026-11-28T09:00:00Z",
+          "unlock": null
+         },
          "problems": [],
          "inputsChanged": [],
          "inputCutoff": "2026-11-25",
@@ -57021,6 +57190,7 @@
         },
         "example": {
          "id": "00000000-0000-7000-8000-000000000f50",
+         "reference": "PR-2026-11-01",
          "kind": "regular",
          "label": null,
          "period": "2026-11",
@@ -57045,6 +57215,7 @@
           "releasedNet": "0.00"
          },
          "unlock": null,
+         "attendanceLock": null,
          "problems": [],
          "inputsChanged": [],
          "inputCutoff": "2026-11-25",
@@ -57165,6 +57336,7 @@
         "example": {
          "run": {
           "id": "00000000-0000-7000-8000-000000000f50",
+          "reference": "PR-2026-11-01",
           "kind": "regular",
           "label": null,
           "period": "2026-11",
@@ -84815,6 +84987,20 @@
      }
     }
    },
+   "AttendanceUnlockRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "reason"
+    ],
+    "properties": {
+     "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+     }
+    }
+   },
    "Punch": {
     "type": "object",
     "required": [
@@ -101380,6 +101566,7 @@
     "type": "object",
     "required": [
      "id",
+     "reference",
      "kind",
      "label",
      "period",
@@ -101399,6 +101586,11 @@
      "id": {
       "type": "string",
       "format": "uuid"
+     },
+     "reference": {
+      "type": "string",
+      "pattern": "^PR-\\d{4}-\\d{2}-\\d{2,}$",
+      "description": "UX-D-023 (D-80 (11)): PR-<period>-<nn>, the run's number within its month in the order the runs were opened, like \"PR-2026-12-01\". Set by the database; never changes."
      },
      "kind": {
       "$ref": "#/components/schemas/PayrollRunKind"
@@ -101521,6 +101713,56 @@
       "type": "string",
       "format": "date",
       "description": "In the month or the next. When not given, the payroll settings' rule sets it (IMP-162): the last working day of the month by the company calendar, or the fixed pay day."
+     }
+    }
+   },
+   "AttendanceUnlock": {
+    "type": "object",
+    "required": [
+     "reason",
+     "unlockedBy",
+     "unlockedAt"
+    ],
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 300
+     },
+     "unlockedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Display name."
+     },
+     "unlockedAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "AttendanceLock": {
+    "type": "object",
+    "required": [
+     "lockedAt",
+     "unlock"
+    ],
+    "properties": {
+     "lockedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the run was approved, which locked the month's attendance."
+     },
+     "unlock": {
+      "description": "HR's open unlock of the month, or null while it is locked.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/AttendanceUnlock"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     }
    },
@@ -101668,9 +101910,21 @@
        "counts",
        "statutory",
        "inputCutoff",
-       "afterCutoff"
+       "afterCutoff",
+       "attendanceLock"
       ],
       "properties": {
+       "attendanceLock": {
+        "description": "UX-D-023 (D-80 (11)): an approved or paid regular run's month is locked for attendance corrections from its approval; HR may unlock it (POST /attendance/locks/{period}/unlock). Null for other runs and states.",
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/AttendanceLock"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
        "inputCutoff": {
         "type": [
          "string",

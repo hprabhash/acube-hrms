@@ -20,7 +20,7 @@ GROUPS = [
      "second_admin_requests account_action_requests recovery_restrictions clearance_attempts user_status_changes idempotency_keys "
      "user_presence"),
     ("People", "employees employee_positions employee_bank_accounts employee_tax_ids employee_aadhaar aadhaar_settings employee_record_settings employee_pt_exemptions employee_statutory_numbers files file_object_purges employee_documents employee_document_requests employee_change_requests employee_family_members employee_verifications employee_nominations employee_skills employee_certifications employee_passports employee_visas employee_nomination_filings employee_qualifications employee_previous_employment"),
-    ("Attendance and timesheets", "attendance_punches attendance_corrections attendance_flags attendance_flag_reviews shifts attendance_settings branch_geofences attendance_devices attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_queries timesheet_settings timesheet_reminders"),
+    ("Attendance and timesheets", "attendance_punches attendance_corrections attendance_flags attendance_flag_reviews attendance_unlocks shifts attendance_settings branch_geofences attendance_devices attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_queries timesheet_settings timesheet_reminders"),
     ("Leave", "leave_types leave_settings leave_requests leave_request_files comp_off_requests leave_adjustments leave_policy_settings leave_refusals leave_year_closings "
      "leave_year_closing_lines work_from_home_requests leave_encashment_requests"),
     ("Assets", "assets asset_requests asset_custody asset_settings accessory_categories accessory_items accessory_assignments software_licences licence_seats asset_maintenance accessory_part_returns"),
@@ -106,6 +106,8 @@ DATA_CLASS.update({
     "clients": "Personal (the primary contact's name, role, email and phone; the rest is Internal)",
     "files": "Personal (contents may be Sensitive)",
     "employee_documents": "Personal (contents may be Sensitive)",
+    # UX-D-023 (D-80 (11)): HR unlocking an approved month's attendance, with the reason.
+    "attendance_unlocks": "Internal (who unlocked or locked again, and the reason, are Personal)",
     "tax_proof_files": "Personal (contents may be Sensitive)",
     "reimbursement_claim_files": "Personal (contents may be Sensitive)",
     "leave_request_files": "Personal (contents may be Sensitive: a medical certificate)",

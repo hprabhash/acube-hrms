@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -862,14 +863,21 @@ func Lock(ctx context.Context, tx db.Tx, approvalRequest openapi_types.UUID) err
 
 // openForCorrection refuses a day in a month whose payroll is approved (Z-32b; D-22b (3)).
 func openForCorrection(ctx context.Context, tx db.Tx, d time.Time) error {
-	closed, err := closedThrough(ctx, tx)
-	if err != nil {
+	// UX-D-023 (D-80 (11); 00277): unless HR has unlocked the month.
+	var locked bool
+	if err := tx.QueryRow(ctx, `SELECT app.attendance_locked(app.current_tenant_id(), $1)`, d).Scan(&locked); err != nil {
 		return err
 	}
-	if frozen(d, closed) {
-		return module.Conflict("period_closed", "The payroll for this month is approved: its days can no longer be corrected")
+	if locked {
+		return errAttendanceLocked()
 	}
 	return nil
+}
+
+// errAttendanceLocked is the 409 for a correction in a month whose payroll is approved, while HR
+// has not unlocked it; the database guard (ACB17) answers the same.
+func errAttendanceLocked() error {
+	return module.Conflict("period_closed", "The payroll for this month is approved: its days can no longer be corrected unless HR unlocks the month")
 }
 
 // Settle records the approver's decision on the correction behind an approval request.
@@ -924,4 +932,41 @@ func ownRules(ctx context.Context, tx db.Tx) (*api.OwnAttendanceRules, error) {
 	}
 	out.GeofenceRadiusMetres = &radius
 	return out, nil
+}
+
+// ---- The attendance lock of an approved payroll month (UX-D-023; D-80 (11); 00277) ----
+
+// UnlockAttendanceMonth opens an approved month's attendance for corrections, with HR's reason;
+// the database checks the all-branch grant, that the month is locked, and audits it.
+func (h *Handlers) UnlockAttendanceMonth(ctx context.Context, req api.UnlockAttendanceMonthRequestObject) (api.UnlockAttendanceMonthResponseObject, error) {
+	reason := strings.TrimSpace(req.Body.Reason)
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if reason == "" || utf8.RuneCountInString(reason) > 300 {
+			return module.Invalid("/reason", "invalid", "Give a reason of 1 to 300 characters.")
+		}
+		_, err := tx.Exec(ctx, `SELECT app.unlock_attendance(to_date($1, 'YYYY-MM'), $2)`, req.Period, reason)
+		if db.SQLState(err) == db.StateLockState {
+			return module.Conflict("not_locked", "This month's attendance is not locked: no payroll is approved for it, or it is already unlocked.")
+		}
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.UnlockAttendanceMonth204Response{}, nil
+}
+
+// RelockAttendanceMonth ends HR's open unlock of the month.
+func (h *Handlers) RelockAttendanceMonth(ctx context.Context, req api.RelockAttendanceMonthRequestObject) (api.RelockAttendanceMonthResponseObject, error) {
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		_, err := tx.Exec(ctx, `SELECT app.relock_attendance(to_date($1, 'YYYY-MM'))`, req.Period)
+		if db.SQLState(err) == db.StateLockState {
+			return module.Conflict("not_unlocked", "This month's attendance is not unlocked.")
+		}
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.RelockAttendanceMonth204Response{}, nil
 }

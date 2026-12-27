@@ -545,6 +545,7 @@ const DECL_VALUES = {
   previousEmployer: { employed: false, salary: DZ, pf: DZ, pt: DZ, tds: DZ },
 };const PAY_RUN = {
   id: id(1701),
+  reference: "PR-2026-11-01",
   kind: "regular",
   label: null,
   period: "2026-11",
@@ -3027,9 +3028,9 @@ Object.assign(LISTS, {
   "/api/v1/payroll/runs": {
     data: [
       PAY_RUN,
-      { ...PAY_RUN, id: id(1703), kind: "off_cycle", label: "Diwali bonus", payDate: "2026-11-20", status: "disbursed", youComputed: false,
+      { ...PAY_RUN, id: id(1703), reference: "PR-2026-11-02", kind: "off_cycle", label: "Diwali bonus", payDate: "2026-11-20", status: "disbursed", youComputed: false,
         totals: { ...PAY_RUN.totals, employees: 12, gross: "240000.00", net: "221400.00" } },
-      { ...PAY_RUN, id: id(1702), period: "2026-10", payDate: "2026-10-31", status: "disbursed", youComputed: false },
+      { ...PAY_RUN, id: id(1702), reference: "PR-2026-10-01", period: "2026-10", payDate: "2026-10-31", status: "disbursed", youComputed: false },
     ],
   },
   [`/api/v1/payroll/runs/${id(1701)}`]: {
@@ -3121,10 +3122,13 @@ Object.assign(LISTS, {
   [`/api/v1/payroll/runs/${id(1702)}`]: {
     ...PAY_RUN,
     id: id(1702),
+    reference: "PR-2026-10-01",
     period: "2026-10",
     payDate: "2026-10-31",
     status: "disbursed",
     youComputed: false,
+    // UX-D-023 (D-80 (11)): the approval locked October's attendance.
+    attendanceLock: { lockedAt: "2026-10-29T10:00:00Z", unlock: null },
     approvedAt: "2026-10-29T10:00:00Z",
     approvedBy: "Charan Checker",
     disbursedAt: "2026-10-31T06:00:00Z",

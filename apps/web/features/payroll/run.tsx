@@ -18,7 +18,9 @@ import {
   Check,
   CircleAlert,
   CircleCheck,
+  Clock,
   Download,
+  Hash,
   IndianRupee,
   LockKeyhole,
   LockKeyholeOpen,
@@ -29,7 +31,8 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import type { ApiClient } from "@acube/api-client";
+import type { ApiClient, Schemas } from "@acube/api-client";
+import { TextAreaField } from "@/components/app/form-drawer";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   Busy,
@@ -59,6 +62,8 @@ import {
   addVariable,
   approve,
   approveUnlock,
+  relockAttendance,
+  unlockAttendance,
   bankAdvice,
   declineUnlock,
   clearLossOfPay,
@@ -156,6 +161,7 @@ export function PayrollRunPage({
   canApprove,
   canExportBankAdvice = false,
   canExportReports = false,
+  canManageAttendance = false,
   openUrl = (url) => window.location.assign(url),
 }: {
   api: ApiClient;
@@ -166,6 +172,8 @@ export function PayrollRunPage({
   canExportBankAdvice?: boolean;
   /** payroll.reports.export (D-08): the register and the journal. */
   canExportReports?: boolean;
+  /** UX-D-023 (D-80 (11)): attendance.manage for all branches unlocks and locks again the month's attendance. */
+  canManageAttendance?: boolean;
   openUrl?: (url: string) => void;
 }) {
   const [state, reload] = useLoad(() => getRun(api, runId), [api, runId]);
@@ -332,6 +340,11 @@ export function PayrollRunPage({
               <RunStatus status={run.status} />
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-ac-muted">
+              {/* UX-D-023 (D-80 (11)): the run's reference, PR-<period>-<nn>, first (.pr-meta L1008). */}
+              <span className="inline-flex items-center gap-1.5 font-medium text-ac-fg-2 num">
+                <Hash aria-hidden="true" className="size-3.5" />
+                {run.reference}
+              </span>
               {offCycle && <span>Off-cycle · {monthName(run.period)}</span>}
               <span className="inline-flex items-center gap-1.5">
                 <CalendarDays aria-hidden="true" className="size-3.5" />
@@ -345,6 +358,9 @@ export function PayrollRunPage({
                   {/* The branches the run's people belong to (.pr-meta L1008; UX-D-023), when the API counts them. */}
                   {run.counts.branches !== undefined && ` · ${run.counts.branches} ${run.counts.branches === 1 ? "branch" : "branches"}`}
                 </span>
+              )}
+              {run.attendanceLock && (
+                <AttendanceLockItem api={api} period={run.period} lock={run.attendanceLock} canManage={canManageAttendance} onChanged={reload} />
               )}
             </div>
           </div>
@@ -1744,4 +1760,103 @@ function ReleaseHeld({
       <TextField label="Reason" value={reason} error={error} maxLength={300} onChange={(e) => setReason(e.target.value)} />
     </FormDialog>
   );
+}
+
+/** UX-D-023 (D-80 (11); 00277): an approved monthly run's month is locked for attendance
+ * corrections from the approval ("Attendance locked 26 Nov", .pr-meta L1011). HR with
+ * attendance.manage for all branches unlocks it with a reason, and locks it again; the outcome is a
+ * toast and the header is read again in place. */
+function AttendanceLockItem({
+  api,
+  period,
+  lock,
+  canManage,
+  onChanged,
+}: {
+  api: ApiClient;
+  period: string;
+  lock: NonNullable<Schemas["PayrollRunDetail"]["attendanceLock"]>;
+  canManage: boolean;
+  onChanged: () => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const month = monthName(period);
+  const link = "inline-flex items-center rounded-sm font-medium text-ac-link outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ac-ring/50";
+
+  async function unlock() {
+    if (!reason.trim()) return setError("Give the reason for unlocking.");
+    setError(undefined);
+    setProblem(null);
+    setBusy(true);
+    const r = await unlockAttendance(api, period, reason.trim());
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return setProblem(lockProblem(r));
+    setAsking(false);
+    setReason("");
+    toasts.success({ title: "Attendance unlocked", description: `${month} attendance can be corrected again until you lock it.` });
+    onChanged();
+  }
+  async function relock() {
+    setBusy(true);
+    const r = await relockAttendance(api, period);
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't lock attendance again", description: lockProblem(r) });
+    toasts.success({ title: "Attendance locked again", description: `No corrections for ${month} until it is unlocked.` });
+    onChanged();
+  }
+
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <Clock aria-hidden="true" className="size-3.5" />
+      {lock.unlock ? (
+        <span title={lock.unlock.reason}>{`Attendance unlocked by ${lock.unlock.unlockedBy ?? "HR"}`}</span>
+      ) : (
+        <span>{`Attendance locked ${formatDate(lock.lockedAt.slice(0, 10))}`}</span>
+      )}
+      {canManage && <span aria-hidden="true">·</span>}
+      {canManage &&
+        (lock.unlock ? (
+          <button type="button" className={link} aria-disabled={busy || undefined} onClick={() => !busy && void relock()}>
+            Lock again
+          </button>
+        ) : (
+          <button type="button" className={link} onClick={() => setAsking(true)}>
+            Unlock attendance
+          </button>
+        ))}
+      {asking && (
+        <FormDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) {
+              setAsking(false);
+              setError(undefined);
+              setProblem(null);
+            }
+          }}
+          title={`Unlock ${month} attendance`}
+          description="Corrections for the month's days can be asked for and approved again until you lock it. Payroll already approved is not changed. Recorded in the audit log."
+          submitLabel="Unlock"
+          busy={busy}
+          problem={problem}
+          onSubmit={() => void unlock()}
+        >
+          <TextAreaField label="Reason" value={reason} onChange={setReason} error={error} maxLength={300} rows={3} required />
+        </FormDialog>
+      )}
+    </span>
+  );
+}
+
+function lockProblem(f: Fail): string {
+  if (f.kind === "conflict" && f.code === "not_locked") return "This month's attendance is not locked: no payroll is approved for it, or it is already unlocked. Refresh the page.";
+  if (f.kind === "conflict" && f.code === "not_unlocked") return "This month's attendance is not unlocked. Refresh the page.";
+  if (f.kind === "forbidden") return "Only HR with attendance rights for every branch can do this.";
+  return failMessage(f);
 }

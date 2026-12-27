@@ -664,11 +664,17 @@ PayrollRunTotals:
       $ref: "#/SignedRupees"
 PayrollRun:
   type: object
-  required: [id, kind, label, period, payDate, status, computedAt, computedBy, youComputed, approvedAt, approvedBy, disbursedAt, disbursedBy, totals, unlock]
+  required: [id, reference, kind, label, period, payDate, status, computedAt, computedBy, youComputed, approvedAt, approvedBy, disbursedAt, disbursedBy, totals, unlock]
   properties:
     id:
       type: string
       format: uuid
+    reference:
+      type: string
+      pattern: "^PR-\\d{4}-\\d{2}-\\d{2,}$"
+      description: >-
+        UX-D-023 (D-80 (11)): PR-<period>-<nn>, the run's number within its month in the order the
+        runs were opened, like "PR-2026-12-01". Set by the database; never changes.
     kind:
       $ref: "#/PayrollRunKind"
     label:
@@ -843,8 +849,16 @@ PayrollRunDetail:
   allOf:
     - $ref: "#/PayrollRun"
     - type: object
-      required: [problems, inputsChanged, counts, statutory, inputCutoff, afterCutoff]
+      required: [problems, inputsChanged, counts, statutory, inputCutoff, afterCutoff, attendanceLock]
       properties:
+        attendanceLock:
+          description: >-
+            UX-D-023 (D-80 (11)): an approved or paid regular run's month is locked for attendance
+            corrections from its approval; HR may unlock it (POST /attendance/locks/{period}/unlock).
+            Null for other runs and states.
+          oneOf:
+            - $ref: "#/AttendanceLock"
+            - type: "null"
         inputCutoff:
           type: [string, "null"]
           format: date
@@ -2680,3 +2694,38 @@ YearToDateImport:
     save:
       type: boolean
       description: False checks only (the dry run); true records every row, but only when no row has a problem.
+AttendanceLock:
+  type: object
+  required: [lockedAt, unlock]
+  properties:
+    lockedAt:
+      type: string
+      format: date-time
+      description: When the run was approved, which locked the month's attendance.
+    unlock:
+      description: HR's open unlock of the month, or null while it is locked.
+      oneOf:
+        - $ref: "#/AttendanceUnlock"
+        - type: "null"
+AttendanceUnlock:
+  type: object
+  required: [reason, unlockedBy, unlockedAt]
+  properties:
+    reason:
+      type: string
+      maxLength: 300
+    unlockedBy:
+      type: [string, "null"]
+      description: Display name.
+    unlockedAt:
+      type: string
+      format: date-time
+AttendanceUnlockRequest:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 300

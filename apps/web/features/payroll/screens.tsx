@@ -36,6 +36,7 @@ export function PayrollRunScreen({
   canApprove,
   canExportBankAdvice,
   canExportReports,
+  canManageAttendance = false,
 }: {
   csrfToken: string;
   runId: string;
@@ -43,6 +44,7 @@ export function PayrollRunScreen({
   canApprove: boolean;
   canExportBankAdvice: boolean;
   canExportReports: boolean;
+  canManageAttendance?: boolean;
 }) {
   return (
     <PayrollRunPage
@@ -52,6 +54,7 @@ export function PayrollRunScreen({
       canApprove={canApprove}
       canExportBankAdvice={canExportBankAdvice}
       canExportReports={canExportReports}
+      canManageAttendance={canManageAttendance}
     />
   );
 }

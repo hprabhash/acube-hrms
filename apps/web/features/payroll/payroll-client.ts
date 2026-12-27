@@ -401,3 +401,9 @@ export const settlementStatementPdf = (api: ApiClient, runId: string) =>
 export const myGratuity = (api: ApiClient) => call<Schemas["MyGratuity"]>(() => api.GET("/me/gratuity"));
 export const estimateGratuity = (api: ApiClient, exitDate: string, wages: string | undefined, fixedTerm: boolean) =>
   call<Schemas["GratuityEstimate"]>(() => api.GET("/me/gratuity/estimate", { params: { query: { exitDate, fixedTerm, ...(wages ? { wages } : {}) } } }));
+
+// UX-D-023 (D-80 (11)): HR unlocks an approved month's attendance with a reason, and locks it again.
+export const unlockAttendance = (api: ApiClient, period: string, reason: string) =>
+  call<undefined>(() => api.POST("/attendance/locks/{period}/unlock", { params: { path: { period } }, body: { reason } }));
+export const relockAttendance = (api: ApiClient, period: string) =>
+  call<undefined>(() => api.POST("/attendance/locks/{period}/relock", { params: { path: { period } } }));

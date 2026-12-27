@@ -54,7 +54,7 @@ const personName = `concat_ws(' ', coalesce(nullif(e.preferred_name, ''), e.firs
 
 // ---- Reading ----
 
-const runSelect = `SELECT r.id, to_char(r.period, 'YYYY-MM'), r.pay_date, r.status, r.kind, r.label,
+const runSelect = `SELECT r.id, r.reference, to_char(r.period, 'YYYY-MM'), r.pay_date, r.status, r.kind, r.label,
 	r.computed_at, cu.display_name, coalesce(r.computed_by = app.current_user_id(), false),
 	r.approved_at, au.display_name, r.disbursed_at, du.display_name,
 	coalesce(t.employees, 0), coalesce(t.gross, 0.00)::text, coalesce(t.deductions, 0.00)::text,
@@ -86,7 +86,7 @@ func scanRun(row pgx.Row) (api.PayrollRun, error) {
 	var reason, requester *string
 	var requestedAt *time.Time
 	var mine bool
-	err := row.Scan(&r.Id, &r.Period, &pay, &status, &kind, &r.Label, &r.ComputedAt, &r.ComputedBy, &r.YouComputed,
+	err := row.Scan(&r.Id, &r.Reference, &r.Period, &pay, &status, &kind, &r.Label, &r.ComputedAt, &r.ComputedBy, &r.YouComputed,
 		&r.ApprovedAt, &r.ApprovedBy, &r.DisbursedAt, &r.DisbursedBy,
 		&r.Totals.Employees, &r.Totals.Gross, &r.Totals.Deductions, &r.Totals.Net, &r.Totals.EmployerContributions,
 		&r.Totals.Held, &r.Totals.HeldNet, &r.Totals.Released, &r.Totals.ReleasedNet,
@@ -111,11 +111,27 @@ func readRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.PayrollR
 // detail adds the review: problems blocking approval, counts and statutory dues.
 func detail(ctx context.Context, tx db.Tx, r api.PayrollRun) (api.PayrollRunDetail, error) {
 	d := api.PayrollRunDetail{
-		Id: r.Id, Kind: r.Kind, Label: r.Label, Period: r.Period, PayDate: r.PayDate, Status: r.Status,
+		Id: r.Id, Reference: r.Reference, Kind: r.Kind, Label: r.Label, Period: r.Period, PayDate: r.PayDate, Status: r.Status,
 		ComputedAt: r.ComputedAt, ComputedBy: r.ComputedBy, YouComputed: r.YouComputed,
 		ApprovedAt: r.ApprovedAt, ApprovedBy: r.ApprovedBy, DisbursedAt: r.DisbursedAt, DisbursedBy: r.DisbursedBy,
 		Totals: r.Totals, Unlock: r.Unlock, Problems: []api.RunProblem{}, Statutory: []api.StatutoryDue{},
 		InputsChanged: []api.PayrollInputCategory{}, AfterCutoff: []api.RunAfterCutoff{},
+	}
+	// UX-D-023 (D-80 (11); 00277): an approved or paid monthly run's month is locked for attendance
+	// corrections from its approval, unless HR has unlocked it.
+	if r.Kind == api.PayrollRunKindRegular && r.ApprovedAt != nil && (r.Status == api.PayrollRunStatusApproved || r.Status == api.PayrollRunStatusDisbursed) {
+		lock := api.AttendanceLock{LockedAt: *r.ApprovedAt}
+		var u api.AttendanceUnlock
+		err := tx.QueryRow(ctx, `SELECT u.reason, x.display_name, u.unlocked_at FROM attendance_unlocks u
+			LEFT JOIN users x ON x.tenant_id = u.tenant_id AND x.id = u.unlocked_by
+			WHERE u.period = to_date($1, 'YYYY-MM') AND u.relocked_at IS NULL`, r.Period).Scan(&u.Reason, &u.UnlockedBy, &u.UnlockedAt)
+		switch {
+		case err == nil:
+			lock.Unlock = &u
+		case !errors.Is(err, pgx.ErrNoRows):
+			return d, err
+		}
+		d.AttendanceLock = &lock
 	}
 	// Inputs recorded after the month's cutoff (IMP-162): flagged here, not moved.
 	cutoff, late, err := afterCutoff(ctx, tx, r.Id)

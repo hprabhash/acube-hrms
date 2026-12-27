@@ -66,6 +66,9 @@ test("a paid run offers its register, journal and bank advice", async ({ page },
   await expect(main.getByRole("button", { name: "Journal (CSV download)" })).toBeVisible();
   await expect(main.getByRole("button", { name: "Bank advice (CSV download)" })).toBeVisible();
   await expect(main.getByText("Locked", { exact: true })).toBeVisible();
+  // UX-D-023 (D-80 (11)): the reference and the attendance lock in the header's metadata.
+  await expect(main.getByText("PR-2026-10-01")).toBeVisible();
+  await expect(main.getByText("Attendance locked 29 Oct 2026")).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-paid-run.png`, fullPage: true });
 });

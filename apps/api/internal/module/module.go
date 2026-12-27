@@ -116,6 +116,8 @@ func Translate(err error) error {
 		return authn.Refuse(httpx.Forbidden())
 	case db.StateSettingLocked:
 		return Conflict("setting_locked", "This setting is locked by an org admin. Ask an org admin to unlock it.")
+	case db.StateAttendanceLocked:
+		return Conflict("period_closed", "The payroll for this month is approved: its days can no longer be corrected unless HR unlocks the month")
 	case db.StatePeriodClosed:
 		return Conflict("period_closed", "The payroll for this month is approved: its attendance flags can no longer change")
 	case db.StateSeatLimit:

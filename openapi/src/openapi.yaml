@@ -471,6 +471,10 @@ paths:
     $ref: paths/leave.yaml#/employee-leave-balances
   /employees/{employeeId}/leave/adjustments:
     $ref: paths/leave.yaml#/employee-leave-adjustments
+  /attendance/locks/{period}/unlock:
+    $ref: paths/attendance.yaml#/attendance-unlock
+  /attendance/locks/{period}/relock:
+    $ref: paths/attendance.yaml#/attendance-relock
   /me/attendance/today:
     $ref: paths/attendance.yaml#/me-attendance-today
   /me/attendance/punches:

@@ -14,7 +14,7 @@
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE "C") FROM app.database_audit_actions),
   -- 00177 (Z-32e): attendance_flag.reraised.
   -- 00274 (UX-B-019, D-79): employee.about_updated.
-  'account_action.approved,account_action.cancelled,account_action.invalidated,account_action.rejected,account_action.requested,attendance.device_punches_received,attendance_flag.reopened,attendance_flag.reraised,'
+  'account_action.approved,account_action.cancelled,account_action.invalidated,account_action.rejected,account_action.requested,attendance.device_punches_received,attendance.relocked,attendance.unlocked,attendance_flag.reopened,attendance_flag.reraised,'
   'auth.identity_linked,auth.identity_unlinked,auth.invitation_accepted,auth.oidc_sign_in_failed,auth.password_changed,auth.password_rehashed,auth.password_reset_completed,'
   -- 00055 (IMP-124, AUTH-013): auth.session_ended_exited and auth.sign_in_refused_exited.
   -- 00244 (D-52, IMP-393): auth.sign_in_network_refused and organization.ip_allowlist_*; 00245 (IMP-394) the platform's switch-off.
