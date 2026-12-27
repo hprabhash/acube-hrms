@@ -294,9 +294,7 @@ func RecordAuditDetails(ctx context.Context, tx Tx, b Binding, action, entityTyp
 // TouchDue reports whether the bound session's idle expiry should be extended: more than half
 // of the company's longer idle window has passed. app_touch_session picks the user's own
 // window, which is never longer, so this touches at least as often as the design asks
-// (TENANT_CONTEXT_DESIGN §8, `app_touch_session`; IMP-049). It is due as well when the session was
-// last seen over 2 minutes ago, so presence ("online if active in the last 5 minutes", D-80 (2))
-// stays true while the person works; the user reads only their own sessions.
+// (TENANT_CONTEXT_DESIGN §8, `app_touch_session`; IMP-049).
 //
 // presence says whether the user's last activity (user_presence, D-80 (2)) is over 2 minutes old
 // or unknown, so that NotePresence is due: one query answers both, and a read writes neither in
