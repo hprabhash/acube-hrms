@@ -24,7 +24,8 @@ describe("design tokens", () => {
       .trim()
       .split("\n")
       .filter((f) => !f.endsWith(".test.ts"));
-    expect(users).toEqual(["components/app/kit.tsx"]);
+    // The class names live in components/app/classes.ts (a2a5f3ab), which the kit re-exports.
+    expect(users).toEqual(["components/app/classes.ts"]);
     // git grep runs in a child process, which can take seconds on a loaded machine.
   }, 30_000);
 
