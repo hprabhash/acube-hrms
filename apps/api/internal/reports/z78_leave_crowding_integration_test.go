@@ -27,8 +27,8 @@ func TestLeaveCrowding(t *testing.T) {
 	    ($1, '00000000-0000-7000-8000-0000000000a5', '00000000-0000-7000-8000-000000000e92', '2026-12-09', '2026-12-10', 2, 'approved'),
 	    ($1, '00000000-0000-7000-8000-000000000e13', '00000000-0000-7000-8000-000000000e92', '2026-12-09', '2026-12-09', 1, 'pending')`, apitest.TenantA)
 	type crowded struct {
-		Branch            ref
-		Date              string
+		Branch             ref
+		Date               string
 		OnLeave, Headcount int
 	}
 	type report struct {

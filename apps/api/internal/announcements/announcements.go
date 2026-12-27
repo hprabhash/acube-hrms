@@ -253,8 +253,8 @@ func (h *Handlers) ListAnnouncements(ctx context.Context, req api.ListAnnounceme
 // fields are a post's values for the database, checked.
 type fields struct {
 	title, body, kind, status, icon string
-	branch, department        *openapi_types.UUID
-	publishAt                 *time.Time
+	branch, department              *openapi_types.UUID
+	publishAt                       *time.Time
 }
 
 // check checks a post's input in the handler (there is no request validator), with the field's
