@@ -56,7 +56,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'accessory.created,accessory.issued,accessory.returned,accessory.settings_updated,accessory.updated,'
   'announcement.archived,announcement.created,announcement.pinned,announcement.published,announcement.read,announcement.restored,announcement.unpinned,announcement.updated,'
   -- 00088 (IMP-182): the appraisal names. 00199 (Z-39a): appraisal.person_added and person_removed. 00200 (Z-39b): appraisal.reminded.
-  'appraisal.appraiser_changed,appraisal.cycle_closed,appraisal.cycle_opened,appraisal.cycle_updated,appraisal.person_added,appraisal.person_removed,appraisal.rated,appraisal.reminded,appraisal.self_review_submitted,appraisal.settings_updated,appraisal.signed_off,appraisal.viewed,'
+  'appraisal.appraiser_changed,appraisal.cycle_closed,appraisal.cycle_opened,appraisal.cycle_updated,appraisal.person_added,appraisal.person_removed,appraisal.rated,appraisal.reminded,appraisal.self_review_submitted,appraisal.settings_updated,appraisal.signed_off,appraisal.viewed,appraisals.ratings_exported,'
+  -- 00268 (D-78 (7)): appraisals.ratings_exported.
   -- 00074 (IMP-158): approval.delegation_cancelled, approval.delegation_created, approval.settings_updated.
   'approval.delegation_cancelled,approval.delegation_created,approval.settings_updated,approval.step_decided,asset.acknowledged,asset.assigned,asset.created,asset.imported,asset.maintenance_recorded,asset.returned,asset.transferred,asset.updated,asset_request.advanced,asset_request.cancelled,asset_request.created,asset_request.loaner_given,assets.requests_exported,'
   -- 00068 (IMP-146): the shift and night-work names.

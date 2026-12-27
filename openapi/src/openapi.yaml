@@ -767,6 +767,8 @@ paths:
     $ref: paths/appraisals.yaml#/hr-cycle-close
   /hr/appraisal-cycles/{cycleId}/remind:
     $ref: paths/appraisals.yaml#/hr-cycle-remind
+  /hr/appraisal-cycles/{cycleId}/exports:
+    $ref: paths/exports.yaml#/appraisal-ratings-exports
   /hr/appraisal-cycles/{cycleId}/people:
     $ref: paths/appraisals.yaml#/hr-cycle-people
   /hr/appraisals/{appraisalId}/remove:
@@ -1427,6 +1429,11 @@ x-acube-permission-catalogue:
     {
       description: "Add policy documents, publish each new version as a PDF, see who has not acknowledged and remind them, and set the acknowledgement default, all branches (IMP-176, provisional name).",
       matrix: "Policies (V C E a for hr; V and acknowledge for everyone)",
+    }
+  appraisals.export:
+    {
+      description: "Export a cycle's ratings, for the appraisals the caller's appraisals.manage grant reaches, as a private CSV file under the export limits; never a comment or a review; held by no role by default. Sensitive: ratings are confidential (owner decisions D-08, D-78 (7)).",
+      matrix: "Appraisals: ratings export (X, no role by default)",
     }
   appraisals.manage:
     {

@@ -18,7 +18,7 @@ import { isWebUrl } from "./file-parts";
 
 type Made = { fileId: string; rows: number; fileName: string };
 
-/** The seven list exports: their endpoint and the permission a refusal names. */
+/** The list exports: their endpoint and the permission a refusal names. */
 export const LIST_EXPORTS = {
   directory: {
     path: "/employees/exports",
@@ -48,6 +48,11 @@ export const LIST_EXPORTS = {
     path: "/asset-requests/exports",
     permission: "the asset requests export permission",
   },
+  // D-78 (7): a cycle's ratings (its cycleId in `pathParams`).
+  appraisalRatings: {
+    path: "/hr/appraisal-cycles/{cycleId}/exports",
+    permission: "the ratings export permission",
+  },
 } as const;
 
 export type ListExportKind = keyof typeof LIST_EXPORTS;
@@ -57,11 +62,12 @@ export function startListExport(
   api: ApiClient,
   kind: ListExportKind,
   body: Record<string, unknown> = {},
+  pathParams?: Record<string, string>,
 ): Promise<Result<Made>> {
   // Every list export takes a JSON body and answers SavedReportExport; the paths are typed in the
-  // generated client, and the union of seven literal paths is narrowed here once.
+  // generated client, and the union of literal paths is narrowed here once.
   const path = LIST_EXPORTS[kind].path as "/employees/exports";
-  return call<Made>(() => api.POST(path, { body: body as never }));
+  return call<Made>(() => api.POST(path, { ...(pathParams ? { params: { path: pathParams } as never } : {}), body: body as never }));
 }
 
 /** Opens the export's 5-minute link; false (and an error in toast `id`) when it cannot be opened. */
@@ -93,6 +99,7 @@ export function ListExportButton({
   api,
   kind,
   body,
+  pathParams,
   label = "Export",
   primary = false,
   ghost = false,
@@ -101,6 +108,8 @@ export function ListExportButton({
   api: ApiClient;
   kind: ListExportKind;
   body?: Record<string, unknown>;
+  /** The path's parameters, for an export of one record's list (a cycle's ratings). */
+  pathParams?: Record<string, string>;
   label?: string;
   primary?: boolean;
   /** A quiet header action (Employees.dc.html: Export is a ghost button). */
@@ -116,7 +125,7 @@ export function ListExportButton({
       description: "Making the file. It opens when it is ready.",
     });
     try {
-      const r = await startListExport(api, kind, body);
+      const r = await startListExport(api, kind, body, pathParams);
       if (r.kind !== "ok") {
         toasts.error(
           {

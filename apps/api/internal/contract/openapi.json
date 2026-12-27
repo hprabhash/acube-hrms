@@ -42742,6 +42742,100 @@
     }
    }
   },
+  "/hr/appraisal-cycles/{cycleId}/exports": {
+   "parameters": [
+    {
+     "name": "cycleId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "exportAppraisalRatings",
+    "tags": [
+     "Appraisals"
+    ],
+    "summary": "Export a cycle's ratings as CSV",
+    "description": "UX-E-407 (D-78 (7), owner decision 2026-12-27; D-08): \"Export ratings\" on HR's cycle: every appraisal of the cycle GET /hr/appraisal-cycles/{cycleId} lists to the caller, with the employee, department, appraiser, stage, when the self-review was submitted, the rating and its label, when it was rated and signed off, and whether HR took the person out. Never a comment or a review. Kept as a private CSV export file of the caller's; it needs appraisals.export besides appraisals.manage, held by no role by default. An unknown cycle is 404.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "appraisals.export",
+     "scopes": [
+      "all",
+      "branch"
+     ],
+     "resourceCheck": "Also appraisals.manage; only the appraisals that grant reaches, as HR's cycle list."
+    },
+    "x-acube-rate-limit": "export",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "appraisals.ratings_exported",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ListExportRequest"
+       },
+       "example": {}
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The export, ready to download.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SavedReportExport"
+        },
+        "example": {
+         "exportId": "00000000-0000-7000-8000-0000000000cf",
+         "fileId": "00000000-0000-7000-8000-0000000000d3",
+         "fileName": "appraisal-ratings-2026.csv",
+         "rows": 18,
+         "expiresAt": "2026-12-28T09:00:00Z"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/hr/appraisal-cycles/{cycleId}/people": {
    "parameters": [
     {
@@ -109285,6 +109379,10 @@
   "policies.manage": {
    "description": "Add policy documents, publish each new version as a PDF, see who has not acknowledged and remind them, and set the acknowledgement default, all branches (IMP-176, provisional name).",
    "matrix": "Policies (V C E a for hr; V and acknowledge for everyone)"
+  },
+  "appraisals.export": {
+   "description": "Export a cycle's ratings, for the appraisals the caller's appraisals.manage grant reaches, as a private CSV file under the export limits; never a comment or a review; held by no role by default. Sensitive: ratings are confidential (owner decisions D-08, D-78 (7)).",
+   "matrix": "Appraisals: ratings export (X, no role by default)"
   },
   "appraisals.manage": {
    "description": "Open, date and close the yearly appraisal cycle and set the rating scale and stages (all branches); read, sign off and name the appraiser of the appraisals of the employees covered (IMP-182, provisional name). Sensitive: appraisals are confidential.",

@@ -22491,6 +22491,9 @@ type OpenAppraisalCycleJSONRequestBody = AppraisalCycleInput
 // UpdateAppraisalCycleJSONRequestBody defines body for UpdateAppraisalCycle for application/json ContentType.
 type UpdateAppraisalCycleJSONRequestBody = AppraisalCycleUpdate
 
+// ExportAppraisalRatingsJSONRequestBody defines body for ExportAppraisalRatings for application/json ContentType.
+type ExportAppraisalRatingsJSONRequestBody = ListExportRequest
+
 // AddAppraisalPersonJSONRequestBody defines body for AddAppraisalPerson for application/json ContentType.
 type AddAppraisalPersonJSONRequestBody = AppraisalPersonInput
 
@@ -24104,6 +24107,9 @@ type ServerInterface interface {
 	// CloseAppraisalCycle Close a cycle
 	// (POST /hr/appraisal-cycles/{cycleId}/close)
 	CloseAppraisalCycle(w http.ResponseWriter, r *http.Request, cycleId openapi_types.UUID, params CloseAppraisalCycleParams)
+	// ExportAppraisalRatings Export a cycle's ratings as CSV
+	// (POST /hr/appraisal-cycles/{cycleId}/exports)
+	ExportAppraisalRatings(w http.ResponseWriter, r *http.Request, cycleId openapi_types.UUID)
 	// AddAppraisalPerson Add someone to the open cycle, or add them back
 	// (POST /hr/appraisal-cycles/{cycleId}/people)
 	AddAppraisalPerson(w http.ResponseWriter, r *http.Request, cycleId openapi_types.UUID)
@@ -26803,6 +26809,12 @@ func (_ Unimplemented) UpdateAppraisalCycle(w http.ResponseWriter, r *http.Reque
 // CloseAppraisalCycle Close a cycle
 // (POST /hr/appraisal-cycles/{cycleId}/close)
 func (_ Unimplemented) CloseAppraisalCycle(w http.ResponseWriter, r *http.Request, cycleId openapi_types.UUID, params CloseAppraisalCycleParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportAppraisalRatings Export a cycle's ratings as CSV
+// (POST /hr/appraisal-cycles/{cycleId}/exports)
+func (_ Unimplemented) ExportAppraisalRatings(w http.ResponseWriter, r *http.Request, cycleId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -37274,6 +37286,32 @@ func (siw *ServerInterfaceWrapper) CloseAppraisalCycle(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CloseAppraisalCycle(w, r, cycleId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportAppraisalRatings operation middleware
+func (siw *ServerInterfaceWrapper) ExportAppraisalRatings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cycleId" -------------
+	var cycleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cycleId", chi.URLParam(r, "cycleId"), &cycleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cycleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportAppraisalRatings(w, r, cycleId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -53752,6 +53790,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/hr/appraisal-cycles/{cycleId}/remind", wrapper.RemindAppraisalCycle)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/hr/appraisal-cycles/{cycleId}/exports", wrapper.ExportAppraisalRatings)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/hr/appraisal-cycles/{cycleId}/people", wrapper.AddAppraisalPerson)
@@ -100008,6 +100049,249 @@ type CloseAppraisalCycledefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CloseAppraisalCycledefaultApplicationProblemPlusJSONResponse) VisitCloseAppraisalCycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAppraisalRatingsRequestObject struct {
+	CycleId openapi_types.UUID `json:"cycleId"`
+	Body    *ExportAppraisalRatingsJSONRequestBody
+}
+
+type ExportAppraisalRatingsResponseObject interface {
+	VisitExportAppraisalRatingsResponse(w http.ResponseWriter) error
+}
+
+type ExportAppraisalRatings200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ExportAppraisalRatings200JSONResponse struct {
+	Body    SavedReportExport
+	Headers ExportAppraisalRatings200ResponseHeaders
+}
+
+func (response ExportAppraisalRatings200JSONResponse) VisitExportAppraisalRatingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAppraisalRatings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAppraisalRatings401ApplicationProblemPlusJSONResponse) VisitExportAppraisalRatingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAppraisalRatings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAppraisalRatings403ApplicationProblemPlusJSONResponse) VisitExportAppraisalRatingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAppraisalRatings404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAppraisalRatings404ApplicationProblemPlusJSONResponse) VisitExportAppraisalRatingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAppraisalRatings409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAppraisalRatings409ApplicationProblemPlusJSONResponse) VisitExportAppraisalRatingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAppraisalRatings422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAppraisalRatings422ApplicationProblemPlusJSONResponse) VisitExportAppraisalRatingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAppraisalRatings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAppraisalRatings429ApplicationProblemPlusJSONResponse) VisitExportAppraisalRatingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAppraisalRatingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ExportAppraisalRatingsdefaultApplicationProblemPlusJSONResponse) VisitExportAppraisalRatingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -200257,6 +200541,9 @@ type StrictServerInterface interface {
 	// CloseAppraisalCycle Close a cycle
 	// (POST /hr/appraisal-cycles/{cycleId}/close)
 	CloseAppraisalCycle(ctx context.Context, request CloseAppraisalCycleRequestObject) (CloseAppraisalCycleResponseObject, error)
+	// ExportAppraisalRatings Export a cycle's ratings as CSV
+	// (POST /hr/appraisal-cycles/{cycleId}/exports)
+	ExportAppraisalRatings(ctx context.Context, request ExportAppraisalRatingsRequestObject) (ExportAppraisalRatingsResponseObject, error)
 	// AddAppraisalPerson Add someone to the open cycle, or add them back
 	// (POST /hr/appraisal-cycles/{cycleId}/people)
 	AddAppraisalPerson(ctx context.Context, request AddAppraisalPersonRequestObject) (AddAppraisalPersonResponseObject, error)
@@ -207851,6 +208138,39 @@ func (sh *strictHandler) CloseAppraisalCycle(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CloseAppraisalCycleResponseObject); ok {
 		if err := validResponse.VisitCloseAppraisalCycleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportAppraisalRatings operation middleware
+func (sh *strictHandler) ExportAppraisalRatings(w http.ResponseWriter, r *http.Request, cycleId openapi_types.UUID) {
+	var request ExportAppraisalRatingsRequestObject
+
+	request.CycleId = cycleId
+
+	var body ExportAppraisalRatingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportAppraisalRatings(ctx, request.(ExportAppraisalRatingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportAppraisalRatings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportAppraisalRatingsResponseObject); ok {
+		if err := validResponse.VisitExportAppraisalRatingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

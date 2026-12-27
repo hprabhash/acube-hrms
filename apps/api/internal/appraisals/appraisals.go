@@ -29,6 +29,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage"
 )
 
 const codeManage = "appraisals.manage"
@@ -42,25 +43,30 @@ const (
 )
 
 // Handlers serves the appraisals operations.
-type Handlers struct{ module.Base }
+type Handlers struct {
+	module.Base
+	// Store keeps the ratings export (D-78 (7), D-08).
+	Store storage.Storage
+}
 
 type problem struct{ module.Problem }
 
-func (x problem) VisitListMyAppraisalsResponse(w http.ResponseWriter) error     { return x.Write(w) }
-func (x problem) VisitSubmitSelfReviewResponse(w http.ResponseWriter) error     { return x.Write(w) }
-func (x problem) VisitListTeamAppraisalsResponse(w http.ResponseWriter) error   { return x.Write(w) }
-func (x problem) VisitRateAppraisalResponse(w http.ResponseWriter) error        { return x.Write(w) }
-func (x problem) VisitListAppraisalCyclesResponse(w http.ResponseWriter) error  { return x.Write(w) }
-func (x problem) VisitOpenAppraisalCycleResponse(w http.ResponseWriter) error   { return x.Write(w) }
-func (x problem) VisitGetAppraisalCycleResponse(w http.ResponseWriter) error    { return x.Write(w) }
-func (x problem) VisitUpdateAppraisalCycleResponse(w http.ResponseWriter) error { return x.Write(w) }
-func (x problem) VisitCloseAppraisalCycleResponse(w http.ResponseWriter) error  { return x.Write(w) }
-func (x problem) VisitGetHrAppraisalResponse(w http.ResponseWriter) error       { return x.Write(w) }
-func (x problem) VisitSignOffAppraisalResponse(w http.ResponseWriter) error     { return x.Write(w) }
-func (x problem) VisitChangeAppraiserResponse(w http.ResponseWriter) error      { return x.Write(w) }
-func (x problem) VisitAddAppraisalPersonResponse(w http.ResponseWriter) error   { return x.Write(w) }
-func (x problem) VisitRemindAppraisalCycleResponse(w http.ResponseWriter) error { return x.Write(w) }
-func (x problem) VisitSaveSelfReviewDraftResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitListMyAppraisalsResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitExportAppraisalRatingsResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitSubmitSelfReviewResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitListTeamAppraisalsResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitRateAppraisalResponse(w http.ResponseWriter) error          { return x.Write(w) }
+func (x problem) VisitListAppraisalCyclesResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitOpenAppraisalCycleResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitGetAppraisalCycleResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitUpdateAppraisalCycleResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitCloseAppraisalCycleResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitGetHrAppraisalResponse(w http.ResponseWriter) error         { return x.Write(w) }
+func (x problem) VisitSignOffAppraisalResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitChangeAppraiserResponse(w http.ResponseWriter) error        { return x.Write(w) }
+func (x problem) VisitAddAppraisalPersonResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitRemindAppraisalCycleResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitSaveSelfReviewDraftResponse(w http.ResponseWriter) error    { return x.Write(w) }
 func (x problem) VisitRemoveAppraisalPersonResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }

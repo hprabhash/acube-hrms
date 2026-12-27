@@ -65,6 +65,7 @@ import {
   type DepartmentRow,
 } from "./appraisals-client";
 import { PersonPicker, personLabel } from "@/features/employees/person-picker";
+import { ListExportButton } from "@/features/files/list-export";
 import { AppraisalContent, Problem, StageSteps, StageStrip, refusal } from "./appraisal-parts";
 
 /** The org admin's lock on the appraisals area, as one line, or undefined. */
@@ -652,7 +653,22 @@ function Reminders({
 }
 
 /** One cycle for HR: progress, the appraisals of the employees covered, and the cycle's actions. */
-export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: ApiClient; cycleId: string; manage: boolean; today?: string }) {
+export function HrAppraisalCycle({
+  api,
+  cycleId,
+  manage,
+  today = "",
+  canExport = false,
+  openUrl,
+}: {
+  api: ApiClient;
+  cycleId: string;
+  manage: boolean;
+  today?: string;
+  /** D-78 (7): appraisals.export, held by no role by default. */
+  canExport?: boolean;
+  openUrl?: (url: string) => void;
+}) {
   const [state, reload] = useLoad(() => getCycle(api, cycleId), [api, cycleId]);
   const lock = useAppraisalsLock(api);
   const [dialog, setDialog] = useState<"dates" | "close" | null>(null);
@@ -708,8 +724,8 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
         title={`Appraisal ${c.year}`}
         description={`${dayLabel(c.periodStart)} to ${dayLabel(c.periodEnd)}${c.selfReviewDue ? ` · Self-reviews due ${dayLabel(c.selfReviewDue)}` : " · No self-review"} · Ratings due ${dayLabel(c.managerReviewDue)} · Scale: ${c.ratingLabels.map((l, i) => `${i + 1} ${l}`).join(", ")}${c.minServiceDays > 0 ? ` · Minimum service ${c.minServiceDays} days by the end of the period` : ""}`}
         actions={
-          // Each action with its icon (UX-E-407). The design's "Export ratings" waits for an owner
-          // decision (ratings are sensitive); its "Send reminders" is the Reminders panel below.
+          // Each action with its icon (UX-E-407). "Export ratings" is the design's primary action, for
+          // a holder of appraisals.export (D-78 (7)); its "Send reminders" is the Reminders panel below.
           <>
             <Link href="/hr/appraisals" className={buttonClass}>
               <ArrowLeft aria-hidden="true" className="size-4" />
@@ -733,6 +749,7 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
                 </button>
               </>
             )}
+            {canExport && <ListExportButton api={api} kind="appraisalRatings" pathParams={{ cycleId: c.id }} label="Export ratings" primary openUrl={openUrl} />}
           </>
         }
         stats={<StageStrip cells={stageCells({ cycle: c, today, counts })} />}

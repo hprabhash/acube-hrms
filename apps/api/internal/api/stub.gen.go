@@ -840,6 +840,10 @@ func (Unserved) CloseAppraisalCycle(context.Context, CloseAppraisalCycleRequestO
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ExportAppraisalRatings(context.Context, ExportAppraisalRatingsRequestObject) (ExportAppraisalRatingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) AddAppraisalPerson(context.Context, AddAppraisalPersonRequestObject) (AddAppraisalPersonResponseObject, error) {
 	return nil, ErrNotImplemented
 }

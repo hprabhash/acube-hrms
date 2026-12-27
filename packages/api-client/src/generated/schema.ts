@@ -3590,6 +3590,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/hr/appraisal-cycles/{cycleId}/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly cycleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export a cycle's ratings as CSV
+         * @description UX-E-407 (D-78 (7), owner decision 2026-12-27; D-08): "Export ratings" on HR's cycle: every appraisal of the cycle GET /hr/appraisal-cycles/{cycleId} lists to the caller, with the employee, department, appraiser, stage, when the self-review was submitted, the rating and its label, when it was rated and signed off, and whether HR took the person out. Never a comment or a review. Kept as a private CSV export file of the caller's; it needs appraisals.export besides appraisals.manage, held by no role by default. An unknown cycle is 404.
+         */
+        readonly post: operations["exportAppraisalRatings"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/hr/appraisal-cycles/{cycleId}/people": {
         readonly parameters: {
             readonly query?: never;
@@ -35633,6 +35655,50 @@ export interface operations {
             readonly 409: components["responses"]["Conflict"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportAppraisalRatings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly cycleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["ListExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "appraisal-ratings-2026.csv",
+                     *       "rows": 18,
+                     *       "expiresAt": "2026-12-28T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

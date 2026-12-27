@@ -16,7 +16,7 @@ const made = {
 };
 
 describe("ListExportButton", () => {
-  it("names the seven list exports by their endpoints", () => {
+  it("names the list exports by their endpoints, the cycle's ratings last (D-78 (7))", () => {
     expect(Object.values(LIST_EXPORTS).map((x) => x.path)).toEqual([
       "/employees/exports",
       "/me/attendance/exports",
@@ -25,6 +25,7 @@ describe("ListExportButton", () => {
       "/payroll/reimbursements/exports",
       "/payroll/loans/exports",
       "/asset-requests/exports",
+      "/hr/appraisal-cycles/{cycleId}/exports",
     ]);
   });
 
