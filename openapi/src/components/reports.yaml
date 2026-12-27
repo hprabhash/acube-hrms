@@ -4,7 +4,7 @@
 HeadcountRow:
   type: object
   additionalProperties: false
-  required: [branch, department, total]
+  required: [branch, department, total, active]
   properties:
     branch:
       description: Null when the person has no branch recorded.
@@ -20,10 +20,17 @@ HeadcountRow:
       type: integer
       minimum: 0
       description: People employed on the day (joined by then, not yet left). Status on a past day is not recorded, so there is no breakdown by status.
+    active:
+      type: integer
+      minimum: 0
+      description: >-
+        UX-A-033 (D-78 (8)): of total, those working - neither on notice (an open exit case whose last working
+        day is the day or later) nor on long leave (approved leave in a stretch of leave settings' long-leave
+        days or more) that day.
 HeadcountReport:
   type: object
   additionalProperties: false
-  required: [on, total, rows]
+  required: [on, total, active, rows]
   properties:
     on:
       type: string
@@ -31,6 +38,10 @@ HeadcountReport:
     total:
       type: integer
       minimum: 0
+    active:
+      type: integer
+      minimum: 0
+      description: The rows' active people, together.
     rows:
       type: array
       items:

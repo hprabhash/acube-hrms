@@ -48,10 +48,10 @@ describe("periods", () => {
 describe("departmentTotals", () => {
   it("adds each department across branches, largest first, with no department last", () => {
     const rows = [
-      { branch: hq, department: eng, total: 6 },
-      { branch: cbe, department: qa, total: 4 },
-      { branch: cbe, department: eng, total: 2 },
-      { branch: hq, department: null, total: 9 },
+      { branch: hq, department: eng, total: 6, active: 6 },
+      { branch: cbe, department: qa, total: 4, active: 4 },
+      { branch: cbe, department: eng, total: 2, active: 2 },
+      { branch: hq, department: null, total: 9, active: 9 },
     ];
     expect(departmentTotals(rows)).toEqual([
       { name: "Engineering", total: 8 },
@@ -71,9 +71,9 @@ describe("attendanceRate", () => {
 describe("branchStats", () => {
   it("puts each branch's people and today's check-ins side by side", () => {
     const head = [
-      { branch: hq, department: eng, total: 6 },
-      { branch: hq, department: qa, total: 2 },
-      { branch: cbe, department: qa, total: 4 },
+      { branch: hq, department: eng, total: 6, active: 6 },
+      { branch: hq, department: qa, total: 2, active: 2 },
+      { branch: cbe, department: qa, total: 4, active: 4 },
     ];
     const att = [
       { branch: hq, department: eng, people: 5, daysPresent: 5 },

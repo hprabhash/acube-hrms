@@ -192,8 +192,10 @@ type scope struct {
 func headcountOf(ctx context.Context, tx db.Tx, on openapi_types.Date, s scope) (api.HeadcountReport, error) {
 	out := api.HeadcountReport{On: on, Rows: []api.HeadcountRow{}}
 	args := []any{on.Time}
-	rows, err := tx.Query(ctx, `WITH `+people(s, &args)+`
-	  SELECT b.id, b.name, d.id, d.name, count(*)::int
+	// UX-A-033 (D-78 (8)): active leaves out the people on notice or on long leave that day.
+	rows, err := tx.Query(ctx, `WITH `+people(s, &args)+`,
+	  away AS (SELECT u.employee_id FROM app.report_unavailable_employees($1::date) u)
+	  SELECT b.id, b.name, d.id, d.name, count(*)::int, count(*) FILTER (WHERE pp.id NOT IN (SELECT employee_id FROM away))::int
 	    FROM people pp `+groups+`
 	   WHERE pp.joining_date <= $1 AND (pp.exit_date IS NULL OR pp.exit_date >= $1)
 	  `+groupOrder, args...)
@@ -205,11 +207,12 @@ func headcountOf(ctx context.Context, tx db.Tx, on openapi_types.Date, s scope) 
 		var bid, did *uuid.UUID
 		var bname, dname *string
 		var r api.HeadcountRow
-		if err := rows.Scan(&bid, &bname, &did, &dname, &r.Total); err != nil {
+		if err := rows.Scan(&bid, &bname, &did, &dname, &r.Total, &r.Active); err != nil {
 			return out, err
 		}
 		r.Branch, r.Department = ref(bid, bname), ref(did, dname)
 		out.Total += r.Total
+		out.Active += r.Active
 		out.Rows = append(out.Rows, r)
 	}
 	return out, rows.Err()

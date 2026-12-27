@@ -443,6 +443,8 @@ function OverviewCards({
   // Z-51j (KL-98; IMP-368): last month's movement, for the comparisons under two KPIs. Its
   // closing headcount and its 12 months to the month's end; a failure only drops the comparisons.
   const [last] = useLoad(() => movement(api, { ...lastMonth(today), ...scope }), deps);
+  // UX-A-033: the active count at the end of last month, for the Active cell's comparison.
+  const [lastHead] = useLoad(() => headcount(api, lastMonth(today).to, scope), deps);
   const [att, retryAtt] = useLoad<AttendanceReport | null>(
     async (): Promise<Result<AttendanceReport | null>> =>
       can.attendance
@@ -485,20 +487,28 @@ function OverviewCards({
   return (
     <>
       {/* UX-A-033: the export's KPI band (HRDashboard.dc.html L1017-1025): auto-fit cells of at
-          least 170px, each with a right rule. The headcount report has one total, so "Total
-          employees" and "Active" are one cell here. */}
+          least 170px, each with a right rule; "Active" leaves out notice period and long leave
+          (D-78 (8)). */}
       <section aria-labelledby={kpiHeading} className={cn(cardClass, "overflow-hidden")}>
         <h2 id={kpiHeading} className="sr-only">
           Key figures
         </h2>
         <div className="-mr-px grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
           <Kpi
-            label="Headcount today"
+            label="Total employees"
             state={head}
             retry={retryHead}
             value={(h) => num(h.total)}
             detail={`People employed in ${where}`}
             delta={head.kind === "ok" && last.kind === "ok" ? countDelta(head.data.total, last.data.closing, today) : null}
+          />
+          <Kpi
+            label="Active"
+            state={head}
+            retry={retryHead}
+            value={(h) => num(h.active)}
+            detail="Working, excluding notice period and long leave"
+            delta={head.kind === "ok" && lastHead.kind === "ok" ? countDelta(head.data.active, lastHead.data.active, today) : null}
           />
           <Kpi
             label="Joiners this month"

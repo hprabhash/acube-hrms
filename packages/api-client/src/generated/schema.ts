@@ -15894,12 +15894,16 @@ export type components = {
         /** @enum {string} */
         readonly HandoverCondition: "new" | "good" | "fair" | "damaged";
         readonly HeadcountReport: {
+            /** @description The rows' active people, together. */
+            readonly active: number;
             /** Format: date */
             readonly on: string;
             readonly rows: readonly components["schemas"]["HeadcountRow"][];
             readonly total: number;
         };
         readonly HeadcountRow: {
+            /** @description UX-A-033 (D-78 (8)): of total, those working - neither on notice (an open exit case whose last working day is the day or later) nor on long leave (approved leave in a stretch of leave settings' long-leave days or more) that day. */
+            readonly active: number;
             /** @description Null when the person has no branch recorded. */
             readonly branch: components["schemas"]["Ref"] | null;
             /** @description Null when the person has no department recorded. */
@@ -61913,6 +61917,7 @@ export interface operations {
                      * @example {
                      *       "on": "2026-12-12",
                      *       "total": 12,
+                     *       "active": 11,
                      *       "rows": [
                      *         {
                      *           "branch": {
@@ -61923,7 +61928,8 @@ export interface operations {
                      *             "id": "00000000-0000-7000-8000-0000000000a3",
                      *             "name": "Engineering"
                      *           },
-                     *           "total": 12
+                     *           "total": 12,
+                     *           "active": 11
                      *         }
                      *       ]
                      *     }
@@ -62698,6 +62704,7 @@ export interface operations {
                      *       "headcount": {
                      *         "on": "2026-11-30",
                      *         "total": 12,
+                     *         "active": 12,
                      *         "rows": [
                      *           {
                      *             "branch": {
@@ -62705,7 +62712,8 @@ export interface operations {
                      *               "name": "Head office A"
                      *             },
                      *             "department": null,
-                     *             "total": 12
+                     *             "total": 12,
+                     *             "active": 12
                      *           }
                      *         ]
                      *       },

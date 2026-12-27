@@ -2537,7 +2537,7 @@ Object.assign(LISTS, {
     page: { limit: 25, nextCursor: null },
   },
   "/api/v1/leave-types": { data: LEAVE_TYPES },
-  "/api/v1/leave/settings": { weeklyOffDays: [6, 7], version: '"1"' },
+  "/api/v1/leave/settings": { weeklyOffDays: [6, 7], crowdWarnPercent: 25, longLeaveDays: 30, version: '"1"' },
   // IMP-154/155: the leave policy (provisional defaults, one value below the law's minimum), the
   // closed years and the signed-in person's work from home against a cap, worst-case reasons.
   // Z-92c (D-43): leave encashment on request, in December.
@@ -2686,16 +2686,20 @@ Object.assign(LISTS, {
   "/api/v1/reports/headcount": {
     on: "2026-12-12",
     total: 13,
+    // UX-A-033 (D-78 (8)): one engineer is on long leave.
+    active: 12,
     rows: [
       {
         branch: { id: id(2), name: "Chennai head office" },
         department: { id: id(101), name: "Engineering" },
         total: 6,
+        active: 5,
       },
       {
         branch: { id: id(2), name: "Chennai head office" },
         department: { id: id(102), name: "Human Resources" },
         total: 2,
+        active: 2,
       },
       {
         branch: {
@@ -2704,8 +2708,9 @@ Object.assign(LISTS, {
         },
         department: { id: id(103), name: "Quality Assurance" },
         total: 4,
+        active: 4,
       },
-      { branch: { id: id(4), name: "Pune" }, department: null, total: 1 },
+      { branch: { id: id(4), name: "Pune" }, department: null, total: 1, active: 1 },
     ],
   },
   "/api/v1/reports/movement": {
@@ -2747,6 +2752,8 @@ Object.assign(LISTS, {
   "/api/v1/reports/leave": {
     from: "2026-01-01",
     to: "2026-12-12",
+    // UX-A-035 (D-78 (2)): one branch reaches the thin-cover share this month.
+    crowding: { thresholdPercent: 25, branches: [{ branch: { id: id(4), name: "Pune" }, date: "2026-12-10", onLeave: 1, headcount: 1 }] },
     rows: [
       {
         leaveType: {

@@ -11078,13 +11078,18 @@ type HandoverCondition string
 
 // HeadcountReport defines model for HeadcountReport.
 type HeadcountReport struct {
-	On    openapi_types.Date `json:"on"`
-	Rows  []HeadcountRow     `json:"rows"`
-	Total int                `json:"total"`
+	// Active The rows' active people, together.
+	Active int                `json:"active"`
+	On     openapi_types.Date `json:"on"`
+	Rows   []HeadcountRow     `json:"rows"`
+	Total  int                `json:"total"`
 }
 
 // HeadcountRow defines model for HeadcountRow.
 type HeadcountRow struct {
+	// Active UX-A-033 (D-78 (8)): of total, those working - neither on notice (an open exit case whose last working day is the day or later) nor on long leave (approved leave in a stretch of leave settings' long-leave days or more) that day.
+	Active int `json:"active"`
+
 	// Branch Null when the person has no branch recorded.
 	Branch *Ref `json:"branch"`
 

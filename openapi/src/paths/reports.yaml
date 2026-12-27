@@ -97,7 +97,8 @@ headcount:
             example:
               on: "2026-12-12"
               total: 12
-              rows: [{ branch: *branch, department: *department, total: 12 }]
+              active: 11
+              rows: [{ branch: *branch, department: *department, total: 12, active: 11 }]
 
 movement:
   get:
