@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/leave"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/legaldetails"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/pdf"
 )
@@ -165,13 +166,35 @@ func payslipPDF(company string, p api.Payslip, generated time.Time) ([]byte, str
 	return payslipPDFOn(nil, company, p, generated)
 }
 
+// slipShow is what the payslip template shows beyond the earnings and deductions (UX-D-027;
+// PayrollSettings.dc.html SO). defaultSlipShow is the template's default: what the PDF printed before.
+type slipShow struct {
+	pan, bank, uan, days, leave, ytd, projectedTax, signatory bool
+}
+
+var defaultSlipShow = slipShow{pan: true, bank: true, uan: true, days: true, ytd: true}
+
+// slipExtras are what the template adds from outside the payslip: the leave left on the day it is
+// drawn, and the authorised signatory with their signature, from the legal details the run recorded.
+type slipExtras struct {
+	show                     slipShow
+	leave                    []leave.Left
+	signatory, signatoryRole string
+	signature                *pdf.Image
+}
+
+// payslipPDFOn draws the payslip with the default template.
+func payslipPDFOn(logo *pdf.Image, company string, p api.Payslip, generated time.Time) ([]byte, string) {
+	return payslipPDFWith(logo, company, p, generated, slipExtras{show: defaultSlipShow})
+}
+
 // payslipPDFOn draws the payslip as the design's slip (UX-D-008 to UX-D-010; Payslips.dc.html
 // L1303-1321, PayrollSettings.dc.html .psdoc): the company and its registered office over a heavy
 // rule with "Payslip" and the month on the right (the logo above when the company has one), the
 // employee's facts, earnings and deductions side by side, the net pay in a tinted band with the
 // credited account and the amount in words, the tax year to date, then the employer's contributions,
 // tax and legal details.
-func payslipPDFOn(logo *pdf.Image, company string, p api.Payslip, generated time.Time) ([]byte, string) {
+func payslipPDFWith(logo *pdf.Image, company string, p api.Payslip, generated time.Time, x slipExtras) ([]byte, string) {
 	d := pdf.New()
 	d.Page()
 	s := &slipPage{d: d, y: slipTop, generated: generated}
@@ -238,9 +261,19 @@ func payslipPDFOn(logo *pdf.Image, company string, p api.Payslip, generated time
 	if p.LopDays > 0 {
 		daysPaid += " (" + days(p.LopDays) + " loss of pay)"
 	}
-	s.grid([][2]string{{"Employee", p.Employee.Name}, {"Employee code", p.Employee.Code}, {"Designation", dash(p.Designation)},
-		{"Department", dash(p.Department)}, {"Branch", dash(p.Branch)}, {"Date of joining", p.JoiningDate.Format("2 Jan 2006")},
-		{"PAN", pan}, {"UAN", uan}, {"Paid days", daysPaid}}, 4)
+	facts := [][2]string{{"Employee", p.Employee.Name}, {"Employee code", p.Employee.Code}, {"Designation", dash(p.Designation)},
+		{"Department", dash(p.Department)}, {"Branch", dash(p.Branch)}, {"Date of joining", p.JoiningDate.Format("2 Jan 2006")}}
+	// UX-D-027: the template's switches.
+	if x.show.pan {
+		facts = append(facts, [2]string{"PAN", pan})
+	}
+	if x.show.uan {
+		facts = append(facts, [2]string{"UAN", uan})
+	}
+	if x.show.days {
+		facts = append(facts, [2]string{"Paid days", daysPaid})
+	}
+	s.grid(facts, 4)
 	d.Gray(0.82)
 	d.Rule(slipLeft, s.y-6, slipRight, s.y-6, 0.5)
 	d.Gray(0)
@@ -273,7 +306,7 @@ func payslipPDFOn(logo *pdf.Image, company string, p api.Payslip, generated time
 	switch {
 	case p.Held:
 		credit = " · on hold, not paid to the bank"
-	case p.BankAccount != nil:
+	case p.BankAccount != nil && x.show.bank:
 		credit = " · credited to account " + *p.BankAccount
 	}
 	if credit != "" {
@@ -287,10 +320,12 @@ func payslipPDFOn(logo *pdf.Image, company string, p api.Payslip, generated time
 	d.TextRight(slipRight-12, s.y+band/2+6, 17, true, indianRupees(p.Net))
 	s.y += band + 14
 
-	s.heading("Year to date")
-	s.row("Gross earnings", indianRupees(p.YearToDate.Gross), false)
-	s.row("Deductions", indianRupees(p.YearToDate.Deductions), false)
-	s.row("Income tax deducted (TDS)", indianRupees(p.YearToDate.Tds), false)
+	if x.show.ytd {
+		s.heading("Year to date")
+		s.row("Gross earnings", indianRupees(p.YearToDate.Gross), false)
+		s.row("Deductions", indianRupees(p.YearToDate.Deductions), false)
+		s.row("Income tax deducted (TDS)", indianRupees(p.YearToDate.Tds), false)
+	}
 
 	employer := [][2]string{{"EPF (employer)", p.Employer.Epf}, {"EPS", p.Employer.Eps}, {"EDLI", p.Employer.Edli},
 		{"ESI (employer)", p.Employer.Esi}, {"LWF (employer)", p.Employer.Lwf}}
@@ -314,6 +349,20 @@ func payslipPDFOn(logo *pdf.Image, company string, p api.Payslip, generated time
 	}
 	s.row("Income tax deducted (TDS)", indianRupees(p.Tds), false)
 	s.row("Projected taxable salary for the year", indianRupees(p.ProjectedTaxable), false)
+	if x.show.projectedTax && p.ProjectedTax != nil {
+		s.row("Projected annual tax", indianRupees(*p.ProjectedTax), false)
+	}
+	// UX-D-027: the leave left on the day the PDF is drawn, each paid type with an allowance.
+	if x.show.leave && len(x.leave) > 0 {
+		s.heading("Leave left on " + generated.Format("2 Jan 2006"))
+		for _, l := range x.leave {
+			unit := " days"
+			if l.Days == "1" {
+				unit = " day"
+			}
+			s.row(l.Name, l.Days+unit, false)
+		}
+	}
 
 	// IMP-174: the company's legal details its run's approval recorded, "Not set" for each not entered.
 	// Each value wraps to the room its label leaves, so a long label and value never collide (Codex, Low).
@@ -339,6 +388,33 @@ func payslipPDFOn(logo *pdf.Image, company string, p api.Payslip, generated time
 	detail("Professional tax registration", show(is.PtRegistration))
 	detail("Labour welfare fund registration", show(is.LwfRegistration))
 	detail("Shops and establishments registration", show(is.ShopsActRegistration))
+	// UX-D-027: the authorised signatory, with their signature image when the company has one.
+	if x.show.signatory && strings.TrimSpace(x.signatory) != "" {
+		h := 44.0
+		if x.signature != nil {
+			_, sh := x.signature.Fit(140, 40)
+			h += sh
+		}
+		s.need(h + 12)
+		s.y += 16
+		if x.signature != nil {
+			w, sh := x.signature.Fit(140, 40)
+			d.Image(slipRight-w, s.y, w, sh, x.signature)
+			s.y += sh + 4
+		}
+		d.TextRight(slipRight, s.y+10, 10, true, x.signatory)
+		s.y += 14
+		if strings.TrimSpace(x.signatoryRole) != "" {
+			d.Gray(0.42)
+			d.TextRight(slipRight, s.y+10, 9, false, x.signatoryRole)
+			d.Gray(0)
+			s.y += 14
+		}
+		d.Gray(0.42)
+		d.TextRight(slipRight, s.y+10, 9, false, "Authorised signatory")
+		d.Gray(0)
+		s.y += 14
+	}
 	s.footer()
 
 	return d.Bytes(pdf.Info{Title: title, Created: generated}), "Payslip_" + fileStem(p.Period, p.Label) + ".pdf"

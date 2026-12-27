@@ -298,8 +298,12 @@ type Line struct {
 	Segments         []Segment // the part each revision paid: Earlier's, then Salary's (IMP-094)
 	Taxable          Paise
 	ProjectedTaxable Paise
-	LoanPerquisite   Paise // taxable, in Taxable, and not paid (Z-25c)
-	PF               statutory.PFResult
+	// ProjectedTax is the tax year's tax on ProjectedTaxable (UX-D-027: the payslip's projected annual
+	// tax); TaxProjected says it was worked out (not on a line that stopped before tax).
+	ProjectedTax   Paise
+	TaxProjected   bool
+	LoanPerquisite Paise // taxable, in Taxable, and not paid (Z-25c)
+	PF             statutory.PFResult
 	// PFParts are the parts of a wage month whose ceiling changed in it, as this line charged them
 	// (IMP-187); nil when one ceiling covered the month. PFBase is the PF wages before the ceiling.
 	PFParts []statutory.PFPart
@@ -705,6 +709,7 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 	if err != nil {
 		return Line{}, err
 	}
+	l.ProjectedTax, l.TaxProjected = tax, true
 	deducted := e.YTD.TDS
 	if e.Declaration != nil {
 		deducted += e.Declaration.PreviousTDS

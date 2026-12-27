@@ -1,0 +1,29 @@
+# The payslip template (UX-D-027; owner decision D-79; IMP-399): the design's switches
+# (PayrollSettings.dc.html SO). Earnings and deductions always appear. Provisional.
+PayslipTemplate:
+  type: object
+  required: [showPan, showBank, showUan, showDays, showLeave, showYtd, showProjectedTax, showSignatory, source, version]
+  properties:
+    showPan: { type: boolean, description: "The PAN, masked except the last 4 characters." }
+    showBank: { type: boolean, description: "The bank and the account's last 4 digits." }
+    showUan: { type: boolean, description: The UAN and PF number. }
+    showDays: { type: boolean, description: The days paid and loss-of-pay days. }
+    showLeave: { type: boolean, description: "The leave left this year on the day the PDF is drawn, for each paid type with an allowance." }
+    showYtd: { type: boolean, description: "Year-to-date gross, deductions and tax." }
+    showProjectedTax: { type: boolean, description: "The tax year's tax on the projected salary, as the run worked it out (not shown for months computed before it was recorded)." }
+    showSignatory: { type: boolean, description: "The authorised signatory and their signature image, from the legal details the run recorded." }
+    source: { type: string, description: "Where the values in force come from: the default's decision, or Company setting." }
+    version: { type: string, description: The version to send as If-Match. }
+PayslipTemplatePut:
+  type: object
+  additionalProperties: false
+  required: [showPan, showBank, showUan, showDays, showLeave, showYtd, showProjectedTax, showSignatory]
+  properties:
+    showPan: { type: boolean }
+    showBank: { type: boolean }
+    showUan: { type: boolean }
+    showDays: { type: boolean }
+    showLeave: { type: boolean }
+    showYtd: { type: boolean }
+    showProjectedTax: { type: boolean }
+    showSignatory: { type: boolean }

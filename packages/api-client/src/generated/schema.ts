@@ -9396,6 +9396,50 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/settings/payslip-template": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The payslip template
+         * @description What the payslip PDF shows beyond the earnings and deductions (UX-D-027): the PAN (masked), the bank and account's last digits, the UAN and PF number, the days paid and loss of pay, the leave left this year, the year to date, the projected annual tax and the authorised signatory with their signature. Defaults keep what the PDF printed before.
+         */
+        readonly get: operations["getPayslipTemplate"];
+        /**
+         * Change the payslip template
+         * @description A new version of the payslip_template area (IMP-152), for payslips downloaded from now on, earlier months included. A locked area is 409 setting_locked.
+         */
+        readonly put: operations["updatePayslipTemplate"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/settings/payslip-template/sample": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * A sample payslip PDF
+         * @description The design's "Download sample PDF": a payslip for a fictional employee with the company's letterhead. show lists the details to include (the switches on screen, saved or not); without it, none beyond the earnings and deductions. Nothing is stored. Not cached.
+         */
+        readonly get: operations["getPayslipTemplateSample"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/settlements": {
         readonly parameters: {
             readonly query?: never;
@@ -19623,6 +19667,8 @@ export type components = {
             readonly payDate: string;
             readonly period: string;
             readonly periodDays: number;
+            /** @description The tax year's tax on the projected salary, as the run worked it out (UX-D-027); null for months computed before it was recorded. */
+            readonly projectedTax?: components["schemas"]["Rupees"] | null;
             readonly projectedTaxable: components["schemas"]["Rupees"];
             /** @description The salary revisions the month paid, oldest first, with their dates, paid days and salary (Z-23e, D-16 (5)); a month with a mid-month revision has two or more. Empty for a line computed without a salary. */
             readonly salaryParts?: readonly components["schemas"]["SalaryPart"][];
@@ -19669,6 +19715,38 @@ export type components = {
             readonly payDate: string;
             readonly period: string;
             readonly tds: components["schemas"]["Rupees"];
+        };
+        readonly PayslipTemplate: {
+            /** @description The bank and the account's last 4 digits. */
+            readonly showBank: boolean;
+            /** @description The days paid and loss-of-pay days. */
+            readonly showDays: boolean;
+            /** @description The leave left this year on the day the PDF is drawn, for each paid type with an allowance. */
+            readonly showLeave: boolean;
+            /** @description The PAN, masked except the last 4 characters. */
+            readonly showPan: boolean;
+            /** @description The tax year's tax on the projected salary, as the run worked it out (not shown for months computed before it was recorded). */
+            readonly showProjectedTax: boolean;
+            /** @description The authorised signatory and their signature image, from the legal details the run recorded. */
+            readonly showSignatory: boolean;
+            /** @description The UAN and PF number. */
+            readonly showUan: boolean;
+            /** @description Year-to-date gross, deductions and tax. */
+            readonly showYtd: boolean;
+            /** @description Where the values in force come from: the default's decision, or Company setting. */
+            readonly source: string;
+            /** @description The version to send as If-Match. */
+            readonly version: string;
+        };
+        readonly PayslipTemplatePut: {
+            readonly showBank: boolean;
+            readonly showDays: boolean;
+            readonly showLeave: boolean;
+            readonly showPan: boolean;
+            readonly showProjectedTax: boolean;
+            readonly showSignatory: boolean;
+            readonly showUan: boolean;
+            readonly showYtd: boolean;
         };
         /** @description The change needs a second approval, so a request was created instead (design v16 11.7, 11.13). It takes effect only when an eligible administrator approves it. */
         readonly PendingRequest: {
@@ -20282,7 +20360,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details" | "policies" | "statutory_outputs" | "appraisals" | "retention" | "employee_records" | "legal" | "ip_allowlist";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details" | "policies" | "statutory_outputs" | "appraisals" | "retention" | "employee_records" | "legal" | "ip_allowlist" | "payslip_template";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -59336,6 +59414,140 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPayslipTemplate: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The template. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "showPan": true,
+                     *       "showBank": true,
+                     *       "showUan": true,
+                     *       "showDays": true,
+                     *       "showLeave": false,
+                     *       "showYtd": true,
+                     *       "showProjectedTax": false,
+                     *       "showSignatory": false,
+                     *       "source": "The design's payslip template (owner decision D-79, 2026-12-27; IMP-399; provisional)",
+                     *       "version": "\"2026-12-27T10:00:00Z\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayslipTemplate"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updatePayslipTemplate: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "showPan": true,
+                 *       "showBank": true,
+                 *       "showUan": true,
+                 *       "showDays": true,
+                 *       "showLeave": true,
+                 *       "showYtd": true,
+                 *       "showProjectedTax": false,
+                 *       "showSignatory": true
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PayslipTemplatePut"];
+            };
+        };
+        readonly responses: {
+            /** @description The template. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "showPan": true,
+                     *       "showBank": true,
+                     *       "showUan": true,
+                     *       "showDays": true,
+                     *       "showLeave": true,
+                     *       "showYtd": true,
+                     *       "showProjectedTax": false,
+                     *       "showSignatory": true,
+                     *       "source": "Company setting",
+                     *       "version": "\"2026-12-27T10:00:00Z\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayslipTemplate"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPayslipTemplateSample: {
+        readonly parameters: {
+            readonly query?: {
+                readonly show?: readonly ("pan" | "bank" | "uan" | "days" | "leave" | "ytd" | "projectedTax" | "signatory")[];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The sample PDF. */
+            readonly 200: {
+                headers: {
+                    /** @description no-store. */
+                    readonly "Cache-Control"?: string;
+                    /** @description attachment; filename="Payslip_sample.pdf". */
+                    readonly "Content-Disposition"?: string;
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/pdf": string;
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

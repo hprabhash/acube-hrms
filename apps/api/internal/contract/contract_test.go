@@ -251,9 +251,10 @@ func TestIdempotentOperationsComeFromTheContract(t *testing.T) {
 	// requestCompanySuspension (raised from 77). D-61 (d): createStaffingRequest, a creating POST
 	// (raised from 78). D-80 (5): createJobOpening, a creating POST (raised from 79). UX-B-013 (D-80
 	// (13)): the five bulk directory actions, so a repeated selection replays instead of acting twice
-	// (raised from 80).
-	if len(c.idempotent) != 85 {
-		t.Fatalf("%d operations declare Idempotency-Key, want 85 (the five bulk directory actions since UX-B-013, createJobOpening since D-80 (5), createStaffingRequest since D-61 (d), 77 tenant creates, requestSecondAdmin and requestCompanySuspension since KL-116, the two education adds since HR-016, requestLeaveEncashment since Z-92c, the two visa adds since Z-41d, the four skill and certification adds since Z-41c1, with createRole since IMP-239, the statutory rule version, rule confirmation and format confirmation since Z-20, the two family member adds since Z-22c, the CTC review's confirmation since Z-24, requestCompOff since Z-30b and registerAttendanceDevice since Z-33b, copyHolidayCalendar since Z-35a, createLicence since Z-37b, and createTenant)", len(c.idempotent))
+	// (raised from 80). D-81 (4): issuePayrollTaxCertificate; D-78 (4): requestMyVpf; D-78 (5):
+	// addExitAssetRecovery, each a creating POST (raised from 85).
+	if len(c.idempotent) != 88 {
+		t.Fatalf("%d operations declare Idempotency-Key, want 88 (issuePayrollTaxCertificate since D-81 (4), requestMyVpf and addExitAssetRecovery since D-78, the five bulk directory actions since UX-B-013, createJobOpening since D-80 (5), createStaffingRequest since D-61 (d), 77 tenant creates, requestSecondAdmin and requestCompanySuspension since KL-116, the two education adds since HR-016, requestLeaveEncashment since Z-92c, the two visa adds since Z-41d, the four skill and certification adds since Z-41c1, with createRole since IMP-239, the statutory rule version, rule confirmation and format confirmation since Z-20, the two family member adds since Z-22c, the CTC review's confirmation since Z-24, requestCompOff since Z-30b and registerAttendanceDevice since Z-33b, copyHolidayCalendar since Z-35a, createLicence since Z-37b, and createTenant)", len(c.idempotent))
 	}
 	r := chi.NewRouter()
 	var got string

@@ -2,7 +2,7 @@
 // adviser (payroll.statutory.confirm, Z-20, D-10) sees only the way to the statutory rules.
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FileText, Receipt, Scale, Wallet } from "lucide-react";
+import { FileText, Receipt, Scale, ScrollText, Wallet } from "lucide-react";
 import { AppHeader } from "@/components/shell/app-header";
 import { EmptyState, NoAccess, PageHeader, PageMain, buttonClass } from "@/components/app/kit";
 import { PayrollSettingsScreen } from "@/features/payroll/screens";
@@ -37,6 +37,10 @@ export default async function PayrollSettingsPage() {
                     <Link className={buttonClass} href="/payroll/settings/reimbursements">
                       <Receipt aria-hidden="true" className="size-4" />
                       Reimbursements
+                    </Link>
+                    <Link className={buttonClass} href="/payroll/settings/payslip-template">
+                      <ScrollText aria-hidden="true" className="size-4" />
+                      Payslip template
                     </Link>
                   </>
                 )}

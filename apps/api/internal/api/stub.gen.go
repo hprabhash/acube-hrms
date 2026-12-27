@@ -2164,6 +2164,18 @@ func (Unserved) ReplacePayrollSettings(context.Context, ReplacePayrollSettingsRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetPayslipTemplate(context.Context, GetPayslipTemplateRequestObject) (GetPayslipTemplateResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdatePayslipTemplate(context.Context, UpdatePayslipTemplateRequestObject) (UpdatePayslipTemplateResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetPayslipTemplateSample(context.Context, GetPayslipTemplateSampleRequestObject) (GetPayslipTemplateSampleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListSettlements(context.Context, ListSettlementsRequestObject) (ListSettlementsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

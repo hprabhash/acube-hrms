@@ -27,7 +27,7 @@ GROUPS = [
     ("Payroll", "payroll_settings salary_components salary_structures salary_structure_lines grade_ctc_bands employee_salaries "
      "employee_salary_lines payroll_runs payroll_report_schedules payroll_run_lines payroll_run_line_items payroll_run_line_salaries payroll_run_lop "
      "payroll_run_variable payroll_run_arrears payroll_run_leave_adjustments payroll_run_leave_encashments payroll_run_holds payroll_hold_releases payroll_run_unlocks payroll_bank_advices payroll_ytd_openings "
-     "payroll_bank_advice_payments statutory_output_settings statutory_filing_records statutory_rule_versions statutory_rule_confirmations "
+     "payroll_bank_advice_payments statutory_output_settings statutory_filing_records statutory_rule_versions statutory_rule_confirmations payslip_settings "
      "statutory_format_confirmations"),
     ("Tax declarations", "tax_declaration_windows tax_declarations tax_declaration_submissions tax_declaration_changes tax_proofs tax_proof_files tax_proof_events tax_proof_reminders tax_certificates"),
     ("Loans and advances", "loan_settings employee_loans loan_perquisite_terms payroll_run_loan_recoveries employee_vpf_elections"),
@@ -116,6 +116,7 @@ DATA_CLASS.update({
     "employee_vpf_elections": "Sensitive (a salary deduction the person chose)",
     # UX-E-110 (D-78 (5)): HR's recovery from a leaver's settlement for a device not returned, with a note.
     "exit_asset_recoveries": "Sensitive (a deduction from the person's final pay, with HR's reason)",
+    "payslip_settings": "Internal (what the payslip PDF shows; no personal data)",
     "tax_proof_files": "Personal (contents may be Sensitive)",
     "reimbursement_claim_files": "Personal (contents may be Sensitive)",
     "leave_request_files": "Personal (contents may be Sensitive: a medical certificate)",

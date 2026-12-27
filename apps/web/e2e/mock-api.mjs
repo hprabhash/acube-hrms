@@ -3818,7 +3818,21 @@ Object.assign(LISTS, {
     source: "Owner decision 2026-12-16 (item 25, F5): NCP half days rounded up; formats from EPFO's ECR 2.0 and secondary sources; provisional, CA to confirm",
     provisional: true,
     version: '"1"',
-  },  "/api/v1/loan-settings": {
+  },
+  // UX-D-027 (D-79): Payroll › Settings › Payslip template (e2e/payslip-template.spec.ts), the defaults.
+  "/api/v1/payroll/settings/payslip-template": {
+    showPan: true,
+    showBank: true,
+    showUan: true,
+    showDays: true,
+    showLeave: false,
+    showYtd: true,
+    showProjectedTax: false,
+    showSignatory: false,
+    source: "The design's payslip template (owner decision D-79, 2026-12-27; IMP-399; provisional)",
+    version: '"1"',
+  },
+  "/api/v1/loan-settings": {
     advancesEnabled: true,
     advanceNetPercent: 100,
     advanceMonths: { min: 1, max: 3 }, // D-81 (3), 00281

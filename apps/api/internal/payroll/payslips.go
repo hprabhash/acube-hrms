@@ -77,14 +77,19 @@ func (h *Handlers) GetMyPayslipPdf(ctx context.Context, req api.GetMyPayslipPdfR
 	var out api.Payslip
 	var company string
 	var logo *pdf.Image
+	var x slipExtras
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 		var err error
-		var logoID *string
-		if out, logoID, err = readMyPayslip(ctx, tx, b, req.LineId); err != nil {
+		var issuer legaldetails.Details
+		if out, issuer, err = readOwnPayslip(ctx, tx, b, req.LineId); err != nil {
 			return err
 		}
 		// UX-D-008: the company logo its run's approval recorded, when it has one (Z-27e).
-		if logo, err = legaldetails.Image(ctx, tx, h.Store, logoID); err != nil {
+		if logo, err = legaldetails.Image(ctx, tx, h.Store, issuer.LogoFileID); err != nil {
+			return err
+		}
+		// UX-D-027: the company's payslip template, and what it adds.
+		if x, err = h.slipExtrasFor(ctx, tx, out.Employee.Id, issuer, nil); err != nil {
 			return err
 		}
 		return tx.QueryRow(ctx, `SELECT name FROM tenants WHERE id = $1`, b.TenantID).Scan(&company)
@@ -92,7 +97,7 @@ func (h *Handlers) GetMyPayslipPdf(ctx context.Context, req api.GetMyPayslipPdfR
 	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
 		return pr, err
 	}
-	body, name := payslipPDFOn(logo, company, out, time.Now())
+	body, name := payslipPDFWith(logo, company, out, time.Now(), x)
 	disposition, noStore := `attachment; filename="`+name+`"`, "no-store"
 	return api.GetMyPayslipPdf200ApplicationpdfResponse{Body: bytes.NewReader(body), ContentLength: int64(len(body)),
 		Headers: api.GetMyPayslipPdf200ResponseHeaders{ContentDisposition: &disposition, CacheControl: &noStore}}, nil
@@ -121,7 +126,7 @@ func readOwnPayslip(ctx context.Context, tx db.Tx, b db.Binding, lineID openapi_
 		l.held AND NOT app.payslip_own_hold_released(l.id),
 		l.taxable::text, l.projected_taxable::text, l.loan_perquisite::text, l.pf_employer_epf::text, l.pf_eps::text, l.pf_edli::text,
 		l.esi_employer::text, l.lwf_employer::text, '•••••' || l.pan_last5, r.id::text, coalesce(br.bid, ''),
-		br.designation, br.department, e.joining_date
+		br.designation, br.department, e.joining_date, l.projected_tax::text
 		FROM payroll_run_lines l
 		JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
 		JOIN employees e ON e.tenant_id = l.tenant_id AND e.id = l.employee_id
@@ -142,7 +147,7 @@ func readOwnPayslip(ctx context.Context, tx db.Tx, b db.Binding, lineID openapi_
 		if err := rows.Scan(&out.LineId, &kind, &out.Label, &out.Period, &pay, &out.Employee.Id, &out.Employee.Code, &out.Employee.Name, &out.Branch,
 			&out.PeriodDays, &paid, &lop, &out.Gross, &out.Deductions, &out.Net, &out.Tds, &out.Held, &out.Taxable,
 			&out.ProjectedTaxable, &out.LoanPerquisite, &out.Employer.Epf, &out.Employer.Eps, &out.Employer.Edli, &out.Employer.Esi, &out.Employer.Lwf, &out.Pan, &runID, &branchID,
-			&out.Designation, &out.Department, &joined); err != nil {
+			&out.Designation, &out.Department, &joined, &out.ProjectedTax); err != nil {
 			rows.Close()
 			return out, issuer, err
 		}

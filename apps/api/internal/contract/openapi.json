@@ -55701,6 +55701,263 @@
     }
    }
   },
+  "/payroll/settings/payslip-template": {
+   "get": {
+    "operationId": "getPayslipTemplate",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "The payslip template",
+    "description": "What the payslip PDF shows beyond the earnings and deductions (UX-D-027): the PAN (masked), the bank and account's last digits, the UAN and PF number, the days paid and loss of pay, the leave left this year, the year to date, the projected annual tax and the authorised signatory with their signature. Defaults keep what the PDF printed before.",
+    "x-acube-authorization": {
+     "permission": "payroll.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. payroll.salary.manage and payroll.salary.view also read; only payroll.settings.manage changes it."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The template.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PayslipTemplate"
+        },
+        "example": {
+         "showPan": true,
+         "showBank": true,
+         "showUan": true,
+         "showDays": true,
+         "showLeave": false,
+         "showYtd": true,
+         "showProjectedTax": false,
+         "showSignatory": false,
+         "source": "The design's payslip template (owner decision D-79, 2026-12-27; IMP-399; provisional)",
+         "version": "\"2026-12-27T10:00:00Z\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updatePayslipTemplate",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Change the payslip template",
+    "description": "A new version of the payslip_template area (IMP-152), for payslips downloaded from now on, earlier months included. A locked area is 409 setting_locked.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; a branch-limited grant is refused (403)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "payroll.payslip_template_updated",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PayslipTemplatePut"
+       },
+       "example": {
+        "showPan": true,
+        "showBank": true,
+        "showUan": true,
+        "showDays": true,
+        "showLeave": true,
+        "showYtd": true,
+        "showProjectedTax": false,
+        "showSignatory": true
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The template.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PayslipTemplate"
+        },
+        "example": {
+         "showPan": true,
+         "showBank": true,
+         "showUan": true,
+         "showDays": true,
+         "showLeave": true,
+         "showYtd": true,
+         "showProjectedTax": false,
+         "showSignatory": true,
+         "source": "Company setting",
+         "version": "\"2026-12-27T10:00:00Z\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/settings/payslip-template/sample": {
+   "get": {
+    "operationId": "getPayslipTemplateSample",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "A sample payslip PDF",
+    "description": "The design's \"Download sample PDF\": a payslip for a fictional employee with the company's letterhead. show lists the details to include (the switches on screen, saved or not); without it, none beyond the earnings and deductions. Nothing is stored. Not cached.",
+    "x-acube-authorization": {
+     "permission": "payroll.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. payroll.salary.manage and payroll.salary.view also read; only payroll.settings.manage changes it."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "show",
+      "in": "query",
+      "required": false,
+      "style": "form",
+      "explode": true,
+      "schema": {
+       "type": "array",
+       "maxItems": 8,
+       "items": {
+        "type": "string",
+        "enum": [
+         "pan",
+         "bank",
+         "uan",
+         "days",
+         "leave",
+         "ytd",
+         "projectedTax",
+         "signatory"
+        ]
+       }
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The sample PDF.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "Content-Disposition": {
+        "description": "attachment; filename=\"Payslip_sample.pdf\".",
+        "schema": {
+         "type": "string"
+        }
+       },
+       "Cache-Control": {
+        "description": "no-store.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/pdf": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/payroll/employees": {
    "get": {
     "operationId": "listPayrollEmployees",
@@ -79312,7 +79569,8 @@
      "retention",
      "employee_records",
      "legal",
-     "ip_allowlist"
+     "ip_allowlist",
+     "payslip_template"
     ],
     "description": "A policy settings area; each is one existing settings store and the tables its lock covers."
    },
@@ -91980,6 +92238,17 @@
      "projectedTaxable": {
       "$ref": "#/components/schemas/Rupees"
      },
+     "projectedTax": {
+      "description": "The tax year's tax on the projected salary, as the run worked it out (UX-D-027); null for months computed before it was recorded.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Rupees"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "loanPerquisite": {
       "$ref": "#/components/schemas/Rupees",
       "description": "The month's perquisite on cheap loans from the employer: in taxable pay and not paid (Z-25c, owner decision D-17 (7)). Zero without one."
@@ -103089,6 +103358,103 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 100
+     }
+    }
+   },
+   "PayslipTemplate": {
+    "type": "object",
+    "required": [
+     "showPan",
+     "showBank",
+     "showUan",
+     "showDays",
+     "showLeave",
+     "showYtd",
+     "showProjectedTax",
+     "showSignatory",
+     "source",
+     "version"
+    ],
+    "properties": {
+     "showPan": {
+      "type": "boolean",
+      "description": "The PAN, masked except the last 4 characters."
+     },
+     "showBank": {
+      "type": "boolean",
+      "description": "The bank and the account's last 4 digits."
+     },
+     "showUan": {
+      "type": "boolean",
+      "description": "The UAN and PF number."
+     },
+     "showDays": {
+      "type": "boolean",
+      "description": "The days paid and loss-of-pay days."
+     },
+     "showLeave": {
+      "type": "boolean",
+      "description": "The leave left this year on the day the PDF is drawn, for each paid type with an allowance."
+     },
+     "showYtd": {
+      "type": "boolean",
+      "description": "Year-to-date gross, deductions and tax."
+     },
+     "showProjectedTax": {
+      "type": "boolean",
+      "description": "The tax year's tax on the projected salary, as the run worked it out (not shown for months computed before it was recorded)."
+     },
+     "showSignatory": {
+      "type": "boolean",
+      "description": "The authorised signatory and their signature image, from the legal details the run recorded."
+     },
+     "source": {
+      "type": "string",
+      "description": "Where the values in force come from: the default's decision, or Company setting."
+     },
+     "version": {
+      "type": "string",
+      "description": "The version to send as If-Match."
+     }
+    }
+   },
+   "PayslipTemplatePut": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "showPan",
+     "showBank",
+     "showUan",
+     "showDays",
+     "showLeave",
+     "showYtd",
+     "showProjectedTax",
+     "showSignatory"
+    ],
+    "properties": {
+     "showPan": {
+      "type": "boolean"
+     },
+     "showBank": {
+      "type": "boolean"
+     },
+     "showUan": {
+      "type": "boolean"
+     },
+     "showDays": {
+      "type": "boolean"
+     },
+     "showLeave": {
+      "type": "boolean"
+     },
+     "showYtd": {
+      "type": "boolean"
+     },
+     "showProjectedTax": {
+      "type": "boolean"
+     },
+     "showSignatory": {
+      "type": "boolean"
      }
     }
    },

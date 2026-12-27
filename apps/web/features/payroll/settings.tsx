@@ -6,7 +6,8 @@
 // F3; BR-PAY-002, BR-PAY-003); the payroll area's source and an org admin's lock (IMP-152) show
 // here, then the CTC band of each grade (Z-41b; pay data, so payroll settings managers only). The
 // statutory registrations come first, read-only from the company's legal details (D-77, UX-D-028);
-// they are changed in organisation settings. Not drawn, because they are not built: payslip templates.
+// they are changed in organisation settings. The payslip template has its own page (UX-D-027,
+// /payroll/settings/payslip-template), linked from the header like loans and reimbursements.
 import { useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Lock, Plus, Save, Search } from "lucide-react";

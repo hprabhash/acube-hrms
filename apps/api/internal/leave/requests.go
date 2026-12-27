@@ -908,3 +908,24 @@ func CertificateMissing(ctx context.Context, tx db.Tx, approvalRequest openapi_t
 		WHERE x.tenant_id = r.tenant_id AND x.leave_request_id = r.id)), false) FROM leave_requests r WHERE r.approval_request_id = $1`, approvalRequest).Scan(&missing)
 	return missing, err
 }
+
+// Left is a paid leave type's days left this year, for the payslip's leave balance (UX-D-027).
+type Left struct {
+	Code, Name, Days string
+}
+
+// LeftThisYear is each paid leave type with an allowance and the days left in the year, as the
+// employee's own balances show them (approved and pending requests taken off), in the types' order.
+func LeftThisYear(ctx context.Context, tx db.Tx, employee openapi_types.UUID, year int) ([]Left, error) {
+	bs, err := balances(ctx, tx, employee, year)
+	if err != nil {
+		return nil, err
+	}
+	out := []Left{}
+	for _, x := range bs {
+		if a := x.available(); a != nil && x.t.Paid {
+			out = append(out, Left{Code: x.t.Code, Name: x.t.Name, Days: daysText(*a)})
+		}
+	}
+	return out, nil
+}

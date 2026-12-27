@@ -44,7 +44,7 @@ func TestExitAssetRecovery(t *testing.T) {
 	path := "/api/v1/hr/exits/" + exit + "/asset-recoveries"
 	type rec struct {
 		Id, CustodyId, Asset, Value, Note, Status string
-		AddedBy, WithdrawnAt                       *string
+		AddedBy, WithdrawnAt                      *string
 	}
 	type list struct {
 		CanChange bool

@@ -1506,20 +1506,20 @@ func storeLines(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.U
 			lop_days, gross, taxable, deductions, net, pf_wages, pf_employee, pf_employer_epf, pf_eps, pf_edli, pf_admin, esi_employee,
 			esi_employer, pt, lwf_employee, lwf_employer, tds, projected_taxable, held, flags, error, monthly_earnings, variable_earnings, arrears_earnings,
 			lop_leave_days, pan_last5, reimbursed, pf_eps_wages, pf_edli_wages, pf_eps_govt_wages, pf_ceiling_parts, leave_adjustment, decrease_recovered, loan_perquisite,
-			pf_arrears, pf_voluntary)
+			pf_arrears, pf_voluntary, projected_tax)
 			SELECT u.id, $1, $2, u.emp, u.sal, u.pd, u.paid, u.lop, u.gross, u.taxable, u.ded, u.net, u.pfw, u.pfe, u.epf, u.eps,
 			  u.edli, u.adm, u.esie, u.esir, u.pt, u.lwfe, u.lwfr, u.tds, u.proj, u.held, string_to_array(u.flags, ','), u.err, u.mon, u.var, u.arr, u.lv, u.pan, u.rb,
-			  u.epsw, u.edliw, u.govw, u.parts::jsonb, u.ladj, u.rec, u.perq, u.pfarr::jsonb, u.vpf
+			  u.epsw, u.edliw, u.govw, u.parts::jsonb, u.ladj, u.rec, u.perq, u.pfarr::jsonb, u.vpf, NULLIF(u.ptax, '')::numeric
 			FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::int[], $7::numeric[], $8::numeric[], $9::numeric[], $10::numeric[],
 			  $11::numeric[], $12::numeric[], $13::numeric[], $14::numeric[], $15::numeric[], $16::numeric[], $17::numeric[],
 			  $18::numeric[], $19::numeric[], $20::numeric[], $21::numeric[], $22::numeric[], $23::numeric[], $24::numeric[],
 			  $25::numeric[], $26::bool[], $27::text[], $28::text[], $29::numeric[], $30::numeric[], $31::numeric[], $32::numeric[], $33::text[], $34::numeric[],
-			  $35::numeric[], $36::numeric[], $37::numeric[], $38::text[], $39::numeric[], $40::numeric[], $41::numeric[], $42::text[], $43::numeric[])
+			  $35::numeric[], $36::numeric[], $37::numeric[], $38::text[], $39::numeric[], $40::numeric[], $41::numeric[], $42::text[], $43::numeric[], $44::text[])
 			  AS u(id, emp, sal, pd, paid, lop, gross, taxable, ded, net, pfw, pfe, epf, eps, edli, adm, esie, esir, pt, lwfe, lwfr,
-			       tds, proj, held, flags, err, mon, var, arr, lv, pan, rb, epsw, edliw, govw, parts, ladj, rec, perq, pfarr, vpf)`,
+			       tds, proj, held, flags, err, mon, var, arr, lv, pan, rb, epsw, edliw, govw, parts, ladj, rec, perq, pfarr, vpf, ptax)`,
 			b.TenantID, run, l.id, l.emp, l.sal, l.pd, l.paid, l.lop, l.gross, l.taxable, l.ded, l.net, l.pfw, l.pfe, l.epf, l.eps,
 			l.edli, l.adm, l.esie, l.esir, l.pt, l.lwfe, l.lwfr, l.tds, l.proj, l.held, l.flags, l.err, l.mon, l.vari, l.arr, l.lopLeave, l.pan, l.rb,
-			l.epsw, l.edliw, l.govw, l.parts, l.ladj, l.rec, l.perq, l.pfArrears, l.vpf); err != nil {
+			l.epsw, l.edliw, l.govw, l.parts, l.ladj, l.rec, l.perq, l.pfArrears, l.vpf, l.ptax); err != nil {
 			return err
 		}
 	}
@@ -1565,6 +1565,7 @@ type lineArrays struct {
 	ladj                                                          []string // late unpaid leave in gross (Z-23b)
 	perq                                                          []string // the loans' perquisite (Z-25c)
 	vpf                                                           []string // voluntary PF (UX-D-021)
+	ptax                                                          []string // the projected annual tax, "" when not worked out (UX-D-027)
 	rec                                                           []string // back-dated decreases recovered (Z-23c)
 	adj                                                           leaveArrays
 	enc                                                           encashArrays // year-end leave encashment paid (Z-27g)
@@ -1613,6 +1614,11 @@ func (a *lineArrays) add(id, salary string, l payrun.Line, pan string) {
 		{&a.perq, l.LoanPerquisite}, {&a.vpf, l.VPF},
 	} {
 		*x.to = append(*x.to, x.v.String())
+	}
+	if l.TaxProjected {
+		a.ptax = append(a.ptax, l.ProjectedTax.String())
+	} else {
+		a.ptax = append(a.ptax, "")
 	}
 	// IMP-187: a split month's parts, built from figures only (marshalling them cannot fail).
 	parts, _ := ceilingParts(l.PFParts)

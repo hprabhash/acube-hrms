@@ -1548,6 +1548,11 @@ Payslip:
       $ref: "#/Rupees"
     projectedTaxable:
       $ref: "#/Rupees"
+    projectedTax:
+      description: "The tax year's tax on the projected salary, as the run worked it out (UX-D-027); null for months computed before it was recorded."
+      oneOf:
+        - $ref: "#/Rupees"
+        - type: "null"
     loanPerquisite:
       $ref: "#/Rupees"
       description: >-
