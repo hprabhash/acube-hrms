@@ -478,6 +478,8 @@ describe("Dashboard", () => {
     // UX-A-024: "Apply" is a button-styled link that opens the apply dialog.
     const balances = screen.getByRole("region", { name: "Leave balance" });
     expect(within(balances).getByRole("link", { name: "Apply" }).getAttribute("href")).toBe("/leave?apply=1");
+    // D-78 (1): the leave year is the calendar year, so the note names it.
+    expect(within(balances).getByText(/· leave year Jan–Dec$/)).toBeTruthy();
     // UX-A-026: the project's code in the tile, not an icon.
     const projects = screen.getByRole("region", { name: "Assigned projects" });
     const tile = (await within(projects).findByText("POS Modernisation")).closest("li")!.querySelector("[aria-hidden=true]")!;

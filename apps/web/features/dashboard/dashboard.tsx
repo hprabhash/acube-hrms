@@ -895,7 +895,7 @@ function LeaveBalances({
   return (
     <Card
       title="Leave balance"
-      note={`Available days for ${year}`}
+      note={`Available days for ${year} · leave year Jan–Dec`}
       // UX-A-024: the export's outlined 32px button; it opens the apply dialog on Leave.
       action={
         <Link href="/leave?apply=1" className={cn(buttonClass, "shrink-0 border-ac-border-strong")}>

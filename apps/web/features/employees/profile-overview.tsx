@@ -290,7 +290,7 @@ const BAR = ["bg-ac-c2", "bg-ac-c3", "bg-ac-c4", "bg-ac-c6"];
 
 function LeavePanel({ read, year, action }: { read: Read<LeaveBalance[]>; year: number; action?: ReactNode }) {
   return (
-    <Panel id="ov-leave-h" title="Leave balance" note={`Available days for ${year}`} action={action}>
+    <Panel id="ov-leave-h" title="Leave balance" note={`Available days for ${year} · leave year Jan–Dec`} action={action}>
       <Body read={read} what="leave balance">
         {(rows) =>
           rows.length === 0 ? (
