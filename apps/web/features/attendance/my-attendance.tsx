@@ -35,6 +35,7 @@ import {
   type CorrectionFix,
 } from "./attendance-client";
 import { DayPanel, MonthCalendar, MonthStats } from "./month-view";
+import { OnDutySection } from "./on-duty";
 
 const STATUS_LABEL: Record<Correction["status"], string> = { pending: "Pending", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled" };
 
@@ -289,6 +290,9 @@ export function MyAttendance({
           </ScrollRegion>
         )}
       </section>
+
+      {/* UX-A-034 (D-82): on duty, decided by the approver; an approved day changes the month. */}
+      <OnDutySection api={api} today={today} onChanged={reloadDays} />
 
       {correcting && (
         <CorrectionDialog

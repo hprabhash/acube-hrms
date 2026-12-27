@@ -3375,6 +3375,30 @@ func (e NotificationSettingsPlaceholders) Valid() bool {
 	}
 }
 
+// Defines values for OnDutyRequestStatus.
+const (
+	OnDutyRequestStatusApproved  OnDutyRequestStatus = "approved"
+	OnDutyRequestStatusCancelled OnDutyRequestStatus = "cancelled"
+	OnDutyRequestStatusPending   OnDutyRequestStatus = "pending"
+	OnDutyRequestStatusRejected  OnDutyRequestStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the OnDutyRequestStatus enum.
+func (e OnDutyRequestStatus) Valid() bool {
+	switch e {
+	case OnDutyRequestStatusApproved:
+		return true
+	case OnDutyRequestStatusCancelled:
+		return true
+	case OnDutyRequestStatusPending:
+		return true
+	case OnDutyRequestStatusRejected:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OnboardingAttentionKind.
 const (
 	Blocker            OnboardingAttentionKind = "blocker"
@@ -8579,9 +8603,12 @@ type AttendanceDay struct {
 	LastOut *time.Time        `json:"lastOut"`
 
 	// Leave The name of approved leave on the day, if any (a half day too).
-	Leave   *string   `json:"leave"`
-	Marks   []DayMark `json:"marks"`
-	Punches []Punch   `json:"punches"`
+	Leave *string   `json:"leave"`
+	Marks []DayMark `json:"marks"`
+
+	// OnDuty UX-A-034 (D-82): an approved on-duty day, or null. A whole day counts as present (kind worked); a part day counts its hours as worked for the day's flags, though workedMinutes stays the punches'.
+	OnDuty  *AttendanceDayOnDuty `json:"onDuty"`
+	Punches []Punch              `json:"punches"`
 
 	// Shift The day's scheduled shift (IMP-146), from the employee's assignment or their branch's default; null when none. A shift crossing midnight keeps its punches on its start date.
 	Shift *DayShift `json:"shift"`
@@ -8595,6 +8622,13 @@ type AttendanceDay struct {
 
 // AttendanceDayKind What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. A half day or an absence is a question for HR in `flag` (IMP-156), never a kind; a late mark is in `marks` (IMP-146).
 type AttendanceDayKind string
+
+// AttendanceDayOnDuty An approved on-duty day (UX-A-034, D-82). Whole day when fromTime and toTime are null.
+type AttendanceDayOnDuty struct {
+	FromTime *string `json:"fromTime"`
+	Place    string  `json:"place"`
+	ToTime   *string `json:"toTime"`
+}
 
 // AttendanceDevice Z-33b (owner decision D-22): a biometric device speaking the eSSL and ZKTeco push protocol. Its secret is shown once, when registered. A device is offline after 15 minutes without a push.
 type AttendanceDevice struct {
@@ -8840,11 +8874,17 @@ type AttendanceToday struct {
 	// Date The company's today.
 	Date openapi_types.Date `json:"date"`
 
+	// EarlyDepartures UX-A-034 (D-82): of those checked in, people whose last punch today is a check-out more than the early-going minutes before their shift's end, by the day view's early-leave rule (not on leave, work from home or on duty; never a flexi shift or a holiday).
+	EarlyDepartures *int `json:"earlyDepartures,omitempty"`
+
 	// InOffice D-77 (UX-A-034): those checked in today without approved work from home. With workFromHome and onLeave it splits the day without overlap.
 	InOffice *int `json:"inOffice,omitempty"`
 
 	// Late Of them, those whose first check-in is late by the day view's rule.
 	Late int `json:"late"`
+
+	// OnDuty UX-A-034 (D-82): people on approved on duty today, for the whole day or, without a check-in, part of it, not working from home. They are not counted in inOffice.
+	OnDuty *int `json:"onDuty,omitempty"`
 
 	// OnLeave D-77 people on approved full-day leave today who have not checked in; a half day is not counted.
 	OnLeave *int `json:"onLeave,omitempty"`
@@ -14266,6 +14306,51 @@ type NotificationTemplate struct {
 
 // NullableRupees defines model for NullableRupees.
 type NullableRupees = string
+
+// OnDutyCreate defines model for OnDutyCreate.
+type OnDutyCreate struct {
+	// EndDate The same as startDate for one day or a part day; at most 31 days after it, within one month.
+	EndDate openapi_types.Date `json:"endDate"`
+
+	// FromTime For a part day, with toTime; leave both out for whole days.
+	FromTime *string `json:"fromTime,omitempty"`
+
+	// Place Where, like the client's office or the city.
+	Place     string             `json:"place"`
+	Reason    string             `json:"reason"`
+	StartDate openapi_types.Date `json:"startDate"`
+	ToTime    *string            `json:"toTime,omitempty"`
+}
+
+// OnDutyList defines model for OnDutyList.
+type OnDutyList struct {
+	Data []OnDutyRequest `json:"data"`
+}
+
+// OnDutyRequest defines model for OnDutyRequest.
+type OnDutyRequest struct {
+	ApprovalRequestId *openapi_types.UUID `json:"approvalRequestId"`
+	CreatedAt         time.Time           `json:"createdAt"`
+
+	// Days The working days whole days cover; null for a part day.
+	Days            *int               `json:"days"`
+	DecisionComment *string            `json:"decisionComment"`
+	EndDate         openapi_types.Date `json:"endDate"`
+
+	// FromTime A part day's start, in the company's time; null for whole days.
+	FromTime  *string             `json:"fromTime"`
+	Id        openapi_types.UUID  `json:"id"`
+	Place     string              `json:"place"`
+	Reason    string              `json:"reason"`
+	StartDate openapi_types.Date  `json:"startDate"`
+	Status    OnDutyRequestStatus `json:"status"`
+
+	// ToTime A part day's end; null for whole days.
+	ToTime *string `json:"toTime"`
+}
+
+// OnDutyRequestStatus defines model for OnDutyRequest.Status.
+type OnDutyRequestStatus string
 
 // Onboarding A joiner's onboarding in full. ctcOffered is shown only to onboarding managers and salary readers (null otherwise; reading it is audited). Items are those the caller may see: IT sees IT's items, payroll the payroll items, and the progress counts only those.
 type Onboarding struct {
@@ -22526,6 +22611,12 @@ type MarkAllMyNotificationsReadParams struct {
 	Category *NotificationCategory `form:"category,omitempty" json:"category,omitempty"`
 }
 
+// RequestOnDutyParams defines parameters for RequestOnDuty.
+type RequestOnDutyParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // RemoveMyPassportParams defines parameters for RemoveMyPassport.
 type RemoveMyPassportParams struct {
 	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
@@ -23944,6 +24035,9 @@ type RequestMyLoanJSONRequestBody = LoanRequest
 
 // UpdateMyNotificationPreferencesJSONRequestBody defines body for UpdateMyNotificationPreferences for application/json ContentType.
 type UpdateMyNotificationPreferencesJSONRequestBody = PreferenceUpdate
+
+// RequestOnDutyJSONRequestBody defines body for RequestOnDuty for application/json ContentType.
+type RequestOnDutyJSONRequestBody = OnDutyCreate
 
 // ChangeMyOnboardingItemJSONRequestBody defines body for ChangeMyOnboardingItem for application/json ContentType.
 type ChangeMyOnboardingItemJSONRequestBody = OnboardingItemChange
@@ -25947,6 +26041,15 @@ type ServerInterface interface {
 	// MarkMyNotificationRead Mark a notification read
 	// (POST /me/notifications/{notificationId}/read)
 	MarkMyNotificationRead(w http.ResponseWriter, r *http.Request, notificationId openapi_types.UUID)
+	// ListMyOnDuty My on-duty requests
+	// (GET /me/on-duty)
+	ListMyOnDuty(w http.ResponseWriter, r *http.Request)
+	// RequestOnDuty Ask to be on duty
+	// (POST /me/on-duty)
+	RequestOnDuty(w http.ResponseWriter, r *http.Request, params RequestOnDutyParams)
+	// CancelMyOnDuty Withdraw my on-duty request
+	// (POST /me/on-duty/{onDutyId}/cancel)
+	CancelMyOnDuty(w http.ResponseWriter, r *http.Request, onDutyId openapi_types.UUID)
 	// GetMyOnboarding My onboarding checklist
 	// (GET /me/onboarding)
 	GetMyOnboarding(w http.ResponseWriter, r *http.Request)
@@ -26154,6 +26257,9 @@ type ServerInterface interface {
 	// SendNotificationTemplateTest Send a test email of a template
 	// (POST /notification-settings/templates/{notificationType}/test)
 	SendNotificationTemplateTest(w http.ResponseWriter, r *http.Request, notificationType string)
+	// GetOnDuty An on-duty request
+	// (GET /on-duty/{onDutyId})
+	GetOnDuty(w http.ResponseWriter, r *http.Request, onDutyId openapi_types.UUID)
 	// GetOperation Background operation status
 	// (GET /operations/{operationId})
 	GetOperation(w http.ResponseWriter, r *http.Request, operationId openapi_types.UUID)
@@ -29285,6 +29391,24 @@ func (_ Unimplemented) MarkMyNotificationRead(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListMyOnDuty My on-duty requests
+// (GET /me/on-duty)
+func (_ Unimplemented) ListMyOnDuty(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RequestOnDuty Ask to be on duty
+// (POST /me/on-duty)
+func (_ Unimplemented) RequestOnDuty(w http.ResponseWriter, r *http.Request, params RequestOnDutyParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelMyOnDuty Withdraw my on-duty request
+// (POST /me/on-duty/{onDutyId}/cancel)
+func (_ Unimplemented) CancelMyOnDuty(w http.ResponseWriter, r *http.Request, onDutyId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetMyOnboarding My onboarding checklist
 // (GET /me/onboarding)
 func (_ Unimplemented) GetMyOnboarding(w http.ResponseWriter, r *http.Request) {
@@ -29696,6 +29820,12 @@ func (_ Unimplemented) UpdateNotificationSettings(w http.ResponseWriter, r *http
 // SendNotificationTemplateTest Send a test email of a template
 // (POST /notification-settings/templates/{notificationType}/test)
 func (_ Unimplemented) SendNotificationTemplateTest(w http.ResponseWriter, r *http.Request, notificationType string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetOnDuty An on-duty request
+// (GET /on-duty/{onDutyId})
+func (_ Unimplemented) GetOnDuty(w http.ResponseWriter, r *http.Request, onDutyId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -44420,6 +44550,87 @@ func (siw *ServerInterfaceWrapper) MarkMyNotificationRead(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyOnDuty operation middleware
+func (siw *ServerInterfaceWrapper) ListMyOnDuty(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyOnDuty(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestOnDuty operation middleware
+func (siw *ServerInterfaceWrapper) RequestOnDuty(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RequestOnDutyParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestOnDuty(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelMyOnDuty operation middleware
+func (siw *ServerInterfaceWrapper) CancelMyOnDuty(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "onDutyId" -------------
+	var onDutyId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "onDutyId", chi.URLParam(r, "onDutyId"), &onDutyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "onDutyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelMyOnDuty(w, r, onDutyId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMyOnboarding operation middleware
 func (siw *ServerInterfaceWrapper) GetMyOnboarding(w http.ResponseWriter, r *http.Request) {
 
@@ -46409,6 +46620,32 @@ func (siw *ServerInterfaceWrapper) SendNotificationTemplateTest(w http.ResponseW
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SendNotificationTemplateTest(w, r, notificationType)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOnDuty operation middleware
+func (siw *ServerInterfaceWrapper) GetOnDuty(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "onDutyId" -------------
+	var onDutyId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "onDutyId", chi.URLParam(r, "onDutyId"), &onDutyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "onDutyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOnDuty(w, r, onDutyId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -56057,6 +56294,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/comp-off/{compOffId}", wrapper.GetCompOff)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/on-duty", wrapper.ListMyOnDuty)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/on-duty", wrapper.RequestOnDuty)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/on-duty/{onDutyId}/cancel", wrapper.CancelMyOnDuty)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/on-duty/{onDutyId}", wrapper.GetOnDuty)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/leave/work-from-home", wrapper.ListWorkFromHome)
@@ -138603,6 +138852,532 @@ func (response MarkMyNotificationReaddefaultApplicationProblemPlusJSONResponse) 
 	return err
 }
 
+type ListMyOnDutyRequestObject struct {
+}
+
+type ListMyOnDutyResponseObject interface {
+	VisitListMyOnDutyResponse(w http.ResponseWriter) error
+}
+
+type ListMyOnDuty200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListMyOnDuty200JSONResponse struct {
+	Body    OnDutyList
+	Headers ListMyOnDuty200ResponseHeaders
+}
+
+func (response ListMyOnDuty200JSONResponse) VisitListMyOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyOnDuty401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyOnDuty401ApplicationProblemPlusJSONResponse) VisitListMyOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyOnDuty429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyOnDuty429ApplicationProblemPlusJSONResponse) VisitListMyOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyOnDutydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListMyOnDutydefaultApplicationProblemPlusJSONResponse) VisitListMyOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestOnDutyRequestObject struct {
+	Params RequestOnDutyParams
+	Body   *RequestOnDutyJSONRequestBody
+}
+
+type RequestOnDutyResponseObject interface {
+	VisitRequestOnDutyResponse(w http.ResponseWriter) error
+}
+
+type RequestOnDuty201ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RequestOnDuty201JSONResponse struct {
+	Body    OnDutyRequest
+	Headers RequestOnDuty201ResponseHeaders
+}
+
+func (response RequestOnDuty201JSONResponse) VisitRequestOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestOnDuty401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RequestOnDuty401ApplicationProblemPlusJSONResponse) VisitRequestOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestOnDuty409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RequestOnDuty409ApplicationProblemPlusJSONResponse) VisitRequestOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestOnDuty422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RequestOnDuty422ApplicationProblemPlusJSONResponse) VisitRequestOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestOnDuty429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RequestOnDuty429ApplicationProblemPlusJSONResponse) VisitRequestOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestOnDutydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RequestOnDutydefaultApplicationProblemPlusJSONResponse) VisitRequestOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyOnDutyRequestObject struct {
+	OnDutyId openapi_types.UUID `json:"onDutyId"`
+}
+
+type CancelMyOnDutyResponseObject interface {
+	VisitCancelMyOnDutyResponse(w http.ResponseWriter) error
+}
+
+type CancelMyOnDuty200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type CancelMyOnDuty200JSONResponse struct {
+	Body    OnDutyRequest
+	Headers CancelMyOnDuty200ResponseHeaders
+}
+
+func (response CancelMyOnDuty200JSONResponse) VisitCancelMyOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyOnDuty401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyOnDuty401ApplicationProblemPlusJSONResponse) VisitCancelMyOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyOnDuty404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyOnDuty404ApplicationProblemPlusJSONResponse) VisitCancelMyOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyOnDuty409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyOnDuty409ApplicationProblemPlusJSONResponse) VisitCancelMyOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyOnDuty429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyOnDuty429ApplicationProblemPlusJSONResponse) VisitCancelMyOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyOnDutydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CancelMyOnDutydefaultApplicationProblemPlusJSONResponse) VisitCancelMyOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMyOnboardingRequestObject struct {
 }
 
@@ -151839,6 +152614,173 @@ type SendNotificationTemplateTestdefaultApplicationProblemPlusJSONResponse struc
 }
 
 func (response SendNotificationTemplateTestdefaultApplicationProblemPlusJSONResponse) VisitSendNotificationTemplateTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnDutyRequestObject struct {
+	OnDutyId openapi_types.UUID `json:"onDutyId"`
+}
+
+type GetOnDutyResponseObject interface {
+	VisitGetOnDutyResponse(w http.ResponseWriter) error
+}
+
+type GetOnDuty200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetOnDuty200JSONResponse struct {
+	Body    OnDutyRequest
+	Headers GetOnDuty200ResponseHeaders
+}
+
+func (response GetOnDuty200JSONResponse) VisitGetOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnDuty401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetOnDuty401ApplicationProblemPlusJSONResponse) VisitGetOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnDuty404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetOnDuty404ApplicationProblemPlusJSONResponse) VisitGetOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnDuty429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetOnDuty429ApplicationProblemPlusJSONResponse) VisitGetOnDutyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnDutydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetOnDutydefaultApplicationProblemPlusJSONResponse) VisitGetOnDutyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -211768,6 +212710,15 @@ type StrictServerInterface interface {
 	// MarkMyNotificationRead Mark a notification read
 	// (POST /me/notifications/{notificationId}/read)
 	MarkMyNotificationRead(ctx context.Context, request MarkMyNotificationReadRequestObject) (MarkMyNotificationReadResponseObject, error)
+	// ListMyOnDuty My on-duty requests
+	// (GET /me/on-duty)
+	ListMyOnDuty(ctx context.Context, request ListMyOnDutyRequestObject) (ListMyOnDutyResponseObject, error)
+	// RequestOnDuty Ask to be on duty
+	// (POST /me/on-duty)
+	RequestOnDuty(ctx context.Context, request RequestOnDutyRequestObject) (RequestOnDutyResponseObject, error)
+	// CancelMyOnDuty Withdraw my on-duty request
+	// (POST /me/on-duty/{onDutyId}/cancel)
+	CancelMyOnDuty(ctx context.Context, request CancelMyOnDutyRequestObject) (CancelMyOnDutyResponseObject, error)
 	// GetMyOnboarding My onboarding checklist
 	// (GET /me/onboarding)
 	GetMyOnboarding(ctx context.Context, request GetMyOnboardingRequestObject) (GetMyOnboardingResponseObject, error)
@@ -211975,6 +212926,9 @@ type StrictServerInterface interface {
 	// SendNotificationTemplateTest Send a test email of a template
 	// (POST /notification-settings/templates/{notificationType}/test)
 	SendNotificationTemplateTest(ctx context.Context, request SendNotificationTemplateTestRequestObject) (SendNotificationTemplateTestResponseObject, error)
+	// GetOnDuty An on-duty request
+	// (GET /on-duty/{onDutyId})
+	GetOnDuty(ctx context.Context, request GetOnDutyRequestObject) (GetOnDutyResponseObject, error)
 	// GetOperation Background operation status
 	// (GET /operations/{operationId})
 	GetOperation(ctx context.Context, request GetOperationRequestObject) (GetOperationResponseObject, error)
@@ -223891,6 +224845,89 @@ func (sh *strictHandler) MarkMyNotificationRead(w http.ResponseWriter, r *http.R
 	}
 }
 
+// ListMyOnDuty operation middleware
+func (sh *strictHandler) ListMyOnDuty(w http.ResponseWriter, r *http.Request) {
+	var request ListMyOnDutyRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyOnDuty(ctx, request.(ListMyOnDutyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyOnDuty")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyOnDutyResponseObject); ok {
+		if err := validResponse.VisitListMyOnDutyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestOnDuty operation middleware
+func (sh *strictHandler) RequestOnDuty(w http.ResponseWriter, r *http.Request, params RequestOnDutyParams) {
+	var request RequestOnDutyRequestObject
+
+	request.Params = params
+
+	var body RequestOnDutyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RequestOnDuty(ctx, request.(RequestOnDutyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestOnDuty")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestOnDutyResponseObject); ok {
+		if err := validResponse.VisitRequestOnDutyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelMyOnDuty operation middleware
+func (sh *strictHandler) CancelMyOnDuty(w http.ResponseWriter, r *http.Request, onDutyId openapi_types.UUID) {
+	var request CancelMyOnDutyRequestObject
+
+	request.OnDutyId = onDutyId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelMyOnDuty(ctx, request.(CancelMyOnDutyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelMyOnDuty")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelMyOnDutyResponseObject); ok {
+		if err := validResponse.VisitCancelMyOnDutyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMyOnboarding operation middleware
 func (sh *strictHandler) GetMyOnboarding(w http.ResponseWriter, r *http.Request) {
 	var request GetMyOnboardingRequestObject
@@ -225809,6 +226846,32 @@ func (sh *strictHandler) SendNotificationTemplateTest(w http.ResponseWriter, r *
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SendNotificationTemplateTestResponseObject); ok {
 		if err := validResponse.VisitSendNotificationTemplateTestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetOnDuty operation middleware
+func (sh *strictHandler) GetOnDuty(w http.ResponseWriter, r *http.Request, onDutyId openapi_types.UUID) {
+	var request GetOnDutyRequestObject
+
+	request.OnDutyId = onDutyId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetOnDuty(ctx, request.(GetOnDutyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOnDuty")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOnDutyResponseObject); ok {
+		if err := validResponse.VisitGetOnDutyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

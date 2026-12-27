@@ -22658,6 +22658,323 @@
     }
    }
   },
+  "/me/on-duty": {
+   "get": {
+    "operationId": "listMyOnDuty",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "My on-duty requests",
+    "description": "The caller's on-duty requests, newest first by start date (at most 100).",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own requests; another person's IDs return 404."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The requests.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnDutyList"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-00000000f601",
+           "startDate": "2026-12-29",
+           "endDate": "2026-12-29",
+           "fromTime": "14:00",
+           "toTime": "17:30",
+           "days": null,
+           "place": "Client office, Guindy",
+           "reason": "Quarterly review with the client",
+           "status": "approved",
+           "approvalRequestId": "00000000-0000-7000-8000-00000000f602",
+           "decisionComment": null,
+           "createdAt": "2026-12-27T09:00:00Z"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "requestOnDuty",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Ask to be on duty",
+    "description": "UX-A-034 (D-82). Whole days (startDate to endDate, within one month, at least one working day: 422 /startDate no_working_days) or part of one day (fromTime and toTime, the end after the start: 422 /toTime invalid), with the place and the reason. Not over leave, work from home or another on-duty request asked for or approved (409 overlapping_request). Goes to the leave approver (approval request type `on_duty.request`; 409 no_approver without one). An approved day counts as present; a part day counts its hours as worked.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own requests; another person's IDs return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "on_duty.requested",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OnDutyCreate"
+       },
+       "example": {
+        "startDate": "2026-12-29",
+        "endDate": "2026-12-29",
+        "fromTime": "14:00",
+        "toTime": "17:30",
+        "place": "Client office, Guindy",
+        "reason": "Quarterly review with the client"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Asked.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnDutyRequest"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000f601",
+         "startDate": "2026-12-29",
+         "endDate": "2026-12-29",
+         "fromTime": "14:00",
+         "toTime": "17:30",
+         "days": null,
+         "place": "Client office, Guindy",
+         "reason": "Quarterly review with the client",
+         "status": "pending",
+         "approvalRequestId": "00000000-0000-7000-8000-00000000f602",
+         "decisionComment": null,
+         "createdAt": "2026-12-27T09:00:00Z"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/me/on-duty/{onDutyId}/cancel": {
+   "parameters": [
+    {
+     "name": "onDutyId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "cancelMyOnDuty",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Withdraw my on-duty request",
+    "description": "A pending request, or an approved one that has not started; anything else is a 409 not_cancellable.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own requests; another person's IDs return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "on_duty.cancelled",
+    "responses": {
+     "200": {
+      "description": "The request after withdrawing.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnDutyRequest"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000f601",
+         "startDate": "2026-12-29",
+         "endDate": "2026-12-29",
+         "fromTime": "14:00",
+         "toTime": "17:30",
+         "days": null,
+         "place": "Client office, Guindy",
+         "reason": "Quarterly review with the client",
+         "status": "cancelled",
+         "approvalRequestId": "00000000-0000-7000-8000-00000000f602",
+         "decisionComment": null,
+         "createdAt": "2026-12-27T09:00:00Z"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/on-duty/{onDutyId}": {
+   "parameters": [
+    {
+     "name": "onDutyId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getOnDuty",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "An on-duty request",
+    "description": "UX-A-034. Visible to the employee, the approvers of its request, their manager and attendance.view holders in scope, so an approver never decides it unseen.",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own",
+      "team",
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The caller's own request, one they approve, a report's, or one within their attendance.view grant; otherwise 404."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The request.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnDutyRequest"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000f601",
+         "startDate": "2026-12-29",
+         "endDate": "2026-12-29",
+         "fromTime": "14:00",
+         "toTime": "17:30",
+         "days": null,
+         "place": "Client office, Guindy",
+         "reason": "Quarterly review with the client",
+         "status": "approved",
+         "approvalRequestId": "00000000-0000-7000-8000-00000000f602",
+         "decisionComment": null,
+         "createdAt": "2026-12-27T09:00:00Z"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/leave/work-from-home": {
    "get": {
     "operationId": "listWorkFromHome",
@@ -85644,6 +85961,155 @@
      }
     }
    },
+   "OnDutyRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "startDate",
+     "endDate",
+     "fromTime",
+     "toTime",
+     "days",
+     "place",
+     "reason",
+     "status",
+     "approvalRequestId",
+     "decisionComment",
+     "createdAt"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "startDate": {
+      "type": "string",
+      "format": "date"
+     },
+     "endDate": {
+      "type": "string",
+      "format": "date"
+     },
+     "fromTime": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+      "description": "A part day's start, in the company's time; null for whole days."
+     },
+     "toTime": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+      "description": "A part day's end; null for whole days."
+     },
+     "days": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 1,
+      "maximum": 31,
+      "description": "The working days whole days cover; null for a part day."
+     },
+     "place": {
+      "type": "string",
+      "maxLength": 120
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 500
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "approved",
+       "rejected",
+       "cancelled"
+      ]
+     },
+     "approvalRequestId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "decisionComment": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 2000
+     },
+     "createdAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "OnDutyList": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "$ref": "#/components/schemas/OnDutyRequest"
+      }
+     }
+    }
+   },
+   "OnDutyCreate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "startDate",
+     "endDate",
+     "place",
+     "reason"
+    ],
+    "properties": {
+     "startDate": {
+      "type": "string",
+      "format": "date"
+     },
+     "endDate": {
+      "type": "string",
+      "format": "date",
+      "description": "The same as startDate for one day or a part day; at most 31 days after it, within one month."
+     },
+     "fromTime": {
+      "type": "string",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+      "description": "For a part day, with toTime; leave both out for whole days."
+     },
+     "toTime": {
+      "type": "string",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+     },
+     "place": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 120,
+      "description": "Where, like the client's office or the city."
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 500
+     }
+    }
+   },
    "WorkFromHomeEntry": {
     "type": "object",
     "description": "One work-from-home request with its employee, for managers and HR (KL-124).",
@@ -86673,6 +87139,36 @@
      }
     }
    },
+   "AttendanceDayOnDuty": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "place",
+     "fromTime",
+     "toTime"
+    ],
+    "description": "An approved on-duty day (UX-A-034, D-82). Whole day when fromTime and toTime are null.",
+    "properties": {
+     "place": {
+      "type": "string",
+      "maxLength": 120
+     },
+     "fromTime": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+     },
+     "toTime": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+     }
+    }
+   },
    "DayCorrection": {
     "type": "string",
     "enum": [
@@ -86831,6 +87327,17 @@
      "workFromHome": {
       "type": "boolean",
       "description": "An approved work-from-home day (IMP-154, item 21); on a working day without punches it counts as present (kind worked)."
+     },
+     "onDuty": {
+      "description": "UX-A-034 (D-82): an approved on-duty day, or null. A whole day counts as present (kind worked); a part day counts its hours as worked for the day's flags, though workedMinutes stays the punches'.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/AttendanceDayOnDuty"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "holiday": {
       "type": [
@@ -87344,6 +87851,14 @@
      "onLeave": {
       "type": "integer",
       "description": "D-77 people on approved full-day leave today who have not checked in; a half day is not counted."
+     },
+     "onDuty": {
+      "type": "integer",
+      "description": "UX-A-034 (D-82): people on approved on duty today, for the whole day or, without a check-in, part of it, not working from home. They are not counted in inOffice."
+     },
+     "earlyDepartures": {
+      "type": "integer",
+      "description": "UX-A-034 (D-82): of those checked in, people whose last punch today is a check-out more than the early-going minutes before their shift's end, by the day view's early-leave rule (not on leave, work from home or on duty; never a flexi shift or a holiday)."
      }
     }
    },

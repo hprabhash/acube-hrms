@@ -552,15 +552,17 @@ function OverviewCards({
                 const present = (a?.rows ?? []).reduce((s, r) => s + r.people, 0);
                 const absent = Math.max(0, head.data.total - present);
                 const rate = attendanceRate(present, head.data.total);
-                // UX-A-034 (D-77): the design's parts when today's counts split the day without overlap
-                // (in the office, working from home, on full-day leave); else checked in and not.
+                // UX-A-034 (D-77, D-82): the design's parts when today's counts split the day without overlap
+                // (in the office, working from home, on duty, on full-day leave); else checked in and not.
                 const split = marks.kind === "ok" && marks.data?.inOffice != null && marks.data.workFromHome != null && marks.data.onLeave != null ? marks.data : null;
+                const duty = split?.onDuty ?? 0;
                 const parts = split
                   ? [
                       { label: "In office", n: split.inOffice!, c: "var(--ac-c2)" },
                       { label: "Working from home", n: split.workFromHome!, c: "var(--ac-c4)" },
+                      { label: "On duty / travel", n: duty, c: "var(--ac-c3)" },
                       { label: "On leave", n: split.onLeave!, c: "var(--ac-c5)" },
-                      { label: "Not checked in", n: Math.max(0, head.data.total - split.inOffice! - split.workFromHome! - split.onLeave!), c: "var(--ac-surface-2)" },
+                      { label: "Not checked in", n: Math.max(0, head.data.total - split.inOffice! - split.workFromHome! - duty - split.onLeave!), c: "var(--ac-surface-2)" },
                     ]
                   : [
                       { label: "Checked in", n: present, c: "var(--ac-c2)" },
@@ -610,6 +612,12 @@ function OverviewCards({
                               <dt className="text-ac-fg-2">Late arrivals</dt>
                               <dd className="font-semibold text-ac-warning tabular-nums">{marks.data.late}</dd>
                             </div>
+                            {marks.data.earlyDepartures != null && (
+                              <div className="flex gap-1.5">
+                                <dt className="text-ac-fg-2">Early departures</dt>
+                                <dd className="font-semibold text-ac-fg tabular-nums">{marks.data.earlyDepartures}</dd>
+                              </div>
+                            )}
                             <div className="flex gap-1.5">
                               <dt className="text-ac-fg-2">Outside office</dt>
                               <dd className="font-semibold text-ac-fg tabular-nums">{marks.data.outsideOffice}</dd>
@@ -620,12 +628,12 @@ function OverviewCards({
                     )}
                     <p className="text-[12px] text-ac-muted">
                       {split
-                        ? "Working from home and leave are approved requests for today; a half day of leave is not counted. Weekly offs and holidays are not subtracted."
+                        ? "Working from home, on duty and leave are approved requests for today; a half day of leave is not counted. Weekly offs and holidays are not subtracted."
                         : "Leave, weekly offs and holidays are not subtracted."}
                       {!split && home.kind === "ok" && home.data != null && " Working from home is approved requests for today, across every branch."}
                       {marks.kind === "ok" &&
                         marks.data != null &&
-                        ` Late and outside office are of the ${marks.data.checkedIn} people who checked in today, by their shift and grace.`}
+                        ` Late, early departures and outside office are of the ${marks.data.checkedIn} people who checked in today, by their shift and grace.`}
                     </p>
                   </div>
                 );

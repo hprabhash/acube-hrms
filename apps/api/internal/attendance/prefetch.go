@@ -69,6 +69,7 @@ type batch struct {
 	corrections map[openapi_types.UUID][]correctionRow
 	leaves      map[empMonth][]leaveRow
 	wfh         map[empMonth][][2]time.Time
+	onDuty      map[empMonth][]onDutyRange
 	flags       map[openapi_types.UUID]map[string]storedFlag
 	flagsFrom   time.Time
 	flagsTo     time.Time
@@ -137,7 +138,8 @@ func prefetch(ctx context.Context, tx db.Tx, emps []openapi_types.UUID, months [
 	b := &batch{months: map[empMonth]bool{}, from: firsts[0], to: lasts[len(lasts)-1],
 		holidays: map[openapi_types.UUID]map[string]string{}, shifts: map[empMonth]map[string]shiftRow{},
 		punches: map[openapi_types.UUID]map[string][]api.Punch{}, employed: map[openapi_types.UUID]employment{},
-		corrections: map[openapi_types.UUID][]correctionRow{}, leaves: map[empMonth][]leaveRow{}, wfh: map[empMonth][][2]time.Time{}}
+		corrections: map[openapi_types.UUID][]correctionRow{}, leaves: map[empMonth][]leaveRow{}, wfh: map[empMonth][][2]time.Time{},
+		onDuty: map[empMonth][]onDutyRange{}}
 	for _, f := range firsts[1:] {
 		b.from = minTime(b.from, f)
 	}
@@ -418,7 +420,61 @@ func (b *batch) read(ctx context.Context, tx db.Tx, emps []openapi_types.UUID, f
 		}
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return false, err
+	}
+	// On duty (UX-A-034), the same way: one call per employee over all the months.
+	rows, err = tx.Query(ctx, `SELECT x.emp, `+onDutyDayCols+`
+		FROM unnest($1::uuid[]) AS x(emp) CROSS JOIN LATERAL app.attendance_on_duty_days(x.emp, $2, $3) WITH ORDINALITY AS o(start_date, end_date, from_time, to_time, place, n)
+		ORDER BY x.emp, o.n`, emps, b.from, b.to)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var e openapi_types.UUID
+		var r onDutyRange
+		if err := rows.Scan(&e, &r.start, &r.end, &r.from, &r.to, &r.place); err != nil {
+			return false, err
+		}
+		for i, f := range firsts {
+			if !r.start.After(lasts[i]) && !r.end.Before(f) {
+				k := empMonth{e, f}
+				b.onDuty[k] = append(b.onDuty[k], r)
+			}
+		}
+	}
 	return true, rows.Err()
+}
+
+// onDutyRange is an approved on-duty request (UX-A-034): whole days, or part of one day from..to.
+type onDutyRange struct {
+	start, end time.Time
+	from, to   *string
+	place      string
+}
+
+const onDutyDayCols = `o.start_date, o.end_date, to_char(o.from_time, 'HH24:MI'), to_char(o.to_time, 'HH24:MI'), o.place`
+
+// readOnDutyDays is the employee's approved on-duty requests overlapping from..to.
+func readOnDutyDays(ctx context.Context, tx db.Tx, emp openapi_types.UUID, from, to time.Time) ([]onDutyRange, error) {
+	if b := batchOf(ctx); b.has(emp, from, to) {
+		return b.onDuty[empMonth{emp, from}], nil
+	}
+	rows, err := tx.Query(ctx, `SELECT `+onDutyDayCols+` FROM app.attendance_on_duty_days($1, $2, $3) o`, emp, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []onDutyRange
+	for rows.Next() {
+		var r onDutyRange
+		if err := rows.Scan(&r.start, &r.end, &r.from, &r.to, &r.place); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }
 
 // employmentOf is the employee's joining and exit dates (404 when the caller may not see them).

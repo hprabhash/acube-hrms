@@ -119,6 +119,13 @@ AttendanceDay:
     workFromHome:
       type: boolean
       description: An approved work-from-home day (IMP-154, item 21); on a working day without punches it counts as present (kind worked).
+    onDuty:
+      description: >-
+        UX-A-034 (D-82): an approved on-duty day, or null. A whole day counts as present (kind worked);
+        a part day counts its hours as worked for the day's flags, though workedMinutes stays the punches'.
+      oneOf:
+        - $ref: "on-duty.yaml#/AttendanceDayOnDuty"
+        - type: "null"
     holiday:
       type: [string, "null"]
     correction:
@@ -406,6 +413,17 @@ AttendanceToday:
     onLeave:
       type: integer
       description: D-77 people on approved full-day leave today who have not checked in; a half day is not counted.
+    onDuty:
+      type: integer
+      description: >-
+        UX-A-034 (D-82): people on approved on duty today, for the whole day or, without a check-in,
+        part of it, not working from home. They are not counted in inOffice.
+    earlyDepartures:
+      type: integer
+      description: >-
+        UX-A-034 (D-82): of those checked in, people whose last punch today is a check-out more than the
+        early-going minutes before their shift's end, by the day view's early-leave rule (not on leave,
+        work from home or on duty; never a flexi shift or a holiday).
 TeamAttendance:
   type: object
   additionalProperties: false

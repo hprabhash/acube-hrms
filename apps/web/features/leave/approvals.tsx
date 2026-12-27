@@ -72,6 +72,7 @@ import { LeaveDocumentLinks } from "./leave-documents";
 import { wfhRange } from "./my-leave";
 import { inboxBadges } from "@/features/approvals/approvals-logic";
 import { TimesheetReview, dangerOutlineClass } from "./timesheet-review";
+import { getOnDuty, onDutyLength, onDutyWhen, type OnDuty } from "@/features/attendance/on-duty-client";
 
 type Item = {
   approval: ApprovalRequest;
@@ -82,6 +83,8 @@ type Item = {
   change?: ChangeRequest | null;
   wfh?: WorkFromHome | null;
   compOff?: CompOff | null;
+  /** UX-A-034 (D-82): an on-duty request. */
+  onDuty?: OnDuty | null;
   /** A leave request's balance of its type after it (D-77, UX-C-022): null when unlimited or not readable. */
   balanceAfter?: string | null;
 };
@@ -89,6 +92,7 @@ type Kind =
   | "timesheet.week"
   | "leave.request"
   | "wfh.request"
+  | "on_duty.request"
   | "comp_off.request"
   | "attendance.correction"
   | "exit.resignation"
@@ -97,12 +101,13 @@ type Kind =
   | "employee.detail_change";
 const CHANGE_TYPES: string[] = ["employee.bank_change", "employee.pan_change", "employee.detail_change"];
 // Z-31b (D-21): decided in bulk; every other type one at a time.
-const BULK_KINDS: string[] = ["leave.request", "wfh.request", "timesheet.week", "attendance.correction"];
+const BULK_KINDS: string[] = ["leave.request", "wfh.request", "on_duty.request", "timesheet.week", "attendance.correction"];
 /** Whether an item may be selected for a bulk decision: loaded, pending, and not leave missing its certificate. */
 function bulkable(item: Item): boolean {
   if (!BULK_KINDS.includes(item.approval.requestType) || !item.approval.steps.some((s) => s.status === "pending")) return false;
   if (item.approval.requestType === "leave.request") return !!item.leave && !item.leave.certificateMissing;
   if (item.approval.requestType === "wfh.request") return !!item.wfh;
+  if (item.approval.requestType === "on_duty.request") return !!item.onDuty;
   if (item.approval.requestType === "timesheet.week") return !!item.week;
   return !!item.correction;
 }
@@ -129,6 +134,13 @@ const KINDS: { id: Kind; label: string; icon: TabIconName; empty: string }[] = [
     icon: "home",
     empty:
       "When someone you approve for asks to work from home, the request appears here.",
+  },
+  {
+    id: "on_duty.request",
+    label: "On duty",
+    icon: "plane",
+    empty:
+      "When someone you approve for asks to be on duty away from the office, the request appears here.",
   },
   {
     id: "comp_off.request",
@@ -216,6 +228,10 @@ async function loadInbox(api: ApiClient): Promise<Result<Item[]>> {
       if (a.requestType === "comp_off.request") {
         const x = await getCompOff(api, a.subjectId);
         return { approval: a, leave: null, compOff: x.kind === "ok" ? x.data : null };
+      }
+      if (a.requestType === "on_duty.request") {
+        const x = await getOnDuty(api, a.subjectId);
+        return { approval: a, leave: null, onDuty: x.kind === "ok" ? x.data : null };
       }
       if (a.requestType === "wfh.request") {
         const x = await getWorkFromHome(api, a.subjectId);
@@ -519,6 +535,17 @@ export function ApprovalsInbox({
                       </p>
                       <p className="text-[12px] break-words text-ac-muted">{item.wfh.reason}</p>
                     </>
+                  ) : item.onDuty ? (
+                    <>
+                      <p className="text-[13px] text-ac-fg">
+                        On duty · {onDutyWhen(item.onDuty)} · <strong>{onDutyLength(item.onDuty)}</strong>
+                      </p>
+                      <p className="text-[12px] break-words text-ac-muted">
+                        {item.onDuty.place} · {item.onDuty.reason}
+                      </p>
+                    </>
+                  ) : item.approval.requestType === "on_duty.request" ? (
+                    <p className="text-[13px] text-ac-muted">The request&apos;s details could not be loaded. Refresh the page to decide it.</p>
                   ) : item.compOff ? (
                     <>
                       <p className="text-[13px] text-ac-fg">
@@ -607,7 +634,7 @@ export function ApprovalsInbox({
                   type="button"
                   className={dangerOutlineClass}
                   // Never decided unseen: a work-from-home request needs its dates loaded.
-                  disabled={busy === item.approval.id || (item.approval.requestType === "wfh.request" && !item.wfh) || (item.approval.requestType === "comp_off.request" && !item.compOff)}
+                  disabled={busy === item.approval.id || (item.approval.requestType === "wfh.request" && !item.wfh) || (item.approval.requestType === "on_duty.request" && !item.onDuty) || (item.approval.requestType === "comp_off.request" && !item.compOff)}
                   aria-label={`Reject ${describe(item)}`}
                   onClick={() => {
                     setRejecting(item);
@@ -619,7 +646,7 @@ export function ApprovalsInbox({
                 <button
                   type="button"
                   className={primaryClass}
-                  disabled={busy === item.approval.id || (item.approval.requestType === "wfh.request" && !item.wfh) || (item.approval.requestType === "comp_off.request" && !item.compOff)}
+                  disabled={busy === item.approval.id || (item.approval.requestType === "wfh.request" && !item.wfh) || (item.approval.requestType === "on_duty.request" && !item.onDuty) || (item.approval.requestType === "comp_off.request" && !item.compOff)}
                   aria-label={`Approve ${describe(item)}`}
                   onClick={() => void approve(item)}
                 >
@@ -718,6 +745,7 @@ function describe(item: Item): string {
   if (item.correction)
     return `${who(item)}'s correction for ${shortDay(item.correction.workDate)}`;
   if (item.wfh) return `${who(item)}'s work from home for ${wfhRange(item.wfh)}`;
+  if (item.onDuty) return `${who(item)}'s on duty for ${onDutyWhen(item.onDuty)}`;
   if (item.compOff) return `${who(item)}'s compensatory off for ${shortDate(item.compOff.workDate)}`;
   return item.leave
     ? `${who(item)}'s ${item.leave.leaveType.name.toLowerCase()} for ${dateRange(item.leave)}`

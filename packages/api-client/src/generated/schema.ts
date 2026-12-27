@@ -6567,6 +6567,52 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/on-duty": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My on-duty requests
+         * @description The caller's on-duty requests, newest first by start date (at most 100).
+         */
+        readonly get: operations["listMyOnDuty"];
+        readonly put?: never;
+        /**
+         * Ask to be on duty
+         * @description UX-A-034 (D-82). Whole days (startDate to endDate, within one month, at least one working day: 422 /startDate no_working_days) or part of one day (fromTime and toTime, the end after the start: 422 /toTime invalid), with the place and the reason. Not over leave, work from home or another on-duty request asked for or approved (409 overlapping_request). Goes to the leave approver (approval request type `on_duty.request`; 409 no_approver without one). An approved day counts as present; a part day counts its hours as worked.
+         */
+        readonly post: operations["requestOnDuty"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/on-duty/{onDutyId}/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly onDutyId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Withdraw my on-duty request
+         * @description A pending request, or an approved one that has not started; anything else is a 409 not_cancellable.
+         */
+        readonly post: operations["cancelMyOnDuty"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/onboarding": {
         readonly parameters: {
             readonly query?: never;
@@ -7768,6 +7814,28 @@ export type paths = {
          * @description Sends the template, with its saved subject and intro and fictional sample values, to the caller's own sign-in email only, through the encrypted outbox (IMP-150). It creates no notification and changes no setting. A mandatory email may be tested too. In the demo it goes to the console sink. An unknown type, or one that sends no email, is 404; with no outgoing email set up, 409 email_not_configured. At most 5 an hour per user (429). Audited with the type only.
          */
         readonly post: operations["sendNotificationTemplateTest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/on-duty/{onDutyId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly onDutyId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An on-duty request
+         * @description UX-A-034. Visible to the employee, the approvers of its request, their manager and attendance.view holders in scope, so an approver never decides it unseen.
+         */
+        readonly get: operations["getOnDuty"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -14269,6 +14337,8 @@ export type components = {
             /** @description The name of approved leave on the day, if any (a half day too). */
             readonly leave: string | null;
             readonly marks: readonly components["schemas"]["DayMark"][];
+            /** @description UX-A-034 (D-82): an approved on-duty day, or null. A whole day counts as present (kind worked); a part day counts its hours as worked for the day's flags, though workedMinutes stays the punches'. */
+            readonly onDuty?: components["schemas"]["AttendanceDayOnDuty"] | null;
             readonly punches: readonly components["schemas"]["Punch"][];
             /** @description The day's scheduled shift (IMP-146), from the employee's assignment or their branch's default; null when none. A shift crossing midnight keeps its punches on its start date. */
             readonly shift: components["schemas"]["DayShift"] | null;
@@ -14276,6 +14346,12 @@ export type components = {
             readonly workedMinutes: number;
             /** @description An approved work-from-home day (IMP-154, item 21); on a working day without punches it counts as present (kind worked). */
             readonly workFromHome: boolean;
+        };
+        /** @description An approved on-duty day (UX-A-034, D-82). Whole day when fromTime and toTime are null. */
+        readonly AttendanceDayOnDuty: {
+            readonly fromTime: string | null;
+            readonly place: string;
+            readonly toTime: string | null;
         };
         /** @description Z-33b (owner decision D-22): a biometric device speaking the eSSL and ZKTeco push protocol. Its secret is shown once, when registered. A device is offline after 15 minutes without a push. */
         readonly AttendanceDevice: {
@@ -14468,10 +14544,14 @@ export type components = {
              * @description The company's today.
              */
             readonly date: string;
+            /** @description UX-A-034 (D-82): of those checked in, people whose last punch today is a check-out more than the early-going minutes before their shift's end, by the day view's early-leave rule (not on leave, work from home or on duty; never a flexi shift or a holiday). */
+            readonly earlyDepartures?: number;
             /** @description D-77 (UX-A-034): those checked in today without approved work from home. With workFromHome and onLeave it splits the day without overlap. */
             readonly inOffice?: number;
             /** @description Of them, those whose first check-in is late by the day view's rule. */
             readonly late: number;
+            /** @description UX-A-034 (D-82): people on approved on duty today, for the whole day or, without a check-in, part of it, not working from home. They are not counted in inOffice. */
+            readonly onDuty?: number;
             /** @description D-77 people on approved full-day leave today who have not checked in; a half day is not counted. */
             readonly onLeave?: number;
             /** @description Of them, those with a punch outside the branch geofence today and no approved work from home. */
@@ -18970,6 +19050,47 @@ export type components = {
         };
         readonly OnboardingWithdraw: {
             readonly reason: string;
+        };
+        readonly OnDutyCreate: {
+            /**
+             * Format: date
+             * @description The same as startDate for one day or a part day; at most 31 days after it, within one month.
+             */
+            readonly endDate: string;
+            /** @description For a part day, with toTime; leave both out for whole days. */
+            readonly fromTime?: string;
+            /** @description Where, like the client's office or the city. */
+            readonly place: string;
+            readonly reason: string;
+            /** Format: date */
+            readonly startDate: string;
+            readonly toTime?: string;
+        };
+        readonly OnDutyList: {
+            readonly data: readonly components["schemas"]["OnDutyRequest"][];
+        };
+        readonly OnDutyRequest: {
+            /** Format: uuid */
+            readonly approvalRequestId: string | null;
+            /** Format: date-time */
+            readonly createdAt: string;
+            /** @description The working days whole days cover; null for a part day. */
+            readonly days: number | null;
+            readonly decisionComment: string | null;
+            /** Format: date */
+            readonly endDate: string;
+            /** @description A part day's start, in the company's time; null for whole days. */
+            readonly fromTime: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly place: string;
+            readonly reason: string;
+            /** Format: date */
+            readonly startDate: string;
+            /** @enum {string} */
+            readonly status: "pending" | "approved" | "rejected" | "cancelled";
+            /** @description A part day's end; null for whole days. */
+            readonly toTime: string | null;
         };
         /** @description A background job started by an API call (ADR-009), visible only to the user who started it. */
         readonly Operation: {
@@ -48631,6 +48752,153 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listMyOnDuty: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000f601",
+                     *           "startDate": "2026-12-29",
+                     *           "endDate": "2026-12-29",
+                     *           "fromTime": "14:00",
+                     *           "toTime": "17:30",
+                     *           "days": null,
+                     *           "place": "Client office, Guindy",
+                     *           "reason": "Quarterly review with the client",
+                     *           "status": "approved",
+                     *           "approvalRequestId": "00000000-0000-7000-8000-00000000f602",
+                     *           "decisionComment": null,
+                     *           "createdAt": "2026-12-27T09:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OnDutyList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly requestOnDuty: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "startDate": "2026-12-29",
+                 *       "endDate": "2026-12-29",
+                 *       "fromTime": "14:00",
+                 *       "toTime": "17:30",
+                 *       "place": "Client office, Guindy",
+                 *       "reason": "Quarterly review with the client"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["OnDutyCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Asked. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f601",
+                     *       "startDate": "2026-12-29",
+                     *       "endDate": "2026-12-29",
+                     *       "fromTime": "14:00",
+                     *       "toTime": "17:30",
+                     *       "days": null,
+                     *       "place": "Client office, Guindy",
+                     *       "reason": "Quarterly review with the client",
+                     *       "status": "pending",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-00000000f602",
+                     *       "decisionComment": null,
+                     *       "createdAt": "2026-12-27T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OnDutyRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelMyOnDuty: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly onDutyId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The request after withdrawing. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f601",
+                     *       "startDate": "2026-12-29",
+                     *       "endDate": "2026-12-29",
+                     *       "fromTime": "14:00",
+                     *       "toTime": "17:30",
+                     *       "days": null,
+                     *       "place": "Client office, Guindy",
+                     *       "reason": "Quarterly review with the client",
+                     *       "status": "cancelled",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-00000000f602",
+                     *       "decisionComment": null,
+                     *       "createdAt": "2026-12-27T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OnDutyRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getMyOnboarding: {
         readonly parameters: {
             readonly query?: never;
@@ -53079,6 +53347,49 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getOnDuty: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly onDutyId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The request. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f601",
+                     *       "startDate": "2026-12-29",
+                     *       "endDate": "2026-12-29",
+                     *       "fromTime": "14:00",
+                     *       "toTime": "17:30",
+                     *       "days": null,
+                     *       "place": "Client office, Guindy",
+                     *       "reason": "Quarterly review with the client",
+                     *       "status": "approved",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-00000000f602",
+                     *       "decisionComment": null,
+                     *       "createdAt": "2026-12-27T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OnDutyRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

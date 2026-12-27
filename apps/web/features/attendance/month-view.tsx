@@ -49,6 +49,8 @@ export function dayWords(d: AttendanceDay, today: string): string {
     case "worked":
       // An approved work-from-home day counts as present (IMP-155, item 21).
       if (d.workFromHome) return d.workedMinutes > 0 ? `Worked ${hours(d.workedMinutes)} from home` : d.punches.length === 0 ? "Work from home" : openWords(d, today);
+      // An approved on-duty day counts as present too (UX-A-034, D-82).
+      if (d.onDuty && d.punches.length === 0) return "On duty";
       return d.workedMinutes > 0 ? `Worked ${hours(d.workedMinutes)}` : d.lastOut ? "Worked" : openWords(d, today);
     case "weekly_off":
       return "Weekly off";
@@ -74,7 +76,7 @@ const dot: Record<AttendanceDay["kind"], string> = {
   upcoming: "",
 };
 function dayDot(d: AttendanceDay): string {
-  if (d.kind === "worked" && d.workFromHome) return "bg-ac-info";
+  if (d.kind === "worked" && (d.workFromHome || (d.onDuty && d.punches.length === 0))) return "bg-ac-info";
   if (d.kind === "worked" && (d.marks.includes("late") || d.marks.includes("early_leave"))) return "bg-ac-warning";
   return dot[d.kind];
 }
@@ -152,7 +154,11 @@ export function MonthCalendar({
                     {dayDot(d) && <span aria-hidden="true" className={cn("size-[7px] rounded-full", dayDot(d))} />}
                   </span>
                   <span className={cn("truncate", d.kind === "no_record" ? "text-ac-error" : quiet ? "text-ac-muted" : "text-ac-fg")}>
-                    {d.kind === "worked" && d.workFromHome && d.punches.length === 0 ? "From home" : d.kind === "worked" ? (d.workedMinutes > 0 ? hours(d.workedMinutes) : openWords(d, today)) : dayWords(d, today)}
+                    {d.kind === "worked" && d.workFromHome && d.punches.length === 0
+                      ? "From home"
+                      : d.kind === "worked" && d.onDuty && d.punches.length === 0
+                        ? "On duty"
+                        : d.kind === "worked" ? (d.workedMinutes > 0 ? hours(d.workedMinutes) : openWords(d, today)) : dayWords(d, today)}
                   </span>
                   {d.kind === "worked" && d.firstIn && (
                     <span className="truncate text-ac-muted">
@@ -208,6 +214,7 @@ export function DayPanel({ day, today, timeZone, action }: { day: AttendanceDay;
         <p className="text-[13px] text-ac-muted">
           {dayWords(day, today)}
           {day.leave && day.kind !== "leave" ? ` · ${day.leave} (half day)` : ""}
+          {day.onDuty ? ` · on duty at ${day.onDuty.place}${day.onDuty.fromTime ? `, ${day.onDuty.fromTime}–${day.onDuty.toTime}` : ""}` : ""}
           {day.correction === "approved" ? " · corrected" : day.correction === "pending" ? " · correction pending" : ""}
         </p>
         {day.marks.length > 0 && <p className="justify-self-start rounded bg-ac-warning-soft px-2 py-0.5 text-[12px] font-semibold text-ac-warning">{markWords(day)}</p>}

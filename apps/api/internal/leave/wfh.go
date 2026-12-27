@@ -158,12 +158,13 @@ func (h *Handlers) RequestWorkFromHome(ctx context.Context, req api.RequestWorkF
 		var overlap bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM work_from_home_requests WHERE employee_id = $1 AND status IN ('pending', 'approved')
 				AND start_date <= $3 AND end_date >= $2)
-			OR EXISTS (SELECT 1 FROM leave_requests WHERE employee_id = $1 AND status IN ('pending', 'approved') AND start_date <= $3 AND end_date >= $2)`,
+			OR EXISTS (SELECT 1 FROM leave_requests WHERE employee_id = $1 AND status IN ('pending', 'approved') AND start_date <= $3 AND end_date >= $2)
+			OR EXISTS (SELECT 1 FROM on_duty_requests WHERE employee_id = $1 AND status IN ('pending', 'approved') AND start_date <= $3 AND end_date >= $2)`,
 			me, start, end).Scan(&overlap); err != nil {
 			return err
 		}
 		if overlap {
-			return module.Conflict("overlapping_request", "You already have work from home or leave requested or approved on these dates")
+			return module.Conflict("overlapping_request", "You already have work from home, on duty or leave requested or approved on these dates")
 		}
 		p, err := readPolicy(ctx, tx)
 		if err != nil {

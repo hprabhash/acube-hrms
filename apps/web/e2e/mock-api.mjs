@@ -2706,6 +2706,16 @@ Object.assign(LISTS, {
       { employeeId: id(1), name: "Divya Natarajan", relation: "self", kind: "leave", status: "pending", startDate: "2026-12-26", endDate: "2026-12-26" },
     ],
   },
+  // UX-A-034 (D-82): on duty on My attendance, a worst-case long place and a part day.
+  "/api/v1/me/on-duty": {
+    data: [
+      { id: id(1741), startDate: "2026-12-29", endDate: "2026-12-31", fromTime: null, toTime: null, days: 3,
+        place: "Northwind Traders regional distribution centre, SIPCOT Industrial Park, Sriperumbudur", reason: "Go-live support for the warehouse system",
+        status: "pending", approvalRequestId: id(1751), decisionComment: null, createdAt: "2026-12-26T04:00:00Z" },
+      { id: id(1742), startDate: "2026-12-18", endDate: "2026-12-18", fromTime: "14:00", toTime: "17:30", days: null, place: "SBI, Anna Salai",
+        reason: "Bank guarantee", status: "approved", approvalRequestId: id(1752), decisionComment: null, createdAt: "2026-12-16T04:00:00Z" },
+    ],
+  },
   "/api/v1/me/work-from-home": {
     monthlyCap: 6,
     data: [
@@ -2890,7 +2900,7 @@ Object.assign(LISTS, {
     ],
   },
   // Z-92d (D-46): today's late arrivals and outside-office check-ins, counts only.
-  "/api/v1/attendance/today": { date: "2026-12-12", checkedIn: 41, late: 3, outsideOffice: 2 },
+  "/api/v1/attendance/today": { date: "2026-12-12", checkedIn: 41, late: 3, outsideOffice: 2, earlyDepartures: 4 },
   "/api/v1/reports/attendance": {
     from: "2026-01-01",
     to: "2026-12-12",

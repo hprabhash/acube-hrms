@@ -320,6 +320,19 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 			wfh[d.Format(time.DateOnly)] = true
 		}
 	}
+	// On duty (UX-A-034, D-82): an approved whole day counts as present, as work from home does; a
+	// part day counts its hours as worked for the day's flags and covers a late start or an early
+	// end inside them.
+	onDuty := map[string]onDutyRange{}
+	onDutyRows, err := readOnDutyDays(ctx, tx, employee, first, last)
+	if err != nil {
+		return out, nil, err
+	}
+	for _, r := range onDutyRows {
+		for d := r.start; !d.After(r.end); d = d.AddDate(0, 0, 1) {
+			onDuty[d.Format(time.DateOnly)] = r
+		}
+	}
 	today, err := businessDay(ctx, tx)
 	if err != nil {
 		return out, nil, err
@@ -363,19 +376,30 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 		// correction, misses its check-out.
 		missed := open != nil && !(fixes[k] != nil && fixes[k].ok) && d.Before(today)
 		_, leaveDay := leaves[k]
+		duty, dutyDay := onDuty[k]
+		wholeDuty := dutyDay && duty.from == nil
+		// A part day's hours, in minutes into the day.
+		var dutyFrom, dutyTo int
+		if dutyDay && !wholeDuty {
+			dutyFrom, dutyTo = clockMinutes(*duty.from), clockMinutes(*duty.to)
+		}
 		day.Marks = []api.DayMark{}
 		if s := shifts[k]; s != nil && s.works(d) {
 			day.Shift = &api.DayShift{Id: s.id, Name: s.name, StartTime: minutesClock(s.start), EndTime: minutesClock(s.end)}
 			// Late: the first check-in after the start (a flexi shift's core start) plus the grace,
 			// on a working day of the shift that is not a holiday. Recorded only (BR-ATT-001).
-			if day.FirstIn != nil && day.Holiday == nil && minutesInto(*day.FirstIn, d, zone) > s.lateAfter(rules.on(d).grace) {
+			// On duty at the shift's start (a whole day, or a part day from then) is not late.
+			dutyAtStart := wholeDuty || (dutyDay && dutyFrom <= s.lateAfter(rules.on(d).grace))
+			if day.FirstIn != nil && day.Holiday == nil && !dutyAtStart && minutesInto(*day.FirstIn, d, zone) > s.lateAfter(rules.on(d).grace) {
 				day.Marks = append(day.Marks, api.DayMarkLate)
 				out.LateDays++
 			}
 			// Z-32a (D-22b (1)): early leave, the day's last check-out more than the minutes set before
 			// the shift's end (a night shift's the next day). Recorded only. A flexi shift is judged
 			// by its hours, so it has no early mark.
-			if r := rules.on(d); r.early > 0 && s.kind != "flexi" && day.LastOut != nil && !missed && day.Holiday == nil && !leaveDay && !wfh[k] &&
+			// On duty until the shift's end (a whole day, or a part day to then) is not early.
+			dutyAtEnd := wholeDuty || (dutyDay && dutyTo >= s.endMinute()-rules.on(d).early)
+			if r := rules.on(d); r.early > 0 && s.kind != "flexi" && day.LastOut != nil && !missed && day.Holiday == nil && !leaveDay && !wfh[k] && !dutyAtEnd &&
 				minutesInto(*day.LastOut, d, zone) < s.endMinute()-r.early {
 				day.Marks = append(day.Marks, api.DayMarkEarlyLeave)
 			}
@@ -388,7 +412,7 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 		}
 		// Z-33a (D-22): a punch outside the branch geofence (or with the location refused) on a day
 		// without approved work from home, for the manager and HR only.
-		if withLimit && !wfh[k] && slices.ContainsFunc(day.Punches, func(p api.Punch) bool { return p.Location != nil && *p.Location == api.Outside }) {
+		if withLimit && !wfh[k] && !dutyDay && slices.ContainsFunc(day.Punches, func(p api.Punch) bool { return p.Location != nil && *p.Location == api.Outside }) {
 			day.Marks = append(day.Marks, api.DayMarkOutsideOffice)
 		}
 		l, onLeave := leaves[k]
@@ -397,10 +421,15 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 			day.Leave = module.Ptr(l.name)
 		}
 		day.WorkFromHome = wfh[k] && day.Holiday == nil && !off
+		if dutyDay && day.Holiday == nil && !off {
+			day.OnDuty = &api.AttendanceDayOnDuty{Place: duty.place, FromTime: duty.from, ToTime: duty.to}
+		}
 		switch {
 		case len(day.Punches) > 0 || (fixes[k] != nil && fixes[k].ok):
 			day.Kind = api.AttendanceDayKindWorked
 		case day.WorkFromHome && !(day.Leave != nil && l.full):
+			day.Kind = api.AttendanceDayKindWorked
+		case day.OnDuty != nil && !(day.Leave != nil && l.full):
 			day.Kind = api.AttendanceDayKindWorked
 		case day.Holiday != nil:
 			day.Kind = api.AttendanceDayKindHoliday
@@ -415,10 +444,16 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 		}
 		// Flags for HR (IMP-156): never automatic, only a question; a half-day leave counts as leave.
 		employed := !d.Before(joined) && (exited == nil || !d.After(*exited))
-		if s := shifts[k]; s != nil && s.works(d) && d.Before(today) && employed && day.Holiday == nil && !off && !onLeave && !wfh[k] &&
+		if s := shifts[k]; s != nil && s.works(d) && d.Before(today) && employed && day.Holiday == nil && !off && !onLeave && !wfh[k] && !wholeDuty &&
 			!(fixes[k] != nil && fixes[k].pending) {
 			r := rules.on(d)
-			worked := len(day.Punches) > 0 || (fixes[k] != nil && fixes[k].ok)
+			// A part day on duty is present for its hours: worked, and its minutes outside the
+			// punched span count towards the half day.
+			worked := len(day.Punches) > 0 || (fixes[k] != nil && fixes[k].ok) || dutyDay
+			credited := day.WorkedMinutes
+			if dutyDay {
+				credited += dutyMinutesOutside(dutyFrom, dutyTo, day.FirstIn, day.LastOut, d, zone)
+			}
 			switch {
 			// Z-32a (D-22b (2)): a missed check-out asks for a correction first; still uncorrected after
 			// the working days set, it is flagged like "Absent?", never as a half day.
@@ -435,8 +470,8 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 				}
 			case !worked && r.absent:
 				wants[k] = flagWant{kind: api.AttendanceFlagKindAbsent}
-			case worked && r.halfDay > 0 && day.WorkedMinutes < r.halfDay:
-				wants[k] = flagWant{kind: api.AttendanceFlagKindHalfDay, worked: day.WorkedMinutes}
+			case worked && r.halfDay > 0 && credited < r.halfDay:
+				wants[k] = flagWant{kind: api.AttendanceFlagKindHalfDay, worked: credited}
 			}
 		}
 		out.Data = append(out.Data, day)
@@ -969,4 +1004,19 @@ func (h *Handlers) RelockAttendanceMonth(ctx context.Context, req api.RelockAtte
 		return p, err
 	}
 	return api.RelockAttendanceMonth204Response{}, nil
+}
+
+// dutyMinutesOutside is a part day on duty's minutes (from..to, minutes into the day) outside the
+// day's punched span (first check-in to last check-out), so on-duty time and punched time never
+// count twice (UX-A-034).
+func dutyMinutesOutside(from, to int, firstIn, lastOut *time.Time, d time.Time, zone *time.Location) int {
+	total := to - from
+	if firstIn == nil || lastOut == nil {
+		return total
+	}
+	a, b := minutesInto(*firstIn, d, zone), minutesInto(*lastOut, d, zone)
+	if overlap := min(to, b) - max(from, a); overlap > 0 {
+		total -= overlap
+	}
+	return total
 }

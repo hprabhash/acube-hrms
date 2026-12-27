@@ -79,7 +79,7 @@ function api(o: Opts = {}) {
       ];
     }
     if (o.todayParts && c.url === "/attendance/today")
-      return [200, { date: "2026-12-12", checkedIn: 6, late: 2, outsideOffice: 1, inOffice: 5, workFromHome: 2, onLeave: 3 }];
+      return [200, { date: "2026-12-12", checkedIn: 6, late: 2, outsideOffice: 1, inOffice: 5, workFromHome: 2, onLeave: 3, onDuty: 1, earlyDepartures: 2 }];
     if (c.url === "/reports/attendance")
       return [
         200,
@@ -226,13 +226,15 @@ describe("PeopleOverview", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it("splits today into the design's parts when the counts serve them (UX-A-034)", async () => {
+  it("splits today into the design's parts when the counts serve them (UX-A-034, D-82)", async () => {
     render(<PeopleOverview api={api({ todayParts: true }).api} today="2026-12-12" can={all} />);
     const today = screen.getByRole("region", { name: "Attendance today" });
-    const bar = await within(today).findByRole("img", { name: "5 in office, 2 working from home, 3 on leave, 3 not checked in" });
+    const bar = await within(today).findByRole("img", { name: "5 in office, 2 working from home, 1 on duty / travel, 3 on leave, 2 not checked in" });
     expect(bar).toBeTruthy();
-    expect(within(today).getByText(/a half day of leave is not counted/)).toBeTruthy();
+    expect(within(today).getByText(/Working from home, on duty and leave are approved requests for today; a half day of leave is not counted/)).toBeTruthy();
     expect(within(today).getByText("Late arrivals")).toBeTruthy();
+    // D-82: today's early departures, by the day view's rule.
+    expect(within(today).getByText("Early departures").nextElementSibling?.textContent).toBe("2");
   });
 
   it("narrows every report to one branch", async () => {

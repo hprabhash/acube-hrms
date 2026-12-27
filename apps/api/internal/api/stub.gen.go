@@ -1532,6 +1532,18 @@ func (Unserved) MarkMyNotificationRead(context.Context, MarkMyNotificationReadRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListMyOnDuty(context.Context, ListMyOnDutyRequestObject) (ListMyOnDutyResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RequestOnDuty(context.Context, RequestOnDutyRequestObject) (RequestOnDutyResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelMyOnDuty(context.Context, CancelMyOnDutyRequestObject) (CancelMyOnDutyResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetMyOnboarding(context.Context, GetMyOnboardingRequestObject) (GetMyOnboardingResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1805,6 +1817,10 @@ func (Unserved) UpdateNotificationSettings(context.Context, UpdateNotificationSe
 }
 
 func (Unserved) SendNotificationTemplateTest(context.Context, SendNotificationTemplateTestRequestObject) (SendNotificationTemplateTestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetOnDuty(context.Context, GetOnDutyRequestObject) (GetOnDutyResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

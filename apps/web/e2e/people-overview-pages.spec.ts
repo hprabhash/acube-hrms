@@ -29,6 +29,8 @@ test("people overview", async ({ page }, info) => {
   // Z-92d (D-46): today's late arrivals and outside-office check-ins.
   await expect(main.getByRole("region", { name: "Attendance today" })).toContainText("Late arrivals3");
   await expect(main.getByRole("region", { name: "Attendance today" })).toContainText("Outside office2");
+  // UX-A-034 (D-82): today's early departures.
+  await expect(main.getByRole("region", { name: "Attendance today" })).toContainText("Early departures4");
   await expect(main.getByRole("status")).toHaveCount(0, { timeout: 15_000 });
   await expectClean(page);
   await page.screenshot({

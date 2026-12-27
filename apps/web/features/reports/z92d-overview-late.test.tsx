@@ -23,7 +23,7 @@ describe("late arrivals and outside-office check-ins today (Z-92d)", () => {
     const card = screen.getByRole("region", { name: "Attendance today" });
     expect((await within(card).findByText("Late arrivals")).nextSibling?.textContent).toBe("2");
     expect(within(card).getByText("Outside office").nextSibling?.textContent).toBe("1");
-    expect(within(card).getByText(/Late and outside office are of the 7 people who checked in today, by their shift and grace\./)).toBeTruthy();
+    expect(within(card).getByText(/Late, early departures and outside office are of the 7 people who checked in today, by their shift and grace\./)).toBeTruthy();
     expect(calls.find((c) => c.url === "/attendance/today")!.search).toBe("");
   });
 

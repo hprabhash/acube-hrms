@@ -439,6 +439,12 @@ paths:
     $ref: paths/leave.yaml#/me-comp-off-cancel
   /comp-off/{compOffId}:
     $ref: paths/leave.yaml#/leave-comp-off
+  /me/on-duty:
+    $ref: paths/on-duty.yaml#/me-on-duty
+  /me/on-duty/{onDutyId}/cancel:
+    $ref: paths/on-duty.yaml#/me-on-duty-cancel
+  /on-duty/{onDutyId}:
+    $ref: paths/on-duty.yaml#/on-duty
   /leave/work-from-home:
     $ref: paths/leave.yaml#/leave-work-from-home-list
   /leave/work-from-home/{requestId}:
