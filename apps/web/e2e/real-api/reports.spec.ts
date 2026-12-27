@@ -60,7 +60,7 @@ test("HR reads and exports the reports, then the people overview", async ({ page
   expect(text).toContain("Branch,Department,People");
   expect(text).toContain(c.branch);
 
-  await main.getByRole("button", { name: "Joiners and leavers" }).click();
+  await main.getByRole("button", { name: "Joiners and leavers", exact: true }).click();
   await expect(
     main.getByRole("table", { name: "Joiners and leavers by month" }),
   ).toBeVisible({ timeout: 15_000 });
@@ -74,7 +74,7 @@ test("HR reads and exports the reports, then the people overview", async ({ page
   await expect(main.getByRole("region", { name: "Attendance" })).toBeVisible({
     timeout: 15_000,
   });
-  await main.getByRole("button", { name: "Timesheet hours" }).click();
+  await main.getByRole("button", { name: "Timesheet hours", exact: true }).click();
   await expect(
     main.getByRole("region", { name: /^Timesheet hours/ }),
   ).toBeVisible({ timeout: 15_000 });

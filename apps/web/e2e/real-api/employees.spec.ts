@@ -148,6 +148,9 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   await main.getByRole("button", { name: "Send invitation" }).click();
   // The refusal is a toast (D-68), outside the page's main region.
   await expect(page.getByRole("alert", { name: "Couldn't send the invitation" })).toContainText("Add a work email");
+  // An error toast stays until dismissed; on a phone the toasts cover the page's top actions, so it
+  // is dismissed, with the earlier success, as a person would.
+  for (const close of await page.getByRole("button", { name: "Dismiss notification" }).all()) await close.click();
   await main.getByRole("button", { name: "Edit profile" }).click();
   const email = `lata.${last.toLowerCase()}@${c.prefix === "ATS-" ? "tenant-a" : "tenant-b"}.example`;
   await page.getByRole("dialog", { name: "Edit profile" }).getByLabel(/Work email/).fill(email);
