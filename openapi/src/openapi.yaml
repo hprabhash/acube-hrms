@@ -627,6 +627,8 @@ paths:
     $ref: paths/payroll.yaml#/me-payslip
   /me/payslips/{lineId}/pdf:
     $ref: paths/payroll.yaml#/me-payslip-pdf
+  /me/payslips/{lineId}/email:
+    $ref: paths/payroll.yaml#/me-payslip-email
   /payroll/reports/department-cost:
     $ref: paths/payroll.yaml#/report-department-cost
   /payroll/reports/salary-structure:

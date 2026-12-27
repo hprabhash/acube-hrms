@@ -1599,6 +1599,30 @@ me-payslip-pdf:
               format: binary
       "404": *r404
       "409": *r409
+me-payslip-email:
+  parameters:
+    - *lineId
+  post:
+    operationId: emailMyPayslipLink
+    tags: [Payroll]
+    summary: Email me a link to one of my payslips
+    description: >-
+      UX-D-006 (owner decision D-80 (8)): "Email to me" on the payslip sends the caller, at their
+      work email, a link to sign in and open the payslip; the email never carries the payslip, its
+      figures or a file. Only the caller's own payslip in a run marked paid (404 otherwise). One a
+      payslip in 10 minutes: another within them is 409 recently_sent. Mandatory once asked for, so
+      the person's notification choices do not suppress it; the company's email switch still does.
+      The notification it writes is the record.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "204": *r204
+      "404": *r404
+      "409": *r409
 # ---- Payroll people (IMP-082) ----
 employees:
   get:

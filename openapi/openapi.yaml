@@ -23088,6 +23088,44 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/payslips/{lineId}/email:
+    parameters:
+      - name: lineId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: emailMyPayslipLink
+      tags:
+        - Payroll
+      summary: Email me a link to one of my payslips
+      description: 'UX-D-006 (owner decision D-80 (8)): "Email to me" on the payslip sends the caller, at their work email, a link to sign in and open the payslip; the email never carries the payslip, its figures or a file. Only the caller''s own payslip in a run marked paid (404 otherwise). One a payslip in 10 minutes: another within them is 409 recently_sent. Mandatory once asked for, so the person''s notification choices do not suppress it; the company''s email switch still does. The notification it writes is the record.'
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own salary.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /payroll/reports/department-cost:
     get:
       operationId: getPayrollDepartmentCost

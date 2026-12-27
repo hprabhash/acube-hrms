@@ -203,3 +203,34 @@ func readOwnPayslip(ctx context.Context, tx db.Tx, b db.Binding, lineID openapi_
 	out.SalaryParts = &parts
 	return out, issuer, err
 }
+
+// EmailMyPayslipLink sends the caller an email with a link to sign in and open one of their
+// payslips (UX-D-006; D-80 (8)): the month and the link only, never the payslip or its figures.
+// One a month's payslip in 10 minutes, read from the caller's own notifications.
+func (h *Handlers) EmailMyPayslipLink(ctx context.Context, req api.EmailMyPayslipLinkRequestObject) (api.EmailMyPayslipLinkResponseObject, error) {
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if _, _, err := readOwnPayslip(ctx, tx, b, req.LineId); err != nil {
+			return err
+		}
+		var period time.Time
+		if err := tx.QueryRow(ctx, `SELECT r.period FROM payroll_run_lines l JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
+			WHERE l.id = $1`, req.LineId).Scan(&period); err != nil {
+			return err
+		}
+		month := module.MonthTitle(period)
+		var recent bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM notifications WHERE recipient_user_id = $1 AND notification_type = 'payroll.payslip_link'
+			AND created_at > now() - interval '10 minutes' AND title = replace((SELECT title FROM app.notification_types WHERE notification_type = 'payroll.payslip_link'), '{month}', $2))`,
+			b.UserID, month).Scan(&recent); err != nil {
+			return err
+		}
+		if recent {
+			return module.Conflict("recently_sent", "The link was emailed a few minutes ago. Check your inbox, or ask again in 10 minutes.")
+		}
+		return module.Notify(ctx, tx, module.Notice{Type: "payroll.payslip_link", Users: []string{b.UserID}, Params: map[string]string{"month": month}, Email: true})
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.EmailMyPayslipLink204Response{}, nil
+}

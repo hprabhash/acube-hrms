@@ -6600,6 +6600,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/payslips/{lineId}/email": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly lineId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Email me a link to one of my payslips
+         * @description UX-D-006 (owner decision D-80 (8)): "Email to me" on the payslip sends the caller, at their work email, a link to sign in and open the payslip; the email never carries the payslip, its figures or a file. Only the caller's own payslip in a run marked paid (404 otherwise). One a payslip in 10 minutes: another within them is 409 recently_sent. Mandatory once asked for, so the person's notification choices do not suppress it; the company's email switch still does. The notification it writes is the record.
+         */
+        readonly post: operations["emailMyPayslipLink"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/payslips/{lineId}/pdf": {
         readonly parameters: {
             readonly query?: never;
@@ -48229,6 +48251,25 @@ export interface operations {
                     readonly "application/json": components["schemas"]["Payslip"];
                 };
             };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly emailMyPayslipLink: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly lineId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];

@@ -1540,6 +1540,10 @@ func (Unserved) GetMyPayslip(context.Context, GetMyPayslipRequestObject) (GetMyP
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) EmailMyPayslipLink(context.Context, EmailMyPayslipLinkRequestObject) (EmailMyPayslipLinkResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetMyPayslipPdf(context.Context, GetMyPayslipPdfRequestObject) (GetMyPayslipPdfResponseObject, error) {
 	return nil, ErrNotImplemented
 }

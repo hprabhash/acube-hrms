@@ -11,8 +11,8 @@ function useApi(csrfToken?: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
 }
 
-export function MyTicketsScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {
-  return <MyTickets api={useApi(csrfToken)} timeZone={timeZone} />;
+export function MyTicketsScreen({ csrfToken, timeZone, raise }: { csrfToken: string; timeZone: string; raise?: Category }) {
+  return <MyTickets api={useApi(csrfToken)} timeZone={timeZone} raise={raise} />;
 }
 
 export function HelpdeskQueueScreen({ csrfToken, timeZone, queues }: { csrfToken: string; timeZone: string; queues: Category[] }) {

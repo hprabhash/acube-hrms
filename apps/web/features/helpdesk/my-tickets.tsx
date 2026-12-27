@@ -13,16 +13,27 @@ import { useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { getMyTickets } from "./helpdesk-client";
+import { getMyTickets, type Category } from "./helpdesk-client";
 import { firstReplyAverage, minutesWords, raisedFlash, resolutionWords } from "./helpdesk-logic";
 import { HeaderCard, HkKpi, KpiStrip, TicketTable, useOpened } from "./helpdesk-parts";
 import { TopicCard } from "./topic-card";
 import { RaiseTicketForm, type Preset } from "./ticket-form";
 import { TicketSheet } from "./ticket-sheet";
 
-export function MyTickets({ api, timeZone }: { api: ApiClient; timeZone: string }) {
+const TEAM_WORDS: Record<Category, string> = { it: "IT", hr: "HR", payroll: "Payroll", facilities: "Facilities", reports: "Reports" };
+
+export function MyTickets({
+  api,
+  timeZone,
+  raise,
+}: {
+  api: ApiClient;
+  timeZone: string;
+  /** UX-D-013: open the form preset to this team (My payroll's "Ask payroll" sends ?raise=payroll). */
+  raise?: Category;
+}) {
   const [state, reload] = useLoad(() => getMyTickets(api), [api]);
-  const [form, setForm] = useState<Preset | null>(null);
+  const [form, setForm] = useState<Preset | null>(raise ? { category: raise, subject: `${TEAM_WORDS[raise]}: ` } : null);
   const sheet = useOpened();
   const blank = () => setForm({ category: "it", subject: "" });
 

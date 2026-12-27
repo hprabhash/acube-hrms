@@ -110,8 +110,17 @@ test("my payroll and a payslip", async ({ page }, info) => {
   await expect(main.getByRole("heading", { name: "Payslip · November 2026" })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByRole("navigation", { name: "Payslips" }).getByRole("link", { name: /^November 2026/ })).toHaveAttribute("aria-current", "page");
   await expect(main.getByText("28½ of 30 (1½ loss of pay)")).toBeVisible();
+  // UX-D-006: the footer's three actions, Email to me among them.
+  await expect(main.getByRole("group", { name: "Payslip actions" }).getByRole("button")).toHaveText(["Print", "Email to me", "Download PDF"]);
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-payslip.png`, fullPage: true });
+
+  // UX-D-013: Ask payroll opens the help desk's form preset to the payroll team.
+  await page.route("**/api/v1/me/tickets", (route) => route.fulfill({ json: { kpis: { open: 0, waitingOnMe: 0, resolvedThisYear: 0, averageResolutionHours: null }, data: [] } }));
+  await main.getByRole("link", { name: "Ask payroll" }).click();
+  const form = page.getByRole("dialog", { name: "Raise a ticket" });
+  await expect(form.getByRole("radio", { name: "Payroll" })).toHaveAttribute("aria-checked", "true", { timeout: 15_000 });
+  await expectClean(page);
 });
 
 // Tax declarations (IMP-106): the employee's Declaration tab, its six steps and the regime

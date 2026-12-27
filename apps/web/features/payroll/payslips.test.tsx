@@ -212,6 +212,26 @@ describe("MyPayslips", () => {
     click.mockRestore();
   });
 
+  // UX-D-006 (D-80 (8)): Email to me sends a sign-in link to the payslip, never the payslip; the
+  // outcome is a toast, and a second ask within 10 minutes says so.
+  it("emails a link to the payslip, and says when one was sent a moment ago", async () => {
+    let again = false;
+    const { api: client, calls } = api((url) =>
+      url === "/me/payslips/p-2026-11/email" ? (again ? [409, { status: 409, code: "recently_sent" }] : [204]) : undefined,
+    );
+    render(<MyPayslips api={client} organization="Acube" />);
+    const slip = await screen.findByRole("article", { name: "Payslip · November 2026" });
+    const footer = within(slip).getByRole("group", { name: "Payslip actions" });
+    expect(within(footer).getAllByRole("button").map((b) => b.textContent)).toEqual(["Print", "Email to me", "Download PDF"]);
+    await userEvent.click(within(footer).getByRole("button", { name: "Email to me" }));
+    expect(calls.filter((c) => c.method === "POST" && c.url === "/me/payslips/p-2026-11/email")).toHaveLength(1);
+    expect(await screen.findByText("Link emailed")).toBeTruthy();
+    expect(screen.getByText(/a link to sign in and open your November 2026 payslip/)).toBeTruthy();
+    again = true;
+    await userEvent.click(within(footer).getByRole("button", { name: "Email to me" }));
+    expect(await screen.findByText(/emailed a few minutes ago/)).toBeTruthy();
+  });
+
   it("says when the payslip is not the caller's or not paid yet", async () => {
     const { api: client } = api();
     render(<MyPayslips api={client} organization="Acube" lineId="p-9" />);

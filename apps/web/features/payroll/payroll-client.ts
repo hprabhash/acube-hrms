@@ -225,6 +225,9 @@ export const mySalary = async (api: ApiClient) => list<EmployeeSalary>(await cal
 /** The payslip as a PDF, fetched with the session (IMP-100). */
 export const myPayslipPdf = (api: ApiClient, lineId: string) =>
   call<Blob>(() => api.GET("/me/payslips/{lineId}/pdf", { params: { path: { lineId } }, parseAs: "blob" }));
+/** UX-D-006 (D-80 (8)): email the caller a sign-in link to the payslip; never the payslip itself. */
+export const emailMyPayslipLink = (api: ApiClient, lineId: string) =>
+  call<undefined>(() => api.POST("/me/payslips/{lineId}/email", { params: { path: { lineId } } }));
 
 /** Words for the run refusals the contract defines (409 and 403 codes). */
 export function runRefusal(code: string | undefined): string {

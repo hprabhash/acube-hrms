@@ -25320,6 +25320,9 @@ type ServerInterface interface {
 	// GetMyPayslip One of my payslips
 	// (GET /me/payslips/{lineId})
 	GetMyPayslip(w http.ResponseWriter, r *http.Request, lineId openapi_types.UUID)
+	// EmailMyPayslipLink Email me a link to one of my payslips
+	// (POST /me/payslips/{lineId}/email)
+	EmailMyPayslipLink(w http.ResponseWriter, r *http.Request, lineId openapi_types.UUID)
 	// GetMyPayslipPdf One of my payslips as a PDF
 	// (GET /me/payslips/{lineId}/pdf)
 	GetMyPayslipPdf(w http.ResponseWriter, r *http.Request, lineId openapi_types.UUID)
@@ -28598,6 +28601,12 @@ func (_ Unimplemented) ListMyPayslips(w http.ResponseWriter, r *http.Request) {
 // GetMyPayslip One of my payslips
 // (GET /me/payslips/{lineId})
 func (_ Unimplemented) GetMyPayslip(w http.ResponseWriter, r *http.Request, lineId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// EmailMyPayslipLink Email me a link to one of my payslips
+// (POST /me/payslips/{lineId}/email)
+func (_ Unimplemented) EmailMyPayslipLink(w http.ResponseWriter, r *http.Request, lineId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -43619,6 +43628,32 @@ func (siw *ServerInterfaceWrapper) GetMyPayslip(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// EmailMyPayslipLink operation middleware
+func (siw *ServerInterfaceWrapper) EmailMyPayslipLink(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "lineId" -------------
+	var lineId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "lineId", chi.URLParam(r, "lineId"), &lineId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lineId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EmailMyPayslipLink(w, r, lineId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMyPayslipPdf operation middleware
 func (siw *ServerInterfaceWrapper) GetMyPayslipPdf(w http.ResponseWriter, r *http.Request) {
 
@@ -54986,6 +55021,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/payslips/{lineId}/pdf", wrapper.GetMyPayslipPdf)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/payslips/{lineId}/email", wrapper.EmailMyPayslipLink)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/reports/department-cost", wrapper.GetPayrollDepartmentCost)
@@ -137373,6 +137411,184 @@ func (response GetMyPayslipdefaultApplicationProblemPlusJSONResponse) VisitGetMy
 	return err
 }
 
+type EmailMyPayslipLinkRequestObject struct {
+	LineId openapi_types.UUID `json:"lineId"`
+}
+
+type EmailMyPayslipLinkResponseObject interface {
+	VisitEmailMyPayslipLinkResponse(w http.ResponseWriter) error
+}
+
+type EmailMyPayslipLink204Response = NoContentResponse
+
+func (response EmailMyPayslipLink204Response) VisitEmailMyPayslipLinkResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type EmailMyPayslipLink401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response EmailMyPayslipLink401ApplicationProblemPlusJSONResponse) VisitEmailMyPayslipLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EmailMyPayslipLink404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response EmailMyPayslipLink404ApplicationProblemPlusJSONResponse) VisitEmailMyPayslipLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EmailMyPayslipLink409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response EmailMyPayslipLink409ApplicationProblemPlusJSONResponse) VisitEmailMyPayslipLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EmailMyPayslipLink429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response EmailMyPayslipLink429ApplicationProblemPlusJSONResponse) VisitEmailMyPayslipLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EmailMyPayslipLinkdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response EmailMyPayslipLinkdefaultApplicationProblemPlusJSONResponse) VisitEmailMyPayslipLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMyPayslipPdfRequestObject struct {
 	LineId openapi_types.UUID `json:"lineId"`
 }
@@ -206050,6 +206266,9 @@ type StrictServerInterface interface {
 	// GetMyPayslip One of my payslips
 	// (GET /me/payslips/{lineId})
 	GetMyPayslip(ctx context.Context, request GetMyPayslipRequestObject) (GetMyPayslipResponseObject, error)
+	// EmailMyPayslipLink Email me a link to one of my payslips
+	// (POST /me/payslips/{lineId}/email)
+	EmailMyPayslipLink(ctx context.Context, request EmailMyPayslipLinkRequestObject) (EmailMyPayslipLinkResponseObject, error)
 	// GetMyPayslipPdf One of my payslips as a PDF
 	// (GET /me/payslips/{lineId}/pdf)
 	GetMyPayslipPdf(ctx context.Context, request GetMyPayslipPdfRequestObject) (GetMyPayslipPdfResponseObject, error)
@@ -218148,6 +218367,32 @@ func (sh *strictHandler) GetMyPayslip(w http.ResponseWriter, r *http.Request, li
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMyPayslipResponseObject); ok {
 		if err := validResponse.VisitGetMyPayslipResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EmailMyPayslipLink operation middleware
+func (sh *strictHandler) EmailMyPayslipLink(w http.ResponseWriter, r *http.Request, lineId openapi_types.UUID) {
+	var request EmailMyPayslipLinkRequestObject
+
+	request.LineId = lineId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EmailMyPayslipLink(ctx, request.(EmailMyPayslipLinkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EmailMyPayslipLink")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EmailMyPayslipLinkResponseObject); ok {
+		if err := validResponse.VisitEmailMyPayslipLinkResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

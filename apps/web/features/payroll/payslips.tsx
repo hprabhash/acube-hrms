@@ -8,7 +8,7 @@
 // it yet: the ACUBE mark stands in; the PDF draws the company's logo).
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Check, ChevronRight, CircleAlert, Download, FileText, Printer } from "lucide-react";
+import { Check, ChevronRight, CircleAlert, Download, FileText, Mail, Printer } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { buttonClass, cardClass, EmptyState, ErrorState, LoadingRows, primaryClass } from "@/components/app/kit";
 import { Busy } from "@/components/app/busy";
@@ -18,10 +18,10 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/features/employees/employees";
 import { saveFile } from "@/lib/save-file";
-import { myDeclaration, myPayslip, myPayslipPdf, myPayslips, mySalary, myTaxStatement, runRefusal } from "./payroll-client";
+import { emailMyPayslipLink, myDeclaration, myPayslip, myPayslipPdf, myPayslips, mySalary, myTaxStatement, runRefusal } from "./payroll-client";
 import { myTaxProofs } from "./tax-proofs-client";
 import { progress } from "./tax-proofs-logic";
-import { days, fileStem, money, runName, shortMonth, taxYearOf, taxYearSlips } from "./payroll-logic";
+import { days, fileStem, monthName, money, runName, shortMonth, taxYearOf, taxYearSlips } from "./payroll-logic";
 import { PayBreakdown } from "./run";
 import { shown } from "@/features/organization/legal-details-client";
 
@@ -575,9 +575,33 @@ function PayslipArticle({ api, p, organization }: { api: ApiClient; p: Payslip; 
           <Printer aria-hidden="true" className="size-3.5" />
           Print
         </button>
+        <EmailToMe api={api} lineId={p.lineId} month={monthName(p.period)} />
         <DownloadPdf api={api} lineId={p.lineId} name={`Payslip_${fileStem(p)}.pdf`} />
       </div>
     </article>
+  );
+}
+
+/** UX-D-006 (D-80 (8)): emails the person a link to sign in and open this payslip; the email holds
+ * no pay details. The outcome is a toast; another ask within 10 minutes is refused (recently_sent). */
+function EmailToMe({ api, lineId, month }: { api: ApiClient; lineId: string; month: string }) {
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    setBusy(true);
+    const r = await emailMyPayslipLink(api, lineId);
+    setBusy(false);
+    if (r.kind === "ok") return toasts.success({ title: "Link emailed", description: `We emailed you a link to sign in and open your ${month} payslip. The email holds no pay details.` });
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "conflict" && r.code === "recently_sent")
+      return toasts.success({ title: "Already emailed", description: "The link was emailed a few minutes ago. Check your inbox, or ask again in 10 minutes." });
+    toasts.error({ title: "Couldn't email the link", description: failMessage(r) });
+  }
+  return (
+    <button type="button" className={buttonClass} onClick={go} aria-disabled={busy || undefined}>
+      <Busy busy={busy} label="Emailing the link" icon={Mail} iconClassName="size-3.5">
+        Email to me
+      </Busy>
+    </button>
   );
 }
 

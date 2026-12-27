@@ -147,6 +147,14 @@ describe("MyTickets", () => {
     expect(within(form).queryByText(/on-call/)).toBeNull();
   });
 
+  // UX-D-013: My payroll's "Ask payroll" opens the help desk with the form preset to the payroll team.
+  it("opens the form preset to a team when the page asks for it", async () => {
+    render(<MyTickets api={fake().api} timeZone={TZ} raise="payroll" />);
+    const form = await screen.findByRole("dialog", { name: "Raise a ticket" });
+    expect(within(within(form).getByRole("radiogroup", { name: /^Team/ })).getByRole("radio", { name: "Payroll" }).getAttribute("aria-checked")).toBe("true");
+    expect((within(form).getByRole("textbox", { name: /^Subject/ }) as HTMLInputElement).value).toBe("Payroll: ");
+  });
+
   it("checks the form, focuses the first field in error, then raises the ticket and quotes its target (L2176, L2335)", async () => {
     let list = MINE;
     const raised = ticket({ id: "t5", number: "HD-2026-0005", subject: "Laptop will not charge", priority: "urgent", sla: { targetHours: 4, dueAt: "2026-12-15T08:00:00Z", percent: 0, state: "on_track" } });
