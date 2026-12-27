@@ -66,6 +66,29 @@ describe("filing tracker logic", () => {
 });
 
 describe("FilingTracker", () => {
+  it("draws the page's two columns with this month's challans from the same filings (UX-D-037)", async () => {
+    const { api, calls } = routedApi((c) => (c.url === "/payroll/filings" ? [200, list()] : [500]));
+    const { container } = render(<FilingTracker api={api} today="2026-12-02" canRecord side={<section aria-label="Form 130 card">Form 130</section>} />);
+    expect(screen.getByRole("region", { name: "Form 130 card" })).toBeTruthy();
+    const card = screen.getByRole("region", { name: "This month's challans" });
+    expect(within(card).getByRole("status", { name: "Loading challans" })).toBeTruthy();
+    const rows = await within(card).findByRole("list", { name: "Challans, November 2026" });
+    expect(within(rows).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "TDS deposit (salary)Income Tax · Due 7 Dec 2026₹21,046",
+      "PF (ECR and payment)EPFO · Due 15 Dec 2026₹4,368",
+      "ESI contributionESIC · Due 15 Dec 2026₹184",
+    ]);
+    expect(calls.filter((c) => c.url === "/payroll/filings")).toHaveLength(1);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("says when no month has challans yet", async () => {
+    const { api } = routedApi((c) => (c.url === "/payroll/filings" ? [200, { ...list(), filings: list().filings.filter((f) => f.kind === "tds_statement") }] : [500]));
+    render(<FilingTracker api={api} today="2026-12-02" canRecord side={<p>Side</p>} />);
+    const card = screen.getByRole("region", { name: "This month's challans" });
+    expect(await within(card).findByText("No challans yet. They appear when a payroll run of the tax year is approved.")).toBeTruthy();
+  });
+
   it("shows the KPIs and the filings due, filed or all, by authority", async () => {
     const { api, calls } = routedApi((c) => (c.url === "/payroll/filings" ? [200, list()] : [500]));
     const user = userEvent.setup();

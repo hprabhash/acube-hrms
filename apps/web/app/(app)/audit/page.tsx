@@ -5,7 +5,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { AppHeader } from "@/components/shell/app-header";
-import { buttonClass, NoAccess, PageHeader, PageMain } from "@/components/app/kit";
+import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
+import { buttonClass } from "@/components/app/classes";
 import { AuditScreen } from "@/features/activity/screens";
 import { pageSession } from "@/lib/page-access";
 

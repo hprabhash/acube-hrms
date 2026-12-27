@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AppHeader } from "@/components/shell/app-header";
-import { NoAccess, PageHeader, PageMain, buttonClass } from "@/components/app/kit";
+import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
+import { buttonClass } from "@/components/app/classes";
 import { MyHolidaysScreen } from "@/features/organization/screens";
 import { businessDate, pageSession } from "@/lib/page-access";
 

@@ -1,7 +1,7 @@
 // Pieces shared by the loans and gratuity panels (IMP-109, IMP-110; Loans.dc.html): the panel
 // with its header, the chip, the segmented control and a definition row.
 import type { ReactNode } from "react";
-import { cardClass } from "@/components/app/kit";
+import { cardClass } from "@/components/app/classes";
 import { RadioGroup } from "@/components/app/radio-group";
 import { cn } from "@/lib/utils";
 export function Panel({ id, title, sub, side, children }: { id: string; title: string; sub?: ReactNode; side?: ReactNode; children: ReactNode }) {

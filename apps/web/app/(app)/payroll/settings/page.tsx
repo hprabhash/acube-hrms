@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FileText, Receipt, Scale, ScrollText, Wallet } from "lucide-react";
 import { AppHeader } from "@/components/shell/app-header";
-import { EmptyState, NoAccess, PageHeader, PageMain, buttonClass } from "@/components/app/kit";
+import { EmptyState, NoAccess, PageHeader, PageMain } from "@/components/app/kit";
+import { buttonClass } from "@/components/app/classes";
 import { PayrollSettingsScreen } from "@/features/payroll/screens";
 import { pageSession } from "@/lib/page-access";
 

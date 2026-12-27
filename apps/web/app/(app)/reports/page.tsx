@@ -4,12 +4,8 @@ import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import Link from "next/link";
 import { Bookmark } from "lucide-react";
-import {
-  NoAccess,
-  PageHeader,
-  PageMain,
-  buttonClass,
-} from "@/components/app/kit";
+import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
+import { buttonClass } from "@/components/app/classes";
 import type { ReportId } from "@/features/reports/reports";
 import { ReportsScreen } from "@/features/reports/screens";
 import { businessDate, pageSession } from "@/lib/page-access";
