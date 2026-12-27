@@ -311,8 +311,26 @@ Urgency:
   enum: [low, normal, high]
 AssetRequest:
   type: object
-  required: [id, employee, kind, asset, details, urgency, status, resolutionNote, createdAt, updatedAt]
+  required: [id, employee, kind, asset, details, urgency, status, resolutionNote, createdAt, updatedAt, closedAt, dueOn, loanerWanted, loaner]
   properties:
+    closedAt:
+      type: [string, "null"]
+      format: date-time
+      description: D-78 (9) - when it closed, recorded by the database; null until then.
+    dueOn:
+      type: [string, "null"]
+      format: date
+      description: >-
+        D-78 (9): the day the asset settings' SLA ends, counted in working days (the company's weekly offs
+        left out) from the day it was raised; null for a return, which has none.
+    loanerWanted:
+      type: boolean
+      description: D-80 (12) - the requester asked for a loaner while the device is repaired (repairs only).
+    loaner:
+      description: D-80 (12) - the loaner IT handed over, while it is out or once returned; null before.
+      oneOf:
+        - $ref: "#/AssetLoaner"
+        - type: "null"
     id:
       type: string
       format: uuid
@@ -355,9 +373,66 @@ AssetRequestWrite:
       maxLength: 1000
     urgency:
       $ref: "#/Urgency"
+    loanerWanted:
+      type: boolean
+      description: D-80 (12) - ask for a loaner while the device is repaired; repairs only (422 /loanerWanted otherwise).
+AssetLoaner:
+  type: object
+  required: [asset, returnBy, returnedOn, overdue]
+  properties:
+    asset:
+      $ref: "#/AssetRef"
+    returnBy:
+      type: string
+      format: date
+    returnedOn:
+      type: [string, "null"]
+      format: date
+    overdue:
+      type: boolean
+      description: Still out after its return-by date (the company's today).
+AssetLoanerHandover:
+  type: object
+  additionalProperties: false
+  required: [assetId, returnBy]
+  properties:
+    assetId:
+      type: string
+      format: uuid
+      description: A device in stock (409 not_in_stock).
+    returnBy:
+      type: string
+      format: date
+      description: Today or later (422 /returnBy).
+    condition:
+      $ref: "#/HandoverCondition"
+AssetRequestSla:
+  type: object
+  required: [repairDays, replacementDays]
+  description: D-78 (9) - the asset settings' SLAs in working days; new items share the replacement SLA, returns have none.
+  properties:
+    repairDays: { type: integer }
+    replacementDays: { type: integer }
+AssetRequestResolution:
+  type: object
+  required: [from, closed, averageDays, withinSlaPercent]
+  description: >-
+    D-78 (9): the requests closed in the last 90 days (from the company's today): how many, their
+    average days from raised to closed (one decimal), and the share closed by their SLA's last day.
+  properties:
+    from:
+      type: string
+      format: date
+    closed:
+      type: integer
+      minimum: 0
+    averageDays:
+      type: [number, "null"]
+    withinSlaPercent:
+      type: [integer, "null"]
 AssetRequestPage:
   type: object
-  required: [data, page]
+  required: [data, page, sla]
   properties:
     data:
       type: array
@@ -378,6 +453,8 @@ AssetRequestPage:
     insights:
       description: Only on `GET /asset-requests`, and only on the first page (no cursor).
       $ref: "#/AssetRequestInsights"
+    sla:
+      $ref: "#/AssetRequestSla"
 AssetRequestWeek:
   type: object
   required: [from, count]
@@ -394,10 +471,18 @@ AssetRequestInsights:
   description: >-
     D-77 (UX-E-119): the requests in the caller's reach, whatever the stage filter and the page,
     raised in each of the last 8 weeks (Monday to Sunday in the company's time zone, this week
-    last) and raised this calendar quarter by kind. How long requests take to resolve is not
-    served: nothing records when a request closed.
-  required: [weeks, quarterFrom, quarterKinds]
+    last) and raised this calendar quarter by kind; the loaners out and overdue (D-80 (12)); and how
+    long closed requests took against their SLA (D-78 (9)).
+  required: [weeks, quarterFrom, quarterKinds, loanersOut, loanersOverdue, resolution]
   properties:
+    loanersOut:
+      type: integer
+      minimum: 0
+    loanersOverdue:
+      type: integer
+      minimum: 0
+    resolution:
+      $ref: "#/AssetRequestResolution"
     weeks:
       type: array
       minItems: 8

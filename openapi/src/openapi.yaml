@@ -1023,6 +1023,8 @@ paths:
     $ref: paths/assets.yaml#/asset-requests
   /asset-requests/{requestId}/advance:
     $ref: paths/assets.yaml#/asset-request-advance
+  /asset-requests/{requestId}/loaner:
+    $ref: paths/assets.yaml#/asset-request-loaner
   /clients:
     $ref: paths/projects.yaml#/clients
   /clients/{clientId}:

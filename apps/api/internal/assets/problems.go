@@ -15,6 +15,7 @@ func (x problem) VisitCreateAssetRequestResponse(w http.ResponseWriter) error   
 func (x problem) VisitCancelMyAssetRequestResponse(w http.ResponseWriter) error   { return x.Write(w) }
 func (x problem) VisitListAssetRequestsResponse(w http.ResponseWriter) error      { return x.Write(w) }
 func (x problem) VisitAdvanceAssetRequestResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitHandOverAssetLoanerResponse(w http.ResponseWriter) error    { return x.Write(w) }
 func (x problem) VisitTransferAssetResponse(w http.ResponseWriter) error          { return x.Write(w) }
 func (x problem) VisitListTeamAssetsResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitListEmployeeAssetsResponse(w http.ResponseWriter) error     { return x.Write(w) }

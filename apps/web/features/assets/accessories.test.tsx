@@ -34,6 +34,8 @@ const settings = (over: Record<string, unknown> = {}) => ({
   lowStockLevel: 2,
   // Z-37b (D-27 (6)): the licence warning days are kept with these settings.
   licenceWarningDays: 30,
+  repairSlaDays: 3,
+  replacementSlaDays: 5,
   categories: [
     { id: MOUSE, name: "Mouse", active: true, items: 1 },
     { id: HEADSET, name: "Headset", active: true, items: 0 },
@@ -112,6 +114,8 @@ describe("accessory rules", () => {
     expect(settingsPutOf({ ...d, categories: [...d.categories, { id: null, name: " Keyboard ", active: true, items: 0 }] })).toEqual({
       lowStockLevel: 2,
       licenceWarningDays: 30,
+      repairSlaDays: 3,
+      replacementSlaDays: 5,
       categories: [
         { id: MOUSE, name: "Mouse", active: true },
         { id: HEADSET, name: "Headset", active: true },

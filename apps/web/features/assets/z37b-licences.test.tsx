@@ -155,8 +155,8 @@ describe("Software licences (D-27 (6))", () => {
 
 describe("The licence warning setting", () => {
   it("is edited with the assets settings, 1 to 365 days", () => {
-    const d = { lowStockLevel: "2", licenceWarningDays: "0", categories: [] };
+    const d = { lowStockLevel: "2", licenceWarningDays: "0", repairSlaDays: "3", replacementSlaDays: "5", categories: [] };
     expect(settingsErrors(d).licenceWarningDays).toBe("Give 1 to 365 days.");
-    expect(settingsPutOf({ ...d, licenceWarningDays: "45" })).toEqual({ lowStockLevel: 2, licenceWarningDays: 45, categories: [] });
+    expect(settingsPutOf({ ...d, licenceWarningDays: "45" })).toEqual({ lowStockLevel: 2, licenceWarningDays: 45, repairSlaDays: 3, replacementSlaDays: 5, categories: [] });
   });
 });

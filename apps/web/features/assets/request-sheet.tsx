@@ -63,6 +63,11 @@ export function RequestSheet({
           {q.resolutionNote ?? undefined}
         </SheetAlert>
       )}
+      {q.loaner?.overdue && (
+        <SheetAlert tone="warning" title="Loaner overdue">
+          {`${q.loaner.asset.name} was due back on ${longDay(q.loaner.returnBy)}.`}
+        </SheetAlert>
+      )}
       {q.status === "cancelled" && (
         <SheetAlert tone="warning" title="Cancelled">
           {mine ? "You withdrew this request." : `${q.employee.displayName} withdrew this request.`}
@@ -75,6 +80,18 @@ export function RequestSheet({
         {q.asset && <SheetKv k="Asset tag" v={q.asset.tag} mono />}
         <SheetKv k="Type" v={KIND_WORDS[q.kind]} />
         <SheetKv k="Urgency" v={URGENCY_WORDS[q.urgency]} />
+        {/* D-78 (9): the last day of its SLA, and when it closed. */}
+        {q.dueOn && q.status !== "closed" && <SheetKv k="Due by" v={longDay(q.dueOn)} />}
+        {q.closedAt && <SheetKv k="Closed on" v={dayOf(q.closedAt)} />}
+        {/* D-80 (12): the loaner asked for, and the one handed over. */}
+        {q.loaner ? (
+          <>
+            <SheetKv k="Loaner" v={`${q.loaner.asset.name} · ${q.loaner.asset.tag}`} />
+            <SheetKv k={q.loaner.returnedOn ? "Returned" : "Back by"} v={longDay(q.loaner.returnedOn ?? q.loaner.returnBy)} />
+          </>
+        ) : (
+          q.loanerWanted && <SheetKv k="Loaner" v="Asked for; IT hands one over when a device is free." />
+        )}
         {!mine && <SheetKv k="Employee" v={`${q.employee.displayName} · ${q.employee.employeeCode}`} />}
       </SheetSection>
     </>

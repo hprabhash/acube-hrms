@@ -41570,9 +41570,16 @@ paths:
                     resolutionNote: null
                     createdAt: "2026-12-08T04:00:00Z"
                     updatedAt: "2026-12-08T04:00:00Z"
+                    closedAt: null
+                    dueOn: "2026-12-11"
+                    loanerWanted: true
+                    loaner: null
                 page:
                   limit: 25
                   nextCursor: null
+                sla:
+                  repairDays: 3
+                  replacementDays: 5
         "401":
           $ref: "#/components/responses/Unauthorized"
         "409":
@@ -41613,6 +41620,7 @@ paths:
               assetId: 00000000-0000-7000-8000-0000000000fa
               details: Two keys stick on the keyboard
               urgency: normal
+              loanerWanted: true
       responses:
         "201":
           description: Sent to IT.
@@ -41645,6 +41653,10 @@ paths:
                 resolutionNote: null
                 createdAt: "2026-12-08T04:00:00Z"
                 updatedAt: "2026-12-08T04:00:00Z"
+                closedAt: null
+                dueOn: "2026-12-11"
+                loanerWanted: true
+                loaner: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "409":
@@ -41708,6 +41720,10 @@ paths:
                 resolutionNote: null
                 createdAt: "2026-12-08T04:00:00Z"
                 updatedAt: "2026-12-08T04:00:00Z"
+                closedAt: null
+                dueOn: "2026-12-11"
+                loanerWanted: true
+                loaner: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -43613,6 +43629,8 @@ paths:
               example:
                 lowStockLevel: 2
                 licenceWarningDays: 30
+                repairSlaDays: 3
+                replacementSlaDays: 5
                 categories:
                   - id: 00000000-0000-7000-8000-00000000a811
                     name: Mouse
@@ -43690,6 +43708,8 @@ paths:
               example:
                 lowStockLevel: 2
                 licenceWarningDays: 30
+                repairSlaDays: 3
+                replacementSlaDays: 5
                 categories:
                   - id: 00000000-0000-7000-8000-00000000a811
                     name: Mouse
@@ -43840,9 +43860,16 @@ paths:
                     resolutionNote: null
                     createdAt: "2026-12-08T04:00:00Z"
                     updatedAt: "2026-12-08T04:00:00Z"
+                    closedAt: null
+                    dueOn: "2026-12-11"
+                    loanerWanted: true
+                    loaner: null
                 page:
                   limit: 25
                   nextCursor: null
+                sla:
+                  repairDays: 3
+                  replacementDays: 5
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -43916,6 +43943,100 @@ paths:
                 resolutionNote: Booked with the vendor
                 createdAt: "2026-12-08T04:00:00Z"
                 updatedAt: "2026-12-08T04:00:00Z"
+                closedAt: null
+                dueOn: "2026-12-11"
+                loanerWanted: true
+                loaner: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /asset-requests/{requestId}/loaner:
+    parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: handOverAssetLoaner
+      tags:
+        - Assets
+      summary: Hand over a loaner for a repair
+      description: "D-80 (12): for a repair request that asked for one, IT hands an in-stock device (409 not_in_stock) to the requester as an ordinary custody due back on the return-by date, once (409 loaner_given), while the request is open (409 not_open). A request without the ask is a 409 no_loaner_asked. Nobody hands a loaner for their own request (404). The loaner is out until that custody is returned through the asset's return."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.manage
+        scopes:
+          - all
+          - branch
+        resourceCheck: "As for reading: the asset's branch (or an all-branch grant for one without a branch), and for a request the requester's branch. Out of reach is 404."
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: asset_request.loaner_given
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetLoanerHandover"
+            example:
+              assetId: 00000000-0000-7000-8000-0000000000fb
+              returnBy: "2026-12-15"
+              condition: good
+      responses:
+        "200":
+          description: Handed over.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetRequest"
+              example:
+                id: 00000000-0000-7000-8000-0000000000fc
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                kind: repair
+                asset:
+                  id: 00000000-0000-7000-8000-0000000000fa
+                  tag: LAP-0042
+                  name: Lenovo ThinkPad T14 Gen 4
+                  category: laptop
+                details: Two keys stick on the keyboard
+                urgency: normal
+                status: approved
+                resolutionNote: null
+                createdAt: "2026-12-08T04:00:00Z"
+                updatedAt: "2026-12-08T04:00:00Z"
+                closedAt: null
+                dueOn: "2026-12-11"
+                loanerWanted: true
+                loaner:
+                  asset:
+                    id: 00000000-0000-7000-8000-0000000000fb
+                    tag: LAP-0050
+                    name: Dell Latitude 5440
+                    category: laptop
+                  returnBy: "2026-12-15"
+                  returnedOn: null
+                  overdue: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -71919,6 +72040,27 @@ components:
           type: string
           minLength: 3
           maxLength: 500
+    AssetLoaner:
+      type: object
+      required:
+        - asset
+        - returnBy
+        - returnedOn
+        - overdue
+      properties:
+        asset:
+          $ref: "#/components/schemas/AssetRef"
+        returnBy:
+          type: string
+          format: date
+        returnedOn:
+          type:
+            - string
+            - "null"
+          format: date
+        overdue:
+          type: boolean
+          description: Still out after its return-by date (the company's today).
     AssetRequestKind:
       type: string
       enum:
@@ -71956,7 +72098,31 @@ components:
         - resolutionNote
         - createdAt
         - updatedAt
+        - closedAt
+        - dueOn
+        - loanerWanted
+        - loaner
       properties:
+        closedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: D-78 (9) - when it closed, recorded by the database; null until then.
+        dueOn:
+          type:
+            - string
+            - "null"
+          format: date
+          description: "D-78 (9): the day the asset settings' SLA ends, counted in working days (the company's weekly offs left out) from the day it was raised; null for a return, which has none."
+        loanerWanted:
+          type: boolean
+          description: D-80 (12) - the requester asked for a loaner while the device is repaired (repairs only).
+        loaner:
+          description: D-80 (12) - the loaner IT handed over, while it is out or once returned; null before.
+          oneOf:
+            - $ref: "#/components/schemas/AssetLoaner"
+            - type: "null"
         id:
           type: string
           format: uuid
@@ -72036,6 +72202,29 @@ components:
         return:
           type: integer
           minimum: 0
+    AssetRequestResolution:
+      type: object
+      required:
+        - from
+        - closed
+        - averageDays
+        - withinSlaPercent
+      description: "D-78 (9): the requests closed in the last 90 days (from the company's today): how many, their average days from raised to closed (one decimal), and the share closed by their SLA's last day."
+      properties:
+        from:
+          type: string
+          format: date
+        closed:
+          type: integer
+          minimum: 0
+        averageDays:
+          type:
+            - number
+            - "null"
+        withinSlaPercent:
+          type:
+            - integer
+            - "null"
     AssetRequestWeek:
       type: object
       required:
@@ -72051,12 +72240,23 @@ components:
           minimum: 0
     AssetRequestInsights:
       type: object
-      description: "D-77 (UX-E-119): the requests in the caller's reach, whatever the stage filter and the page, raised in each of the last 8 weeks (Monday to Sunday in the company's time zone, this week last) and raised this calendar quarter by kind. How long requests take to resolve is not served: nothing records when a request closed."
+      description: "D-77 (UX-E-119): the requests in the caller's reach, whatever the stage filter and the page, raised in each of the last 8 weeks (Monday to Sunday in the company's time zone, this week last) and raised this calendar quarter by kind; the loaners out and overdue (D-80 (12)); and how long closed requests took against their SLA (D-78 (9))."
       required:
         - weeks
         - quarterFrom
         - quarterKinds
+        - loanersOut
+        - loanersOverdue
+        - resolution
       properties:
+        loanersOut:
+          type: integer
+          minimum: 0
+        loanersOverdue:
+          type: integer
+          minimum: 0
+        resolution:
+          $ref: "#/components/schemas/AssetRequestResolution"
         weeks:
           type: array
           minItems: 8
@@ -72069,11 +72269,23 @@ components:
           description: The first day of the company's current calendar quarter.
         quarterKinds:
           $ref: "#/components/schemas/AssetRequestKindCounts"
+    AssetRequestSla:
+      type: object
+      required:
+        - repairDays
+        - replacementDays
+      description: D-78 (9) - the asset settings' SLAs in working days; new items share the replacement SLA, returns have none.
+      properties:
+        repairDays:
+          type: integer
+        replacementDays:
+          type: integer
     AssetRequestPage:
       type: object
       required:
         - data
         - page
+        - sla
       properties:
         data:
           type: array
@@ -72090,6 +72302,8 @@ components:
         insights:
           description: Only on `GET /asset-requests`, and only on the first page (no cursor).
           $ref: "#/components/schemas/AssetRequestInsights"
+        sla:
+          $ref: "#/components/schemas/AssetRequestSla"
     AssetRequestWrite:
       type: object
       additionalProperties: false
@@ -72111,6 +72325,9 @@ components:
           maxLength: 1000
         urgency:
           $ref: "#/components/schemas/Urgency"
+        loanerWanted:
+          type: boolean
+          description: D-80 (12) - ask for a loaner while the device is repaired; repairs only (422 /loanerWanted otherwise).
     AssetPage:
       type: object
       required:
@@ -72978,10 +73195,22 @@ components:
       required:
         - lowStockLevel
         - licenceWarningDays
+        - repairSlaDays
+        - replacementSlaDays
         - categories
         - source
         - version
       properties:
+        repairSlaDays:
+          type: integer
+          minimum: 1
+          maximum: 60
+          description: D-78 (9) - working days a repair request should take from raised to closed (3).
+        replacementSlaDays:
+          type: integer
+          minimum: 1
+          maximum: 60
+          description: D-78 (9) - working days a replacement or new-item request should take (5).
         lowStockLevel:
           type: integer
           minimum: 0
@@ -73031,6 +73260,16 @@ components:
           type: integer
           minimum: 0
           maximum: 1000
+        repairSlaDays:
+          type: integer
+          minimum: 1
+          maximum: 60
+          description: Left out, it keeps its value.
+        replacementSlaDays:
+          type: integer
+          minimum: 1
+          maximum: 60
+          description: Left out, it keeps its value.
         licenceWarningDays:
           type: integer
           minimum: 1
@@ -73062,6 +73301,23 @@ components:
             - "null"
           maxLength: 1000
           description: Shown to the requester. Required to reject.
+    AssetLoanerHandover:
+      type: object
+      additionalProperties: false
+      required:
+        - assetId
+        - returnBy
+      properties:
+        assetId:
+          type: string
+          format: uuid
+          description: A device in stock (409 not_in_stock).
+        returnBy:
+          type: string
+          format: date
+          description: Today or later (422 /returnBy).
+        condition:
+          $ref: "#/components/schemas/HandoverCondition"
     Hours:
       type: string
       pattern: ^\d{1,8}(\.\d{1,2})?$

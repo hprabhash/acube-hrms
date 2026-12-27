@@ -992,6 +992,25 @@ export function AccessorySettingsForm({
               setDraft({ ...d, licenceWarningDays: e.target.value })
             }
           />
+          {/* D-78 (9): measured from raised to closed, in working days. */}
+          <TextField
+            label="Close a repair within (working days)"
+            hint="IT's target for a repair request, from raised to closed."
+            inputMode="numeric"
+            value={d.repairSlaDays}
+            disabled={off}
+            error={errors.repairSlaDays}
+            onChange={(e) => setDraft({ ...d, repairSlaDays: e.target.value })}
+          />
+          <TextField
+            label="Close a replacement or new item within (working days)"
+            hint="IT's target for a replacement or a new item."
+            inputMode="numeric"
+            value={d.replacementSlaDays}
+            disabled={off}
+            error={errors.replacementSlaDays}
+            onChange={(e) => setDraft({ ...d, replacementSlaDays: e.target.value })}
+          />
         </div>
         <fieldset className="grid gap-3">
           <legend className="mb-1 text-[13px] font-semibold text-ac-fg">

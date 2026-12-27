@@ -893,19 +893,40 @@ func (h *Handlers) AcknowledgeMyAsset(ctx context.Context, req api.AcknowledgeMy
 
 // ---- Requests ----
 
+// D-78 (9), D-80 (12): when it closed, its last SLA day, the loaner asked for and the one handed
+// over (its custody's due date the return-by date; overdue when still out after it).
 const requestCols = `r.id, e.id, e.employee_code, ` + displayName + `, r.kind, a.id, a.tag, a.name, a.category, r.details, r.urgency, r.status,
-	r.resolution_note, r.created_at, r.updated_at FROM asset_requests r
+	r.resolution_note, r.created_at, r.updated_at, r.closed_at, app.asset_request_due(r.kind, r.created_at), r.loaner_wanted,
+	la.id, la.tag, la.name, la.category, lc.due_on, lc.returned_on,
+	coalesce(lc.returned_on IS NULL AND lc.due_on < (now() AT TIME ZONE (SELECT t.timezone FROM tenants t WHERE t.id = r.tenant_id))::date, false)
+	FROM asset_requests r
 	JOIN employees e ON e.tenant_id = r.tenant_id AND e.id = r.employee_id
-	LEFT JOIN assets a ON a.tenant_id = r.tenant_id AND a.id = r.asset_id`
+	LEFT JOIN assets a ON a.tenant_id = r.tenant_id AND a.id = r.asset_id
+	LEFT JOIN asset_custody lc ON lc.tenant_id = r.tenant_id AND lc.id = r.loaner_custody_id
+	LEFT JOIN assets la ON la.tenant_id = lc.tenant_id AND la.id = lc.asset_id`
 
 func scanRequest(row pgx.Row) (api.AssetRequest, error) {
 	var r api.AssetRequest
 	var kind, urgency, status string
 	var aid *openapi_types.UUID
 	var tag, name, cat *string
+	var due, lDue, lBack *time.Time
+	var lid *openapi_types.UUID
+	var lTag, lName, lCat *string
+	var overdue bool
 	if err := row.Scan(&r.Id, &r.Employee.Id, &r.Employee.EmployeeCode, &r.Employee.DisplayName, &kind, &aid, &tag, &name, &cat, &r.Details, &urgency, &status,
-		&r.ResolutionNote, &r.CreatedAt, &r.UpdatedAt); err != nil {
+		&r.ResolutionNote, &r.CreatedAt, &r.UpdatedAt, &r.ClosedAt, &due, &r.LoanerWanted, &lid, &lTag, &lName, &lCat, &lDue, &lBack, &overdue); err != nil {
 		return r, err
+	}
+	if due != nil {
+		r.DueOn = &openapi_types.Date{Time: *due}
+	}
+	if lid != nil && lTag != nil && lDue != nil {
+		r.Loaner = &api.AssetLoaner{Asset: api.AssetRef{Id: *lid, Tag: *lTag, Name: *lName, Category: api.AssetCategory(*lCat)},
+			ReturnBy: openapi_types.Date{Time: *lDue}, Overdue: overdue}
+		if lBack != nil {
+			r.Loaner.ReturnedOn = &openapi_types.Date{Time: *lBack}
+		}
 	}
 	r.Kind, r.Urgency, r.Status = api.AssetRequestKind(kind), api.Urgency(urgency), api.AssetRequestStatus(status)
 	if aid != nil && tag != nil {
@@ -973,7 +994,10 @@ func (h *Handlers) ListMyAssetRequests(ctx context.Context, req api.ListMyAssetR
 		if err != nil {
 			return err
 		}
-		out, err = pageRequests(ctx, tx, []string{"r.employee_id = $1"}, []any{me}, req.Params.Cursor, req.Params.Limit)
+		if out, err = pageRequests(ctx, tx, []string{"r.employee_id = $1"}, []any{me}, req.Params.Cursor, req.Params.Limit); err != nil {
+			return err
+		}
+		out.Sla, err = requestSla(ctx, tx)
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
@@ -1019,9 +1043,14 @@ func (h *Handlers) CreateAssetRequest(ctx context.Context, req api.CreateAssetRe
 			}
 			asset = in.AssetId
 		}
+		// D-80 (12): a loaner is asked for with a repair only.
+		loaner := in.LoanerWanted != nil && *in.LoanerWanted
+		if loaner && in.Kind != api.AssetRequestKindRepair {
+			return module.Invalid("/loanerWanted", "repairs_only", "A loaner comes with a repair only.")
+		}
 		var id openapi_types.UUID
-		if err := tx.QueryRow(ctx, `INSERT INTO asset_requests (tenant_id, employee_id, kind, asset_id, details, urgency) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-			b.TenantID, me, string(in.Kind), asset, details, string(urgency)).Scan(&id); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO asset_requests (tenant_id, employee_id, kind, asset_id, details, urgency, loaner_wanted) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+			b.TenantID, me, string(in.Kind), asset, details, string(urgency), loaner).Scan(&id); err != nil {
 			return err
 		}
 		if out, err = readRequest(ctx, tx, id); err != nil {
@@ -1098,6 +1127,9 @@ func (h *Handlers) ListAssetRequests(ctx context.Context, req api.ListAssetReque
 		if out, err = pageRequests(ctx, tx, where, args, p.Cursor, p.Limit); err != nil {
 			return err
 		}
+		if out.Sla, err = requestSla(ctx, tx); err != nil {
+			return err
+		}
 		out.StatusCounts, out.KindCounts, err = requestCounts(ctx, tx, stages)
 		if err != nil {
 			return err
@@ -1112,6 +1144,95 @@ func (h *Handlers) ListAssetRequests(ctx context.Context, req api.ListAssetReque
 		return pr, err
 	}
 	return api.ListAssetRequests200JSONResponse{Body: out}, nil
+}
+
+// requestSla is the company's request SLAs in working days (D-78 (9)).
+func requestSla(ctx context.Context, tx db.Tx) (api.AssetRequestSla, error) {
+	var s api.AssetRequestSla
+	err := tx.QueryRow(ctx, `SELECT repair_days, replacement_days FROM app.asset_request_slas()`).Scan(&s.RepairDays, &s.ReplacementDays)
+	return s, err
+}
+
+// HandOverAssetLoaner is D-80 (12): IT hands an in-stock device to the requester of an open repair
+// that asked for a loaner, as their custody due back on the return-by date, and links it once.
+func (h *Handlers) HandOverAssetLoaner(ctx context.Context, req api.HandOverAssetLoanerRequestObject) (api.HandOverAssetLoanerResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("assets: no body")
+	}
+	in := *req.Body
+	var out api.AssetRequest
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needAssetManage(ctx, tx); err != nil {
+			return err
+		}
+		var status string
+		var emp openapi_types.UUID
+		var wanted, given, mine, manages bool
+		err := tx.QueryRow(ctx, `SELECT status, employee_id, loaner_wanted, loaner_custody_id IS NOT NULL, app.bound_user_is_employee(employee_id),
+			app.bound_user_covers_employee('assets.manage', employee_id) FROM asset_requests WHERE id = $1 FOR UPDATE`, req.RequestId).
+			Scan(&status, &emp, &wanted, &given, &mine, &manages)
+		if errors.Is(err, pgx.ErrNoRows) || mine {
+			return module.NotFound()
+		}
+		if err != nil {
+			return err
+		}
+		if !manages {
+			return module.Refuse(httpx.Forbidden())
+		}
+		switch {
+		case !wanted:
+			return module.Conflict("no_loaner_asked", "This request did not ask for a loaner.")
+		case given:
+			return module.Conflict("loaner_given", "A loaner has already been handed over for this request.")
+		case status != "submitted" && status != "approved" && status != "with_vendor" && status != "ready":
+			return module.Conflict("not_open", "The request is no longer open.")
+		}
+		today, err := assetToday(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if in.ReturnBy.Before(today) {
+			return module.Invalid("/returnBy", "past", "The return-by date is today or later.")
+		}
+		if err := reachAsset(ctx, tx, in.AssetId, true); err != nil {
+			return err
+		}
+		st, err := lockAsset(ctx, tx, in.AssetId)
+		if err != nil {
+			return err
+		}
+		if st != "in_stock" {
+			return module.Conflict("not_in_stock", "Only a device in stock can be handed over.")
+		}
+		cond := api.HandoverConditionGood
+		if in.Condition != nil {
+			cond = *in.Condition
+		}
+		on := openapi_types.Date{Time: today}
+		cid, err := handOver(ctx, tx, b, in.AssetId, emp, on, string(cond), &in.ReturnBy)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE asset_requests SET loaner_custody_id = $2 WHERE id = $1`, req.RequestId, cid); err != nil {
+			return err
+		}
+		if out, err = readRequest(ctx, tx, req.RequestId); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "asset_request.loaner_given", "asset_request", req.RequestId.String())
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.HandOverAssetLoaner200JSONResponse{Body: out}, nil
+}
+
+// assetToday is the company's today.
+func assetToday(ctx context.Context, tx db.Tx) (time.Time, error) {
+	var d time.Time
+	err := tx.QueryRow(ctx, `SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t WHERE t.id = app.current_tenant_id()`).Scan(&d)
+	return d, err
 }
 
 // next lists the stages a request may move to from each stage (IMP-069; X-27 open).

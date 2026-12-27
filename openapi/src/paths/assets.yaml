@@ -166,6 +166,10 @@ _request: &request
   resolutionNote: null
   createdAt: "2026-12-08T04:00:00Z"
   updatedAt: "2026-12-08T04:00:00Z"
+  closedAt: null
+  dueOn: "2026-12-11"
+  loanerWanted: true
+  loaner: null
 _assetWrite: &assetWrite
   tag: LAP-0042
   category: laptop
@@ -246,7 +250,7 @@ me-asset-requests:
           application/json:
             schema:
               $ref: "../components/assets.yaml#/AssetRequestPage"
-            example: { data: [*request], page: { limit: 25, nextCursor: null } }
+            example: { data: [*request], page: { limit: 25, nextCursor: null }, sla: { repairDays: 3, replacementDays: 5 } }
       "409": *r409
       "422": *r422
   post:
@@ -269,7 +273,7 @@ me-asset-requests:
         application/json:
           schema:
             $ref: "../components/assets.yaml#/AssetRequestWrite"
-          example: { kind: repair, assetId: 00000000-0000-7000-8000-0000000000fa, details: Two keys stick on the keyboard, urgency: normal }
+          example: { kind: repair, assetId: 00000000-0000-7000-8000-0000000000fa, details: Two keys stick on the keyboard, urgency: normal, loanerWanted: true }
     responses:
       <<: *self
       "201":
@@ -796,7 +800,49 @@ asset-requests:
           application/json:
             schema:
               $ref: "../components/assets.yaml#/AssetRequestPage"
-            example: { data: [*request], page: { limit: 25, nextCursor: null } }
+            example: { data: [*request], page: { limit: 25, nextCursor: null }, sla: { repairDays: 3, replacementDays: 5 } }
+      "422": *r422
+
+asset-request-loaner:
+  parameters:
+    - *requestIdParam
+  post:
+    operationId: handOverAssetLoaner
+    tags: [Assets]
+    summary: Hand over a loaner for a repair
+    description: >-
+      D-80 (12): for a repair request that asked for one, IT hands an in-stock device (409 not_in_stock)
+      to the requester as an ordinary custody due back on the return-by date, once (409 loaner_given),
+      while the request is open (409 not_open). A request without the ask is a 409 no_loaner_asked.
+      Nobody hands a loaner for their own request (404). The loaner is out until that custody is
+      returned through the asset's return.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: asset_request.loaner_given
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/assets.yaml#/AssetLoanerHandover"
+          example: { assetId: 00000000-0000-7000-8000-0000000000fb, returnBy: "2026-12-15", condition: good }
+    responses:
+      <<: *guarded
+      "200":
+        description: Handed over.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetRequest"
+            example:
+              <<: *request
+              status: approved
+              loaner: { asset: { id: 00000000-0000-7000-8000-0000000000fb, tag: LAP-0050, name: Dell Latitude 5440, category: laptop }, returnBy: "2026-12-15", returnedOn: null, overdue: false }
+      "404": *r404
+      "409": *r409
       "422": *r422
 
 asset-request-advance:

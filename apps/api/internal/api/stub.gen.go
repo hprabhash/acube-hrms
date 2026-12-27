@@ -124,6 +124,10 @@ func (Unserved) AdvanceAssetRequest(context.Context, AdvanceAssetRequestRequestO
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) HandOverAssetLoaner(context.Context, HandOverAssetLoanerRequestObject) (HandOverAssetLoanerResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetAssetSummary(context.Context, GetAssetSummaryRequestObject) (GetAssetSummaryResponseObject, error) {
 	return nil, ErrNotImplemented
 }

@@ -6782,6 +6782,12 @@ type AccessorySettings struct {
 	LicenceWarningDays int `json:"licenceWarningDays"`
 	LowStockLevel      int `json:"lowStockLevel"`
 
+	// RepairSlaDays D-78 (9) - working days a repair request should take from raised to closed (3).
+	RepairSlaDays int `json:"repairSlaDays"`
+
+	// ReplacementSlaDays D-78 (9) - working days a replacement or new-item request should take (5).
+	ReplacementSlaDays int `json:"replacementSlaDays"`
+
 	// Source The source of the values in force (the latest version's, else the owner's default).
 	Source string `json:"source"`
 
@@ -6797,6 +6803,12 @@ type AccessorySettingsPut struct {
 	// LicenceWarningDays Left out, it is unchanged (Z-37b).
 	LicenceWarningDays *int `json:"licenceWarningDays,omitempty"`
 	LowStockLevel      int  `json:"lowStockLevel"`
+
+	// RepairSlaDays Left out, it keeps its value.
+	RepairSlaDays *int `json:"repairSlaDays,omitempty"`
+
+	// ReplacementSlaDays Left out, it keeps its value.
+	ReplacementSlaDays *int `json:"replacementSlaDays,omitempty"`
 }
 
 // AccessoryWrite defines model for AccessoryWrite.
@@ -7625,6 +7637,26 @@ type AssetImportResult struct {
 	Rows int `json:"rows"`
 }
 
+// AssetLoaner defines model for AssetLoaner.
+type AssetLoaner struct {
+	Asset AssetRef `json:"asset"`
+
+	// Overdue Still out after its return-by date (the company's today).
+	Overdue    bool                `json:"overdue"`
+	ReturnBy   openapi_types.Date  `json:"returnBy"`
+	ReturnedOn *openapi_types.Date `json:"returnedOn"`
+}
+
+// AssetLoanerHandover defines model for AssetLoanerHandover.
+type AssetLoanerHandover struct {
+	// AssetId A device in stock (409 not_in_stock).
+	AssetId   openapi_types.UUID `json:"assetId"`
+	Condition *HandoverCondition `json:"condition,omitempty"`
+
+	// ReturnBy Today or later (422 /returnBy).
+	ReturnBy openapi_types.Date `json:"returnBy"`
+}
+
 // AssetMaintenance defines model for AssetMaintenance.
 type AssetMaintenance struct {
 	// Cost Rupees, exact decimal as a string.
@@ -7724,15 +7756,27 @@ type AssetReportHolder struct {
 
 // AssetRequest defines model for AssetRequest.
 type AssetRequest struct {
-	Asset     *AssetRef `json:"asset"`
-	CreatedAt time.Time `json:"createdAt"`
-	Details   string    `json:"details"`
+	Asset *AssetRef `json:"asset"`
+
+	// ClosedAt D-78 (9) - when it closed, recorded by the database; null until then.
+	ClosedAt  *time.Time `json:"closedAt"`
+	CreatedAt time.Time  `json:"createdAt"`
+	Details   string     `json:"details"`
+
+	// DueOn D-78 (9): the day the asset settings' SLA ends, counted in working days (the company's weekly offs left out) from the day it was raised; null for a return, which has none.
+	DueOn *openapi_types.Date `json:"dueOn"`
 
 	// Employee A reference to an employee, with display fields only.
-	Employee       PersonRef          `json:"employee"`
-	Id             openapi_types.UUID `json:"id"`
-	Kind           AssetRequestKind   `json:"kind"`
-	ResolutionNote *string            `json:"resolutionNote"`
+	Employee PersonRef          `json:"employee"`
+	Id       openapi_types.UUID `json:"id"`
+	Kind     AssetRequestKind   `json:"kind"`
+
+	// Loaner D-80 (12) - the loaner IT handed over, while it is out or once returned; null before.
+	Loaner *AssetLoaner `json:"loaner"`
+
+	// LoanerWanted D-80 (12) - the requester asked for a loaner while the device is repaired (repairs only).
+	LoanerWanted   bool    `json:"loanerWanted"`
+	ResolutionNote *string `json:"resolutionNote"`
 
 	// Status submitted → approved, rejected or cancelled (by the requester); approved → with_vendor, ready or closed; with_vendor → ready; ready → closed.
 	Status    AssetRequestStatus `json:"status"`
@@ -7750,12 +7794,18 @@ type AssetRequestAdvance struct {
 // AssetRequestAdvanceStatus defines model for AssetRequestAdvance.Status.
 type AssetRequestAdvanceStatus string
 
-// AssetRequestInsights D-77 (UX-E-119): the requests in the caller's reach, whatever the stage filter and the page, raised in each of the last 8 weeks (Monday to Sunday in the company's time zone, this week last) and raised this calendar quarter by kind. How long requests take to resolve is not served: nothing records when a request closed.
+// AssetRequestInsights D-77 (UX-E-119): the requests in the caller's reach, whatever the stage filter and the page, raised in each of the last 8 weeks (Monday to Sunday in the company's time zone, this week last) and raised this calendar quarter by kind; the loaners out and overdue (D-80 (12)); and how long closed requests took against their SLA (D-78 (9)).
 type AssetRequestInsights struct {
+	LoanersOut     int `json:"loanersOut"`
+	LoanersOverdue int `json:"loanersOverdue"`
+
 	// QuarterFrom The first day of the company's current calendar quarter.
 	QuarterFrom  openapi_types.Date     `json:"quarterFrom"`
 	QuarterKinds AssetRequestKindCounts `json:"quarterKinds"`
-	Weeks        []AssetRequestWeek     `json:"weeks"`
+
+	// Resolution D-78 (9): the requests closed in the last 90 days (from the company's today): how many, their average days from raised to closed (one decimal), and the share closed by their SLA's last day.
+	Resolution AssetRequestResolution `json:"resolution"`
+	Weeks      []AssetRequestWeek     `json:"weeks"`
 }
 
 // AssetRequestKind defines model for AssetRequestKind.
@@ -7780,8 +7830,25 @@ type AssetRequestPage struct {
 	KindCounts *AssetRequestKindCounts `json:"kindCounts,omitempty"`
 	Page       PageInfo                `json:"page"`
 
+	// Sla D-78 (9) - the asset settings' SLAs in working days; new items share the replacement SLA, returns have none.
+	Sla AssetRequestSla `json:"sla"`
+
 	// StatusCounts Only on `GET /asset-requests`: the requests in the caller's reach by stage, whatever the stage filter and the page.
 	StatusCounts *AssetRequestStatusCounts `json:"statusCounts,omitempty"`
+}
+
+// AssetRequestResolution D-78 (9): the requests closed in the last 90 days (from the company's today): how many, their average days from raised to closed (one decimal), and the share closed by their SLA's last day.
+type AssetRequestResolution struct {
+	AverageDays      *float32           `json:"averageDays"`
+	Closed           int                `json:"closed"`
+	From             openapi_types.Date `json:"from"`
+	WithinSlaPercent *int               `json:"withinSlaPercent"`
+}
+
+// AssetRequestSla D-78 (9) - the asset settings' SLAs in working days; new items share the replacement SLA, returns have none.
+type AssetRequestSla struct {
+	RepairDays      int `json:"repairDays"`
+	ReplacementDays int `json:"replacementDays"`
 }
 
 // AssetRequestStatus submitted → approved, rejected or cancelled (by the requester); approved → with_vendor, ready or closed; with_vendor → ready; ready → closed.
@@ -7812,7 +7879,10 @@ type AssetRequestWrite struct {
 	AssetId *openapi_types.UUID `json:"assetId"`
 	Details string              `json:"details"`
 	Kind    AssetRequestKind    `json:"kind"`
-	Urgency *Urgency            `json:"urgency,omitempty"`
+
+	// LoanerWanted D-80 (12) - ask for a loaner while the device is repaired; repairs only (422 /loanerWanted otherwise).
+	LoanerWanted *bool    `json:"loanerWanted,omitempty"`
+	Urgency      *Urgency `json:"urgency,omitempty"`
 }
 
 // AssetReturn defines model for AssetReturn.
@@ -22166,6 +22236,9 @@ type ExportAssetRequestsJSONRequestBody = ListExportRequest
 // AdvanceAssetRequestJSONRequestBody defines body for AdvanceAssetRequest for application/json ContentType.
 type AdvanceAssetRequestJSONRequestBody = AssetRequestAdvance
 
+// HandOverAssetLoanerJSONRequestBody defines body for HandOverAssetLoaner for application/json ContentType.
+type HandOverAssetLoanerJSONRequestBody = AssetLoanerHandover
+
 // CreateAssetJSONRequestBody defines body for CreateAsset for application/json ContentType.
 type CreateAssetJSONRequestBody = AssetWrite
 
@@ -23494,6 +23567,9 @@ type ServerInterface interface {
 	// AdvanceAssetRequest Move a request to its next stage
 	// (POST /asset-requests/{requestId}/advance)
 	AdvanceAssetRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
+	// HandOverAssetLoaner Hand over a loaner for a repair
+	// (POST /asset-requests/{requestId}/loaner)
+	HandOverAssetLoaner(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
 	// GetAssetSummary Inventory figures
 	// (GET /asset-summary)
 	GetAssetSummary(w http.ResponseWriter, r *http.Request, params GetAssetSummaryParams)
@@ -25653,6 +25729,12 @@ func (_ Unimplemented) ExportAssetRequests(w http.ResponseWriter, r *http.Reques
 // AdvanceAssetRequest Move a request to its next stage
 // (POST /asset-requests/{requestId}/advance)
 func (_ Unimplemented) AdvanceAssetRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// HandOverAssetLoaner Hand over a loaner for a repair
+// (POST /asset-requests/{requestId}/loaner)
+func (_ Unimplemented) HandOverAssetLoaner(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -30513,6 +30595,32 @@ func (siw *ServerInterfaceWrapper) AdvanceAssetRequest(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdvanceAssetRequest(w, r, requestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// HandOverAssetLoaner operation middleware
+func (siw *ServerInterfaceWrapper) HandOverAssetLoaner(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", chi.URLParam(r, "requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.HandOverAssetLoaner(w, r, requestId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -54114,6 +54222,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/asset-requests/{requestId}/advance", wrapper.AdvanceAssetRequest)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/asset-requests/{requestId}/loaner", wrapper.HandOverAssetLoaner)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/clients", wrapper.ListClients)
 	})
 	r.Group(func(r chi.Router) {
@@ -60673,6 +60784,249 @@ type AdvanceAssetRequestdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response AdvanceAssetRequestdefaultApplicationProblemPlusJSONResponse) VisitAdvanceAssetRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HandOverAssetLoanerRequestObject struct {
+	RequestId openapi_types.UUID `json:"requestId"`
+	Body      *HandOverAssetLoanerJSONRequestBody
+}
+
+type HandOverAssetLoanerResponseObject interface {
+	VisitHandOverAssetLoanerResponse(w http.ResponseWriter) error
+}
+
+type HandOverAssetLoaner200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type HandOverAssetLoaner200JSONResponse struct {
+	Body    AssetRequest
+	Headers HandOverAssetLoaner200ResponseHeaders
+}
+
+func (response HandOverAssetLoaner200JSONResponse) VisitHandOverAssetLoanerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HandOverAssetLoaner401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response HandOverAssetLoaner401ApplicationProblemPlusJSONResponse) VisitHandOverAssetLoanerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HandOverAssetLoaner403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response HandOverAssetLoaner403ApplicationProblemPlusJSONResponse) VisitHandOverAssetLoanerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HandOverAssetLoaner404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response HandOverAssetLoaner404ApplicationProblemPlusJSONResponse) VisitHandOverAssetLoanerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HandOverAssetLoaner409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response HandOverAssetLoaner409ApplicationProblemPlusJSONResponse) VisitHandOverAssetLoanerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HandOverAssetLoaner422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response HandOverAssetLoaner422ApplicationProblemPlusJSONResponse) VisitHandOverAssetLoanerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HandOverAssetLoaner429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response HandOverAssetLoaner429ApplicationProblemPlusJSONResponse) VisitHandOverAssetLoanerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HandOverAssetLoanerdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response HandOverAssetLoanerdefaultApplicationProblemPlusJSONResponse) VisitHandOverAssetLoanerResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -199366,6 +199720,9 @@ type StrictServerInterface interface {
 	// AdvanceAssetRequest Move a request to its next stage
 	// (POST /asset-requests/{requestId}/advance)
 	AdvanceAssetRequest(ctx context.Context, request AdvanceAssetRequestRequestObject) (AdvanceAssetRequestResponseObject, error)
+	// HandOverAssetLoaner Hand over a loaner for a repair
+	// (POST /asset-requests/{requestId}/loaner)
+	HandOverAssetLoaner(ctx context.Context, request HandOverAssetLoanerRequestObject) (HandOverAssetLoanerResponseObject, error)
 	// GetAssetSummary Inventory figures
 	// (GET /asset-summary)
 	GetAssetSummary(ctx context.Context, request GetAssetSummaryRequestObject) (GetAssetSummaryResponseObject, error)
@@ -202230,6 +202587,39 @@ func (sh *strictHandler) AdvanceAssetRequest(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AdvanceAssetRequestResponseObject); ok {
 		if err := validResponse.VisitAdvanceAssetRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// HandOverAssetLoaner operation middleware
+func (sh *strictHandler) HandOverAssetLoaner(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	var request HandOverAssetLoanerRequestObject
+
+	request.RequestId = requestId
+
+	var body HandOverAssetLoanerJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.HandOverAssetLoaner(ctx, request.(HandOverAssetLoanerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "HandOverAssetLoaner")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(HandOverAssetLoanerResponseObject); ok {
+		if err := validResponse.VisitHandOverAssetLoanerResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -194,6 +194,7 @@ describe("MyAssets", () => {
       assetId: "a1",
       details: "Screen flickers",
       urgency: "normal",
+      loanerWanted: false,
     });
     expect(sent?.headers.get("Idempotency-Key")).toBeTruthy();
   });

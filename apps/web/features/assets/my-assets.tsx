@@ -4,7 +4,7 @@
 // Provisional rules (IMP-069): IT moves requests itself; no approval chain (X-27).
 // The request history (MyAssets.dc.html L1079-1372; UX-E-116) has the kit's Filter (type, status) and
 // Sort, a Details sheet per request with Withdraw while IT has not picked it up, and the table foot.
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { ChevronRight, CircleCheck, Clock, Laptop, Layers, Monitor, Package, Plus, RefreshCw, Search, Shield, Smartphone, Tablet, TriangleAlert, Undo2, Wrench, Check, Send } from "lucide-react";
 import {
@@ -23,6 +23,7 @@ import {
 } from "@/components/app/kit";
 import { HkKpi, KpiStrip } from "@/features/helpdesk/helpdesk-parts";
 import { FormDrawer, Segmented, TextAreaField } from "@/components/app/form-drawer";
+import { Switch } from "@/components/ui/switch";
 import { FilterMenu, type FilterField, type FilterValue } from "@/components/app/filter-menu";
 import { SortMenu, type SortValue } from "@/components/app/sort-menu";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
@@ -30,7 +31,6 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { toasts } from "@/components/app/toast";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
-import { allPages } from "@/features/leave/leave-client";
 import { sheetButton } from "./record-sheet";
 import { RequestSheet } from "./request-sheet";
 import { FilterChips, TableFoot, pageOf } from "./table-parts";
@@ -46,7 +46,7 @@ import {
   cancelRequest,
   longDay,
   myAssets,
-  myRequests,
+  allMyRequests,
   requestTone,
   warranty,
   type AssetCategory,
@@ -186,7 +186,7 @@ function sortRequests(rows: readonly AssetRequest[], sort: SortValue): AssetRequ
 export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
   const [devices, reloadDevices] = useLoad(() => myAssets(api), [api]);
   // Every page of the person's own requests, so the counts, the search and the foot cover them all.
-  const [requests, reloadRequests] = useLoad(() => allPages((c) => myRequests(api, c)), [api]);
+  const [requests, reloadRequests] = useLoad(() => allMyRequests(api), [api]);
   const [busy, setBusy] = useState<string | null>(null);
   const [asking, setAsking] = useState<{
     kind: AssetRequestKind;
@@ -659,6 +659,7 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
           api={api}
           held={held}
           start={asking}
+          sla={requests.kind === "ok" ? requests.data.sla : null}
           onClose={() => setAsking(null)}
           onDone={(q) => {
             setAsking(null);
@@ -679,12 +680,15 @@ function AskDialog({
   api,
   held,
   start,
+  sla,
   onClose,
   onDone,
 }: {
   api: ApiClient;
   held: readonly MyAsset[];
   start: { kind: AssetRequestKind; assetId?: string };
+  /** The company's SLAs in working days (D-78 (9)), when the list has loaded. */
+  sla?: { repairDays: number; replacementDays: number } | null;
   onClose: () => void;
   onDone: (q: AssetRequest) => void;
 }) {
@@ -692,6 +696,8 @@ function AskDialog({
   const [assetId, setAssetId] = useState(start.assetId ?? "");
   const [details, setDetails] = useState("");
   const [urgency, setUrgency] = useState<Urgency>("normal");
+  const [loaner, setLoaner] = useState(false);
+  const loanerId = useId();
   const [errors, setErrors] = useState<{ assetId?: string; details?: string }>(
     {},
   );
@@ -712,6 +718,8 @@ function AskDialog({
       assetId: needsDevice ? assetId : null,
       details: details.trim(),
       urgency,
+      // D-80 (12): a loaner comes with a repair only.
+      ...(kind === "repair" ? { loanerWanted: loaner } : {}),
     });
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
@@ -781,6 +789,16 @@ function AskDialog({
         options={(["low", "normal", "high"] as const).map((u) => ({ value: u, label: URGENCY_WORDS[u] }))}
         onChange={setUrgency}
       />
+      {kind === "repair" && (
+        // The design's loaner toggle (L2667; D-80 (12)): IT hands a free device over while it's fixed.
+        <label htmlFor={loanerId} className="flex cursor-pointer items-center gap-3 rounded-lg border border-ac-border bg-ac-surface-2 px-3 py-2.5">
+          <span className="flex-1 text-[13px] text-ac-fg">I need a loaner while it&apos;s fixed</span>
+          <Switch id={loanerId} checked={loaner} onCheckedChange={setLoaner} />
+        </label>
+      )}
+      {sla && kind !== "return" && (
+        <p className="text-[12px] text-ac-muted">{`IT aims to close ${kind === "repair" ? "a repair" : kind === "replacement" ? "a replacement" : "a new item"} within ${kind === "repair" ? sla.repairDays : sla.replacementDays} working days.`}</p>
+      )}
     </FormDrawer>
   );
 }

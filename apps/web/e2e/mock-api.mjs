@@ -1272,6 +1272,11 @@ const assetRequest = (
   resolutionNote: note,
   createdAt: `2026-12-${day}T04:30:00Z`,
   updatedAt: `2026-12-${day}T04:30:00Z`,
+  // D-78 (9), D-80 (12): when it closed, its last SLA day, and a loaner asked for with a repair.
+  closedAt: status === "closed" ? `2026-12-${day}T09:30:00Z` : null,
+  dueOn: kind === "return" ? null : `2026-12-${String(Math.min(31, Number(day) + (kind === "repair" ? 3 : 5))).padStart(2, "0")}`,
+  loanerWanted: kind === "repair",
+  loaner: null,
 });
 const ASSET_REQUESTS = [
   assetRequest(
@@ -3451,6 +3456,7 @@ Object.assign(LISTS, {
   "/api/v1/me/asset-requests": {
     data: ASSET_REQUESTS.filter((r) => r.employee === AS_HOLDER),
     page: { limit: 25, nextCursor: null },
+    sla: { repairDays: 3, replacementDays: 5 },
   },
   "/api/v1/assets": { data: ASSETS, page: { limit: 25, nextCursor: null } },
   [`/api/v1/assets/${id(1601)}`]: {
@@ -3477,6 +3483,7 @@ Object.assign(LISTS, {
     // request whatever the stage asked, so the kinds are counted over all of them.
     statusCounts: Object.fromEntries(["submitted", "approved", "rejected", "with_vendor", "ready", "closed", "cancelled"].map((s) => [s, ASSET_REQUESTS.filter((r) => r.status === s).length])),
     kindCounts: Object.fromEntries(["new_item", "repair", "replacement", "return"].map((k) => [k, ASSET_REQUESTS.filter((r) => r.kind === k).length])),
+    sla: { repairDays: 3, replacementDays: 5 },
   },
   // UX-E-100, 101, 105, 107: the inventory's figures, counted from the devices above; the two
   // licences are those of /api/v1/licences below.
@@ -3547,6 +3554,8 @@ Object.assign(LISTS, {
   "/api/v1/accessory-settings": {
     lowStockLevel: 2,
     licenceWarningDays: 30,
+    repairSlaDays: 3,
+    replacementSlaDays: 5,
     categories: [
       { id: ACC_MOUSE, name: "Mouse", active: true, items: 1 },
       { id: ACC_HEADSET, name: "Headset", active: true, items: 1 },

@@ -3,7 +3,7 @@
 // over; the holder acknowledges; IT moves requests through stages with no approval chain.
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { call, type Result } from "@/lib/api-result";
-import type { Page } from "@/features/leave/leave-client";
+import { allPages, type Page } from "@/features/leave/leave-client";
 
 export type Asset = Schemas["Asset"];
 export type AssetDetail = Schemas["AssetDetail"];
@@ -61,6 +61,19 @@ export const myRequests = async (api: ApiClient, cursor?: string) =>
       }),
     ),
   );
+/** The person's requests, every page, with the company's SLAs from the first (D-78 (9)). */
+export async function allMyRequests(api: ApiClient): Promise<Result<Page<AssetRequest> & { sla: AssetRequestSla | null }>> {
+  let sla: AssetRequestSla | null = null;
+  const r = await allPages<AssetRequest>(async (cursor) => {
+    const got = await call<Schemas["AssetRequestPage"]>(() =>
+      api.GET("/me/asset-requests", { params: { query: { limit: 25, ...(cursor ? { cursor } : {}) } } }),
+    );
+    if (got.kind === "ok" && !cursor) sla = got.data.sla ?? null;
+    return page<AssetRequest>(got);
+  });
+  return r.kind === "ok" ? { kind: "ok", data: { ...r.data, sla } } : r;
+}
+export type AssetRequestSla = Schemas["AssetRequestSla"];
 export const askIT = (api: ApiClient, body: Schemas["AssetRequestWrite"]) =>
   call<AssetRequest>(() =>
     api.POST("/me/asset-requests", { params: { header: key() }, body }),
@@ -244,6 +257,8 @@ export type RequestPage = Page<AssetRequest> & {
   kindCounts?: Schemas["AssetRequestKindCounts"];
   /** D-77 (UX-E-119): requests per week for the last 8 weeks and this quarter's by kind. */
   insights?: Schemas["AssetRequestInsights"];
+  /** D-78 (9): the company's SLAs in working days. */
+  sla?: Schemas["AssetRequestSla"];
 };
 /** `stages` asks for the requests in any of them; none asks for every stage. */
 export const listRequests = async (
@@ -272,6 +287,7 @@ export const listRequests = async (
           ...(r.data.statusCounts ? { statusCounts: r.data.statusCounts } : {}),
           ...(r.data.kindCounts ? { kindCounts: r.data.kindCounts } : {}),
           ...(r.data.insights ? { insights: r.data.insights } : {}),
+          ...(r.data.sla ? { sla: r.data.sla } : {}),
         },
       }
     : r;
@@ -286,6 +302,12 @@ export const advanceRequest = (
       params: { path: { requestId } },
       body,
     }),
+  );
+
+/** D-80 (12): IT hands an in-stock device over as the requester's loaner until the return-by date. */
+export const handOverLoaner = (api: ApiClient, requestId: string, body: Schemas["AssetLoanerHandover"]) =>
+  call<AssetRequest>(() =>
+    api.POST("/asset-requests/{requestId}/loaner", { params: { path: { requestId } }, body }),
   );
 
 // ---- Words ----

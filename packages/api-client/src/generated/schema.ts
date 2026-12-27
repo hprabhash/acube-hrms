@@ -487,6 +487,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/asset-requests/{requestId}/loaner": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Hand over a loaner for a repair
+         * @description D-80 (12): for a repair request that asked for one, IT hands an in-stock device (409 not_in_stock) to the requester as an ordinary custody due back on the return-by date, once (409 loaner_given), while the request is open (409 not_open). A request without the ask is a 409 no_loaner_asked. Nobody hands a loaner for their own request (404). The loaner is out until that custody is returned through the asset's return.
+         */
+        readonly post: operations["handOverAssetLoaner"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/asset-requests/exports": {
         readonly parameters: {
             readonly query?: never;
@@ -12385,6 +12407,10 @@ export type components = {
             /** @description How many days before a licence expires its managers are warned (Z-37b; 30, a provisional default). */
             readonly licenceWarningDays: number;
             readonly lowStockLevel: number;
+            /** @description D-78 (9) - working days a repair request should take from raised to closed (3). */
+            readonly repairSlaDays: number;
+            /** @description D-78 (9) - working days a replacement or new-item request should take (5). */
+            readonly replacementSlaDays: number;
             /** @description The source of the values in force (the latest version's, else the owner's default). */
             readonly source: string;
             /** @description The ETag value for If-Match. */
@@ -12396,6 +12422,10 @@ export type components = {
             /** @description Left out, it is unchanged (Z-37b). */
             readonly licenceWarningDays?: number;
             readonly lowStockLevel: number;
+            /** @description Left out, it keeps its value. */
+            readonly repairSlaDays?: number;
+            /** @description Left out, it keeps its value. */
+            readonly replacementSlaDays?: number;
         };
         readonly AccessoryWrite: {
             /**
@@ -13120,6 +13150,28 @@ export type components = {
             /** @description Data rows read. */
             readonly rows: number;
         };
+        readonly AssetLoaner: {
+            readonly asset: components["schemas"]["AssetRef"];
+            /** @description Still out after its return-by date (the company's today). */
+            readonly overdue: boolean;
+            /** Format: date */
+            readonly returnBy: string;
+            /** Format: date */
+            readonly returnedOn: string | null;
+        };
+        readonly AssetLoanerHandover: {
+            /**
+             * Format: uuid
+             * @description A device in stock (409 not_in_stock).
+             */
+            readonly assetId: string;
+            readonly condition?: components["schemas"]["HandoverCondition"];
+            /**
+             * Format: date
+             * @description Today or later (422 /returnBy).
+             */
+            readonly returnBy: string;
+        };
         readonly AssetMaintenance: {
             /** @description Rupees, exact decimal as a string. */
             readonly cost: string | null;
@@ -13199,13 +13251,27 @@ export type components = {
         };
         readonly AssetRequest: {
             readonly asset: components["schemas"]["AssetRef"] | null;
+            /**
+             * Format: date-time
+             * @description D-78 (9) - when it closed, recorded by the database; null until then.
+             */
+            readonly closedAt: string | null;
             /** Format: date-time */
             readonly createdAt: string;
             readonly details: string;
+            /**
+             * Format: date
+             * @description D-78 (9): the day the asset settings' SLA ends, counted in working days (the company's weekly offs left out) from the day it was raised; null for a return, which has none.
+             */
+            readonly dueOn: string | null;
             readonly employee: components["schemas"]["PersonRef"];
             /** Format: uuid */
             readonly id: string;
             readonly kind: components["schemas"]["AssetRequestKind"];
+            /** @description D-80 (12) - the loaner IT handed over, while it is out or once returned; null before. */
+            readonly loaner: components["schemas"]["AssetLoaner"] | null;
+            /** @description D-80 (12) - the requester asked for a loaner while the device is repaired (repairs only). */
+            readonly loanerWanted: boolean;
             readonly resolutionNote: string | null;
             readonly status: components["schemas"]["AssetRequestStatus"];
             /** Format: date-time */
@@ -13218,14 +13284,17 @@ export type components = {
             /** @enum {string} */
             readonly status: "approved" | "rejected" | "with_vendor" | "ready" | "closed";
         };
-        /** @description D-77 (UX-E-119): the requests in the caller's reach, whatever the stage filter and the page, raised in each of the last 8 weeks (Monday to Sunday in the company's time zone, this week last) and raised this calendar quarter by kind. How long requests take to resolve is not served: nothing records when a request closed. */
+        /** @description D-77 (UX-E-119): the requests in the caller's reach, whatever the stage filter and the page, raised in each of the last 8 weeks (Monday to Sunday in the company's time zone, this week last) and raised this calendar quarter by kind; the loaners out and overdue (D-80 (12)); and how long closed requests took against their SLA (D-78 (9)). */
         readonly AssetRequestInsights: {
+            readonly loanersOut: number;
+            readonly loanersOverdue: number;
             /**
              * Format: date
              * @description The first day of the company's current calendar quarter.
              */
             readonly quarterFrom: string;
             readonly quarterKinds: components["schemas"]["AssetRequestKindCounts"];
+            readonly resolution: components["schemas"]["AssetRequestResolution"];
             readonly weeks: readonly components["schemas"]["AssetRequestWeek"][];
         };
         /** @enum {string} */
@@ -13243,8 +13312,22 @@ export type components = {
             /** @description Only on `GET /asset-requests`: the requests the stage filter matches by kind, whatever the page. */
             readonly kindCounts?: components["schemas"]["AssetRequestKindCounts"];
             readonly page: components["schemas"]["PageInfo"];
+            readonly sla: components["schemas"]["AssetRequestSla"];
             /** @description Only on `GET /asset-requests`: the requests in the caller's reach by stage, whatever the stage filter and the page. */
             readonly statusCounts?: components["schemas"]["AssetRequestStatusCounts"];
+        };
+        /** @description D-78 (9): the requests closed in the last 90 days (from the company's today): how many, their average days from raised to closed (one decimal), and the share closed by their SLA's last day. */
+        readonly AssetRequestResolution: {
+            readonly averageDays: number | null;
+            readonly closed: number;
+            /** Format: date */
+            readonly from: string;
+            readonly withinSlaPercent: number | null;
+        };
+        /** @description D-78 (9) - the asset settings' SLAs in working days; new items share the replacement SLA, returns have none. */
+        readonly AssetRequestSla: {
+            readonly repairDays: number;
+            readonly replacementDays: number;
         };
         /**
          * @description submitted → approved, rejected or cancelled (by the requester); approved → with_vendor, ready or closed; with_vendor → ready; ready → closed.
@@ -13276,6 +13359,8 @@ export type components = {
             readonly assetId?: string | null;
             readonly details: string;
             readonly kind: components["schemas"]["AssetRequestKind"];
+            /** @description D-80 (12) - ask for a loaner while the device is repaired; repairs only (422 /loanerWanted otherwise). */
+            readonly loanerWanted?: boolean;
             readonly urgency?: components["schemas"]["Urgency"];
         };
         readonly AssetReturn: {
@@ -23548,6 +23633,8 @@ export interface operations {
                      * @example {
                      *       "lowStockLevel": 2,
                      *       "licenceWarningDays": 30,
+                     *       "repairSlaDays": 3,
+                     *       "replacementSlaDays": 5,
                      *       "categories": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-00000000a811",
@@ -23635,6 +23722,8 @@ export interface operations {
                      * @example {
                      *       "lowStockLevel": 2,
                      *       "licenceWarningDays": 30,
+                     *       "repairSlaDays": 3,
+                     *       "replacementSlaDays": 5,
                      *       "categories": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-00000000a811",
@@ -24532,12 +24621,20 @@ export interface operations {
                      *           "status": "submitted",
                      *           "resolutionNote": null,
                      *           "createdAt": "2026-12-08T04:00:00Z",
-                     *           "updatedAt": "2026-12-08T04:00:00Z"
+                     *           "updatedAt": "2026-12-08T04:00:00Z",
+                     *           "closedAt": null,
+                     *           "dueOn": "2026-12-11",
+                     *           "loanerWanted": true,
+                     *           "loaner": null
                      *         }
                      *       ],
                      *       "page": {
                      *         "limit": 25,
                      *         "nextCursor": null
+                     *       },
+                     *       "sla": {
+                     *         "repairDays": 3,
+                     *         "replacementDays": 5
                      *       }
                      *     }
                      */
@@ -24599,7 +24696,89 @@ export interface operations {
                      *       "status": "approved",
                      *       "resolutionNote": "Booked with the vendor",
                      *       "createdAt": "2026-12-08T04:00:00Z",
-                     *       "updatedAt": "2026-12-08T04:00:00Z"
+                     *       "updatedAt": "2026-12-08T04:00:00Z",
+                     *       "closedAt": null,
+                     *       "dueOn": "2026-12-11",
+                     *       "loanerWanted": true,
+                     *       "loaner": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly handOverAssetLoaner: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "assetId": "00000000-0000-7000-8000-0000000000fb",
+                 *       "returnBy": "2026-12-15",
+                 *       "condition": "good"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AssetLoanerHandover"];
+            };
+        };
+        readonly responses: {
+            /** @description Handed over. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000fc",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "kind": "repair",
+                     *       "asset": {
+                     *         "id": "00000000-0000-7000-8000-0000000000fa",
+                     *         "tag": "LAP-0042",
+                     *         "name": "Lenovo ThinkPad T14 Gen 4",
+                     *         "category": "laptop"
+                     *       },
+                     *       "details": "Two keys stick on the keyboard",
+                     *       "urgency": "normal",
+                     *       "status": "approved",
+                     *       "resolutionNote": null,
+                     *       "createdAt": "2026-12-08T04:00:00Z",
+                     *       "updatedAt": "2026-12-08T04:00:00Z",
+                     *       "closedAt": null,
+                     *       "dueOn": "2026-12-11",
+                     *       "loanerWanted": true,
+                     *       "loaner": {
+                     *         "asset": {
+                     *           "id": "00000000-0000-7000-8000-0000000000fb",
+                     *           "tag": "LAP-0050",
+                     *           "name": "Dell Latitude 5440",
+                     *           "category": "laptop"
+                     *         },
+                     *         "returnBy": "2026-12-15",
+                     *         "returnedOn": null,
+                     *         "overdue": false
+                     *       }
                      *     }
                      */
                     readonly "application/json": components["schemas"]["AssetRequest"];
@@ -42395,12 +42574,20 @@ export interface operations {
                      *           "status": "submitted",
                      *           "resolutionNote": null,
                      *           "createdAt": "2026-12-08T04:00:00Z",
-                     *           "updatedAt": "2026-12-08T04:00:00Z"
+                     *           "updatedAt": "2026-12-08T04:00:00Z",
+                     *           "closedAt": null,
+                     *           "dueOn": "2026-12-11",
+                     *           "loanerWanted": true,
+                     *           "loaner": null
                      *         }
                      *       ],
                      *       "page": {
                      *         "limit": 25,
                      *         "nextCursor": null
+                     *       },
+                     *       "sla": {
+                     *         "repairDays": 3,
+                     *         "replacementDays": 5
                      *       }
                      *     }
                      */
@@ -42431,7 +42618,8 @@ export interface operations {
                  *       "kind": "repair",
                  *       "assetId": "00000000-0000-7000-8000-0000000000fa",
                  *       "details": "Two keys stick on the keyboard",
-                 *       "urgency": "normal"
+                 *       "urgency": "normal",
+                 *       "loanerWanted": true
                  *     }
                  */
                 readonly "application/json": components["schemas"]["AssetRequestWrite"];
@@ -42467,7 +42655,11 @@ export interface operations {
                      *       "status": "submitted",
                      *       "resolutionNote": null,
                      *       "createdAt": "2026-12-08T04:00:00Z",
-                     *       "updatedAt": "2026-12-08T04:00:00Z"
+                     *       "updatedAt": "2026-12-08T04:00:00Z",
+                     *       "closedAt": null,
+                     *       "dueOn": "2026-12-11",
+                     *       "loanerWanted": true,
+                     *       "loaner": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["AssetRequest"];
@@ -42518,7 +42710,11 @@ export interface operations {
                      *       "status": "cancelled",
                      *       "resolutionNote": null,
                      *       "createdAt": "2026-12-08T04:00:00Z",
-                     *       "updatedAt": "2026-12-08T04:00:00Z"
+                     *       "updatedAt": "2026-12-08T04:00:00Z",
+                     *       "closedAt": null,
+                     *       "dueOn": "2026-12-11",
+                     *       "loanerWanted": true,
+                     *       "loaner": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["AssetRequest"];

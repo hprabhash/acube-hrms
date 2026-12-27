@@ -508,10 +508,10 @@ func readAccessorySettings(ctx context.Context, tx db.Tx) (api.AccessorySettings
 	var v time.Time
 	// The source is the company's latest version's (IMP-152), else the area's default. RLS keeps to the
 	// company too; the filter says so (Codex review).
-	if err := tx.QueryRow(ctx, `SELECT s.low_stock_level, s.licence_warning_days, s.updated_at,
+	if err := tx.QueryRow(ctx, `SELECT s.low_stock_level, s.licence_warning_days, s.repair_sla_days, s.replacement_sla_days, s.updated_at,
 		coalesce((SELECT x.source FROM policy_setting_versions x WHERE x.tenant_id = s.tenant_id AND x.area = 'assets' ORDER BY x.version DESC LIMIT 1),
 			(SELECT p.default_source FROM app.policy_setting_areas p WHERE p.key = 'assets'))
-		FROM asset_settings s WHERE s.tenant_id = app.current_tenant_id()`).Scan(&s.LowStockLevel, &s.LicenceWarningDays, &v, &s.Source); err != nil {
+		FROM asset_settings s WHERE s.tenant_id = app.current_tenant_id()`).Scan(&s.LowStockLevel, &s.LicenceWarningDays, &s.RepairSlaDays, &s.ReplacementSlaDays, &v, &s.Source); err != nil {
 		return s, v, err
 	}
 	s.Version = module.ETag(v)
@@ -607,9 +607,17 @@ func (h *Handlers) UpdateAccessorySettings(ctx context.Context, req api.UpdateAc
 		if in.LicenceWarningDays != nil && (*in.LicenceWarningDays < 1 || *in.LicenceWarningDays > 365) {
 			return module.Invalid("/licenceWarningDays", "range", "Give 1 to 365 days.")
 		}
+		// D-78 (9): each left out keeps its value.
+		if in.RepairSlaDays != nil && (*in.RepairSlaDays < 1 || *in.RepairSlaDays > 60) {
+			return module.Invalid("/repairSlaDays", "range", "Give 1 to 60 working days.")
+		}
+		if in.ReplacementSlaDays != nil && (*in.ReplacementSlaDays < 1 || *in.ReplacementSlaDays > 60) {
+			return module.Invalid("/replacementSlaDays", "range", "Give 1 to 60 working days.")
+		}
 		// The settings row first: a stale version stops here, before any category changes.
-		tag, err := tx.Exec(ctx, `UPDATE asset_settings SET low_stock_level = $2, licence_warning_days = coalesce($3, licence_warning_days)
-			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, in.LowStockLevel, in.LicenceWarningDays)
+		tag, err := tx.Exec(ctx, `UPDATE asset_settings SET low_stock_level = $2, licence_warning_days = coalesce($3, licence_warning_days),
+			repair_sla_days = coalesce($4, repair_sla_days), replacement_sla_days = coalesce($5, replacement_sla_days)
+			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, in.LowStockLevel, in.LicenceWarningDays, in.RepairSlaDays, in.ReplacementSlaDays)
 		if err != nil {
 			return err
 		}
@@ -670,7 +678,8 @@ func (h *Handlers) UpdateAccessorySettings(ctx context.Context, req api.UpdateAc
 		// The new version is recorded at commit (IMP-152's deferred trigger), with this source.
 		s.Source = "Company setting"
 		return auditDetails(ctx, tx, b, "accessory.settings_updated", "asset_settings", b.TenantID,
-			map[string]string{"lowStockLevel": fmt.Sprint(in.LowStockLevel), "licenceWarningDays": fmt.Sprint(s.LicenceWarningDays), "categories": strings.Join(words, ", ")})
+			map[string]string{"lowStockLevel": fmt.Sprint(in.LowStockLevel), "licenceWarningDays": fmt.Sprint(s.LicenceWarningDays),
+				"repairSlaDays": fmt.Sprint(s.RepairSlaDays), "replacementSlaDays": fmt.Sprint(s.ReplacementSlaDays), "categories": strings.Join(words, ", ")})
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err

@@ -111,5 +111,28 @@ func requestInsights(ctx context.Context, tx db.Tx) (*api.AssetRequestInsights, 
 	for i := range froms {
 		out.Weeks = append(out.Weeks, api.AssetRequestWeek{From: openapi_types.Date{Time: froms[i]}, Count: counts[i]})
 	}
+	// D-80 (12): loaners out (their custody open) and overdue (still out after the return-by date);
+	// D-78 (9): the requests closed in the last 90 days, their average days and the share by their
+	// last SLA day (a request without an SLA counts in the average only).
+	var from time.Time
+	var avg *float32
+	var within *int
+	err = tx.QueryRow(ctx, `WITH d AS (SELECT t.timezone AS tz, (now() AT TIME ZONE t.timezone)::date AS today FROM tenants t WHERE t.id = app.current_tenant_id()),
+			c AS (SELECT r.created_at, r.closed_at, app.asset_request_due(r.kind, r.created_at) AS due, d.tz
+			        FROM asset_requests r CROSS JOIN d
+			       WHERE r.status = 'closed' AND r.closed_at >= (d.today - 90)::timestamp AT TIME ZONE d.tz AND `+requestReach+`)
+		SELECT (SELECT today - 90 FROM d),
+		       (SELECT count(*) FROM asset_requests r JOIN asset_custody lc ON lc.tenant_id = r.tenant_id AND lc.id = r.loaner_custody_id
+		         WHERE lc.returned_on IS NULL AND `+requestReach+`)::int,
+		       (SELECT count(*) FROM asset_requests r JOIN asset_custody lc ON lc.tenant_id = r.tenant_id AND lc.id = r.loaner_custody_id
+		         WHERE lc.returned_on IS NULL AND lc.due_on < (SELECT today FROM d) AND `+requestReach+`)::int,
+		       (SELECT count(*) FROM c)::int,
+		       (SELECT round(avg(extract(epoch FROM c.closed_at - c.created_at) / 86400)::numeric, 1)::float4 FROM c),
+		       (SELECT round(100.0 * count(*) FILTER (WHERE (c.closed_at AT TIME ZONE c.tz)::date <= c.due) / nullif(count(*) FILTER (WHERE c.due IS NOT NULL), 0))::int FROM c)`).
+		Scan(&from, &out.LoanersOut, &out.LoanersOverdue, &out.Resolution.Closed, &avg, &within)
+	if err != nil {
+		return nil, err
+	}
+	out.Resolution.From, out.Resolution.AverageDays, out.Resolution.WithinSlaPercent = openapi_types.Date{Time: from}, avg, within
 	return &out, nil
 }

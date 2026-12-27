@@ -8,7 +8,8 @@ import { axeViolations } from "@/test/axe";
 import { AssetRequests } from "./asset-requests";
 
 const weeks = ["2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21"].map((from, i) => ({ from, count: [3, 0, 5, 2, 4, 1, 6, 2][i]! }));
-const insights = { weeks, quarterFrom: "2026-10-01", quarterKinds: { new_item: 12, repair: 21, replacement: 9, return: 0 } };
+const insights = { weeks, quarterFrom: "2026-10-01", quarterKinds: { new_item: 12, repair: 21, replacement: 9, return: 0 },
+  loanersOut: 0, loanersOverdue: 0, resolution: { from: "2026-10-02", closed: 0, averageDays: null, withinSlaPercent: null } };
 
 function queue(withInsights: boolean) {
   const fake = routedApi((c) =>

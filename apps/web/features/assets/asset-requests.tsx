@@ -14,7 +14,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
-import { Check, CircleCheck, Clock, Inbox, ListChecks, PackageCheck, Plus, Search, Send, Wrench, X } from "lucide-react";
+import { ArrowLeftRight, Check, CircleCheck, Clock, Inbox, Laptop, ListChecks, PackageCheck, Plus, Search, Send, Wrench, X } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -22,6 +22,7 @@ import {
   FormDialog,
   LoadingRows,
   PageHeader,
+  SelectField,
   TextField,
   buttonClass,
   cardClass,
@@ -50,6 +51,8 @@ import {
   STAGE_ACTIONS,
   URGENCY_WORDS,
   advanceRequest,
+  handOverLoaner,
+  listAssets,
   listRequests,
   longDay,
   type AssetRequest,
@@ -110,6 +113,7 @@ export function AssetRequests({
     next: string | null;
     busy: boolean;
   } | null>(null);
+  const [lending, setLending] = useState<AssetRequest | null>(null);
   const [moving, setMoving] = useState<{
     request: AssetRequest;
     to: AssetRequestStatus;
@@ -188,9 +192,9 @@ export function AssetRequests({
             </>
           ) : undefined
         }
-        stats={state.kind === "ok" && !counts ? undefined : <RequestKpis counts={state.kind === "loading" ? "loading" : (counts ?? null)} />}
+        stats={state.kind === "ok" && !counts ? undefined : <RequestKpis counts={state.kind === "loading" ? "loading" : (counts ?? null)} insights={state.kind === "ok" ? state.data.insights : undefined} />}
       />
-      {state.kind === "ok" && state.data.insights && <RequestInsights insights={state.data.insights} />}
+      {state.kind === "ok" && state.data.insights && <RequestInsights insights={state.data.insights} sla={state.data.sla} />}
       <section
         aria-labelledby="requests-h"
         className={cn(cardClass, "min-w-0")}
@@ -436,7 +440,16 @@ export function AssetRequests({
           onClose={() => setOpened(null)}
           actions={
             stagesFor(opened).length > 0
-              ? stagesFor(opened).map((to, i, all) => {
+              ? [
+                  ...(opened.loanerWanted && !opened.loaner
+                    ? [
+                        <button key="loaner" type="button" className={cn(buttonClass, sheetButton)} onClick={() => setLending(opened)}>
+                          <ArrowLeftRight aria-hidden="true" className="size-3.5" />
+                          Hand over a loaner
+                        </button>,
+                      ]
+                    : []),
+                  ...stagesFor(opened).map((to, i, all) => {
                   const Icon = STAGE_ICON[to];
                   // The design's primary action is the one that moves the request on (L2648-2651).
                   const primary = to !== "rejected" && (all.length === 1 || to === "approved" || (opened.status === "approved" && to === "with_vendor"));
@@ -446,9 +459,28 @@ export function AssetRequests({
                       {STAGE_ACTIONS[to]}
                     </button>
                   );
-                })
+                }),
+                ]
               : undefined
           }
+        />
+      )}
+      {lending && (
+        <LoanerDialog
+          api={api}
+          request={lending}
+          onClose={() => setLending(null)}
+          onDone={(q) => {
+            setLending(null);
+            setOpened((o) => (o?.id === q.id ? q : o));
+            if (q.loaner)
+              toasts.success({
+                title: "Loaner handed over",
+                description: `${q.loaner.asset.name} (${q.loaner.asset.tag}) is with ${q.employee.displayName} until ${longDay(q.loaner.returnBy)}.`,
+              });
+            setMore(null);
+            reload();
+          }}
         />
       )}
       {moving && (
@@ -473,10 +505,11 @@ export function AssetRequests({
   );
 }
 
-/** The header KPIs (kpis L2627; UX-E-119): the figures the stage counts give. The design's second
- * lines (branches, the oldest request, vendors' names) and its "Loaners out" tile have no data; in
- * that tile's place stands the count of requests ready for pickup. */
-function RequestKpis({ counts }: { counts: StageCounts | "loading" | null }) {
+/** The header KPIs (kpis L2627; UX-E-119): the figures the stage counts give, and the design's
+ * "Loaners out" with those overdue (D-80 (12)) when the API sends its figures; without them, the
+ * requests ready for pickup stand in that tile's place. The design's other second lines (branches,
+ * the oldest request, vendors' names) have no data. */
+function RequestKpis({ counts, insights }: { counts: StageCounts | "loading" | null; insights?: RequestPage["insights"] }) {
   const figure = (of: (c: StageCounts) => number) => <Figure value={counts === "loading" ? "loading" : counts ? of(counts) : null} />;
   const sub = (words: string) => (counts === null ? "Not available" : words);
   return (
@@ -484,7 +517,17 @@ function RequestKpis({ counts }: { counts: StageCounts | "loading" | null }) {
       <HkKpi icon={Inbox} tone="primary" label="Open requests" value={figure((c) => sumOf(c, OPEN_STAGES))} sub={sub("With IT now")} />
       <HkKpi icon={Clock} tone="warning" label="Awaiting review" value={figure((c) => c.submitted)} sub={sub("Submitted, not yet decided")} />
       <HkKpi icon={Wrench} tone="info" label={REQUEST_STATUS_WORDS.with_vendor} value={figure((c) => c.with_vendor)} sub={sub("Sent to a vendor")} />
-      <HkKpi icon={PackageCheck} tone="success" label={REQUEST_STATUS_WORDS.ready} value={figure((c) => c.ready)} sub={sub("Waiting to be collected")} />
+      {insights ? (
+        <HkKpi
+          icon={Laptop}
+          tone={insights.loanersOverdue > 0 ? "warning" : "success"}
+          label="Loaners out"
+          value={<Figure value={insights.loanersOut} />}
+          sub={insights.loanersOverdue > 0 ? `${insights.loanersOverdue} overdue` : "None overdue"}
+        />
+      ) : (
+        <HkKpi icon={PackageCheck} tone="success" label={REQUEST_STATUS_WORDS.ready} value={figure((c) => c.ready)} sub={sub("Waiting to be collected")} />
+      )}
     </KpiStrip>
   );
 }
@@ -569,8 +612,9 @@ const weekLabel = (from: string) => new Date(`${from}T00:00:00Z`).toLocaleDateSt
 
 /** The insight row (MyAssets.dc.html admin L1386-1389; D-77, UX-E-119): requests per week for the
  * last 8 weeks and this quarter's by type, from the figures the API sends beside the queue, over
- * every request the caller may see. Resolution time is left out: nothing records when a request closed. */
-function RequestInsights({ insights }: { insights: NonNullable<RequestPage["insights"]> }) {
+ * every request the caller may see, and the resolution time of those closed in the last 90 days
+ * against the company's SLAs (D-78 (9)). */
+function RequestInsights({ insights, sla }: { insights: NonNullable<RequestPage["insights"]>; sla?: RequestPage["sla"] }) {
   const top = Math.max(1, ...insights.weeks.map((w) => w.count));
   const inWeeks = insights.weeks.reduce((n, w) => n + w.count, 0);
   const kinds = (Object.keys(KIND_WORDS) as AssetRequestKind[])
@@ -646,6 +690,121 @@ function RequestInsights({ insights }: { insights: NonNullable<RequestPage["insi
         )}
         <p className="text-[12px] text-ac-muted">{`Since ${formatDate(insights.quarterFrom)}, the start of this quarter.`}</p>
       </section>
+      <ResolutionCard resolution={insights.resolution} sla={sla} />
     </div>
+  );
+}
+
+/** "Resolution time" (L1389; D-78 (9)): the share closed by their last SLA day and the average
+ * days from raised to closed, over the requests closed in the last 90 days. */
+function ResolutionCard({ resolution: r, sla }: { resolution: NonNullable<RequestPage["insights"]>["resolution"]; sla?: RequestPage["sla"] }) {
+  const pct = r.withinSlaPercent;
+  return (
+    <section aria-labelledby="resolution-h" className={cn(cardClass, "grid min-w-0 content-start gap-3.5 px-5 py-[18px]")}>
+      <h2 id="resolution-h" className="text-[15px] font-semibold text-ac-fg">
+        Resolution time
+      </h2>
+      {r.closed === 0 ? (
+        <p className="text-[13px] text-ac-muted">{`No requests closed since ${formatDate(r.from)}.`}</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            {pct !== null && pct !== undefined && <span className="text-[22px] font-semibold text-ac-fg tabular-nums">{`${pct}% within SLA`}</span>}
+            {r.averageDays !== null && r.averageDays !== undefined && (
+              <span className="text-[13px] text-ac-muted tabular-nums">{`${r.averageDays} days on average`}</span>
+            )}
+          </div>
+          {pct !== null && pct !== undefined && (
+            <div
+              role="progressbar"
+              aria-label="Closed within SLA"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={pct}
+              className="h-2 overflow-hidden rounded-full bg-ac-surface-2"
+            >
+              <span className={cn("block h-full rounded-full", pct >= 80 ? "bg-ac-success" : "bg-ac-warning")} style={{ width: `${pct}%` }} />
+            </div>
+          )}
+          <p className="text-[12px] text-ac-muted">{`${r.closed} ${r.closed === 1 ? "request" : "requests"} closed since ${formatDate(r.from)}.`}</p>
+        </>
+      )}
+      {sla && <p className="text-[12px] text-ac-muted">{`SLA: ${sla.repairDays} working days for repairs, ${sla.replacementDays} for replacements and new items.`}</p>}
+    </section>
+  );
+}
+
+/** D-80 (12): IT hands an in-stock device to the requester as a loaner, due back on a day IT sets. */
+function LoanerDialog({
+  api,
+  request,
+  onClose,
+  onDone,
+}: {
+  api: ApiClient;
+  request: AssetRequest;
+  onClose: () => void;
+  onDone: (q: AssetRequest) => void;
+}) {
+  const [stock] = useLoad(() => listAssets(api, { status: "in_stock" }, 100), [api]);
+  const [assetId, setAssetId] = useState("");
+  const [returnBy, setReturnBy] = useState("");
+  const [errors, setErrors] = useState<{ assetId?: string; returnBy?: string }>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    const e: typeof errors = {};
+    if (!assetId) e.assetId = "Choose the device to lend.";
+    if (!returnBy) e.returnBy = "Give the day it comes back.";
+    setErrors(e);
+    setProblem(null);
+    if (Object.keys(e).length) return;
+    setBusy(true);
+    const r = await handOverLoaner(api, request.id, { assetId, returnBy });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onDone(r.data);
+    if (r.kind === "invalid" && r.fields.returnBy) return setErrors({ returnBy: "Give today or a later day." });
+    setProblem(
+      r.kind === "conflict" && r.code === "not_in_stock"
+        ? "That device is no longer in stock. Choose another."
+        : r.kind === "conflict"
+          ? "This request already has a loaner, or is no longer open. Close this and look again."
+          : failMessage(r),
+    );
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Hand over a loaner to ${request.employee.displayName}`}
+      description={`While ${request.asset?.name ?? "the device"} is repaired. It is counted as a loaner out until it is returned.`}
+      submitLabel="Hand over"
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      {stock.kind === "loading" ? (
+        <LoadingRows rows={1} label="Loading the devices in stock…" />
+      ) : stock.kind !== "ok" ? (
+        <ErrorState message="The devices in stock couldn't be loaded." />
+      ) : stock.data.data.length === 0 ? (
+        <p role="note" className="rounded-lg bg-ac-hover px-3 py-2 text-[13px] text-ac-fg">
+          No device is in stock to lend.
+        </p>
+      ) : (
+        <SelectField
+          label="Loaner"
+          required
+          value={assetId}
+          error={errors.assetId}
+          options={[{ value: "", label: "Choose a device in stock" }, ...stock.data.data.map((a) => ({ value: a.id, label: `${a.tag} · ${a.name}` }))]}
+          onChange={(e) => setAssetId(e.target.value)}
+        />
+      )}
+      <TextField label="Return by" type="date" required value={returnBy} error={errors.returnBy} onChange={(e) => setReturnBy(e.target.value)} />
+    </FormDialog>
   );
 }
