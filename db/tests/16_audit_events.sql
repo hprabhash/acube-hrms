@@ -58,10 +58,11 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- 00088 (IMP-182): the appraisal names. 00199 (Z-39a): appraisal.person_added and person_removed. 00200 (Z-39b): appraisal.reminded.
   'appraisal.appraiser_changed,appraisal.cycle_closed,appraisal.cycle_opened,appraisal.cycle_updated,appraisal.person_added,appraisal.person_removed,appraisal.rated,appraisal.reminded,appraisal.self_review_submitted,appraisal.settings_updated,appraisal.signed_off,appraisal.viewed,'
   -- 00074 (IMP-158): approval.delegation_cancelled, approval.delegation_created, approval.settings_updated.
-  'approval.delegation_cancelled,approval.delegation_created,approval.settings_updated,approval.step_decided,asset.acknowledged,asset.assigned,asset.created,asset.imported,asset.maintenance_recorded,asset.returned,asset.transferred,asset.updated,asset_request.advanced,asset_request.cancelled,asset_request.created,assets.requests_exported,'
+  'approval.delegation_cancelled,approval.delegation_created,approval.settings_updated,approval.step_decided,asset.acknowledged,asset.assigned,asset.created,asset.imported,asset.maintenance_recorded,asset.returned,asset.transferred,asset.updated,asset_request.advanced,asset_request.cancelled,asset_request.created,asset_request.loaner_given,assets.requests_exported,'
   -- 00068 (IMP-146): the shift and night-work names.
   -- 00073 (IMP-156): attendance.flag_decided.
   -- 00176 (Z-32d, D-08): attendance.register_exported.
+  -- 00267 (D-80 (12)): asset_request.loaner_given.
   -- 00258 (D-75, D-08): the seven list exports' names, sorted in: assets.requests_exported, attendance.own_exported,
   -- employees.directory_exported, payroll.declarations_exported, payroll.loans_exported, payroll.reimbursements_exported, projects.own_hours_exported.
   'attendance.correction_cancelled,attendance.correction_requested,attendance.device_registered,attendance.device_retired,attendance.device_user_mapped,attendance.device_user_unmapped,attendance.flag_decided,attendance.geofence_set,attendance.night_consent_recorded,attendance.night_consent_revoked,attendance.night_safeguards_confirmed,attendance.overtime_approval_withdrawn,attendance.overtime_approved,attendance.overtime_eligibility_ended,attendance.overtime_eligibility_set,attendance.own_exported,attendance.punched,attendance.register_exported,attendance.roster_ended,attendance.roster_set,attendance.settings_updated,audit.export_started,auth.oidc_sign_in_succeeded,'
