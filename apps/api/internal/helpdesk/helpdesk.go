@@ -60,7 +60,7 @@ func audit(ctx context.Context, tx db.Tx, b db.Binding, action, id string) error
 }
 
 // categories in the order the queues are shown.
-var categories = []string{"it", "hr", "payroll", "facilities"}
+var categories = []string{"it", "hr", "payroll", "facilities", "reports"}
 
 // me is the bound user.
 func me(b db.Binding) openapi_types.UUID { return uuid.MustParse(b.UserID) }

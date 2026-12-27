@@ -59,6 +59,7 @@ INSERT INTO expected_use VALUES
   ('hr', 'onboarding.manage'), ('it_admin', 'onboarding.it'), ('payroll', 'onboarding.view'), -- 00052 (IMP-121)
   ('it_admin', 'helpdesk.it.handle'), ('it_admin', 'helpdesk.facilities.handle'), ('hr', 'helpdesk.hr.handle'),
   ('payroll', 'helpdesk.payroll.handle'), -- 00053 (IMP-117)
+  ('org_admin', 'helpdesk.reports.handle'), -- 00263 (UX-E-414, D-81)
   ('hr', 'exits.manage'), ('it_admin', 'exits.clear.it'), ('payroll', 'exits.clear.finance'), -- 00055 (IMP-124)
   ('hr', 'policies.manage'), -- 00084 (IMP-176)
   ('hr', 'appraisals.manage'), -- 00088 (IMP-182)

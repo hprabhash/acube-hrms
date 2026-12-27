@@ -17,6 +17,7 @@ import {
   Headset,
   IndianRupee,
   Laptop,
+  Plus,
   Search,
   ShieldCheck,
   Star,
@@ -53,6 +54,7 @@ export function ReportLibrary({
   saved = null,
   favourites = null,
   onStar,
+  onRequest,
   sub,
 }: {
   items: LibraryItem[];
@@ -64,6 +66,8 @@ export function ReportLibrary({
    * leaves the stars out. */
   favourites?: string[] | null;
   onStar?: (id: string, on: boolean) => void;
+  /** "Missing a report? Request" (UX-E-414): the library's footer, left out without it. */
+  onRequest?: () => void;
   /** The line under the title. */
   sub: string;
 }) {
@@ -249,6 +253,21 @@ export function ReportLibrary({
           })
         )}
       </div>
+      {onRequest && (
+        <div className="flex items-center gap-2.5 border-t border-ac-border bg-ac-card px-3.5 py-3">
+          <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-[8px] bg-ac-primary-soft text-ac-primary-soft-fg">
+            <Plus className="size-3.5" strokeWidth={1.75} />
+          </span>
+          <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-ac-fg">Missing a report?</span>
+          <button
+            type="button"
+            onClick={onRequest}
+            className="ac-hit h-7 shrink-0 rounded-[7px] border border-ac-border-strong bg-ac-card px-2.5 text-[12px] font-semibold text-ac-fg outline-none transition-colors duration-(--duration-fast) hover:bg-ac-surface-2 focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
+          >
+            Request
+          </button>
+        </div>
+      )}
     </nav>
   );
 }

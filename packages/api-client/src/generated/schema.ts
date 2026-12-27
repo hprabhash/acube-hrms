@@ -10524,7 +10524,7 @@ export type paths = {
         readonly get?: never;
         /**
          * Star a report
-         * @description Adds the report to the caller's favourites; starring one already starred changes nothing. At most 50.
+         * @description Adds the report to the caller's favourites; starring one already starred changes nothing.
          */
         readonly put: operations["addReportFavourite"];
         readonly post?: never;
@@ -15938,7 +15938,7 @@ export type components = {
         };
         readonly HelpdeskReportCategory: {
             /** @enum {string} */
-            readonly category: "it" | "hr" | "payroll" | "facilities";
+            readonly category: "it" | "hr" | "payroll" | "facilities" | "reports";
             /** @description For tickets raised in the period and answered, the median hours from raising to the first response; null when none. */
             readonly medianFirstResponseHours: number | null;
             /** @description For tickets raised in the period and resolved, the median hours from raising to resolution; null when none. */
@@ -15954,7 +15954,7 @@ export type components = {
             readonly category: string;
             readonly handlers: readonly components["schemas"]["HelpdeskHandler"][];
             /** @enum {string} */
-            readonly queue: "it" | "hr" | "payroll" | "facilities";
+            readonly queue: "it" | "hr" | "payroll" | "facilities" | "reports";
         };
         readonly HelpdeskSettings: {
             readonly dueSoonPercent: number;
@@ -22071,10 +22071,10 @@ export type components = {
             readonly file: components["schemas"]["FileInfo"];
         };
         /**
-         * @description The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers.
+         * @description The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers. Reports (UX-E-414, D-81) takes "Missing a report?" requests; the organisation admin handles it by default.
          * @enum {string}
          */
-        readonly TicketCategory: "it" | "hr" | "payroll" | "facilities";
+        readonly TicketCategory: "it" | "hr" | "payroll" | "facilities" | "reports";
         readonly TicketDetail: {
             readonly actions: readonly components["schemas"]["TicketAction"][];
             readonly activity: readonly components["schemas"]["TicketActivity"][];
@@ -61811,7 +61811,6 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
-            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

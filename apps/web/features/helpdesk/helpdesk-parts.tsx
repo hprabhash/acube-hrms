@@ -9,7 +9,7 @@
 // .tcard L1258): the ticket, then its other columns as labelled lines, then Open. The choice is kept
 // in this browser, per table, as the design keeps it.
 import { useId, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, CircleCheck, IndianRupee, Laptop, Layers, LayoutGrid, Search, Table as TableIcon, TriangleAlert, User, Warehouse, X } from "lucide-react";
+import { ChartColumn, ChevronLeft, ChevronRight, CircleCheck, IndianRupee, Laptop, Layers, LayoutGrid, Search, Table as TableIcon, TriangleAlert, User, Warehouse, X } from "lucide-react";
 import { buttonClass, IconTip, inputClass } from "@/components/app/kit";
 import { FilterMenu, type FilterField as FilterMenuField, type FilterValue } from "@/components/app/filter-menu";
 import { RadioGroup } from "@/components/app/radio-group";
@@ -82,7 +82,7 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
 
 // The category icons (CI L2309; UX-E-206): IT is the laptop; Facilities' building with a peaked
 // roof has no lucide twin, so the nearest, Warehouse, stands in (recorded).
-const CATEGORY_ICON = { it: Laptop, hr: User, payroll: IndianRupee, facilities: Warehouse } as const;
+const CATEGORY_ICON = { it: Laptop, hr: User, payroll: IndianRupee, facilities: Warehouse, reports: ChartColumn } as const;
 
 /** The category tile (`.tent-lead` L525, CI L2309): 34px, 9px radius, in the category's tone. */
 export function CategoryTile({ category }: { category: Category }) {

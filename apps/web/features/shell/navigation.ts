@@ -250,7 +250,7 @@ export const MENU: MenuSection[] = [
         label: "Ticket queue",
         href: "/helpdesk/queue",
         icon: "Inbox",
-        anyOf: ["helpdesk.it.handle", "helpdesk.hr.handle", "helpdesk.payroll.handle", "helpdesk.facilities.handle"],
+        anyOf: ["helpdesk.it.handle", "helpdesk.hr.handle", "helpdesk.payroll.handle", "helpdesk.facilities.handle", "helpdesk.reports.handle"],
       },
       {
         id: "helpdesk-settings",

@@ -246,6 +246,8 @@ describe("titles, topics and confirmations", () => {
     expect(queueTitle(["hr"])).toBe("HR help desk");
     expect(queueTitle(["payroll"])).toBe("Payroll help desk");
     expect(queueTitle(["it", "hr", "payroll", "facilities"])).toBe("Help desk queue");
+    expect(queueTitle(["reports"])).toBe("Reports help desk");
+    expect(queueTitle(["it", "hr", "payroll", "facilities", "reports"])).toBe("Help desk queue");
     expect(queueTitle([])).toBe("Help desk queue");
   });
 

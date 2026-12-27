@@ -24,10 +24,11 @@
 
 -- The permissions (rule 1) and the audit names (rule 9).
 SELECT pg_temp.assert_eq((SELECT string_agg(code || ' ' || scope || ' ' || delegation_policy || ' ' || sensitive, ',' ORDER BY code) FROM app.permission_codes WHERE code LIKE 'helpdesk.%'),
-  'helpdesk.facilities.handle tenant admin_assignable false,helpdesk.hr.handle tenant admin_assignable true,helpdesk.it.handle tenant admin_assignable false,helpdesk.payroll.handle tenant admin_assignable true',
+  'helpdesk.facilities.handle tenant admin_assignable false,helpdesk.hr.handle tenant admin_assignable true,helpdesk.it.handle tenant admin_assignable false,helpdesk.payroll.handle tenant admin_assignable true,helpdesk.reports.handle tenant admin_assignable false',
+  -- 00263 (UX-E-414, D-81) adds the Reports queue's code.
   'one handling code per queue; HR and Payroll are sensitive');
-SELECT pg_temp.assert_eq((SELECT string_agg(role_key || ':' || permission_code || ':' || grant_kind, ',' ORDER BY role_key, permission_code) FROM app.default_role_permissions WHERE permission_code LIKE 'helpdesk.%'),
-  'hr:helpdesk.hr.handle:use,it_admin:helpdesk.facilities.handle:use,it_admin:helpdesk.it.handle:use,org_admin:helpdesk.facilities.handle:may_assign,org_admin:helpdesk.hr.handle:may_assign,org_admin:helpdesk.it.handle:may_assign,org_admin:helpdesk.payroll.handle:may_assign,payroll:helpdesk.payroll.handle:use',
+SELECT pg_temp.assert_eq((SELECT string_agg(role_key || ':' || permission_code || ':' || grant_kind, ',' ORDER BY role_key, permission_code, grant_kind) FROM app.default_role_permissions WHERE permission_code LIKE 'helpdesk.%'), -- 00263: grant_kind orders a role's two rights on one code
+  'hr:helpdesk.hr.handle:use,it_admin:helpdesk.facilities.handle:use,it_admin:helpdesk.it.handle:use,org_admin:helpdesk.facilities.handle:may_assign,org_admin:helpdesk.hr.handle:may_assign,org_admin:helpdesk.it.handle:may_assign,org_admin:helpdesk.payroll.handle:may_assign,org_admin:helpdesk.reports.handle:may_assign,org_admin:helpdesk.reports.handle:use,payroll:helpdesk.payroll.handle:use', -- 00263: the Reports queue
   'IT admins handle IT and Facilities, HR handles HR, payroll handles Payroll; org_admin may assign each');
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action) FROM app.application_audit_actions WHERE action LIKE 'helpdesk.%'),
   -- 00222 (Z-44a): helpdesk.note_added and helpdesk.ticket_rated; 00223 (Z-44b): helpdesk.attachment_added.

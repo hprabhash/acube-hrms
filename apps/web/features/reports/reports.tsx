@@ -63,6 +63,7 @@ import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
 import { SaveReportDialog } from "./save-report-dialog";
 import { PeriodControl, ReportLibrary, type LibraryGroupId, type LibraryItem, type LibraryLink } from "./report-library";
 import { listFavourites, listSaved, setFavourite, type ReportKey } from "./saved-reports-client";
+import { ReportRequestDrawer } from "./report-request";
 
 export type ReportId =
   | "headcount"
@@ -206,6 +207,7 @@ export function Reports({
   }, [api, savedNote]);
   // UX-E-415 (D-79): the viewer's starred reports; a failure to read them leaves the stars out.
   const [favourites, setFavourites] = useState<string[] | null>(null);
+  const [requesting, setRequesting] = useState(false);
   useEffect(() => {
     let live = true;
     void listFavourites(api).then((r) => {
@@ -327,8 +329,10 @@ export function Reports({
         saved={savedList}
         favourites={favourites}
         onStar={(id, on) => void star(id, on)}
+        onRequest={() => setRequesting(true)}
         sub={`${items.length} ${items.length === 1 ? "report" : "reports"} for your access`}
       />
+      {requesting && <ReportRequestDrawer api={api} onClose={() => setRequesting(false)} />}
       <div className="grid min-w-0 flex-[999_1_620px] gap-4">
       {savedNote && (
         <p
@@ -1257,6 +1261,7 @@ const QUEUE: Record<HelpdeskReport["categories"][number]["category"], string> = 
   hr: "HR",
   payroll: "Payroll",
   facilities: "Facilities",
+  reports: "Reports",
 };
 
 function HelpdeskView({ api, period, exportFor }: { api: ApiClient; period: Period; exportFor: ExportFor }) {

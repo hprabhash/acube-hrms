@@ -559,7 +559,7 @@ HelpdeskReportCategory:
   properties:
     category:
       type: string
-      enum: [it, hr, payroll, facilities]
+      enum: [it, hr, payroll, facilities, reports]
     raised:
       type: integer
       minimum: 0

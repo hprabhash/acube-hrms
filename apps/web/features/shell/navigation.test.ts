@@ -39,7 +39,7 @@ describe("buildMenu", () => {
   });
 
   it("shows the help desk queue to any queue's handler and its settings to settings managers (IMP-118)", () => {
-    for (const code of ["helpdesk.it.handle", "helpdesk.hr.handle", "helpdesk.payroll.handle", "helpdesk.facilities.handle"])
+    for (const code of ["helpdesk.it.handle", "helpdesk.hr.handle", "helpdesk.payroll.handle", "helpdesk.facilities.handle", "helpdesk.reports.handle"])
       expect(shape([code])).toContainEqual(["support", ["helpdesk", "helpdesk-queue", "appraisals"]]);
     expect(shape(["organization.settings.manage"])).toContainEqual(["support", ["helpdesk", "helpdesk-settings", "appraisals"]]);
     expect(shape(["helpdesk.it.handle", "organization.settings.manage"])).toContainEqual(["support", ["helpdesk", "helpdesk-queue", "helpdesk-settings", "appraisals"]]);

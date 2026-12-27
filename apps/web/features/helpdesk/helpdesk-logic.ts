@@ -12,12 +12,12 @@ export type Viewer = "requester" | "handler";
 
 // ---- Categories, priorities and statuses (CI L2309, PRT and STT L2288) ----
 
-export const CATEGORIES: Category[] = ["it", "hr", "payroll", "facilities"];
+export const CATEGORIES: Category[] = ["it", "hr", "payroll", "facilities", "reports"];
 export const PRIORITIES: Priority[] = ["low", "normal", "high", "urgent"];
 export const STATUSES: Status[] = ["open", "in_progress", "waiting", "resolved", "closed"];
 
-export const CATEGORY_WORDS: Record<Category, string> = { it: "IT", hr: "HR", payroll: "Payroll", facilities: "Facilities" };
-export const CATEGORY_TONE: Record<Category, Tone> = { it: "info", hr: "primary", payroll: "success", facilities: "warning" };
+export const CATEGORY_WORDS: Record<Category, string> = { it: "IT", hr: "HR", payroll: "Payroll", facilities: "Facilities", reports: "Reports" };
+export const CATEGORY_TONE: Record<Category, Tone> = { it: "info", hr: "primary", payroll: "success", facilities: "warning", reports: "neutral" };
 
 export const PRIORITY: Record<Priority, [string, Tone]> = {
   low: ["Low", "neutral"],
@@ -289,7 +289,8 @@ export function progressSteps(t: Ticket): Step[] {
 
 /** The queue page's title (L2297): the first queue's, or a plain one for every queue. */
 export function queueTitle(queues: readonly Category[]): string {
-  if (!queues.length || queues.length === CATEGORIES.length) return "Help desk queue";
+  // One queue, or IT with Facilities (the IT admin's pair), takes its name; three or more are the generic queue.
+  if (!queues.length || queues.length >= 3) return "Help desk queue";
   return `${CATEGORY_WORDS[queues[0]!]} help desk`;
 }
 

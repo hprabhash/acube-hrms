@@ -20646,7 +20646,7 @@ paths:
       tags:
         - Reports
       summary: Star a report
-      description: Adds the report to the caller's favourites; starring one already starred changes nothing. At most 50.
+      description: Adds the report to the caller's favourites; starring one already starred changes nothing.
       security:
         - session: []
           csrfToken: []
@@ -20668,8 +20668,6 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -59714,6 +59712,7 @@ components:
             - hr
             - payroll
             - facilities
+            - reports
         raised:
           type: integer
           minimum: 0
@@ -68679,12 +68678,14 @@ components:
         - hr
         - payroll
         - facilities
+        - reports
       x-enum-varnames:
         - TicketCategoryIt
         - TicketCategoryHr
         - TicketCategoryPayroll
         - TicketCategoryFacilities
-      description: The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers.
+        - TicketCategoryReports
+      description: The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers. Reports (UX-E-414, D-81) takes "Missing a report?" requests; the organisation admin handles it by default.
     TicketPriority:
       type: string
       enum:
@@ -74597,6 +74598,7 @@ components:
             - hr
             - payroll
             - facilities
+            - reports
         category:
           type: string
         handlers:
@@ -77069,6 +77071,9 @@ x-acube-permission-catalogue:
   helpdesk.facilities.handle:
     description: Handle the Facilities queue's tickets, for the branches granted (IMP-117, provisional name).
     matrix: Help desk, Facilities queue (V E b for it_admin)
+  helpdesk.reports.handle:
+    description: Handle the Reports queue's tickets, the "Missing a report?" requests from the report library, for the branches granted (UX-E-414, D-81).
+    matrix: Help desk, Reports queue (V E b for org_admin)
   exits.manage:
     description: Confirm resignations and start exits (type, final last working day, waiver), keep the HR clearance item and the exit interview, and set the notice rules (all branches), for the branches granted (IMP-124, provisional name). Sensitive.
     matrix: Exits (V C E b for hr)

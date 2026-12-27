@@ -2415,6 +2415,7 @@ const (
 	HelpdeskReportCategoryCategoryHr         HelpdeskReportCategoryCategory = "hr"
 	HelpdeskReportCategoryCategoryIt         HelpdeskReportCategoryCategory = "it"
 	HelpdeskReportCategoryCategoryPayroll    HelpdeskReportCategoryCategory = "payroll"
+	HelpdeskReportCategoryCategoryReports    HelpdeskReportCategoryCategory = "reports"
 )
 
 // Valid indicates whether the value is a known member of the HelpdeskReportCategoryCategory enum.
@@ -2428,6 +2429,8 @@ func (e HelpdeskReportCategoryCategory) Valid() bool {
 		return true
 	case HelpdeskReportCategoryCategoryPayroll:
 		return true
+	case HelpdeskReportCategoryCategoryReports:
+		return true
 	default:
 		return false
 	}
@@ -2439,6 +2442,7 @@ const (
 	HelpdeskRouteQueueHr         HelpdeskRouteQueue = "hr"
 	HelpdeskRouteQueueIt         HelpdeskRouteQueue = "it"
 	HelpdeskRouteQueuePayroll    HelpdeskRouteQueue = "payroll"
+	HelpdeskRouteQueueReports    HelpdeskRouteQueue = "reports"
 )
 
 // Valid indicates whether the value is a known member of the HelpdeskRouteQueue enum.
@@ -2451,6 +2455,8 @@ func (e HelpdeskRouteQueue) Valid() bool {
 	case HelpdeskRouteQueueIt:
 		return true
 	case HelpdeskRouteQueuePayroll:
+		return true
+	case HelpdeskRouteQueueReports:
 		return true
 	default:
 		return false
@@ -5880,6 +5886,7 @@ const (
 	TicketCategoryHr         TicketCategory = "hr"
 	TicketCategoryIt         TicketCategory = "it"
 	TicketCategoryPayroll    TicketCategory = "payroll"
+	TicketCategoryReports    TicketCategory = "reports"
 )
 
 // Valid indicates whether the value is a known member of the TicketCategory enum.
@@ -5892,6 +5899,8 @@ func (e TicketCategory) Valid() bool {
 	case TicketCategoryIt:
 		return true
 	case TicketCategoryPayroll:
+		return true
+	case TicketCategoryReports:
 		return true
 	default:
 		return false
@@ -19157,7 +19166,7 @@ type Ticket struct {
 	// Branch The requester's branch when they raised it; it decides which branch-scoped handlers see it.
 	Branch *Ref `json:"branch"`
 
-	// Category The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers.
+	// Category The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers. Reports (UX-E-414, D-81) takes "Missing a report?" requests; the organisation admin handles it by default.
 	Category TicketCategory `json:"category"`
 
 	// ClosedAt When the requester closed it, or when the reopen window of a resolved ticket ended.
@@ -19224,7 +19233,7 @@ type TicketAttachment struct {
 	File    FileInfo     `json:"file"`
 }
 
-// TicketCategory The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers.
+// TicketCategory The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers. Reports (UX-E-414, D-81) takes "Missing a report?" requests; the organisation admin handles it by default.
 type TicketCategory string
 
 // TicketDetail defines model for TicketDetail.
@@ -19244,7 +19253,7 @@ type TicketDetailViewerRole string
 
 // TicketInput defines model for TicketInput.
 type TicketInput struct {
-	// Category The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers.
+	// Category The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers. Reports (UX-E-414, D-81) takes "Missing a report?" requests; the organisation admin handles it by default.
 	Category TicketCategory `json:"category"`
 
 	// Details Plain text.
@@ -180163,31 +180172,6 @@ func (response AddReportFavourite404ApplicationProblemPlusJSONResponse) VisitAdd
 		}
 	}
 	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AddReportFavourite409ApplicationProblemPlusJSONResponse struct {
-	ConflictApplicationProblemPlusJSONResponse
-}
-
-func (response AddReportFavourite409ApplicationProblemPlusJSONResponse) VisitAddReportFavouriteResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	if response.Headers.XRequestId != nil {
-		{
-			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
-			}
-			w.Header().Set("X-Request-Id", v)
-		}
-	}
-	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }

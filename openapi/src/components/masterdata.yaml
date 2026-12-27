@@ -49,7 +49,7 @@ HelpdeskRoute:
   properties:
     queue:
       type: string
-      enum: [it, hr, payroll, facilities]
+      enum: [it, hr, payroll, facilities, reports]
     category:
       type: string
     handlers:

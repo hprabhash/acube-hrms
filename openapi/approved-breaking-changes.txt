@@ -67,3 +67,22 @@ PUT /hr/policies/{documentId} the response property `current/oneOf[#/components/
 POST /hr/policies/{documentId}/versions the response property `current/oneOf[#/components/schemas/PolicyVersion]/file` became nullable for the status `201`
 GET /policies the response property `data/items/current/file` became nullable for the status `200` (shared schema: `FileInfo`, also at `data/items/upcoming/oneOf[#/components/schemas/PolicyVersion]/file`)
 POST /policies/{documentId}/acknowledge the response property `current/file` became nullable for the status `200` (shared schema: `FileInfo`, also at `upcoming/oneOf[#/components/schemas/PolicyVersion]/file`)
+
+# UX-E-414: TicketCategory and the routing queue gain `reports`, the help desk queue for "Missing a report?" requests. Approved by the owner 2026-12-27 (D-81 (1), .project/decisions/OWNER_DECISION_QUEUE.md).
+GET /helpdesk/queue added the new `reports` enum value to the `data/items/category` response property for the response status `200` (shared schema: `TicketCategory`, also at `queues/items`)
+GET /master-lists added the new `reports` enum value to the `routing/items/queue` response property for the response status `200`
+GET /me/tickets added the new `reports` enum value to the `data/items/category` response property for the response status `200`
+POST /me/tickets added the new `reports` enum value to the `ticket/category` response property for the response status `201`
+GET /tickets/{ticketId} added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/ask added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/assign added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/attachments added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/close added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/messages added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/notes added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/rating added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/reopen added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/resolve added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+GET /reports/helpdesk added the new `reports` enum value to the `categories/items/category` response property for the response status `200`
+GET /reports/saved/{savedReportId}/run added the new `reports` enum value to the `helpdesk/oneOf[#/components/schemas/HelpdeskReport]/categories/items/category` response property for the response status `200`
+
