@@ -67,6 +67,8 @@ test("asset inventory and a device", async ({ page }, info) => {
   // Z-37a (D-27 (1), (4)): the branch and the day it is due back.
   await expect(main).toContainText("Chennai head office");
   await expect(handovers).toContainText(/Due back 31 Dec 2026|Overdue since 31 Dec 2026/);
+  // UX-E-110 (D-78 (5)): the holder's exit, with a recovery in force.
+  await expect(main.getByRole("link", { name: "Recovery requested" })).toHaveAttribute("href", "/hr/exits?exit=01937000-0000-7000-8000-0000000f1201");
   await expectClean(page);
   await page.screenshot({
     path: `${EVIDENCE}/${info.project.name}-device.png`,

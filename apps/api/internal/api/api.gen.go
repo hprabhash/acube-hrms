@@ -2136,6 +2136,24 @@ func (e EsiZeroDayCode) Valid() bool {
 	}
 }
 
+// Defines values for ExitAssetRecoveryStatus.
+const (
+	ExitAssetRecoveryStatusActive    ExitAssetRecoveryStatus = "active"
+	ExitAssetRecoveryStatusWithdrawn ExitAssetRecoveryStatus = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the ExitAssetRecoveryStatus enum.
+func (e ExitAssetRecoveryStatus) Valid() bool {
+	switch e {
+	case ExitAssetRecoveryStatusActive:
+		return true
+	case ExitAssetRecoveryStatusWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExitClearanceState.
 const (
 	ExitClearanceStateCleared ExitClearanceState = "cleared"
@@ -8020,8 +8038,14 @@ type AssetDetail struct {
 	Custody []AssetCustody `json:"custody"`
 
 	// Holder Who holds it now; null when nobody does.
-	Holder *PersonRef         `json:"holder"`
-	Id     openapi_types.UUID `json:"id"`
+	Holder *PersonRef `json:"holder"`
+
+	// HolderExit UX-E-110 (D-78 (5)): the holder's open exit, only for a caller who manages it (exits.manage covering the holder, never their own); null otherwise. recovery is true when a recovery for this device is in force on it.
+	HolderExit *struct {
+		Id       openapi_types.UUID `json:"id"`
+		Recovery bool               `json:"recovery"`
+	} `json:"holderExit"`
+	Id openapi_types.UUID `json:"id"`
 
 	// Maintenance The maintenance log (Z-37c, D-27 (7)), newest first.
 	Maintenance  []AssetMaintenance  `json:"maintenance"`
@@ -11099,6 +11123,48 @@ type Exit struct {
 	WithdrawnAt  *time.Time `json:"withdrawnAt"`
 }
 
+// ExitAssetRecoveries defines model for ExitAssetRecoveries.
+type ExitAssetRecoveries struct {
+	Assets []ExitHeldAsset `json:"assets"`
+
+	// CanChange A recovery may be added or withdrawn now.
+	CanChange bool `json:"canChange"`
+
+	// Recoveries Every recovery HR added on this exit, withdrawn ones too, newest first.
+	Recoveries []ExitAssetRecovery `json:"recoveries"`
+}
+
+// ExitAssetRecovery HR's recovery from the final settlement for a device not returned (UX-E-110; D-78 (5)).
+type ExitAssetRecovery struct {
+	AddedAt time.Time `json:"addedAt"`
+
+	// AddedBy Who added it, by name.
+	AddedBy *string `json:"addedBy"`
+
+	// Asset The device as the settlement names it: its name and tag when the recovery was added.
+	Asset     string                  `json:"asset"`
+	CustodyId openapi_types.UUID      `json:"custodyId"`
+	Id        openapi_types.UUID      `json:"id"`
+	Note      string                  `json:"note"`
+	Status    ExitAssetRecoveryStatus `json:"status"`
+
+	// Value Rupees to recover, exact decimal as a string, as HR entered it.
+	Value       string     `json:"value"`
+	WithdrawnAt *time.Time `json:"withdrawnAt"`
+}
+
+// ExitAssetRecoveryStatus defines model for ExitAssetRecovery.Status.
+type ExitAssetRecoveryStatus string
+
+// ExitAssetRecoveryInput defines model for ExitAssetRecoveryInput.
+type ExitAssetRecoveryInput struct {
+	CustodyId openapi_types.UUID `json:"custodyId"`
+	Note      string             `json:"note"`
+
+	// Value Rupees to recover, above zero.
+	Value string `json:"value"`
+}
+
 // ExitBoardColumn defines model for ExitBoardColumn.
 type ExitBoardColumn struct {
 	Count int           `json:"count"`
@@ -11178,6 +11244,20 @@ type ExitConfirm struct {
 	SeparationType      ExitSeparationType `json:"separationType"`
 	WaivedDays          int                `json:"waivedDays"`
 	WaiverReason        *string            `json:"waiverReason"`
+}
+
+// ExitHeldAsset A device the leaver still holds, with the recovery in force for it.
+type ExitHeldAsset struct {
+	AssetId    openapi_types.UUID `json:"assetId"`
+	AssignedOn openapi_types.Date `json:"assignedOn"`
+	Category   string             `json:"category"`
+	CustodyId  openapi_types.UUID `json:"custodyId"`
+	Name       string             `json:"name"`
+
+	// PurchaseValue Rupees as recorded in the asset register; for reference only, never used as the amount.
+	PurchaseValue *string            `json:"purchaseValue"`
+	Recovery      *ExitAssetRecovery `json:"recovery"`
+	Tag           string             `json:"tag"`
 }
 
 // ExitInterview The exit interview, for exit managers only; reading it is audited.
@@ -21987,6 +22067,12 @@ type UpdateExitSettingsParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// AddExitAssetRecoveryParams defines parameters for AddExitAssetRecovery.
+type AddExitAssetRecoveryParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // CancelExitParams defines parameters for CancelExit.
 type CancelExitParams struct {
 	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
@@ -23592,6 +23678,9 @@ type StartExitJSONRequestBody = ExitStart
 
 // UpdateExitSettingsJSONRequestBody defines body for UpdateExitSettings for application/json ContentType.
 type UpdateExitSettingsJSONRequestBody = ExitSettingsInput
+
+// AddExitAssetRecoveryJSONRequestBody defines body for AddExitAssetRecovery for application/json ContentType.
+type AddExitAssetRecoveryJSONRequestBody = ExitAssetRecoveryInput
 
 // CancelExitJSONRequestBody defines body for CancelExit for application/json ContentType.
 type CancelExitJSONRequestBody = ExitCancel
@@ -25325,6 +25414,15 @@ type ServerInterface interface {
 	// GetExit An exit
 	// (GET /hr/exits/{exitId})
 	GetExit(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID)
+	// ListExitAssetRecoveries Assets not returned and their recoveries
+	// (GET /hr/exits/{exitId}/asset-recoveries)
+	ListExitAssetRecoveries(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID)
+	// AddExitAssetRecovery Recover an asset not returned from the final settlement
+	// (POST /hr/exits/{exitId}/asset-recoveries)
+	AddExitAssetRecovery(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID, params AddExitAssetRecoveryParams)
+	// WithdrawExitAssetRecovery Withdraw a recovery
+	// (POST /hr/exits/{exitId}/asset-recoveries/{recoveryId}/withdraw)
+	WithdrawExitAssetRecovery(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID, recoveryId openapi_types.UUID)
 	// CancelExit Cancel an exit
 	// (POST /hr/exits/{exitId}/cancel)
 	CancelExit(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID, params CancelExitParams)
@@ -28213,6 +28311,24 @@ func (_ Unimplemented) UpdateExitSettings(w http.ResponseWriter, r *http.Request
 // GetExit An exit
 // (GET /hr/exits/{exitId})
 func (_ Unimplemented) GetExit(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListExitAssetRecoveries Assets not returned and their recoveries
+// (GET /hr/exits/{exitId}/asset-recoveries)
+func (_ Unimplemented) ListExitAssetRecoveries(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddExitAssetRecovery Recover an asset not returned from the final settlement
+// (POST /hr/exits/{exitId}/asset-recoveries)
+func (_ Unimplemented) AddExitAssetRecovery(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID, params AddExitAssetRecoveryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// WithdrawExitAssetRecovery Withdraw a recovery
+// (POST /hr/exits/{exitId}/asset-recoveries/{recoveryId}/withdraw)
+func (_ Unimplemented) WithdrawExitAssetRecovery(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID, recoveryId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -39742,6 +39858,117 @@ func (siw *ServerInterfaceWrapper) GetExit(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetExit(w, r, exitId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListExitAssetRecoveries operation middleware
+func (siw *ServerInterfaceWrapper) ListExitAssetRecoveries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "exitId" -------------
+	var exitId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "exitId", chi.URLParam(r, "exitId"), &exitId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exitId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListExitAssetRecoveries(w, r, exitId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddExitAssetRecovery operation middleware
+func (siw *ServerInterfaceWrapper) AddExitAssetRecovery(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "exitId" -------------
+	var exitId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "exitId", chi.URLParam(r, "exitId"), &exitId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exitId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AddExitAssetRecoveryParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddExitAssetRecovery(w, r, exitId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WithdrawExitAssetRecovery operation middleware
+func (siw *ServerInterfaceWrapper) WithdrawExitAssetRecovery(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "exitId" -------------
+	var exitId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "exitId", chi.URLParam(r, "exitId"), &exitId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exitId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "recoveryId" -------------
+	var recoveryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "recoveryId", chi.URLParam(r, "recoveryId"), &recoveryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recoveryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WithdrawExitAssetRecovery(w, r, exitId, recoveryId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -56432,6 +56659,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/hr/exits/{exitId}/former-access", wrapper.GrantFormerAccess)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/hr/exits/{exitId}/asset-recoveries", wrapper.ListExitAssetRecoveries)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/hr/exits/{exitId}/asset-recoveries", wrapper.AddExitAssetRecovery)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/hr/exits/{exitId}/asset-recoveries/{recoveryId}/withdraw", wrapper.WithdrawExitAssetRecovery)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/tickets", wrapper.ListMyTickets)
@@ -109230,6 +109466,705 @@ type GetExitdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetExitdefaultApplicationProblemPlusJSONResponse) VisitGetExitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExitAssetRecoveriesRequestObject struct {
+	ExitId openapi_types.UUID `json:"exitId"`
+}
+
+type ListExitAssetRecoveriesResponseObject interface {
+	VisitListExitAssetRecoveriesResponse(w http.ResponseWriter) error
+}
+
+type ListExitAssetRecoveries200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListExitAssetRecoveries200JSONResponse struct {
+	Body    ExitAssetRecoveries
+	Headers ListExitAssetRecoveries200ResponseHeaders
+}
+
+func (response ListExitAssetRecoveries200JSONResponse) VisitListExitAssetRecoveriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExitAssetRecoveries401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListExitAssetRecoveries401ApplicationProblemPlusJSONResponse) VisitListExitAssetRecoveriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExitAssetRecoveries403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListExitAssetRecoveries403ApplicationProblemPlusJSONResponse) VisitListExitAssetRecoveriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExitAssetRecoveries404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListExitAssetRecoveries404ApplicationProblemPlusJSONResponse) VisitListExitAssetRecoveriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExitAssetRecoveries429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListExitAssetRecoveries429ApplicationProblemPlusJSONResponse) VisitListExitAssetRecoveriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExitAssetRecoveriesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListExitAssetRecoveriesdefaultApplicationProblemPlusJSONResponse) VisitListExitAssetRecoveriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddExitAssetRecoveryRequestObject struct {
+	ExitId openapi_types.UUID `json:"exitId"`
+	Params AddExitAssetRecoveryParams
+	Body   *AddExitAssetRecoveryJSONRequestBody
+}
+
+type AddExitAssetRecoveryResponseObject interface {
+	VisitAddExitAssetRecoveryResponse(w http.ResponseWriter) error
+}
+
+type AddExitAssetRecovery201ResponseHeaders struct {
+	ETag       *string
+	Location   *string
+	XRequestId *string
+}
+
+type AddExitAssetRecovery201JSONResponse struct {
+	Body    ExitAssetRecovery
+	Headers AddExitAssetRecovery201ResponseHeaders
+}
+
+func (response AddExitAssetRecovery201JSONResponse) VisitAddExitAssetRecoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddExitAssetRecovery401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AddExitAssetRecovery401ApplicationProblemPlusJSONResponse) VisitAddExitAssetRecoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddExitAssetRecovery403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AddExitAssetRecovery403ApplicationProblemPlusJSONResponse) VisitAddExitAssetRecoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddExitAssetRecovery404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AddExitAssetRecovery404ApplicationProblemPlusJSONResponse) VisitAddExitAssetRecoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddExitAssetRecovery409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response AddExitAssetRecovery409ApplicationProblemPlusJSONResponse) VisitAddExitAssetRecoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddExitAssetRecovery422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response AddExitAssetRecovery422ApplicationProblemPlusJSONResponse) VisitAddExitAssetRecoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddExitAssetRecovery428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response AddExitAssetRecovery428ApplicationProblemPlusJSONResponse) VisitAddExitAssetRecoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddExitAssetRecovery429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response AddExitAssetRecovery429ApplicationProblemPlusJSONResponse) VisitAddExitAssetRecoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddExitAssetRecoverydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response AddExitAssetRecoverydefaultApplicationProblemPlusJSONResponse) VisitAddExitAssetRecoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawExitAssetRecoveryRequestObject struct {
+	ExitId     openapi_types.UUID `json:"exitId"`
+	RecoveryId openapi_types.UUID `json:"recoveryId"`
+}
+
+type WithdrawExitAssetRecoveryResponseObject interface {
+	VisitWithdrawExitAssetRecoveryResponse(w http.ResponseWriter) error
+}
+
+type WithdrawExitAssetRecovery200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type WithdrawExitAssetRecovery200JSONResponse struct {
+	Body    ExitAssetRecovery
+	Headers WithdrawExitAssetRecovery200ResponseHeaders
+}
+
+func (response WithdrawExitAssetRecovery200JSONResponse) VisitWithdrawExitAssetRecoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawExitAssetRecovery401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response WithdrawExitAssetRecovery401ApplicationProblemPlusJSONResponse) VisitWithdrawExitAssetRecoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawExitAssetRecovery403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response WithdrawExitAssetRecovery403ApplicationProblemPlusJSONResponse) VisitWithdrawExitAssetRecoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawExitAssetRecovery404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response WithdrawExitAssetRecovery404ApplicationProblemPlusJSONResponse) VisitWithdrawExitAssetRecoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawExitAssetRecovery409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response WithdrawExitAssetRecovery409ApplicationProblemPlusJSONResponse) VisitWithdrawExitAssetRecoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawExitAssetRecovery429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response WithdrawExitAssetRecovery429ApplicationProblemPlusJSONResponse) VisitWithdrawExitAssetRecoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawExitAssetRecoverydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response WithdrawExitAssetRecoverydefaultApplicationProblemPlusJSONResponse) VisitWithdrawExitAssetRecoveryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -209527,6 +210462,15 @@ type StrictServerInterface interface {
 	// GetExit An exit
 	// (GET /hr/exits/{exitId})
 	GetExit(ctx context.Context, request GetExitRequestObject) (GetExitResponseObject, error)
+	// ListExitAssetRecoveries Assets not returned and their recoveries
+	// (GET /hr/exits/{exitId}/asset-recoveries)
+	ListExitAssetRecoveries(ctx context.Context, request ListExitAssetRecoveriesRequestObject) (ListExitAssetRecoveriesResponseObject, error)
+	// AddExitAssetRecovery Recover an asset not returned from the final settlement
+	// (POST /hr/exits/{exitId}/asset-recoveries)
+	AddExitAssetRecovery(ctx context.Context, request AddExitAssetRecoveryRequestObject) (AddExitAssetRecoveryResponseObject, error)
+	// WithdrawExitAssetRecovery Withdraw a recovery
+	// (POST /hr/exits/{exitId}/asset-recoveries/{recoveryId}/withdraw)
+	WithdrawExitAssetRecovery(ctx context.Context, request WithdrawExitAssetRecoveryRequestObject) (WithdrawExitAssetRecoveryResponseObject, error)
 	// CancelExit Cancel an exit
 	// (POST /hr/exits/{exitId}/cancel)
 	CancelExit(ctx context.Context, request CancelExitRequestObject) (CancelExitResponseObject, error)
@@ -218025,6 +218969,93 @@ func (sh *strictHandler) GetExit(w http.ResponseWriter, r *http.Request, exitId 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetExitResponseObject); ok {
 		if err := validResponse.VisitGetExitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListExitAssetRecoveries operation middleware
+func (sh *strictHandler) ListExitAssetRecoveries(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID) {
+	var request ListExitAssetRecoveriesRequestObject
+
+	request.ExitId = exitId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListExitAssetRecoveries(ctx, request.(ListExitAssetRecoveriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListExitAssetRecoveries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListExitAssetRecoveriesResponseObject); ok {
+		if err := validResponse.VisitListExitAssetRecoveriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddExitAssetRecovery operation middleware
+func (sh *strictHandler) AddExitAssetRecovery(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID, params AddExitAssetRecoveryParams) {
+	var request AddExitAssetRecoveryRequestObject
+
+	request.ExitId = exitId
+	request.Params = params
+
+	var body AddExitAssetRecoveryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddExitAssetRecovery(ctx, request.(AddExitAssetRecoveryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddExitAssetRecovery")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddExitAssetRecoveryResponseObject); ok {
+		if err := validResponse.VisitAddExitAssetRecoveryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WithdrawExitAssetRecovery operation middleware
+func (sh *strictHandler) WithdrawExitAssetRecovery(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID, recoveryId openapi_types.UUID) {
+	var request WithdrawExitAssetRecoveryRequestObject
+
+	request.ExitId = exitId
+	request.RecoveryId = recoveryId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WithdrawExitAssetRecovery(ctx, request.(WithdrawExitAssetRecoveryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WithdrawExitAssetRecovery")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WithdrawExitAssetRecoveryResponseObject); ok {
+		if err := validResponse.VisitWithdrawExitAssetRecoveryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -3631,6 +3631,8 @@ Object.assign(LISTS, {
   [`/api/v1/assets/${id(1601)}`]: {
     ...ASSETS[0],
     custody: AS_CUSTODY,
+    // UX-E-110 (D-78 (5)): the holder's open exit, with a recovery in force for this device.
+    holderExit: { id: "01937000-0000-7000-8000-0000000f1201", recovery: true },
     // Z-37c (D-27 (7)): the maintenance log, one long entry.
     maintenance: [
       { id: id(1631), performedOn: "2026-11-02", kind: "repair", description: "Keyboard replaced after a spill; the palm rest and trackpad cable were reseated and the battery health checked at 91 per cent", vendor: "Lenovo authorised service centre, Guindy", cost: "2450.00" },
@@ -4546,6 +4548,23 @@ function exitsAnswer(path, token) {
   if (path === "/api/v1/me/exit/settlement") return token === "e2e-former" ? [200, ST[207]] : [404, "not_found"];
   if (path === "/api/v1/hr/exits/settings") return token === "e2e-exits" ? [200, EX_SETTINGS] : [403, "forbidden"];
   if (path === "/api/v1/hr/exits") return sees ? [200, exOverview(clearer ? EX_CLEARER_ROWS : EX_ROWS)] : [403, "forbidden"];
+  // UX-E-110 (D-78 (5)): Kavya's laptop not returned, with HR's recovery (a long note); a returned
+  // phone's withdrawn recovery on record. Exit managers only.
+  const ar = /^\/api\/v1\/hr\/exits\/([^/]+)\/asset-recoveries$/.exec(path);
+  if (ar) {
+    if (token !== "e2e-exits") return [403, "forbidden"];
+    const rec = (n, over) => ({
+      id: id(2500 + n), custodyId: id(2510 + n), asset: "ThinkPad T14 Gen 4 with docking station and charger (LAP-0101)", value: "30000.00",
+      note: "Not returned by the last working day; written-down value after three years, as the asset policy sets for laptops",
+      status: "active", addedBy: "Priya Venkatesh", addedAt: "2026-12-14T05:00:00Z", withdrawnAt: null, ...over,
+    });
+    const active = rec(1);
+    return [200, {
+      canChange: true,
+      assets: [{ custodyId: id(2511), assetId: id(1601), tag: "LAP-0101", name: "ThinkPad T14 Gen 4 with docking station and charger", category: "laptop", assignedOn: "2024-04-15", purchaseValue: "142000.00", recovery: active }],
+      recoveries: [active, rec(2, { custodyId: id(2512), asset: "Pixel 8 (PH-0007)", value: "12000.00", note: "Phone not returned", status: "withdrawn", withdrawnAt: "2026-12-15T05:00:00Z" })],
+    }];
+  }
   const m = /^\/api\/v1\/hr\/exits\/([^/]+)$/.exec(path);
   if (!m) return undefined;
   const r = (clearer ? EX_CLEARER_ROWS : sees ? EX_ROWS : []).find((x) => x.id === m[1]);

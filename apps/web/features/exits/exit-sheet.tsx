@@ -82,6 +82,7 @@ import {
 } from "./exits-logic";
 import { SheetBadge, SheetChip, SheetNav, type SheetPosition } from "@/features/onboarding/onboarding-parts";
 import { FullFinalTab } from "./exit-settlement";
+import { AssetRecoveriesSection } from "./exit-asset-recoveries";
 
 type Tab = "clearance" | "interview" | "settlement" | "details";
 type Modal =
@@ -390,6 +391,8 @@ export function ExitSheet({
         {c && (
           <p className="rounded-lg bg-ac-surface-2 px-3 py-2 text-[12.5px] text-ac-fg-2">{`Still with them: ${plural(c.assetsHeld, "device")}, ${plural(c.loansOpen, "loan or advance", "loans or advances")}, ${plural(c.claimsOpen, "claim")}`}</p>
         )}
+        {/* UX-E-110 (D-78 (5)): HR's recoveries for devices not returned. */}
+        {manages && c && <AssetRecoveriesSection api={api} exitId={x.id} />}
         <p className="text-[12px] text-ac-muted">
           Clearance never holds the final settlement: anything flagged becomes a
           recovery line or a note on it.

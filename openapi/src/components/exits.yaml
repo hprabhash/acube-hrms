@@ -342,3 +342,53 @@ ExitSettingsInput:
       minimum: 1
       maximum: 24
       description: How long a former employee's read-only access lasts after the last working day (Z-27f). Absent keeps the current value.
+ExitAssetRecovery:
+  type: object
+  description: HR's recovery from the final settlement for a device not returned (UX-E-110; D-78 (5)).
+  required: [id, custodyId, asset, value, note, status, addedBy, addedAt, withdrawnAt]
+  properties:
+    id: { type: string, format: uuid }
+    custodyId: { type: string, format: uuid }
+    asset: { type: string, description: "The device as the settlement names it: its name and tag when the recovery was added." }
+    value: { type: string, pattern: '^\d{1,8}(\.\d{1,2})?$', description: "Rupees to recover, exact decimal as a string, as HR entered it." }
+    note: { type: string }
+    status: { type: string, enum: [active, withdrawn] }
+    addedBy: { type: [string, "null"], description: "Who added it, by name." }
+    addedAt: { type: string, format: date-time }
+    withdrawnAt: { type: [string, "null"], format: date-time }
+ExitHeldAsset:
+  type: object
+  description: A device the leaver still holds, with the recovery in force for it.
+  required: [custodyId, assetId, tag, name, category, assignedOn, purchaseValue, recovery]
+  properties:
+    custodyId: { type: string, format: uuid }
+    assetId: { type: string, format: uuid }
+    tag: { type: string }
+    name: { type: string }
+    category: { type: string }
+    assignedOn: { type: string, format: date }
+    purchaseValue: { type: [string, "null"], description: "Rupees as recorded in the asset register; for reference only, never used as the amount." }
+    recovery:
+      oneOf:
+        - $ref: "#/ExitAssetRecovery"
+        - type: "null"
+ExitAssetRecoveries:
+  type: object
+  required: [assets, recoveries, canChange]
+  properties:
+    assets:
+      type: array
+      items: { $ref: "#/ExitHeldAsset" }
+    recoveries:
+      type: array
+      description: Every recovery HR added on this exit, withdrawn ones too, newest first.
+      items: { $ref: "#/ExitAssetRecovery" }
+    canChange: { type: boolean, description: "A recovery may be added or withdrawn now." }
+ExitAssetRecoveryInput:
+  type: object
+  additionalProperties: false
+  required: [custodyId, value, note]
+  properties:
+    custodyId: { type: string, format: uuid }
+    value: { type: string, pattern: '^\d{1,8}(\.\d{1,2})?$', description: "Rupees to recover, above zero." }
+    note: { type: string, minLength: 3, maxLength: 300 }

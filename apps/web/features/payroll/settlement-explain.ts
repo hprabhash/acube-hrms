@@ -38,6 +38,9 @@ const MEANINGS: Record<string, string> = {
   NOTICE_RECOVERY: "Notice you did not serve, recovered with your consent from dues that are not wages, within the limit on deductions.",
   NOTICE_SHORTFALL: "The value of the notice not served. It is recovered only with your consent.",
   RECEIVABLE_LOAN: "Loan or advance still owed after this settlement.",
+  // UX-E-110 (D-78 (5)): HR's recovery for an asset not returned, entered by hand with a note.
+  ASSET_RECOVERY: "A company asset you did not return, recovered as HR entered it, within the limit on deductions.",
+  RECEIVABLE_ASSET: "The value of an asset not returned, still owed after this settlement.",
   RECEIVABLE_NOTICE: "Notice shortfall still owed after this settlement.",
   RECEIVABLE_DEFICIT: "Deductions larger than the pay, still owed after this settlement.",
   RECEIVABLE_ADJUST: "A change to what is still owed, from an earlier payment.",

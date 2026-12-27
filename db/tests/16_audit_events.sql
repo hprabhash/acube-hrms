@@ -81,7 +81,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'employee_records.settings_updated,employee_salary.created,employee_salary.ctc_review_viewed,employee_salary.ctc_revised,employee_salary.imported,employee_salary.viewed,employees.directory_exported,'
   -- 00238 (HR-016, IMP-383): employee.qualification_* and employee.previous_employment_*, sorted in above.
   -- 00055 (IMP-124) and 00058 (IMP-125): the exit names.
-  'exit.accepted,exit.cancelled,exit.clearance_updated,exit.closed,exit.confirmed,exit.interview_saved,exit.interview_viewed,exit.letter_downloaded,exit.resigned,exit.settings_updated,exit.settled,exit.settling,exit.started,exit.withdrawn,'
+  'exit.accepted,exit.asset_recovery_added,exit.asset_recovery_withdrawn,exit.cancelled,exit.clearance_updated,exit.closed,exit.confirmed,exit.interview_saved,exit.interview_viewed,exit.letter_downloaded,exit.resigned,exit.settings_updated,exit.settled,exit.settling,exit.started,exit.withdrawn,'
   'file.download_link_issued,file.scan_pending,file.upload_completed,file.upload_rejected,file.upload_started,'
   -- 00067 (IMP-144): grade.created and grade.updated.
   'grade.created,grade.updated,helpdesk.attachment_added,helpdesk.note_added,helpdesk.question_asked,helpdesk.reply_added,helpdesk.settings_updated,helpdesk.ticket_assigned,helpdesk.ticket_closed,helpdesk.ticket_raised,helpdesk.ticket_rated,helpdesk.ticket_reopened,helpdesk.ticket_resolved,helpdesk.ticket_taken_over,'
@@ -112,6 +112,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- 00211 (Z-41c1): employee.skill_* and employee.certification_*.
   -- 00212 (Z-41c2): employee_records.settings_updated.
   -- 00213 (Z-41d): employee.passport_* and employee.visa_*.
+  -- 00283 (UX-E-110, D-78 (5)): exit.asset_recovery_added and exit.asset_recovery_withdrawn.
   -- 00282 (UX-D-021, D-78 (4)): vpf.requested, .cancelled, .approved and .rejected.
   -- 00249 (D-61 (d)): staffing.requested, staffing.fulfilled and staffing.declined.
   'timesheet.hours_exported,timesheet.settings_updated,timesheet.week_copied,timesheet.week_reopened,timesheet.week_submitted,timesheet.week_withdrawn,vpf.approved,vpf.cancelled,vpf.rejected,vpf.requested,wfh.cancelled,wfh.requested',

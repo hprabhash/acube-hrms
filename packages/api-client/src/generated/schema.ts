@@ -4146,6 +4146,55 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/hr/exits/{exitId}/asset-recoveries": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * Assets not returned and their recoveries
+         * @description UX-E-110 (owner decision D-78 (5)): the devices the leaver still holds, each with the recovery in force for it, and every recovery HR added (withdrawn ones too), newest first. canChange is true while a recovery may be added or withdrawn: the exit is neither withdrawn nor cancelled and its settlement is not approved. Never on the caller's own exit.
+         */
+        readonly get: operations["listExitAssetRecoveries"];
+        readonly put?: never;
+        /**
+         * Recover an asset not returned from the final settlement
+         * @description UX-E-110 (owner decision D-78 (5)): HR enters the value to recover and a note (3 to 300 characters; 422 /note) for a device the leaver still holds (422 /custodyId when they do not). Nothing is worked out or added by the system. The settlement recovers it after loans and advances within what is left of the deduction cap; the rest is shown as receivable. One in force per device (409 recovery_exists); not on a withdrawn or cancelled exit nor once the settlement is approved (409 not_open). Adding one after the settlement is computed marks its inputs changed. Never on the caller's own exit.
+         */
+        readonly post: operations["addExitAssetRecovery"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/exits/{exitId}/asset-recoveries/{recoveryId}/withdraw": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+                readonly recoveryId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Withdraw a recovery
+         * @description Withdraws a recovery in force (409 not_active otherwise), for example once the device comes back; kept on record. Not once the settlement is approved (409 not_open). Never on the caller's own exit.
+         */
+        readonly post: operations["withdrawExitAssetRecovery"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/hr/exits/{exitId}/cancel": {
         readonly parameters: {
             readonly query?: never;
@@ -13749,6 +13798,12 @@ export type components = {
         readonly AssetDetail: components["schemas"]["Asset"] & {
             /** @description Handovers, newest first. */
             readonly custody: readonly components["schemas"]["AssetCustody"][];
+            /** @description UX-E-110 (D-78 (5)): the holder's open exit, only for a caller who manages it (exits.manage covering the holder, never their own); null otherwise. recovery is true when a recovery for this device is in force on it. */
+            readonly holderExit?: {
+                /** Format: uuid */
+                readonly id: string;
+                readonly recovery: boolean;
+            } | null;
             /** @description The maintenance log (Z-37c, D-27 (7)), newest first. */
             readonly maintenance: readonly components["schemas"]["AssetMaintenance"][];
         };
@@ -16205,6 +16260,40 @@ export type components = {
             /** Format: date-time */
             readonly withdrawnAt: string | null;
         };
+        readonly ExitAssetRecoveries: {
+            readonly assets: readonly components["schemas"]["ExitHeldAsset"][];
+            /** @description A recovery may be added or withdrawn now. */
+            readonly canChange: boolean;
+            /** @description Every recovery HR added on this exit, withdrawn ones too, newest first. */
+            readonly recoveries: readonly components["schemas"]["ExitAssetRecovery"][];
+        };
+        /** @description HR's recovery from the final settlement for a device not returned (UX-E-110; D-78 (5)). */
+        readonly ExitAssetRecovery: {
+            /** Format: date-time */
+            readonly addedAt: string;
+            /** @description Who added it, by name. */
+            readonly addedBy: string | null;
+            /** @description The device as the settlement names it: its name and tag when the recovery was added. */
+            readonly asset: string;
+            /** Format: uuid */
+            readonly custodyId: string;
+            /** Format: uuid */
+            readonly id: string;
+            readonly note: string;
+            /** @enum {string} */
+            readonly status: "active" | "withdrawn";
+            /** @description Rupees to recover, exact decimal as a string, as HR entered it. */
+            readonly value: string;
+            /** Format: date-time */
+            readonly withdrawnAt: string | null;
+        };
+        readonly ExitAssetRecoveryInput: {
+            /** Format: uuid */
+            readonly custodyId: string;
+            readonly note: string;
+            /** @description Rupees to recover, above zero. */
+            readonly value: string;
+        };
         readonly ExitBoardColumn: {
             readonly count: number;
             readonly data: readonly components["schemas"]["ExitSummary"][];
@@ -16266,6 +16355,21 @@ export type components = {
             readonly separationType: components["schemas"]["ExitSeparationType"];
             readonly waivedDays: number;
             readonly waiverReason: string | null;
+        };
+        /** @description A device the leaver still holds, with the recovery in force for it. */
+        readonly ExitHeldAsset: {
+            /** Format: uuid */
+            readonly assetId: string;
+            /** Format: date */
+            readonly assignedOn: string;
+            readonly category: string;
+            /** Format: uuid */
+            readonly custodyId: string;
+            readonly name: string;
+            /** @description Rupees as recorded in the asset register; for reference only, never used as the amount. */
+            readonly purchaseValue: string | null;
+            readonly recovery: components["schemas"]["ExitAssetRecovery"] | null;
+            readonly tag: string;
         };
         /** @description The exit interview, for exit managers only; reading it is audited. */
         readonly ExitInterview: {
@@ -38675,6 +38779,177 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listExitAssetRecoveries: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The assets held and the recoveries. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "canChange": true,
+                     *       "assets": [
+                     *         {
+                     *           "custodyId": "00000000-0000-7000-8000-00000000f501",
+                     *           "assetId": "00000000-0000-7000-8000-00000000f502",
+                     *           "tag": "LAP-0042",
+                     *           "name": "Dell Latitude 5440",
+                     *           "category": "laptop",
+                     *           "assignedOn": "2025-04-01",
+                     *           "purchaseValue": "68000.00",
+                     *           "recovery": {
+                     *             "id": "00000000-0000-7000-8000-00000000f503",
+                     *             "custodyId": "00000000-0000-7000-8000-00000000f501",
+                     *             "asset": "Dell Latitude 5440 (LAP-0042)",
+                     *             "value": "30000.00",
+                     *             "note": "Not returned by the last working day; written-down value",
+                     *             "status": "active",
+                     *             "addedBy": "Asha A",
+                     *             "addedAt": "2027-01-20T05:00:00Z",
+                     *             "withdrawnAt": null
+                     *           }
+                     *         }
+                     *       ],
+                     *       "recoveries": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000f503",
+                     *           "custodyId": "00000000-0000-7000-8000-00000000f501",
+                     *           "asset": "Dell Latitude 5440 (LAP-0042)",
+                     *           "value": "30000.00",
+                     *           "note": "Not returned by the last working day; written-down value",
+                     *           "status": "active",
+                     *           "addedBy": "Asha A",
+                     *           "addedAt": "2027-01-20T05:00:00Z",
+                     *           "withdrawnAt": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ExitAssetRecoveries"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addExitAssetRecovery: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                readonly exitId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "custodyId": "00000000-0000-7000-8000-00000000f501",
+                 *       "value": "30000.00",
+                 *       "note": "Not returned by the last working day; written-down value"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ExitAssetRecoveryInput"];
+            };
+        };
+        readonly responses: {
+            /** @description The recovery. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f503",
+                     *       "custodyId": "00000000-0000-7000-8000-00000000f501",
+                     *       "asset": "Dell Latitude 5440 (LAP-0042)",
+                     *       "value": "30000.00",
+                     *       "note": "Not returned by the last working day; written-down value",
+                     *       "status": "active",
+                     *       "addedBy": "Asha A",
+                     *       "addedAt": "2027-01-20T05:00:00Z",
+                     *       "withdrawnAt": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ExitAssetRecovery"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly withdrawExitAssetRecovery: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+                readonly recoveryId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The recovery, withdrawn. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f503",
+                     *       "custodyId": "00000000-0000-7000-8000-00000000f501",
+                     *       "asset": "Dell Latitude 5440 (LAP-0042)",
+                     *       "value": "30000.00",
+                     *       "note": "Not returned by the last working day; written-down value",
+                     *       "status": "withdrawn",
+                     *       "addedBy": "Asha A",
+                     *       "addedAt": "2027-01-20T05:00:00Z",
+                     *       "withdrawnAt": "2027-01-22T05:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ExitAssetRecovery"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

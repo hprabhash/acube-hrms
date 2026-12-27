@@ -130,6 +130,27 @@ describe("AssetPage actions and custody (UX-E-110, 111, 112)", () => {
     await screen.findByRole("list", { name: "Handovers" });
     expect(screen.queryByRole("button", { name: "Send for repair" })).toBeNull();
   });
+
+  // UX-E-110 (D-78 (5)): Initiate recovery opens the holder's open exit, where HR enters the value
+  // and a note; the API names the exit only to those who manage it, so it shows even without
+  // assets.manage, and says "Recovery requested" once one is in force.
+  it("links to the holder's exit to initiate recovery, only when the API names the exit", async () => {
+    const page = (holderExit: unknown) => {
+      const { api } = routedApi((c) => (c.url === "/assets/a1" ? [200, { ...laptop, custody, maintenance: [], holderExit }] : [500]));
+      return render(<AssetPage api={api} assetId="a1" canManage={false} today="2026-12-12" />);
+    };
+    const one = page({ id: "x1", recovery: false });
+    const link = await screen.findByRole("link", { name: "Initiate recovery" });
+    expect(link.getAttribute("href")).toBe("/hr/exits?exit=x1");
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    one.unmount();
+    const two = page({ id: "x1", recovery: true });
+    expect(await screen.findByRole("link", { name: "Recovery requested" })).toBeTruthy();
+    two.unmount();
+    page(null);
+    await screen.findByRole("list", { name: "Handovers" });
+    expect(screen.queryByRole("link", { name: /recovery/i })).toBeNull();
+  });
 });
 
 describe("MyAssets header, tiles and requests (UX-E-113 to 117)", () => {

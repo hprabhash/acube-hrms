@@ -173,6 +173,18 @@ AssetDetail:
           description: The maintenance log (Z-37c, D-27 (7)), newest first.
           items:
             $ref: "#/AssetMaintenance"
+        holderExit:
+          description: >-
+            UX-E-110 (D-78 (5)): the holder's open exit, only for a caller who manages it (exits.manage
+            covering the holder, never their own); null otherwise. recovery is true when a recovery for
+            this device is in force on it.
+          oneOf:
+            - type: object
+              required: [id, recovery]
+              properties:
+                id: { type: string, format: uuid }
+                recovery: { type: boolean }
+            - type: "null"
 AssetPage:
   type: object
   required: [data, page]

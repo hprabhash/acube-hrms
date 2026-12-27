@@ -893,6 +893,10 @@ paths:
     $ref: paths/settlements.yaml#/hr-exit-letter
   /hr/exits/{exitId}/former-access:
     $ref: paths/exits.yaml#/hr-exit-former-access
+  /hr/exits/{exitId}/asset-recoveries:
+    $ref: paths/exits.yaml#/hr-exit-asset-recoveries
+  /hr/exits/{exitId}/asset-recoveries/{recoveryId}/withdraw:
+    $ref: paths/exits.yaml#/hr-exit-asset-recovery-withdraw
   /me/tickets:
     $ref: paths/helpdesk.yaml#/me-tickets
   /tickets/{ticketId}:

@@ -351,13 +351,39 @@ func (h *Handlers) GetAsset(ctx context.Context, req api.GetAssetRequestObject) 
 			return err
 		}
 		var err error
-		out, err = readDetail(ctx, tx, req.AssetId)
+		if out, err = readDetail(ctx, tx, req.AssetId); err != nil || out.Holder == nil {
+			return err
+		}
+		out.HolderExit, err = holderExit(ctx, tx, req.AssetId, out.Holder.Id)
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err
 	}
 	return api.GetAsset200JSONResponse{Body: out}, nil
+}
+
+// holderExit is the holder's open exit (UX-E-110; D-78 (5)), only for a caller who manages it
+// (exits.manage covering the holder, never their own), with whether a recovery for this device is in
+// force on it; nil otherwise. The asset page links to it to initiate recovery.
+func holderExit(ctx context.Context, tx db.Tx, asset, holder openapi_types.UUID) (*struct {
+	Id       openapi_types.UUID `json:"id"`
+	Recovery bool               `json:"recovery"`
+}, error) {
+	out := &struct {
+		Id       openapi_types.UUID `json:"id"`
+		Recovery bool               `json:"recovery"`
+	}{}
+	err := tx.QueryRow(ctx, `SELECT c.id, EXISTS (SELECT 1 FROM exit_asset_recoveries x JOIN asset_custody k ON k.tenant_id = x.tenant_id AND k.id = x.custody_id
+			WHERE x.exit_case_id = c.id AND x.status = 'active' AND k.asset_id = $1)
+		FROM exit_cases c
+		WHERE c.employee_id = $2 AND c.status IN ('submitted', 'accepted', 'confirmed', 'clearing', 'settling')
+		  AND app.bound_user_covers_employee('exits.manage', c.employee_id) AND NOT app.bound_user_is_employee(c.employee_id)
+		ORDER BY c.created_at DESC LIMIT 1`, asset, holder).Scan(&out.Id, &out.Recovery)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return out, err
 }
 
 var tagPattern = regexp.MustCompile(`^[A-Z0-9][A-Z0-9-]{1,19}$`)

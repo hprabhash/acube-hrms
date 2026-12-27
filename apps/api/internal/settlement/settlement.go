@@ -98,6 +98,8 @@ const (
 	CodeNoticeRecovery            = "NOTICE_RECOVERY"
 	CodeNoticeShortfall           = "NOTICE_SHORTFALL"
 	CodeReceivableLoan            = "RECEIVABLE_LOAN"
+	CodeAssetRecovery             = "ASSET_RECOVERY"   // UX-E-110 (D-78 (5)): HR's recovery for an asset not returned
+	CodeReceivableAsset           = "RECEIVABLE_ASSET" // what the cap leaves of it
 	CodeReceivableNotice          = "RECEIVABLE_NOTICE"
 	CodeReceivableDeficit         = "RECEIVABLE_DEFICIT"
 	// CodeReceivableAdjust: late unpaid leave charged and a back-dated decrease that half the final
@@ -345,7 +347,10 @@ type Input struct {
 
 	Claims Paise  // verified reimbursement claims not yet paid
 	Loans  []Loan // in recovery order
-	TDS    Paise  // the settlement's TDS by the off-cycle method (IMP-092), from the caller
+	// AssetRecoveries are HR's recoveries for assets not returned (UX-E-110; D-78 (5)), entered by hand
+	// with a note, never worked out here; recovered after the loans within what is left of the cap.
+	AssetRecoveries []AssetRecovery
+	TDS             Paise // the settlement's TDS by the off-cycle method (IMP-092), from the caller
 
 	WorkingDay func(time.Time) bool // the company's working calendar: weekly offs and published holidays
 
@@ -378,6 +383,14 @@ func addPF(a, b statutory.PFResult) statutory.PFResult {
 	return statutory.PFResult{Wages: a.Wages + b.Wages, EPSWages: a.EPSWages + b.EPSWages, EDLIWages: a.EDLIWages + b.EDLIWages,
 		EPSGovtWages: a.EPSGovtWages + b.EPSGovtWages, Employee: a.Employee + b.Employee, EmployerEPF: a.EmployerEPF + b.EmployerEPF,
 		EPS: a.EPS + b.EPS, EDLI: a.EDLI + b.EDLI, Admin: a.Admin + b.Admin}
+}
+
+// AssetRecovery is HR's amount for an asset the leaver has not returned, with their note.
+type AssetRecovery struct {
+	ID     string // the recovery's ID, as Ref on its lines
+	Asset  string // the asset, as the statement names it
+	Amount Paise
+	Note   string
 }
 
 // Line is one line of the settlement statement.
@@ -888,6 +901,25 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 		if rest := loan.Balance - amount; rest > 0 {
 			info = append(info, Line{Code: CodeReceivableLoan, Label: "Receivable: " + label, Kind: Info, Amount: rest, Ref: loan.ID,
 				Basis: fmt.Sprintf("Balance %s less %s recovered within the cap", loan.Balance, amount)})
+			res.Receivable += rest
+		}
+	}
+
+	// UX-E-110 (D-78 (5)): assets not returned, as HR entered them: a deduction for the loss of goods
+	// entrusted to the employee (an authorised deduction under the cap), after the loans.
+	for _, a := range in.AssetRecoveries {
+		label := []rune("Recovery: " + a.Asset) // run-line items are named in at most 80 characters
+		label = label[:min(len(label), 80)]
+		amount := max(0, min(a.Amount, room, available))
+		room, available = room-amount, available-amount
+		if amount > 0 {
+			res.Lines = append(res.Lines, Line{Code: CodeAssetRecovery, Label: string(label), Kind: Recovery, Amount: amount, Ref: a.ID,
+				Basis: fmt.Sprintf("Entered by HR: %s. Within %s%% of %s (%s): %s", a.Note, bpText(s.DeductionCapBP.Value), res.CapBase, s.CapBase.Value, res.Cap)})
+			res.Deductions += amount
+		}
+		if rest := a.Amount - amount; rest > 0 {
+			info = append(info, Line{Code: CodeReceivableAsset, Label: "Receivable: " + string(label[len("Recovery: "):]), Kind: Info, Amount: rest, Ref: a.ID,
+				Basis: fmt.Sprintf("%s entered by HR less %s recovered within the cap", a.Amount, amount)})
 			res.Receivable += rest
 		}
 	}

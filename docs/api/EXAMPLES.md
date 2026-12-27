@@ -140,5 +140,8 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-0000000002f1` | Asha A's issued Form 16 Part A for 2025-26 (UX-D-014, D-81 (4)) | issued 10 Jun 2026 |
 | `00000000-0000-7000-8000-0000000002f2` | The signed PDF of that Part A, purpose tax_certificate | ready |
 | `00000000-0000-7000-8000-0000000002f3` | Asha A's voluntary PF request for 10% of basic plus DA (UX-D-021) | pending, then approved from 2026-12 |
+| `00000000-0000-7000-8000-00000000f501` | Kavya Iyer's custody of laptop LAP-0042, not returned (UX-E-110) | open |
+| `00000000-0000-7000-8000-00000000f502` | Laptop LAP-0042, Dell Latitude 5440 | held |
+| `00000000-0000-7000-8000-00000000f503` | HR's recovery of 30,000 for that laptop on Kavya Iyer's exit (UX-E-110, D-78 (5)) | active, then withdrawn |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

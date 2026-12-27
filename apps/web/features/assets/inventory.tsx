@@ -902,8 +902,10 @@ function AssetDevice({
               </h2>
             </div>
           </div>
-          {canManage && (
+          {(canManage || a.holderExit) && (
             <div className="flex flex-wrap gap-2">
+              {canManage && (
+              <>
               <button
                 type="button"
                 className={buttonClass}
@@ -955,6 +957,20 @@ function AssetDevice({
                   <Undo2 aria-hidden="true" className="size-4" />
                   Record return
                 </button>
+              )}
+              </>
+              )}
+              {/* Initiate recovery (L1055-1060, recoverLabel L1611; UX-E-110, D-78 (5)): only for
+                  those who manage the holder's open exit; it opens the exit's clearance, where HR
+                  enters the value and a note. Never worked out or added by itself. */}
+              {a.holderExit && (
+                <Link
+                  href={`/hr/exits?exit=${encodeURIComponent(a.holderExit.id)}`}
+                  className={buttonClass}
+                >
+                  <Undo2 aria-hidden="true" className="size-4" />
+                  {a.holderExit.recovery ? "Recovery requested" : "Initiate recovery"}
+                </Link>
               )}
             </div>
           )}

@@ -36,7 +36,7 @@ GROUPS = [
     ("Announcements and policies", "announcements announcement_reads announcement_recipients announcement_notices policy_settings policy_documents policy_document_versions policy_acknowledgements policy_reminders policy_reminder_runs policy_version_chapters policy_version_drafts policy_draft_chapters policy_chapter_reads"),
     ("Onboarding", "onboardings onboarding_offers onboarding_checklist_templates onboarding_items onboarding_settings"),
     ("Help desk", "helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_sequences helpdesk_settings helpdesk_ticket_ratings helpdesk_ticket_files"),
-    ("Exits", "exit_cases exit_clearance_items exit_interviews exit_settings settlements settlement_lines settlement_due_notices former_employee_access"),
+    ("Exits", "exit_cases exit_clearance_items exit_interviews exit_settings settlements settlement_lines settlement_due_notices former_employee_access exit_asset_recoveries"),
     ("Reports", "saved_reports saved_report_shares report_schedules report_schedule_recipients report_deliveries report_favourites"),
     ("Appraisals", "appraisal_settings appraisal_cycles appraisals appraisal_ratings appraisal_reminder_runs appraisal_nudges appraisal_self_review_drafts"),
     ("Data retention and erasure", "retention_settings retention_terms retention_erasure_documents retention_terms_confirmations retention_runs erasure_requests"),
@@ -114,6 +114,8 @@ DATA_CLASS.update({
     "tax_certificates": "Sensitive (the certificate holds PAN, salary and tax figures)",
     # UX-D-021 (D-78 (4)): an employee's voluntary PF percentage and payroll's decision.
     "employee_vpf_elections": "Sensitive (a salary deduction the person chose)",
+    # UX-E-110 (D-78 (5)): HR's recovery from a leaver's settlement for a device not returned, with a note.
+    "exit_asset_recoveries": "Sensitive (a deduction from the person's final pay, with HR's reason)",
     "tax_proof_files": "Personal (contents may be Sensitive)",
     "reimbursement_claim_files": "Personal (contents may be Sensitive)",
     "leave_request_files": "Personal (contents may be Sensitive: a medical certificate)",

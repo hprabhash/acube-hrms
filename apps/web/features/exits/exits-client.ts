@@ -144,3 +144,18 @@ export const myExitLetterPdf = (api: ApiClient, letter: ExitLetter) =>
 export const getMyExitSettlement = (api: ApiClient) => call<Schemas["Settlement"]>(() => api.GET("/me/exit/settlement"));
 export const myExitStatementPdf = (api: ApiClient) =>
   call<Blob>(() => api.GET("/me/exit/settlement/statement", { parseAs: "blob" }));
+
+// ---- UX-E-110 (D-78 (5)): devices not returned and HR's recoveries for them ----
+export type ExitAssetRecoveries = Schemas["ExitAssetRecoveries"];
+export type ExitAssetRecovery = Schemas["ExitAssetRecovery"];
+export type ExitHeldAsset = Schemas["ExitHeldAsset"];
+export const listAssetRecoveries = (api: ApiClient, exitId: string) =>
+  call<ExitAssetRecoveries>(() => api.GET("/hr/exits/{exitId}/asset-recoveries", one(exitId)));
+export const addAssetRecovery = (api: ApiClient, exitId: string, body: Schemas["ExitAssetRecoveryInput"]) =>
+  call<ExitAssetRecovery>(() =>
+    api.POST("/hr/exits/{exitId}/asset-recoveries", { params: { path: { exitId }, header: key() }, body }),
+  );
+export const withdrawAssetRecovery = (api: ApiClient, exitId: string, recoveryId: string) =>
+  call<ExitAssetRecovery>(() =>
+    api.POST("/hr/exits/{exitId}/asset-recoveries/{recoveryId}/withdraw", { params: { path: { exitId, recoveryId } } }),
+  );

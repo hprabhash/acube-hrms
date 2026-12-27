@@ -960,6 +960,18 @@ func (Unserved) GetExit(context.Context, GetExitRequestObject) (GetExitResponseO
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListExitAssetRecoveries(context.Context, ListExitAssetRecoveriesRequestObject) (ListExitAssetRecoveriesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddExitAssetRecovery(context.Context, AddExitAssetRecoveryRequestObject) (AddExitAssetRecoveryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) WithdrawExitAssetRecovery(context.Context, WithdrawExitAssetRecoveryRequestObject) (WithdrawExitAssetRecoveryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) CancelExit(context.Context, CancelExitRequestObject) (CancelExitResponseObject, error) {
 	return nil, ErrNotImplemented
 }
