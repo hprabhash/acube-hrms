@@ -62,11 +62,11 @@ INSERT INTO exit_cases (id, tenant_id, employee_id, separation_type, reason, sub
   ('00000000-0000-7000-8000-000000017255', :A, :jaya, 'termination', 'Misconduct', '2026-09-20', '2026-10-10', 20, '2026-10-10', '2026-10-10', 0, 0, false, 'closed', :uExp, :uExp, now(), NULL, :uExp);
 -- October (approved): Esha paid ESI, Jaya paid without ESI. November (approved): Hari paid; Iqbal is
 -- not in it. A November off-cycle run (approved) adds no one's exit row.
-INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by) VALUES
-  (:oct, :A, '2026-10-01', '2026-10-31', 'approved', now(), :uRun, now(), :uExp),
-  (:nov, :A, '2026-11-01', '2026-11-30', 'approved', now(), :uRun, now(), :uExp);
-INSERT INTO payroll_runs (id, tenant_id, period, pay_date, kind, label, status, computed_at, computed_by, approved_at, approved_by) VALUES
-  (:ocNov, :A, '2026-11-01', '2026-11-20', 'off_cycle', 'Bonus 172', 'approved', now(), :uRun, now(), :uExp);
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by, reference) VALUES
+  (:oct, :A, '2026-10-01', '2026-10-31', 'approved', now(), :uRun, now(), :uExp, 'PR-2026-10-01'),
+  (:nov, :A, '2026-11-01', '2026-11-30', 'approved', now(), :uRun, now(), :uExp, 'PR-2026-11-01');
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, kind, label, status, computed_at, computed_by, approved_at, approved_by, reference) VALUES
+  (:ocNov, :A, '2026-11-01', '2026-11-20', 'off_cycle', 'Bonus 172', 'approved', now(), :uRun, now(), :uExp, 'PR-2026-11-02');
 INSERT INTO payroll_run_lines (id, tenant_id, run_id, employee_id, salary_id, period_days, paid_days, gross, taxable, deductions, net, esi_employee, esi_employer) VALUES
   ('00000000-0000-7000-8000-000000017261', :A, :oct, :esha, '00000000-0000-7000-8000-000000017241', 31, 20, 1161300, 1161300, 8700, 1152600, 8700, 37800),
   ('00000000-0000-7000-8000-000000017262', :A, :oct, :jaya, '00000000-0000-7000-8000-000000017244', 31, 10, 580600, 580600, 0, 580600, 0, 0),

@@ -20,18 +20,18 @@ The audit compared every routed screen with its design page, statically: design 
 
 UX-E-217 (Learning) is not a defect: the owner dropped the module on 2026-12-16 (item 23).
 
-**Standing on 2026-12-27:** 285 Done, 52 Partial, 7 Gap, of 344 (counted from the Status column of the six files).
+**Standing on 2026-12-28:** 335 Done, 9 Partial, 0 Gap, of 344 (counted from the Status column of the six files; UX-E-217, Learning, counts as Done: the owner dropped the module).
 
 | File | Done | Partial | Gap |
 | --- | ---: | ---: | ---: |
-| 01 Sign-in, shell, dashboards | 45 | 4 | 0 |
-| 02 People, organisation, administration | 36 | 14 | 0 |
-| 03 Time and projects | 44 | 6 | 1 |
-| 04 Payroll | 25 | 14 | 4 |
-| 05 Workplace and handbook | 82 | 14 | 2 |
+| 01 Sign-in, shell, dashboards | 49 | 0 | 0 |
+| 02 People, organisation, administration | 49 | 1 | 0 |
+| 03 Time and projects | 48 | 3 | 0 |
+| 04 Payroll | 38 | 5 | 0 |
+| 05 Workplace and handbook | 98 | 0 | 0 |
 | 06 Motion, icons, busy states | 53 | 0 | 0 |
 
-Every Partial and Gap row says in its Status cell what was built and what is left. What is left is, in every row, something the design draws and the product does not have: a figure or field the API does not serve, a feature that does not exist (API keys, report requests, favourites, a loaner request, scheduled report email), an export that needs a new permission under D-08, or a rule nobody has decided (a weekly timesheet target, a leave policy year, when to warn, VPF, asset recovery). None is drawn with invented data. They are listed for the owner under "Left for the owner" below.
+Every Partial row says in its Status cell what was built and what is not drawn, and why: a design choice kept on purpose, or a figure no stored data or decided rule gives (see "What is not drawn" below).
 
 ## Root causes shared by many findings
 
@@ -75,6 +75,8 @@ Codex was unavailable (usage limit until 2027-01-11), so each review was done by
 | Web (kit, toasts, sheets, tabs) | 8: an exit sheet could show another exit's record; a toast over a modal could not be reached by keyboard; live regions filled before assistive technology saw them; a drawer's problem moved its buttons; a drawer closed on an outside click; the tab sweep did not show on an idle tab; Sign in again kept stale state; weak kit tests | 1 to 7 fixed (878021aa); 8 fixed, with a mutation check (4e437bd7). A follow-up audit of every record load fixed the help desk sheet and the onboarding preview the same way (3bc04893) |
 | Security: migration 00255 (row security) | No Critical or High. It could not find a statement, kind of user or code path where the migration changes who reads or writes a row: 10,207 whole-table checks and 7,140 per-row write attempts across 16 kinds of session, identical but for which of two refusals is reported first on a multi-row write. One Medium: the migration holds an exclusive lock on 110 tables until it commits. Three Low: one vacuous assertion and blind spots in test 266's rule; a stale data dictionary | Medium: `lock_timeout` of 3 seconds set in the migration, with a note to run it at a quiet time. Low: test 266 rewritten (the rule is checked on nine sample expressions, the plan assertion now fails at 254); dictionary regenerated at 00255. 46 of the 110 tables have no rows in the demo seed, so for those only the text comparison stands (25c550c6) |
 | Database: migration 00256 (shift days, a security-definer reader) | No Critical, High or Medium. All seven claims checked (equivalence through the exclusion constraints, the state settings join, the 63-day bound in every time zone, no error or row leaking for an employee the caller may not read, the catalog entry, the Down, the test's oracle). Three Lows: a plan-cache assertion tied to planner costs; the Havana assertion could pass on no rows; no lock timeout | The Havana assertion now needs rows and the migration sets the lock timeout; the plan-cache assertion is kept, as it holds the reason for the change |
+| PDF font embedding (UX-D-011, c4f779cb) | No High or Medium. Object numbering, TrueType offsets, cmap 4 and 12, composite glyphs, the table directory, ToUnicode surrogates, determinism and concurrency checked correct. Eight Low: (1) head's checkSumAdjustment left at 0; (2) no post or name table; (3) the subset keeps the full cmap and hmtx (size only); (4) a parse panic inside sync.Once; (5) unchecked indexes on a malformed font; (6) a stale comment; (7) control characters print as "?", as before; (8) W widths rounded | 1, 2 (post) and 6 fixed (98dac549); 3 kept (about 25 KB before compression; parsing the subset back in tests uses its cmap); 4 and 5 cannot occur with the embedded, tested fonts; 7 unchanged behaviour; 8 under 0.5/1000 em |
+| Security and database: migrations 00276 to 00287 (the D-79 to D-82 features) | No Critical or High; no leak of salary, tax or Aadhaar data, no cross-tenant key, no trigger the app can bypass. Eight Low: (1) `app.attendance_locked` answered for any company; (2) on-duty, leave and WFH rows take the approval request's id from the inserting session without checking its type; (3) a part-day on-duty clears the day's confirmed loss of pay; (4) the attendance lock covers corrections only; (5) the report reminder job has no per-row error handling; (6) VPF starts in the month approved and is decided once a tax year; (7) a recovery and the settlement's approval were not serialised; (8) an archived policy could be linked | 1 and 7 fixed (migration 00288, db test 296); 2 kept: the API creates the request and links it in one transaction, as for leave and WFH (defence in depth for all three, not a path a user has); 3 and 6 follow D-82 (on duty counts as present) and D-78 (4) (once a tax year, from the next run); 4 as decided in D-80 (11); 5 as every other worker job (a failing notice is a defect to fix, not to skip); 8 already refused by the API (published, not archived) |
 
 ## Owner decisions taken for this refinement
 
@@ -88,30 +90,24 @@ Codex was unavailable (usage limit until 2027-01-11), so each review was done by
 | D-70 Count chips on tabs | Add read-only count endpoints under each list's own permission, then the chips (UX-C-031, UX-D-014, UX-B-037) | 2026-12-26 |
 | D-71 to D-76 | Keep 00255 and 00256; keep the manual changed mark; a toast for a late help desk refusal; build the six exports (D-08); fix the midnight clock-change day | 2026-12-26 |
 | D-77 Figures the API did not serve | Add them as read-only fields or endpoints, each under the screen's existing permission, tenant-scoped and test-first; rows that need a new stored field, an undecided rule or a whole new feature stay recorded | 2026-12-27 |
+| D-78 Undecided rules behind UX rows | Every recommended default: calendar leave year, the 25% absence warning, a weekly target from the shift, VPF on request, asset recovery, the ratings export, long leave, the request SLA | 2026-12-27 |
+| D-79 Features the design draws | Build them in this refinement, each with its requirement, API, database, permissions and tests | 2026-12-27 |
+| D-80 to D-82 Rules for those features | Profile strength, presence, verification; report requests, scheduled report email, salary advance, Form 16; on duty, early departures, the attendance policy | 2026-12-27 |
+| D-83 PDF font | Inter (SIL OFL), downloaded from its official release and embedded; Indian scripts wait for a later font | 2026-12-28 |
 
 ## Owner decisions open
 
-Two, recorded on 2026-12-27 with recommended defaults, to be asked one at a time (`.project/decisions/OWNER_DECISION_QUEUE.md`):
+None. D-78 to D-83 were answered on 2026-12-27 and 2026-12-28 (`.project/decisions/OWNER_DECISION_QUEUE.md`): D-78 every recommended rule; D-79 build the design's features in this refinement; D-80 to D-82 the rules for them; D-83 Inter, embedded for PDFs (UX-D-011).
 
-- D-78: the undecided rules behind nine rows (leave year, when the leave overview warns, a weekly timesheet target, VPF, asset recovery, per-section payroll settings, a ratings export, long leave, an asset request SLA).
-- D-79: whether the new features and stored fields the design draws stay a backlog outside this refinement (each listed with its row).
+## What is not drawn
 
-Every row that is not Done waits for one of the two, or for a choice already kept on purpose (below).
+The nine Partial rows, each with its reason in its Status cell. None waits for a decision.
 
-## Left for the owner
-
-The 59 audit rows that are not Done, by what each waits for. Each row's Status cell has the detail; a Partial row built under D-77 names what it now shows and what is still left.
-
-| Waits for | Rows |
+| Reason | Rows |
 | --- | --- |
-| A rule nobody has decided | Leave policy year (UX-A-024); when the leave overview warns (UX-A-035); a weekly timesheet target for the donut and "Left to log" (UX-C-009); VPF (UX-D-021); asset recovery (UX-E-110); per-tab saving of the payroll settings (UX-D-026); exporting ratings (UX-E-407) |
-| A new stored field (out of scope under D-77) | The profile's presence dot and profile strength (UX-B-016, UX-B-019); a branch's head-office flag (UX-B-026); audit Result, IP address, before and after values, client and linked events (UX-B-041, UX-B-042); the run reference and attendance-lock date (UX-D-023); an announcement's icon (UX-E-214); when an asset request closed, for resolution time (UX-E-119) |
-| Built under D-77, with a part that needs a rule or feature | HR KPI split: "Active" leaves out long leave, an undefined rule (UX-A-033); On duty and early departures in attendance today (UX-A-034); Open roles on a branch needs recruitment (UX-B-026); sensitive events and categories (UX-B-039, UX-B-040); Remind on team attendance (UX-C-030); asset sort, group and card view, new list features (UX-E-104) |
-| A feature that does not exist | Email a payslip to me (UX-D-006); payslip templates (UX-D-027); scheduled report email (UX-D-032); the compliance calendar (UX-D-038); API keys (UX-B-037); inviting a user from Users and roles (UX-B-033); a loaner request and SLA (UX-E-114, UX-E-118); a report request and favourites (UX-E-414, UX-E-415); the handbook's "Most re-read" and progress for HR, ruled out by D-67 (UX-E-008); per-department and appraiser reminders (UX-E-406, UX-E-413); an attendance policy document (UX-C-032); Remind pending for declarations (UX-D-039); Learning, dropped by the owner (UX-E-217) |
-| A backend capability | "₹" and Indian scripts in PDFs need an embedded font in the PDF writer (UX-D-011); provider tile colours need new tokens in the pinned token file (UX-B-038) |
-| A design choice kept on purpose | Leave types stay a table (UX-C-034); the leave type stays a select (UX-C-038); the reject reason stays in its dialog (UX-C-021); components are earnings and deductions only (UX-D-029); one challan list inside the tracker (UX-D-037); "Self score" is not in the simple appraisal (UX-E-409) |
-| Kept as built: cursor paging | The directory and the audit log page by cursor, so one Show more stands for previous and next (UX-B-009) |
-| Mixed: the screen is rebuilt, and one panel or tool of it waits for data the API does not serve (each row says which) | UX-B-032, UX-B-035, UX-C-019, UX-D-013, UX-D-020, UX-D-031, UX-D-034 to UX-D-036, UX-E-109, UX-E-120 |
+| A design choice kept on purpose | The reject reason stays in its dialog, one pattern for every request type and the bulk decision (UX-C-021); leave types stay a table, which carries more than the card (UX-C-034); the leave type and half-day choices stay selects (UX-C-038); payroll settings stay one versioned, lockable form with one save rather than six tabs with separate saves (UX-D-026); Statutory and the employee's Reimbursements keep their KPI card below the header (UX-D-035) |
+| No stored data or rule gives the figure | On the profile: the Grade stat, the About paragraph, "Avg week" and other people's Coming up (UX-B-019); the months of the year not paid yet in YTD, which would need payroll's own projection (UX-D-014); Benefits, Perquisites and Reimbursements components, as components are earnings or deductions (UX-D-029); a structure's version and position mapping (UX-D-034) |
+| Not covered by the font chosen | Indian-script names in PDFs print as "?": Inter has no glyphs for them (UX-D-011 is done for "₹"; D-83) |
 
 ## Performance (phase 6)
 

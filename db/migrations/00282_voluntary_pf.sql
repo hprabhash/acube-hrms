@@ -294,6 +294,17 @@ INSERT INTO app.notification_types (position, notification_type, category, title
 INSERT INTO app.application_audit_actions (action) VALUES ('vpf.requested'), ('vpf.cancelled'), ('vpf.approved'), ('vpf.rejected');
 
 -- +goose Down
+-- LOCAL TEST TEARDOWN ONLY (fix-forward in production). Same guard as 00008.
+-- +goose StatementBegin
+DO $$
+BEGIN
+  IF current_database() !~ '^(acube_test(_[a-z0-9_]+)?|acube_attack_baseline)$'
+     OR NOT (inet_server_addr() IS NULL OR inet_server_addr() <<= inet '127.0.0.0/8' OR inet_server_addr() = inet '::1') THEN
+    RAISE EXCEPTION '00282 Down is for local test databases only';
+  END IF;
+END
+$$;
+-- +goose StatementEnd
 DELETE FROM app.application_audit_actions WHERE action IN ('vpf.requested', 'vpf.cancelled', 'vpf.approved', 'vpf.rejected');
 DELETE FROM public.notifications WHERE notification_type IN ('vpf.approved', 'vpf.rejected');
 DELETE FROM public.notification_templates WHERE notification_type IN ('vpf.approved', 'vpf.rejected');

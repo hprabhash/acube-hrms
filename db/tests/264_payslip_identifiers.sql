@@ -40,10 +40,10 @@ INSERT INTO employee_bank_accounts (id, tenant_id, employee_id, account_holder_n
 
 -- November is paid (with Asha's and Ravi's lines); December is computed only (fixtures with triggers off).
 SET session_replication_role = replica;
-INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by, disbursed_at, disbursed_by) VALUES
-  (:paid, :A, '2026-11-01', '2026-11-30', 'disbursed', now(), :uPay, now(), :uChk, now(), :uPay);
-INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by) VALUES
-  (:open, :A, '2026-12-01', '2026-12-31', 'computed', now(), :uPay);
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by, disbursed_at, disbursed_by, reference) VALUES
+  (:paid, :A, '2026-11-01', '2026-11-30', 'disbursed', now(), :uPay, now(), :uChk, now(), :uPay, 'PR-2026-11-01');
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, reference) VALUES
+  (:open, :A, '2026-12-01', '2026-12-31', 'computed', now(), :uPay, 'PR-2026-12-01');
 INSERT INTO payroll_run_lines (id, tenant_id, run_id, employee_id, period_days, paid_days, gross, taxable, deductions, net) VALUES
   (:lAsha, :A, :paid, :asha, 30, 30, 100000, 100000, 3200, 96800),
   (:lRavi, :A, :paid, :ravi, 30, 30, 50000, 50000, 200, 49800),

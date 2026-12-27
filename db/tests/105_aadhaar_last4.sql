@@ -100,7 +100,8 @@ SELECT pg_temp.assert_eq((SELECT concat_ws(' ', owner_permission, period_kind, s
 SELECT pg_temp.assert_eq((SELECT count(*) FROM policy_setting_versions WHERE tenant_id = :A AND area = 'aadhaar' AND version = 1 AND effective_from IS NULL
                             AND value ? 'notice_text'), 1::bigint, 'a baseline notice version from the start');
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action) FROM app.application_audit_actions WHERE action ~ 'aadhaar'),
-  'aadhaar.settings_updated,employee.aadhaar_removed,employee.aadhaar_set', 'set, removed and the notice change are audited by the API');
+  'aadhaar.settings_updated,employee.aadhaar_removed,employee.aadhaar_set,employee.aadhaar_viewed',
+  'set, removed and the notice change are audited by the API, and since 00273 a view of the last four too');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM app.database_audit_actions WHERE action = 'employee.aadhaar_purged'), 1::bigint, 'the purge audits itself');
 
 -- 2. Any bound user reads the notice in force; never another company's; the owner-only function is not the app's.

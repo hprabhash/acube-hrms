@@ -91,6 +91,17 @@ GRANT INSERT (projected_tax) ON payroll_run_lines TO acube_app;
 INSERT INTO app.application_audit_actions (action) VALUES ('payroll.payslip_template_updated');
 
 -- +goose Down
+-- LOCAL TEST TEARDOWN ONLY (fix-forward in production). Same guard as 00008.
+-- +goose StatementBegin
+DO $$
+BEGIN
+  IF current_database() !~ '^(acube_test(_[a-z0-9_]+)?|acube_attack_baseline)$'
+     OR NOT (inet_server_addr() IS NULL OR inet_server_addr() <<= inet '127.0.0.0/8' OR inet_server_addr() = inet '::1') THEN
+    RAISE EXCEPTION '00284 Down is for local test databases only';
+  END IF;
+END
+$$;
+-- +goose StatementEnd
 DELETE FROM app.application_audit_actions WHERE action = 'payroll.payslip_template_updated';
 ALTER TABLE payroll_run_lines DROP COLUMN projected_tax;
 DROP FUNCTION app.payslip_template();

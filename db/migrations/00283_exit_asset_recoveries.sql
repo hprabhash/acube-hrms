@@ -287,6 +287,17 @@ $$;
 INSERT INTO app.application_audit_actions (action) VALUES ('exit.asset_recovery_added'), ('exit.asset_recovery_withdrawn');
 
 -- +goose Down
+-- LOCAL TEST TEARDOWN ONLY (fix-forward in production). Same guard as 00008.
+-- +goose StatementBegin
+DO $$
+BEGIN
+  IF current_database() !~ '^(acube_test(_[a-z0-9_]+)?|acube_attack_baseline)$'
+     OR NOT (inet_server_addr() IS NULL OR inet_server_addr() <<= inet '127.0.0.0/8' OR inet_server_addr() = inet '::1') THEN
+    RAISE EXCEPTION '00283 Down is for local test databases only';
+  END IF;
+END
+$$;
+-- +goose StatementEnd
 DELETE FROM app.application_audit_actions WHERE action IN ('exit.asset_recovery_added', 'exit.asset_recovery_withdrawn');
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION app.payroll_input_marks(p_run uuid) RETURNS jsonb

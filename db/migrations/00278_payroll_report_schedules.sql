@@ -102,6 +102,17 @@ GRANT EXECUTE ON FUNCTION app.payroll_report_schedules_run(timestamptz) TO acube
 COMMENT ON FUNCTION app.payroll_report_schedules_run(timestamptz) IS 'Sends each due payroll report schedule''s sign-in link to its owner while they read that report for every branch (UX-D-032; D-81 (2)), then moves it on; the worker''s only. Returns how many were sent.';
 
 -- +goose Down
+-- LOCAL TEST TEARDOWN ONLY (fix-forward in production). Same guard as 00008.
+-- +goose StatementBegin
+DO $$
+BEGIN
+  IF current_database() !~ '^(acube_test(_[a-z0-9_]+)?|acube_attack_baseline)$'
+     OR NOT (inet_server_addr() IS NULL OR inet_server_addr() <<= inet '127.0.0.0/8' OR inet_server_addr() = inet '::1') THEN
+    RAISE EXCEPTION '00278 Down is for local test databases only';
+  END IF;
+END
+$$;
+-- +goose StatementEnd
 DROP FUNCTION app.payroll_report_schedules_run(timestamptz);
 DROP FUNCTION app.payroll_report_next_run(text, smallint, smallint, date);
 DELETE FROM app.application_audit_actions WHERE action IN ('payroll_report.schedule_set', 'payroll_report.schedule_removed');

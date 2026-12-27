@@ -33,6 +33,11 @@ SELECT pg_temp.assert_eq(pg_temp.flags(), 'f1 confirmed_lop, f2 dismissed, f3 co
 INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by) VALUES
   ('00000000-0000-7000-8000-0000001264a1', :A, '2026-09-01', '2026-09-30', 'approved', now(), :uHr, now(), '00000000-0000-7000-8000-0000000000a1');
 
+-- Since 00277 an approved month's attendance is locked: its correction is approved only after HR
+-- unlocks the month, and even then the closed month's confirmed flag is not reopened.
+SELECT pg_temp.assert_fails($$UPDATE attendance_corrections SET status = 'approved' WHERE work_date = '2026-09-08' AND employee_id = '00000000-0000-7000-8000-0000000000a5'$$,
+  'ACB17', 'no approval in a locked month');
+INSERT INTO attendance_unlocks (tenant_id, period, reason, unlocked_by) VALUES (:A, '2026-09-01', 'Late correction', :uHr);
 UPDATE attendance_corrections SET status = 'approved' WHERE tenant_id = :A AND employee_id = :asha;
 SELECT pg_temp.assert_eq(pg_temp.flags(), 'f1 open, f2 dismissed, f3 confirmed_lop, f4 confirmed_lop, f5 confirmed_lop',
   'only the corrected day''s confirmed flag of the same person goes back to HR; a closed month''s stays');

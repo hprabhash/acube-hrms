@@ -54,6 +54,6 @@ SELECT pg_temp.assert_eq(has_function_privilege('acube_app', 'app.payroll_report
 
 -- 4. Each person sees and changes only their own (a restrictive policy; through the API in Go).
 SELECT pg_temp.assert_eq((SELECT concat_ws(' ', permissive, cmd, qual) FROM pg_policies WHERE tablename = 'payroll_report_schedules' AND policyname = 'payroll_report_schedules_own'),
-  'RESTRICTIVE ALL (user_id = app.current_user_id())', 'own rows only');
+  'RESTRICTIVE ALL (user_id = ( SELECT app.current_user_id() AS current_user_id))', 'own rows only (checked once a statement since 00280)');
 SELECT pg_temp.assert_eq(has_column_privilege('acube_app', 'public.payroll_report_schedules', 'user_id', 'INSERT'), false, 'never someone else''s');
 SELECT pg_temp.assert_eq(has_column_privilege('acube_app', 'public.payroll_report_schedules', 'last_sent_on', 'UPDATE'), false, 'the worker marks a sending');

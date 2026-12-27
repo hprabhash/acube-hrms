@@ -86,6 +86,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(c.relname, ',' ORDER BY c.relname) F
 SELECT pg_temp.assert_eq((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'app' AND has_function_privilege('acube_worker', p.oid, 'EXECUTE')),
   -- 00074 (IMP-158): approval_reminders_run, the hourly approval reminder and escalation job.
+  -- 00278 (UX-D-032, D-81 (2)): payroll_report_schedules_run, the scheduled payroll report reminders.
   -- 00075 (IMP-160): timesheet_reminders_run, the timesheet reminder job.
   -- 00086 (IMP-180): report_schedules_run, the scheduled report job.
   -- 00089 (IMP-185): retention_due_companies and retention_run_company (the retention job) and file_object_purges_due,
@@ -101,7 +102,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(p.proname, ',' ORDER BY p.proname) F
   -- 00226 (Z-52a): apply_policy_setting_changes. Missed in its own check, caught by the Z-91a run.
   -- 00237 (Z-92a2, D-40): claim_report_delivery and report_delivery_link_only (only the worker mints a
   -- scheduled report's delivery session). Missed in its own checks, caught by checkpoint cp25.
-  'announcements_due_run,apply_policy_setting_changes,appraisal_daily_run,appraisal_reminder_run,approval_reminders_run,assertion_purge,asset_returns_due_run,attendance_flag_reviews_run,bind_job,certification_expiry_run,claim_report_delivery,export_audit_rows,export_expiry_purge,export_job_begin,export_job_fail,export_job_finish,file_object_purge_done,file_object_purge_failed,file_object_purges_due,job_token_purge,licence_expiry_run,policy_reminder_run,rate_limit_purge,report_delivery_link_only,report_schedules_run,retention_due_companies,retention_run_company,second_admin_expiry_purge,settlement_due_warnings_run,timesheet_reminders_run,travel_expiry_run', 'J5 J6 acube_worker executes only its own functions');
+  'announcements_due_run,apply_policy_setting_changes,appraisal_daily_run,appraisal_reminder_run,approval_reminders_run,assertion_purge,asset_returns_due_run,attendance_flag_reviews_run,bind_job,certification_expiry_run,claim_report_delivery,export_audit_rows,export_expiry_purge,export_job_begin,export_job_fail,export_job_finish,file_object_purge_done,file_object_purge_failed,file_object_purges_due,job_token_purge,licence_expiry_run,payroll_report_schedules_run,policy_reminder_run,rate_limit_purge,report_delivery_link_only,report_schedules_run,retention_due_companies,retention_run_company,second_admin_expiry_purge,settlement_due_warnings_run,timesheet_reminders_run,travel_expiry_run', 'J5 J6 acube_worker executes only its own functions');
 SELECT pg_temp.assert_eq((SELECT string_agg(polname || ':' || r::regrole::text, ',') FROM pg_policy, unnest(polroles) r
    WHERE r IN ('acube_worker'::regrole, 'acube_mailer'::regrole)), NULL::text, 'no row-level policy names acube_worker or acube_mailer');
 SET ROLE acube_worker;

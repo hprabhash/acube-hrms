@@ -10,6 +10,17 @@ COMMENT ON COLUMN attendance_settings.policy_document_id IS 'UX-C-032 (D-82): th
 GRANT UPDATE (policy_document_id) ON attendance_settings TO acube_app;
 
 -- +goose Down
+-- LOCAL TEST TEARDOWN ONLY (fix-forward in production). Same guard as 00008.
+-- +goose StatementBegin
+DO $$
+BEGIN
+  IF current_database() !~ '^(acube_test(_[a-z0-9_]+)?|acube_attack_baseline)$'
+     OR NOT (inet_server_addr() IS NULL OR inet_server_addr() <<= inet '127.0.0.0/8' OR inet_server_addr() = inet '::1') THEN
+    RAISE EXCEPTION '00286 Down is for local test databases only';
+  END IF;
+END
+$$;
+-- +goose StatementEnd
 REVOKE UPDATE (policy_document_id) ON attendance_settings FROM acube_app;
 ALTER TABLE attendance_settings DROP CONSTRAINT attendance_settings_policy_document_fkey;
 ALTER TABLE attendance_settings DROP COLUMN policy_document_id;
