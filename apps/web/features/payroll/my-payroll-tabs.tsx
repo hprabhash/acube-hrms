@@ -37,6 +37,9 @@ export function MyPayrollTabs({ api, current, former }: { api: ApiClient; curren
       tabs={[
         { id: "overview", label: "Overview", icon: "gauge" as const, href: "/me/payroll" },
         { id: "slips", label: "Payslips", icon: "file" as const, href: "/me/payroll?tab=slips", ...(slips ? { count: slips } : {}) },
+        // UX-D-014 (L2548): the salary in force and the tax year's paid months.
+        { id: "sal", label: "Salary", icon: "layers" as const, href: "/me/payroll?tab=sal" },
+        { id: "ytd", label: "YTD", icon: "chart" as const, href: "/me/payroll?tab=ytd" },
         { id: "decl", label: "Declaration", icon: "receipt" as const, href: "/me/payroll?tab=decl" },
         // Z-27f: a former employee's read-only access has no proofs to send: their tab is not shown.
         ...(former ? [] : [{ id: "proofs", label: "Proofs", icon: "upload" as const, href: "/me/payroll?tab=proofs", ...(proofs ? { count: proofs } : {}) }]),

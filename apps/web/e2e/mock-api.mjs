@@ -3454,6 +3454,23 @@ Object.assign(LISTS, {
     suggested: { effectiveFrom: "2026-04-01", source: "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)", missing: 4 },
     data: CLAIM_TYPES,
   },
+  // UX-D-014: the employee's salary revisions (the Salary tab and the overview's annual CTC).
+  "/api/v1/me/salary": {
+    data: [
+      { id: id(1795), effectiveFrom: "2026-04-01", annualCtc: "1260000.00", monthlyCtc: "105000.00", ctcBasis: "ctc", monthlyGross: "98333.00",
+        employerPf: "1800.00", employerEsi: "0.00", gratuity: "4867.00", rounding: "0.00", structure: { id: id(1796), name: "Standard monthly" },
+        reason: "Annual increment", createdAt: "2026-03-20T09:00:00Z",
+        lines: [
+          { componentId: id(1797), code: "BASIC", name: "Basic", monthly: "49167.00" },
+          { componentId: id(1798), code: "HRA", name: "House rent allowance", monthly: "24583.00" },
+          { componentId: id(1799), code: "SPECIAL", name: "Special allowance", monthly: "24583.00" },
+        ] },
+      { id: id(1794), effectiveFrom: "2025-04-01", annualCtc: "1080000.00", monthlyCtc: "90000.00", ctcBasis: "ctc", monthlyGross: "84300.00",
+        employerPf: "1800.00", employerEsi: "0.00", gratuity: "3900.00", rounding: "0.00", structure: { id: id(1796), name: "Standard monthly" },
+        reason: "Joining", createdAt: "2025-03-20T09:00:00Z",
+        lines: [{ componentId: id(1797), code: "BASIC", name: "Basic", monthly: "42150.00" }, { componentId: id(1799), code: "SPECIAL", name: "Special allowance", monthly: "42150.00" }] },
+    ],
+  },
   "/api/v1/me/payslips": {
     data: ["2026-11", "2026-10", "2026-09", "2026-08", "2026-07", "2026-06", "2026-05", "2026-04"].map((period, i) => ({
       lineId: id(1740 + i),

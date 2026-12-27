@@ -9,8 +9,10 @@ import {
   MyDeclarationScreen,
   MyPayrollScreen,
   MyPayslipsScreen,
+  MySalaryScreen,
   MyTaxProofsScreen,
   MyTaxStatementScreen,
+  MyYtdScreen,
 } from "@/features/payroll/screens";
 import { businessDate, pageSession } from "@/lib/page-access";
 import { MyPayrollHeader } from "./payroll-header";
@@ -33,7 +35,11 @@ export default async function MyPayrollPage({
       <AppHeader title="Payroll" />
       <PageMain>
         <MyPayrollHeader current={tab} former={former} csrfToken={session.csrfToken} />
-        {tab === "decl" ? (
+        {tab === "sal" ? (
+          <MySalaryScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />
+        ) : tab === "ytd" ? (
+          <MyYtdScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />
+        ) : tab === "decl" ? (
           <MyDeclarationScreen csrfToken={session.csrfToken} />
         ) : tab === "stmt" ? (
           <MyTaxStatementScreen csrfToken={session.csrfToken} />

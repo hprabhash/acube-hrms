@@ -20,6 +20,7 @@ import { SalaryStructures } from "./salary";
 import { SalaryImport } from "./salary-import";
 import { YearToDateImport } from "./ytd-import";
 import { PayrollSettings } from "./settings";
+import { MySalaryTab, MyYtdTab } from "./my-salary-ytd";
 
 function useApi(csrfToken?: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
@@ -188,6 +189,14 @@ export function MyTaxProofsScreen({ csrfToken, today }: { csrfToken: string; tod
 /** The employee's tax statement (PAY-012; IMP-385). */
 export function MyTaxStatementScreen({ csrfToken }: { csrfToken: string }) {
   return <MyTaxStatement api={useApi(csrfToken)} />;
+}
+
+/** My payroll's Salary and YTD tabs (UX-D-014). */
+export function MySalaryScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
+  return <MySalaryTab api={useApi(csrfToken)} today={today} />;
+}
+export function MyYtdScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
+  return <MyYtdTab api={useApi(csrfToken)} today={today} />;
 }
 
 /** Payroll's proof verification (TAX-002; IMP-138). */

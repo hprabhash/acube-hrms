@@ -32,6 +32,19 @@ describe("MyPayrollTabs", () => {
     expect(within(nav).getByRole("link", { name: /Proofs/ }).textContent).toBe("Proofs2");
   });
 
+  // UX-D-014 (Payslips.dc.html L2548): Salary and YTD follow Payslips, in the design's order.
+  it("lists the tabs in the design's order", async () => {
+    const { api } = routedApi((c) => (c.url === "/me/payslips" ? [200, { data: slips }] : c.url === "/me/tax-proofs" ? [200, proofs] : [500]));
+    render(<MyPayrollTabs api={api} current="sal" former={false} />);
+    const nav = screen.getByRole("navigation", { name: "My payroll" });
+    await within(nav).findByText("3");
+    expect(within(nav).getAllByRole("link").map((l) => l.textContent!.replace(/\d+$/, ""))).toEqual([
+      "Overview", "Payslips", "Salary", "YTD", "Declaration", "Proofs", "Tax statement",
+    ]);
+    expect(within(nav).getByRole("link", { name: "Salary" }).getAttribute("href")).toBe("/me/payroll?tab=sal");
+    expect(within(nav).getByRole("link", { name: "YTD" }).getAttribute("href")).toBe("/me/payroll?tab=ytd");
+  });
+
   it("asks a former employee for no proofs and has no Proofs tab", async () => {
     const { api, calls } = routedApi((c) => (c.url === "/me/payslips" ? [200, { data: slips }] : [500]));
     render(<MyPayrollTabs api={api} current="slips" former />);
