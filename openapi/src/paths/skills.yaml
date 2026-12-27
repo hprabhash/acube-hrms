@@ -120,6 +120,7 @@ _skills: &skills
 _settingsEx: &settingsEx
   certificationReminderDays: 60
   travelReminderDays: 60
+  profileStrengthItems: [personal_email, mobile, current_address, emergency_contact, bank_account, pan, aadhaar_consent, education, family, document]
   source: "Design 2026-12-12 (Profile, \"Expiry reminders are sent 60 days ahead\"); provisional default (IMP-342)"
   effectiveFrom: null
   version: '"1765965600000000"'

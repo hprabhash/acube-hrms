@@ -37,6 +37,10 @@ import {
   inviteEmployee,
   listBankAccounts,
   getEmployee,
+  getProfileStatus,
+  verifyEmployee,
+  CLEARED_WORDS,
+  type ProfileStatus,
   listEmployees,
   listPositions,
   updateEmployee,
@@ -1058,6 +1062,12 @@ export function EmployeeProfile({
   // only when it changed.
   const readCount = documentsLoad.kind === "ok" && shownId ? documentsLoad.data.length : null;
   if (readCount !== null && shownId && (documentCount?.id !== shownId || documentCount.n !== readCount)) setDocumentCount({ id: shownId, n: readCount });
+  // UX-B-016, UX-B-019 (D-80 (1)-(3)): online, Verified by HR and Profile strength; the answer of
+  // "Mark verified" is kept until the status is read again.
+  const [statusLoad, reloadStatus] = useReadFor<ProfileStatus>(employeeId, shownId, () => getProfileStatus(api, employeeId), [api, employeeId]);
+  const [marked, setMarked] = useState<{ id: string; s: ProfileStatus } | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const profileStatus = marked && marked.id === shownId ? marked.s : statusLoad.kind === "ok" ? statusLoad.data : null;
   const [team, reloadTeam] = useReadFor<EmployeePage>(departmentId ?? "", departmentId, () => (departmentId ? listEmployees(api, { departmentId }) : notAsked<EmployeePage>()), [api, departmentId]);
   // What the Skills tab answered with after a change there, until the profile reads them again.
   const [changedSkills, setChangedSkills] = useState<{ id: string; view: SkillsView } | null>(null);
@@ -1101,6 +1111,17 @@ export function EmployeeProfile({
   const position = x.position;
   const manager = position?.reportingManager;
   const person = { id: x.id, name: x.displayName };
+
+  async function markVerified() {
+    setVerifying(true);
+    const r = await verifyEmployee(api, x.id);
+    setVerifying(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't mark it verified", description: failMessage(r) });
+    setMarked({ id: x.id, s: r.data });
+    // No Undo: a change of bank account, PAN or address, or an approved change, clears it (D-80 (3)).
+    toasts.success({ title: "Marked verified", description: `${x.displayName}'s record shows Verified by HR until their bank account, PAN or address changes.` });
+  }
 
   async function sendInvitation() {
     setInviting(true);
@@ -1150,9 +1171,23 @@ export function EmployeeProfile({
         title={position?.designation.name}
         sub={position ? `${position.department.name} · ${position.branch.name}` : "No position in effect today"}
         note={SIGN_IN_TEXT[x.signInStatus]}
+        online={profileStatus?.online}
+        verified={profileStatus?.verified}
+        notice={
+          profileStatus?.cleared && !profileStatus.verified
+            ? `Verification cleared on ${formatDate(profileStatus.cleared.at.slice(0, 10))}: ${CLEARED_WORDS[profileStatus.cleared.reason]}.`
+            : undefined
+        }
         actions={
-          offerInvitation || separation || canManage ? (
+          offerInvitation || separation || canManage || (profileStatus?.canVerify && !profileStatus.verified) ? (
             <>
+              {profileStatus?.canVerify && !profileStatus.verified && (
+                <button type="button" className={heroButtonClass} disabled={verifying} onClick={() => void markVerified()}>
+                  <Busy busy={verifying} label="Marking…" icon={BadgeCheck}>
+                    Mark verified
+                  </Busy>
+                </button>
+              )}
               {offerInvitation && (
                 <button type="button" className={canManage || x.signInStatus === "invited" ? heroButtonClass : heroPrimaryClass} disabled={inviting} onClick={sendInvitation}>
                   <Busy busy={inviting} label="Sending…" icon={Mail}>
@@ -1243,6 +1278,7 @@ export function EmployeeProfile({
               balances: canLeave ? { state: balances, retry: reloadBalances } : undefined,
               skills: canSkills ? { state: skillsState, retry: reloadSkills } : undefined,
               team: departmentId ? { state: team, retry: reloadTeam } : undefined,
+              status: { state: marked && marked.id === shownId ? { kind: "ok", data: marked.s } : statusLoad, retry: reloadStatus },
             }}
             monthAction={
               <button type="button" className={panelActionClass} onClick={() => openTab("attendance", true)}>

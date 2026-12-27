@@ -333,6 +333,8 @@ function profileServer(on?: (c: Call) => Reply | undefined) {
     if (special) return special;
     if (c.method === "GET" && c.url === "/employees/e-d") return [200, record, { etag: '"v1"' }];
     if (c.method === "GET" && c.url === "/employees/e-d/positions") return [200, { data: positions }];
+    // D-80 (1)-(3): the profile's status, read for every record.
+    if (c.method === "GET" && c.url === "/employees/e-d/profile-status") return [200, { online: false, verified: null, cleared: null, strength: { items: [{ key: "personal_email", done: true }, { key: "family", done: false }], done: 1, total: 2 }, canVerify: false }];
     if (c.method === "GET" && c.url === "/employees") return [200, { data: [divya, meena], page: { limit: 100, nextCursor: null } }];
     return [500];
   });

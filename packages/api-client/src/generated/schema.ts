@@ -2675,6 +2675,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employees/{employeeId}/profile-status": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * Whether the person is online, verified by HR, and their profile strength
+         * @description UX-B-016, UX-B-019 (D-80 (1), (2), (3)): online (active in the last 5 minutes, never a last-seen time), "Verified by HR" with its last clearing, and the company's Profile strength items each done or not, never a value. For readers of the record only.
+         */
+        readonly get: operations["getEmployeeProfileStatus"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employees/{employeeId}/pt-exemption": {
         readonly parameters: {
             readonly query?: never;
@@ -3014,6 +3036,28 @@ export type paths = {
         readonly get: operations["getEmployeeTravelDocuments"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/verification": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Mark the record verified by HR
+         * @description UX-B-016 (D-80 (3)): a records manager covering the person marks their record checked, never their own; audited (employee.verified). An approved profile change, or a bank account, PAN or address change, clears it.
+         */
+        readonly post: operations["verifyEmployee"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6402,6 +6446,26 @@ export type paths = {
          * @description The caller's account and employee directory record (PORT-002) with their contact details and which fields they edit, which HR owns and which need a change request (HR-008, IMP-142). The ETag is the employee record's version, for updateMyContact's If-Match.
          */
         readonly get: operations["getMyProfile"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/profile-status": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My profile's verification and strength
+         * @description UX-B-016, UX-B-019 (D-80 (1), (3)): "Verified by HR" with its last clearing, and the company's Profile strength items each done or not, for the caller's own record.
+         */
+        readonly get: operations["getMyProfileStatus"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -15233,6 +15297,8 @@ export type components = {
              * @description The day the settings in force apply from; null for the default.
              */
             readonly effectiveFrom: string | null;
+            /** @description The items Profile strength counts (D-80 (1)); all ten by default. */
+            readonly profileStrengthItems: readonly components["schemas"]["ProfileStrengthItem"][];
             /** @description The source of the settings in force (the design's default, or a company setting). */
             readonly source: string;
             /** @description How many days before a passport or visa expires the employee is reminded (60 by default, from the design; Z-41d). */
@@ -15242,6 +15308,8 @@ export type components = {
         };
         readonly EmployeeRecordSettingsPut: {
             readonly certificationReminderDays: number;
+            /** @description The items Profile strength counts (D-80 (1)); left out, unchanged. */
+            readonly profileStrengthItems?: readonly components["schemas"]["ProfileStrengthItem"][];
             readonly travelReminderDays: number;
         };
         readonly EmployeeSalary: {
@@ -19620,6 +19688,40 @@ export type components = {
          * @enum {string}
          */
         readonly ProfileField: "preferredName" | "mobilePhone" | "personalEmail" | "currentAddress" | "currentCity" | "currentPin" | "emergencyContactName" | "emergencyContactRelation" | "emergencyContactPhone" | "legalName" | "birthDate" | "gender" | "joiningDate" | "employeeCode" | "workEmail" | "position" | "department" | "designation" | "branch" | "reportingManager" | "status" | "permanentAddress" | "permanentCity" | "permanentPin" | "bankAccount" | "pan";
+        readonly ProfileStatus: {
+            /** @description Whether the caller may mark the record verified (a records manager covering the person, not their own). */
+            readonly canVerify: boolean;
+            /** @description The last verification's clearing, when a change cleared it (D-80 (3)); null otherwise. */
+            readonly cleared: null | {
+                /** Format: date-time */
+                readonly at: string;
+                /** @enum {string} */
+                readonly reason: "profile_change" | "bank_account" | "pan" | "address";
+            };
+            /** @description Active in the last 5 minutes (D-80 (2)). Never a last-seen time. */
+            readonly online: boolean;
+            readonly strength: {
+                readonly done: number;
+                /** @description The items the company counts (its settings), in order, each done or not. Never a value. */
+                readonly items: readonly {
+                    readonly done: boolean;
+                    readonly key: components["schemas"]["ProfileStrengthItem"];
+                }[];
+                readonly total: number;
+            };
+            /** @description "Verified by HR": who marked the record checked, and when; null when not, or cleared since. */
+            readonly verified: null | {
+                /** Format: date-time */
+                readonly at: string;
+                /** @description The records manager's name. */
+                readonly by: string;
+            };
+        };
+        /**
+         * @description An item Profile strength counts (D-80 (1)).
+         * @enum {string}
+         */
+        readonly ProfileStrengthItem: "personal_email" | "mobile" | "current_address" | "emergency_contact" | "bank_account" | "pan" | "aadhaar_consent" | "education" | "family" | "document";
         readonly Project: {
             /** @description Approved timesheet hours on the project to date. */
             readonly approvedHours: components["schemas"]["Hours"];
@@ -29020,6 +29122,18 @@ export interface operations {
                      * @example {
                      *       "certificationReminderDays": 60,
                      *       "travelReminderDays": 60,
+                     *       "profileStrengthItems": [
+                     *         "personal_email",
+                     *         "mobile",
+                     *         "current_address",
+                     *         "emergency_contact",
+                     *         "bank_account",
+                     *         "pan",
+                     *         "aadhaar_consent",
+                     *         "education",
+                     *         "family",
+                     *         "document"
+                     *       ],
                      *       "source": "Design 2026-12-12 (Profile, \"Expiry reminders are sent 60 days ahead\"); provisional default (IMP-342)",
                      *       "effectiveFrom": null,
                      *       "version": "\"1765965600000000\""
@@ -29068,6 +29182,18 @@ export interface operations {
                      * @example {
                      *       "certificationReminderDays": 60,
                      *       "travelReminderDays": 60,
+                     *       "profileStrengthItems": [
+                     *         "personal_email",
+                     *         "mobile",
+                     *         "current_address",
+                     *         "emergency_contact",
+                     *         "bank_account",
+                     *         "pan",
+                     *         "aadhaar_consent",
+                     *         "education",
+                     *         "family",
+                     *         "document"
+                     *       ],
                      *       "source": "Design 2026-12-12 (Profile, \"Expiry reminders are sent 60 days ahead\"); provisional default (IMP-342)",
                      *       "effectiveFrom": null,
                      *       "version": "\"1765965600000000\""
@@ -32232,6 +32358,59 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getEmployeeProfileStatus: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The profile's status. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "online": true,
+                     *       "verified": {
+                     *         "at": "2026-12-20T05:30:00Z",
+                     *         "by": "Priya HR"
+                     *       },
+                     *       "cleared": null,
+                     *       "strength": {
+                     *         "items": [
+                     *           {
+                     *             "key": "personal_email",
+                     *             "done": true
+                     *           },
+                     *           {
+                     *             "key": "bank_account",
+                     *             "done": false
+                     *           }
+                     *         ],
+                     *         "done": 1,
+                     *         "total": 2
+                     *       },
+                     *       "canVerify": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ProfileStatus"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getEmployeePtExemption: {
         readonly parameters: {
             readonly query?: never;
@@ -33738,6 +33917,56 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly verifyEmployee: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Verified. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "online": false,
+                     *       "verified": {
+                     *         "at": "2026-12-27T05:30:00Z",
+                     *         "by": "Priya HR"
+                     *       },
+                     *       "cleared": null,
+                     *       "strength": {
+                     *         "items": [
+                     *           {
+                     *             "key": "personal_email",
+                     *             "done": true
+                     *           }
+                     *         ],
+                     *         "done": 1,
+                     *         "total": 1
+                     *       },
+                     *       "canVerify": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ProfileStatus"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -47141,6 +47370,57 @@ export interface operations {
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyProfileStatus: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The profile's status. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "online": true,
+                     *       "verified": null,
+                     *       "cleared": {
+                     *         "at": "2026-12-22T05:30:00Z",
+                     *         "reason": "bank_account"
+                     *       },
+                     *       "strength": {
+                     *         "items": [
+                     *           {
+                     *             "key": "personal_email",
+                     *             "done": true
+                     *           },
+                     *           {
+                     *             "key": "family",
+                     *             "done": false
+                     *           }
+                     *         ],
+                     *         "done": 1,
+                     *         "total": 2
+                     *       },
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ProfileStatus"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

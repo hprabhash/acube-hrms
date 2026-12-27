@@ -15,7 +15,8 @@ import { TabIcon, tabClass, tabStripClass } from "@/components/app/kit";
 import { toasts } from "@/components/app/toast";
 import { useLoad } from "@/components/app/use-load";
 import { cn } from "@/lib/utils";
-import { getMyProfile, type MyProfile } from "./employees-client";
+import { CLEARED_WORDS, getMyProfile, getMyProfileStatus, type MyProfile, type ProfileStatus } from "./employees-client";
+import type { Result } from "@/lib/api-result";
 import { EmployeeStatusPill, formatDate } from "./employees";
 import { AskHrDialog } from "./profile-changes";
 import { CopyButton, ProfileHero, heroPrimaryClass, type HeroFact } from "./profile-hero";
@@ -93,6 +94,10 @@ export function MyHero({
   const position = x?.position;
   const manager = position?.reportingManager;
   const joined = joinedOn(x);
+  // UX-B-016 (D-80 (2), (3)): the person is online on their own profile; Verified by HR, or what cleared it.
+  const hasRecord = !!x;
+  const [statusLoad] = useLoad<ProfileStatus>(() => (hasRecord ? getMyProfileStatus(api) : Promise.resolve<Result<ProfileStatus>>({ kind: "forbidden" })), [api, hasRecord]);
+  const status = statusLoad.kind === "ok" ? statusLoad.data : null;
   const facts: HeroFact[] = x
     ? [
         { icon: Mail, label: "Work email", value: x.workEmail ?? "—" },
@@ -112,6 +117,9 @@ export function MyHero({
       title={position?.designation.name}
       sub={x ? (position ? `${position.department.name} · ${position.branch.name}` : "No position in effect today") : undefined}
       note={company}
+      online={status?.online}
+      verified={status?.verified}
+      notice={status?.cleared && !status.verified ? `Verification cleared on ${formatDate(status.cleared.at.slice(0, 10))}: ${CLEARED_WORDS[status.cleared.reason]}.` : undefined}
       busy={loading ? "Loading your details" : undefined}
       actions={profile && x && (profile.hrOwned ?? []).length > 0 ? <RequestChange api={api} profile={profile} className={heroPrimaryClass} /> : undefined}
       facts={facts}

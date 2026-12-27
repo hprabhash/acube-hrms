@@ -1129,6 +1129,81 @@
     }
    }
   },
+  "/me/profile-status": {
+   "get": {
+    "operationId": "getMyProfileStatus",
+    "tags": [
+     "Me"
+    ],
+    "summary": "My profile's verification and strength",
+    "description": "UX-B-016, UX-B-019 (D-80 (1), (3)): \"Verified by HR\" with its last clearing, and the company's Profile strength items each done or not, for the caller's own record.",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own records; another user's IDs return 404."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The profile's status.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileStatus"
+        },
+        "example": {
+         "online": true,
+         "verified": null,
+         "cleared": {
+          "at": "2026-12-22T05:30:00Z",
+          "reason": "bank_account"
+         },
+         "strength": {
+          "items": [
+           {
+            "key": "personal_email",
+            "done": true
+           },
+           {
+            "key": "family",
+            "done": false
+           }
+          ],
+          "done": 1,
+          "total": 2
+         },
+         "canVerify": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/me/password": {
    "put": {
     "operationId": "changeMyPassword",
@@ -12844,6 +12919,186 @@
      },
      "428": {
       "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/employees/{employeeId}/profile-status": {
+   "parameters": [
+    {
+     "name": "employeeId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getEmployeeProfileStatus",
+    "tags": [
+     "People"
+    ],
+    "summary": "Whether the person is online, verified by HR, and their profile strength",
+    "description": "UX-B-016, UX-B-019 (D-80 (1), (2), (3)): online (active in the last 5 minutes, never a last-seen time), \"Verified by HR\" with its last clearing, and the company's Profile strength items each done or not, never a value. For readers of the record only.",
+    "x-acube-authorization": {
+     "permission": "employees.records.view",
+     "scopes": [
+      "team",
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The employee must be in the caller's organization and within scope: a direct report (team), in one of the caller's branches (branch), or any (all). Out of scope returns 404."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The profile's status.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileStatus"
+        },
+        "example": {
+         "online": true,
+         "verified": {
+          "at": "2026-12-20T05:30:00Z",
+          "by": "Priya HR"
+         },
+         "cleared": null,
+         "strength": {
+          "items": [
+           {
+            "key": "personal_email",
+            "done": true
+           },
+           {
+            "key": "bank_account",
+            "done": false
+           }
+          ],
+          "done": 1,
+          "total": 2
+         },
+         "canVerify": true
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/employees/{employeeId}/verification": {
+   "parameters": [
+    {
+     "name": "employeeId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "verifyEmployee",
+    "tags": [
+     "People"
+    ],
+    "summary": "Mark the record verified by HR",
+    "description": "UX-B-016 (D-80 (3)): a records manager covering the person marks their record checked, never their own; audited (employee.verified). An approved profile change, or a bank account, PAN or address change, clears it.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "employees.records.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The employee must be in one of the caller's branches (branch) or the organization (all)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "employee.verified",
+    "responses": {
+     "200": {
+      "description": "Verified.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileStatus"
+        },
+        "example": {
+         "online": false,
+         "verified": {
+          "at": "2026-12-27T05:30:00Z",
+          "by": "Priya HR"
+         },
+         "cleared": null,
+         "strength": {
+          "items": [
+           {
+            "key": "personal_email",
+            "done": true
+           }
+          ],
+          "done": 1,
+          "total": 1
+         },
+         "canVerify": true
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
      },
      "429": {
       "$ref": "#/components/responses/TooManyRequests"
@@ -38369,6 +38624,18 @@
         "example": {
          "certificationReminderDays": 60,
          "travelReminderDays": 60,
+         "profileStrengthItems": [
+          "personal_email",
+          "mobile",
+          "current_address",
+          "emergency_contact",
+          "bank_account",
+          "pan",
+          "aadhaar_consent",
+          "education",
+          "family",
+          "document"
+         ],
          "source": "Design 2026-12-12 (Profile, \"Expiry reminders are sent 60 days ahead\"); provisional default (IMP-342)",
          "effectiveFrom": null,
          "version": "\"1765965600000000\""
@@ -38451,6 +38718,18 @@
         "example": {
          "certificationReminderDays": 60,
          "travelReminderDays": 60,
+         "profileStrengthItems": [
+          "personal_email",
+          "mobile",
+          "current_address",
+          "emergency_contact",
+          "bank_account",
+          "pan",
+          "aadhaar_consent",
+          "education",
+          "family",
+          "document"
+         ],
          "source": "Design 2026-12-12 (Profile, \"Expiry reminders are sent 60 days ahead\"); provisional default (IMP-342)",
          "effectiveFrom": null,
          "version": "\"1765965600000000\""
@@ -72829,6 +73108,134 @@
      }
     }
    },
+   "ProfileStrengthItem": {
+    "type": "string",
+    "enum": [
+     "personal_email",
+     "mobile",
+     "current_address",
+     "emergency_contact",
+     "bank_account",
+     "pan",
+     "aadhaar_consent",
+     "education",
+     "family",
+     "document"
+    ],
+    "description": "An item Profile strength counts (D-80 (1))."
+   },
+   "ProfileStatus": {
+    "type": "object",
+    "required": [
+     "online",
+     "verified",
+     "cleared",
+     "strength",
+     "canVerify"
+    ],
+    "properties": {
+     "online": {
+      "type": "boolean",
+      "description": "Active in the last 5 minutes (D-80 (2)). Never a last-seen time."
+     },
+     "verified": {
+      "description": "\"Verified by HR\": who marked the record checked, and when; null when not, or cleared since.",
+      "oneOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "object",
+        "required": [
+         "at",
+         "by"
+        ],
+        "properties": {
+         "at": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "by": {
+          "type": "string",
+          "description": "The records manager's name."
+         }
+        }
+       }
+      ]
+     },
+     "cleared": {
+      "description": "The last verification's clearing, when a change cleared it (D-80 (3)); null otherwise.",
+      "oneOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "object",
+        "required": [
+         "at",
+         "reason"
+        ],
+        "properties": {
+         "at": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "reason": {
+          "type": "string",
+          "enum": [
+           "profile_change",
+           "bank_account",
+           "pan",
+           "address"
+          ]
+         }
+        }
+       }
+      ]
+     },
+     "strength": {
+      "type": "object",
+      "required": [
+       "items",
+       "done",
+       "total"
+      ],
+      "properties": {
+       "items": {
+        "type": "array",
+        "description": "The items the company counts (its settings), in order, each done or not. Never a value.",
+        "items": {
+         "type": "object",
+         "required": [
+          "key",
+          "done"
+         ],
+         "properties": {
+          "key": {
+           "$ref": "#/components/schemas/ProfileStrengthItem"
+          },
+          "done": {
+           "type": "boolean"
+          }
+         }
+        }
+       },
+       "done": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "total": {
+        "type": "integer",
+        "minimum": 1
+       }
+      }
+     },
+     "canVerify": {
+      "type": "boolean",
+      "description": "Whether the caller may mark the record verified (a records manager covering the person, not their own)."
+     }
+    }
+   },
    "ChangePasswordRequest": {
     "type": "object",
     "additionalProperties": false,
@@ -92346,11 +92753,22 @@
     "required": [
      "certificationReminderDays",
      "travelReminderDays",
+     "profileStrengthItems",
      "source",
      "effectiveFrom",
      "version"
     ],
     "properties": {
+     "profileStrengthItems": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/components/schemas/ProfileStrengthItem"
+      },
+      "description": "The items Profile strength counts (D-80 (1)); all ten by default."
+     },
      "certificationReminderDays": {
       "type": "integer",
       "minimum": 1,
@@ -92389,6 +92807,16 @@
      "travelReminderDays"
     ],
     "properties": {
+     "profileStrengthItems": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/components/schemas/ProfileStrengthItem"
+      },
+      "description": "The items Profile strength counts (D-80 (1)); left out, unchanged."
+     },
      "certificationReminderDays": {
       "type": "integer",
       "minimum": 1,

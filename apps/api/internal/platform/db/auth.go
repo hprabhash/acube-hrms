@@ -294,16 +294,32 @@ func RecordAuditDetails(ctx context.Context, tx Tx, b Binding, action, entityTyp
 // TouchDue reports whether the bound session's idle expiry should be extended: more than half
 // of the company's longer idle window has passed. app_touch_session picks the user's own
 // window, which is never longer, so this touches at least as often as the design asks
-// (TENANT_CONTEXT_DESIGN §8, `app_touch_session`; IMP-049).
-func TouchDue(ctx context.Context, tx Tx, b Binding) (bool, error) {
-	var due bool
-	err := tx.QueryRow(ctx, `SELECT $2::timestamptz - now() <
-		make_interval(mins => greatest(idle_timeout_minutes, idle_timeout_privileged_minutes)) / 2
-		FROM organization_settings WHERE tenant_id = $1::uuid`, b.TenantID, b.IdleExpiresAt).Scan(&due)
+// (TENANT_CONTEXT_DESIGN §8, `app_touch_session`; IMP-049). It is due as well when the session was
+// last seen over 2 minutes ago, so presence ("online if active in the last 5 minutes", D-80 (2))
+// stays true while the person works; the user reads only their own sessions.
+//
+// presence says whether the user's last activity (user_presence, D-80 (2)) is over 2 minutes old
+// or unknown, so that NotePresence is due: one query answers both, and a read writes neither in
+// all but one request in 2 minutes.
+func TouchDue(ctx context.Context, tx Tx, b Binding) (touch, presence bool, err error) {
+	err = tx.QueryRow(ctx, `SELECT $2::timestamptz - now() <
+		make_interval(mins => greatest(idle_timeout_minutes, idle_timeout_privileged_minutes)) / 2,
+		coalesce((SELECT p.seen_at < now() - interval '2 minutes' FROM user_presence p
+		          WHERE p.tenant_id = $1::uuid AND p.user_id = app.current_user_id()), true)
+		FROM organization_settings WHERE tenant_id = $1::uuid`, b.TenantID, b.IdleExpiresAt).Scan(&touch, &presence)
 	if err != nil {
-		return false, fmt.Errorf("db: touch due: %w", err)
+		return false, false, fmt.Errorf("db: touch due: %w", err)
 	}
-	return due, nil
+	return touch, presence, nil
+}
+
+// NotePresence records that the bound user is active now (app_note_presence; D-80 (2)); the
+// caller commits.
+func NotePresence(ctx context.Context, tx Tx) error {
+	if _, err := tx.Exec(ctx, `SELECT app.app_note_presence()`); err != nil {
+		return fmt.Errorf("db: note presence: %w", err)
+	}
+	return nil
 }
 
 // TouchSession extends the bound session's idle expiry (app_touch_session); the caller commits.

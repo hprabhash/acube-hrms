@@ -89,6 +89,8 @@ function server(on?: (c: Call) => Reply | undefined) {
     if (c.method !== "GET") return [500];
     if (c.url === "/employees/e-d") return [200, record, { etag: '"v1"' }];
     if (c.url === "/employees/e-d/positions") return [200, { data: [] }];
+    // D-80 (1)-(3): the profile's status, which every reader of the record may read.
+    if (c.url === "/employees/e-d/profile-status") return [200, { online: false, verified: null, cleared: null, strength: { items: [{ key: "personal_email", done: true }, { key: "family", done: false }], done: 1, total: 2 }, canVerify: false }];
     if (c.url === "/employees/e-d/attendance/days") return [200, month];
     if (c.url === "/employees/e-d/leave/balances") return [200, { data: [balance("EL", "Earned leave", "11.5", "18"), balance("CL", "Casual leave", "5", "8"), balance("LOP", "Loss of pay", null, null)] }];
     if (c.url === "/employees/e-d/skills") return [200, skills];
@@ -231,8 +233,8 @@ describe("the Overview (UX-B-019)", () => {
     expect(within(team).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["KRKarthik RamanEngineering ManagerManager", "AAshaEngineer"]);
     expect(within(team).getByRole("link", { name: "See all 3 in the directory" }).getAttribute("href")).toBe("/hr/employees");
 
-    // Never built: no completeness rule exists. Not drawn for another person: no read gives their holidays.
-    expect(screen.queryByText(/Profile strength/)).toBeNull();
+    // D-80 (1): Profile strength from the company's items. Not drawn for another person: no read gives their holidays.
+    expect(within(panel).getByRole("region", { name: "Profile strength" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Coming up" })).toBeNull();
     expect(calls.find((c) => c.url === "/employees")!.search).toBe("?departmentId=d1");
     expect(calls.find((c) => c.url === "/employees/e-d/leave/balances")!.search).toBe("?year=2026");
@@ -275,7 +277,8 @@ describe("the Overview (UX-B-019)", () => {
     expect(within(within(panel).getByRole("region", { name: "At a glance" })).getByText("Tenure")).toBeTruthy();
     for (const name of ["December at work", "Skills & certifications", "Leave balance", "Team"]) expect(within(panel).queryByRole("region", { name })).toBeNull();
     expect(screen.queryByText("Leave left")).toBeNull();
-    expect(calls.map((c) => c.url)).toEqual(["/employees/e-d"]);
+    // The profile's status is the record's own (D-80 (1)-(3)): every reader of the record reads it.
+    expect(calls.map((c) => c.url).sort()).toEqual(["/employees/e-d", "/employees/e-d/profile-status"]);
   });
 
   it("never shows one person's figures under another's name", async () => {

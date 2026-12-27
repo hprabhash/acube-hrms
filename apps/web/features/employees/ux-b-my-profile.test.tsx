@@ -60,6 +60,7 @@ function server(mine: object = profile, on?: (c: Call) => Reply | undefined) {
     if (special) return special;
     if (c.method !== "GET") return [500];
     if (c.url === "/me/profile") return [200, mine, { etag: '"v1"' }];
+    if (c.url === "/me/profile-status") return [200, { online: false, verified: null, cleared: null, strength: { items: [{ key: "personal_email", done: true }, { key: "family", done: false }], done: 1, total: 2 }, canVerify: false }];
     if (c.url === "/me/attendance/days") return [200, month];
     if (c.url === "/me/leave/balances") return [200, { data: [balance("EL", "Earned leave", "11.5", "18")] }];
     if (c.url === "/me/skills") return [200, skills];
@@ -185,10 +186,10 @@ describe("the My profile Overview (UX-B-019)", () => {
     const coming = screen.getByRole("region", { name: "Coming up" });
     expect((await within(coming).findAllByRole("listitem")).map((li) => li.textContent)).toEqual(["25DecChristmasHoliday · 25 Dec 2026", "14JanPongalHoliday · 14 Jan 2027"]);
 
-    // No directory right: no Team panel and no directory call. Never built: Profile strength.
+    // No directory right: no Team panel and no directory call. Profile strength from the company's items (D-80 (1)).
     expect(screen.queryByRole("region", { name: "Team" })).toBeNull();
     expect(calls.some((c) => c.url === "/employees")).toBe(false);
-    expect(screen.queryByText(/Profile strength/)).toBeNull();
+    expect(within(await screen.findByRole("region", { name: "Profile strength" })).getByRole("img", { name: "Profile strength: 50%" })).toBeTruthy();
     expect(calls.filter((c) => c.url === "/me/profile")).toHaveLength(1);
     expect(await axeViolations(container)).toEqual([]);
   });

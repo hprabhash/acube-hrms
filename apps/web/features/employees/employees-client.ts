@@ -35,6 +35,34 @@ export const listEmployees = (api: ApiClient, query: DirectoryQuery) =>
   call<EmployeePage>(() => api.GET("/employees", { params: { query } }));
 export const getEmployee = (api: ApiClient, employeeId: string) =>
   call<Employee>(() => api.GET("/employees/{employeeId}", { params: { path: { employeeId } } }));
+// UX-B-016, UX-B-019 (D-80 (1), (2), (3)): online, "Verified by HR" and Profile strength.
+export type ProfileStatus = Schemas["ProfileStatus"];
+export type ProfileStrengthItem = Schemas["ProfileStrengthItem"];
+export const getProfileStatus = (api: ApiClient, employeeId: string) =>
+  call<ProfileStatus>(() => api.GET("/employees/{employeeId}/profile-status", { params: { path: { employeeId } } }));
+export const getMyProfileStatus = (api: ApiClient) => call<ProfileStatus>(() => api.GET("/me/profile-status"));
+export const verifyEmployee = (api: ApiClient, employeeId: string) =>
+  call<ProfileStatus>(() => api.POST("/employees/{employeeId}/verification", { params: { path: { employeeId } } }));
+/** The Profile strength items' names (D-80 (1)). */
+export const STRENGTH_LABELS: Record<ProfileStrengthItem, string> = {
+  personal_email: "Personal email",
+  mobile: "Mobile number",
+  current_address: "Current address",
+  emergency_contact: "Emergency contact",
+  bank_account: "Bank account",
+  pan: "PAN",
+  aadhaar_consent: "Aadhaar consent",
+  education: "Education",
+  family: "Family details",
+  document: "A document",
+};
+/** What cleared a verification (D-80 (3)). */
+export const CLEARED_WORDS: Record<NonNullable<ProfileStatus["cleared"]>["reason"], string> = {
+  profile_change: "an approved profile change",
+  bank_account: "the bank account changed",
+  pan: "the PAN changed",
+  address: "the address changed",
+};
 export const createEmployee = (api: ApiClient, body: EmployeeCreate) => call<Employee>(() => api.POST("/employees", { body }));
 export const updateEmployee = (api: ApiClient, employeeId: string, version: string, body: EmployeePatch) =>
   call<Employee>(() => api.PATCH("/employees/{employeeId}", { params: { path: { employeeId }, header: { "If-Match": version } }, body }));

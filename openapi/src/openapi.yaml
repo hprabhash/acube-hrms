@@ -91,6 +91,8 @@ paths:
     $ref: paths/auth.yaml#/invitations-accept
   /me/profile:
     $ref: paths/me.yaml#/me-profile
+  /me/profile-status:
+    $ref: paths/me.yaml#/me-profile-status
   /me/password:
     $ref: paths/me.yaml#/me-password
   /me/sessions:
@@ -295,6 +297,10 @@ paths:
     $ref: paths/people.yaml#/bank-account-imports
   /employees/{employeeId}:
     $ref: paths/people.yaml#/employee
+  /employees/{employeeId}/profile-status:
+    $ref: paths/people.yaml#/employee-profile-status
+  /employees/{employeeId}/verification:
+    $ref: paths/people.yaml#/employee-verification
   /employees/{employeeId}/positions:
     $ref: paths/people.yaml#/employee-positions
   /employees/{employeeId}/bank-accounts:

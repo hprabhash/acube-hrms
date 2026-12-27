@@ -1,17 +1,16 @@
 "use client";
 // The profile's Overview (Profile.dc.html L1116-1131; UX-B-019): the stats strip (.hk-stats) and the
-// two-column grid (.pv-grid) of panels: About, "<Month> at work", Skills & certifications, Leave
-// balance, Team and Coming up. HR's record and My profile both draw it, each from the reads its
+// two-column grid (.pv-grid) of panels: About, "<Month> at work", Skills & certifications, Profile
+// strength (D-80 (1): the company's items, each done or not), Leave balance, Team and Coming up. HR's record and My profile both draw it, each from the reads its
 // viewer may already make; a panel whose read the viewer has no right to is not drawn.
 //
 // Left out because the API has nothing to draw them from (never invented):
-// - "Profile strength": no completeness rule exists.
 // - The Grade stat: an employee record carries no grade.
 // - The About paragraph: an employee record carries no biography.
 // - "Avg week" in the month panel: the hours worked in the month are shown as they are.
 // - Coming up beyond holidays (proofs due, appraisal dates): no read lists a person's coming dates.
 import type { ReactNode } from "react";
-import { Briefcase, Building2, CalendarDays, Clock3, Gift, MapPin, Star, Users, type LucideIcon } from "lucide-react";
+import { Briefcase, Building2, CalendarDays, Check, Clock3, Gift, MapPin, Star, Users, type LucideIcon } from "lucide-react";
 import { ErrorState, buttonClass } from "@/components/app/kit";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Loaded } from "@/components/app/use-load";
@@ -22,7 +21,7 @@ import { hours, monthName, shortDay } from "@/features/attendance/attendance-cli
 import type { LeaveBalance } from "@/features/leave/leave-client";
 import type { Holiday } from "@/features/organization/org-client";
 import { dayCount, leaveSummary } from "@/features/dashboard/dashboard-logic";
-import type { EmployeePage } from "./employees-client";
+import { STRENGTH_LABELS, type EmployeePage, type ProfileStatus } from "./employees-client";
 import { STATUS_LABEL, proficiencyLabel, type SkillsView } from "./skills-client";
 import { anniversary, dayAndMonth, monthSummary, teamOf, tenure, tenureWords } from "./profile-logic";
 
@@ -34,6 +33,8 @@ export type OverviewReads = {
   skills?: Read<SkillsView>;
   team?: Read<EmployeePage>;
   holidays?: Read<Holiday[]>;
+  /** D-80 (1): Profile strength, from the profile's status. */
+  status?: Read<ProfileStatus>;
 };
 
 export type OverviewPerson = {
@@ -387,6 +388,59 @@ function ComingUpPanel({ read }: { read: Read<Holiday[]> }) {
   );
 }
 
+const STRENGTH_R = 41.5;
+const STRENGTH_C = 2 * Math.PI * STRENGTH_R;
+
+/** Profile strength (L1125, .pv-str): a 92px ring and the company's items, done (success) or to do (dashed). */
+function StrengthPanel({ read }: { read: Read<ProfileStatus> }) {
+  return (
+    <Panel id="ov-strength-h" title="Profile strength" note="Complete it so HR can verify faster">
+      <Body read={read} what="profile strength">
+        {(s) => {
+          const pct = Math.round((100 * s.strength.done) / Math.max(1, s.strength.total));
+          return (
+            <div className="flex items-center gap-[18px] px-[18px] py-4">
+              <svg width="92" height="92" viewBox="0 0 92 92" role="img" aria-label={`Profile strength: ${pct}%`} className="flex-none">
+                <circle cx="46" cy="46" r={STRENGTH_R} className="fill-none stroke-ac-surface-2" strokeWidth="9" />
+                <circle
+                  cx="46"
+                  cy="46"
+                  r={STRENGTH_R}
+                  transform="rotate(-90 46 46)"
+                  className="fill-none stroke-ac-c2 transition-[stroke-dasharray] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none"
+                  strokeWidth="9"
+                  strokeLinecap="round"
+                  strokeDasharray={`${((STRENGTH_C * pct) / 100).toFixed(1)} ${STRENGTH_C.toFixed(1)}`}
+                />
+                <text x="50%" y="48" textAnchor="middle" className="fill-ac-fg text-[17px] font-bold">
+                  {pct}%
+                </text>
+                <text x="50%" y="62" textAnchor="middle" className="fill-ac-muted text-[10px]">
+                  complete
+                </text>
+              </svg>
+              <ul className="grid flex-1 gap-2 text-[12.5px]">
+                {s.strength.items.map((i) => (
+                  <li key={i.key} className={cn("flex items-center gap-2", i.done ? "text-ac-fg-2" : "text-ac-fg")}>
+                    <span
+                      aria-hidden="true"
+                      className={cn("grid size-[18px] flex-none place-items-center rounded-full", i.done ? "bg-ac-success-soft text-ac-success" : "border-[1.5px] border-dashed border-ac-border-strong")}
+                    >
+                      {i.done && <Check className="size-[11px]" strokeWidth={3} />}
+                    </span>
+                    {STRENGTH_LABELS[i.key]}
+                    <span className="sr-only">{i.done ? ": done" : ": missing"}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        }}
+      </Body>
+    </Panel>
+  );
+}
+
 // ---- The Overview ----
 
 export function ProfileOverview({
@@ -448,7 +502,7 @@ export function ProfileOverview({
   if (person.birthDate) about.push([Gift, "Birthday", dayAndMonth(person.birthDate)]);
   if (next) about.push([Star, "Work anniversary", next.years > 0 ? `${next.day} · ${next.years} ${next.years === 1 ? "year" : "years"} in ${next.year}` : next.day]);
 
-  const side = Boolean(reads.balances || reads.team || reads.holidays);
+  const side = Boolean(reads.status || reads.balances || reads.team || reads.holidays);
   return (
     <div className="grid min-w-0 gap-5">
       <Stats stats={stats} />
@@ -471,6 +525,7 @@ export function ProfileOverview({
         </div>
         {side && (
           <div className="grid min-w-0 content-start gap-5">
+            {reads.status && <StrengthPanel read={reads.status} />}
             {reads.balances && <LeavePanel read={reads.balances} year={year} action={leaveAction} />}
             {reads.team && <TeamPanel read={reads.team} person={person} link={teamLink} />}
             {reads.holidays && <ComingUpPanel read={reads.holidays} />}

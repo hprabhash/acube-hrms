@@ -8,21 +8,27 @@
 // chart blues (#10243E, #23436E, #3766A2, #5292E8) with its blue glow (--ac-c4). Dark: the
 // export's charcoal (#0B0B0B, #151515, #1B1B1B) is the nearest surface tokens (--ac-bg, --ac-card,
 // --ac-elev) with its blue glow (--ac-primary). The export's warm glow in the light band
-// (rgba(236,170,96,.35)) has no token and is left out.
+// (rgba(236,170,96,.35)) has no token (tokens.css is the approved candidate's, pinned by its test)
+// and is left out.
 //
 // Recorded differences, where the candidate's accessibility decisions win (IMP-074):
 // - The export's glass buttons are white at 12% under white text, which falls under 4.5:1 on the
 //   light band's bright end. Here the light glass is the ink token at 45%, so the text keeps its
 //   contrast; the dark band keeps the export's white glass.
-// - The export's "Online" dot and "Verified by HR" mark are not drawn: the API has no presence and
-//   no such verification.
+//
+// The "Online" dot (L1092) and the "Verified by HR" mark (L1097) are drawn from the profile's
+// status (D-80 (2), (3)): online when active in the last 5 minutes, for those who may read the
+// person; the mark with who made it and when.
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Copy } from "lucide-react";
+import { BadgeCheck, Copy } from "lucide-react";
 import { IconTip, buttonClass, headerTabsClass } from "@/components/app/kit";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toasts } from "@/components/app/toast";
 import { cn } from "@/lib/utils";
+
+/** "20 Dec 2026" from a timestamp, in India time. */
+const dayName = (at: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(at));
 
 const initials = (name: string) =>
   name
@@ -100,6 +106,9 @@ export function ProfileHero({
   facts,
   busy,
   tabs,
+  online,
+  verified,
+  notice,
 }: {
   headingId: string;
   /** The page's h1. */
@@ -120,6 +129,12 @@ export function ProfileHero({
   busy?: string;
   /** The tab strip, drawn along the card's bottom edge. */
   tabs?: ReactNode;
+  /** D-80 (2): active in the last 5 minutes: the avatar's success dot (L1092). */
+  online?: boolean;
+  /** D-80 (3): "Verified by HR" beside the name (L1097), with who and when. */
+  verified?: { by: string; at: string } | null;
+  /** A further line under the note, such as what cleared the last verification. */
+  notice?: ReactNode;
 }) {
   return (
     <section aria-labelledby={headingId} className="min-w-0 overflow-hidden rounded-[14px] border border-ac-border bg-ac-card shadow-(--ac-shadow)">
@@ -150,12 +165,18 @@ export function ProfileHero({
           >
             {initials(name)}
           </span>
+          {online && <span role="img" aria-label="Online" className="absolute right-1 bottom-1 size-[22px] rounded-full bg-ac-success ring-4 ring-ac-card" />}
         </div>
         <div className="min-w-0 pt-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <h1 id={headingId} className="text-[24px] leading-[30px] font-[650] tracking-[-.015em] break-words text-ac-fg">
               {name}
             </h1>
+            {verified && (
+              <span role="img" aria-label={`Verified by HR (${verified.by}, ${dayName(verified.at)})`} title="Verified by HR" className="grid text-ac-link">
+                <BadgeCheck aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
+              </span>
+            )}
             {pill}
           </div>
           {busy && (
@@ -171,6 +192,7 @@ export function ProfileHero({
           {title && <p className="mt-0.5 text-[14px] break-words text-ac-fg-2">{title}</p>}
           {sub && <p className="mt-0.5 text-[13px] break-words text-ac-muted">{sub}</p>}
           {note && <p className="mt-0.5 text-[13px] break-words text-ac-muted">{note}</p>}
+          {notice && <p className="mt-0.5 text-[13px] break-words text-ac-muted">{notice}</p>}
         </div>
       </div>
       {busy && (

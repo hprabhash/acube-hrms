@@ -20,6 +20,7 @@ import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import {
   getMyProfile,
+  getMyProfileStatus,
   listEmployees,
   listMyBankAccounts,
   type EmployeePage,
@@ -149,6 +150,8 @@ function MyOverviewPanel({ api, profile, today, canViewDirectory }: { api: ApiCl
     return { kind: "ok", data: list };
   }, [api, today, year]);
   const [team, reloadTeam] = useLoad<EmployeePage>(() => (departmentId ? listEmployees(api, { departmentId }) : notAsked<EmployeePage>()), [api, departmentId]);
+  // D-80 (1): Profile strength, the company's items each done or not.
+  const [status, reloadStatus] = useLoad(() => getMyProfileStatus(api), [api]);
   return (
     <ProfileOverview
       person={{ id: x.id, joiningDate: joinedOn(x), department: position?.department.name, branch: position?.branch.name, manager: position?.reportingManager }}
@@ -160,6 +163,7 @@ function MyOverviewPanel({ api, profile, today, canViewDirectory }: { api: ApiCl
         skills: { state: skills, retry: reloadSkills },
         holidays: { state: holidays, retry: reloadHolidays },
         team: departmentId ? { state: team, retry: reloadTeam } : undefined,
+        status: { state: status, retry: reloadStatus },
       }}
       aboutAction={<RequestChange api={api} profile={profile} className={panelActionClass} />}
       monthAction={

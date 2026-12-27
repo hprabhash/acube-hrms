@@ -4221,6 +4221,72 @@ func (e ProfileField) Valid() bool {
 	}
 }
 
+// Defines values for ProfileStatusClearedReason.
+const (
+	ProfileStatusClearedReasonAddress       ProfileStatusClearedReason = "address"
+	ProfileStatusClearedReasonBankAccount   ProfileStatusClearedReason = "bank_account"
+	ProfileStatusClearedReasonPan           ProfileStatusClearedReason = "pan"
+	ProfileStatusClearedReasonProfileChange ProfileStatusClearedReason = "profile_change"
+)
+
+// Valid indicates whether the value is a known member of the ProfileStatusClearedReason enum.
+func (e ProfileStatusClearedReason) Valid() bool {
+	switch e {
+	case ProfileStatusClearedReasonAddress:
+		return true
+	case ProfileStatusClearedReasonBankAccount:
+		return true
+	case ProfileStatusClearedReasonPan:
+		return true
+	case ProfileStatusClearedReasonProfileChange:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProfileStrengthItem.
+const (
+	ProfileStrengthItemAadhaarConsent   ProfileStrengthItem = "aadhaar_consent"
+	ProfileStrengthItemBankAccount      ProfileStrengthItem = "bank_account"
+	ProfileStrengthItemCurrentAddress   ProfileStrengthItem = "current_address"
+	ProfileStrengthItemDocument         ProfileStrengthItem = "document"
+	ProfileStrengthItemEducation        ProfileStrengthItem = "education"
+	ProfileStrengthItemEmergencyContact ProfileStrengthItem = "emergency_contact"
+	ProfileStrengthItemFamily           ProfileStrengthItem = "family"
+	ProfileStrengthItemMobile           ProfileStrengthItem = "mobile"
+	ProfileStrengthItemPan              ProfileStrengthItem = "pan"
+	ProfileStrengthItemPersonalEmail    ProfileStrengthItem = "personal_email"
+)
+
+// Valid indicates whether the value is a known member of the ProfileStrengthItem enum.
+func (e ProfileStrengthItem) Valid() bool {
+	switch e {
+	case ProfileStrengthItemAadhaarConsent:
+		return true
+	case ProfileStrengthItemBankAccount:
+		return true
+	case ProfileStrengthItemCurrentAddress:
+		return true
+	case ProfileStrengthItemDocument:
+		return true
+	case ProfileStrengthItemEducation:
+		return true
+	case ProfileStrengthItemEmergencyContact:
+		return true
+	case ProfileStrengthItemFamily:
+		return true
+	case ProfileStrengthItemMobile:
+		return true
+	case ProfileStrengthItemPan:
+		return true
+	case ProfileStrengthItemPersonalEmail:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProjectHoursGrain.
 const (
 	ProjectHoursGrainMonth ProjectHoursGrain = "month"
@@ -10118,6 +10184,9 @@ type EmployeeRecordSettings struct {
 	// EffectiveFrom The day the settings in force apply from; null for the default.
 	EffectiveFrom *openapi_types.Date `json:"effectiveFrom"`
 
+	// ProfileStrengthItems The items Profile strength counts (D-80 (1)); all ten by default.
+	ProfileStrengthItems []ProfileStrengthItem `json:"profileStrengthItems"`
+
 	// Source The source of the settings in force (the design's default, or a company setting).
 	Source string `json:"source"`
 
@@ -10131,7 +10200,10 @@ type EmployeeRecordSettings struct {
 // EmployeeRecordSettingsPut defines model for EmployeeRecordSettingsPut.
 type EmployeeRecordSettingsPut struct {
 	CertificationReminderDays int `json:"certificationReminderDays"`
-	TravelReminderDays        int `json:"travelReminderDays"`
+
+	// ProfileStrengthItems The items Profile strength counts (D-80 (1)); left out, unchanged.
+	ProfileStrengthItems *[]ProfileStrengthItem `json:"profileStrengthItems,omitempty"`
+	TravelReminderDays   int                    `json:"travelReminderDays"`
 }
 
 // EmployeeSalary defines model for EmployeeSalary.
@@ -15868,6 +15940,47 @@ type Problem struct {
 
 // ProfileField A profile field, by the name the screens use.
 type ProfileField string
+
+// ProfileStatus defines model for ProfileStatus.
+type ProfileStatus struct {
+	// CanVerify Whether the caller may mark the record verified (a records manager covering the person, not their own).
+	CanVerify bool `json:"canVerify"`
+
+	// Cleared The last verification's clearing, when a change cleared it (D-80 (3)); null otherwise.
+	Cleared *struct {
+		At     time.Time                  `json:"at"`
+		Reason ProfileStatusClearedReason `json:"reason"`
+	} `json:"cleared"`
+
+	// Online Active in the last 5 minutes (D-80 (2)). Never a last-seen time.
+	Online   bool `json:"online"`
+	Strength struct {
+		Done int `json:"done"`
+
+		// Items The items the company counts (its settings), in order, each done or not. Never a value.
+		Items []struct {
+			Done bool `json:"done"`
+
+			// Key An item Profile strength counts (D-80 (1)).
+			Key ProfileStrengthItem `json:"key"`
+		} `json:"items"`
+		Total int `json:"total"`
+	} `json:"strength"`
+
+	// Verified "Verified by HR": who marked the record checked, and when; null when not, or cleared since.
+	Verified *struct {
+		At time.Time `json:"at"`
+
+		// By The records manager's name.
+		By string `json:"by"`
+	} `json:"verified"`
+}
+
+// ProfileStatusClearedReason defines model for ProfileStatus.Cleared.Reason.
+type ProfileStatusClearedReason string
+
+// ProfileStrengthItem An item Profile strength counts (D-80 (1)).
+type ProfileStrengthItem string
 
 // Project defines model for Project.
 type Project struct {
@@ -24002,6 +24115,9 @@ type ServerInterface interface {
 	// ChangeEmployeePosition Change position from a date
 	// (POST /employees/{employeeId}/positions)
 	ChangeEmployeePosition(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params ChangeEmployeePositionParams)
+	// GetEmployeeProfileStatus Whether the person is online, verified by HR, and their profile strength
+	// (GET /employees/{employeeId}/profile-status)
+	GetEmployeeProfileStatus(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
 	// GetEmployeePtExemption Professional-tax exemption class
 	// (GET /employees/{employeeId}/pt-exemption)
 	GetEmployeePtExemption(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
@@ -24068,6 +24184,9 @@ type ServerInterface interface {
 	// GetEmployeeTravelDocuments A person's passport and visas
 	// (GET /employees/{employeeId}/travel-documents)
 	GetEmployeeTravelDocuments(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
+	// VerifyEmployee Mark the record verified by HR
+	// (POST /employees/{employeeId}/verification)
+	VerifyEmployee(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
 	// AddEmployeeVisa Add a visa
 	// (POST /employees/{employeeId}/visas)
 	AddEmployeeVisa(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params AddEmployeeVisaParams)
@@ -24659,6 +24778,9 @@ type ServerInterface interface {
 	// GetMyProfile My profile
 	// (GET /me/profile)
 	GetMyProfile(w http.ResponseWriter, r *http.Request)
+	// GetMyProfileStatus My profile's verification and strength
+	// (GET /me/profile-status)
+	GetMyProfileStatus(w http.ResponseWriter, r *http.Request)
 	// UpdateMyContact Edit my contact details
 	// (PATCH /me/profile/contact)
 	UpdateMyContact(w http.ResponseWriter, r *http.Request, params UpdateMyContactParams)
@@ -26554,6 +26676,12 @@ func (_ Unimplemented) ChangeEmployeePosition(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetEmployeeProfileStatus Whether the person is online, verified by HR, and their profile strength
+// (GET /employees/{employeeId}/profile-status)
+func (_ Unimplemented) GetEmployeeProfileStatus(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetEmployeePtExemption Professional-tax exemption class
 // (GET /employees/{employeeId}/pt-exemption)
 func (_ Unimplemented) GetEmployeePtExemption(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
@@ -26683,6 +26811,12 @@ func (_ Unimplemented) SetEmployeeStatutoryNumbers(w http.ResponseWriter, r *htt
 // GetEmployeeTravelDocuments A person's passport and visas
 // (GET /employees/{employeeId}/travel-documents)
 func (_ Unimplemented) GetEmployeeTravelDocuments(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VerifyEmployee Mark the record verified by HR
+// (POST /employees/{employeeId}/verification)
+func (_ Unimplemented) VerifyEmployee(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27865,6 +27999,12 @@ func (_ Unimplemented) GetMyPayslipPdf(w http.ResponseWriter, r *http.Request, l
 // GetMyProfile My profile
 // (GET /me/profile)
 func (_ Unimplemented) GetMyProfile(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyProfileStatus My profile's verification and strength
+// (GET /me/profile-status)
+func (_ Unimplemented) GetMyProfileStatus(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -35315,6 +35455,32 @@ func (siw *ServerInterfaceWrapper) ChangeEmployeePosition(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// GetEmployeeProfileStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetEmployeeProfileStatus(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEmployeeProfileStatus(w, r, employeeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetEmployeePtExemption operation middleware
 func (siw *ServerInterfaceWrapper) GetEmployeePtExemption(w http.ResponseWriter, r *http.Request) {
 
@@ -36158,6 +36324,32 @@ func (siw *ServerInterfaceWrapper) GetEmployeeTravelDocuments(w http.ResponseWri
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetEmployeeTravelDocuments(w, r, employeeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyEmployee operation middleware
+func (siw *ServerInterfaceWrapper) VerifyEmployee(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyEmployee(w, r, employeeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -42375,6 +42567,20 @@ func (siw *ServerInterfaceWrapper) GetMyProfile(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMyProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyProfileStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetMyProfileStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyProfileStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -52637,6 +52843,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/me/profile", wrapper.GetMyProfile)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/profile-status", wrapper.GetMyProfileStatus)
+	})
+	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/me/password", wrapper.ChangeMyPassword)
 	})
 	r.Group(func(r chi.Router) {
@@ -53025,6 +53234,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/employees/{employeeId}", wrapper.UpdateEmployee)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/employees/{employeeId}/profile-status", wrapper.GetEmployeeProfileStatus)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/employees/{employeeId}/verification", wrapper.VerifyEmployee)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/employees/{employeeId}/positions", wrapper.ListEmployeePositions)
@@ -87831,6 +88046,198 @@ func (response ChangeEmployeePositiondefaultApplicationProblemPlusJSONResponse) 
 	return err
 }
 
+type GetEmployeeProfileStatusRequestObject struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+}
+
+type GetEmployeeProfileStatusResponseObject interface {
+	VisitGetEmployeeProfileStatusResponse(w http.ResponseWriter) error
+}
+
+type GetEmployeeProfileStatus200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetEmployeeProfileStatus200JSONResponse struct {
+	Body    ProfileStatus
+	Headers GetEmployeeProfileStatus200ResponseHeaders
+}
+
+func (response GetEmployeeProfileStatus200JSONResponse) VisitGetEmployeeProfileStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeProfileStatus401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeeProfileStatus401ApplicationProblemPlusJSONResponse) VisitGetEmployeeProfileStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeProfileStatus403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeeProfileStatus403ApplicationProblemPlusJSONResponse) VisitGetEmployeeProfileStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeProfileStatus404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeeProfileStatus404ApplicationProblemPlusJSONResponse) VisitGetEmployeeProfileStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeProfileStatus429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeeProfileStatus429ApplicationProblemPlusJSONResponse) VisitGetEmployeeProfileStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeProfileStatusdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetEmployeeProfileStatusdefaultApplicationProblemPlusJSONResponse) VisitGetEmployeeProfileStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetEmployeePtExemptionRequestObject struct {
 	EmployeeId openapi_types.UUID `json:"employeeId"`
 }
@@ -92821,6 +93228,223 @@ type GetEmployeeTravelDocumentsdefaultApplicationProblemPlusJSONResponse struct 
 }
 
 func (response GetEmployeeTravelDocumentsdefaultApplicationProblemPlusJSONResponse) VisitGetEmployeeTravelDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployeeRequestObject struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+}
+
+type VerifyEmployeeResponseObject interface {
+	VisitVerifyEmployeeResponse(w http.ResponseWriter) error
+}
+
+type VerifyEmployee200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type VerifyEmployee200JSONResponse struct {
+	Body    ProfileStatus
+	Headers VerifyEmployee200ResponseHeaders
+}
+
+func (response VerifyEmployee200JSONResponse) VisitVerifyEmployeeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployee401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyEmployee401ApplicationProblemPlusJSONResponse) VisitVerifyEmployeeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployee403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyEmployee403ApplicationProblemPlusJSONResponse) VisitVerifyEmployeeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployee404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyEmployee404ApplicationProblemPlusJSONResponse) VisitVerifyEmployeeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployee409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyEmployee409ApplicationProblemPlusJSONResponse) VisitVerifyEmployeeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployee429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyEmployee429ApplicationProblemPlusJSONResponse) VisitVerifyEmployeeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployeedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response VerifyEmployeedefaultApplicationProblemPlusJSONResponse) VisitVerifyEmployeeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -133892,6 +134516,197 @@ type GetMyProfiledefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetMyProfiledefaultApplicationProblemPlusJSONResponse) VisitGetMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyProfileStatusRequestObject struct {
+}
+
+type GetMyProfileStatusResponseObject interface {
+	VisitGetMyProfileStatusResponse(w http.ResponseWriter) error
+}
+
+type GetMyProfileStatus200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetMyProfileStatus200JSONResponse struct {
+	Body    ProfileStatus
+	Headers GetMyProfileStatus200ResponseHeaders
+}
+
+func (response GetMyProfileStatus200JSONResponse) VisitGetMyProfileStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyProfileStatus401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyProfileStatus401ApplicationProblemPlusJSONResponse) VisitGetMyProfileStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyProfileStatus403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyProfileStatus403ApplicationProblemPlusJSONResponse) VisitGetMyProfileStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyProfileStatus404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyProfileStatus404ApplicationProblemPlusJSONResponse) VisitGetMyProfileStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyProfileStatus429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyProfileStatus429ApplicationProblemPlusJSONResponse) VisitGetMyProfileStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyProfileStatusdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetMyProfileStatusdefaultApplicationProblemPlusJSONResponse) VisitGetMyProfileStatusResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -201116,6 +201931,9 @@ type StrictServerInterface interface {
 	// ChangeEmployeePosition Change position from a date
 	// (POST /employees/{employeeId}/positions)
 	ChangeEmployeePosition(ctx context.Context, request ChangeEmployeePositionRequestObject) (ChangeEmployeePositionResponseObject, error)
+	// GetEmployeeProfileStatus Whether the person is online, verified by HR, and their profile strength
+	// (GET /employees/{employeeId}/profile-status)
+	GetEmployeeProfileStatus(ctx context.Context, request GetEmployeeProfileStatusRequestObject) (GetEmployeeProfileStatusResponseObject, error)
 	// GetEmployeePtExemption Professional-tax exemption class
 	// (GET /employees/{employeeId}/pt-exemption)
 	GetEmployeePtExemption(ctx context.Context, request GetEmployeePtExemptionRequestObject) (GetEmployeePtExemptionResponseObject, error)
@@ -201182,6 +202000,9 @@ type StrictServerInterface interface {
 	// GetEmployeeTravelDocuments A person's passport and visas
 	// (GET /employees/{employeeId}/travel-documents)
 	GetEmployeeTravelDocuments(ctx context.Context, request GetEmployeeTravelDocumentsRequestObject) (GetEmployeeTravelDocumentsResponseObject, error)
+	// VerifyEmployee Mark the record verified by HR
+	// (POST /employees/{employeeId}/verification)
+	VerifyEmployee(ctx context.Context, request VerifyEmployeeRequestObject) (VerifyEmployeeResponseObject, error)
 	// AddEmployeeVisa Add a visa
 	// (POST /employees/{employeeId}/visas)
 	AddEmployeeVisa(ctx context.Context, request AddEmployeeVisaRequestObject) (AddEmployeeVisaResponseObject, error)
@@ -201773,6 +202594,9 @@ type StrictServerInterface interface {
 	// GetMyProfile My profile
 	// (GET /me/profile)
 	GetMyProfile(ctx context.Context, request GetMyProfileRequestObject) (GetMyProfileResponseObject, error)
+	// GetMyProfileStatus My profile's verification and strength
+	// (GET /me/profile-status)
+	GetMyProfileStatus(ctx context.Context, request GetMyProfileStatusRequestObject) (GetMyProfileStatusResponseObject, error)
 	// UpdateMyContact Edit my contact details
 	// (PATCH /me/profile/contact)
 	UpdateMyContact(ctx context.Context, request UpdateMyContactRequestObject) (UpdateMyContactResponseObject, error)
@@ -207301,6 +208125,32 @@ func (sh *strictHandler) ChangeEmployeePosition(w http.ResponseWriter, r *http.R
 	}
 }
 
+// GetEmployeeProfileStatus operation middleware
+func (sh *strictHandler) GetEmployeeProfileStatus(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	var request GetEmployeeProfileStatusRequestObject
+
+	request.EmployeeId = employeeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetEmployeeProfileStatus(ctx, request.(GetEmployeeProfileStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEmployeeProfileStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEmployeeProfileStatusResponseObject); ok {
+		if err := validResponse.VisitGetEmployeeProfileStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetEmployeePtExemption operation middleware
 func (sh *strictHandler) GetEmployeePtExemption(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
 	var request GetEmployeePtExemptionRequestObject
@@ -207952,6 +208802,32 @@ func (sh *strictHandler) GetEmployeeTravelDocuments(w http.ResponseWriter, r *ht
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetEmployeeTravelDocumentsResponseObject); ok {
 		if err := validResponse.VisitGetEmployeeTravelDocumentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyEmployee operation middleware
+func (sh *strictHandler) VerifyEmployee(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	var request VerifyEmployeeRequestObject
+
+	request.EmployeeId = employeeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VerifyEmployee(ctx, request.(VerifyEmployeeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyEmployee")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyEmployeeResponseObject); ok {
+		if err := validResponse.VisitVerifyEmployeeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -213548,6 +214424,30 @@ func (sh *strictHandler) GetMyProfile(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMyProfileResponseObject); ok {
 		if err := validResponse.VisitGetMyProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyProfileStatus operation middleware
+func (sh *strictHandler) GetMyProfileStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetMyProfileStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyProfileStatus(ctx, request.(GetMyProfileStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyProfileStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyProfileStatusResponseObject); ok {
+		if err := validResponse.VisitGetMyProfileStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -9,8 +9,9 @@ import { axeViolations } from "@/test/axe";
 import { RecordSettingsForm } from "./record-settings";
 import { SkillsPanel } from "./skills";
 
-// Z-41d (IMP-343) adds the passport and visa reminder days to the same settings and save.
-const settings = { certificationReminderDays: 60, travelReminderDays: 60, source: "Design 2026-12-12; provisional default (IMP-342)", effectiveFrom: null, version: '"1"' };
+// Z-41d (IMP-343) adds the passport and visa reminder days to the same settings and save; D-80 (1)
+// the items Profile strength counts (saved on their own, UX-B-019).
+const settings = { certificationReminderDays: 60, travelReminderDays: 60, profileStrengthItems: ["personal_email", "mobile"], source: "Design 2026-12-12; provisional default (IMP-342)", effectiveFrom: null, version: '"1"' };
 const lock = { lockedAt: "2026-12-22T10:00:00Z", lockedBy: "Ada Admin", reason: "Review" };
 
 function settingsApi(over: (c: Call) => [number, unknown?] | undefined = () => undefined, locked = false) {

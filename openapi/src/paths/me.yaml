@@ -831,3 +831,32 @@ me-google-identity-link:
               redirectUrl: https://accounts.google.com/o/oauth2/v2/auth?response_type=code
       "409": *r409
       "422": *r422
+
+me-profile-status:
+  get:
+    operationId: getMyProfileStatus
+    tags: [Me]
+    summary: My profile's verification and strength
+    description: >-
+      UX-B-016, UX-B-019 (D-80 (1), (3)): "Verified by HR" with its last clearing, and the
+      company's Profile strength items each done or not, for the caller's own record.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The profile's status.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/profile-status.yaml#/ProfileStatus"
+            example:
+              online: true
+              verified: null
+              cleared: { at: "2026-12-22T05:30:00Z", reason: bank_account }
+              strength: { items: [{ key: personal_email, done: true }, { key: family, done: false }], done: 1, total: 2 }
+              canVerify: false
+      "404": *r404

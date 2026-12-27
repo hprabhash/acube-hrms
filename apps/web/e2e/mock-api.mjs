@@ -2299,6 +2299,29 @@ Object.assign(LISTS, {
     canVerify: false,
     reminderDays: 60,
   },
+  // UX-B-016, UX-B-019 (D-80 (1)-(3)): online, Verified by HR and Profile strength (7 of 10).
+  [`/api/v1/employees/${id(802)}/profile-status`]: {
+    online: true,
+    verified: { at: "2026-12-20T05:30:00Z", by: "Meena Krishnan" },
+    cleared: null,
+    strength: {
+      items: ["personal_email", "mobile", "current_address", "emergency_contact", "bank_account", "pan", "aadhaar_consent", "education", "family", "document"].map((key, i) => ({ key, done: i < 7 })),
+      done: 7,
+      total: 10,
+    },
+    canVerify: false,
+  },
+  "/api/v1/me/profile-status": {
+    online: true,
+    verified: null,
+    cleared: { at: "2026-12-22T05:30:00Z", reason: "bank_account" },
+    strength: {
+      items: ["personal_email", "mobile", "current_address", "emergency_contact", "bank_account", "pan", "aadhaar_consent", "education", "family", "document"].map((key, i) => ({ key, done: i !== 7 && i !== 9 })),
+      done: 8,
+      total: 10,
+    },
+    canVerify: false,
+  },
   [`/api/v1/employees/${id(802)}/skills`]: {
     employeeId: id(802),
     skills: [{ id: id(4114), name: "PostgreSQL", category: "data", proficiency: 3, years: 6, endorsedBy: null, endorsedAt: null, version: 1 }],
@@ -2473,6 +2496,8 @@ Object.assign(LISTS, {
   "/api/v1/employee-record-settings": {
     certificationReminderDays: 60,
     travelReminderDays: 60,
+    // D-80 (1): the items Profile strength counts (all ten by default).
+    profileStrengthItems: ["personal_email", "mobile", "current_address", "emergency_contact", "bank_account", "pan", "aadhaar_consent", "education", "family", "document"],
     source: 'Design 2026-12-12 (Profile, "Expiry reminders are sent 60 days ahead"); provisional default (IMP-342)',
     effectiveFrom: null,
     version: '"1"',

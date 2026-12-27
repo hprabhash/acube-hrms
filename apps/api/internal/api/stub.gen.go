@@ -624,6 +624,10 @@ func (Unserved) ChangeEmployeePosition(context.Context, ChangeEmployeePositionRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetEmployeeProfileStatus(context.Context, GetEmployeeProfileStatusRequestObject) (GetEmployeeProfileStatusResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetEmployeePtExemption(context.Context, GetEmployeePtExemptionRequestObject) (GetEmployeePtExemptionResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -709,6 +713,10 @@ func (Unserved) SetEmployeeStatutoryNumbers(context.Context, SetEmployeeStatutor
 }
 
 func (Unserved) GetEmployeeTravelDocuments(context.Context, GetEmployeeTravelDocumentsRequestObject) (GetEmployeeTravelDocumentsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) VerifyEmployee(context.Context, VerifyEmployeeRequestObject) (VerifyEmployeeResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -1497,6 +1505,10 @@ func (Unserved) GetMyPayslipPdf(context.Context, GetMyPayslipPdfRequestObject) (
 }
 
 func (Unserved) GetMyProfile(context.Context, GetMyProfileRequestObject) (GetMyProfileResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMyProfileStatus(context.Context, GetMyProfileStatusRequestObject) (GetMyProfileStatusResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
