@@ -60,7 +60,7 @@ func (h *Handlers) RemindTeamSelfReviews(ctx context.Context, req api.RemindTeam
 			}
 			for _, x := range batches {
 				told, already, err := module.Remind(ctx, tx, b, module.Reminder{Kind: "appraisal_self_review", Item: x.cycle.String(), Waiting: x.ids,
-					Notice: module.Notice{Type: "appraisal.self_review_due", Params: map[string]string{"date": x.due.Format("2 Jan 2006")}},
+					Notice:     module.Notice{Type: "appraisal.self_review_due", Params: map[string]string{"date": x.due.Format("2 Jan 2006")}},
 					EntityType: "appraisal_cycle", EntityID: x.cycle.String()})
 				if err != nil {
 					return err

@@ -188,7 +188,9 @@ func (h *Handlers) UpdateJobOpening(ctx context.Context, req api.UpdateJobOpenin
 			return err
 		}
 		changed := []string{}
-		same := func(a, b *openapi_types.UUID) bool { return (a == nil && b == nil) || (a != nil && b != nil && *a == *b) }
+		same := func(a, b *openapi_types.UUID) bool {
+			return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
+		}
 		var curDesignation *openapi_types.UUID
 		if cur.Designation != nil {
 			curDesignation = &cur.Designation.Id
