@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { Ellipsis, X, type LucideIcon } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { primaryHover } from "./kit";
 
 export type SelectionAction = { label: string; icon: LucideIcon; onClick: () => void; primary?: boolean; danger?: boolean };
 
@@ -58,7 +59,7 @@ export function SelectionBar({
             type="button"
             onClick={a.onClick}
             title={a.label}
-            className={cn(barButton, "max-sm:w-8 max-sm:justify-center max-sm:px-0", a.primary && "bg-ac-primary font-semibold text-ac-primary-fg hover:bg-ac-primary-hover", a.danger && "text-ac-error")}
+            className={cn(barButton, "max-sm:w-8 max-sm:justify-center max-sm:px-0", a.primary && cn("bg-ac-primary font-semibold text-ac-primary-fg", primaryHover), a.danger && "text-ac-error")}
           >
             <a.icon aria-hidden="true" className="size-[15px]" />
             {/* Phones show the icon alone, so every action fits without scrolling; the name stays for assistive tech. */}

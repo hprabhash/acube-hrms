@@ -1,9 +1,11 @@
 /* ACUBE HRMS global styles (P08-F; frontend standard §1; design-implementation-guide §1).
  * tokens.css is a byte-for-byte copy of the approved candidate r1 variables.css
  * (docs/reference/design-2026-12-08-candidate/02-design-system/variables.css); a test
- * fails if it drifts. Utilities map onto those variables only: no new colour. */
+ * fails if it drifts. tokens-extra.css adds the few tokens the 2026-12-12 export needs (IMP-074).
+ * Utilities map onto those variables only: no new colour. */
 @import "tailwindcss";
 @import "./tokens.css";
+@import "./tokens-extra.css";
 @import "./motion.css";
 
 @custom-variant dark (&:where(.dark, .dark *));

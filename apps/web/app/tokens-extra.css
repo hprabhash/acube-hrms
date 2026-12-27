@@ -1,0 +1,26 @@
+/*
+ * Tokens the approved candidate r1 variables.css does not have, taken from the owner's design export
+ * of 2026-12-12 (IMP-074). Kept apart so tokens.css stays a byte-for-byte copy of the approved file
+ * (features/theme/tokens.test.ts); loaded after it.
+ */
+:root {
+  /* A starred report (Reports.dc.html .slib-star #E3A35E; UX-E-415): darkened to 3.4:1 on the card, the 3:1 a state's graphic needs (WCAG 1.4.11; IMP-074). */
+  --ac-star: #C27A2C;
+  /* Provider logo tiles (Integrations.dc.html INTS; UX-B-038): the same in both themes; white
+   * initials measured 5.1:1 or more on each. Email delivery and bank advice are not in the export:
+   * they take avatar palette colours (Main.dc.html AV). */
+  --ac-provider-google: #2E7D32;
+  --ac-provider-microsoft: #3766A2;
+  --ac-provider-teams: #4C5BA8;
+  --ac-provider-slack: #4A154B;
+  --ac-provider-essl: #5A6B82;
+  --ac-provider-hdfc: #9A3B2E;
+  --ac-provider-traces: #424245;
+  --ac-provider-jira: #264B7C;
+  --ac-provider-email: #355D92;
+  --ac-provider-bank: #23436E;
+}
+
+:root.dark, :root[data-theme="dark"], .dark {
+  --ac-star: #E3A35E;
+}
