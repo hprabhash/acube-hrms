@@ -2892,6 +2892,10 @@ func (Unserved) ExportTimesheetHours(context.Context, ExportTimesheetHoursReques
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetTimesheetReviewSummary(context.Context, GetTimesheetReviewSummaryRequestObject) (GetTimesheetReviewSummaryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ReopenTimesheetWeek(context.Context, ReopenTimesheetWeekRequestObject) (ReopenTimesheetWeekResponseObject, error) {
 	return nil, ErrNotImplemented
 }

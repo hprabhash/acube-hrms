@@ -545,6 +545,8 @@ paths:
     $ref: paths/timesheets.yaml#/me-timesheet-entry
   /timesheets:
     $ref: paths/timesheets.yaml#/timesheets
+  /timesheets/review-summary:
+    $ref: paths/timesheets.yaml#/timesheet-review-summary
   /timesheets/{weekId}:
     $ref: paths/timesheets.yaml#/timesheet-week
   /timesheets/weeks/{weekId}/reopen:

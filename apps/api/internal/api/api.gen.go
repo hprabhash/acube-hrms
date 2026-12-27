@@ -21003,6 +21003,22 @@ type TimesheetReportRow struct {
 	Project       NamedRef `json:"project"`
 }
 
+// TimesheetReviewSummary defines model for TimesheetReviewSummary.
+type TimesheetReviewSummary struct {
+	// ApprovedWeeks The approved weeks among them.
+	ApprovedWeeks int `json:"approvedWeeks"`
+
+	// MedianTurnaroundHours Median hours from submission to approval of those weeks, one decimal, over the approvals the caller may read (as its approver, with team=true); null when there are none.
+	MedianTurnaroundHours *float32 `json:"medianTurnaroundHours"`
+
+	// Weeks The last 6 weeks, oldest first, the current week (in the company's time zone) last.
+	Weeks []struct {
+		// ApprovedHours Actual hours of the approved weeks starting that Monday.
+		ApprovedHours float32            `json:"approvedHours"`
+		WeekStart     openapi_types.Date `json:"weekStart"`
+	} `json:"weeks"`
+}
+
 // TimesheetRules The rules a week follows (IMP-160), from the timesheets settings version in force when it started, or the one it was submitted under.
 type TimesheetRules struct {
 	// DeadlineAt When the week is due (company time); a later submission is flagged late, never blocked.
@@ -23676,6 +23692,11 @@ type ListTimesheetWeeksParams struct {
 
 	// Limit Page size.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetTimesheetReviewSummaryParams defines parameters for GetTimesheetReviewSummary.
+type GetTimesheetReviewSummaryParams struct {
+	Team *bool `form:"team,omitempty" json:"team,omitempty"`
 }
 
 // ListUsersParams defines parameters for ListUsers.
@@ -27254,6 +27275,9 @@ type ServerInterface interface {
 	// ExportTimesheetHours Export timesheet hours as CSV
 	// (POST /timesheets/exports)
 	ExportTimesheetHours(w http.ResponseWriter, r *http.Request)
+	// GetTimesheetReviewSummary Approved hours and turnaround of the weeks a reviewer sees
+	// (GET /timesheets/review-summary)
+	GetTimesheetReviewSummary(w http.ResponseWriter, r *http.Request, params GetTimesheetReviewSummaryParams)
 	// ReopenTimesheetWeek Reopen an approved week
 	// (POST /timesheets/weeks/{weekId}/reopen)
 	ReopenTimesheetWeek(w http.ResponseWriter, r *http.Request, weekId openapi_types.UUID)
@@ -31630,6 +31654,12 @@ func (_ Unimplemented) QueryTimesheetEntry(w http.ResponseWriter, r *http.Reques
 // ExportTimesheetHours Export timesheet hours as CSV
 // (POST /timesheets/exports)
 func (_ Unimplemented) ExportTimesheetHours(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetTimesheetReviewSummary Approved hours and turnaround of the weeks a reviewer sees
+// (GET /timesheets/review-summary)
+func (_ Unimplemented) GetTimesheetReviewSummary(w http.ResponseWriter, r *http.Request, params GetTimesheetReviewSummaryParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -55242,6 +55272,39 @@ func (siw *ServerInterfaceWrapper) ExportTimesheetHours(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// GetTimesheetReviewSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetTimesheetReviewSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTimesheetReviewSummaryParams
+
+	// ------------- Optional query parameter "team" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "team", r.URL.Query(), &params.Team, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "team"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "team", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTimesheetReviewSummary(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReopenTimesheetWeek operation middleware
 func (siw *ServerInterfaceWrapper) ReopenTimesheetWeek(w http.ResponseWriter, r *http.Request) {
 
@@ -56759,6 +56822,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/timesheets", wrapper.ListTimesheetWeeks)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/timesheets/review-summary", wrapper.GetTimesheetReviewSummary)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/timesheets/{weekId}", wrapper.GetTimesheetWeek)
@@ -208973,6 +209039,173 @@ func (response ExportTimesheetHoursdefaultApplicationProblemPlusJSONResponse) Vi
 	return err
 }
 
+type GetTimesheetReviewSummaryRequestObject struct {
+	Params GetTimesheetReviewSummaryParams
+}
+
+type GetTimesheetReviewSummaryResponseObject interface {
+	VisitGetTimesheetReviewSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetTimesheetReviewSummary200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetTimesheetReviewSummary200JSONResponse struct {
+	Body    TimesheetReviewSummary
+	Headers GetTimesheetReviewSummary200ResponseHeaders
+}
+
+func (response GetTimesheetReviewSummary200JSONResponse) VisitGetTimesheetReviewSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTimesheetReviewSummary401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetTimesheetReviewSummary401ApplicationProblemPlusJSONResponse) VisitGetTimesheetReviewSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTimesheetReviewSummary403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetTimesheetReviewSummary403ApplicationProblemPlusJSONResponse) VisitGetTimesheetReviewSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTimesheetReviewSummary429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetTimesheetReviewSummary429ApplicationProblemPlusJSONResponse) VisitGetTimesheetReviewSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTimesheetReviewSummarydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetTimesheetReviewSummarydefaultApplicationProblemPlusJSONResponse) VisitGetTimesheetReviewSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReopenTimesheetWeekRequestObject struct {
 	WeekId openapi_types.UUID `json:"weekId"`
 	Body   *ReopenTimesheetWeekJSONRequestBody
@@ -214587,6 +214820,9 @@ type StrictServerInterface interface {
 	// ExportTimesheetHours Export timesheet hours as CSV
 	// (POST /timesheets/exports)
 	ExportTimesheetHours(ctx context.Context, request ExportTimesheetHoursRequestObject) (ExportTimesheetHoursResponseObject, error)
+	// GetTimesheetReviewSummary Approved hours and turnaround of the weeks a reviewer sees
+	// (GET /timesheets/review-summary)
+	GetTimesheetReviewSummary(ctx context.Context, request GetTimesheetReviewSummaryRequestObject) (GetTimesheetReviewSummaryResponseObject, error)
 	// ReopenTimesheetWeek Reopen an approved week
 	// (POST /timesheets/weeks/{weekId}/reopen)
 	ReopenTimesheetWeek(ctx context.Context, request ReopenTimesheetWeekRequestObject) (ReopenTimesheetWeekResponseObject, error)
@@ -235346,6 +235582,32 @@ func (sh *strictHandler) ExportTimesheetHours(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExportTimesheetHoursResponseObject); ok {
 		if err := validResponse.VisitExportTimesheetHoursResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTimesheetReviewSummary operation middleware
+func (sh *strictHandler) GetTimesheetReviewSummary(w http.ResponseWriter, r *http.Request, params GetTimesheetReviewSummaryParams) {
+	var request GetTimesheetReviewSummaryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTimesheetReviewSummary(ctx, request.(GetTimesheetReviewSummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTimesheetReviewSummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTimesheetReviewSummaryResponseObject); ok {
+		if err := validResponse.VisitGetTimesheetReviewSummaryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

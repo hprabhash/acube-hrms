@@ -19424,6 +19424,62 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /timesheets/review-summary:
+    get:
+      operationId: getTimesheetReviewSummary
+      tags:
+        - Timesheets
+      summary: Approved hours and turnaround of the weeks a reviewer sees
+      description: "UX-C-019 (D-79): for the weeks listTimesheetWeeks would show with the same `team`, the actual hours of the approved weeks in each of the last 6 weeks (the current week last, empty weeks as 0), and the median time from submission to approval of those approved weeks, in hours (null when none was approved)."
+      x-acube-authorization:
+        permission: timesheets.view
+        scopes:
+          - team
+          - branch
+          - all
+        resourceCheck: As listTimesheetWeeks.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: team
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: The summary.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetReviewSummary"
+              example:
+                weeks:
+                  - weekStart: "2026-10-26"
+                    approvedHours: 112.5
+                  - weekStart: "2026-11-02"
+                    approvedHours: 120
+                  - weekStart: "2026-11-09"
+                    approvedHours: 96
+                  - weekStart: "2026-11-16"
+                    approvedHours: 118.25
+                  - weekStart: "2026-11-23"
+                    approvedHours: 104
+                  - weekStart: "2026-11-30"
+                    approvedHours: 40
+                approvedWeeks: 3
+                medianTurnaroundHours: 26.5
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /timesheets/{weekId}:
     parameters:
       - name: weekId
@@ -62640,6 +62696,45 @@ components:
         totalHours:
           type: number
           description: The sum of the listed entries' actual hours.
+    TimesheetReviewSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - weeks
+        - approvedWeeks
+        - medianTurnaroundHours
+      properties:
+        weeks:
+          type: array
+          minItems: 6
+          maxItems: 6
+          description: The last 6 weeks, oldest first, the current week (in the company's time zone) last.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - weekStart
+              - approvedHours
+            properties:
+              weekStart:
+                type: string
+                format: date
+              approvedHours:
+                type: number
+                format: float
+                minimum: 0
+                description: Actual hours of the approved weeks starting that Monday.
+        approvedWeeks:
+          type: integer
+          minimum: 0
+          description: The approved weeks among them.
+        medianTurnaroundHours:
+          type:
+            - number
+            - "null"
+          format: float
+          minimum: 0
+          description: Median hours from submission to approval of those weeks, one decimal, over the approvals the caller may read (as its approver, with team=true); null when there are none.
     TimesheetReopen:
       type: object
       additionalProperties: false

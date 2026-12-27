@@ -47,6 +47,7 @@ import { dayWords } from "@/features/exits/exits-logic";
 import {
   weekLabel,
   type TimesheetWeek,
+  getReviewSummary,
   getWeek,
 } from "@/features/timesheets/timesheets-client";
 import {
@@ -262,6 +263,9 @@ export function ApprovalsInbox({
   openUrl?: (url: string) => void;
 }) {
   const [state, reload] = useLoad(() => loadInbox(api), [api]);
+  // UX-C-019: the review's last 6 weeks and median turnaround, read once there are weeks to review.
+  const hasWeeks = state.kind === "ok" && state.data.some((i) => i.approval.requestType === "timesheet.week");
+  const [trend] = useLoad(() => (hasWeeks ? getReviewSummary(api) : Promise.resolve({ kind: "ok" as const, data: null })), [api, hasWeeks]);
   const [busy, setBusy] = useState<string | null>(null);
   // Outcomes are toasts (D-68). The one result kept inline is a bulk decision's list of requests
   // that were not decided: it names each request and can be long.
@@ -363,6 +367,7 @@ export function ApprovalsInbox({
       ) : kind === "timesheet.week" ? (
         <TimesheetReview
           items={items}
+          trend={trend.kind === "loading" || (trend.kind === "ok" && !trend.data) ? "loading" : trend.kind === "ok" ? trend.data : null}
           timeZone={timeZone}
           name={who}
           describe={describe}

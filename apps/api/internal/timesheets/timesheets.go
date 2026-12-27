@@ -510,6 +510,61 @@ func (h *Handlers) ListTimesheetWeeks(ctx context.Context, req api.ListTimesheet
 	return api.ListTimesheetWeeks200JSONResponse{Body: out}, nil
 }
 
+// GetTimesheetReviewSummary (UX-C-019, D-79): over the weeks ListTimesheetWeeks shows with the
+// same team flag, the approved weeks' actual hours in each of the last 6 weeks (the company's current
+// week last) and the median time from submission to approval of those weeks. Row security keeps it
+// to the caller's company, and the turnaround to the approvals the caller may read (their requester
+// and approvers): a timesheets.view holder who approved none of them gets no median.
+func (h *Handlers) GetTimesheetReviewSummary(ctx context.Context, req api.GetTimesheetReviewSummaryRequestObject) (api.GetTimesheetReviewSummaryResponseObject, error) {
+	out := api.TimesheetReviewSummary{Weeks: make([]struct {
+		ApprovedHours float32            `json:"approvedHours"`
+		WeekStart     openapi_types.Date `json:"weekStart"`
+	}, 0, 6)}
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		scope := `(w.employee_id IN (SELECT app.bound_user_reports()) OR EXISTS (
+			SELECT 1 FROM approval_steps s WHERE s.approval_request_id = w.approval_request_id
+			AND (s.approver_user_id = app.current_user_id() OR s.decided_by_user_id = app.current_user_id())))`
+		if req.Params.Team == nil || !*req.Params.Team {
+			if err := module.Need(ctx, tx, "timesheets.view"); err != nil {
+				return err
+			}
+			scope = "((SELECT app.bound_user_all_scope('timesheets.view')) OR w.employee_id IN (SELECT app.bound_user_covered_employees('timesheets.view')))"
+		}
+		rows, err := tx.Query(ctx, `WITH span AS (
+				SELECT generate_series(m - interval '35 days', m, interval '7 days')::date AS week_start
+				  FROM (SELECT date_trunc('week', now() AT TIME ZONE t.timezone) AS m FROM tenants t) x),
+			approved AS (
+				SELECT w.week_start, w.id, extract(epoch FROM r.decided_at - r.submitted_at) / 3600 AS hours_taken
+				  FROM timesheet_weeks w LEFT JOIN approval_requests r ON r.tenant_id = w.tenant_id AND r.id = w.approval_request_id
+				 WHERE w.status = 'approved' AND w.week_start >= (SELECT min(week_start) FROM span) AND `+scope+`)
+			SELECT s.week_start,
+				coalesce((SELECT sum(e.actual_hours) FROM approved a JOIN timesheet_entries e ON e.week_id = a.id WHERE a.week_start = s.week_start), 0)::float4,
+				(SELECT count(*) FROM approved)::int,
+				(SELECT round((percentile_cont(0.5) WITHIN GROUP (ORDER BY hours_taken))::numeric, 1)::float4 FROM approved)
+			  FROM span s ORDER BY s.week_start`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var ws time.Time
+			var hours float32
+			if err := rows.Scan(&ws, &hours, &out.ApprovedWeeks, &out.MedianTurnaroundHours); err != nil {
+				return err
+			}
+			out.Weeks = append(out.Weeks, struct {
+				ApprovedHours float32            `json:"approvedHours"`
+				WeekStart     openapi_types.Date `json:"weekStart"`
+			}{hours, openapi_types.Date{Time: ws}})
+		}
+		return rows.Err()
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.GetTimesheetReviewSummary200JSONResponse{Body: out}, nil
+}
+
 // ---- Projects ----
 
 func (h *Handlers) ListMyTimesheetProjects(ctx context.Context, req api.ListMyTimesheetProjectsRequestObject) (api.ListMyTimesheetProjectsResponseObject, error) {

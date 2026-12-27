@@ -220,6 +220,41 @@ TimesheetWeekSummary:
     overdue:
       type: boolean
       description: Not submitted and past its deadline.
+TimesheetReviewSummary:
+  type: object
+  additionalProperties: false
+  required: [weeks, approvedWeeks, medianTurnaroundHours]
+  properties:
+    weeks:
+      type: array
+      minItems: 6
+      maxItems: 6
+      description: The last 6 weeks, oldest first, the current week (in the company's time zone) last.
+      items:
+        type: object
+        additionalProperties: false
+        required: [weekStart, approvedHours]
+        properties:
+          weekStart:
+            type: string
+            format: date
+          approvedHours:
+            type: number
+            format: float
+            minimum: 0
+            description: Actual hours of the approved weeks starting that Monday.
+    approvedWeeks:
+      type: integer
+      minimum: 0
+      description: The approved weeks among them.
+    medianTurnaroundHours:
+      type: [number, "null"]
+      format: float
+      minimum: 0
+      description: >-
+        Median hours from submission to approval of those weeks, one decimal, over the approvals
+        the caller may read (as its approver, with team=true); null when there are none.
+
 TimesheetWeekPage:
   type: object
   required: [data, page]

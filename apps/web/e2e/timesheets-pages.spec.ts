@@ -92,6 +92,10 @@ test("a week in the approvals inbox", async ({ page }, info) => {
   const pane = page.getByRole("region", { name: /timesheet for 30 Nov – 6 Dec 2026/ });
   await expect(pane).toContainText("Timesheet for 30 Nov – 6 Dec 2026");
   await expect(pane.getByRole("table", { name: "Entries, 30 Nov – 6 Dec 2026" })).toBeVisible();
+  // The last 6 weeks and the median turnaround beside the figures, and the queue's Filter.
+  await expect(page.getByRole("img", { name: "Approved hours per week: 212, 230, 224, 238, 226, 231" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Timesheet metrics" })).toContainText("median turnaround 1.2 days");
+  await expect(page.getByRole("button", { name: "Filter" })).toBeVisible();
   await expectClean(page);
   await page.screenshot({
     path: `${EVIDENCE}/${info.project.name}-approvals.png`,

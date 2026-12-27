@@ -2,13 +2,15 @@
 // The Timesheets tab of Approvals as the export's review (Approvals.dc.html L1019-1160; UX-C-019,
 // UX-C-020): a metrics strip, the queue of submitted weeks with select-all and "Approve n", and the
 // selected week's detail: who and when, actual, estimated and variance, hours by project and by day,
-// the entries table with its total row, the approval history, and the decision buttons. Every figure
-// comes from the weeks in the queue. Left out (IMP-074): "Approved hours · last 6 weeks" and the
-// median turnaround, which need a history the inbox does not return. A rejected week goes back to
-// draft (IMP-068 4), so the reject action is labelled "Return for correction".
+// the entries table with its total row, the approval history, and the decision buttons. The four
+// figures come from the weeks in the queue; "Approved hours · last 6 weeks" and the median
+// turnaround from GET /timesheets/review-summary (UX-C-019, D-79), with a placeholder of their
+// size while it is read. The queue's Filter keeps the weeks over estimate or overdue. A rejected
+// week goes back to draft (IMP-068 4), so the reject action is labelled "Return for correction".
 import { useState } from "react";
 import { Check, Undo2 } from "lucide-react";
 import { Busy, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { FilterMenu, type FilterValue } from "@/components/app/filter-menu";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/features/employees/employees";
 import { inboxBadges } from "@/features/approvals/approvals-logic";
@@ -16,6 +18,50 @@ import { dayLabel, hrs, weekDays, weekLabel, type TimesheetWeek } from "@/featur
 import type { ApprovalRequest } from "./leave-client";
 
 export type ReviewItem = { approval: ApprovalRequest; week?: TimesheetWeek | null };
+/** The last 6 weeks' approved hours (oldest first) and the median turnaround in hours. */
+export type ReviewTrend = { readonly weeks: readonly { readonly weekStart: string; readonly approvedHours: number }[]; readonly medianTurnaroundHours: number | null };
+
+const shortDay = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const isoDay = (iso: string) => new Date(`${iso}T00:00:00Z`);
+/** "1.2 days" from 29 hours, "5 h" under a day. */
+export function turnaroundWords(hours: number): string {
+  return hours < 24 ? hrs(Math.round(hours * 10) / 10) : `${(hours / 24).toFixed(1)} days`;
+}
+
+/** The fifth tile (Approvals.dc.html L1026-1033): bars scaled to the busiest week, the period and the median. */
+function TrendTile({ trend }: { trend: ReviewTrend | "loading" }) {
+  if (trend === "loading")
+    return (
+      <div aria-hidden="true" className="grid content-start gap-1.5 px-5 py-4">
+        <span className="h-4 w-44 animate-pulse rounded bg-ac-surface-2" />
+        <span className="h-11 animate-pulse rounded bg-ac-surface-2" />
+        <span className="h-4 w-40 animate-pulse rounded bg-ac-surface-2" />
+      </div>
+    );
+  const most = Math.max(...trend.weeks.map((w) => w.approvedHours), 0);
+  const first = trend.weeks[0];
+  const last = trend.weeks.at(-1);
+  const end = last ? new Date(isoDay(last.weekStart).getTime() + 6 * 86_400_000) : null;
+  const period = first && end ? `${shortDay.format(isoDay(first.weekStart))} – ${shortDay.format(end)}` : "";
+  return (
+    <div className="grid content-start gap-1.5 px-5 py-4">
+      <span className="text-[12px] font-medium text-ac-muted">Approved hours · last 6 weeks</span>
+      <div role="img" aria-label={`Approved hours per week: ${trend.weeks.map((w) => w.approvedHours).join(", ")}`} className="flex h-11 items-end gap-1.5">
+        {trend.weeks.map((w, i) => (
+          <div
+            key={w.weekStart}
+            title={`Week of ${shortDay.format(isoDay(w.weekStart))}: ${hrs(w.approvedHours)}`}
+            className={cn("flex-1 rounded-t-[2px]", i === trend.weeks.length - 1 ? "bg-ac-primary" : "bg-ac-c3", w.approvedHours === 0 && "bg-ac-border")}
+            style={{ height: `${most > 0 ? Math.max(2, Math.round((w.approvedHours / most) * 44)) : 2}px` }}
+          />
+        ))}
+      </div>
+      <span className="text-[11px] text-ac-muted">
+        {period} · {trend.medianTurnaroundHours === null ? "no approvals of yours to time yet" : `median turnaround ${turnaroundWords(trend.medianTurnaroundHours)}`}
+      </span>
+    </div>
+  );
+}
 
 /** The danger outline of the export's Reject (error border and text on the card). */
 export const dangerOutlineClass = cn(buttonClass, "border-ac-error/50 text-ac-error hover:bg-ac-error-soft");
@@ -40,7 +86,8 @@ export function projectHours(w: TimesheetWeek): { name: string; client: string; 
 }
 
 export function TimesheetReview<T extends ReviewItem>({
-  items,
+  items: all,
+  trend,
   timeZone,
   name,
   describe,
@@ -55,6 +102,8 @@ export function TimesheetReview<T extends ReviewItem>({
   onReturn,
 }: {
   items: T[];
+  /** The review summary; "loading" while read, null when it could not be. */
+  trend?: ReviewTrend | "loading" | null;
   timeZone: string;
   name: (item: T) => string;
   describe: (item: T) => string;
@@ -69,27 +118,32 @@ export function TimesheetReview<T extends ReviewItem>({
   onReturn: (item: T) => void;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<FilterValue>({});
+  const over = (i: T) => !!i.week && total(i.week, "actualHours") > total(i.week, "estimatedHours");
+  const flags = filter.flag ?? [];
+  const items = all.filter((i) => (!flags.includes("over") || over(i)) && (!flags.includes("overdue") || i.approval.overdue));
   const open = items.find((i) => i.approval.id === openId) ?? items[0];
   const eligible = items.filter(bulkable);
   const chosen = eligible.filter((i) => selected.includes(i.approval.id));
-  const weeks = items.flatMap((i) => (i.week ? [i.week] : []));
+  const weeks = all.flatMap((i) => (i.week ? [i.week] : []));
   const metrics = [
-    { label: "Weeks waiting", value: String(items.length), note: "Submitted and waiting for you" },
+    { label: "Weeks waiting", value: String(all.length), note: "Submitted and waiting for you" },
     { label: "Hours to review", value: hrs(weeks.reduce((n, w) => n + total(w, "actualHours"), 0)), note: "Actual hours in those weeks" },
     { label: "Over estimate", value: String(weeks.filter((w) => total(w, "actualHours") > total(w, "estimatedHours")).length), note: "Weeks with more hours than estimated" },
-    { label: "Overdue", value: String(items.filter((i) => i.approval.overdue).length), note: "Past the company's reminder days" },
+    { label: "Overdue", value: String(all.filter((i) => i.approval.overdue).length), note: "Past the company's reminder days" },
   ];
 
   return (
     <>
       <section aria-label="Timesheet metrics" className={cn(cardClass, "grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] overflow-hidden rounded-[14px]")}>
         {metrics.map((m) => (
-          <div key={m.label} className="grid content-start gap-1 border-ac-border px-5 py-4 not-last:border-r max-sm:border-b">
+          <div key={m.label} className={cn("grid content-start gap-1 border-ac-border px-5 py-4 max-sm:border-b", trend ? "border-r" : "not-last:border-r")}>
             <span className="text-[12px] font-medium text-ac-muted">{m.label}</span>
             <span className="num text-[24px] leading-[30px] font-semibold text-ac-fg">{m.value}</span>
             <span className="text-[11px] leading-4 text-ac-muted">{m.note}</span>
           </div>
         ))}
+        {trend && <TrendTile trend={trend} />}
       </section>
       <div className="flex flex-wrap items-start gap-5">
         <section aria-labelledby="queue-h" className={cn(cardClass, "min-w-0 flex-[1_1_320px] overflow-hidden rounded-[14px]")}>
@@ -104,9 +158,24 @@ export function TimesheetReview<T extends ReviewItem>({
               onChange={(e) => onToggleAll(e.target.checked)}
             />
             <h2 id="queue-h" className="flex-1 text-[13px] font-semibold text-ac-fg">
-              Submitted weeks <span className="font-normal text-ac-muted">· {items.length} pending</span>
+              Submitted weeks <span className="font-normal text-ac-muted">· {all.length} pending</span>
             </h2>
+            <FilterMenu
+              fields={[
+                {
+                  id: "flag",
+                  label: "Flags",
+                  options: [
+                    { value: "over", label: "Over estimate", count: all.filter(over).length },
+                    { value: "overdue", label: "Overdue", count: all.filter((i) => i.approval.overdue).length },
+                  ],
+                },
+              ]}
+              value={filter}
+              onChange={setFilter}
+            />
           </div>
+          {items.length === 0 && <p className="px-4 py-6 text-center text-[13px] text-ac-muted">No submitted week matches the filter.</p>}
           <ul aria-label="Waiting for your decision">
             {items.map((item) => {
               const on = item.approval.id === open?.approval.id;

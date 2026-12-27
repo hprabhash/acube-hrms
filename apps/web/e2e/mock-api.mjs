@@ -3758,6 +3758,19 @@ Object.assign(LISTS, {
     data: TS_WEEKS.slice(0, 3),
     page: { limit: 6, nextCursor: null },
   },
+  // UX-C-019: the review's last 6 weeks and median turnaround (fictional).
+  "/api/v1/timesheets/review-summary": {
+    weeks: [
+      { weekStart: "2026-10-26", approvedHours: 212 },
+      { weekStart: "2026-11-02", approvedHours: 230 },
+      { weekStart: "2026-11-09", approvedHours: 224 },
+      { weekStart: "2026-11-16", approvedHours: 238 },
+      { weekStart: "2026-11-23", approvedHours: 226 },
+      { weekStart: "2026-11-30", approvedHours: 231 },
+    ],
+    approvedWeeks: 31,
+    medianTurnaroundHours: 28.8,
+  },
   "/api/v1/timesheets": {
     data: TS_WEEKS,
     page: { limit: 25, nextCursor: null },

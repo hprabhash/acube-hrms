@@ -494,6 +494,108 @@ describe("Approvals: timesheets", () => {
   });
 });
 
+// UX-C-019 (D-79; Approvals.dc.html L1026-1041): the last 6 weeks' approved hours and the median
+// turnaround beside the four figures, a placeholder of their size while read, and the queue's Filter.
+describe("Approvals: the timesheet review's trend and filter", () => {
+  const pending = (id: string, subjectId: string, overdue = false) => ({
+    id,
+    requestType: "timesheet.week",
+    subjectId,
+    status: "pending",
+    submittedAt: "2026-12-05T06:00:00Z",
+    decidedAt: null,
+    overdue,
+    requestedBy: { id: "u1", displayName: "Asha A" },
+    steps: [{ id: `s-${id}`, stepNumber: 1, status: "pending", approver: { id: "u2", displayName: "Karthik Raman" }, decidedBy: null, decidedAt: null, comment: null }],
+  });
+  const summary = {
+    weeks: [
+      { weekStart: "2026-11-16", approvedHours: 20 },
+      { weekStart: "2026-11-23", approvedHours: 0 },
+      { weekStart: "2026-11-30", approvedHours: 40 },
+      { weekStart: "2026-12-07", approvedHours: 30 },
+      { weekStart: "2026-12-14", approvedHours: 10 },
+      { weekStart: "2026-12-21", approvedHours: 8 },
+    ],
+    approvedWeeks: 5,
+    medianTurnaroundHours: 29,
+  };
+
+  it("draws the approved hours by week and the median turnaround, holding their place while read", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const { api, calls } = routedApi(async (c) => {
+      if (c.url === "/approvals/inbox") return [200, page([pending("a1", "w1")])];
+      if (c.url === "/timesheets/w1") return [200, week({ status: "submitted", approvalRequestId: "a1" })];
+      if (c.url === "/timesheets/review-summary") {
+        await gate;
+        return [200, summary];
+      }
+      return [500];
+    });
+    const { container } = render(<ApprovalsInbox api={api} timeZone={TZ} />);
+    const metrics = await screen.findByRole("region", { name: "Timesheet metrics" });
+    expect(metrics.querySelector(".animate-pulse")).toBeTruthy();
+    release();
+    const bars = await within(metrics).findByRole("img", { name: "Approved hours per week: 20, 0, 40, 30, 10, 8" });
+    expect(metrics.querySelector(".animate-pulse")).toBeNull();
+    // Scaled to the busiest week (40 h is 44px), an empty week a 2px line.
+    const heights = [...bars.children].map((b) => (b as HTMLElement).style.height);
+    expect(heights).toEqual(["22px", "2px", "44px", "33px", "11px", "9px"]);
+    expect(metrics.textContent).toContain("16 Nov – 27 Dec · median turnaround 1.2 days");
+    expect(new URLSearchParams(calls.find((c) => c.url === "/timesheets/review-summary")!.search).get("team")).toBe("true");
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("leaves the trend out when it cannot be read, and says when nothing was timed", async () => {
+    const failing = routedApi((c) => {
+      if (c.url === "/approvals/inbox") return [200, page([pending("a1", "w1")])];
+      if (c.url === "/timesheets/w1") return [200, week({ status: "submitted", approvalRequestId: "a1" })];
+      return [500];
+    });
+    const first = render(<ApprovalsInbox api={failing.api} timeZone={TZ} />);
+    const metrics = await screen.findByRole("region", { name: "Timesheet metrics" });
+    await screen.findByRole("list", { name: "Waiting for your decision" });
+    expect(within(metrics).queryByText("Approved hours · last 6 weeks")).toBeNull();
+    first.unmount();
+
+    const none = routedApi((c) => {
+      if (c.url === "/approvals/inbox") return [200, page([pending("a1", "w1")])];
+      if (c.url === "/timesheets/w1") return [200, week({ status: "submitted", approvalRequestId: "a1" })];
+      if (c.url === "/timesheets/review-summary") return [200, { ...summary, approvedWeeks: 0, medianTurnaroundHours: null }];
+      return [500];
+    });
+    render(<ApprovalsInbox api={none.api} timeZone={TZ} />);
+    expect(await screen.findByText(/no approvals of yours to time yet/)).toBeTruthy();
+  });
+
+  it("filters the queue to the weeks over estimate or overdue", async () => {
+    const user = userEvent.setup();
+    const { api } = routedApi((c) => {
+      if (c.url === "/approvals/inbox") return [200, page([pending("a1", "w1"), pending("a2", "w2", true)])];
+      // w1 is 8 h actual against 8.5 h estimated; w2 is over (one entry of 3 h against 1 h).
+      if (c.url === "/timesheets/w1") return [200, week({ status: "submitted", approvalRequestId: "a1" })];
+      if (c.url === "/timesheets/w2")
+        return [200, week({ id: "w2", weekStart: "2026-12-07", status: "submitted", approvalRequestId: "a2", entries: [entry("x9", { workDate: "2026-12-07", estimatedHours: 1, actualHours: 3 })] })];
+      return [500];
+    });
+    render(<ApprovalsInbox api={api} timeZone={TZ} />);
+    const list = await screen.findByRole("list", { name: "Waiting for your decision" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    const filter = screen.getByRole("button", { name: "Filter" });
+    filter.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menuitem", { name: /Flags/ });
+    await user.keyboard("{ArrowRight}");
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: /Overdue/ }));
+    await user.keyboard("{Escape}{Escape}");
+    expect(within(screen.getByRole("list", { name: "Waiting for your decision" })).getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Filter, 1 applied" })).toBeTruthy();
+    // The figures stay those of the whole queue.
+    expect(screen.getByRole("region", { name: "Timesheet metrics" }).textContent).toContain("Weeks waiting2");
+  });
+});
+
 describe("TimesheetWeeks", () => {
   it("lists weeks awaiting approval first, and filters by status", async () => {
     const { api, calls } = routedApi((c) =>

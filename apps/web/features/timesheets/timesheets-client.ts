@@ -127,6 +127,10 @@ export const listWeeks = async (api: ApiClient, q: WeekQuery = {}) =>
       api.GET("/timesheets", { params: { query: { limit: 25, ...q } } }),
     ),
   );
+/** UX-C-019 (D-79): the last 6 weeks' approved hours and the median turnaround of the reviewer's weeks. */
+export type TimesheetReviewSummary = Schemas["TimesheetReviewSummary"];
+export const getReviewSummary = (api: ApiClient) =>
+  call<TimesheetReviewSummary>(() => api.GET("/timesheets/review-summary", { params: { query: { team: true } } }));
 export const getWeek = (api: ApiClient, weekId: string) =>
   call<TimesheetWeek>(() =>
     api.GET("/timesheets/{weekId}", { params: { path: { weekId } } }),

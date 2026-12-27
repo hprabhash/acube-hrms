@@ -12793,6 +12793,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/timesheets/review-summary": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Approved hours and turnaround of the weeks a reviewer sees
+         * @description UX-C-019 (D-79): for the weeks listTimesheetWeeks would show with the same `team`, the actual hours of the approved weeks in each of the last 6 weeks (the current week last, empty weeks as 0), and the median time from submission to approval of those approved weeks, in hours (null when none was approved).
+         */
+        readonly get: operations["getTimesheetReviewSummary"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/timesheets/weeks/{weekId}/reopen": {
         readonly parameters: {
             readonly query?: never;
@@ -23880,6 +23900,25 @@ export type components = {
             readonly client: components["schemas"]["NamedRef"];
             readonly people: number;
             readonly project: components["schemas"]["NamedRef"];
+        };
+        readonly TimesheetReviewSummary: {
+            /** @description The approved weeks among them. */
+            readonly approvedWeeks: number;
+            /**
+             * Format: float
+             * @description Median hours from submission to approval of those weeks, one decimal, over the approvals the caller may read (as its approver, with team=true); null when there are none.
+             */
+            readonly medianTurnaroundHours: number | null;
+            /** @description The last 6 weeks, oldest first, the current week (in the company's time zone) last. */
+            readonly weeks: readonly {
+                /**
+                 * Format: float
+                 * @description Actual hours of the approved weeks starting that Monday.
+                 */
+                readonly approvedHours: number;
+                /** Format: date */
+                readonly weekStart: string;
+            }[];
         };
         /** @description The rules a week follows (IMP-160), from the timesheets settings version in force when it started, or the one it was submitted under. */
         readonly TimesheetRules: {
@@ -71357,6 +71396,65 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getTimesheetReviewSummary: {
+        readonly parameters: {
+            readonly query?: {
+                readonly team?: boolean;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The summary. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "weeks": [
+                     *         {
+                     *           "weekStart": "2026-10-26",
+                     *           "approvedHours": 112.5
+                     *         },
+                     *         {
+                     *           "weekStart": "2026-11-02",
+                     *           "approvedHours": 120
+                     *         },
+                     *         {
+                     *           "weekStart": "2026-11-09",
+                     *           "approvedHours": 96
+                     *         },
+                     *         {
+                     *           "weekStart": "2026-11-16",
+                     *           "approvedHours": 118.25
+                     *         },
+                     *         {
+                     *           "weekStart": "2026-11-23",
+                     *           "approvedHours": 104
+                     *         },
+                     *         {
+                     *           "weekStart": "2026-11-30",
+                     *           "approvedHours": 40
+                     *         }
+                     *       ],
+                     *       "approvedWeeks": 3,
+                     *       "medianTurnaroundHours": 26.5
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TimesheetReviewSummary"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
