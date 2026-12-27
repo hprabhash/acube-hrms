@@ -140,8 +140,9 @@ describe("Holiday calendar editor: holidays per branch and the branch tabs (UX-B
     expect(chennai.textContent).toContain("Tamil Nadu");
     expect(chennai.textContent).toContain("3 common · 2 branch-specific · 1 optional · 1 on weekends");
     expect(chennai.getAttribute("aria-pressed")).toBe("false");
-    // One read of the calendars and one of the branches, none per branch.
-    expect(a.calls.filter((c) => c.method === "GET").map((c) => c.url).sort()).toEqual(["/branches", "/holiday-calendars"]);
+    // One read of the calendars and one of the branches, none per branch (and the leave policy
+    // once, for the Holiday policy panel's limit, UX-B-032).
+    expect(a.calls.filter((c) => c.method === "GET").map((c) => c.url).sort()).toEqual(["/branches", "/holiday-calendars", "/leave/policy"]);
   });
 
   it("has a tab for every calendar of the year, with counts, and one panel", async () => {
@@ -228,7 +229,8 @@ describe("Holiday calendar editor: holidays per branch and the branch tabs (UX-B
     expect(row("Tamil New Year").getAllByRole("cell").map((c) => c.textContent)).toEqual(["Observed", "Observed", "2 branches"]);
     // Read only: the API has no operation that moves a holiday between calendars.
     expect(within(table).queryByRole("checkbox")).toBeNull();
-    expect(a.calls.filter((c) => c.method === "GET")).toHaveLength(2);
+    // The matrix reads nothing more: the calendars, the branches and the policy panel's limit.
+    expect(a.calls.filter((c) => c.method === "GET").map((c) => c.url).sort()).toEqual(["/branches", "/holiday-calendars", "/leave/policy"]);
     expect(await axeViolations(container)).toEqual([]);
   });
 
@@ -289,7 +291,7 @@ describe("My holidays: the status card and the year at a glance (UX-B-032)", () 
     expect(screen.getByRole("heading", { level: 1, name: "Holidays 2026" })).toBeTruthy();
   });
 
-  it("draws the year at a glance from the holidays already loaded, and no policy panel", async () => {
+  it("draws the year at a glance from the holidays already loaded", async () => {
     const { api, calls } = routedApi(() => [200, { data: mine }]);
     render(<MyHolidays api={api} year={2026} today="2026-03-01" />);
     const glance = await screen.findByRole("region", { name: "Year at a glance" });
@@ -303,7 +305,58 @@ describe("My holidays: the status card and the year at a glance (UX-B-032)", () 
     expect(within(months[8]!).getByText("14").className).toMatch(/border-dashed/);
     expect(glance.textContent).toContain("Holiday");
     expect(glance.textContent).toContain("Optional");
-    expect(screen.queryByText("Holiday policy")).toBeNull();
     expect(calls).toHaveLength(1);
+  });
+
+  // Holidays.dc.html L1216-1240: the rules the product enforces, the viewer's own optional count.
+  it("shows the holiday policy, with the viewer's optional holidays chosen of the limit", async () => {
+    const { api } = routedApi(() => [200, { data: mine, optionalHolidays: { limit: 2, chosen: 1, leaveTypeId: "t-opt" } }]);
+    const { container } = render(<MyHolidays api={api} year={2026} today="2026-03-01" />);
+    const policy = await screen.findByRole("region", { name: "Holiday policy" });
+    expect(within(policy).getByText("Optional holidays").parentElement!.textContent).toBe("Optional holidays1 / 2 chosen");
+    expect(policy.textContent).toContain("Each employee can choose 2 optional holidays a year, by a request approved like leave.");
+    expect(within(policy).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Company-wide holidaysObserved by every branch, new ones too",
+      "Leave and payNot counted as leave or loss of pay",
+      "Tentative datesHR confirms or moves them; leave is counted again",
+    ]);
+    // No invented rule: the design's weekend line is not drawn, and a viewer cannot edit.
+    expect(policy.textContent).not.toMatch(/weekend/i);
+    expect(within(policy).queryByRole("link")).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("leaves the optional part out when choosing optional holidays is not set up", async () => {
+    const { api } = routedApi(() => [200, { data: mine, optionalHolidays: { limit: 2, chosen: 0, leaveTypeId: null } }]);
+    render(<MyHolidays api={api} year={2026} today="2026-03-01" />);
+    const policy = await screen.findByRole("region", { name: "Holiday policy" });
+    expect(within(policy).queryByText("Optional holidays")).toBeNull();
+    expect(within(policy).getAllByRole("listitem")).toHaveLength(3);
+  });
+});
+
+describe("Holiday calendar editor: the holiday policy (UX-B-032)", () => {
+  function withPolicy(policy: [number, unknown?]) {
+    return routedApi((c) => {
+      if (c.method === "GET" && c.url === "/branches") return [200, { data: branches }];
+      if (c.method === "GET" && c.url === "/holiday-calendars") return [200, { data: [org27, chennai27] }];
+      if (c.method === "GET" && c.url === "/leave/policy") return policy;
+      return [500];
+    });
+  }
+
+  it("shows the optional-holiday limit from the leave policy, with a link to edit it there", async () => {
+    render(<HolidayCalendarEditor api={withPolicy([200, { optionalHolidayLimit: 2 }]).api} initialYear={2027} timeZone="Asia/Kolkata" />);
+    const policy = await screen.findByRole("region", { name: "Holiday policy" });
+    expect(within(policy).getByText("Optional holidays").parentElement!.textContent).toBe("Optional holidays2 / 1");
+    expect(within(policy).getByRole("link", { name: "Edit the optional-holiday limit in the leave policy" }).getAttribute("href")).toBe("/hr/leave?tab=policy");
+  });
+
+  it("without the leave policy, draws the rules alone", async () => {
+    render(<HolidayCalendarEditor api={withPolicy([403, { status: 403 }]).api} initialYear={2027} timeZone="Asia/Kolkata" />);
+    const policy = await screen.findByRole("region", { name: "Holiday policy" });
+    expect(within(policy).queryByText("Optional holidays")).toBeNull();
+    expect(within(policy).queryByRole("link")).toBeNull();
+    expect(within(policy).getAllByRole("listitem")).toHaveLength(3);
   });
 });

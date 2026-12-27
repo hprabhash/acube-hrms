@@ -34,7 +34,8 @@ import {
   type Holiday,
 } from "./org-client";
 import { RecordEditor } from "./record-editor";
-import { BranchMatrix, BranchSummaryCards, ListCard, ScopeTabs, ViewSegment, WhereChips, YearGlance, branchSummaries, yearHolidays, type HolidayView, type YearHoliday } from "./holiday-views";
+import { BranchMatrix, BranchSummaryCards, HolidayPolicy, ListCard, ScopeTabs, ViewSegment, WhereChips, YearGlance, branchSummaries, yearHolidays, type HolidayView, type YearHoliday } from "./holiday-views";
+import { getPolicy } from "@/features/leave/leave-client";
 import { holidaysIcs, icsFileName } from "./ics";
 import { saveFile } from "@/lib/save-file";
 
@@ -213,6 +214,9 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
   const [view, setView] = useState<HolidayView>("list");
   const [cals, reload] = useLoad(() => listCalendars(api), [api]);
   const [branches] = useLoad(() => listBranches(api), [api]);
+  // The optional-holiday limit for the Holiday policy panel (UX-B-032), from the leave policy where
+  // it is set; read with leave.view, and left out of the panel when it cannot be read.
+  const [leavePolicy] = useLoad(() => getPolicy(api), [api]);
   const [adding, setAdding] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState<Holiday | null>(null);
@@ -461,9 +465,8 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
         )}
       </ListCard>
         </div>
-        {/* "Year at a glance" (L1200-1215), from the same calendars. No "Holiday policy" panel: there is
-            no holiday policy text to show. */}
-        <aside aria-label="Calendar summary" className="min-w-0 flex-[1_1_280px]">
+        {/* "Year at a glance" (L1200-1215), from the same calendars, and "Holiday policy" (L1216-1240). */}
+        <aside aria-label="Calendar summary" className="grid min-w-0 flex-[1_1_280px] content-start gap-4">
           <YearGlance
             scope={scope ? `Holidays observed in ${scopeName}` : "All branches"}
             holidays={ofYear
@@ -474,6 +477,10 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
               { tone: "own", label: "Branch-specific" },
               { tone: "optional", label: "Optional" },
             ]}
+          />
+          <HolidayPolicy
+            optional={leavePolicy.kind === "ok" ? { limit: leavePolicy.data.optionalHolidayLimit, days: ofYear.filter((h) => h.optional).length } : undefined}
+            editHref={leavePolicy.kind === "ok" ? "/hr/leave?tab=policy" : undefined}
           />
         </aside>
       </div>
@@ -795,14 +802,15 @@ export function MyHolidays({
           <MonthList year={year} holidays={all} choose={(h) => (canChoose && h.date > today ? choose : undefined)} />
         </div>
         {/* "Year at a glance" (L1200-1215) from the list above. The list does not say which calendar a
-            holiday came from, so a day is a holiday or an optional one. No "Holiday policy" panel: there
-            is no holiday policy text to show. */}
-        <aside aria-label="Calendar summary" className="min-w-0 flex-[1_1_280px]">
+            holiday came from, so a day is a holiday or an optional one. Then "Holiday policy"
+            (L1216-1240), with the viewer's own optional-holiday count. */}
+        <aside aria-label="Calendar summary" className="grid min-w-0 flex-[1_1_280px] content-start gap-4">
           <YearGlance
             scope="Your branch and the whole organisation"
             holidays={all.map((h) => ({ date: h.date, name: h.name, tone: h.optional ? ("optional" as const) : ("common" as const) }))}
             legend={[{ tone: "common" as const, label: "Holiday" }, ...(optional > 0 ? [{ tone: "optional" as const, label: "Optional" }] : [])]}
           />
+          <HolidayPolicy optional={hasOptional && allowance && typeId !== null ? { limit: allowance.limit, days: optional, chosen: allowance.chosen } : undefined} />
         </aside>
       </div>
     </div>,

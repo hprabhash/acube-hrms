@@ -5,7 +5,8 @@
 // A calendar is for the whole organisation or for one branch, so a holiday is "common" when it is in
 // the organisation's calendar and "branch-specific" when it is in a branch's own.
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
-import { Check, Globe, LayoutGrid, List, Minus } from "lucide-react";
+import Link from "next/link";
+import { CalendarClock, Check, Globe, LayoutGrid, List, Minus, Pencil, Wallet } from "lucide-react";
 import { RadioGroup } from "@/components/app/radio-group";
 import { cardClass } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
@@ -273,7 +274,8 @@ export function YearGlance({
   holidays: readonly { date: string; name: string; tone: "common" | "own" | "optional" }[];
   legend: readonly { tone: "common" | "own" | "optional"; label: string }[];
 }) {
-  const tones = { common: "bg-ac-c2 text-ac-primary-fg", own: "bg-ac-c4 text-ac-c1", optional: "border border-dashed border-ac-muted text-ac-fg-2" };
+  // In dark mode c2 is a light blue (#7DA6E7), so its day number takes the dark c5 (5.7:1), not white.
+  const tones = { common: "bg-ac-c2 text-ac-primary-fg dark:text-ac-c5", own: "bg-ac-c4 text-ac-c1", optional: "border border-dashed border-ac-muted text-ac-fg-2" };
   const swatch = { common: "bg-ac-c2", own: "bg-ac-c4", optional: "border border-dashed border-ac-muted" };
   return (
     <section aria-label="Year at a glance" className={cn(cardClass, "px-5 py-[18px]")}>
@@ -303,6 +305,75 @@ export function YearGlance({
           </span>
         ))}
       </p>
+    </section>
+  );
+}
+
+/**
+ * "Holiday policy" (Holidays.dc.html L1216-1240; UX-B-032): what the product does with holidays,
+ * every line a rule it enforces (never invented): the optional-holiday limit from the leave policy
+ * (D-25 (2)), company-wide calendars observed by every branch, holidays not counted as leave or loss
+ * of pay (leave.go; IMP-095), and tentative dates (D-25 (3)). The design's "Holiday on a weekend: no
+ * substitute day off" is left out: no decision says so. `optional` is left out when the limit
+ * could not be read; `chosen` is the viewer's own count; `editHref` links where the limit is set.
+ */
+export function HolidayPolicy({ optional, editHref }: { optional?: { limit: number; days: number; chosen?: number }; editHref?: string }) {
+  const rows = [
+    { icon: Globe, k: "Company-wide holidays", v: "Observed by every branch, new ones too", tone: "bg-ac-info-soft text-ac-info" },
+    { icon: Wallet, k: "Leave and pay", v: "Not counted as leave or loss of pay", tone: "bg-ac-success-soft text-ac-success" },
+    { icon: CalendarClock, k: "Tentative dates", v: "HR confirms or moves them; leave is counted again", tone: "bg-ac-surface-2 text-ac-fg-2" },
+  ];
+  const on = optional ? (optional.chosen ?? optional.limit) : 0;
+  const bars = optional ? Math.max(optional.days, optional.limit) : 0;
+  return (
+    <section aria-labelledby="holiday-policy-h" className={cn(cardClass, "grid gap-3.5 px-5 py-[18px]")}>
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 id="holiday-policy-h" className="text-[15px] leading-5 font-semibold text-ac-fg">
+            Holiday policy
+          </h2>
+          <p className="mt-px text-[12px] text-ac-muted">Applies to every branch</p>
+        </div>
+        {editHref && (
+          <Link href={editHref} aria-label="Edit the optional-holiday limit in the leave policy" title="Edit in the leave policy" className="grid size-8 shrink-0 place-items-center rounded-[4px] text-ac-fg-2 hover:bg-ac-surface-2 focus-visible:outline-2 focus-visible:outline-ac-ring">
+            <Pencil aria-hidden="true" className="size-3.5" />
+          </Link>
+        )}
+      </div>
+      {optional && (
+        <div className="grid gap-2 rounded-md border border-ac-border bg-ac-surface-2 px-3 py-2.5">
+          <p className="flex items-baseline justify-between gap-2.5">
+            <span className="text-[12.5px] font-semibold text-ac-fg">Optional holidays</span>
+            <span className="text-[12px] whitespace-nowrap text-ac-muted num">
+              <strong className="text-[15px] font-bold text-ac-fg">{optional.chosen ?? optional.limit}</strong> / {optional.chosen === undefined ? optional.days : optional.limit}
+              {optional.chosen !== undefined && " chosen"}
+            </span>
+          </p>
+          {bars > 0 && (
+            <span aria-hidden="true" className="flex gap-1">
+              {Array.from({ length: bars }, (_, i) => (
+                <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < on ? "bg-ac-primary" : "bg-ac-border")} />
+              ))}
+            </span>
+          )}
+          <p className="text-[11.5px] text-ac-muted">
+            {`Each employee can choose ${plural(optional.limit, "optional holiday")} a year, by a request approved like leave.`}
+          </p>
+        </div>
+      )}
+      <ul className="grid gap-2.5">
+        {rows.map((r) => (
+          <li key={r.k} className="flex items-center gap-2.5">
+            <span aria-hidden="true" className={cn("grid size-7 shrink-0 place-items-center rounded-md", r.tone)}>
+              <r.icon className="size-3.5" strokeWidth={1.9} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[12px] text-ac-muted">{r.k}</span>
+              <span className="block text-[13px] font-semibold text-ac-fg">{r.v}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

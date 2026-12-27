@@ -153,6 +153,8 @@ test("my optional holidays and the allowance", async ({ page }) => {
   await page.goto("/holidays?year=2026");
   const main = page.getByRole("main");
   await expect(main.getByText("You have chosen 0 of 2 optional holidays this year.")).toBeVisible({ timeout: 15_000 });
+  // UX-B-032: the Holiday policy panel, with the viewer's count.
+  await expect(main.getByRole("region", { name: "Holiday policy" })).toContainText("0 / 2 chosen");
   const optional = main.getByRole("list", { name: "Holidays in 2026" }).getByRole("listitem").filter({ has: page.getByText("Optional", { exact: true }) });
   await expect(optional.getByText("Festival", { exact: true })).toBeVisible();
   await expectClean(page);
