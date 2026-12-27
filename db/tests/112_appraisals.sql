@@ -230,9 +230,12 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, $q$UPDATE appraisal_cycles SET stat
 SELECT pg_temp.assert_eq((SELECT status FROM appraisal_cycles WHERE tenant_id = :A AND year = 2027), 'open', '2027 stays open');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, $q$SELECT app.unlock_policy_setting('appraisals', 'Review done')$q$), 'unlocked', 'unlocked once more');
 
--- 9. No pay effect: nothing outside the appraisal functions reads an appraisal.
+-- 9. No pay effect: nothing outside the appraisal functions reads an appraisal. 00268 (D-78 (7)):
+-- app.record_export names the ratings export's kind and permission in one arm of its CASE, which
+-- reads no appraisal; that arm alone is left out of the match.
 SELECT pg_temp.assert_eq((SELECT string_agg(p.proname, ',') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-                           WHERE n.nspname = 'app' AND p.prosrc ~* 'appraisal' AND p.proname !~ 'appraisal'), NULL::text,
+                           WHERE n.nspname = 'app' AND p.proname !~ 'appraisal'
+                             AND pg_catalog.regexp_replace(p.prosrc, $re$WHEN 'appraisal_ratings' THEN app\.current_user_has_permission\('appraisals\.export'\)$re$, '', 'g') ~* 'appraisal'), NULL::text,
   'no other database function (payroll, settlement, reports) reads appraisals');
 SELECT pg_temp.assert_eq((SELECT string_agg(c.conrelid::regclass::text, ',') FROM pg_constraint c
                            WHERE c.contype = 'f' AND c.confrelid IN ('appraisals'::regclass, 'appraisal_ratings'::regclass, 'appraisal_cycles'::regclass)
