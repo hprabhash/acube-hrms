@@ -230,17 +230,28 @@ export function PoliciesReader({
   timeZone,
   today: givenToday,
   openUrl = (url) => window.open(url, "_blank", "noopener,noreferrer") ?? window.location.assign(url),
+  openDocument,
 }: {
   api: ApiClient;
   timeZone: string;
   today?: string;
   openUrl?: (url: string) => void;
+  /** UX-C-032 (D-82): a document to open in the reader at once (?document=), when it has chapters. */
+  openDocument?: string;
 }) {
   const today = givenToday ?? todayIn(timeZone);
   const [state, reload] = useLoad(() => myPolicies(api), [api]);
   const [done, setDone] = useState<Record<string, PolicyFeedItem>>({});
   const [reading, setReading] = useState<Reading | null>(null);
   const pdf = useOpenPdf(api, openUrl);
+  // Opened once, when the feed has it; Back returns to the list.
+  const [opened, setOpened] = useState(!openDocument);
+  if (!opened && state.kind !== "loading") {
+    setOpened(true);
+    const p = state.kind === "ok" ? state.data.data.find((x) => x.id === openDocument) : undefined;
+    if (p && p.current.chapterCount > 0)
+      setReading({ documentId: p.id, versionId: p.current.id, askedVersionId: p.acknowledgementRequired ? (p.upcoming ?? p.current).id : undefined });
+  }
   if (reading)
     return (
       <HandbookReader

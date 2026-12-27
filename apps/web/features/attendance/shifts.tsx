@@ -11,6 +11,7 @@ import { Busy, EmptyState, ErrorState, LoadingRows, StatusPill, buttonClass, car
 import { useLoad } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { AttendancePolicySetting } from "./attendance-policy";
 import { listBranches } from "@/features/organization/org-client";
 import { RecordEditor, type FieldSpec, type Values } from "@/features/organization/record-editor";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
@@ -389,6 +390,8 @@ export function ShiftsAndRules({
           </p>
         )}
         <Safeguards key={st.version} api={api} settings={st} canManage={canManage} onSaved={reloadSettings} />
+        {/* UX-C-032 (D-82): the attendance policy the attendance pages link; locked with the area. */}
+        <AttendancePolicySetting key={`policy-${st.policyDocument?.id ?? "none"}`} api={api} settings={st} canManage={editRules} onSaved={reloadSettings} />
       </div>
       {/* Z-33a (D-22): the optional geofence per branch, off by default. */}
       <BranchGeofences api={api} canManage={canManage} />

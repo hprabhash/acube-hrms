@@ -9125,3 +9125,11 @@ The same run found two more stale pinned lists, both updated with a comment:
 - **Screens:** My attendance has an On duty section with the request drawer (whole days or part of a day); the month reads "On duty" and the day panel says where; the approvals inbox has an On duty tab; the HR dashboard's Attendance today draws the design's "On duty / travel" part and the early departures fact.
 - **Also:** the idempotent-operation count is 89 (requestOnDuty).
 - **Tests:** db tests 294, 10, 16; Go TestOnDutyRequests, TestOnDutyCountsAsPresent, TestAttendanceTodayOnDutyAndEarly, and the attendance, approvals, leave, contract and payroll packages; web ux-a-034-on-duty, overview, z92d; e2e on-duty, people-overview-pages and attendance-pages, desktop and mobile.
+
+## IMP-401: The attendance policy link (UX-C-032; D-82; migration 00286)
+
+- **Decision (owner, D-82, 2026-12-27):** HR picks a published policy as the attendance policy, and the attendance page links it, as HTML and as a PDF.
+- **Data:** `attendance_settings.policy_document_id`, null by default, a foreign key on the company's own policy documents; versioned and locked with the attendance policy area (the store row).
+- **API:** PUT `/attendance-settings/policy-document` (attendance.manage for all branches; a published document, not archived; null for none; audited as `attendance.settings_updated`). `AttendanceSettings.policyDocument` names it, marked archived if it was archived since (Policies hides an archived document from people who do not manage policies, so one HR cannot read is archived). GET `/attendance/policy` gives every signed-in user the version in force when Policies shows it to them: not archived, in force today, everyone's or in the version's audience; null otherwise.
+- **Screens:** Read policy (Policies opens it at once from `?document=` when it has chapters) and Download policy (the uploaded PDF, else the rendered one, through the reader's own download) in the HR attendance header and on My attendance, last among the actions so their arrival moves nothing; HR's choice is a section of Shifts & rules, read-only when the area is locked. The page title stays "Attendance": the leave rules have their own page.
+- **Tests:** db test 295; Go TestAttendancePolicy; web ux-c-032-attendance-policy; e2e attendance-policy, desktop and mobile.

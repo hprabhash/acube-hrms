@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00285
+- **Schema version:** migration 00286
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 242 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 813 functions of schema `app`.
@@ -3724,7 +3724,7 @@ Per company (IMP-146): the late grace minutes (provisional default 15, BR-ATT-00
 
 - **Row-level security:** yes
 - **Data class:** Internal
-- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (absent_flag_enabled, correction_days, devices_enabled, early_leave_minutes, flag_review_day, grace_minutes, half_day_minutes, missed_checkout_flag_days, overtime_daily_minutes, overtime_day_divisor, overtime_rate_percent, overtime_weekly_minutes, safeguards, safeguards_confirmed_at, safeguards_confirmed_by); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (absent_flag_enabled, correction_days, devices_enabled, early_leave_minutes, flag_review_day, grace_minutes, half_day_minutes, missed_checkout_flag_days, overtime_daily_minutes, overtime_day_divisor, overtime_rate_percent, overtime_weekly_minutes, policy_document_id, safeguards, safeguards_confirmed_at, safeguards_confirmed_by); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
 | Column                      | Type                       | Null | Default        | Description                                                                                                                                                      |
 | --------------------------- | -------------------------- | ---- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -3745,10 +3745,12 @@ Per company (IMP-146): the late grace minutes (provisional default 15, BR-ATT-00
 | `overtime_daily_minutes`    | `integer`                  | no   | `480`          | Z-32g3: the ordinary hourly rate is the daily rate divided by these normal daily hours; 8 hours by default.                                                      |
 | `devices_enabled`           | `boolean`                  | no   | `false`        | Z-33b (D-22): whether biometric devices may push punches; off by default.                                                                                        |
 | `correction_days`           | `integer`                  | no   | `60`           | KL-119 (D-22b (3)): an attendance correction may be asked for a day at most this many days back; 60 (the owner's rule) by default, 1 to 60.                      |
+| `policy_document_id`        | `uuid`                     | yes  |                | UX-C-032 (D-82): the policy document the attendance pages link as the attendance policy; null for none.                                                          |
 
 Constraints and indexes:
 
 - Primary key `attendance_settings_pkey`: `PRIMARY KEY (tenant_id)`
+- Foreign key `attendance_settings_policy_document_fkey`: `FOREIGN KEY (tenant_id, policy_document_id) REFERENCES policy_documents(tenant_id, id)`
 - Foreign key `attendance_settings_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Foreign key `attendance_settings_tenant_id_safeguards_confirmed_by_fkey`: `FOREIGN KEY (tenant_id, safeguards_confirmed_by) REFERENCES users(tenant_id, id)`
 - Check `attendance_settings_check`: `CHECK (((safeguards_confirmed_at IS NULL) = (safeguards_confirmed_by IS NULL)))`

@@ -843,6 +843,8 @@ const STATE_RULES = [
   { stateCode: "*", name: "State not set", dailyCapMinutes: 480, nightStart: "19:00", nightEnd: "07:00", source: SHIFT_SRC },
 ];
 const ATT_SETTINGS = {
+  // UX-C-032 (D-82): the attendance policy HR linked.
+  policyDocument: { id: "0190a0a0-0000-7000-8000-000000000d02", title: "Leave policy", archived: false, published: true },
   graceMinutes: 15,
   // IMP-156/157: the half-day threshold and the "Absent?" flag (owner decision 2026-12-16 items 2, 3).
   halfDayMinutes: 270,
@@ -3884,6 +3886,10 @@ Object.assign(LISTS, {
   // Shifts and attendance policy (IMP-147).
   "/api/v1/shifts": { data: SHIFTS, rules: STATE_RULES },
   "/api/v1/attendance-settings": ATT_SETTINGS,
+  // UX-C-032 (D-82): the attendance policy the attendance headers link.
+  "/api/v1/attendance/policy": {
+    policy: { documentId: "0190a0a0-0000-7000-8000-000000000d02", title: "Leave policy", versionId: "0190a0a0-0000-7000-8000-000000000d12", versionNumber: 1, label: "1.0", chapterCount: 4, fileId: null },
+  },
   // Z-33b (D-22): one device online with a long name, one retired.
   "/api/v1/attendance/devices": {
     devicesEnabled: true,

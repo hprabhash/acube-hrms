@@ -1183,6 +1183,10 @@ paths:
     $ref: paths/shifts.yaml#/attendance-settings
   /attendance-settings/night-safeguards:
     $ref: paths/shifts.yaml#/attendance-night-safeguards
+  /attendance-settings/policy-document:
+    $ref: paths/shifts.yaml#/attendance-policy-document
+  /attendance/policy:
+    $ref: paths/shifts.yaml#/attendance-policy
   /projects/{projectId}/billing/rates:
     $ref: paths/billing.yaml#/project-billing-rates
   /projects/{projectId}/billing/income:

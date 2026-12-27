@@ -180,6 +180,10 @@ func (Unserved) ConfirmNightSafeguards(context.Context, ConfirmNightSafeguardsRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) SetAttendancePolicyDocument(context.Context, SetAttendancePolicyDocumentRequestObject) (SetAttendancePolicyDocumentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAttendanceCorrections(context.Context, ListAttendanceCorrectionsRequestObject) (ListAttendanceCorrectionsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -241,6 +245,10 @@ func (Unserved) UnlockAttendanceMonth(context.Context, UnlockAttendanceMonthRequ
 }
 
 func (Unserved) ListAttendanceOvertime(context.Context, ListAttendanceOvertimeRequestObject) (ListAttendanceOvertimeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetAttendancePolicy(context.Context, GetAttendancePolicyRequestObject) (GetAttendancePolicyResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

@@ -4,6 +4,7 @@ import { useMemo, type ReactNode } from "react";
 import { createApiClient } from "@acube/api-client";
 import { AttendanceExport } from "./attendance-export";
 import { AttendanceAdminTabs } from "./admin-tabs";
+import { AttendancePolicyActions } from "./attendance-policy";
 import type { TabLink } from "@/components/app/kit";
 import { OvertimeReport } from "./overtime";
 import { AttendanceCorrections } from "./corrections";
@@ -21,6 +22,11 @@ function useApi(csrfToken?: string) {
 /** The HR attendance tabs with the pending corrections' count (D-70, UX-C-031). */
 export function AttendanceAdminTabsScreen({ csrfToken, current, tabs }: { csrfToken: string; current: string; tabs: TabLink[] }) {
   return <AttendanceAdminTabs api={useApi(csrfToken)} current={current} tabs={tabs} />;
+}
+
+/** The attendance policy's Read policy and Download policy in a header (UX-C-032, D-82). */
+export function AttendancePolicyActionsScreen({ csrfToken }: { csrfToken: string }) {
+  return <AttendancePolicyActions api={useApi(csrfToken)} />;
 }
 
 export function MyAttendanceScreen({

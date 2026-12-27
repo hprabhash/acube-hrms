@@ -751,6 +751,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/attendance-settings/policy-document": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Choose the attendance policy
+         * @description UX-C-032 (owner decision D-82; IMP-401): links one of the company's policy documents, not archived and with a published version, as the attendance policy, or none (null). Versioned and locked with the attendance area.
+         */
+        readonly put: operations["setAttendancePolicyDocument"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/attendance/corrections": {
         readonly parameters: {
             readonly query?: never;
@@ -1051,6 +1071,26 @@ export type paths = {
          * @description Z-32g1 (owner decision D-22b (5); research 2026-12-15 section 2, provisional defaults; no compliance claimed): the overtime of the people the caller's attendance.view or attendance.manage grant covers, counted for everyone whether or not it is paid. A week runs Monday to Sunday and counts in the month of its Sunday. It counts the larger of the minutes beyond each day's state daily cap and the minutes beyond the weekly limit (48 hours by default, a company setting), the more favourable to the worker (OSH Code s.27). The week's total is rounded as the Central Rules r.69(2) do: under 15 minutes of an hour nothing, 15 to 30 minutes half an hour, over 30 minutes an hour. Only people and weeks with overtime are listed.
          */
         readonly get: operations["listAttendanceOvertime"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/attendance/policy": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The attendance policy to read
+         * @description UX-C-032 (owner decision D-82; IMP-401): the attendance policy's version in force, for the attendance pages, when HR chose one and the caller may read it in Policies; null otherwise.
+         */
+        readonly get: operations["getAttendancePolicy"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -14462,6 +14502,44 @@ export type components = {
             readonly month: string;
             readonly rules?: components["schemas"]["OwnAttendanceRules"];
         };
+        /** @description The policy document chosen as the attendance policy (UX-C-032, D-82). */
+        readonly AttendancePolicyDocument: {
+            /** @description Archived since it was chosen; the attendance pages then link nothing. */
+            readonly archived: boolean;
+            /** Format: uuid */
+            readonly id: string;
+            /** @description Whether it has a published version; until then the attendance pages link nothing. */
+            readonly published: boolean;
+            readonly title: string;
+        };
+        /** @description The attendance policy to link (UX-C-032, D-82), or null for none. */
+        readonly AttendancePolicyDocumentPut: {
+            /**
+             * Format: uuid
+             * @description One of the company's policy documents, not archived and with a published version (422 /documentId otherwise).
+             */
+            readonly documentId: string | null;
+        };
+        /** @description UX-C-032 (owner decision D-82; IMP-401): the attendance policy for the attendance pages, when HR chose one and the caller may read it in Policies (published, not archived, in the version's audience); null otherwise. */
+        readonly AttendancePolicyLink: {
+            readonly policy: components["schemas"]["AttendancePolicyVersionLink"] | null;
+        };
+        /** @description The version in force: read in the app when it has chapters (Policies, ?document=), and as a PDF, the uploaded file (fileId, through getDownloadLink) or else the rendered one (downloadPolicyVersionPdf). */
+        readonly AttendancePolicyVersionLink: {
+            readonly chapterCount: number;
+            /** Format: uuid */
+            readonly documentId: string;
+            /**
+             * Format: uuid
+             * @description The uploaded PDF; null for a version published as chapters only.
+             */
+            readonly fileId: string | null;
+            readonly label: string | null;
+            readonly title: string;
+            /** Format: uuid */
+            readonly versionId: string;
+            readonly versionNumber: number;
+        };
         readonly AttendanceReport: {
             /** Format: date */
             readonly from: string;
@@ -14504,6 +14582,8 @@ export type components = {
             readonly overtimeRatePercent: number;
             /** @description Z-32g1 (D-22b (5)): overtime counts the minutes worked in a week beyond this, when that is more than the minutes beyond the daily caps. Default 2880 (48 hours). */
             readonly overtimeWeeklyMinutes: number;
+            /** @description UX-C-032 (owner decision D-82; IMP-401): the policy document the attendance pages link as the attendance policy, versioned and locked with the attendance area; null for none (the default). */
+            readonly policyDocument?: components["schemas"]["AttendancePolicyDocument"] | null;
             readonly rules: readonly components["schemas"]["StateRule"][];
             readonly safeguards: components["schemas"]["NightSafeguards"];
             /** @description The source of the values in force (the attendance area's latest version, IMP-152). */
@@ -27236,6 +27316,81 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly setAttendancePolicyDocument: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "documentId": "00000000-0000-7000-8000-00000000f611"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AttendancePolicyDocumentPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "graceMinutes": 15,
+                     *       "halfDayMinutes": 270,
+                     *       "absentFlagEnabled": true,
+                     *       "earlyLeaveMinutes": 15,
+                     *       "missedCheckOutFlagDays": 3,
+                     *       "correctionDays": 60,
+                     *       "flagReviewDay": 1,
+                     *       "overtimeWeeklyMinutes": 2880,
+                     *       "overtimeRatePercent": 200,
+                     *       "overtimeDayDivisor": 26,
+                     *       "overtimeDailyMinutes": 480,
+                     *       "devicesEnabled": false,
+                     *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
+                     *       "safeguards": {
+                     *         "items": [
+                     *           "transport",
+                     *           "gps"
+                     *         ],
+                     *         "complete": false,
+                     *         "confirmedAt": null,
+                     *         "confirmedBy": null,
+                     *         "rule": "Women may work between the state's night hours only with their written consent and the safeguards in place (OSH Code s.43; research 2026-12-15 item 18). Recorded, not judged."
+                     *       },
+                     *       "rules": [
+                     *         {
+                     *           "stateCode": "IN-TN",
+                     *           "name": "Tamil Nadu",
+                     *           "dailyCapMinutes": 480,
+                     *           "nightStart": "20:00",
+                     *           "nightEnd": "06:00",
+                     *           "source": "Provisional default (BR-ATT-001): research 2026-12-15 items 3 and 17, TN Shops and Establishments Act"
+                     *         }
+                     *       ],
+                     *       "version": "\"1796962900529431\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AttendanceSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listAttendanceCorrections: {
         readonly parameters: {
             readonly query?: {
@@ -27977,6 +28132,43 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getAttendancePolicy: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The attendance policy, or null. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "policy": {
+                     *         "documentId": "00000000-0000-7000-8000-00000000f611",
+                     *         "title": "Attendance and working hours",
+                     *         "versionId": "00000000-0000-7000-8000-00000000f612",
+                     *         "versionNumber": 2,
+                     *         "label": "2.0",
+                     *         "chapterCount": 6,
+                     *         "fileId": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AttendancePolicyLink"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

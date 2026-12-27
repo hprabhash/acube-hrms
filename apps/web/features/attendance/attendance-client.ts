@@ -247,3 +247,9 @@ export function correctionFix(reason: string): { fix: CorrectionFix | null; rest
   const fix = CORRECTION_FIXES.find((f) => reason.startsWith(`${f}: `)) ?? null;
   return { fix, rest: fix ? reason.slice(fix.length + 2) : reason };
 }
+
+// UX-C-032 (D-82; IMP-401): the attendance policy the attendance pages link, and HR's choice of it.
+export type AttendancePolicyLink = Schemas["AttendancePolicyLink"];
+export const getAttendancePolicy = (api: ApiClient) => call<AttendancePolicyLink>(() => api.GET("/attendance/policy"));
+export const setAttendancePolicy = (api: ApiClient, documentId: string | null) =>
+  call<AttendanceSettings>(() => api.PUT("/attendance-settings/policy-document", { body: { documentId } }));

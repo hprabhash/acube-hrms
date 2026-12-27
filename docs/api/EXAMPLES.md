@@ -145,5 +145,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-00000000f503` | HR's recovery of 30,000 for that laptop on Kavya Iyer's exit (UX-E-110, D-78 (5)) | active, then withdrawn |
 | `00000000-0000-7000-8000-00000000f601` | An afternoon on duty at a client's office (UX-A-034, D-82) | pending, approved, then cancelled |
 | `00000000-0000-7000-8000-00000000f602` | The approval request behind that on-duty request | approved |
+| `00000000-0000-7000-8000-00000000f611` | The attendance policy document HR links on the attendance pages (UX-C-032, D-82) | published |
+| `00000000-0000-7000-8000-00000000f612` | That document's version in force | published |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

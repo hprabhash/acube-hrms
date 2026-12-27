@@ -36,6 +36,7 @@ import {
 } from "./attendance-client";
 import { DayPanel, MonthCalendar, MonthStats } from "./month-view";
 import { OnDutySection } from "./on-duty";
+import { AttendancePolicyActions } from "./attendance-policy";
 
 const STATUS_LABEL: Record<Correction["status"], string> = { pending: "Pending", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled" };
 
@@ -126,6 +127,9 @@ export function MyAttendance({
             <>
               {canExport && <ListExportButton api={api} kind="myAttendance" body={{ month }} label="Download report" />}
               {header.actions}
+              {/* UX-C-032 (D-82): the attendance policy, when HR linked one this person may read; last, so
+                  its arrival after the page loads moves no other action. */}
+              <AttendancePolicyActions api={api} />
             </>
           }
         />

@@ -72646,6 +72646,176 @@
     }
    }
   },
+  "/attendance-settings/policy-document": {
+   "put": {
+    "operationId": "setAttendancePolicyDocument",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Choose the attendance policy",
+    "description": "UX-C-032 (owner decision D-82; IMP-401): links one of the company's policy documents, not archived and with a published version, as the attendance policy, or none (null). Versioned and locked with the attendance area.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "attendance.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "attendance.settings_updated",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AttendancePolicyDocumentPut"
+       },
+       "example": {
+        "documentId": "00000000-0000-7000-8000-00000000f611"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The settings.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AttendanceSettings"
+        },
+        "example": {
+         "graceMinutes": 15,
+         "halfDayMinutes": 270,
+         "absentFlagEnabled": true,
+         "earlyLeaveMinutes": 15,
+         "missedCheckOutFlagDays": 3,
+         "correctionDays": 60,
+         "flagReviewDay": 1,
+         "overtimeWeeklyMinutes": 2880,
+         "overtimeRatePercent": 200,
+         "overtimeDayDivisor": 26,
+         "overtimeDailyMinutes": 480,
+         "devicesEnabled": false,
+         "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
+         "safeguards": {
+          "items": [
+           "transport",
+           "gps"
+          ],
+          "complete": false,
+          "confirmedAt": null,
+          "confirmedBy": null,
+          "rule": "Women may work between the state's night hours only with their written consent and the safeguards in place (OSH Code s.43; research 2026-12-15 item 18). Recorded, not judged."
+         },
+         "rules": [
+          {
+           "stateCode": "IN-TN",
+           "name": "Tamil Nadu",
+           "dailyCapMinutes": 480,
+           "nightStart": "20:00",
+           "nightEnd": "06:00",
+           "source": "Provisional default (BR-ATT-001): research 2026-12-15 items 3 and 17, TN Shops and Establishments Act"
+          }
+         ],
+         "version": "\"1796962900529431\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/attendance/policy": {
+   "get": {
+    "operationId": "getAttendancePolicy",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "The attendance policy to read",
+    "description": "UX-C-032 (owner decision D-82; IMP-401): the attendance policy's version in force, for the attendance pages, when HR chose one and the caller may read it in Policies; null otherwise.",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Every signed-in user of the company; the policy only when Policies shows it to the caller (published, not archived, in the version's audience)."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The attendance policy, or null.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AttendancePolicyLink"
+        },
+        "example": {
+         "policy": {
+          "documentId": "00000000-0000-7000-8000-00000000f611",
+          "title": "Attendance and working hours",
+          "versionId": "00000000-0000-7000-8000-00000000f612",
+          "versionNumber": 2,
+          "label": "2.0",
+          "chapterCount": 6,
+          "fileId": null
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/projects/{projectId}/billing/rates": {
    "parameters": [
     {
@@ -113084,6 +113254,33 @@
      }
     }
    },
+   "AttendancePolicyDocument": {
+    "type": "object",
+    "description": "The policy document chosen as the attendance policy (UX-C-032, D-82).",
+    "required": [
+     "id",
+     "title",
+     "archived",
+     "published"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "title": {
+      "type": "string"
+     },
+     "archived": {
+      "type": "boolean",
+      "description": "Archived since it was chosen; the attendance pages then link nothing."
+     },
+     "published": {
+      "type": "boolean",
+      "description": "Whether it has a published version; until then the attendance pages link nothing."
+     }
+    }
+   },
    "SafeguardItem": {
     "type": "string",
     "enum": [
@@ -113159,6 +113356,17 @@
      "version"
     ],
     "properties": {
+     "policyDocument": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/AttendancePolicyDocument"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "UX-C-032 (owner decision D-82; IMP-401): the policy document the attendance pages link as the attendance policy, versioned and locked with the attendance area; null for none (the default)."
+     },
      "correctionDays": {
       "type": "integer",
       "minimum": 1,
@@ -113332,6 +113540,91 @@
       "items": {
        "$ref": "#/components/schemas/SafeguardItem"
       }
+     }
+    }
+   },
+   "AttendancePolicyDocumentPut": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "documentId"
+    ],
+    "description": "The attendance policy to link (UX-C-032, D-82), or null for none.",
+    "properties": {
+     "documentId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "One of the company's policy documents, not archived and with a published version (422 /documentId otherwise)."
+     }
+    }
+   },
+   "AttendancePolicyVersionLink": {
+    "type": "object",
+    "required": [
+     "documentId",
+     "title",
+     "versionId",
+     "versionNumber",
+     "label",
+     "chapterCount",
+     "fileId"
+    ],
+    "description": "The version in force: read in the app when it has chapters (Policies, ?document=), and as a PDF, the uploaded file (fileId, through getDownloadLink) or else the rendered one (downloadPolicyVersionPdf).",
+    "properties": {
+     "documentId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "title": {
+      "type": "string"
+     },
+     "versionId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "versionNumber": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "chapterCount": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "fileId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "The uploaded PDF; null for a version published as chapters only."
+     }
+    }
+   },
+   "AttendancePolicyLink": {
+    "type": "object",
+    "required": [
+     "policy"
+    ],
+    "description": "UX-C-032 (owner decision D-82; IMP-401): the attendance policy for the attendance pages, when HR chose one and the caller may read it in Policies (published, not archived, in the version's audience); null otherwise.",
+    "properties": {
+     "policy": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/AttendancePolicyVersionLink"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     }
    },

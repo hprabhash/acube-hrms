@@ -673,6 +673,10 @@ func readSettings(ctx context.Context, tx db.Tx) (api.AttendanceSettings, time.T
 	}
 	s.Safeguards.Rule = nightRule
 	s.Version = module.ETag(v)
+	// UX-C-032 (D-82): the attendance policy the pages link.
+	if s.PolicyDocument, err = readPolicyDocument(ctx, tx); err != nil {
+		return s, v, err
+	}
 	s.Rules, err = stateRules(ctx, tx)
 	return s, v, err
 }

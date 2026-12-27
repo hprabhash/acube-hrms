@@ -8760,6 +8760,41 @@ type AttendanceMonth struct {
 	Rules *OwnAttendanceRules `json:"rules,omitempty"`
 }
 
+// AttendancePolicyDocument The policy document chosen as the attendance policy (UX-C-032, D-82).
+type AttendancePolicyDocument struct {
+	// Archived Archived since it was chosen; the attendance pages then link nothing.
+	Archived bool               `json:"archived"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// Published Whether it has a published version; until then the attendance pages link nothing.
+	Published bool   `json:"published"`
+	Title     string `json:"title"`
+}
+
+// AttendancePolicyDocumentPut The attendance policy to link (UX-C-032, D-82), or null for none.
+type AttendancePolicyDocumentPut struct {
+	// DocumentId One of the company's policy documents, not archived and with a published version (422 /documentId otherwise).
+	DocumentId *openapi_types.UUID `json:"documentId"`
+}
+
+// AttendancePolicyLink UX-C-032 (owner decision D-82; IMP-401): the attendance policy for the attendance pages, when HR chose one and the caller may read it in Policies (published, not archived, in the version's audience); null otherwise.
+type AttendancePolicyLink struct {
+	Policy *AttendancePolicyVersionLink `json:"policy"`
+}
+
+// AttendancePolicyVersionLink The version in force: read in the app when it has chapters (Policies, ?document=), and as a PDF, the uploaded file (fileId, through getDownloadLink) or else the rendered one (downloadPolicyVersionPdf).
+type AttendancePolicyVersionLink struct {
+	ChapterCount int                `json:"chapterCount"`
+	DocumentId   openapi_types.UUID `json:"documentId"`
+
+	// FileId The uploaded PDF; null for a version published as chapters only.
+	FileId        *openapi_types.UUID `json:"fileId"`
+	Label         *string             `json:"label"`
+	Title         string              `json:"title"`
+	VersionId     openapi_types.UUID  `json:"versionId"`
+	VersionNumber int                 `json:"versionNumber"`
+}
+
 // AttendanceReport defines model for AttendanceReport.
 type AttendanceReport struct {
 	From openapi_types.Date    `json:"from"`
@@ -8818,9 +8853,12 @@ type AttendanceSettings struct {
 	OvertimeRatePercent int `json:"overtimeRatePercent"`
 
 	// OvertimeWeeklyMinutes Z-32g1 (D-22b (5)): overtime counts the minutes worked in a week beyond this, when that is more than the minutes beyond the daily caps. Default 2880 (48 hours).
-	OvertimeWeeklyMinutes int             `json:"overtimeWeeklyMinutes"`
-	Rules                 []StateRule     `json:"rules"`
-	Safeguards            NightSafeguards `json:"safeguards"`
+	OvertimeWeeklyMinutes int `json:"overtimeWeeklyMinutes"`
+
+	// PolicyDocument UX-C-032 (owner decision D-82; IMP-401): the policy document the attendance pages link as the attendance policy, versioned and locked with the attendance area; null for none (the default).
+	PolicyDocument *AttendancePolicyDocument `json:"policyDocument"`
+	Rules          []StateRule               `json:"rules"`
+	Safeguards     NightSafeguards           `json:"safeguards"`
 
 	// Source The source of the values in force (the attendance area's latest version, IMP-152).
 	Source string `json:"source"`
@@ -23592,6 +23630,9 @@ type UpdateAttendanceSettingsJSONRequestBody = AttendanceSettingsPut
 // ConfirmNightSafeguardsJSONRequestBody defines body for ConfirmNightSafeguards for application/json ContentType.
 type ConfirmNightSafeguardsJSONRequestBody = NightSafeguardsPut
 
+// SetAttendancePolicyDocumentJSONRequestBody defines body for SetAttendancePolicyDocument for application/json ContentType.
+type SetAttendancePolicyDocumentJSONRequestBody = AttendancePolicyDocumentPut
+
 // RegisterAttendanceDeviceJSONRequestBody defines body for RegisterAttendanceDevice for application/json ContentType.
 type RegisterAttendanceDeviceJSONRequestBody = AttendanceDeviceCreate
 
@@ -25027,6 +25068,9 @@ type ServerInterface interface {
 	// ConfirmNightSafeguards Confirm the night safeguards
 	// (PUT /attendance-settings/night-safeguards)
 	ConfirmNightSafeguards(w http.ResponseWriter, r *http.Request)
+	// SetAttendancePolicyDocument Choose the attendance policy
+	// (PUT /attendance-settings/policy-document)
+	SetAttendancePolicyDocument(w http.ResponseWriter, r *http.Request)
 	// ListAttendanceCorrections Attendance corrections
 	// (GET /attendance/corrections)
 	ListAttendanceCorrections(w http.ResponseWriter, r *http.Request, params ListAttendanceCorrectionsParams)
@@ -25075,6 +25119,9 @@ type ServerInterface interface {
 	// ListAttendanceOvertime Overtime counted in a month
 	// (GET /attendance/overtime)
 	ListAttendanceOvertime(w http.ResponseWriter, r *http.Request, params ListAttendanceOvertimeParams)
+	// GetAttendancePolicy The attendance policy to read
+	// (GET /attendance/policy)
+	GetAttendancePolicy(w http.ResponseWriter, r *http.Request)
 	// ListTeamAttendance My direct reports' attendance for a month
 	// (GET /attendance/team)
 	ListTeamAttendance(w http.ResponseWriter, r *http.Request, params ListTeamAttendanceParams)
@@ -27363,6 +27410,12 @@ func (_ Unimplemented) ConfirmNightSafeguards(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// SetAttendancePolicyDocument Choose the attendance policy
+// (PUT /attendance-settings/policy-document)
+func (_ Unimplemented) SetAttendancePolicyDocument(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListAttendanceCorrections Attendance corrections
 // (GET /attendance/corrections)
 func (_ Unimplemented) ListAttendanceCorrections(w http.ResponseWriter, r *http.Request, params ListAttendanceCorrectionsParams) {
@@ -27456,6 +27509,12 @@ func (_ Unimplemented) UnlockAttendanceMonth(w http.ResponseWriter, r *http.Requ
 // ListAttendanceOvertime Overtime counted in a month
 // (GET /attendance/overtime)
 func (_ Unimplemented) ListAttendanceOvertime(w http.ResponseWriter, r *http.Request, params ListAttendanceOvertimeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAttendancePolicy The attendance policy to read
+// (GET /attendance/policy)
+func (_ Unimplemented) GetAttendancePolicy(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32992,6 +33051,20 @@ func (siw *ServerInterfaceWrapper) ConfirmNightSafeguards(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// SetAttendancePolicyDocument operation middleware
+func (siw *ServerInterfaceWrapper) SetAttendancePolicyDocument(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAttendancePolicyDocument(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAttendanceCorrections operation middleware
 func (siw *ServerInterfaceWrapper) ListAttendanceCorrections(w http.ResponseWriter, r *http.Request) {
 
@@ -33534,6 +33607,20 @@ func (siw *ServerInterfaceWrapper) ListAttendanceOvertime(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAttendanceOvertime(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAttendancePolicy operation middleware
+func (siw *ServerInterfaceWrapper) GetAttendancePolicy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAttendancePolicy(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -57679,6 +57766,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/attendance-settings/night-safeguards", wrapper.ConfirmNightSafeguards)
 	})
 	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/attendance-settings/policy-document", wrapper.SetAttendancePolicyDocument)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/attendance/policy", wrapper.GetAttendancePolicy)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/projects/{projectId}/billing/rates", wrapper.ListProjectRatesOn)
 	})
 	r.Group(func(r chi.Router) {
@@ -67192,6 +67285,233 @@ func (response ConfirmNightSafeguardsdefaultApplicationProblemPlusJSONResponse) 
 	return err
 }
 
+type SetAttendancePolicyDocumentRequestObject struct {
+	Body *SetAttendancePolicyDocumentJSONRequestBody
+}
+
+type SetAttendancePolicyDocumentResponseObject interface {
+	VisitSetAttendancePolicyDocumentResponse(w http.ResponseWriter) error
+}
+
+type SetAttendancePolicyDocument200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type SetAttendancePolicyDocument200JSONResponse struct {
+	Body    AttendanceSettings
+	Headers SetAttendancePolicyDocument200ResponseHeaders
+}
+
+func (response SetAttendancePolicyDocument200JSONResponse) VisitSetAttendancePolicyDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAttendancePolicyDocument401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetAttendancePolicyDocument401ApplicationProblemPlusJSONResponse) VisitSetAttendancePolicyDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAttendancePolicyDocument403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetAttendancePolicyDocument403ApplicationProblemPlusJSONResponse) VisitSetAttendancePolicyDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAttendancePolicyDocument409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SetAttendancePolicyDocument409ApplicationProblemPlusJSONResponse) VisitSetAttendancePolicyDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAttendancePolicyDocument422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response SetAttendancePolicyDocument422ApplicationProblemPlusJSONResponse) VisitSetAttendancePolicyDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAttendancePolicyDocument429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetAttendancePolicyDocument429ApplicationProblemPlusJSONResponse) VisitSetAttendancePolicyDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAttendancePolicyDocumentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SetAttendancePolicyDocumentdefaultApplicationProblemPlusJSONResponse) VisitSetAttendancePolicyDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListAttendanceCorrectionsRequestObject struct {
 	Params ListAttendanceCorrectionsParams
 }
@@ -70469,6 +70789,147 @@ type ListAttendanceOvertimedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListAttendanceOvertimedefaultApplicationProblemPlusJSONResponse) VisitListAttendanceOvertimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAttendancePolicyRequestObject struct {
+}
+
+type GetAttendancePolicyResponseObject interface {
+	VisitGetAttendancePolicyResponse(w http.ResponseWriter) error
+}
+
+type GetAttendancePolicy200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetAttendancePolicy200JSONResponse struct {
+	Body    AttendancePolicyLink
+	Headers GetAttendancePolicy200ResponseHeaders
+}
+
+func (response GetAttendancePolicy200JSONResponse) VisitGetAttendancePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAttendancePolicy401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAttendancePolicy401ApplicationProblemPlusJSONResponse) VisitGetAttendancePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAttendancePolicy429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAttendancePolicy429ApplicationProblemPlusJSONResponse) VisitGetAttendancePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAttendancePolicydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetAttendancePolicydefaultApplicationProblemPlusJSONResponse) VisitGetAttendancePolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -211696,6 +212157,9 @@ type StrictServerInterface interface {
 	// ConfirmNightSafeguards Confirm the night safeguards
 	// (PUT /attendance-settings/night-safeguards)
 	ConfirmNightSafeguards(ctx context.Context, request ConfirmNightSafeguardsRequestObject) (ConfirmNightSafeguardsResponseObject, error)
+	// SetAttendancePolicyDocument Choose the attendance policy
+	// (PUT /attendance-settings/policy-document)
+	SetAttendancePolicyDocument(ctx context.Context, request SetAttendancePolicyDocumentRequestObject) (SetAttendancePolicyDocumentResponseObject, error)
 	// ListAttendanceCorrections Attendance corrections
 	// (GET /attendance/corrections)
 	ListAttendanceCorrections(ctx context.Context, request ListAttendanceCorrectionsRequestObject) (ListAttendanceCorrectionsResponseObject, error)
@@ -211744,6 +212208,9 @@ type StrictServerInterface interface {
 	// ListAttendanceOvertime Overtime counted in a month
 	// (GET /attendance/overtime)
 	ListAttendanceOvertime(ctx context.Context, request ListAttendanceOvertimeRequestObject) (ListAttendanceOvertimeResponseObject, error)
+	// GetAttendancePolicy The attendance policy to read
+	// (GET /attendance/policy)
+	GetAttendancePolicy(ctx context.Context, request GetAttendancePolicyRequestObject) (GetAttendancePolicyResponseObject, error)
 	// ListTeamAttendance My direct reports' attendance for a month
 	// (GET /attendance/team)
 	ListTeamAttendance(ctx context.Context, request ListTeamAttendanceRequestObject) (ListTeamAttendanceResponseObject, error)
@@ -215080,6 +215547,37 @@ func (sh *strictHandler) ConfirmNightSafeguards(w http.ResponseWriter, r *http.R
 	}
 }
 
+// SetAttendancePolicyDocument operation middleware
+func (sh *strictHandler) SetAttendancePolicyDocument(w http.ResponseWriter, r *http.Request) {
+	var request SetAttendancePolicyDocumentRequestObject
+
+	var body SetAttendancePolicyDocumentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetAttendancePolicyDocument(ctx, request.(SetAttendancePolicyDocumentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetAttendancePolicyDocument")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetAttendancePolicyDocumentResponseObject); ok {
+		if err := validResponse.VisitSetAttendancePolicyDocumentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListAttendanceCorrections operation middleware
 func (sh *strictHandler) ListAttendanceCorrections(w http.ResponseWriter, r *http.Request, params ListAttendanceCorrectionsParams) {
 	var request ListAttendanceCorrectionsRequestObject
@@ -215527,6 +216025,30 @@ func (sh *strictHandler) ListAttendanceOvertime(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAttendanceOvertimeResponseObject); ok {
 		if err := validResponse.VisitListAttendanceOvertimeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAttendancePolicy operation middleware
+func (sh *strictHandler) GetAttendancePolicy(w http.ResponseWriter, r *http.Request) {
+	var request GetAttendancePolicyRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAttendancePolicy(ctx, request.(GetAttendancePolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAttendancePolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAttendancePolicyResponseObject); ok {
+		if err := validResponse.VisitGetAttendancePolicyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
