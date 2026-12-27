@@ -1545,6 +1545,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/branches/{branchId}/head-office": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly branchId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Make a branch the head office
+         * @description The design's "Head office" tag (UX-B-026, D-79): the company has at most one, so the branch that was it stops being it. An active branch only (409 `branch_inactive`). At the branch's version; both branches are audited as branch.updated (fields: head_office).
+         */
+        readonly put: operations["setHeadOffice"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/change-requests": {
         readonly parameters: {
             readonly query?: never;
@@ -4504,6 +4526,52 @@ export type paths = {
          */
         readonly get: operations["listIntegrations"];
         readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/job-openings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * List job openings
+         * @description The job openings of the branches the caller's recruitment.manage grant covers (D-80 (5)), newest first; open ones by default.
+         */
+        readonly get: operations["listJobOpenings"];
+        readonly put?: never;
+        /**
+         * Add a job opening
+         * @description An open job opening at a branch the caller covers (D-80 (5)): a title, the department, the branch, optionally the designation, 1 to 999 positions and optionally a target date.
+         */
+        readonly post: operations["createJobOpening"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/job-openings/{openingId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly openingId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change, close or reopen a job opening
+         * @description Replaces the opening at its version (D-80 (5)); status closed closes it and open opens it again. Never deleted. A move to another branch needs the grant to cover both.
+         */
+        readonly put: operations["updateJobOpening"];
         readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
@@ -14090,6 +14158,8 @@ export type components = {
             readonly defaultShiftId: string | null;
             /** @description The branch head (Z-51b, IMP-347), set with PUT /branches/{branchId}/head; null when none. */
             readonly head?: components["schemas"]["PersonRef"] | null;
+            /** @description The company's head office, at most one (UX-B-026, D-79); moved with PUT /branches/{branchId}/head-office. */
+            readonly headOffice: boolean;
             /** Format: uuid */
             readonly id: string;
             readonly name: string;
@@ -14175,6 +14245,8 @@ export type components = {
             readonly geofenceRadiusM: number | null;
             /** @description Holidays this year in the branch's published calendar, else the company-wide one; null when neither is published. */
             readonly holidaysThisYear: number | null;
+            /** @description The positions of the branch's open job openings (D-80 (5)); a count only. */
+            readonly openPositions: number;
             /** @description Whether the branch's Professional Tax registration is recorded in the company's legal details. */
             readonly ptRegistered: boolean;
         };
@@ -16421,6 +16493,61 @@ export type components = {
         };
         /** @description An IPv4 or IPv6 address or CIDR block, such as 198.51.100.0/24 or 2001:db8::/32. A bare address is one host. */
         readonly IpRange: string;
+        readonly JobOpening: {
+            readonly branch: components["schemas"]["Ref"];
+            /** Format: date-time */
+            readonly closedAt: string | null;
+            /** Format: date-time */
+            readonly createdAt: string;
+            readonly department: components["schemas"]["Ref"];
+            readonly designation: components["schemas"]["Ref"] | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly positions: number;
+            readonly status: components["schemas"]["JobOpeningStatus"];
+            /**
+             * Format: date
+             * @description When the company would like the positions filled.
+             */
+            readonly targetDate: string | null;
+            readonly title: string;
+            readonly version: components["schemas"]["Version"];
+        };
+        readonly JobOpeningCreate: {
+            /**
+             * Format: uuid
+             * @description A branch the caller's recruitment.manage grant covers (422 `/branchId` otherwise).
+             */
+            readonly branchId: string;
+            /** Format: uuid */
+            readonly departmentId: string;
+            /** Format: uuid */
+            readonly designationId?: string | null;
+            readonly positions: number;
+            /** Format: date */
+            readonly targetDate?: string | null;
+            /** @description Trimmed; 422 `/title` when empty. */
+            readonly title: string;
+        };
+        readonly JobOpeningList: {
+            readonly data: readonly components["schemas"]["JobOpening"][];
+        };
+        /** @enum {string} */
+        readonly JobOpeningStatus: "open" | "closed";
+        /** @description The whole opening, replacing it; status closed closes it and open opens it again. */
+        readonly JobOpeningUpdate: {
+            /** Format: uuid */
+            readonly branchId: string;
+            /** Format: uuid */
+            readonly departmentId: string;
+            /** Format: uuid */
+            readonly designationId: string | null;
+            readonly positions: number;
+            readonly status: components["schemas"]["JobOpeningStatus"];
+            /** Format: date */
+            readonly targetDate: string | null;
+            readonly title: string;
+        };
         /** @description At most `journeys` claims of the type in each block of `years` calendar years counted from `firstYear` (Z-26g; owner decision D-18 (8)): for leave travel, two journeys in the 2026 to 2029 block (Income-tax Act 2025 Schedule III, s.10(5) of the 1961 Act, Rule 2B; secondary sources). A claim beyond it is refused (422 /expenseDate block_used). Null, the default: no block, until the adviser configures it. On an update, leaving it out removes it. */
         readonly JourneyBlock: {
             readonly firstYear: number;
@@ -27910,6 +28037,7 @@ export interface operations {
                      *           "stateCode": null,
                      *           "defaultShiftId": null,
                      *           "status": "active",
+                     *           "headOffice": true,
                      *           "version": "\"1796962900529416\""
                      *         }
                      *       ]
@@ -27965,6 +28093,7 @@ export interface operations {
                      *       "stateCode": null,
                      *       "defaultShiftId": null,
                      *       "status": "active",
+                     *       "headOffice": true,
                      *       "version": "\"1796962900529416\""
                      *     }
                      */
@@ -28020,6 +28149,7 @@ export interface operations {
                      *       "stateCode": null,
                      *       "defaultShiftId": null,
                      *       "status": "active",
+                     *       "headOffice": true,
                      *       "version": "\"1796962900529416\""
                      *     }
                      */
@@ -28075,6 +28205,7 @@ export interface operations {
                      *       "stateCode": "IN-TN",
                      *       "defaultShiftId": "00000000-0000-7000-8000-00000000e921",
                      *       "status": "active",
+                     *       "headOffice": true,
                      *       "version": "\"1796962900529432\""
                      *     }
                      */
@@ -28130,6 +28261,7 @@ export interface operations {
                      *       "stateCode": null,
                      *       "defaultShiftId": null,
                      *       "status": "active",
+                     *       "headOffice": true,
                      *       "version": "\"1796962900529416\""
                      *     }
                      */
@@ -28142,6 +28274,55 @@ export interface operations {
             readonly 409: components["responses"]["Conflict"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setHeadOffice: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly branchId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The branch. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000a2",
+                     *       "code": "HQ",
+                     *       "name": "Head office A",
+                     *       "city": null,
+                     *       "state": null,
+                     *       "stateCode": null,
+                     *       "defaultShiftId": null,
+                     *       "status": "active",
+                     *       "headOffice": true,
+                     *       "version": "\"1796962900529416\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Branch"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
             readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
@@ -40392,6 +40573,204 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listJobOpenings: {
+        readonly parameters: {
+            readonly query?: {
+                readonly status?: "open" | "closed" | "all";
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The openings. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000000f01",
+                     *           "title": "Senior Engineer",
+                     *           "department": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a3",
+                     *             "name": "Engineering"
+                     *           },
+                     *           "branch": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a2",
+                     *             "name": "Head office A"
+                     *           },
+                     *           "designation": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a4",
+                     *             "name": "Engineer"
+                     *           },
+                     *           "positions": 2,
+                     *           "status": "open",
+                     *           "targetDate": "2027-02-01",
+                     *           "createdAt": "2026-12-27T05:30:00Z",
+                     *           "closedAt": null,
+                     *           "version": "\"1796962900529420\""
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["JobOpeningList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createJobOpening: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "title": "Senior Engineer",
+                 *       "departmentId": "00000000-0000-7000-8000-0000000000a3",
+                 *       "branchId": "00000000-0000-7000-8000-0000000000a2",
+                 *       "designationId": "00000000-0000-7000-8000-0000000000a4",
+                 *       "positions": 2,
+                 *       "targetDate": "2027-02-01"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["JobOpeningCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description The opening. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000f01",
+                     *       "title": "Senior Engineer",
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "positions": 2,
+                     *       "status": "open",
+                     *       "targetDate": "2027-02-01",
+                     *       "createdAt": "2026-12-27T05:30:00Z",
+                     *       "closedAt": null,
+                     *       "version": "\"1796962900529420\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["JobOpening"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateJobOpening: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly openingId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "title": "Senior Engineer",
+                 *       "departmentId": "00000000-0000-7000-8000-0000000000a3",
+                 *       "branchId": "00000000-0000-7000-8000-0000000000a2",
+                 *       "designationId": "00000000-0000-7000-8000-0000000000a4",
+                 *       "positions": 2,
+                 *       "targetDate": "2027-02-01",
+                 *       "status": "closed"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["JobOpeningUpdate"];
+            };
+        };
+        readonly responses: {
+            /** @description The opening. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000f01",
+                     *       "title": "Senior Engineer",
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "positions": 2,
+                     *       "status": "open",
+                     *       "targetDate": "2027-02-01",
+                     *       "createdAt": "2026-12-27T05:30:00Z",
+                     *       "closedAt": null,
+                     *       "version": "\"1796962900529420\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["JobOpening"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

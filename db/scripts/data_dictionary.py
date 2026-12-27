@@ -13,7 +13,7 @@ import sys
 GROUPS = [
     ("Platform", "tenants platform_users platform_sessions platform_recovery_codes platform_audit_events "
      "organization_settings organization_legal_details legal_texts ip_allowlists ip_allowlist_requests employee_id_sequences company_suspension_requests policy_setting_versions policy_setting_locks policy_setting_schedules"),
-    ("Organization", "branches departments designations holiday_calendars holidays optional_holidays master_values master_value_labels grades"),
+    ("Organization", "branches job_openings departments designations holiday_calendars holidays optional_holidays master_values master_value_labels grades"),
     ("Identity and access", "users password_credentials external_identities sessions mfa_totp_factors mfa_recovery_codes "
      "trusted_devices two_step_challenges authentication_events invitations password_reset_tokens email_verification_tokens "
      "oidc_sign_in_flows roles role_permissions user_roles user_role_branches role_change_requests role_grant_requests "
@@ -64,7 +64,7 @@ _PERSONAL = (
 )
 _INTERNAL = (
     "policy_version_chapters policy_version_drafts policy_draft_chapters tenants organization_settings legal_texts ip_allowlists ip_allowlist_requests employee_id_sequences company_suspension_requests branches branch_geofences attendance_devices departments designations "
-    "holiday_calendars holidays optional_holidays roles role_permissions leave_types leave_settings leave_policy_settings approval_settings timesheet_settings loan_settings claim_settings aadhaar_settings employee_record_settings file_object_purges assets asset_settings software_licences asset_maintenance accessory_categories accessory_items payroll_settings statutory_output_settings "
+    "holiday_calendars job_openings holidays optional_holidays roles role_permissions leave_types leave_settings leave_policy_settings approval_settings timesheet_settings loan_settings claim_settings aadhaar_settings employee_record_settings file_object_purges assets asset_settings software_licences asset_maintenance accessory_categories accessory_items payroll_settings statutory_output_settings "
     "salary_components salary_structures salary_structure_lines payroll_runs projects tax_declaration_windows claim_types "
     "statutory_rule_versions statutory_rule_confirmations statutory_format_confirmations "
     "announcements announcement_notices attendance_flag_reviews settlement_due_notices onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates email_sender_settings project_settings policy_settings policy_documents policy_document_versions master_values master_value_labels grades shifts attendance_settings"

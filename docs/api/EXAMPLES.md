@@ -136,5 +136,6 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-000000038311` | Asha A's previous employment at Zentrix Systems, 2015 to 2021 (HR-016) | kept by HR |
 | `00000000-0000-7000-8000-0000000052a1` | A change of the reimbursement settings dated ahead (Z-52a) | bill threshold 5000 from 1 Jan 2027, pending |
 | `00000000-0000-7000-8000-0000000000e9` | Asha A's request to encash earned leave (Z-92c, D-43) | 5 days of 2026, pending |
+| `00000000-0000-7000-8000-000000000f01` | A job opening for two Senior Engineers at Head office A (UX-B-026, D-80 (5)) | open, target 1 Feb 2027 |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

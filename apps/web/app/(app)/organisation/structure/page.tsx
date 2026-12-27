@@ -11,7 +11,7 @@ import { pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Organisation" };
 
-type Tab = "chart" | StructureTab;
+type Tab = "chart" | StructureTab | "openings";
 
 const TABS: { id: Tab; label: string; icon: TabIconName }[] = [
   { id: "chart", label: "Org chart", icon: "users" as const },
@@ -20,13 +20,16 @@ const TABS: { id: Tab; label: string; icon: TabIconName }[] = [
   // IMP-145: the design's "Designations & grades" and "Master data" tabs; the ids stay short.
   { id: "designations", label: "Designations & grades", icon: "sliders" as const },
   { id: "lists", label: "Master data", icon: "layers" as const },
+  // D-80 (5): job openings, for holders of recruitment.manage only.
+  { id: "openings", label: "Job openings", icon: "brief" as const },
 ];
 
 export default async function StructurePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { session, can, canAll } = await pageSession();
   const { tab: raw } = await searchParams;
   const withChart = can("employees.directory.view");
-  const tabs = TABS.filter((t) => t.id !== "chart" || withChart);
+  const withOpenings = can("recruitment.manage");
+  const tabs = TABS.filter((t) => (t.id !== "chart" || withChart) && (t.id !== "openings" || withOpenings));
   const tab = tabs.find((t) => t.id === raw)?.id ?? tabs[0]!.id;
   return (
     <>

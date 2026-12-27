@@ -5054,6 +5054,7 @@ paths:
                     stateCode: null
                     defaultShiftId: null
                     status: active
+                    headOffice: true
                     version: '"1796962900529416"'
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -5114,6 +5115,7 @@ paths:
                 stateCode: null
                 defaultShiftId: null
                 status: active
+                headOffice: true
                 version: '"1796962900529416"'
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -5183,6 +5185,7 @@ paths:
                 stateCode: null
                 defaultShiftId: null
                 status: active
+                headOffice: true
                 version: '"1796962900529416"'
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -5258,6 +5261,7 @@ paths:
                 stateCode: null
                 defaultShiftId: null
                 status: active
+                headOffice: true
                 version: '"1796962900529416"'
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -5267,6 +5271,301 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /branches/{branchId}/head-office:
+    parameters:
+      - name: branchId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: setHeadOffice
+      tags:
+        - Organization
+      summary: Make a branch the head office
+      description: 'The design''s "Head office" tag (UX-B-026, D-79): the company has at most one, so the branch that was it stops being it. An active branch only (409 `branch_inactive`). At the branch''s version; both branches are audited as branch.updated (fields: head_office).'
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: organization.structure.manage
+        scopes:
+          - all
+        resourceCheck: Records of the caller's organization only; others return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: branch.updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: The branch.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branch"
+              example:
+                id: 00000000-0000-7000-8000-0000000000a2
+                code: HQ
+                name: Head office A
+                city: null
+                state: null
+                stateCode: null
+                defaultShiftId: null
+                status: active
+                headOffice: true
+                version: '"1796962900529416"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /job-openings:
+    get:
+      operationId: listJobOpenings
+      tags:
+        - Organization
+      summary: List job openings
+      description: The job openings of the branches the caller's recruitment.manage grant covers (D-80 (5)), newest first; open ones by default.
+      security:
+        - session: []
+      x-acube-authorization:
+        permission: recruitment.manage
+        scopes:
+          - all
+          - branch
+        resourceCheck: Openings of the branches the caller's grant covers; others return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - open
+              - closed
+              - all
+            default: open
+      responses:
+        "200":
+          description: The openings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobOpeningList"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-000000000f01
+                    title: Senior Engineer
+                    department:
+                      id: 00000000-0000-7000-8000-0000000000a3
+                      name: Engineering
+                    branch:
+                      id: 00000000-0000-7000-8000-0000000000a2
+                      name: Head office A
+                    designation:
+                      id: 00000000-0000-7000-8000-0000000000a4
+                      name: Engineer
+                    positions: 2
+                    status: open
+                    targetDate: "2027-02-01"
+                    createdAt: "2026-12-27T05:30:00Z"
+                    closedAt: null
+                    version: '"1796962900529420"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createJobOpening
+      tags:
+        - Organization
+      summary: Add a job opening
+      description: "An open job opening at a branch the caller covers (D-80 (5)): a title, the department, the branch, optionally the designation, 1 to 999 positions and optionally a target date."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: recruitment.manage
+        scopes:
+          - all
+          - branch
+        resourceCheck: Openings of the branches the caller's grant covers; others return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: job_opening.created
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobOpeningCreate"
+            example:
+              title: Senior Engineer
+              departmentId: 00000000-0000-7000-8000-0000000000a3
+              branchId: 00000000-0000-7000-8000-0000000000a2
+              designationId: 00000000-0000-7000-8000-0000000000a4
+              positions: 2
+              targetDate: "2027-02-01"
+      responses:
+        "201":
+          description: The opening.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobOpening"
+              example:
+                id: 00000000-0000-7000-8000-000000000f01
+                title: Senior Engineer
+                department:
+                  id: 00000000-0000-7000-8000-0000000000a3
+                  name: Engineering
+                branch:
+                  id: 00000000-0000-7000-8000-0000000000a2
+                  name: Head office A
+                designation:
+                  id: 00000000-0000-7000-8000-0000000000a4
+                  name: Engineer
+                positions: 2
+                status: open
+                targetDate: "2027-02-01"
+                createdAt: "2026-12-27T05:30:00Z"
+                closedAt: null
+                version: '"1796962900529420"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /job-openings/{openingId}:
+    parameters:
+      - name: openingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: updateJobOpening
+      tags:
+        - Organization
+      summary: Change, close or reopen a job opening
+      description: Replaces the opening at its version (D-80 (5)); status closed closes it and open opens it again. Never deleted. A move to another branch needs the grant to cover both.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: recruitment.manage
+        scopes:
+          - all
+          - branch
+        resourceCheck: Openings of the branches the caller's grant covers; others return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: job_opening.updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobOpeningUpdate"
+            example:
+              title: Senior Engineer
+              departmentId: 00000000-0000-7000-8000-0000000000a3
+              branchId: 00000000-0000-7000-8000-0000000000a2
+              designationId: 00000000-0000-7000-8000-0000000000a4
+              positions: 2
+              targetDate: "2027-02-01"
+              status: closed
+      responses:
+        "200":
+          description: The opening.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobOpening"
+              example:
+                id: 00000000-0000-7000-8000-000000000f01
+                title: Senior Engineer
+                department:
+                  id: 00000000-0000-7000-8000-0000000000a3
+                  name: Engineering
+                branch:
+                  id: 00000000-0000-7000-8000-0000000000a2
+                  name: Head office A
+                designation:
+                  id: 00000000-0000-7000-8000-0000000000a4
+                  name: Engineer
+                positions: 2
+                status: open
+                targetDate: "2027-02-01"
+                createdAt: "2026-12-27T05:30:00Z"
+                closedAt: null
+                version: '"1796962900529420"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
         "422":
@@ -47430,6 +47729,7 @@ paths:
                 stateCode: IN-TN
                 defaultShiftId: 00000000-0000-7000-8000-00000000e921
                 status: active
+                headOffice: true
                 version: '"1796962900529432"'
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -54002,7 +54302,12 @@ components:
         - holidaysThisYear
         - geofenceRadiusM
         - ptRegistered
+        - openPositions
       properties:
+        openPositions:
+          type: integer
+          minimum: 0
+          description: The positions of the branch's open job openings (D-80 (5)); a count only.
         activePeople:
           type: integer
           minimum: 0
@@ -54032,8 +54337,12 @@ components:
         - stateCode
         - defaultShiftId
         - status
+        - headOffice
         - version
       properties:
+        headOffice:
+          type: boolean
+          description: The company's head office, at most one (UX-B-026, D-79); moved with PUT /branches/{branchId}/head-office.
         stateCode:
           type:
             - string
@@ -54132,6 +54441,144 @@ components:
             - "null"
           format: uuid
           description: An active employee of the company; null clears it.
+    JobOpeningStatus:
+      type: string
+      enum:
+        - open
+        - closed
+    JobOpening:
+      type: object
+      required:
+        - id
+        - title
+        - department
+        - branch
+        - designation
+        - positions
+        - status
+        - targetDate
+        - createdAt
+        - closedAt
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        department:
+          $ref: "#/components/schemas/Ref"
+        branch:
+          $ref: "#/components/schemas/Ref"
+        designation:
+          oneOf:
+            - $ref: "#/components/schemas/Ref"
+            - type: "null"
+        positions:
+          type: integer
+          minimum: 1
+          maximum: 999
+        status:
+          $ref: "#/components/schemas/JobOpeningStatus"
+        targetDate:
+          type:
+            - string
+            - "null"
+          format: date
+          description: When the company would like the positions filled.
+        createdAt:
+          type: string
+          format: date-time
+        closedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        version:
+          $ref: "#/components/schemas/Version"
+    JobOpeningList:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobOpening"
+    JobOpeningCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - departmentId
+        - branchId
+        - positions
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Trimmed; 422 `/title` when empty.
+        departmentId:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+          description: A branch the caller's recruitment.manage grant covers (422 `/branchId` otherwise).
+        designationId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        positions:
+          type: integer
+          minimum: 1
+          maximum: 999
+        targetDate:
+          type:
+            - string
+            - "null"
+          format: date
+    JobOpeningUpdate:
+      type: object
+      additionalProperties: false
+      description: The whole opening, replacing it; status closed closes it and open opens it again.
+      required:
+        - title
+        - departmentId
+        - branchId
+        - designationId
+        - positions
+        - targetDate
+        - status
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        departmentId:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        designationId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        positions:
+          type: integer
+          minimum: 1
+          maximum: 999
+        targetDate:
+          type:
+            - string
+            - "null"
+          format: date
+        status:
+          $ref: "#/components/schemas/JobOpeningStatus"
     Department:
       type: object
       required:
@@ -78071,6 +78518,9 @@ x-acube-permission-catalogue:
   policies.manage:
     description: Add policy documents, publish each new version as a PDF, see who has not acknowledged and remind them, and set the acknowledgement default, all branches (IMP-176, provisional name).
     matrix: Policies (V C E a for hr; V and acknowledge for everyone)
+  recruitment.manage:
+    description: Add, change, close and reopen the job openings of the branches the grant covers; openings only, never candidates (owner decision D-80 (5)). Held by HR, assignable by an org admin.
+    matrix: "Organization: job openings (V C E for hr)"
   appraisals.export:
     description: "Export a cycle's ratings, for the appraisals the caller's appraisals.manage grant reaches, as a private CSV file under the export limits; never a comment or a review; held by no role by default. Sensitive: ratings are confidential (owner decisions D-08, D-78 (7))."
     matrix: "Appraisals: ratings export (X, no role by default)"

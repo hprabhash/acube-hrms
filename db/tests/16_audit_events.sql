@@ -84,6 +84,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- 00067 (IMP-144): grade.created and grade.updated.
   'grade.created,grade.updated,helpdesk.attachment_added,helpdesk.note_added,helpdesk.question_asked,helpdesk.reply_added,helpdesk.settings_updated,helpdesk.ticket_assigned,helpdesk.ticket_closed,helpdesk.ticket_raised,helpdesk.ticket_rated,helpdesk.ticket_reopened,helpdesk.ticket_resolved,helpdesk.ticket_taken_over,'
   'holiday.added,holiday.changed,holiday.removed,holiday_calendar.copied,holiday_calendar.created,holiday_calendar.published,'
+  -- 00272 (UX-B-026, D-80 (5)): job_opening.created and job_opening.updated.
+  'job_opening.created,job_opening.updated,'
   -- 00072 (IMP-154): leave.policy_updated, leave.year_closed, wfh.cancelled and wfh.requested.
   -- 00168 (Z-30a2, IMP-296): leave.document_attached.
   -- 00236 (Z-92c, owner decision D-43): the four leave encashment request names.

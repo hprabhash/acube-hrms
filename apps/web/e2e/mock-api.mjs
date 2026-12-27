@@ -234,6 +234,7 @@ export const SESSIONS = {
       "employees.directory.view",
       "organization.structure.view",
       "organization.structure.manage",
+      "recruitment.manage",
       "organization.settings.manage",
       "holidays.calendar.manage",
       "holidays.view",
@@ -608,14 +609,17 @@ const branch = (n, code, name, city, state, status = "active") => ({
   stateCode: { "Tamil Nadu": "IN-TN", Karnataka: "IN-KA" }[state] ?? null,
   defaultShiftId: n <= 2 ? id(1501) : null,
   status,
+  // UX-B-026 (D-79): the company's head office.
+  headOffice: n === 1,
   version: `"${n}"`,
-  // Z-51b (IMP-347): the card's head and figures.
+  // Z-51b (IMP-347): the card's head and figures; D-80 (5) the open positions.
   head: n === 1 ? { id: id(1), employeeCode: "ATS-000001", displayName: "Divya Natarajan" } : null,
   summary: {
     activePeople: [0, 128, 42, 64, 0][n] ?? 0,
     holidaysThisYear: status === "active" ? 14 : null,
     geofenceRadiusM: n === 1 ? 150 : null,
     ptRegistered: n <= 2,
+    openPositions: [0, 3, 1, 0, 0][n] ?? 0,
   },
 });
 // Z-35a (D-25): each holiday has a type; festival dates may be tentative.
@@ -1429,6 +1433,14 @@ const FEED_ITEM = (p, read) => ({ id: p.id, title: p.title, body: p.body, audien
 Object.assign(LISTS, {
   "/api/v1/hr/announcements": { kpis: { publishedLast30Days: 3, scheduled: 1, drafts: 1, readRate: 64 }, data: ANN_POSTS },
   "/api/v1/announcements": { unread: 2, data: [FEED_ITEM(ANN_POSTS[0], false), FEED_ITEM(ANN_POSTS[1], true), FEED_ITEM(ANN_POSTS[2], false)] },
+  // UX-B-026 (D-80 (5)): job openings (open ones; the list ignores the query).
+  "/api/v1/job-openings": {
+    data: [
+      { id: id(1801), title: "Senior Engineer", department: { id: id(201), name: "Engineering" }, branch: { id: id(101), name: "Chennai head office" }, designation: null, positions: 2, status: "open", targetDate: "2027-02-01", createdAt: "2026-12-20T05:30:00Z", closedAt: null, version: '"1801"' },
+      { id: id(1802), title: "HR Executive", department: { id: id(203), name: "Human Resources" }, branch: { id: id(101), name: "Chennai head office" }, designation: null, positions: 1, status: "open", targetDate: null, createdAt: "2026-12-18T05:30:00Z", closedAt: null, version: '"1802"' },
+      { id: id(1803), title: "Field Technician", department: { id: id(201), name: "Engineering" }, branch: { id: id(102), name: "Coimbatore" }, designation: null, positions: 1, status: "open", targetDate: "2027-01-15", createdAt: "2026-12-15T05:30:00Z", closedAt: null, version: '"1803"' },
+    ],
+  },
   "/api/v1/branches": {
     data: [
       branch(1, "CHN", "Chennai head office", "Chennai", "Tamil Nadu"),

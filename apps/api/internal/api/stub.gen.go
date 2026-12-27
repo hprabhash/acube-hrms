@@ -344,6 +344,10 @@ func (Unserved) SetBranchHead(context.Context, SetBranchHeadRequestObject) (SetB
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) SetHeadOffice(context.Context, SetHeadOfficeRequestObject) (SetHeadOfficeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListChangeRequests(context.Context, ListChangeRequestsRequestObject) (ListChangeRequestsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1045,6 +1049,18 @@ func (Unserved) ListPolicyAudienceOptions(context.Context, ListPolicyAudienceOpt
 }
 
 func (Unserved) ListIntegrations(context.Context, ListIntegrationsRequestObject) (ListIntegrationsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListJobOpenings(context.Context, ListJobOpeningsRequestObject) (ListJobOpeningsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateJobOpening(context.Context, CreateJobOpeningRequestObject) (CreateJobOpeningResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateJobOpening(context.Context, UpdateJobOpeningRequestObject) (UpdateJobOpeningResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

@@ -201,6 +201,12 @@ paths:
     $ref: paths/organization.yaml#/branch
   /branches/{branchId}/head:
     $ref: paths/organization.yaml#/branch-head
+  /branches/{branchId}/head-office:
+    $ref: paths/organization.yaml#/branch-head-office
+  /job-openings:
+    $ref: paths/recruitment.yaml#/job-openings
+  /job-openings/{openingId}:
+    $ref: paths/recruitment.yaml#/job-opening
   /departments:
     $ref: paths/organization.yaml#/departments
   /departments/{departmentId}:
@@ -1441,6 +1447,11 @@ x-acube-permission-catalogue:
     {
       description: "Add policy documents, publish each new version as a PDF, see who has not acknowledged and remind them, and set the acknowledgement default, all branches (IMP-176, provisional name).",
       matrix: "Policies (V C E a for hr; V and acknowledge for everyone)",
+    }
+  recruitment.manage:
+    {
+      description: "Add, change, close and reopen the job openings of the branches the grant covers; openings only, never candidates (owner decision D-80 (5)). Held by HR, assignable by an org admin.",
+      matrix: "Organization: job openings (V C E for hr)",
     }
   appraisals.export:
     {

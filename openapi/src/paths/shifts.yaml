@@ -294,6 +294,7 @@ branch-default-shift:
               stateCode: IN-TN
               defaultShiftId: 00000000-0000-7000-8000-00000000e921
               status: active
+              headOffice: true
               version: '"1796962900529432"'
       "404": *r404
       "422": *r422

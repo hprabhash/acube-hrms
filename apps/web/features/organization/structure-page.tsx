@@ -12,8 +12,10 @@ import { MasterDataPanel } from "./masterdata";
 import { OrgChart } from "./org-chart";
 import { listBranches, listDepartments, listDesignations, listMasterLists } from "./org-client";
 import { BranchesPanel, DepartmentsPanel, DesignationsAndGrades, type StructureTab } from "./structure";
+import { JobOpeningsPanel, listJobOpenings, type JobOpening } from "./job-openings";
+import type { Result } from "@/lib/api-result";
 
-export type StructurePageTab = "chart" | StructureTab;
+export type StructurePageTab = "chart" | StructureTab | "openings";
 
 const STRUCTURE_DESCRIPTION =
   "The reporting structure, branches, departments, designations and grades, and the lists forms pick from. A branch's state decides which state rules apply to it.";
@@ -45,12 +47,19 @@ export function StructurePage({
   const [departments, reloadDepartments] = useLoad(() => listDepartments(api), [api]);
   const [designations, reloadDesignations] = useLoad(() => listDesignations(api), [api]);
   const [lists] = useLoad(() => listMasterLists(api), [api]);
+  // D-80 (5): the open openings, read only when the tab is offered (recruitment.manage).
+  const withOpenings = tabs.some((t) => t.id === "openings");
+  const [openings, reloadOpenings] = useLoad(
+    () => (withOpenings ? listJobOpenings(api, "open") : Promise.resolve<Result<{ data: JobOpening[] }>>({ kind: "forbidden" })),
+    [api, withOpenings],
+  );
   const counts: Partial<Record<string, number>> = {
     branches: branches.kind === "ok" ? branches.data.length : undefined,
     departments: departments.kind === "ok" ? departments.data.length : undefined,
     designations: designations.kind === "ok" ? designations.data.length : undefined,
     // The lists and the help desk routing, as the tab's own side list counts them.
     lists: lists.kind === "ok" ? lists.data.data.length + 1 : undefined,
+    openings: openings.kind === "ok" ? openings.data.data.length : undefined,
   };
   const slot = useMemo(
     () => ({
@@ -59,9 +68,10 @@ export function StructurePage({
         reloadBranches();
         reloadDepartments();
         reloadDesignations();
+        if (withOpenings) reloadOpenings();
       },
     }),
-    [el, reloadBranches, reloadDepartments, reloadDesignations],
+    [el, reloadBranches, reloadDepartments, reloadDesignations, withOpenings, reloadOpenings],
   );
   return (
     <HeaderSlotContext.Provider value={slot}>
@@ -80,6 +90,9 @@ export function StructurePage({
         <DesignationsAndGrades key={tab} api={api} canManage={canManage} canManageAll={canManageAll} />
       ) : tab === "lists" ? (
         <MasterDataPanel key={tab} api={api} canManage={canManageAll} />
+      ) : tab === "openings" ? (
+        // D-80 (5): the tab is offered to holders of recruitment.manage only.
+        <JobOpeningsPanel key={tab} api={api} />
       ) : (
         <BranchesPanel key={tab} api={api} canManage={canManage} canSetShift={canSetShift} canOpenHolidays={canOpenHolidays} />
       )}

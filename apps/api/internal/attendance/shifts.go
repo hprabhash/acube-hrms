@@ -452,10 +452,10 @@ func (h *Handlers) SetBranchDefaultShift(ctx context.Context, req api.SetBranchD
 					hours(s.NetMinutes), hours(limit), name, source))
 			}
 		}
-		row := tx.QueryRow(ctx, `SELECT id, code, name, city, state, state_code, default_shift_id, status, updated_at FROM app.app_set_branch_shift($1, $2)`,
+		row := tx.QueryRow(ctx, `SELECT id, code, name, city, state, state_code, default_shift_id, status, is_head_office, updated_at FROM app.app_set_branch_shift($1, $2)`,
 			req.BranchId, req.Body.ShiftId)
 		var status string
-		if err := row.Scan(&br.Id, &br.Code, &br.Name, &br.City, &br.State, &br.StateCode, &br.DefaultShiftId, &status, &v); err != nil {
+		if err := row.Scan(&br.Id, &br.Code, &br.Name, &br.City, &br.State, &br.StateCode, &br.DefaultShiftId, &status, &br.HeadOffice, &v); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return module.NotFound()
 			}

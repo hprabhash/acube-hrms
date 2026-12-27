@@ -1,0 +1,200 @@
+# Shared response sets (YAML anchors; expanded when bundled).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+  public: &public
+    "429": *r429
+    default: *rDefault
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  cursor: &cursor
+    $ref: "../components/common.yaml#/parameters/Cursor"
+  limit: &limit
+    $ref: "../components/common.yaml#/parameters/Limit"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+
+_patchResponses: &patchResponses
+
+_recruitmentManage: &recruitmentManage
+  permission: recruitment.manage
+  scopes: [all, branch]
+  resourceCheck: Openings of the branches the caller's grant covers; others return 404.
+_openingA: &openingA
+  id: 00000000-0000-7000-8000-000000000f01
+  title: Senior Engineer
+  department: { id: 00000000-0000-7000-8000-0000000000a3, name: Engineering }
+  branch: { id: 00000000-0000-7000-8000-0000000000a2, name: Head office A }
+  designation: { id: 00000000-0000-7000-8000-0000000000a4, name: Engineer }
+  positions: 2
+  status: open
+  targetDate: "2027-02-01"
+  createdAt: "2026-12-27T05:30:00Z"
+  closedAt: null
+  version: '"1796962900529420"'
+
+job-openings:
+  get:
+    operationId: listJobOpenings
+    tags: [Organization]
+    summary: List job openings
+    description: >-
+      The job openings of the branches the caller's recruitment.manage grant covers (D-80 (5)),
+      newest first; open ones by default.
+    security: [{ session: [] }]
+    x-acube-authorization: *recruitmentManage
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [open, closed, all]
+          default: open
+    responses:
+      <<: *guarded
+      "200":
+        description: The openings.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/recruitment.yaml#/JobOpeningList"
+            example:
+              data: [*openingA]
+  post:
+    operationId: createJobOpening
+    tags: [Organization]
+    summary: Add a job opening
+    description: >-
+      An open job opening at a branch the caller covers (D-80 (5)): a title, the department, the
+      branch, optionally the designation, 1 to 999 positions and optionally a target date.
+    security: *unsafe
+    x-acube-authorization: *recruitmentManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: job_opening.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/recruitment.yaml#/JobOpeningCreate"
+          example:
+            title: Senior Engineer
+            departmentId: 00000000-0000-7000-8000-0000000000a3
+            branchId: 00000000-0000-7000-8000-0000000000a2
+            designationId: 00000000-0000-7000-8000-0000000000a4
+            positions: 2
+            targetDate: "2027-02-01"
+    responses:
+      <<: *guarded
+      "422": *r422
+      "201":
+        description: The opening.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/recruitment.yaml#/JobOpening"
+            example: *openingA
+job-opening:
+  parameters:
+    - name: openingId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  put:
+    operationId: updateJobOpening
+    tags: [Organization]
+    summary: Change, close or reopen a job opening
+    description: >-
+      Replaces the opening at its version (D-80 (5)); status closed closes it and open opens it
+      again. Never deleted. A move to another branch needs the grant to cover both.
+    security: *unsafe
+    x-acube-authorization: *recruitmentManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: job_opening.updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/recruitment.yaml#/JobOpeningUpdate"
+          example:
+            title: Senior Engineer
+            departmentId: 00000000-0000-7000-8000-0000000000a3
+            branchId: 00000000-0000-7000-8000-0000000000a2
+            designationId: 00000000-0000-7000-8000-0000000000a4
+            positions: 2
+            targetDate: "2027-02-01"
+            status: closed
+    responses:
+      <<: [*guarded]
+      "404": *r404
+      "412": *r412
+      "422": *r422
+      "428": *r428
+      "200":
+        description: The opening.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/recruitment.yaml#/JobOpening"
+            example: *openingA

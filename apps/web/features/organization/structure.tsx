@@ -9,6 +9,8 @@ import { BadgeCheck, CalendarDays, Layers, LayoutGrid, Pencil, Plus, Search } fr
 import type { ApiClient } from "@acube/api-client";
 import { EmptyState, ErrorState, LoadingRows, StatusPill, buttonClass, cardClass, primaryClass, inputClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { Busy } from "@/components/app/busy";
+import { toasts } from "@/components/app/toast";
 import { FilterMenu, type FilterValue } from "@/components/app/filter-menu";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -22,6 +24,7 @@ import {
   listDesignations,
   listGrades,
   setBranchHead,
+  setHeadOffice,
   updateBranch,
   updateDepartment,
   updateDesignation,
@@ -117,6 +120,18 @@ export function BranchesPanel({ api, canManage, canSetShift = false, canOpenHoli
   };
   const ed = useEditor<Branch>();
   const [fresh, setFresh] = useState<Record<string, Branch>>({});
+  const [moving, setMoving] = useState<string | null>(null);
+  // UX-B-026 (D-79): moving the head office changes two branches, so the list is read again.
+  async function makeHeadOffice(b: Branch) {
+    setMoving(b.id);
+    const r = await setHeadOffice(api, b.id, b.version);
+    setMoving(null);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't change the head office", description: failMessage(r) });
+    toasts.success({ title: `${b.name} is the head office`, description: "The branch that was the head office no longer is." });
+    setFresh({});
+    reload();
+  }
   const [headOf, setHeadOf] = useState<Branch | null>(null);
   const fields: FieldSpec[] = [
     { name: "code", label: "Code", required: true, maxLength: 20, upper: true, createOnly: true, hint: "Up to 20 capital letters, digits, - or _. Cannot change later." },
@@ -160,14 +175,21 @@ export function BranchesPanel({ api, canManage, canSetShift = false, canOpenHoli
                   <h2 className="text-[15px] font-semibold break-words text-ac-fg">{b.name}</h2>
                   <p className="text-[13px] break-words text-ac-muted">{[b.city, b.state].filter(Boolean).join(", ") || "No location"}</p>
                 </div>
+                {/* L1090: the "Head office" tag (D-79). */}
+                {b.headOffice && <span className="h-5 shrink-0 rounded-[4px] bg-ac-surface-2 px-[7px] text-[11px] leading-5 font-semibold text-ac-fg-2">Head office</span>}
                 <StatusPill status={b.status} />
               </div>
               {b.summary && (
                 // Z-51b (IMP-347; Organisation.dc.html): the card's figures.
-                <dl className="grid grid-cols-2 border-t border-ac-border text-center">
+                <dl className="grid grid-cols-3 border-t border-ac-border text-center">
                   <div className="flex flex-col-reverse gap-0.5 px-4 py-3">
                     <dt className="text-[12px] text-ac-muted">Active</dt>
                     <dd className="text-[18px] font-semibold text-ac-fg tabular-nums">{b.summary.activePeople}</dd>
+                  </div>
+                  {/* D-80 (5): the positions of the branch's open job openings. */}
+                  <div className="flex flex-col-reverse gap-0.5 border-l border-ac-border px-4 py-3">
+                    <dt className="text-[12px] text-ac-muted">Open roles</dt>
+                    <dd className="text-[18px] font-semibold text-ac-fg tabular-nums">{b.summary.openPositions}</dd>
                   </div>
                   <div className="flex flex-col-reverse gap-0.5 border-l border-ac-border px-4 py-3">
                     <dt className="text-[12px] text-ac-muted">Holidays</dt>
@@ -223,6 +245,19 @@ export function BranchesPanel({ api, canManage, canSetShift = false, canOpenHoli
                   )}
                   {canManage && (
                     <span className="ml-auto flex flex-wrap gap-2">
+                      {!b.headOffice && b.status === "active" && (
+                        <button
+                          type="button"
+                          className={cn(buttonClass, "h-7 px-2.5 text-[12px]")}
+                          aria-label={`Make ${b.name} the head office`}
+                          disabled={moving !== null}
+                          onClick={() => void makeHeadOffice(b)}
+                        >
+                          <Busy busy={moving === b.id} label="Changing…">
+                            Make head office
+                          </Busy>
+                        </button>
+                      )}
                       <button type="button" className={cn(buttonClass, "h-7 px-2.5 text-[12px]")} aria-label={`Change head of ${b.name}`} onClick={() => setHeadOf(b)}>
                         Change head
                       </button>
