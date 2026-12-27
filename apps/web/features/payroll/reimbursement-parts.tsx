@@ -12,6 +12,7 @@ import type { TabIconName } from "@/components/app/tab-icons";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { buttonClass, cardClass, dangerClass, FormDialog, IconTip, inputClass, TabCount, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
+import { SortMenu, sortRows, type SortKey, type SortValue } from "@/components/app/sort-menu";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { goToSignIn } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
@@ -81,6 +82,22 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
 
 /** A claim's shown status: Paid is a verified claim whose payroll run is paid (IMP-112). */
 export type Shown = Claim["status"] | "paid";
+const CLAIM_SORTS = [
+  { value: "list", label: "List order" },
+  { value: "employee", label: "Employee" },
+  { value: "type", label: "Claim type" },
+  { value: "date", label: "Date" },
+  { value: "amount", label: "Amount" },
+  { value: "status", label: "Status" },
+];
+const CLAIM_SORT_KEYS: Record<string, SortKey<ClaimRow>> = {
+  employee: (r) => r.employee?.name,
+  type: (r) => r.claim.type.name,
+  date: (r) => r.claim.expenseDate,
+  amount: (r) => Number(r.claim.value),
+  status: (r) => shownStatus(r.claim),
+};
+
 export const shownStatus = (c: Claim): Shown => (c.status === "verified" && c.paidPeriod ? "paid" : c.status);
 
 // The design's tones (ST, L2292); Withdrawn is a project addition, neutral.
@@ -234,7 +251,10 @@ export function ClaimsTable({
 }) {
   const [q, setQ] = useState("");
   const [seg, setSeg] = useState<Segment>("all");
-  const shown = useMemo(() => rows.filter((r) => inSegment(r.claim, seg) && matches(r, q)), [rows, seg, q]);
+  // UX-D-036: Sort over the claims loaded; "List order" keeps the API's.
+  const [sort, setSort] = useState<SortValue>({ by: "list", dir: "asc" });
+  const sorts = withEmployee ? CLAIM_SORTS : CLAIM_SORTS.filter((o) => o.value !== "employee");
+  const shown = useMemo(() => sortRows(rows.filter((r) => inSegment(r.claim, seg) && matches(r, q)), sort, CLAIM_SORT_KEYS), [rows, seg, q, sort]);
   const count = (s: Segment) => rows.filter((r) => inSegment(r.claim, s)).length;
   return (
     <section aria-labelledby={`${id}-h`} className={cn(cardClass, "overflow-hidden shadow-xs")}>
@@ -246,6 +266,7 @@ export function ClaimsTable({
           <Search aria-hidden="true" className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ac-muted" />
           <input type="search" aria-label="Search claims" placeholder="Search claims" value={q} onChange={(e) => setQ(e.target.value)} className={cn(inputClass, "h-8 w-[250px] pl-8 text-[13px] max-[720px]:w-full")} />
         </span>
+        <SortMenu options={sorts} value={sort} onChange={setSort} />
         {withSegment && (
           <RadioGroup aria-label="Status" className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0">
             {SEGMENTS.map(([s, words]) => (

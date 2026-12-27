@@ -8,13 +8,14 @@
 // under review) and Reject (from under review or needs info) with a reason; Undo a verified or
 // rejected proof; never one's own. Deviations recorded in IMP-138 as built (IMP-074 rule): no
 // "Send reminders" or "Push to payroll" (no API; verification marks a computed run stale), no
-// Sort, Group or card view, the section filter is a select, and the Document tab lists the files
-// to download instead of a preview.
+// Group or card view, the section filter is a select, and the Document tab lists the files to
+// download instead of a preview. Sort (UX-D-036) orders the proofs loaded; none keeps the API's order.
 import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronUp, CircleAlert, Download, Info, Mail, Search, Send, TriangleAlert, Undo2 } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, buttonClass, cardClass, EmptyState, ErrorState, FormDialog, IconTip, inputClass, LoadingRows, PageHeader, primaryClass, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
+import { SortMenu, sortRows, type SortKey, type SortValue } from "@/components/app/sort-menu";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
@@ -205,12 +206,36 @@ export function TaxProofVerification({ api, canDecide, canPush = false, selfId, 
 
 const th = "px-3 py-2 font-semibold";
 
+// UX-D-036: "Queue order" is the API's; the rest sort the proofs loaded.
+const PROOF_SORTS = [
+  { value: "queue", label: "Queue order" },
+  { value: "name", label: "Employee" },
+  { value: "section", label: "Section" },
+  { value: "declared", label: "Declared" },
+  { value: "claimed", label: "Proof" },
+  { value: "verified", label: "Verified" },
+  { value: "status", label: "Status" },
+];
+const amount = (v: string | null | undefined) => (v ? Number(v) : null);
+const PROOF_SORT_KEYS: Record<string, SortKey<Row>> = {
+  name: (r) => r.employee.name,
+  section: (r) => SECTION_WORDS[r.section].label,
+  declared: (r) => amount(r.declared),
+  claimed: (r) => amount(r.claimed),
+  verified: (r) => amount(r.verified),
+  status: (r) => r.status,
+};
+
 function ProofTable({ rows, onOpen }: { rows: readonly Row[]; onOpen: (r: Row, shown: readonly Row[]) => void }) {
   const id = useId();
   const [q, setQ] = useState("");
   const [seg, setSeg] = useState<Segment>("review");
   const [section, setSection] = useState<Section | "">("");
-  const shown = useMemo(() => rows.filter((r) => inSegment(r.status, seg) && (!section || r.section === section) && matches(r, q)), [rows, seg, section, q]);
+  const [sort, setSort] = useState<SortValue>({ by: "queue", dir: "asc" });
+  const shown = useMemo(
+    () => sortRows(rows.filter((r) => inSegment(r.status, seg) && (!section || r.section === section) && matches(r, q)), sort, PROOF_SORT_KEYS),
+    [rows, seg, section, q, sort],
+  );
   const count = (s: Segment) => rows.filter((r) => inSegment(r.status, s)).length;
 
   return (
@@ -243,6 +268,7 @@ function ProofTable({ rows, onOpen }: { rows: readonly Row[]; onOpen: (r: Row, s
             ))}
           </select>
         </span>
+        <SortMenu options={PROOF_SORTS} value={sort} onChange={setSort} />
         <RadioGroup aria-label="Status" className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0">
           {SEGMENTS.map(([s, words]) => (
             <button

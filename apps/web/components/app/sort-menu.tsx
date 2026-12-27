@@ -52,3 +52,25 @@ export function TableToolbar({ label, tools, end }: { label: string; tools: Reac
     </div>
   );
 }
+
+/** A sort key's value for a row: text compares by the reader's collation, numbers by size; a blank
+ * (null or undefined) sorts after every value in either direction. */
+export type SortKey<T> = (row: T) => string | number | null | undefined;
+
+/** Sorts rows already loaded by the field picked (UX-D-036): a copy, stable, so equal rows keep the
+ * order the API gave them. An unknown field leaves the order as it is. */
+export function sortRows<T>(rows: readonly T[], value: SortValue, keys: Record<string, SortKey<T>>): T[] {
+  const key = keys[value.by];
+  if (!key) return [...rows];
+  const sign = value.dir === "desc" ? -1 : 1;
+  return rows
+    .map((row, i) => ({ row, i, k: key(row) }))
+    .sort((a, b) => {
+      const blankA = a.k === null || a.k === undefined || a.k === "";
+      const blankB = b.k === null || b.k === undefined || b.k === "";
+      if (blankA || blankB) return blankA === blankB ? a.i - b.i : blankA ? 1 : -1;
+      const c = typeof a.k === "number" && typeof b.k === "number" ? a.k - b.k : String(a.k).localeCompare(String(b.k), "en-IN", { numeric: true, sensitivity: "base" });
+      return c !== 0 ? sign * c : a.i - b.i;
+    })
+    .map((x) => x.row);
+}

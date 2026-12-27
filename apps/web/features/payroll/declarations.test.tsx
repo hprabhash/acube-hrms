@@ -205,6 +205,19 @@ describe("TaxDeclarations", () => {
     expect(screen.getByText("No declarations match.")).toBeTruthy();
   });
 
+  it("sorts the declarations loaded by the field picked, the API's employee code first (UX-D-036)", async () => {
+    render(<TaxDeclarations api={api().api} {...props} />);
+    await screen.findByRole("rowheader", { name: /Asha A/ });
+    const names = () => screen.getAllByRole("rowheader").map((r) => r.textContent?.match(/^[A-Za-z]+ [A-Z]/)?.[0]);
+    const before = names();
+    await userEvent.click(screen.getByRole("button", { name: "Sort: Employee code, ascending" }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Name" }));
+    expect(names()).toEqual([...before].sort());
+    await userEvent.click(screen.getByRole("button", { name: "Sort: Name, ascending" }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Descending" }));
+    expect(names()).toEqual([...before].sort().reverse());
+  });
+
   it("opens a declaration in a sheet, read-only, and moves to the next", async () => {
     const f = api();
     render(<TaxDeclarations api={f.api} {...props} />);

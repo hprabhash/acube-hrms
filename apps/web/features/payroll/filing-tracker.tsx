@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { Calendar, Landmark } from "lucide-react";
 import { saveFile } from "@/lib/save-file";
 import { FilterMenu, type FilterValue } from "@/components/app/filter-menu";
+import { SortMenu, sortRows, type SortKey, type SortValue } from "@/components/app/sort-menu";
 import { dayWords } from "@/features/exits/exits-logic";
 import { money } from "./payroll-logic";
 import { Kpi, Kpis } from "./payroll-reports";
@@ -51,12 +52,30 @@ const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct
 const dayMonth = (d: string) => `${Number(d.slice(8, 10))} ${MON[Number(d.slice(5, 7)) - 1]}`;
 const sumRupees = (xs: string[]) => (xs.reduce((s, x) => s + Math.round(Number(x) * 100), 0) / 100).toFixed(2);
 
+const FILING_SORTS = [
+  { value: "due", label: "Due date" },
+  { value: "name", label: "Filing" },
+  { value: "authority", label: "Authority" },
+  { value: "amount", label: "Amount" },
+  { value: "status", label: "Status" },
+];
+/** Status sorts by what needs doing first: overdue, then due, then filed; the due date breaks ties. */
+const filingSortKeys = (today: string): Record<string, SortKey<StatutoryFiling>> => ({
+  due: (f) => f.dueDate,
+  name: (f) => f.name,
+  authority: (f) => f.authority,
+  amount: (f) => (f.deducted ? Number(f.deducted) : null),
+  status: (f) => (f.record ? 2 : f.dueDate < today ? 0 : 1),
+});
+
 export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today: string; canRecord: boolean }) {
   const year = taxYearStart(today);
   const [state, setState] = useState<Result<FilingList> | null>(null);
   const [tab, setTab] = useState<Tab>("due");
   // UX-D-036: the authority filter is the kit's Filter menu, left of the status segment.
   const [filters, setFilters] = useState<FilterValue>({});
+  // UX-D-036: Sort over the year's filings (one answer), by due date first as the API sends them.
+  const [sort, setSort] = useState<SortValue>({ by: "due", dir: "asc" });
   const [marking, setMarking] = useState<StatutoryFiling | null>(null);
   const [removing, setRemoving] = useState<StatutoryFiling | null>(null);
 
@@ -84,7 +103,11 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
   const onTime = filed.filter((f) => f.record && f.record.filedOn <= f.dueDate);
   const paid = filed.filter((f) => f.record?.filedOn.slice(0, 7) === month && f.record.paid).map((f) => f.record?.paid ?? "0");
   const authorities = [...new Set(all.map((f) => f.authority))].sort();
-  const shown = all.filter((f) => (tab === "all" || (tab === "filed") === !!f.record) && (!filters.authority?.length || filters.authority.includes(f.authority)));
+  const shown = sortRows(
+    all.filter((f) => (tab === "all" || (tab === "filed") === !!f.record) && (!filters.authority?.length || filters.authority.includes(f.authority))),
+    sort,
+    filingSortKeys(today),
+  );
   const counts: Record<Tab, number> = { due: open.length, filed: filed.length, all: all.length };
 
   return (
@@ -121,6 +144,7 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
             )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
             <FilterMenu
               fields={[
                 {
@@ -133,6 +157,8 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
               value={filters}
               onChange={setFilters}
             />
+            <SortMenu options={FILING_SORTS} value={sort} onChange={setSort} />
+            </div>
             <Tabs tab={tab} counts={counts} onPick={setTab} />
           </div>
         </div>

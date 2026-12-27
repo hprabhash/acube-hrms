@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { SortMenu, TableToolbar } from "@/components/app/sort-menu";
+import { SortMenu, TableToolbar, sortRows } from "@/components/app/sort-menu";
 
 const options = [
   { value: "name", label: "Name" },
@@ -38,5 +38,33 @@ describe("TableToolbar", () => {
     render(<TableToolbar label="Employees tools" tools={<button type="button">Filter</button>} end={<span>All</span>} />);
     const bar = screen.getByRole("toolbar", { name: "Employees tools" });
     expect(bar.textContent).toBe("FilterAll");
+  });
+});
+
+describe("sortRows (UX-D-036)", () => {
+  type R = { id: number; name: string; amount: number | null };
+  const rows: R[] = [
+    { id: 1, name: "item 10", amount: 5 },
+    { id: 2, name: "Item 2", amount: null },
+    { id: 3, name: "item 1", amount: 5 },
+    { id: 4, name: "Item 3", amount: 2 },
+  ];
+  const keys = { name: (r: R) => r.name, amount: (r: R) => r.amount };
+  const ids = (xs: R[]) => xs.map((x) => x.id);
+
+  it("orders text naturally and ignoring case, both ways", () => {
+    expect(ids(sortRows(rows, { by: "name", dir: "asc" }, keys))).toEqual([3, 2, 4, 1]);
+    expect(ids(sortRows(rows, { by: "name", dir: "desc" }, keys))).toEqual([1, 4, 2, 3]);
+  });
+
+  it("keeps blanks last either way and equal rows in their given order", () => {
+    expect(ids(sortRows(rows, { by: "amount", dir: "asc" }, keys))).toEqual([4, 1, 3, 2]);
+    expect(ids(sortRows(rows, { by: "amount", dir: "desc" }, keys))).toEqual([1, 3, 4, 2]);
+  });
+
+  it("leaves the order as given for a field with no key, and never changes the input", () => {
+    expect(ids(sortRows(rows, { by: "api", dir: "desc" }, keys))).toEqual([1, 2, 3, 4]);
+    sortRows(rows, { by: "name", dir: "asc" }, keys);
+    expect(ids(rows)).toEqual([1, 2, 3, 4]);
   });
 });

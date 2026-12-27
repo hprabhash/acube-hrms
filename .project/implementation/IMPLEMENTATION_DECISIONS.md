@@ -9149,3 +9149,9 @@ The same run found two more stale pinned lists, both updated with a comment:
 - **Web:** a checkbox on each submitted request the caller may decide (never their own, never one past submitted) and Select all for those on screen; the kit's selection bar with Approve and Reject; one dialog for the note or the reason; a toast with the count and the names of any refused.
 - **Generated names:** the new `refused` outcome made oapi-codegen prefix the approvals bulk result's constants (`ApprovalBulkResultDataOutcomeDecided`, `...Refused`); approvals.go uses those names. No wire change.
 - **Tests:** Go TestAssetRequestBulkAdvance, the assets, approvals and contract packages; web ux-e-120-bulk-requests; e2e asset requests (the mock answers GETs only, so the browser step stops at the dialog), desktop and mobile.
+
+## IMP-404: Sort on the payroll tables (UX-D-036)
+
+- The kit's SortMenu now stands beside Filter on Declarations, the filing tracker, Proof verification and the reimbursement claims tables, as the design's `.tblbar` has it. Each table loads its rows in one answer, so the sort runs over the rows loaded, through a new kit helper `sortRows` (components/app/sort-menu.tsx): stable, text by natural, case-blind collation, numbers by size, blanks last in either direction.
+- The default is the order the API gives, named for what it is: Declarations by employee code, filings by due date, and "Queue order" / "List order" for proofs and claims, whose API order is not one field. Filing status sorts by what needs doing first (overdue, due, filed), ties by due date.
+- Tests: sort-menu (sortRows), declarations (Name, Descending); payroll web tests; e2e payroll, statutory filings and tax proofs, desktop and mobile.

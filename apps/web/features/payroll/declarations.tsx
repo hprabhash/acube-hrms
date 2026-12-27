@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toasts } from "@/components/app/toast";
 import { CalendarDays, ChevronDown, ChevronUp, Save, Scale, Search, Send } from "lucide-react";
 import { FilterMenu, type FilterValue } from "@/components/app/filter-menu";
+import { SortMenu, sortRows, type SortKey, type SortValue } from "@/components/app/sort-menu";
 import { RadioGroup } from "@/components/app/radio-group";
 import type { ApiClient } from "@acube/api-client";
 import {
@@ -120,6 +121,8 @@ export function TaxDeclarations({
   const [q, setQ] = useState("");
   // UX-D-036: the regime filter is the kit's Filter menu (Regime: New, Old, with counts).
   const [filters, setFilters] = useState<FilterValue>({});
+  // UX-D-036: Sort over the declarations loaded (the year's, in one answer), the API's employee code first.
+  const [sort, setSort] = useState<SortValue>({ by: "code", dir: "asc" });
   const [open, setOpen] = useState<string | null>(null);
   const [windowOpen, setWindowOpen] = useState(false);
   const [reminding, setReminding] = useState(false);
@@ -142,16 +145,20 @@ export function TaxDeclarations({
   const shown = useMemo(() => {
     if (!data) return [];
     const needle = q.trim().toLowerCase();
-    return data.data.filter(
-      (d) =>
-        (tab === "all" || d.status === tab) &&
-        (!filters.regime?.length || filters.regime.includes(d.regime ?? "")) &&
-        (!needle ||
-          `${d.employee.name} ${d.employee.code}`
-            .toLowerCase()
-            .includes(needle)),
+    return sortRows(
+      data.data.filter(
+        (d) =>
+          (tab === "all" || d.status === tab) &&
+          (!filters.regime?.length || filters.regime.includes(d.regime ?? "")) &&
+          (!needle ||
+            `${d.employee.name} ${d.employee.code}`
+              .toLowerCase()
+              .includes(needle)),
+      ),
+      sort,
+      DECLARATION_SORT_KEYS,
     );
-  }, [data, q, tab, filters]);
+  }, [data, q, tab, filters, sort]);
 
   if (state.kind === "loading")
     return <LoadingRows rows={5} label="Loading tax declarations" />;
@@ -294,6 +301,7 @@ export function TaxDeclarations({
                 value={filters}
                 onChange={setFilters}
               />
+              <SortMenu options={DECLARATION_SORTS} value={sort} onChange={setSort} />
             </div>
             {/* UX-F-023: a filter, not tabs (no panels): the export's .tseg as a radio group. */}
             <RadioGroup
@@ -416,6 +424,23 @@ export function TaxDeclarations({
     </div>
   );
 }
+
+const DECLARATION_SORTS = [
+  { value: "code", label: "Employee code" },
+  { value: "name", label: "Name" },
+  { value: "regime", label: "Regime" },
+  { value: "declared", label: "Deductions" },
+  { value: "status", label: "Status" },
+  { value: "updated", label: "Updated" },
+];
+const DECLARATION_SORT_KEYS: Record<string, SortKey<Item>> = {
+  code: (d) => d.employee.code,
+  name: (d) => d.employee.name,
+  regime: (d) => d.regime,
+  declared: (d) => (paise(d.declared) ? Number(d.declared) : null),
+  status: (d) => d.status,
+  updated: (d) => d.updatedAt,
+};
 
 type SheetState =
   | { kind: "loading" }
