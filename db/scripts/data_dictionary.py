@@ -25,7 +25,7 @@ GROUPS = [
      "leave_year_closing_lines work_from_home_requests leave_encashment_requests"),
     ("Assets", "assets asset_requests asset_custody asset_settings accessory_categories accessory_items accessory_assignments software_licences licence_seats asset_maintenance accessory_part_returns"),
     ("Payroll", "payroll_settings salary_components salary_structures salary_structure_lines grade_ctc_bands employee_salaries "
-     "employee_salary_lines payroll_runs payroll_run_lines payroll_run_line_items payroll_run_line_salaries payroll_run_lop "
+     "employee_salary_lines payroll_runs payroll_report_schedules payroll_run_lines payroll_run_line_items payroll_run_line_salaries payroll_run_lop "
      "payroll_run_variable payroll_run_arrears payroll_run_leave_adjustments payroll_run_leave_encashments payroll_run_holds payroll_hold_releases payroll_run_unlocks payroll_bank_advices payroll_ytd_openings "
      "payroll_bank_advice_payments statutory_output_settings statutory_filing_records statutory_rule_versions statutory_rule_confirmations "
      "statutory_format_confirmations"),
@@ -108,6 +108,8 @@ DATA_CLASS.update({
     "employee_documents": "Personal (contents may be Sensitive)",
     # UX-D-023 (D-80 (11)): HR unlocking an approved month's attendance, with the reason.
     "attendance_unlocks": "Internal (who unlocked or locked again, and the reason, are Personal)",
+    # UX-D-032 (D-81 (2)): a person's own payroll report email schedule; no figures.
+    "payroll_report_schedules": "Internal",
     "tax_proof_files": "Personal (contents may be Sensitive)",
     "reimbursement_claim_files": "Personal (contents may be Sensitive)",
     "leave_request_files": "Personal (contents may be Sensitive: a medical certificate)",

@@ -34301,6 +34301,207 @@
     }
    }
   },
+  "/payroll/report-schedules": {
+   "get": {
+    "operationId": "listMyPayrollReportSchedules",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "My payroll report email schedules",
+    "description": "The caller's schedules of payroll report reminder emails (UX-D-032; D-81 (2)), each a sign-in link, never the figures.",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "The caller's own schedules only. Setting one needs the report itself for every branch: payroll.runs.view (or manage, approve) for register, department and ytd; payroll.salary.view (or salary.manage, settings.manage) for structure, declarations and gratuity (403 otherwise). The worker sends only while the owner still holds it."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The caller's schedules.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PayrollReportScheduleList"
+        },
+        "example": {
+         "data": [
+          {
+           "report": "register",
+           "frequency": "monthly",
+           "weekday": null,
+           "monthDay": 2,
+           "nextRunOn": "2027-01-02",
+           "lastSentOn": "2026-12-02"
+          }
+         ],
+         "emailReady": true
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/report-schedules/{report}": {
+   "parameters": [
+    {
+     "name": "report",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "$ref": "#/components/schemas/PayrollReportName"
+     }
+    }
+   ],
+   "put": {
+    "operationId": "setPayrollReportSchedule",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Schedule a payroll report's email",
+    "description": "Sets (or changes) the caller's schedule of the report's reminder email: weekly on a weekday or monthly on a day (1 to 28); the first goes on the next such day after today. 403 without the report's permission for every branch; 422 /weekday or /monthDay required or not_allowed for the frequency. Audited as payroll_report.schedule_set.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "The caller's own schedules only. Setting one needs the report itself for every branch: payroll.runs.view (or manage, approve) for register, department and ytd; payroll.salary.view (or salary.manage, settings.manage) for structure, declarations and gratuity (403 otherwise). The worker sends only while the owner still holds it."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "payroll_report.schedule_set",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PayrollReportSchedulePut"
+       },
+       "example": {
+        "frequency": "weekly",
+        "weekday": 1
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The schedule.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PayrollReportSchedule"
+        },
+        "example": {
+         "report": "register",
+         "frequency": "weekly",
+         "weekday": 1,
+         "monthDay": null,
+         "nextRunOn": "2027-01-04",
+         "lastSentOn": null
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "removePayrollReportSchedule",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Stop a payroll report's email",
+    "description": "Removes the caller's schedule of the report. 404 when there is none. Audited as payroll_report.schedule_removed.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "The caller's own schedules only. Setting one needs the report itself for every branch: payroll.runs.view (or manage, approve) for register, department and ytd; payroll.salary.view (or salary.manage, settings.manage) for structure, declarations and gratuity (403 otherwise). The worker sends only while the owner still holds it."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "payroll_report.schedule_removed",
+    "responses": {
+     "204": {
+      "description": "Removed.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/payroll/reports/exports": {
    "post": {
     "operationId": "exportPayrollReport",
@@ -91300,6 +91501,126 @@
       "items": {
        "$ref": "#/components/schemas/YearToDateMonth"
       }
+     }
+    }
+   },
+   "PayrollReportName": {
+    "type": "string",
+    "enum": [
+     "register",
+     "department",
+     "structure",
+     "declarations",
+     "ytd",
+     "gratuity"
+    ],
+    "x-enum-varnames": [
+     "PayrollReportRegister",
+     "PayrollReportDepartment",
+     "PayrollReportStructure",
+     "PayrollReportDeclarations",
+     "PayrollReportYtd",
+     "PayrollReportGratuity"
+    ],
+    "description": "A payroll report tab (UX-D-032)."
+   },
+   "PayrollReportFrequency": {
+    "type": "string",
+    "enum": [
+     "weekly",
+     "monthly"
+    ],
+    "x-enum-varnames": [
+     "PayrollReportWeekly",
+     "PayrollReportMonthly"
+    ]
+   },
+   "PayrollReportSchedule": {
+    "type": "object",
+    "required": [
+     "report",
+     "frequency",
+     "weekday",
+     "monthDay",
+     "nextRunOn",
+     "lastSentOn"
+    ],
+    "description": "The caller's schedule of a payroll report's reminder email (UX-D-032; owner decision D-81 (2)): a sign-in link to the report, never the figures, to the caller alone; weekly on a weekday (1 Monday to 7 Sunday) or monthly on a day (1 to 28).",
+    "properties": {
+     "report": {
+      "$ref": "#/components/schemas/PayrollReportName"
+     },
+     "frequency": {
+      "$ref": "#/components/schemas/PayrollReportFrequency"
+     },
+     "weekday": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 1,
+      "maximum": 7
+     },
+     "monthDay": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 1,
+      "maximum": 28
+     },
+     "nextRunOn": {
+      "type": "string",
+      "format": "date"
+     },
+     "lastSentOn": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     }
+    }
+   },
+   "PayrollReportScheduleList": {
+    "type": "object",
+    "required": [
+     "data",
+     "emailReady"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PayrollReportSchedule"
+      }
+     },
+     "emailReady": {
+      "type": "boolean",
+      "description": "Whether the company sends email; until it does, the schedules wait (their in-app notice still comes)."
+     }
+    }
+   },
+   "PayrollReportSchedulePut": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "frequency"
+    ],
+    "description": "Weekly needs a weekday, monthly a month day; the other is left out.",
+    "properties": {
+     "frequency": {
+      "$ref": "#/components/schemas/PayrollReportFrequency"
+     },
+     "weekday": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 7
+     },
+     "monthDay": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 28
      }
     }
    },

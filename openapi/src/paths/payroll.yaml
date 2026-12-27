@@ -2496,3 +2496,90 @@ tax-declaration-reminders:
               $ref: "../components/reminders.yaml#/ReminderResult"
             example: { reminded: 12, alreadyToday: 3, notPending: 0 }
       "422": *r422
+_reportSchedule: &reportSchedule
+  permission: self
+  scopes: [own]
+  resourceCheck: >-
+    The caller's own schedules only. Setting one needs the report itself for every branch:
+    payroll.runs.view (or manage, approve) for register, department and ytd; payroll.salary.view (or
+    salary.manage, settings.manage) for structure, declarations and gratuity (403 otherwise). The
+    worker sends only while the owner still holds it.
+report-schedules:
+  get:
+    operationId: listMyPayrollReportSchedules
+    tags: [Payroll]
+    summary: My payroll report email schedules
+    description: The caller's schedules of payroll report reminder emails (UX-D-032; D-81 (2)), each a sign-in link, never the figures.
+    x-acube-authorization: *reportSchedule
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The caller's schedules.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollReportScheduleList"
+            example:
+              data:
+                - { report: register, frequency: monthly, weekday: null, monthDay: 2, nextRunOn: "2027-01-02", lastSentOn: "2026-12-02" }
+              emailReady: true
+report-schedule:
+  parameters:
+    - name: report
+      in: path
+      required: true
+      schema:
+        $ref: "../components/payroll.yaml#/PayrollReportName"
+  put:
+    operationId: setPayrollReportSchedule
+    tags: [Payroll]
+    summary: Schedule a payroll report's email
+    description: >-
+      Sets (or changes) the caller's schedule of the report's reminder email: weekly on a weekday or
+      monthly on a day (1 to 28); the first goes on the next such day after today. 403 without the
+      report's permission for every branch; 422 /weekday or /monthDay required or not_allowed for the
+      frequency. Audited as payroll_report.schedule_set.
+    security: *unsafe
+    x-acube-authorization: *reportSchedule
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: payroll_report.schedule_set
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/PayrollReportSchedulePut"
+          example: { frequency: weekly, weekday: 1 }
+    responses:
+      <<: *guarded
+      "200":
+        description: The schedule.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollReportSchedule"
+            example: { report: register, frequency: weekly, weekday: 1, monthDay: null, nextRunOn: "2027-01-04", lastSentOn: null }
+      "404": *r404
+      "422": *r422
+  delete:
+    operationId: removePayrollReportSchedule
+    tags: [Payroll]
+    summary: Stop a payroll report's email
+    description: Removes the caller's schedule of the report. 404 when there is none. Audited as payroll_report.schedule_removed.
+    security: *unsafe
+    x-acube-authorization: *reportSchedule
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: payroll_report.schedule_removed
+    responses:
+      <<: *guarded
+      "204":
+        description: Removed.
+        headers: *requestId
+      "404": *r404

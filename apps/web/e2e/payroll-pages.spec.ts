@@ -84,6 +84,13 @@ test("payroll reports", async ({ page }, info) => {
   await expect(main.getByRole("radiogroup", { name: "Month" }).getByRole("radio", { name: /^Diwali bonus/ })).toHaveAttribute("aria-checked", "true");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-reports-register.png`, fullPage: true });
+  // UX-D-032 (D-81 (2)): Schedule email opens with the person's schedule of the report on screen.
+  await main.getByRole("button", { name: "Schedule email" }).click();
+  const schedule = page.getByRole("dialog", { name: "Schedule email: Salary register" });
+  await expect(schedule.getByText("Emailed on the 2nd of each month. Next on 2 Jan 2027.")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-reports-schedule.png`, fullPage: true });
+  await schedule.getByRole("button", { name: "Cancel" }).click();
 
   for (const [tab, check, shot] of [
     ["Cost by department", main.getByRole("rowheader", { name: "No department" }), "department"],

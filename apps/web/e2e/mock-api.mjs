@@ -3024,6 +3024,11 @@ Object.assign(LISTS, {
       },
     ],
   },
+  // UX-D-032 (D-81 (2)): the payroll person's report email schedules.
+  "/api/v1/payroll/report-schedules": {
+    data: [{ report: "register", frequency: "monthly", weekday: null, monthDay: 2, nextRunOn: "2027-01-02", lastSentOn: "2026-12-02" }],
+    emailReady: true,
+  },
   // Payroll (IMP-081): a computed run with problems, a long name and every flag.
   "/api/v1/payroll/runs": {
     data: [

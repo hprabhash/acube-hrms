@@ -8413,6 +8413,52 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/report-schedules": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My payroll report email schedules
+         * @description The caller's schedules of payroll report reminder emails (UX-D-032; D-81 (2)), each a sign-in link, never the figures.
+         */
+        readonly get: operations["listMyPayrollReportSchedules"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/report-schedules/{report}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly report: components["schemas"]["PayrollReportName"];
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Schedule a payroll report's email
+         * @description Sets (or changes) the caller's schedule of the report's reminder email: weekly on a weekday or monthly on a day (1 to 28); the first goes on the next such day after today. 403 without the report's permission for every branch; 422 /weekday or /monthDay required or not_allowed for the frequency. Audited as payroll_report.schedule_set.
+         */
+        readonly put: operations["setPayrollReportSchedule"];
+        readonly post?: never;
+        /**
+         * Stop a payroll report's email
+         * @description Removes the caller's schedule of the report. 404 when there is none. Audited as payroll_report.schedule_removed.
+         */
+        readonly delete: operations["removePayrollReportSchedule"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/reports/department-cost": {
         readonly parameters: {
             readonly query?: never;
@@ -18939,6 +18985,35 @@ export type components = {
             readonly runId?: string;
             /** @description The year the tax year starts in. */
             readonly taxYear?: number;
+        };
+        /** @enum {string} */
+        readonly PayrollReportFrequency: "weekly" | "monthly";
+        /**
+         * @description A payroll report tab (UX-D-032).
+         * @enum {string}
+         */
+        readonly PayrollReportName: "register" | "department" | "structure" | "declarations" | "ytd" | "gratuity";
+        /** @description The caller's schedule of a payroll report's reminder email (UX-D-032; owner decision D-81 (2)): a sign-in link to the report, never the figures, to the caller alone; weekly on a weekday (1 Monday to 7 Sunday) or monthly on a day (1 to 28). */
+        readonly PayrollReportSchedule: {
+            readonly frequency: components["schemas"]["PayrollReportFrequency"];
+            /** Format: date */
+            readonly lastSentOn: string | null;
+            readonly monthDay: number | null;
+            /** Format: date */
+            readonly nextRunOn: string;
+            readonly report: components["schemas"]["PayrollReportName"];
+            readonly weekday: number | null;
+        };
+        readonly PayrollReportScheduleList: {
+            readonly data: readonly components["schemas"]["PayrollReportSchedule"][];
+            /** @description Whether the company sends email; until it does, the schedules wait (their in-app notice still comes). */
+            readonly emailReady: boolean;
+        };
+        /** @description Weekly needs a weekday, monthly a month day; the other is left out. */
+        readonly PayrollReportSchedulePut: {
+            readonly frequency: components["schemas"]["PayrollReportFrequency"];
+            readonly monthDay?: number;
+            readonly weekday?: number;
         };
         readonly PayrollRun: {
             /** Format: date-time */
@@ -54931,6 +55006,120 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyPayrollReportSchedules: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The caller's schedules. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "report": "register",
+                     *           "frequency": "monthly",
+                     *           "weekday": null,
+                     *           "monthDay": 2,
+                     *           "nextRunOn": "2027-01-02",
+                     *           "lastSentOn": "2026-12-02"
+                     *         }
+                     *       ],
+                     *       "emailReady": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollReportScheduleList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setPayrollReportSchedule: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly report: components["schemas"]["PayrollReportName"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "frequency": "weekly",
+                 *       "weekday": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PayrollReportSchedulePut"];
+            };
+        };
+        readonly responses: {
+            /** @description The schedule. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "report": "register",
+                     *       "frequency": "weekly",
+                     *       "weekday": 1,
+                     *       "monthDay": null,
+                     *       "nextRunOn": "2027-01-04",
+                     *       "lastSentOn": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollReportSchedule"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removePayrollReportSchedule: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly report: components["schemas"]["PayrollReportName"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Removed. */
+            readonly 204: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

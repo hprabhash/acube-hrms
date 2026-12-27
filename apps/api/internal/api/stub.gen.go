@@ -1952,6 +1952,18 @@ func (Unserved) VerifyPayrollReimbursement(context.Context, VerifyPayrollReimbur
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListMyPayrollReportSchedules(context.Context, ListMyPayrollReportSchedulesRequestObject) (ListMyPayrollReportSchedulesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemovePayrollReportSchedule(context.Context, RemovePayrollReportScheduleRequestObject) (RemovePayrollReportScheduleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetPayrollReportSchedule(context.Context, SetPayrollReportScheduleRequestObject) (SetPayrollReportScheduleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetPayrollDepartmentCost(context.Context, GetPayrollDepartmentCostRequestObject) (GetPayrollDepartmentCostResponseObject, error) {
 	return nil, ErrNotImplemented
 }

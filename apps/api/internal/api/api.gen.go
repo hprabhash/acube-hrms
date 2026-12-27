@@ -3729,6 +3729,54 @@ func (e PayrollReportExportRequestReport) Valid() bool {
 	}
 }
 
+// Defines values for PayrollReportFrequency.
+const (
+	PayrollReportMonthly PayrollReportFrequency = "monthly"
+	PayrollReportWeekly  PayrollReportFrequency = "weekly"
+)
+
+// Valid indicates whether the value is a known member of the PayrollReportFrequency enum.
+func (e PayrollReportFrequency) Valid() bool {
+	switch e {
+	case PayrollReportMonthly:
+		return true
+	case PayrollReportWeekly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PayrollReportName.
+const (
+	PayrollReportDeclarations PayrollReportName = "declarations"
+	PayrollReportDepartment   PayrollReportName = "department"
+	PayrollReportGratuity     PayrollReportName = "gratuity"
+	PayrollReportRegister     PayrollReportName = "register"
+	PayrollReportStructure    PayrollReportName = "structure"
+	PayrollReportYtd          PayrollReportName = "ytd"
+)
+
+// Valid indicates whether the value is a known member of the PayrollReportName enum.
+func (e PayrollReportName) Valid() bool {
+	switch e {
+	case PayrollReportDeclarations:
+		return true
+	case PayrollReportDepartment:
+		return true
+	case PayrollReportGratuity:
+		return true
+	case PayrollReportRegister:
+		return true
+	case PayrollReportStructure:
+		return true
+	case PayrollReportYtd:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PayrollRunKind.
 const (
 	PayrollRunKindOffCycle   PayrollRunKind = "off_cycle"
@@ -14684,6 +14732,39 @@ type PayrollReportExportRequest struct {
 // PayrollReportExportRequestReport defines model for PayrollReportExportRequest.Report.
 type PayrollReportExportRequestReport string
 
+// PayrollReportFrequency defines model for PayrollReportFrequency.
+type PayrollReportFrequency string
+
+// PayrollReportName A payroll report tab (UX-D-032).
+type PayrollReportName string
+
+// PayrollReportSchedule The caller's schedule of a payroll report's reminder email (UX-D-032; owner decision D-81 (2)): a sign-in link to the report, never the figures, to the caller alone; weekly on a weekday (1 Monday to 7 Sunday) or monthly on a day (1 to 28).
+type PayrollReportSchedule struct {
+	Frequency  PayrollReportFrequency `json:"frequency"`
+	LastSentOn *openapi_types.Date    `json:"lastSentOn"`
+	MonthDay   *int                   `json:"monthDay"`
+	NextRunOn  openapi_types.Date     `json:"nextRunOn"`
+
+	// Report A payroll report tab (UX-D-032).
+	Report  PayrollReportName `json:"report"`
+	Weekday *int              `json:"weekday"`
+}
+
+// PayrollReportScheduleList defines model for PayrollReportScheduleList.
+type PayrollReportScheduleList struct {
+	Data []PayrollReportSchedule `json:"data"`
+
+	// EmailReady Whether the company sends email; until it does, the schedules wait (their in-app notice still comes).
+	EmailReady bool `json:"emailReady"`
+}
+
+// PayrollReportSchedulePut Weekly needs a weekday, monthly a month day; the other is left out.
+type PayrollReportSchedulePut struct {
+	Frequency PayrollReportFrequency `json:"frequency"`
+	MonthDay  *int                   `json:"monthDay,omitempty"`
+	Weekday   *int                   `json:"weekday,omitempty"`
+}
+
 // PayrollRun defines model for PayrollRun.
 type PayrollRun struct {
 	ApprovedAt *time.Time `json:"approvedAt"`
@@ -23553,6 +23634,9 @@ type SendBackPayrollReimbursementJSONRequestBody = ClaimSendBackInput
 // VerifyPayrollReimbursementJSONRequestBody defines body for VerifyPayrollReimbursement for application/json ContentType.
 type VerifyPayrollReimbursementJSONRequestBody = ClaimVerifyInput
 
+// SetPayrollReportScheduleJSONRequestBody defines body for SetPayrollReportSchedule for application/json ContentType.
+type SetPayrollReportScheduleJSONRequestBody = PayrollReportSchedulePut
+
 // ExportPayrollReportJSONRequestBody defines body for ExportPayrollReport for application/json ContentType.
 type ExportPayrollReportJSONRequestBody = PayrollReportExportRequest
 
@@ -25720,6 +25804,15 @@ type ServerInterface interface {
 	// VerifyPayrollReimbursement Verify a claim for payroll
 	// (POST /payroll/reimbursements/{claimId}/verify)
 	VerifyPayrollReimbursement(w http.ResponseWriter, r *http.Request, claimId openapi_types.UUID)
+	// ListMyPayrollReportSchedules My payroll report email schedules
+	// (GET /payroll/report-schedules)
+	ListMyPayrollReportSchedules(w http.ResponseWriter, r *http.Request)
+	// RemovePayrollReportSchedule Stop a payroll report's email
+	// (DELETE /payroll/report-schedules/{report})
+	RemovePayrollReportSchedule(w http.ResponseWriter, r *http.Request, report PayrollReportName)
+	// SetPayrollReportSchedule Schedule a payroll report's email
+	// (PUT /payroll/report-schedules/{report})
+	SetPayrollReportSchedule(w http.ResponseWriter, r *http.Request, report PayrollReportName)
 	// GetPayrollDepartmentCost Payroll cost by department for a month
 	// (GET /payroll/reports/department-cost)
 	GetPayrollDepartmentCost(w http.ResponseWriter, r *http.Request, params GetPayrollDepartmentCostParams)
@@ -29316,6 +29409,24 @@ func (_ Unimplemented) SendBackPayrollReimbursement(w http.ResponseWriter, r *ht
 // VerifyPayrollReimbursement Verify a claim for payroll
 // (POST /payroll/reimbursements/{claimId}/verify)
 func (_ Unimplemented) VerifyPayrollReimbursement(w http.ResponseWriter, r *http.Request, claimId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMyPayrollReportSchedules My payroll report email schedules
+// (GET /payroll/report-schedules)
+func (_ Unimplemented) ListMyPayrollReportSchedules(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemovePayrollReportSchedule Stop a payroll report's email
+// (DELETE /payroll/report-schedules/{report})
+func (_ Unimplemented) RemovePayrollReportSchedule(w http.ResponseWriter, r *http.Request, report PayrollReportName) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetPayrollReportSchedule Schedule a payroll report's email
+// (PUT /payroll/report-schedules/{report})
+func (_ Unimplemented) SetPayrollReportSchedule(w http.ResponseWriter, r *http.Request, report PayrollReportName) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -46646,6 +46757,72 @@ func (siw *ServerInterfaceWrapper) VerifyPayrollReimbursement(w http.ResponseWri
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyPayrollReportSchedules operation middleware
+func (siw *ServerInterfaceWrapper) ListMyPayrollReportSchedules(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyPayrollReportSchedules(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemovePayrollReportSchedule operation middleware
+func (siw *ServerInterfaceWrapper) RemovePayrollReportSchedule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "report" -------------
+	var report PayrollReportName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "report", chi.URLParam(r, "report"), &report, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "report", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemovePayrollReportSchedule(w, r, report)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetPayrollReportSchedule operation middleware
+func (siw *ServerInterfaceWrapper) SetPayrollReportSchedule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "report" -------------
+	var report PayrollReportName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "report", chi.URLParam(r, "report"), &report, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "report", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetPayrollReportSchedule(w, r, report)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPayrollDepartmentCost operation middleware
 func (siw *ServerInterfaceWrapper) GetPayrollDepartmentCost(w http.ResponseWriter, r *http.Request) {
 
@@ -55209,6 +55386,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/reports/year-to-date/employees", wrapper.ListPayrollYearToDateEmployees)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payroll/report-schedules", wrapper.ListMyPayrollReportSchedules)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/payroll/report-schedules/{report}", wrapper.RemovePayrollReportSchedule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/payroll/report-schedules/{report}", wrapper.SetPayrollReportSchedule)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/reports/exports", wrapper.ExportPayrollReport)
@@ -158547,6 +158733,549 @@ func (response VerifyPayrollReimbursementdefaultApplicationProblemPlusJSONRespon
 	return err
 }
 
+type ListMyPayrollReportSchedulesRequestObject struct {
+}
+
+type ListMyPayrollReportSchedulesResponseObject interface {
+	VisitListMyPayrollReportSchedulesResponse(w http.ResponseWriter) error
+}
+
+type ListMyPayrollReportSchedules200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListMyPayrollReportSchedules200JSONResponse struct {
+	Body    PayrollReportScheduleList
+	Headers ListMyPayrollReportSchedules200ResponseHeaders
+}
+
+func (response ListMyPayrollReportSchedules200JSONResponse) VisitListMyPayrollReportSchedulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyPayrollReportSchedules401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyPayrollReportSchedules401ApplicationProblemPlusJSONResponse) VisitListMyPayrollReportSchedulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyPayrollReportSchedules429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyPayrollReportSchedules429ApplicationProblemPlusJSONResponse) VisitListMyPayrollReportSchedulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyPayrollReportSchedulesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListMyPayrollReportSchedulesdefaultApplicationProblemPlusJSONResponse) VisitListMyPayrollReportSchedulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemovePayrollReportScheduleRequestObject struct {
+	Report PayrollReportName `json:"report"`
+}
+
+type RemovePayrollReportScheduleResponseObject interface {
+	VisitRemovePayrollReportScheduleResponse(w http.ResponseWriter) error
+}
+
+type RemovePayrollReportSchedule204ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RemovePayrollReportSchedule204Response struct {
+	Headers RemovePayrollReportSchedule204ResponseHeaders
+}
+
+func (response RemovePayrollReportSchedule204Response) VisitRemovePayrollReportScheduleResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemovePayrollReportSchedule401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemovePayrollReportSchedule401ApplicationProblemPlusJSONResponse) VisitRemovePayrollReportScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemovePayrollReportSchedule403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemovePayrollReportSchedule403ApplicationProblemPlusJSONResponse) VisitRemovePayrollReportScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemovePayrollReportSchedule404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemovePayrollReportSchedule404ApplicationProblemPlusJSONResponse) VisitRemovePayrollReportScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemovePayrollReportSchedule429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RemovePayrollReportSchedule429ApplicationProblemPlusJSONResponse) VisitRemovePayrollReportScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemovePayrollReportScheduledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RemovePayrollReportScheduledefaultApplicationProblemPlusJSONResponse) VisitRemovePayrollReportScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPayrollReportScheduleRequestObject struct {
+	Report PayrollReportName `json:"report"`
+	Body   *SetPayrollReportScheduleJSONRequestBody
+}
+
+type SetPayrollReportScheduleResponseObject interface {
+	VisitSetPayrollReportScheduleResponse(w http.ResponseWriter) error
+}
+
+type SetPayrollReportSchedule200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type SetPayrollReportSchedule200JSONResponse struct {
+	Body    PayrollReportSchedule
+	Headers SetPayrollReportSchedule200ResponseHeaders
+}
+
+func (response SetPayrollReportSchedule200JSONResponse) VisitSetPayrollReportScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPayrollReportSchedule401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetPayrollReportSchedule401ApplicationProblemPlusJSONResponse) VisitSetPayrollReportScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPayrollReportSchedule403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetPayrollReportSchedule403ApplicationProblemPlusJSONResponse) VisitSetPayrollReportScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPayrollReportSchedule404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetPayrollReportSchedule404ApplicationProblemPlusJSONResponse) VisitSetPayrollReportScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPayrollReportSchedule422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response SetPayrollReportSchedule422ApplicationProblemPlusJSONResponse) VisitSetPayrollReportScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPayrollReportSchedule429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetPayrollReportSchedule429ApplicationProblemPlusJSONResponse) VisitSetPayrollReportScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPayrollReportScheduledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SetPayrollReportScheduledefaultApplicationProblemPlusJSONResponse) VisitSetPayrollReportScheduleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPayrollDepartmentCostRequestObject struct {
 	Params GetPayrollDepartmentCostParams
 }
@@ -207186,6 +207915,15 @@ type StrictServerInterface interface {
 	// VerifyPayrollReimbursement Verify a claim for payroll
 	// (POST /payroll/reimbursements/{claimId}/verify)
 	VerifyPayrollReimbursement(ctx context.Context, request VerifyPayrollReimbursementRequestObject) (VerifyPayrollReimbursementResponseObject, error)
+	// ListMyPayrollReportSchedules My payroll report email schedules
+	// (GET /payroll/report-schedules)
+	ListMyPayrollReportSchedules(ctx context.Context, request ListMyPayrollReportSchedulesRequestObject) (ListMyPayrollReportSchedulesResponseObject, error)
+	// RemovePayrollReportSchedule Stop a payroll report's email
+	// (DELETE /payroll/report-schedules/{report})
+	RemovePayrollReportSchedule(ctx context.Context, request RemovePayrollReportScheduleRequestObject) (RemovePayrollReportScheduleResponseObject, error)
+	// SetPayrollReportSchedule Schedule a payroll report's email
+	// (PUT /payroll/report-schedules/{report})
+	SetPayrollReportSchedule(ctx context.Context, request SetPayrollReportScheduleRequestObject) (SetPayrollReportScheduleResponseObject, error)
 	// GetPayrollDepartmentCost Payroll cost by department for a month
 	// (GET /payroll/reports/department-cost)
 	GetPayrollDepartmentCost(ctx context.Context, request GetPayrollDepartmentCostRequestObject) (GetPayrollDepartmentCostResponseObject, error)
@@ -221914,6 +222652,89 @@ func (sh *strictHandler) VerifyPayrollReimbursement(w http.ResponseWriter, r *ht
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(VerifyPayrollReimbursementResponseObject); ok {
 		if err := validResponse.VisitVerifyPayrollReimbursementResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMyPayrollReportSchedules operation middleware
+func (sh *strictHandler) ListMyPayrollReportSchedules(w http.ResponseWriter, r *http.Request) {
+	var request ListMyPayrollReportSchedulesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyPayrollReportSchedules(ctx, request.(ListMyPayrollReportSchedulesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyPayrollReportSchedules")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyPayrollReportSchedulesResponseObject); ok {
+		if err := validResponse.VisitListMyPayrollReportSchedulesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemovePayrollReportSchedule operation middleware
+func (sh *strictHandler) RemovePayrollReportSchedule(w http.ResponseWriter, r *http.Request, report PayrollReportName) {
+	var request RemovePayrollReportScheduleRequestObject
+
+	request.Report = report
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemovePayrollReportSchedule(ctx, request.(RemovePayrollReportScheduleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemovePayrollReportSchedule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemovePayrollReportScheduleResponseObject); ok {
+		if err := validResponse.VisitRemovePayrollReportScheduleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetPayrollReportSchedule operation middleware
+func (sh *strictHandler) SetPayrollReportSchedule(w http.ResponseWriter, r *http.Request, report PayrollReportName) {
+	var request SetPayrollReportScheduleRequestObject
+
+	request.Report = report
+
+	var body SetPayrollReportScheduleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetPayrollReportSchedule(ctx, request.(SetPayrollReportScheduleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetPayrollReportSchedule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetPayrollReportScheduleResponseObject); ok {
+		if err := validResponse.VisitSetPayrollReportScheduleResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

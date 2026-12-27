@@ -16,6 +16,7 @@ import { useLoad, type Loaded } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ExportFileButton } from "@/features/files/export-button";
+import { ScheduleEmailButton } from "./report-schedule";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { departmentCost, exportPayrollReport, gratuityLiability, listRuns, taxDeclarationsReport, runRegister, salaryStructureReport, yearToDate, yearToDatePeople, type PayrollRun } from "./payroll-client";
 import { money, paise, rupees, runName, shortMonth, taxYearOf } from "./payroll-logic";
@@ -94,6 +95,8 @@ export function PayrollReports({
       <PageHeader
         title="Payroll reports"
         description={DESCRIPTION}
+        // UX-D-032 (PayrollReports.dc.html L2348; D-81 (2)): the report on screen, emailed as a link.
+        actions={<ScheduleEmailButton key={tab} api={api} report={tab} reportLabel={TABS.find((t) => t.id === tab)!.label} />}
         tabs={
           <div role="tablist" aria-label="Payroll reports" onKeyDown={keyTabs} className={tabStripClass}>
             {tabs.map((t) => (

@@ -645,6 +645,10 @@ paths:
     $ref: paths/payroll.yaml#/report-year-to-date
   /payroll/reports/year-to-date/employees:
     $ref: paths/payroll.yaml#/report-ytd-employees
+  /payroll/report-schedules:
+    $ref: paths/payroll.yaml#/report-schedules
+  /payroll/report-schedules/{report}:
+    $ref: paths/payroll.yaml#/report-schedule
   /payroll/reports/exports:
     $ref: paths/payroll.yaml#/report-exports
   /me/tax-declaration:
