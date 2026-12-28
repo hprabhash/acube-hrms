@@ -9226,3 +9226,34 @@ The same run found two more stale pinned lists, both updated with a comment:
 - **Demo (D-86):** `tenants.demo`, set only through `p_demo` on `app.platform_create_tenant` (default false). A trigger (`app.tenant_demo_fixed`, ACB04) refuses any later change. The platform log of the creation records it, and `platform_get_tenant` and `platform_list_tenants` return it. In the API, `TenantCreate.demo` (optional, default false) and `Tenant.demo` (always present). On the web, a "Demo company" checkbox on Add company, with its hint, and a Demo pill on the row, the card and the company sheet.
 - **Tests:** db test 298 (new, red first); db test 10 (+2 functions, fingerprint 815); db tests 86, 130 and 133 pass. Go: platformadmin package, with the new test. Web: platform tests (66), with a new screen test and the client test checking the demo field. Contract checks pass, including breaking changes; the e2e mock carries demo false.
 
+
+## IMP-415: demo data for a demo company (D-86; migration 00291)
+
+- **What it does:** in a demo company's sheet the platform admin types one password and starts the load. It runs in the API process, in twelve steps shown as they finish, and takes about 20 seconds on the development computer. It makes one demo user for each standard role and 28 fictional people, with three paid payroll months, attendance, leave, projects, claims, loans, assets, tickets, policies, appraisals, joiners, exits and a settlement.
+- **Through the product's own paths:** the loader (`internal/demodata`) calls the API handler in process, signed in as the demo users, so every rule, permission, approval and audit record is the real one. Only the users themselves are made by database functions, bound to a run credential that names one demo company. An unmarked company answers 404 or `not_demo`.
+- **A second organization admin** (Anita Rao): sensitive role grants need another admin's approval, so one is not enough.
+- **Password and two-step:** the password is checked by the normal rules, kept only as its hash, never logged or returned. During the load the admins' authenticators are the loader's; they are removed at the end, and each person sets up their own at first sign-in.
+- **No email:** the company's notification email stays off, so its deliveries are recorded as suppressed.
+- **Stopping and starting again:** answers are kept in `app.demo_data_answers` until the load ends, so a stopped load goes on where it was. A note is kept before each change; if its answer was lost and the repeat is refused (409, 412 or 422), the change had been made. A refusal seen before is a real one and stops the load. Role grants go by what the person holds, since starting again resets the demo users' sign-in and so invalidates a waiting grant. Checked with a temporary test that lost answers at regular intervals: complete loads at every 17th, 19th, 23rd, 29th, 31st and 37th; the acceptance test keeps three stops and one lost answer. A load another start took over, or whose company was suspended, stops within 20 seconds and does not sign in again.
+- **Left empty on purpose:** 27 of 236 company tables, each with its reason in the acceptance test's `noRows`. The statutory and retention confirmations are among them: the values stay provisional until the owner approves them. Any other empty table fails the test.
+- **Tests:** db test 299; db test 10's lists; Go `TestDemoDataLoad`; web `platform-demo-data.test.tsx` and a screen test; `e2e/platform-pages.spec.ts`. `e2e/real-api/platform.spec.ts` loads a demo company from the browser against the real API and signs in as a demo user.
+- **Found and fixed on the way:** setting a project's billing rates (BR-PRJ-001) answered 404 to an organization admin without the assignment permission, because the query locked the assignment row, which needs the update right. It now takes a transaction advisory lock for the assignment (IMP-417).
+- **Known limits:** the attendance devices' push secrets are among the kept answers, readable by the database owner only, until the load is done; they are deleted then, and belong to a demo company. If an answer was lost and the replay window has passed, a step that needs that answer's id can stop the load for good; a new demo company is the way out.
+
+- **Review:** Codex was asked on 2026-12-28 and refused: its usage limit is reached until 2027-01-11. An independent agent reviewed the change instead (CODE_REVIEW_LOG.md).
+
+## IMP-416: leave days count from a type's first use (migration 00292)
+
+- **Problem, since D-85:** a new company's leave types are loaded inactive at 0 days. When HR set the days and turned a type on, the entitlement still counted the inactive version from January, so people had no leave until the next year.
+- **Now:** `app.leave_entitlement_of` and `app.leave_accrued_to` use only the versions from the first one that gave the type days or turned it on, and only for that year and later. A type that had days or was in use from the start is unchanged, and so is a year before the first use.
+- **Tests:** db test 300 (expected 12.0, got 0.0 before the change); db tests 96, 170 and 190; the Go leave package. The down and up round trip leaves the same functions.
+
+## IMP-417: billing rates and the billing permission (BR-PRJ-001; migration 00293)
+
+- **Problem:** setting a rate locked the assignment's row, which row-level security allows only with the permission to change assignments. The standard organization admin, who has the billing permission alone, got 404.
+- **Now:** setting a rate takes a transaction advisory lock for the assignment. `app.close_rates_when_unbillable` (00191) takes the same one first, so a rate set while the assignment or its project is made non-billable waits, then is refused with 409.
+- **Tests:** `TestBillingRateWithoutAssignmentPermission` and `TestBillingRateWhileMadeUnbillable`, both failing first.
+
+## Two database tests out of date since D-84 and D-85
+
+The full database suite had not finished on fc53876e. Run now, it showed two tests to correct, with no product fault: 132 added a department "Engineering" that a new company now has, and 112 took the word "appraisals" in the provisional privacy notice for a function that reads appraisals. The notice's text alone is left out of that match.

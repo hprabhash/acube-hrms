@@ -2375,3 +2375,17 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review.
   - The queue relied on a `UNION ALL` keeping the order of its two halves; it is now two queries.
   - An empty queue answered `"data": null`; it now answers an empty list, pinned in TestStaffingRequests.
 - **Not reviewed by a second model;** recorded here as the review gap.
+
+## Independent agent review: demo data loader (IMP-415 to IMP-417), 2026-12-28
+
+Codex refused (usage limit until 2027-01-11). A separate agent, given the code and questions but not the author's conclusions, read the change. Seven findings, each checked against the code:
+
+1. **Medium, fixed:** the advisory lock in `billing.go` did not close the race with `app.close_rates_when_unbillable`; an open rate could stay on a non-billable assignment. Reproduced by a test, then fixed in 00293.
+2. **Medium, fixed:** 00292 also changed years before a type's first use, and types that had days while off. Narrowed; db test 300 extended.
+3. **Medium-low, fixed:** a load stopped between disabling and enabling a demo user could never go on. The user is enabled first now; in `TestDemoDataLoad`.
+4. **Low-medium, fixed:** a load that another start had taken over could go on and sign in again. It stops; `demodata_test.go`.
+5. **Low, accepted:** a device push secret is among the kept answers until the load is done. Demo company only, no role can read the table (IMP-415, known limits).
+6. **Low, fixed:** ending a load of a company suspended meanwhile was refused, so its authenticators stayed. db test 299 extended.
+7. **Low, accepted:** an answer lost for longer than the replay window can stop a load for good (IMP-415, known limits).
+
+Found clean: other companies and existing users, the password, run credential, sessions and authenticator secrets, starts at the same time, and the in-process path's controls.

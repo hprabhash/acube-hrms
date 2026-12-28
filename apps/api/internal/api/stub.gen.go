@@ -2400,6 +2400,14 @@ func (Unserved) GetTenant(context.Context, GetTenantRequestObject) (GetTenantRes
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetTenantDemoData(context.Context, GetTenantDemoDataRequestObject) (GetTenantDemoDataResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) LoadTenantDemoData(context.Context, LoadTenantDemoDataRequestObject) (LoadTenantDemoDataResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ReissueFirstAdminInvitation(context.Context, ReissueFirstAdminInvitationRequestObject) (ReissueFirstAdminInvitationResponseObject, error) {
 	return nil, ErrNotImplemented
 }

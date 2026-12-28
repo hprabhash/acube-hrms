@@ -28,6 +28,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/authn"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/contract"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/demodata"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/devices"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/identity"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/identity/password"
@@ -75,6 +76,8 @@ type Env struct {
 	Google *googlefake.Server
 	// Email is the operator's SMTP set-up the API sees (IMP-172): empty until SMTP sets it.
 	Email *email.Deployment
+	// Demo loads demo data into demo companies (D-86).
+	Demo *demodata.Loader
 	// origin is the public origin the API answers; Do sends it.
 	origin string
 	mu     sync.Mutex
@@ -148,9 +151,12 @@ func build(t *testing.T, origin string, withGoogle bool) *Env {
 		t.Fatal(err)
 	}
 	e.Store, e.Scanner = store, &SwitchScanner{}
+	providers := serve.Providers{Storage: store, Scanner: e.Scanner, Platform: db.NewPlatform(e.D.Pool(t, testdb.Platform)), Email: e.Email}
+	e.Demo = serve.NewDemoLoader(h, providers, c, store.Handler(), origin)
+	t.Cleanup(e.Demo.Close)
+	providers.Demo = e.Demo
 	e.H = server.Handler(server.Options{PublicOrigin: origin, Log: log, Storage: store.Handler(), Devices: devices.Handler(h.Auth, log),
-		API: api.Routes(serve.New(h, serve.Providers{Storage: store, Scanner: e.Scanner,
-			Platform: db.NewPlatform(e.D.Pool(t, testdb.Platform)), Email: e.Email}), c, log)})
+		API: api.Routes(serve.New(h, providers), c, log)})
 	return e
 }
 

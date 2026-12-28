@@ -104,6 +104,8 @@ type Providers struct {
 	Platform *db.Platform
 	// Email is the operator's SMTP set-up (IMP-172); nil or empty when there is none.
 	Email *email.Deployment
+	// Demo loads demo data into demo companies (D-86, NewDemoLoader); nil answers 503.
+	Demo platformadmin.DemoLoader
 }
 
 // New builds the API on the identity handlers' database, signer, limiter and keys.
@@ -118,5 +120,5 @@ func New(a *authn.Handlers, p Providers) *API {
 		Appraisals: &appraisals.Handlers{Base: base, Store: p.Storage}, Privacy: &privacy.Handlers{Base: base},
 		Files: &files.Handlers{Base: base, Store: p.Storage, Scanner: p.Scanner},
 		PlatformZone: &platformadmin.Handlers{DB: p.Platform, Signer: a.Signer, Limiter: a.Limiter, CSRFKey: a.CSRFKey, Fields: a.Fields,
-			TrustedProxies: a.TrustedProxies, PasswordParams: a.PasswordParams, RefusalFloor: a.RefusalFloor, Log: a.Log}}
+			TrustedProxies: a.TrustedProxies, PasswordParams: a.PasswordParams, RefusalFloor: a.RefusalFloor, Log: a.Log, Demo: p.Demo}}
 }

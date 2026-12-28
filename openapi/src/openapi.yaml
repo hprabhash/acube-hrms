@@ -1233,6 +1233,8 @@ paths:
     $ref: paths/platform.yaml#/platform-tenant-reactivate
   /platform/tenants/{tenantId}/limits:
     $ref: paths/platform.yaml#/platform-tenant-limits
+  /platform/tenants/{tenantId}/demo-data:
+    $ref: paths/platform.yaml#/platform-tenant-demo-data
   /platform/audit-events:
     $ref: paths/platform.yaml#/platform-audit-events
   /platform/overview:

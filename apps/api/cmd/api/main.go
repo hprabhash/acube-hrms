@@ -251,6 +251,10 @@ func run(ctx context.Context, getenv config.Lookup, stderr io.Writer) error {
 	}
 	defer stopMailer()
 	providers.Email = dep
+	// D-86: demo data for demo companies, loaded in this process; a running load stops with it.
+	demo := serve.NewDemoLoader(handlers, providers, spec, storageHandler, cfg.PublicOrigin)
+	defer demo.Close()
+	providers.Demo = demo
 
 	ln, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {

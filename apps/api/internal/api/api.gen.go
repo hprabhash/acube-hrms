@@ -1635,6 +1635,33 @@ func (e DeliveryStatus) Valid() bool {
 	}
 }
 
+// Defines values for DemoDataState.
+const (
+	DemoDataStateFailed      DemoDataState = "failed"
+	DemoDataStateInterrupted DemoDataState = "interrupted"
+	DemoDataStateLoaded      DemoDataState = "loaded"
+	DemoDataStateNone        DemoDataState = "none"
+	DemoDataStateRunning     DemoDataState = "running"
+)
+
+// Valid indicates whether the value is a known member of the DemoDataState enum.
+func (e DemoDataState) Valid() bool {
+	switch e {
+	case DemoDataStateFailed:
+		return true
+	case DemoDataStateInterrupted:
+		return true
+	case DemoDataStateLoaded:
+		return true
+	case DemoDataStateNone:
+		return true
+	case DemoDataStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DetailChangeInputGender.
 const (
 	DetailChangeInputGenderFemale DetailChangeInputGender = "female"
@@ -10344,6 +10371,52 @@ type DeliverySummary struct {
 		// UserDisabled Not sent: the recipient's sign-in is disabled (D-09).
 		UserDisabled int `json:"userDisabled"`
 	} `json:"suppressedBy"`
+}
+
+// DemoData D-86. The load of fictional data into a demo company. The shared password is never returned.
+type DemoData struct {
+	FinishedAt *time.Time `json:"finishedAt"`
+
+	// Problem Where a failed load stopped: the step, the operation and its answer.
+	Problem   *string    `json:"problem"`
+	StartedAt *time.Time `json:"startedAt"`
+
+	// State none: never started. running: being loaded now. interrupted: it showed no sign of life for two minutes, for example because the server restarted; it may be started again and goes on where it stopped, as may a failed one. loaded: done, once for a company.
+	State DemoDataState  `json:"state"`
+	Steps []DemoDataStep `json:"steps"`
+
+	// Users The demo users, one a standard role.
+	Users []DemoDataUser `json:"users"`
+}
+
+// DemoDataInput defines model for DemoDataInput.
+type DemoDataInput struct {
+	// Password The password every demo user gets, under the normal password rules. Kept only as its hash; typed again when a load is started again.
+	Password *string `json:"password,omitempty"`
+}
+
+// DemoDataState none: never started. running: being loaded now. interrupted: it showed no sign of life for two minutes, for example because the server restarted; it may be started again and goes on where it stopped, as may a failed one. loaded: done, once for a company.
+type DemoDataState string
+
+// DemoDataStep defines model for DemoDataStep.
+type DemoDataStep struct {
+	Done bool   `json:"done"`
+	Key  string `json:"key"`
+
+	// Title What the step loads, in plain words.
+	Title string `json:"title"`
+}
+
+// DemoDataUser defines model for DemoDataUser.
+type DemoDataUser struct {
+	DisplayName string              `json:"displayName"`
+	Email       openapi_types.Email `json:"email"`
+
+	// Role The standard role's name.
+	Role string `json:"role"`
+
+	// SetsUpTwoStep The role requires two-step verification, which the user sets up at first sign-in.
+	SetsUpTwoStep bool `json:"setsUpTwoStep"`
 }
 
 // Department defines model for Department.
@@ -24504,6 +24577,9 @@ type ConfirmPlatformTotpEnrolmentJSONRequestBody = TotpConfirmRequest
 // CreateTenantJSONRequestBody defines body for CreateTenant for application/json ContentType.
 type CreateTenantJSONRequestBody = TenantCreate
 
+// LoadTenantDemoDataJSONRequestBody defines body for LoadTenantDemoData for application/json ContentType.
+type LoadTenantDemoDataJSONRequestBody = DemoDataInput
+
 // DisableTenantIpAllowlistJSONRequestBody defines body for DisableTenantIpAllowlist for application/json ContentType.
 type DisableTenantIpAllowlistJSONRequestBody = IpAllowlistDisable
 
@@ -26911,6 +26987,12 @@ type ServerInterface interface {
 	// GetTenant An organization
 	// (GET /platform/tenants/{tenantId})
 	GetTenant(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID)
+	// GetTenantDemoData The demo data of a demo organization
+	// (GET /platform/tenants/{tenantId}/demo-data)
+	GetTenantDemoData(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID)
+	// LoadTenantDemoData Load demo data into a demo organization
+	// (POST /platform/tenants/{tenantId}/demo-data)
+	LoadTenantDemoData(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID)
 	// ReissueFirstAdminInvitation Re-issue the first admin's invitation
 	// (POST /platform/tenants/{tenantId}/first-admin-invitation/reissue)
 	ReissueFirstAdminInvitation(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID)
@@ -30921,6 +31003,18 @@ func (_ Unimplemented) CreateTenant(w http.ResponseWriter, r *http.Request, para
 // GetTenant An organization
 // (GET /platform/tenants/{tenantId})
 func (_ Unimplemented) GetTenant(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetTenantDemoData The demo data of a demo organization
+// (GET /platform/tenants/{tenantId}/demo-data)
+func (_ Unimplemented) GetTenantDemoData(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// LoadTenantDemoData Load demo data into a demo organization
+// (POST /platform/tenants/{tenantId}/demo-data)
+func (_ Unimplemented) LoadTenantDemoData(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -50966,6 +51060,58 @@ func (siw *ServerInterfaceWrapper) GetTenant(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetTenantDemoData operation middleware
+func (siw *ServerInterfaceWrapper) GetTenantDemoData(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", chi.URLParam(r, "tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tenantId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTenantDemoData(w, r, tenantId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LoadTenantDemoData operation middleware
+func (siw *ServerInterfaceWrapper) LoadTenantDemoData(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", chi.URLParam(r, "tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tenantId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LoadTenantDemoData(w, r, tenantId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReissueFirstAdminInvitation operation middleware
 func (siw *ServerInterfaceWrapper) ReissueFirstAdminInvitation(w http.ResponseWriter, r *http.Request) {
 
@@ -58117,6 +58263,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/platform/tenants/{tenantId}/limits", wrapper.SetTenantLimits)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/platform/tenants/{tenantId}/demo-data", wrapper.GetTenantDemoData)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/platform/tenants/{tenantId}/demo-data", wrapper.LoadTenantDemoData)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/platform/audit-events", wrapper.ListPlatformAuditEvents)
@@ -183372,6 +183524,441 @@ func (response GetTenantdefaultApplicationProblemPlusJSONResponse) VisitGetTenan
 	return err
 }
 
+type GetTenantDemoDataRequestObject struct {
+	TenantId openapi_types.UUID `json:"tenantId"`
+}
+
+type GetTenantDemoDataResponseObject interface {
+	VisitGetTenantDemoDataResponse(w http.ResponseWriter) error
+}
+
+type GetTenantDemoData200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetTenantDemoData200JSONResponse struct {
+	Body    DemoData
+	Headers GetTenantDemoData200ResponseHeaders
+}
+
+func (response GetTenantDemoData200JSONResponse) VisitGetTenantDemoDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTenantDemoData401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetTenantDemoData401ApplicationProblemPlusJSONResponse) VisitGetTenantDemoDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTenantDemoData403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetTenantDemoData403ApplicationProblemPlusJSONResponse) VisitGetTenantDemoDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTenantDemoData404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetTenantDemoData404ApplicationProblemPlusJSONResponse) VisitGetTenantDemoDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTenantDemoData429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetTenantDemoData429ApplicationProblemPlusJSONResponse) VisitGetTenantDemoDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTenantDemoDatadefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetTenantDemoDatadefaultApplicationProblemPlusJSONResponse) VisitGetTenantDemoDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadTenantDemoDataRequestObject struct {
+	TenantId openapi_types.UUID `json:"tenantId"`
+	Body     *LoadTenantDemoDataJSONRequestBody
+}
+
+type LoadTenantDemoDataResponseObject interface {
+	VisitLoadTenantDemoDataResponse(w http.ResponseWriter) error
+}
+
+type LoadTenantDemoData202ResponseHeaders struct {
+	XRequestId *string
+}
+
+type LoadTenantDemoData202JSONResponse struct {
+	Body    DemoData
+	Headers LoadTenantDemoData202ResponseHeaders
+}
+
+func (response LoadTenantDemoData202JSONResponse) VisitLoadTenantDemoDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadTenantDemoData401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response LoadTenantDemoData401ApplicationProblemPlusJSONResponse) VisitLoadTenantDemoDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadTenantDemoData403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response LoadTenantDemoData403ApplicationProblemPlusJSONResponse) VisitLoadTenantDemoDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadTenantDemoData404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response LoadTenantDemoData404ApplicationProblemPlusJSONResponse) VisitLoadTenantDemoDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadTenantDemoData409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response LoadTenantDemoData409ApplicationProblemPlusJSONResponse) VisitLoadTenantDemoDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadTenantDemoData422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response LoadTenantDemoData422ApplicationProblemPlusJSONResponse) VisitLoadTenantDemoDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadTenantDemoData429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response LoadTenantDemoData429ApplicationProblemPlusJSONResponse) VisitLoadTenantDemoDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadTenantDemoDatadefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response LoadTenantDemoDatadefaultApplicationProblemPlusJSONResponse) VisitLoadTenantDemoDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReissueFirstAdminInvitationRequestObject struct {
 	TenantId openapi_types.UUID `json:"tenantId"`
 }
@@ -214456,6 +215043,12 @@ type StrictServerInterface interface {
 	// GetTenant An organization
 	// (GET /platform/tenants/{tenantId})
 	GetTenant(ctx context.Context, request GetTenantRequestObject) (GetTenantResponseObject, error)
+	// GetTenantDemoData The demo data of a demo organization
+	// (GET /platform/tenants/{tenantId}/demo-data)
+	GetTenantDemoData(ctx context.Context, request GetTenantDemoDataRequestObject) (GetTenantDemoDataResponseObject, error)
+	// LoadTenantDemoData Load demo data into a demo organization
+	// (POST /platform/tenants/{tenantId}/demo-data)
+	LoadTenantDemoData(ctx context.Context, request LoadTenantDemoDataRequestObject) (LoadTenantDemoDataResponseObject, error)
 	// ReissueFirstAdminInvitation Re-issue the first admin's invitation
 	// (POST /platform/tenants/{tenantId}/first-admin-invitation/reissue)
 	ReissueFirstAdminInvitation(ctx context.Context, request ReissueFirstAdminInvitationRequestObject) (ReissueFirstAdminInvitationResponseObject, error)
@@ -232092,6 +232685,65 @@ func (sh *strictHandler) GetTenant(w http.ResponseWriter, r *http.Request, tenan
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetTenantResponseObject); ok {
 		if err := validResponse.VisitGetTenantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTenantDemoData operation middleware
+func (sh *strictHandler) GetTenantDemoData(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID) {
+	var request GetTenantDemoDataRequestObject
+
+	request.TenantId = tenantId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTenantDemoData(ctx, request.(GetTenantDemoDataRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTenantDemoData")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTenantDemoDataResponseObject); ok {
+		if err := validResponse.VisitGetTenantDemoDataResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LoadTenantDemoData operation middleware
+func (sh *strictHandler) LoadTenantDemoData(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID) {
+	var request LoadTenantDemoDataRequestObject
+
+	request.TenantId = tenantId
+
+	var body LoadTenantDemoDataJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LoadTenantDemoData(ctx, request.(LoadTenantDemoDataRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LoadTenantDemoData")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LoadTenantDemoDataResponseObject); ok {
+		if err := validResponse.VisitLoadTenantDemoDataResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

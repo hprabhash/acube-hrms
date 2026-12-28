@@ -303,3 +303,42 @@ export async function decideSuspensionRequest(api: ApiClient, id: string, decisi
   if (r?.response.status === 401) return { kind: "signed_out" };
   return { kind: "error" };
 }
+
+// D-86 (IMP-415): the load of fictional data into a demo company.
+export type DemoData = Schemas["DemoData"];
+export type DemoDataResult =
+  | { kind: "ok"; data: DemoData }
+  | { kind: "running" }
+  | { kind: "loaded" }
+  | { kind: "suspended" }
+  | { kind: "not_found" }
+  | { kind: "invalid" }
+  | { kind: "limited" }
+  | { kind: "signed_out" }
+  | { kind: "error" };
+
+const DEMO_CONFLICT: Record<string, DemoDataResult> = {
+  demo_data_running: { kind: "running" },
+  demo_data_loaded: { kind: "loaded" },
+  company_suspended: { kind: "suspended" },
+  not_demo: { kind: "not_found" },
+};
+
+function demoDataAnswer(r: Answer | undefined): DemoDataResult {
+  const s = r?.response.status;
+  if (r?.data && (s === 200 || s === 202)) return { kind: "ok", data: r.data as DemoData };
+  if (r && s === 409) return DEMO_CONFLICT[code(r) ?? ""] ?? { kind: "error" };
+  if (s === 404) return { kind: "not_found" };
+  if (s === 422) return { kind: "invalid" };
+  if (s === 429) return { kind: "limited" };
+  if (s === 401) return { kind: "signed_out" };
+  return { kind: "error" };
+}
+
+export async function getDemoData(api: ApiClient, id: string): Promise<DemoDataResult> {
+  return demoDataAnswer(await attempt(() => api.GET("/platform/tenants/{tenantId}/demo-data", { params: { path: { tenantId: id } } })));
+}
+
+export async function loadDemoData(api: ApiClient, id: string, password: string): Promise<DemoDataResult> {
+  return demoDataAnswer(await attempt(() => api.POST("/platform/tenants/{tenantId}/demo-data", { params: { path: { tenantId: id } }, body: { password } })));
+}

@@ -10514,6 +10514,32 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/platform/tenants/{tenantId}/demo-data": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly tenantId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * The demo data of a demo organization
+         * @description D-86. The load's state, its steps and the demo users. 404 for an organization that is not marked Demo.
+         */
+        readonly get: operations["getTenantDemoData"];
+        readonly put?: never;
+        /**
+         * Load demo data into a demo organization
+         * @description D-86. Starts the load, which goes on after the answer: read its progress with getTenantDemoData. It fills the organization with fictional data through the product's own operations, as one demo user a standard role, all with the password given. Only an active organization marked Demo when it was created, once: `not_demo`, `company_suspended`, `demo_data_running` and `demo_data_loaded` are 409. A failed or interrupted load is started again the same way and goes on where it stopped.
+         */
+        readonly post: operations["loadTenantDemoData"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/platform/tenants/{tenantId}/first-admin-invitation/reissue": {
         readonly parameters: {
             readonly query?: never;
@@ -15731,6 +15757,46 @@ export type components = {
                 /** @description Not sent: the recipient's sign-in is disabled (D-09). */
                 readonly userDisabled: number;
             };
+        };
+        /** @description D-86. The load of fictional data into a demo company. The shared password is never returned. */
+        readonly DemoData: {
+            /** Format: date-time */
+            readonly finishedAt: string | null;
+            /** @description Where a failed load stopped: the step, the operation and its answer. */
+            readonly problem: string | null;
+            /** Format: date-time */
+            readonly startedAt: string | null;
+            readonly state: components["schemas"]["DemoDataState"];
+            readonly steps: readonly components["schemas"]["DemoDataStep"][];
+            /** @description The demo users, one a standard role. */
+            readonly users: readonly components["schemas"]["DemoDataUser"][];
+        };
+        readonly DemoDataInput: {
+            /**
+             * Format: password
+             * @description The password every demo user gets, under the normal password rules. Kept only as its hash; typed again when a load is started again.
+             */
+            readonly password: string;
+        };
+        /**
+         * @description none: never started. running: being loaded now. interrupted: it showed no sign of life for two minutes, for example because the server restarted; it may be started again and goes on where it stopped, as may a failed one. loaded: done, once for a company.
+         * @enum {string}
+         */
+        readonly DemoDataState: "none" | "running" | "interrupted" | "failed" | "loaded";
+        readonly DemoDataStep: {
+            readonly done: boolean;
+            readonly key: string;
+            /** @description What the step loads, in plain words. */
+            readonly title: string;
+        };
+        readonly DemoDataUser: {
+            readonly displayName: string;
+            /** Format: email */
+            readonly email: string;
+            /** @description The standard role's name. */
+            readonly role: string;
+            /** @description The role requires two-step verification, which the user sets up at first sign-in. */
+            readonly setsUpTwoStep: boolean;
         };
         readonly Department: {
             /** @description Only on `GET /departments`, and only for a caller who may read the directory (`employees.directory.view`): the people employed today (joined, not yet left; a new joiner counts once the joining is confirmed, as in the headcount report) whose position today is in this department. Sub-departments are not added in. */
@@ -63297,6 +63363,129 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getTenantDemoData: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly tenantId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The load. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "state": "running",
+                     *       "steps": [
+                     *         {
+                     *           "key": "company",
+                     *           "title": "Company and structure",
+                     *           "done": true
+                     *         },
+                     *         {
+                     *           "key": "people",
+                     *           "title": "People",
+                     *           "done": false
+                     *         }
+                     *       ],
+                     *       "users": [
+                     *         {
+                     *           "email": "hema@tenant-a.example",
+                     *           "displayName": "Hema Raghavan",
+                     *           "role": "HR",
+                     *           "setsUpTwoStep": true
+                     *         }
+                     *       ],
+                     *       "problem": null,
+                     *       "startedAt": "2026-12-28T06:00:00Z",
+                     *       "finishedAt": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["DemoData"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly loadTenantDemoData: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly tenantId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "password": "example-password"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["DemoDataInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Started. */
+            readonly 202: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "state": "running",
+                     *       "steps": [
+                     *         {
+                     *           "key": "company",
+                     *           "title": "Company and structure",
+                     *           "done": true
+                     *         },
+                     *         {
+                     *           "key": "people",
+                     *           "title": "People",
+                     *           "done": false
+                     *         }
+                     *       ],
+                     *       "users": [
+                     *         {
+                     *           "email": "hema@tenant-a.example",
+                     *           "displayName": "Hema Raghavan",
+                     *           "role": "HR",
+                     *           "setsUpTwoStep": true
+                     *         }
+                     *       ],
+                     *       "problem": null,
+                     *       "startedAt": "2026-12-28T06:00:00Z",
+                     *       "finishedAt": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["DemoData"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

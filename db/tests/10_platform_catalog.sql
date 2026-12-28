@@ -227,7 +227,8 @@ SELECT pg_temp.assert_eq(
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'app' AND has_function_privilege('acube_platform', p.oid, 'EXECUTE')),
-  'platform_action_suspension_request,platform_complete_two_step,platform_complete_two_step_recovery,platform_confirm_totp_enrolment,platform_create_tenant,platform_disable_ip_allowlist,platform_dismiss_suspension_request,platform_find_account,platform_fulfil_second_admin_request,platform_get_tenant,platform_list_audit_events,platform_list_second_admin_requests,platform_list_suspension_requests,platform_list_tenants,platform_overview,platform_pending_totp,platform_reactivate_tenant,platform_record_sign_in_failure,platform_record_two_step_failure,platform_record_unknown_sign_in,platform_regenerate_recovery_codes,platform_reissue_first_admin_invitation,platform_security_posture,platform_session,platform_set_tenant_limits,platform_sign_in,platform_sign_out,platform_start_totp_enrolment,platform_suspend_tenant,platform_tenant_limits,platform_touch_session,platform_two_step_context',
+  -- 00291 (D-86): platform_start_demo_data, platform_demo_data and the six demo_data_* functions that take the load's own credential.
+  'demo_data_answers,demo_data_finish,demo_data_link,demo_data_progress,demo_data_remember,demo_data_user,platform_action_suspension_request,platform_complete_two_step,platform_complete_two_step_recovery,platform_confirm_totp_enrolment,platform_create_tenant,platform_demo_data,platform_disable_ip_allowlist,platform_dismiss_suspension_request,platform_find_account,platform_fulfil_second_admin_request,platform_get_tenant,platform_list_audit_events,platform_list_second_admin_requests,platform_list_suspension_requests,platform_list_tenants,platform_overview,platform_pending_totp,platform_reactivate_tenant,platform_record_sign_in_failure,platform_record_two_step_failure,platform_record_unknown_sign_in,platform_regenerate_recovery_codes,platform_reissue_first_admin_invitation,platform_security_posture,platform_session,platform_set_tenant_limits,platform_sign_in,platform_sign_out,platform_start_demo_data,platform_start_totp_enrolment,platform_suspend_tenant,platform_tenant_limits,platform_touch_session,platform_two_step_context',
   -- 00009 D8a: platform_suspend_tenant and platform_reactivate_tenant added.
   -- 00009 D8b: platform_list_suspension_requests, platform_action_suspension_request and
   -- platform_dismiss_suspension_request added.
@@ -838,7 +839,9 @@ SELECT pg_temp.assert_eq(
   -- 00285 (UX-A-034, D-82): +2 definers granted to acube_app, attendance_on_duty_days and attendance_today_on_duty; to 813.
   -- 00290 (D-85, D-86): +1 definer, load_common_data (owner only), and +1 invoker, tenant_demo_fixed (a trigger,
   -- no grant); platform_create_tenant replaced by one with p_demo boolean, still granted to acube_platform only; to 815.
-  '815 33b2da05987057c06ece7744ed9b71ba', 'app function catalogue fingerprint');
+  -- 00291 (D-86): +10 definers for the demo data load: platform_start_demo_data, platform_demo_data and six demo_data_*
+  -- (acube_platform), demo_data_run and demo_data_clear_sign_in (internal, no grant); to 825.
+  '825 f53de0e0344d89ddaf3216e9bd6f60ef', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

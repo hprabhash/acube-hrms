@@ -19,13 +19,16 @@ import {
   changeStatus,
   createCompany,
   disableIpAllowlist,
+  getDemoData,
   getLimits,
   getOverview,
   listAllCompanies,
+  loadDemoData,
   reissueInvitation,
   setLimits,
   type CompanyHealth,
   type CreateResult,
+  type DemoDataResult,
   type Load,
   type NetworkOffResult,
   type ReissueResult,
@@ -35,6 +38,7 @@ import {
 import { filterCompanies, prefixFromName, slugFromName, TIME_ZONES, validateCompany, type CompanyErrors, type CompanyForm, type StatusFilter } from "./platform-logic";
 import { dateOnly, dateTime, HealthPill, SignedOutState, usePlatformApi, usePlatformLoad } from "./platform-parts";
 import { TrialSeats, type LimitsActions } from "./platform-limits";
+import { DemoDataPanel } from "./platform-demo-data";
 import { NetworkRecovery } from "./platform-network";
 import { SecondAdminRequestsView, SuspensionRequestsView } from "./platform-requests";
 
@@ -44,6 +48,9 @@ export interface CompaniesActions extends LimitsActions {
   reissue(id: string): Promise<ReissueResult>;
   // D-52 part 2 (IMP-394).
   disableNetwork(id: string, reason: string): Promise<NetworkOffResult>;
+  // D-86 (IMP-415).
+  getDemoData(id: string): Promise<DemoDataResult>;
+  loadDemoData(id: string, password: string): Promise<DemoDataResult>;
 }
 
 const EMPTY: CompanyForm = { name: "", legalName: "", slug: "", employeeIdPrefix: "", timezone: "Asia/Kolkata", adminName: "", adminEmail: "", demo: false };
@@ -488,6 +495,8 @@ function CompanySheet({
   const [busy, setBusy] = useState(false);
   const tabsId = useId();
   const suspended = c.status === "suspended";
+  const { getDemoData: readDemo, loadDemoData: startDemo } = actions;
+  const readDemoData = useCallback(() => readDemo(c.id), [readDemo, c.id]);
 
   async function reissue() {
     setBusy(true);
@@ -568,6 +577,7 @@ function CompanySheet({
                   ["First administrator", health.firstAdminPending ? "Invited, not yet accepted" : suspended ? "—" : "Active"],
                 ]}
               />
+              {c.demo && <DemoDataPanel suspended={suspended} read={readDemoData} start={(password) => startDemo(c.id, password)} />}
               <TrialSeats company={c} actions={actions} />
               {health.firstAdminPending && (
                 <div className="grid gap-2 rounded-lg border border-ac-border p-3">
@@ -780,6 +790,8 @@ function AllCompaniesPage() {
       disableNetwork: (id, reason) => disableIpAllowlist(api, id, reason),
       getLimits: (id) => getLimits(api, id),
       setLimits: (id, input) => setLimits(api, id, input),
+      getDemoData: (id) => getDemoData(api, id),
+      loadDemoData: (id, password) => loadDemoData(api, id, password),
     }),
     [api],
   );

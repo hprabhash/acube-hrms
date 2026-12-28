@@ -75231,6 +75231,203 @@
     }
    }
   },
+  "/platform/tenants/{tenantId}/demo-data": {
+   "parameters": [
+    {
+     "name": "tenantId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getTenantDemoData",
+    "tags": [
+     "Platform"
+    ],
+    "summary": "The demo data of a demo organization",
+    "description": "D-86. The load's state, its steps and the demo users. 404 for an organization that is not marked Demo.",
+    "security": [
+     {
+      "platformSession": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "platform.tenants.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "Platform admins only."
+    },
+    "x-acube-two-step": "verified",
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The load.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DemoData"
+        },
+        "example": {
+         "state": "running",
+         "steps": [
+          {
+           "key": "company",
+           "title": "Company and structure",
+           "done": true
+          },
+          {
+           "key": "people",
+           "title": "People",
+           "done": false
+          }
+         ],
+         "users": [
+          {
+           "email": "hema@tenant-a.example",
+           "displayName": "Hema Raghavan",
+           "role": "HR",
+           "setsUpTwoStep": true
+          }
+         ],
+         "problem": null,
+         "startedAt": "2026-12-28T06:00:00Z",
+         "finishedAt": null
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "loadTenantDemoData",
+    "tags": [
+     "Platform"
+    ],
+    "summary": "Load demo data into a demo organization",
+    "description": "D-86. Starts the load, which goes on after the answer: read its progress with getTenantDemoData. It fills the organization with fictional data through the product's own operations, as one demo user a standard role, all with the password given. Only an active organization marked Demo when it was created, once: `not_demo`, `company_suspended`, `demo_data_running` and `demo_data_loaded` are 409. A failed or interrupted load is started again the same way and goes on where it stopped.",
+    "security": [
+     {
+      "platformSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "platform.tenants.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "Platform admins only; tenant users can never reach platform routes."
+    },
+    "x-acube-two-step": "verified",
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "secret",
+    "x-acube-audit": "platform.demo_data_started / platform.demo_data_loaded / platform.demo_data_failed",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DemoDataInput"
+       },
+       "example": {
+        "password": "example-password"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Started.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DemoData"
+        },
+        "example": {
+         "state": "running",
+         "steps": [
+          {
+           "key": "company",
+           "title": "Company and structure",
+           "done": true
+          },
+          {
+           "key": "people",
+           "title": "People",
+           "done": false
+          }
+         ],
+         "users": [
+          {
+           "email": "hema@tenant-a.example",
+           "displayName": "Hema Raghavan",
+           "role": "HR",
+           "setsUpTwoStep": true
+          }
+         ],
+         "problem": null,
+         "startedAt": "2026-12-28T06:00:00Z",
+         "finishedAt": null
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/platform/audit-events": {
    "get": {
     "operationId": "listPlatformAuditEvents",
@@ -114994,6 +115191,134 @@
       "minLength": 1,
       "maxLength": 500,
       "description": "Recorded in the platform audit log."
+     }
+    }
+   },
+   "DemoDataState": {
+    "type": "string",
+    "enum": [
+     "none",
+     "running",
+     "interrupted",
+     "failed",
+     "loaded"
+    ],
+    "description": "none: never started. running: being loaded now. interrupted: it showed no sign of life for two minutes, for example because the server restarted; it may be started again and goes on where it stopped, as may a failed one. loaded: done, once for a company."
+   },
+   "DemoDataStep": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "key",
+     "title",
+     "done"
+    ],
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string",
+      "description": "What the step loads, in plain words."
+     },
+     "done": {
+      "type": "boolean"
+     }
+    }
+   },
+   "DemoDataUser": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "email",
+     "displayName",
+     "role",
+     "setsUpTwoStep"
+    ],
+    "properties": {
+     "email": {
+      "type": "string",
+      "format": "email"
+     },
+     "displayName": {
+      "type": "string"
+     },
+     "role": {
+      "type": "string",
+      "description": "The standard role's name."
+     },
+     "setsUpTwoStep": {
+      "type": "boolean",
+      "description": "The role requires two-step verification, which the user sets up at first sign-in."
+     }
+    }
+   },
+   "DemoData": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "state",
+     "steps",
+     "users",
+     "problem",
+     "startedAt",
+     "finishedAt"
+    ],
+    "description": "D-86. The load of fictional data into a demo company. The shared password is never returned.",
+    "properties": {
+     "state": {
+      "$ref": "#/components/schemas/DemoDataState"
+     },
+     "steps": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DemoDataStep"
+      }
+     },
+     "users": {
+      "type": "array",
+      "description": "The demo users, one a standard role.",
+      "items": {
+       "$ref": "#/components/schemas/DemoDataUser"
+      }
+     },
+     "problem": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Where a failed load stopped: the step, the operation and its answer."
+     },
+     "startedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "finishedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     }
+    }
+   },
+   "DemoDataInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "password"
+    ],
+    "properties": {
+     "password": {
+      "type": "string",
+      "format": "password",
+      "writeOnly": true,
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "The password every demo user gets, under the normal password rules. Kept only as its hash; typed again when a load is started again."
      }
     }
    },

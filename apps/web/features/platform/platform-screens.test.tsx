@@ -80,12 +80,26 @@ function actions(over: Partial<CompaniesActions> = {}): CompaniesActions {
     })),
     reissue: vi.fn(async () => ({ kind: "ok" as const })),
     getLimits: vi.fn(async () => ({ kind: "ok" as const, limits: { state: "trial" as const, trialEndsOn: "2027-01-05", graceEndsOn: "2027-01-19", seatLimit: 50, seatsUsed: 42 } })),
+    getDemoData: vi.fn(async () => ({ kind: "ok" as const, data: { state: "none" as const, steps: [], users: [], problem: null, startedAt: null, finishedAt: null } })),
+    loadDemoData: vi.fn(async () => ({ kind: "error" as const })),
     setLimits: vi.fn(async () => ({ kind: "ok" as const, limits: { state: "none" as const, trialEndsOn: null, graceEndsOn: null, seatLimit: 60, seatsUsed: 42 } })),
     ...over,
   };
 }
 
 describe("CompaniesView", () => {
+  it("offers demo data in a demo company's sheet only (D-86)", async () => {
+    const act = actions();
+    render(<CompaniesView companies={[COMPANIES[0]!, t("7", "Sahyadri Demo", "active", "SHY", true)]} health={[]} actions={act} />);
+    await userEvent.click(screen.getByRole("button", { name: "Open Kestrel Labs" }));
+    expect(screen.queryByRole("region", { name: "Demo data" })).toBeNull();
+    expect(act.getDemoData).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Open Sahyadri Demo" }));
+    expect(await screen.findByRole("region", { name: "Demo data" })).toBeTruthy();
+    expect(act.getDemoData).toHaveBeenCalledWith("7");
+  });
+
   it("filters by Active and Suspended only, and searches", async () => {
     const user = userEvent.setup();
     const { container } = render(<CompaniesView companies={COMPANIES} health={OVERVIEW.companies} actions={actions()} />);

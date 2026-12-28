@@ -108,6 +108,41 @@ test("a platform admin signs in, creates a company, suspends and reactivates it"
   for (const action of ["Company created", "Company suspended", "Company reactivated"])
     await expect(log.getByRole("row").filter({ hasText: action }).filter({ hasText: name }).first()).toBeVisible();
 
+  // D-86 (IMP-415): a demo company is filled with data, and a demo user signs in with the password
+  // typed. Once is enough: the load is the same at every size.
+  if (!mobile) {
+    test.setTimeout(240_000);
+    const demoPassword = "Sample-Password-2026";
+    await page.getByRole("navigation", { name: "Platform" }).getByRole("link", { name: "Companies" }).click();
+    await main.getByRole("button", { name: "Add company" }).first().click();
+    await form.getByLabel("Company name").fill("Sahyadri Demo");
+    await form.getByLabel("Employee ID prefix").fill("SHY");
+    await form.getByLabel("First administrator's name").fill("Deepa Nair");
+    await form.getByLabel("First administrator's email").fill("deepa@sahyadri.example");
+    await form.getByRole("checkbox", { name: "Demo company" }).check();
+    await form.getByRole("button", { name: "Add company" }).click();
+    await expect(page.getByRole("status", { name: "Sahyadri Demo created" })).toBeVisible({ timeout: 15_000 });
+    await main.getByRole("button", { name: "Open Sahyadri Demo" }).click();
+    const panel = page.getByRole("dialog", { name: "Sahyadri Demo" }).getByRole("region", { name: "Demo data" });
+    await panel.getByRole("button", { name: "Load demo data" }).click();
+    await panel.getByLabel("Password for the demo users").fill(demoPassword);
+    await panel.getByRole("button", { name: "Start loading" }).click();
+    await expect(panel.getByRole("progressbar", { name: "Demo data" })).toBeVisible({ timeout: 15_000 });
+    await expect(panel).toContainText("The demo data is loaded", { timeout: 150_000 });
+    const esha = panel.getByRole("listitem").filter({ hasText: "Esha" });
+    await expect(esha).toContainText("Employee");
+    const email = (await esha.innerText()).match(/\S+@\S+/)![0];
+    const own = await page.context().browser()!.newContext({ baseURL: info.project.use.baseURL });
+    const theirs = await own.newPage();
+    await theirs.goto("/sign-in");
+    await theirs.getByLabel(/email/i).first().fill(email);
+    await theirs.getByLabel("Password", { exact: true }).fill(demoPassword);
+    await theirs.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(theirs.getByRole("heading", { level: 1 })).toContainText("Esha", { timeout: 20_000 });
+    await own.close();
+    await page.keyboard.press("Escape");
+  }
+
   // Sign out: the zone is closed again.
   await page.getByRole("button", { name: /session and sign-out/ }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
