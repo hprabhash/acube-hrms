@@ -150,7 +150,12 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   await expect(page.getByRole("alert", { name: "Couldn't send the invitation" })).toContainText("Add a work email");
   // An error toast stays until dismissed; on a phone the toasts cover the page's top actions, so it
   // is dismissed, with the earlier success, as a person would.
-  for (const close of await page.getByRole("button", { name: "Dismiss notification" }).all()) await close.click();
+  // A success toast may close by itself meanwhile, so the list is read afresh until none is left.
+  const dismiss = page.getByRole("button", { name: "Dismiss notification" });
+  await expect(async () => {
+    if ((await dismiss.count()) > 0) await dismiss.first().click({ timeout: 1_000 });
+    await expect(dismiss).toHaveCount(0, { timeout: 500 });
+  }).toPass({ timeout: 30_000 });
   await main.getByRole("button", { name: "Edit profile" }).click();
   const email = `lata.${last.toLowerCase()}@${c.prefix === "ATS-" ? "tenant-a" : "tenant-b"}.example`;
   await page.getByRole("dialog", { name: "Edit profile" }).getByLabel(/Work email/).fill(email);

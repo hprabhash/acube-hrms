@@ -9264,3 +9264,9 @@ The full database suite had not finished on fc53876e. Run now, it showed two tes
 - **Go:** `go vet` and every package with the integration tests, in batches of two packages, as the machine ran out of memory with three. The payroll package ran in six parts, 140 of 140 tests.
 - **Web:** 344 test files, 2,719 tests.
 - **Not run again:** the full browser suites. Only the platform pages (desktop and phone, light) and the real-API platform journey ran on this change.
+
+## Browser suites and security scans before the push (2026-12-28)
+
+- **Browser, mock API:** 540 tests on desktop-light and mobile-light, in 14 parts: 526 passed, 14 skipped by the tests themselves, 0 failed. The dark, tablet and extra-width runs were not repeated. Video and trace were off; two parts at once overloaded the laptop, and those results were discarded.
+- **Browser, real API:** all 128 journeys pass (desktop-light and mobile-dark, in batches). `employees.spec.ts` failed once: it listed the toasts to dismiss and one closed itself first. The test now reads the list afresh until none is left; it passes on both sizes.
+- **Scans:** govulncheck none; Semgrep 0 findings; OSV-Scanner none beyond the 9 accepted development-only advisories (F-11). The last two ran on an export of the commit, as CI checks out. `pnpm audit` lists the same 9. Gitleaks found one new false positive, a statutory format key in `mock-api.mjs`, recorded in `.gitleaksignore` (F-14).
