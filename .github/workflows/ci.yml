@@ -67,7 +67,9 @@ jobs:
           fi
           files=$(git diff --name-only "$BASE_SHA"...HEAD)
           printf '%s\n' "$files"
-          has() { printf '%s\n' "$files" | grep -Eq "$1" && echo true || echo false; }
+          # A here-string, not a pipe: with pipefail, grep -q leaving early on a long list kills the
+          # writer (SIGPIPE), and a match read as "unchanged", so the jobs were skipped (PR 1).
+          has() { grep -Eq "$1" <<< "$files" && echo true || echo false; }
           # Workflow, lockfile and root tooling changes run everything.
           all='^(\.github/workflows/|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|package\.json|turbo\.json|scripts/|packages/(typescript|eslint)-config/)'
           a=$(has "$all")
