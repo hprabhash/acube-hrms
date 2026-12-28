@@ -23544,6 +23544,8 @@ export type components = {
         readonly Tenant: {
             /** Format: date-time */
             readonly createdAt: string;
+            /** @description A demo company (D-86), marked when it was created; only a demo company can receive demo data. Never changes. */
+            readonly demo: boolean;
             /** @description Unique across the platform (BR-AUTH-004); employee IDs are `PREFIX-000001` (BR-HR-001). */
             readonly employeeIdPrefix: string;
             /** Format: uuid */
@@ -23557,8 +23559,13 @@ export type components = {
             readonly suspendedAt: string | null;
             readonly timezone: string;
         };
-        /** @description Creates the organization with default settings and invites its first organization admin (ORG-001). */
+        /** @description Creates the organization with default settings and common data it can edit (D-85), and invites its first organization admin (ORG-001). */
         readonly TenantCreate: {
+            /**
+             * @description Marks the company as a demo company (D-86), for demonstrations and training; only a demo company can receive demo data. It cannot be changed later.
+             * @default false
+             */
+            readonly demo?: boolean;
             readonly employeeIdPrefix: string;
             readonly firstAdmin: {
                 readonly displayName: string;
@@ -63171,7 +63178,8 @@ export interface operations {
                      *           "status": "active",
                      *           "timezone": "Asia/Kolkata",
                      *           "suspendedAt": null,
-                     *           "createdAt": "2026-12-01T00:00:00Z"
+                     *           "createdAt": "2026-12-01T00:00:00Z",
+                     *           "demo": false
                      *         }
                      *       ],
                      *       "page": {
@@ -63236,7 +63244,8 @@ export interface operations {
                      *       "status": "active",
                      *       "timezone": "Asia/Kolkata",
                      *       "suspendedAt": null,
-                     *       "createdAt": "2026-12-01T00:00:00Z"
+                     *       "createdAt": "2026-12-01T00:00:00Z",
+                     *       "demo": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Tenant"];
@@ -63278,7 +63287,8 @@ export interface operations {
                      *       "status": "active",
                      *       "timezone": "Asia/Kolkata",
                      *       "suspendedAt": null,
-                     *       "createdAt": "2026-12-01T00:00:00Z"
+                     *       "createdAt": "2026-12-01T00:00:00Z",
+                     *       "demo": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Tenant"];
@@ -63464,7 +63474,8 @@ export interface operations {
                      *       "status": "active",
                      *       "timezone": "Asia/Kolkata",
                      *       "suspendedAt": null,
-                     *       "createdAt": "2026-12-01T00:00:00Z"
+                     *       "createdAt": "2026-12-01T00:00:00Z",
+                     *       "demo": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Tenant"];
@@ -63516,7 +63527,8 @@ export interface operations {
                      *       "status": "suspended",
                      *       "timezone": "Asia/Kolkata",
                      *       "suspendedAt": "2026-12-06T06:00:00Z",
-                     *       "createdAt": "2026-12-01T00:00:00Z"
+                     *       "createdAt": "2026-12-01T00:00:00Z",
+                     *       "demo": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Tenant"];

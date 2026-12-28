@@ -74660,7 +74660,8 @@
            "status": "active",
            "timezone": "Asia/Kolkata",
            "suspendedAt": null,
-           "createdAt": "2026-12-01T00:00:00Z"
+           "createdAt": "2026-12-01T00:00:00Z",
+           "demo": false
           }
          ],
          "page": {
@@ -74762,7 +74763,8 @@
          "status": "active",
          "timezone": "Asia/Kolkata",
          "suspendedAt": null,
-         "createdAt": "2026-12-01T00:00:00Z"
+         "createdAt": "2026-12-01T00:00:00Z",
+         "demo": false
         }
        }
       }
@@ -74845,7 +74847,8 @@
          "status": "active",
          "timezone": "Asia/Kolkata",
          "suspendedAt": null,
-         "createdAt": "2026-12-01T00:00:00Z"
+         "createdAt": "2026-12-01T00:00:00Z",
+         "demo": false
         }
        }
       }
@@ -74939,7 +74942,8 @@
          "status": "suspended",
          "timezone": "Asia/Kolkata",
          "suspendedAt": "2026-12-06T06:00:00Z",
-         "createdAt": "2026-12-01T00:00:00Z"
+         "createdAt": "2026-12-01T00:00:00Z",
+         "demo": false
         }
        }
       }
@@ -75039,7 +75043,8 @@
          "status": "active",
          "timezone": "Asia/Kolkata",
          "suspendedAt": null,
-         "createdAt": "2026-12-01T00:00:00Z"
+         "createdAt": "2026-12-01T00:00:00Z",
+         "demo": false
         }
        }
       }
@@ -114763,7 +114768,8 @@
      "status",
      "timezone",
      "suspendedAt",
-     "createdAt"
+     "createdAt",
+     "demo"
     ],
     "properties": {
      "id": {
@@ -114809,6 +114815,10 @@
      "createdAt": {
       "type": "string",
       "format": "date-time"
+     },
+     "demo": {
+      "type": "boolean",
+      "description": "A demo company (D-86), marked when it was created; only a demo company can receive demo data. Never changes."
      }
     }
    },
@@ -114840,7 +114850,7 @@
      "timezone",
      "firstAdmin"
     ],
-    "description": "Creates the organization with default settings and invites its first organization admin (ORG-001).",
+    "description": "Creates the organization with default settings and common data it can edit (D-85), and invites its first organization admin (ORG-001).",
     "properties": {
      "name": {
       "type": "string",
@@ -114866,6 +114876,11 @@
       "minLength": 1,
       "maxLength": 64,
       "description": "IANA time zone."
+     },
+     "demo": {
+      "type": "boolean",
+      "default": false,
+      "description": "Marks the company as a demo company (D-86), for demonstrations and training; only a demo company can receive demo data. It cannot be changed later."
      },
      "firstAdmin": {
       "type": "object",

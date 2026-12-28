@@ -46,7 +46,7 @@ export interface CompaniesActions extends LimitsActions {
   disableNetwork(id: string, reason: string): Promise<NetworkOffResult>;
 }
 
-const EMPTY: CompanyForm = { name: "", legalName: "", slug: "", employeeIdPrefix: "", timezone: "Asia/Kolkata", adminName: "", adminEmail: "" };
+const EMPTY: CompanyForm = { name: "", legalName: "", slug: "", employeeIdPrefix: "", timezone: "Asia/Kolkata", adminName: "", adminEmail: "", demo: false };
 
 function initials(name: string) {
   return name
@@ -219,7 +219,10 @@ export function CompaniesView({
                       <span className="flex items-center gap-2.5">
                         <Tile name={c.name} small />
                         <span className="grid min-w-0">
-                          <span className="break-words">{c.name}</span>
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <span className="break-words">{c.name}</span>
+                            {c.demo && <DemoPill />}
+                          </span>
                           <span className="text-[12px] font-normal text-ac-muted">{c.slug}</span>
                         </span>
                       </span>
@@ -247,7 +250,10 @@ export function CompaniesView({
                 <div className="flex items-start gap-2.5">
                   <Tile name={c.name} />
                   <div className="grid min-w-0 flex-1">
-                    <span className="font-semibold break-words text-ac-fg">{c.name}</span>
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold break-words text-ac-fg">{c.name}</span>
+                      {c.demo && <DemoPill />}
+                    </span>
                     <span className="text-[12px] text-ac-muted">{c.slug}</span>
                   </div>
                   <HealthPill company={healthFor(c, health)} />
@@ -307,6 +313,7 @@ export function CompaniesView({
 
 function AddCompany({ create, onClose, onCreated }: { create: CompaniesActions["create"]; onClose: () => void; onCreated: (t: Tenant) => void }) {
   const [f, setF] = useState<CompanyForm>(EMPTY);
+  const demoHint = useId();
   const [touched, setTouched] = useState({ slug: false, prefix: false });
   const [errors, setErrors] = useState<CompanyErrors>({});
   const [problem, setProblem] = useState<string | null>(null);
@@ -403,6 +410,23 @@ function AddCompany({ create, onClose, onCreated }: { create: CompaniesActions["
               autoComplete="off"
               spellCheck={false}
             />
+            {/* D-86: set only here; the API refuses to change it later. */}
+            <div className="grid gap-1">
+              <label className="flex items-center gap-2 text-[13px] text-ac-fg">
+                <input
+                  type="checkbox"
+                  checked={f.demo}
+                  disabled={busy}
+                  onChange={(e) => setF((x) => ({ ...x, demo: e.target.checked }))}
+                  aria-describedby={demoHint}
+                  className="size-4 accent-ac-primary"
+                />
+                Demo company
+              </label>
+              <p id={demoHint} className="pl-6 text-[12px] text-ac-muted">
+                For demonstrations and training: only a demo company can receive demo data. This cannot be changed later.
+              </p>
+            </div>
             <p className="flex items-start gap-2 text-[12px] text-ac-muted">
               <Send aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
               The invitation is emailed. You never see its link.
@@ -488,8 +512,10 @@ function CompanySheet({
             <div className="flex flex-wrap items-center gap-2">
               <DialogTitle className="text-[17px] font-semibold break-words text-ac-fg">{c.name}</DialogTitle>
               <HealthPill company={health} />
+              {c.demo && <DemoPill />}
             </div>
             <DialogDescription className="text-[12px] text-ac-muted">
+              {c.demo ? "Demo company · " : ""}
               {c.employeeIdPrefix} · created {dateOnly(c.createdAt)} · {c.timezone}
             </DialogDescription>
           </div>
@@ -782,5 +808,12 @@ function AllCompaniesPage() {
         <CompaniesView companies={state.data.companies} health={state.data.health} actions={actions} openAdd={params.get("add") === "1"} openId={params.get("company")} />
       )}
     </PageMain>
+  );
+}
+
+/** D-86: marks a demo company wherever it is named. */
+function DemoPill() {
+  return (
+    <span className="inline-flex h-5 items-center rounded-full bg-ac-info-soft px-2 text-[11px] font-semibold text-ac-info">Demo</span>
   );
 }

@@ -116,7 +116,7 @@ describe("listAllCompanies", () => {
 });
 
 describe("createCompany", () => {
-  const form = { name: "Kestrel Labs", legalName: "", slug: "kestrel-labs", employeeIdPrefix: "KST", timezone: "Asia/Kolkata", adminName: "Kavya Rao", adminEmail: "kavya@kestrel.example" };
+  const form = { name: "Kestrel Labs", legalName: "", slug: "kestrel-labs", employeeIdPrefix: "KST", timezone: "Asia/Kolkata", adminName: "Kavya Rao", adminEmail: "kavya@kestrel.example", demo: false };
   it("posts the contract's shape, legal name only when given", async () => {
     const { client, seen } = api({ status: 201, body: { id: "1" } });
     expect((await createCompany(client, form)).kind).toBe("ok");
@@ -126,7 +126,12 @@ describe("createCompany", () => {
       employeeIdPrefix: "KST",
       timezone: "Asia/Kolkata",
       firstAdmin: { email: "kavya@kestrel.example", displayName: "Kavya Rao" },
+      demo: false,
     });
+    // D-86: the demo mark as asked.
+    const marked = api({ status: 201, body: { id: "2" } });
+    await createCompany(marked.client, { ...form, demo: true });
+    expect((await marked.seen[0]!.clone().json()).demo).toBe(true);
   });
   it("puts a taken slug or prefix on its field", async () => {
     const taken = (pointer: string) => ({ status: 409, body: problem(409, "tenant_identifier_taken", [{ pointer, code: "taken", message: "m" }]) });

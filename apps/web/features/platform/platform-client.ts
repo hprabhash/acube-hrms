@@ -158,6 +158,7 @@ export async function createCompany(api: ApiClient, f: CompanyForm): Promise<Cre
         employeeIdPrefix: f.employeeIdPrefix.trim(),
         timezone: f.timezone,
         firstAdmin: { email: f.adminEmail.trim(), displayName: f.adminName.trim() },
+        demo: f.demo,
       },
     }),
   );

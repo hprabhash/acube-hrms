@@ -4909,6 +4909,7 @@ const P_TENANT_LIST = P_TENANTS.map(([id, name, slug, prefix, status]) => ({
   timezone: slug === "tidewater" ? "Asia/Dubai" : "Asia/Kolkata",
   suspendedAt: status === "suspended" ? "2026-12-02T05:00:00Z" : null,
   createdAt: "2026-11-01T05:00:00Z",
+  demo: false,
 }));
 const P_EVENTS = [
   ["platform.tenant_suspended", "Banyan Retail"],

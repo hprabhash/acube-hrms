@@ -64,6 +64,7 @@ const valid: CompanyForm = {
   timezone: "Asia/Kolkata",
   adminName: "Kavya Rao",
   adminEmail: "kavya.rao@kestrel.example",
+  demo: false,
 };
 
 describe("validateCompany", () => {
@@ -99,6 +100,7 @@ const tenant = (id: string, name: string, status: "active" | "suspended", slug =
   timezone: "Asia/Kolkata",
   suspendedAt: status === "suspended" ? "2026-12-01T05:00:00Z" : null,
   createdAt: "2026-11-01T05:00:00Z",
+  demo: false,
 });
 
 describe("filterCompanies", () => {

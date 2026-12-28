@@ -20597,6 +20597,9 @@ type TemplateTestDelivery string
 type Tenant struct {
 	CreatedAt time.Time `json:"createdAt"`
 
+	// Demo A demo company (D-86), marked when it was created; only a demo company can receive demo data. Never changes.
+	Demo bool `json:"demo"`
+
 	// EmployeeIdPrefix Unique across the platform (BR-AUTH-004); employee IDs are `PREFIX-000001` (BR-HR-001).
 	EmployeeIdPrefix string             `json:"employeeIdPrefix"`
 	Id               openapi_types.UUID `json:"id"`
@@ -20611,8 +20614,10 @@ type Tenant struct {
 // TenantStatus defines model for Tenant.Status.
 type TenantStatus string
 
-// TenantCreate Creates the organization with default settings and invites its first organization admin (ORG-001).
+// TenantCreate Creates the organization with default settings and common data it can edit (D-85), and invites its first organization admin (ORG-001).
 type TenantCreate struct {
+	// Demo Marks the company as a demo company (D-86), for demonstrations and training; only a demo company can receive demo data. It cannot be changed later.
+	Demo             *bool  `json:"demo,omitempty"`
 	EmployeeIdPrefix string `json:"employeeIdPrefix"`
 	FirstAdmin       struct {
 		DisplayName string              `json:"displayName"`

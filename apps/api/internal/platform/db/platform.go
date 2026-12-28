@@ -237,13 +237,14 @@ type TenantRecord struct {
 	LegalName                                *string
 	SuspendedAt                              *time.Time
 	CreatedAt                                time.Time
+	Demo                                     bool // D-86: a demo company, marked when created
 }
 
-const tenantCols = `id::text, name, legal_name, slug, employee_id_prefix, status, timezone, suspended_at, created_at`
+const tenantCols = `id::text, name, legal_name, slug, employee_id_prefix, status, timezone, suspended_at, created_at, demo`
 
 func scanTenant(r pgx.Row) (TenantRecord, error) {
 	var t TenantRecord
-	err := r.Scan(&t.ID, &t.Name, &t.LegalName, &t.Slug, &t.Prefix, &t.Status, &t.Timezone, &t.SuspendedAt, &t.CreatedAt)
+	err := r.Scan(&t.ID, &t.Name, &t.LegalName, &t.Slug, &t.Prefix, &t.Status, &t.Timezone, &t.SuspendedAt, &t.CreatedAt, &t.Demo)
 	return t, err
 }
 
@@ -276,15 +277,17 @@ func (p *Platform) GetTenant(ctx context.Context, token, id string) (*TenantReco
 type PlatformNewTenant struct {
 	Name, Slug, Prefix, Timezone, AdminEmail, AdminName string
 	LegalName                                           *string
+	Demo                                                bool // D-86
 }
 
-// CreateTenant creates a company with its first admin's invitation (app.platform_create_tenant).
+// CreateTenant creates a company with its common data (D-85) and its first admin's invitation
+// (app.platform_create_tenant); Demo marks it a demo company (D-86).
 // Errors keep their SQL state for the handler: 23505 (slug or prefix in use, with the constraint
 // name), ACB04 (refused, for example the first admin's address), 22023, ACB02.
 func (p *Platform) CreateTenant(ctx context.Context, token string, t PlatformNewTenant) (string, error) {
 	var id string
-	err := p.pool.QueryRow(ctx, `SELECT app.platform_create_tenant($1, $2, $3, $4, $5, $6, $7, $8)::text`,
-		token, t.Name, t.LegalName, t.Slug, t.Prefix, t.Timezone, t.AdminEmail, t.AdminName).Scan(&id)
+	err := p.pool.QueryRow(ctx, `SELECT app.platform_create_tenant($1, $2, $3, $4, $5, $6, $7, $8, $9)::text`,
+		token, t.Name, t.LegalName, t.Slug, t.Prefix, t.Timezone, t.AdminEmail, t.AdminName, t.Demo).Scan(&id)
 	if err != nil {
 		return "", fmt.Errorf("db: platform create tenant: %w", err)
 	}

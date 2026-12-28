@@ -85,6 +85,7 @@ Tenant:
       timezone,
       suspendedAt,
       createdAt,
+      demo,
     ]
   properties:
     id:
@@ -113,11 +114,14 @@ Tenant:
     createdAt:
       type: string
       format: date-time
+    demo:
+      type: boolean
+      description: A demo company (D-86), marked when it was created; only a demo company can receive demo data. Never changes.
 TenantCreate:
   type: object
   additionalProperties: false
   required: [name, slug, employeeIdPrefix, timezone, firstAdmin]
-  description: Creates the organization with default settings and invites its first organization admin (ORG-001).
+  description: Creates the organization with default settings and common data it can edit (D-85), and invites its first organization admin (ORG-001).
   properties:
     name:
       type: string
@@ -139,6 +143,10 @@ TenantCreate:
       minLength: 1
       maxLength: 64
       description: IANA time zone.
+    demo:
+      type: boolean
+      default: false
+      description: Marks the company as a demo company (D-86), for demonstrations and training; only a demo company can receive demo data. It cannot be changed later.
     firstAdmin:
       type: object
       additionalProperties: false

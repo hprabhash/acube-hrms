@@ -52216,6 +52216,7 @@ paths:
                     timezone: Asia/Kolkata
                     suspendedAt: null
                     createdAt: "2026-12-01T00:00:00Z"
+                    demo: false
                 page:
                   limit: 25
                   nextCursor: null
@@ -52285,6 +52286,7 @@ paths:
                 timezone: Asia/Kolkata
                 suspendedAt: null
                 createdAt: "2026-12-01T00:00:00Z"
+                demo: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -52342,6 +52344,7 @@ paths:
                 timezone: Asia/Kolkata
                 suspendedAt: null
                 createdAt: "2026-12-01T00:00:00Z"
+                demo: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -52406,6 +52409,7 @@ paths:
                 timezone: Asia/Kolkata
                 suspendedAt: "2026-12-06T06:00:00Z"
                 createdAt: "2026-12-01T00:00:00Z"
+                demo: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -52474,6 +52478,7 @@ paths:
                 timezone: Asia/Kolkata
                 suspendedAt: null
                 createdAt: "2026-12-01T00:00:00Z"
+                demo: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -81247,6 +81252,7 @@ components:
         - timezone
         - suspendedAt
         - createdAt
+        - demo
       properties:
         id:
           type: string
@@ -81280,6 +81286,9 @@ components:
         createdAt:
           type: string
           format: date-time
+        demo:
+          type: boolean
+          description: A demo company (D-86), marked when it was created; only a demo company can receive demo data. Never changes.
     TenantPage:
       type: object
       required:
@@ -81301,7 +81310,7 @@ components:
         - employeeIdPrefix
         - timezone
         - firstAdmin
-      description: Creates the organization with default settings and invites its first organization admin (ORG-001).
+      description: Creates the organization with default settings and common data it can edit (D-85), and invites its first organization admin (ORG-001).
       properties:
         name:
           type: string
@@ -81323,6 +81332,10 @@ components:
           minLength: 1
           maxLength: 64
           description: IANA time zone.
+        demo:
+          type: boolean
+          default: false
+          description: Marks the company as a demo company (D-86), for demonstrations and training; only a demo company can receive demo data. It cannot be changed later.
         firstAdmin:
           type: object
           additionalProperties: false

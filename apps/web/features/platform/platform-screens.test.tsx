@@ -9,7 +9,7 @@ import { OverviewView } from "./platform-overview";
 import { AuditView } from "./platform-audit";
 import type { PlatformAuditEvent, PlatformOverview, Tenant } from "./platform-client";
 
-const t = (id: string, name: string, status: "active" | "suspended", prefix: string): Tenant => ({
+const t = (id: string, name: string, status: "active" | "suspended", prefix: string, demo = false): Tenant => ({
   id,
   name,
   legalName: name === "Kestrel Labs" ? "Kestrel Labs Private Limited" : null,
@@ -19,6 +19,7 @@ const t = (id: string, name: string, status: "active" | "suspended", prefix: str
   timezone: "Asia/Kolkata",
   suspendedAt: status === "suspended" ? "2026-12-02T05:00:00Z" : null,
   createdAt: "2026-11-01T05:00:00Z",
+  demo,
 });
 const COMPANIES = [t("1", "Kestrel Labs", "active", "KST"), t("2", "Banyan Retail", "suspended", "BNY"), t("3", "Tidewater Logistics", "active", "TDW")];
 
@@ -144,6 +145,37 @@ describe("CompaniesView", () => {
     const sheet = screen.getByRole("dialog", { name: "Northstar Labs" });
     expect(sheet.textContent).toContain("Invited, not yet accepted");
     expect(within(sheet).getByRole("button", { name: "Re-issue invitation" })).toBeTruthy();
+  });
+
+  it("marks a company as Demo only when adding it, and shows Demo on its row, card and sheet (D-86)", async () => {
+    const user = userEvent.setup();
+    const a = actions();
+    const companies = [...COMPANIES, t("4", "Sandbox Co", "active", "SBX", true)];
+    const { container } = render(<CompaniesView companies={companies} health={OVERVIEW.companies} actions={a} />);
+    const table = screen.getByRole("table", { name: "Companies" });
+    const demoRow = within(table).getByText("Sandbox Co").closest("tr")!;
+    expect(within(demoRow).getByText("Demo")).toBeTruthy();
+    expect(within(within(table).getByText("Kestrel Labs").closest("tr")!).queryByText("Demo")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Open Sandbox Co" }));
+    const sheet = screen.getByRole("dialog", { name: "Sandbox Co" });
+    expect(sheet.textContent).toContain("Demo company");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("radio", { name: "Cards" }));
+    const cards = screen.getByRole("list", { name: "Companies" });
+    expect(within(within(cards).getByText("Sandbox Co").closest("li")!).getByText("Demo")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Add company" }));
+    const form = screen.getByRole("dialog", { name: "Add company" });
+    const box = within(form).getByRole("checkbox", { name: "Demo company" }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    expect(within(form).getByText(/can receive demo data.*cannot be changed later/i)).toBeTruthy();
+    await user.type(within(form).getByLabelText("Company name"), "Demo Labs");
+    await user.type(within(form).getByLabelText("First administrator's name"), "Deepa Nair");
+    await user.type(within(form).getByLabelText("First administrator's email"), "deepa@demo.example");
+    await user.click(box);
+    await user.click(within(form).getByRole("button", { name: "Add company" }));
+    expect(a.create).toHaveBeenCalledWith(expect.objectContaining({ name: "Demo Labs", demo: true }));
+    expect(await axeViolations(container)).toEqual([]);
   });
 
   it("puts a taken prefix on its field", async () => {
