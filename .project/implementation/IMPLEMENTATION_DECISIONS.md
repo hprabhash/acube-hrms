@@ -9257,3 +9257,10 @@ The same run found two more stale pinned lists, both updated with a comment:
 ## Two database tests out of date since D-84 and D-85
 
 The full database suite had not finished on fc53876e. Run now, it showed two tests to correct, with no product fault: 132 added a department "Engineering" that a new company now has, and 112 took the word "appraisals" in the provisional privacy notice for a function that reads appraisals. The notice's text alone is left out of that match.
+
+## Full gates on 8ecabf1e (2026-12-28)
+
+- **Database:** 301 of 301 tests, run in three shards, plus the Down guards, migrations up, down to zero and up at 293, the two-connection checks and 100 parallel creations. Three tests failed in the first run because the shard runner gave two files the same database; run one after another they pass.
+- **Go:** `go vet` and every package with the integration tests, in batches of two packages, as the machine ran out of memory with three. The payroll package ran in six parts, 140 of 140 tests.
+- **Web:** 344 test files, 2,719 tests.
+- **Not run again:** the full browser suites. Only the platform pages (desktop and phone, light) and the real-API platform journey ran on this change.
