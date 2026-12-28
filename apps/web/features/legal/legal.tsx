@@ -1,7 +1,8 @@
 "use client";
 // The company's Privacy and Acceptable use pages (Z-92f; owner decision D-48; KL-100; IMP-377;
-// Login.dc.html "Legal" links). Each company supplies its own texts; until it does, the page says so
-// ("to be supplied by the company"). The product supplies no legal wording of its own.
+// Login.dc.html "Legal" links). The privacy text starts as a provisional notice supplied with the
+// product (D-84, migration 00289) for the company to edit; a text the company has not supplied (or
+// has cleared) makes its page say so ("to be supplied by the company").
 // - LegalTextPage: the signed-in page, read by everyone in the company.
 // - LegalSettingsForm: Admin › Settings › Privacy and acceptable use, for an org admin for all
 //   branches; the legal policy area, so each save is a version and an org admin's lock makes it

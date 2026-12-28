@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00286
+- **Schema version:** migration 00289
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 242 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 813 functions of schema `app`.
@@ -367,18 +367,18 @@ Triggers:
 
 ### `legal_texts`
 
-Per company: its Privacy and Acceptable use texts (Z-92f, D-48, IMP-377), area legal; null until the company supplies them.
+Per company: its Privacy and Acceptable use texts (Z-92f, D-48, IMP-377), area legal. The privacy text starts as the provisional notice supplied with the product (D-84, 00289), for the company to edit; the acceptable use text is null until the company supplies it.
 
 - **Row-level security:** yes
 - **Data class:** Internal
 - **Grants:** `acube_app` SELECT; `acube_app` UPDATE (acceptable_use_text, privacy_text); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column                | Type                       | Null | Default | Description                                                                                                                                       |
-| --------------------- | -------------------------- | ---- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tenant_id`           | `uuid`                     | no   |         |                                                                                                                                                   |
-| `privacy_text`        | `text`                     | yes  |         | The company's privacy notice as plain text (paragraphs separated by blank lines), at most 20,000 characters; null: to be supplied by the company. |
-| `acceptable_use_text` | `text`                     | yes  |         | The company's acceptable use policy as plain text, at most 20,000 characters; null: to be supplied by the company.                                |
-| `updated_at`          | `timestamp with time zone` | no   | `now()` |                                                                                                                                                   |
+| Column                | Type                       | Null | Default | Description                                                                                                                                                                         |
+| --------------------- | -------------------------- | ---- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tenant_id`           | `uuid`                     | no   |         |                                                                                                                                                                                     |
+| `privacy_text`        | `text`                     | yes  |         | The company's privacy notice as plain text (paragraphs separated by blank lines), at most 20,000 characters; starts as the provisional notice (D-84); null: cleared by the company. |
+| `acceptable_use_text` | `text`                     | yes  |         | The company's acceptable use policy as plain text, at most 20,000 characters; null: to be supplied by the company.                                                                  |
+| `updated_at`          | `timestamp with time zone` | no   | `now()` |                                                                                                                                                                                     |
 
 Constraints and indexes:
 
@@ -5051,7 +5051,7 @@ An employee's request to IT, moved through stages by IT (IMP-069; no approval ch
 
 - **Row-level security:** yes
 - **Data class:** Personal
-- **Grants:** `acube_app` INSERT (asset_id, details, employee_id, id, kind, loaner_wanted, tenant_id, urgency), UPDATE (loaner_custody_id, loaner_return_by, resolution_note, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` INSERT (asset_id, details, employee_id, id, kind, loaner_wanted, tenant_id, urgency), UPDATE (loaner_custody_id, resolution_note, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
 | Column              | Type                       | Null | Default             | Description                                                                                                             |
 | ------------------- | -------------------------- | ---- | ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -5066,7 +5066,6 @@ An employee's request to IT, moved through stages by IT (IMP-069; no approval ch
 | `resolution_note`   | `text`                     | yes  |                     |                                                                                                                         |
 | `created_at`        | `timestamp with time zone` | no   | `now()`             |                                                                                                                         |
 | `updated_at`        | `timestamp with time zone` | no   | `now()`             |                                                                                                                         |
-| `loaner_return_by`  | `date`                     | yes  |                     | D-80 (12): when the loaner should be back; flagged overdue after it.                                                    |
 | `closed_at`         | `timestamp with time zone` | yes  |                     | D-78 (9): when the request closed, stamped by the database; the SLA is measured to it.                                  |
 | `loaner_wanted`     | `boolean`                  | no   | `false`             | D-80 (12): the requester asked for a loaner while the device is repaired (repairs only).                                |
 | `loaner_custody_id` | `uuid`                     | yes  |                     | D-80 (12): the custody of the loaner IT handed over, its due_on the return-by date; out until that custody is returned. |
@@ -5956,6 +5955,7 @@ A person's own schedule of a payroll report's reminder email (UX-D-032; D-81 (2)
 Constraints and indexes:
 
 - Primary key `payroll_report_schedules_pkey`: `PRIMARY KEY (id)`
+- Unique `payroll_report_schedules_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
 - Unique `payroll_report_schedules_tenant_id_user_id_report_key`: `UNIQUE (tenant_id, user_id, report)`
 - Foreign key `payroll_report_schedules_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Foreign key `payroll_report_schedules_tenant_id_user_id_fkey`: `FOREIGN KEY (tenant_id, user_id) REFERENCES users(tenant_id, id)`

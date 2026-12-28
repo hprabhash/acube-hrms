@@ -1,8 +1,9 @@
 package org
 
 // The company's Privacy and Acceptable use texts (Z-92f; owner decision D-48; KL-100; IMP-377),
-// area legal: null until the company supplies them, so the pages say the text is to be supplied by
-// the company; the product supplies no legal wording of its own. Everyone signed in to the company
+// area legal. The privacy text starts as a provisional notice supplied with the product (D-84,
+// migration 00289), for the company to edit; the acceptable use text is null until the company
+// supplies it, and its page says so. Everyone signed in to the company
 // reads them; an org admin for all branches changes them with If-Match. Each change is a version
 // (IMP-152), audited without the text, and an org admin's lock stops it (409 setting_locked).
 
