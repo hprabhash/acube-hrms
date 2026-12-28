@@ -91,7 +91,7 @@ The detailed journey list is in Prompt 18.
 - The suite runs against a production build in six projects: desktop (1440 × 900), tablet (834 × 1112) and mobile (390 × 844), each in light and dark.
 - Every page check asserts no console errors, no sideways scrolling, no element past the viewport edge outside an intentional scroll container, and no axe violations for WCAG 2.0, 2.1 and 2.2 A and AA tags.
 - jsdom has no layout, so colour contrast is checked in the browser suite only.
-- Retries are 0. Trace, screenshot and video are kept on failure, in `apps/web/test-results` and `apps/web/playwright-report` (both ignored by Git).
+- Retries are 0. Trace, screenshot and video (video on a developer machine only) are kept on failure, in `apps/web/test-results` and `apps/web/playwright-report` (both ignored by Git).
 - Selectors use roles and labels; a test ID only when nothing accessible fits. No arbitrary sleeps.
 
 ### Journeys against the real API

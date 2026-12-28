@@ -180,7 +180,7 @@ function Registrations({ api }: { api: ApiClient }) {
           </dl>
           {state.data.canChange ? (
             <p className="text-[13px]">
-              <Link href="/admin/settings/organisation" className="font-medium text-ac-primary underline-offset-2 hover:underline">
+              <Link href="/admin/settings/organisation" className="font-medium text-ac-link underline-offset-2 hover:underline">
                 Change in organisation settings
               </Link>
             </p>

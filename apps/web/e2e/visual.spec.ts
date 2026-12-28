@@ -35,6 +35,10 @@ const SCREENS: { name: string; who: string; path: string; mask?: (page: Page) =>
   { name: "not-found", who: "e2e-employee", path: "/this-page-does-not-exist" },
 ];
 
+// The baselines are taken on the Windows development machine; text renders differently on the
+// Linux runner, so these comparisons run locally only (first full CI run, 2026-12-28).
+test.skip(process.platform !== "win32", "the baselines are Windows screenshots");
+
 async function settle(page: Page) {
   await expect(page.locator("h1").first()).toBeVisible({ timeout: 20_000 });
   // Every first load done: no loading placeholder left on the page.

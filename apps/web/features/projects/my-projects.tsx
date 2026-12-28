@@ -39,6 +39,15 @@ const WHEN_LABEL: Record<When, { status: string; label: string }> = {
 
 // The export's project colours, in order (MyProjects.dc.html p.bg; the chart palette tokens).
 const COLOURS = ["bg-ac-c1", "bg-ac-c2", "bg-ac-c3", "bg-ac-c4", "bg-ac-c5", "bg-ac-c6"];
+// The initials on each colour: whichever of white and black passes 4.5:1 there, per theme.
+const INKS = [
+  "text-white dark:text-black",
+  "text-white dark:text-black",
+  "text-black",
+  "text-black dark:text-white",
+  "text-black dark:text-white",
+  "text-black dark:text-white",
+];
 // The same colours at 35%, for the sparkline's earlier weeks (L2290).
 const FADED = ["bg-ac-c1/35", "bg-ac-c2/35", "bg-ac-c3/35", "bg-ac-c4/35", "bg-ac-c5/35", "bg-ac-c6/35"];
 const STROKES = ["var(--ac-c1)", "var(--ac-c2)", "var(--ac-c3)", "var(--ac-c4)", "var(--ac-c5)", "var(--ac-c6)"];
@@ -141,7 +150,7 @@ export function MyProjects({ api, today, canExport = false }: { api: ApiClient; 
                   return (
                     <li key={a.id} className={cn(cardClass, "flex flex-col gap-4 p-[18px]")}>
                       <div className="flex items-start gap-3">
-                        <span aria-hidden="true" className={cn("grid size-[42px] flex-none place-items-center rounded-[11px] text-[13px] font-bold text-white", COLOURS[i % COLOURS.length])}>
+                        <span aria-hidden="true" className={cn("grid size-[42px] flex-none place-items-center rounded-[11px] text-[13px] font-bold", COLOURS[i % COLOURS.length], INKS[i % INKS.length])}>
                           {initials(a.project.name)}
                         </span>
                         <div className="grid min-w-0 flex-1">

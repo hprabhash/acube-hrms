@@ -322,7 +322,7 @@ function VersionText({
                       on && "bg-ac-primary-soft hover:bg-ac-primary-soft",
                     )}
                   >
-                    <span aria-hidden="true" className={cn("grid size-[26px] flex-none place-items-center rounded-[7px] text-[11.5px] font-semibold num", on ? "bg-ac-card text-ac-primary" : "bg-ac-surface-2 text-ac-fg-2")}>
+                    <span aria-hidden="true" className={cn("grid size-[26px] flex-none place-items-center rounded-[7px] text-[11.5px] font-semibold num", on ? "bg-ac-card text-ac-link" : "bg-ac-surface-2 text-ac-fg-2")}>
                       {c.ordinal}
                     </span>
                     <span className={cn("min-w-0 flex-1 truncate text-[13px]", on ? "font-semibold" : "font-medium")}>{c.title}</span>

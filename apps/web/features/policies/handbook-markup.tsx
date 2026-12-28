@@ -147,12 +147,12 @@ export function Inline({ text }: { text: string }) {
         let node: ReactNode = s.text;
         if (s.href) {
           node = s.href.startsWith("https://") ? (
-            <a href={s.href} target="_blank" rel="noopener noreferrer" className="font-medium text-ac-primary underline-offset-2 hover:underline">
+            <a href={s.href} target="_blank" rel="noopener noreferrer" className="font-medium text-ac-link underline-offset-2 hover:underline">
               {s.text}
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
           ) : (
-            <a href={s.href} className="font-medium text-ac-primary underline-offset-2 hover:underline">
+            <a href={s.href} className="font-medium text-ac-link underline-offset-2 hover:underline">
               {s.text}
             </a>
           );

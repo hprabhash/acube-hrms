@@ -9270,3 +9270,12 @@ The full database suite had not finished on fc53876e. Run now, it showed two tes
 - **Browser, mock API:** 540 tests on desktop-light and mobile-light, in 14 parts: 526 passed, 14 skipped by the tests themselves, 0 failed. The dark, tablet and extra-width runs were not repeated. Video and trace were off; two parts at once overloaded the laptop, and those results were discarded.
 - **Browser, real API:** all 128 journeys pass (desktop-light and mobile-dark, in batches). `employees.spec.ts` failed once: it listed the toasts to dismiss and one closed itself first. The test now reads the list afresh until none is left; it passes on both sizes.
 - **Scans:** govulncheck none; Semgrep 0 findings; OSV-Scanner none beyond the 9 accepted development-only advisories (F-11). The last two ran on an export of the commit, as CI checks out. `pnpm audit` lists the same 9. Gitleaks found one new false positive, a statutory format key in `mock-api.mjs`, recorded in `.gitleaksignore` (F-14).
+
+## First full CI run of the branch (PR 1, run 52357105388) and its fixes (2026-12-29)
+
+- **Skipped jobs:** `printf | grep -q` under pipefail reads a match as "no match" when the list is long. The changed-areas step skipped the Go, database and browser jobs while the CI gate stayed green. The same pattern failed `check-down-guards.sh` on 00255, whose guard is present. All copies in the CI workflow, `test.sh` and `run-attack-baseline.sh` now use a here-string.
+- **Dark theme contrast (axe):** three text links and a number badge use `--ac-link`; the project tiles' initials are black or white, whichever passes 4.5:1 on each colour. Failing tests: pay-cycle, payroll-setup-pages, projects-pages in desktop-dark.
+- **Visual comparisons** run on Windows only, where the baselines were taken. They are skipped in CI.
+- **CI time:** the browser job is split in four and records no video in CI; the database job's limit is 120 minutes.
+- **Local runs:** desktop-dark, tablet-light, tablet-dark and mobile-dark, 1,080 tests: 1,042 passed, 34 skipped, 4 failed. The four are visual comparisons of the dashboard and timesheet with baselines of 2026-12-28, run after midnight; the images differ in the current day only. Unit tests of the changed features: 681 passed.
+- **Not yet proven on Linux:** the database suite after its first step, the Go integration tests, and mobile sizes in the browser suite. KL-182 records an outdated attack script.

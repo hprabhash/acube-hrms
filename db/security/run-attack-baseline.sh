@@ -36,11 +36,11 @@ POST=false; [ "$VERSION" -ge 8 ] && POST=true
 echo "== attack baseline at migration version $VERSION"
 out=$("${PSQL[@]}" -d "$DB" -At -v post00008="$POST" -f db/security/attack-baseline.sql)
 echo "$out" | grep '^ATTACK\|^CONTROL'
-if echo "$out" | grep -q '^CONTROL FAILED'; then echo "== a control failed: results are not valid evidence"; "${PSQL[@]}" -d postgres -c "DROP DATABASE $DB WITH (FORCE)"; exit 2; fi
+if grep -q '^CONTROL FAILED' <<< "$out"; then echo "== a control failed: results are not valid evidence"; "${PSQL[@]}" -d postgres -c "DROP DATABASE $DB WITH (FORCE)"; exit 2; fi
 "${PSQL[@]}" -d postgres -c "DROP DATABASE $DB WITH (FORCE)"
 echo "== $(echo "$out" | grep -c '^ATTACK SUCCEEDS') of $(echo "$out" | grep -c '^ATTACK') attacks succeed"
 result=0
-if [ "$TARGET" = latest ] && echo "$out" | grep -q '^ATTACK SUCCEEDS'; then result=1; fi
+if [ "$TARGET" = latest ] && grep -q '^ATTACK SUCCEEDS' <<< "$out"; then result=1; fi
 
 # Gate 1 corrections (G1-1, G1-6, G1R-F1, G1R-F5, G1R-F6): further attacks, on a fresh copy, at 00008 or later.
 if [ "$VERSION" -ge 8 ]; then
@@ -51,9 +51,9 @@ if [ "$VERSION" -ge 8 ]; then
   g1=$("${PSQL[@]}" -d "$DB" -At -f db/security/attack-gate1.sql)
   echo "$g1" | grep '^ATTACK\|^CONTROL'
   "${PSQL[@]}" -d postgres -c "DROP DATABASE $DB WITH (FORCE)"
-  if echo "$g1" | grep -q '^CONTROL FAILED'; then echo "== a control failed: results are not valid evidence"; exit 2; fi
+  if grep -q '^CONTROL FAILED' <<< "$g1"; then echo "== a control failed: results are not valid evidence"; exit 2; fi
   echo "== $(echo "$g1" | grep -c '^ATTACK SUCCEEDS') of $(echo "$g1" | grep -c '^ATTACK') Gate 1 correction attacks succeed"
-  if [ "$TARGET" = latest ] && echo "$g1" | grep -q '^ATTACK SUCCEEDS'; then result=1; fi
+  if [ "$TARGET" = latest ] && grep -q '^ATTACK SUCCEEDS' <<< "$g1"; then result=1; fi
 fi
 
 # P09 attacks (db/security/attack-p09.sql), on a fresh copy, at 00011 or later. Before 00012
@@ -77,8 +77,8 @@ if [ "$VERSION" -ge 11 ]; then
   p9=$("${PSQL[@]}" -d "$DB" -At -v p09="$P09" -v worker="$WORKER" -f db/security/attack-p09.sql)
   echo "$p9" | grep '^ATTACK\|^CONTROL'
   "${PSQL[@]}" -d postgres -c "DROP DATABASE $DB WITH (FORCE)"
-  if echo "$p9" | grep -q '^CONTROL FAILED'; then echo "== a control failed: results are not valid evidence"; exit 2; fi
+  if grep -q '^CONTROL FAILED' <<< "$p9"; then echo "== a control failed: results are not valid evidence"; exit 2; fi
   echo "== $(echo "$p9" | grep -c '^ATTACK SUCCEEDS') of $(echo "$p9" | grep -c '^ATTACK SUCCEEDS\|^ATTACK BLOCKED') P09 attacks succeed"
-  if [ "$TARGET" = latest ] && echo "$p9" | grep -q '^ATTACK SUCCEEDS\|^ATTACK NOT REPRODUCIBLE'; then result=1; fi
+  if [ "$TARGET" = latest ] && grep -q '^ATTACK SUCCEEDS\|^ATTACK NOT REPRODUCIBLE' <<< "$p9"; then result=1; fi
 fi
 exit $result
