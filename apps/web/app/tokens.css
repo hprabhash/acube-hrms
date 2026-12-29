@@ -66,16 +66,6 @@
   --ac-c4: #8CAFEF;
   --ac-c5: #C7D6F5;
   --ac-c6: #D5D5D6;
-  /* Timesheet projects, weekends and holidays (IMP-422): hues told apart as small dots. */
-  --ac-p1: #3766A2;
-  --ac-p2: #C2570C;
-  --ac-p3: #0E8276;
-  --ac-p4: #7C4DBC;
-  --ac-p5: #B83A7A;
-  --ac-p6: #5E7A12;
-  --ac-weekend-line: #E4E8EE;
-  --ac-holiday: #A23A6B;
-  --ac-holiday-soft: #FBEEF4;
   /* overlay */
   --ac-scrim: rgba(16,36,62,.06);
   --ac-glass: rgba(255,255,255,.93);
@@ -184,16 +174,6 @@
   --ac-c4: #355D92;
   --ac-c5: #2A2A2A;
   --ac-c6: #3A3A3A;
-  /* Timesheet projects, weekends and holidays (IMP-422): hues told apart as small dots. */
-  --ac-p1: #7DA6E7;
-  --ac-p2: #E89A5B;
-  --ac-p3: #3FBFAE;
-  --ac-p4: #B595E8;
-  --ac-p5: #E887B5;
-  --ac-p6: #A3BF5A;
-  --ac-weekend-line: #242424;
-  --ac-holiday: #F09CC0;
-  --ac-holiday-soft: rgba(240,156,192,.11);
   /* overlay */
   --ac-scrim: rgba(0,0,0,.28);
   --ac-glass: rgba(22,22,22,.93);

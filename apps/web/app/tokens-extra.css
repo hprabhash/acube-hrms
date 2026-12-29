@@ -24,3 +24,28 @@
 :root.dark, :root[data-theme="dark"], .dark {
   --ac-star: #E3A35E;
 }
+
+/* Asked for by the owner in the live design session (IMP-422): timesheet project colours, hues told
+   apart as small dots; holidays in rose; the lines of a weekend. */
+:root {
+  --ac-p1: #3766A2;
+  --ac-p2: #C2570C;
+  --ac-p3: #0E8276;
+  --ac-p4: #7C4DBC;
+  --ac-p5: #B83A7A;
+  --ac-p6: #5E7A12;
+  --ac-weekend-line: #E4E8EE;
+  --ac-holiday: #A23A6B;
+  --ac-holiday-soft: #FBEEF4;
+}
+:root.dark, :root[data-theme="dark"], .dark {
+  --ac-p1: #7DA6E7;
+  --ac-p2: #E89A5B;
+  --ac-p3: #3FBFAE;
+  --ac-p4: #B595E8;
+  --ac-p5: #E887B5;
+  --ac-p6: #A3BF5A;
+  --ac-weekend-line: #242424;
+  --ac-holiday: #F09CC0;
+  --ac-holiday-soft: rgba(240,156,192,.11);
+}
