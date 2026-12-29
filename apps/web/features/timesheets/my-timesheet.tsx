@@ -39,7 +39,8 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { failMessage } from "@/lib/api-result";
+import { failMessage, type Result } from "@/lib/api-result";
+import { listMyHolidays } from "@/features/organization/org-client";
 import { cn } from "@/lib/utils";
 import { EntrySheet, type EntryMode } from "./entry-sheet";
 import {
@@ -66,6 +67,7 @@ import {
   type TimesheetStatus,
   type TimesheetWeek,
 } from "./timesheets-client";
+import type { Holidays } from "./day-marks";
 import { useNarrow } from "./use-narrow";
 import {
   DayStrip,
@@ -127,6 +129,17 @@ export function MyTimesheet({
   const [week, reloadWeek] = useLoad(() => myWeek(api, ws), [api, ws]);
   const [projects] = useLoad(() => myProjects(api, ws), [api, ws]);
   const [recent, reloadRecent] = useLoad(() => myWeeks(api), [api]);
+  // The person's own holidays, to mark their days (IMP-422). A week can run into a new year. An optional
+  // holiday counts once chosen and approved (Z-35b). If the list can't be read, the days stay plain.
+  const lastYear = addDays(ws, 6).slice(0, 4);
+  const [holidayList] = useLoad(async (): Promise<Result<[string, string][]>> => {
+    const lists = await Promise.all([...new Set([ws.slice(0, 4), lastYear])].map((y) => listMyHolidays(api, Number(y))));
+    return {
+      kind: "ok",
+      data: lists.flatMap((l) => (l.kind === "ok" ? l.data : [])).filter((h) => !h.optional || h.choice === "approved").map((h) => [h.date, h.name]),
+    };
+  }, [api, ws.slice(0, 4), lastYear]);
+  const holidays: Holidays = new Map(holidayList.kind === "ok" ? holidayList.data : []);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [copying, setCopying] = useState(false);
@@ -373,7 +386,7 @@ export function MyTimesheet({
   const side = w && (
     <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-4">
       <WeekSummary week={w} today={today} />
-      {canEdit && <BeforeSubmit week={w} today={today} />}
+      {canEdit && <BeforeSubmit week={w} today={today} holidays={holidays} />}
       <RecentWeeks recent={recent} noRecord={NO_RECORD} onOpen={go} />
     </div>
   );
@@ -462,6 +475,7 @@ export function MyTimesheet({
             week={w}
             days={days}
             today={today}
+            holidays={holidays}
             selected={selected}
             onSelect={setSelected}
             canEdit={canEdit}
@@ -484,13 +498,14 @@ export function MyTimesheet({
         </>
       ) : (
         <>
-          <DayStrip week={w} days={days} today={today} onPick={setSelected} />
+          <DayStrip week={w} days={days} today={today} holidays={holidays} onPick={setSelected} />
           <div className="flex flex-wrap items-start gap-5">
             <div className="min-w-0 flex-[999_1_620px]">
               <EntriesTable
                 week={w}
                 days={days}
                 today={today}
+                holidays={holidays}
                 canEdit={canEdit}
                 deleting={deleting}
                 actions={actions}

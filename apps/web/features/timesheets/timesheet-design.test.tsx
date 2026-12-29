@@ -293,6 +293,63 @@ describe("MyTimesheet: the design's week table", () => {
   });
 });
 
+// IMP-422: each project keeps one colour through the week: its dot on the days, in the entries and in
+// the summary. The words name the projects too, so colour is never alone.
+describe("MyTimesheet: project colours (IMP-422)", () => {
+  const claims = { id: "p2", code: "CLM", name: "Claims Portal" };
+  const two = [entry("x1"), entry("x2", { project: claims }), entry("x3", { workDate: "2026-12-01", project: claims })];
+  const dots = (el: Element) => [...el.querySelectorAll<HTMLElement>("[data-project-dot]")].map((d) => `${d.dataset.projectDot} ${/bg-ac-p\d/.exec(d.className)?.[0]}`);
+
+  it("marks each day of the strip with a dot per project, in the summary's colours, and names them", async () => {
+    render(<MyTimesheet api={api({ entries: two }).api} today="2026-12-01" timeZone={TZ} />);
+    const mon = await screen.findByRole("link", { name: /9 h on Mon 30 Nov.*POS Modernisation, Claims Portal/ });
+    expect(dots(mon)).toEqual(["p1 bg-ac-p1", "p2 bg-ac-p2"]);
+    expect(dots(screen.getByRole("link", { name: /Tue 1 Dec.*Claims Portal/ }))).toEqual(["p2 bg-ac-p2"]);
+    expect(dots(screen.getByRole("link", { name: /Wed 2 Dec/ }))).toEqual([]);
+    expect(dots(screen.getByRole("list", { name: "Hours by project" }))).toEqual(["p1 bg-ac-p1", "p2 bg-ac-p2"]);
+    expect(dots(screen.getByRole("rowgroup", { name: "Entries on Mon 30 Nov" }))).toEqual(["p1 bg-ac-p1", "p2 bg-ac-p2"]);
+    expect(screen.getByRole("rowheader", { name: "Mon 30 Nov" })).toBeTruthy();
+  });
+
+  it("does the same on a phone's day tabs and cards", async () => {
+    setNarrow(true);
+    const { container } = render(<MyTimesheet api={api({ entries: two }).api} today="2026-11-30" timeZone={TZ} />);
+    expect(dots(await screen.findByRole("tab", { name: /^Mon 30 Nov.*POS Modernisation, Claims Portal/ }))).toEqual(["p1 bg-ac-p1", "p2 bg-ac-p2"]);
+    expect(dots(screen.getByRole("list", { name: "Entries on Mon 30 Nov" }))).toEqual(["p1 bg-ac-p1", "p2 bg-ac-p2"]);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("shows three dots and counts the rest on a phone's narrow tab", async () => {
+    setNarrow(true);
+    const many = [1, 2, 3, 4, 5].map((i) => entry(`m${i}`, { project: { id: `m${i}`, code: `M${i}`, name: `Project ${i}` } }));
+    const { container } = render(<MyTimesheet api={api({ entries: many }).api} today="2026-11-30" timeZone={TZ} />);
+    const mon = await screen.findByRole("tab", { name: /^Mon 30 Nov.*Project 1, Project 2, Project 3, Project 4, Project 5/ });
+    expect(dots(mon)).toHaveLength(3);
+    expect(mon.textContent).toContain("+2");
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("marks weekends and the person's holidays, and does not ask for time on a holiday", async () => {
+    const holiday = (date: string, name: string, over = {}) => ({ id: date, date, name, optional: false, ...over });
+    const { api: a } = api({}, (c) =>
+      c.url === "/me/holidays"
+        ? [200, { data: [holiday("2026-12-03", "Founders' Day"), holiday("2026-12-02", "Chosen by nobody", { optional: true, choice: null })] }]
+        : null,
+    );
+    const { container } = render(<MyTimesheet api={a} today="2026-12-04" timeZone={TZ} />);
+    expect(await screen.findByRole("link", { name: /Thu 3 Dec, holiday: Founders' Day/ })).toBeTruthy();
+    const row = (d: string) => screen.getByRole("rowgroup", { name: `Entries on ${d}` }).firstElementChild!;
+    expect(row("Thu 3 Dec").className).toContain("bg-ac-holiday-soft");
+    expect(row("Thu 3 Dec").textContent).toContain("Holiday: Founders' Day");
+    expect(row("Sat 5 Dec").className).toContain("ac-weekend");
+    expect(row("Sat 5 Dec").textContent).toContain("Weekend");
+    expect(row("Wed 2 Dec").className).toContain("bg-ac-surface-2");
+    expect(screen.queryByText(/Chosen by nobody/)).toBeNull();
+    expect(screen.getByRole("region", { name: "Before you submit" }).textContent).toContain("Note: Tue, Wed, Fri have no entries.");
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
 describe("MyTimesheet below 900px (UX-C-015)", () => {
   it("shows a day tablist, the selected day's cards, the empty state and the bottom bar", async () => {
     setNarrow(true);

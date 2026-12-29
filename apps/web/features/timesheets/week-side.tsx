@@ -12,6 +12,7 @@ import type { Loaded } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import type { Page } from "@/features/leave/leave-client";
+import { ProjectDot, projectColours, type Holidays } from "./day-marks";
 import {
   STATUS_WORDS,
   dayLabel,
@@ -62,9 +63,6 @@ export function WeekBadge({
   );
 }
 
-// The design's project colours, in its order (PC = c2, c3, c4, c1).
-const PROJECT_COLOURS = ["bg-ac-c2", "bg-ac-c3", "bg-ac-c4", "bg-ac-c1"];
-
 export function WeekSummary({
   week,
   today,
@@ -74,9 +72,10 @@ export function WeekSummary({
 }) {
   const actual = sumHours(week.entries, "actualHours");
   const est = sumHours(week.entries, "estimatedHours");
-  const mix = new Map<string, { name: string; client: string; h: number }>();
+  const mix = new Map<string, { id: string; name: string; client: string; h: number }>();
   for (const e of week.entries) {
     const m = mix.get(e.project.id) ?? {
+      id: e.project.id,
       name: e.project.name,
       client: e.client.name,
       h: 0,
@@ -85,6 +84,7 @@ export function WeekSummary({
     mix.set(e.project.id, m);
   }
   const projects = [...mix.values()];
+  const colours = projectColours(week);
   const days = weekDays(week.weekStart).map((d) => ({
     d,
     h: sumHours(
@@ -227,12 +227,12 @@ export function WeekSummary({
             aria-hidden="true"
             className="mx-[18px] flex h-2 gap-0.5 overflow-hidden rounded-xs bg-ac-surface-2"
           >
-            {projects.map((m, i) => (
+            {projects.map((m) => (
               <i
-                key={m.name + m.client}
+                key={m.id}
                 className={cn(
                   "transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-full",
-                  PROJECT_COLOURS[i % PROJECT_COLOURS.length],
+                  colours.get(m.id),
                 )}
                 style={{ width: `${actual > 0 ? (m.h / actual) * 100 : 0}%` }}
               />
@@ -242,18 +242,12 @@ export function WeekSummary({
             aria-label="Hours by project"
             className="flex flex-col gap-2.5 px-[18px]"
           >
-            {projects.map((m, i) => (
+            {projects.map((m) => (
               <li
-                key={m.name + m.client}
+                key={m.id}
                 className="flex items-center gap-2.5 text-[13px]"
               >
-                <i
-                  aria-hidden="true"
-                  className={cn(
-                    "size-2.5 flex-none rounded-[3px]",
-                    PROJECT_COLOURS[i % PROJECT_COLOURS.length],
-                  )}
-                />
+                <ProjectDot id={m.id} colour={colours.get(m.id)} className="size-2.5" />
                 <span className="min-w-0 flex-1">
                   <b className="block truncate font-semibold text-ac-fg">
                     {m.name}
@@ -285,10 +279,10 @@ const CHECK = {
 } as const;
 
 /** The checks before submitting, each with its pass, blocking or note state (UX-C-010). */
-export function BeforeSubmit({ week, today }: { week: TimesheetWeek; today: string }) {
+export function BeforeSubmit({ week, today, holidays }: { week: TimesheetWeek; today: string; holidays: Holidays }) {
   const days = weekDays(week.weekStart);
   const empty = days.filter(
-    (d) => !isWeekend(d) && !week.entries.some((e) => e.workDate === d),
+    (d) => !isWeekend(d) && !holidays.has(d) && !week.entries.some((e) => e.workDate === d),
   );
   // IMP-421: a day still to come is not a day without entries.
   const missed = empty.filter((d) => d <= today);
@@ -331,7 +325,7 @@ export function BeforeSubmit({ week, today }: { week: TimesheetWeek; today: stri
     );
   checks.push(
     empty.length === 0
-      ? { state: "ok", text: "Every weekday has an entry." }
+      ? { state: "ok", text: "Every working day has an entry." }
       : {
           state: "note",
           text: [

@@ -76,6 +76,14 @@
   --color-ac-c4: var(--ac-c4);
   --color-ac-c5: var(--ac-c5);
   --color-ac-c6: var(--ac-c6);
+  --color-ac-p1: var(--ac-p1);
+  --color-ac-p2: var(--ac-p2);
+  --color-ac-p3: var(--ac-p3);
+  --color-ac-p4: var(--ac-p4);
+  --color-ac-p5: var(--ac-p5);
+  --color-ac-p6: var(--ac-p6);
+  --color-ac-holiday: var(--ac-holiday);
+  --color-ac-holiday-soft: var(--ac-holiday-soft);
   --color-ac-canvas: var(--ac-canvas);
   --color-ac-card: var(--ac-card);
   --color-ac-elev: var(--ac-elev);
@@ -449,4 +457,11 @@
   .ac-stack > tbody > tr > td:nth-child(2) { grid-area: 2 / 1; }
   .ac-stack > tbody > tr > td:nth-child(3) { grid-area: 1 / 2; max-width: 150px; align-self: start; justify-self: end; }
   .ac-stack > tbody > tr > td:nth-child(4) { grid-area: 2 / 2; }
+}
+
+/* IMP-422: a weekend on the timesheet: the quiet surface with fine diagonal lines, no colour of its own
+   (the owner found a tint too strong). */
+.ac-weekend {
+  background-color: var(--ac-surface-2);
+  background-image: repeating-linear-gradient(135deg, transparent 0 7px, var(--ac-weekend-line) 7px 8px);
 }

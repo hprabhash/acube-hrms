@@ -9316,3 +9316,12 @@ The owner approved these three changes on 2026-12-29. They depart from the 2026-
 - **Header band:** the Draft badge has an edge, since its grey was the band's own.
 - **Phone:** each day tile shows its hours whole; they ran past the tile's lower edge.
 - **Checked:** four unit tests failed first and pass now, with the other Timesheets unit tests (48 passed). Types pass. The new phone browser check was not seen failing first, and the browser specs were not run on this computer: a full antivirus scan was using most of the processor and the runs timed out. CI runs them.
+
+## IMP-422: Timesheet days, projects and Add, from the owner's comments (2026-12-29)
+
+- **Add** is a rounded pill that fills on hover; today's is filled already. The words for an empty day are smaller, after a small hollow dot, in the muted text colour (anything fainter fails contrast).
+- **Dates in the list** are a number tile with the weekday and month beside it; today's tile is filled.
+- **Project colours:** each project keeps one colour through the week, as a dot on the day strip, the phone's day tabs, the entries and the summary. Four dots at most (three on a phone), then a count. The design's `--ac-c*` are shades of one blue, too alike as dots, so six new tokens `--ac-p1` to `--ac-p6` are used. The project names are written or read out too.
+- **Holidays** are the person's own (`GET /me/holidays`; an optional one once chosen and approved), rose with the holiday's name. "Before you submit" no longer lists a holiday as a day without entries. If the list can't be read, the days stay plain. The submit dialog still names every weekday with zero hours.
+- **Weekends** are the quiet grey surface with fine diagonal lines; the owner found a first, purple version too strong.
+- **Checked:** the project-dot tests failed first; the holiday, weekend and phone-limit tests were written with the code. Timesheets unit tests and types pass, lint has no errors; seen in light, dark and phone on the demo, with several projects simulated in the browser. Browser specs left to CI.

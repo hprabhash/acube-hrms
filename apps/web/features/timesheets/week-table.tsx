@@ -10,6 +10,7 @@ import { useRef, type KeyboardEvent } from "react";
 import { Clock, Copy, Lock, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { Busy, cardClass, primaryClass, IconTip } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
+import { DateTile, DayTag, ProjectDot, ProjectDots, dayProjects, daySurface, projectColours, type Holidays } from "./day-marks";
 import {
   dayLabel,
   hoursShort,
@@ -49,13 +50,16 @@ export function DayStrip({
   week,
   days,
   today,
+  holidays,
   onPick,
 }: {
   week: TimesheetWeek;
   days: string[];
   today: string;
+  holidays: Holidays;
   onPick: (d: string) => void;
 }) {
+  const colours = projectColours(week);
   return (
     <nav aria-label="Days of the week">
       <ul
@@ -63,7 +67,9 @@ export function DayStrip({
         className="grid grid-cols-7 gap-2"
       >
         {days.map((d) => {
-          const h = sumHours(byDay(week, d), "actualHours");
+          const es = byDay(week, d);
+          const h = sumHours(es, "actualHours");
+          const holiday = holidays.get(d);
           const pct = Math.min(100, (h / week.dailyLimitHours) * 100);
           return (
             <li key={d} className="min-w-0">
@@ -73,29 +79,33 @@ export function DayStrip({
                 onClick={() => onPick(d)}
                 className={cn(
                   "flex min-w-0 flex-col gap-1.5 rounded-sm border px-3 py-2.5 text-ac-fg outline-none transition-colors duration-(--duration-fast) hover:border-ac-ring/60 focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                  d === today ? "border-ac-ring" : "border-ac-border",
-                  isWeekend(d) ? "bg-ac-surface-2" : "bg-ac-card",
+                  d === today ? "border-ac-ring" : holiday ? "border-ac-holiday/30" : "border-ac-border",
+                  daySurface(d, holidays, "bg-ac-card"),
                 )}
               >
                 <span
                   aria-hidden="true"
-                  className="flex justify-between gap-1 text-[12px] text-ac-muted"
+                  className="flex items-center justify-between gap-1 text-[12px] text-ac-muted"
                 >
-                  <span className={cn("font-semibold", dayTone(d, today))}>
+                  <span className={cn("font-semibold", holiday ? "text-ac-holiday" : dayTone(d, today))}>
                     {weekdayShort(d)}
                   </span>
-                  <span className="num truncate">{dayLabel(d).slice(4)}</span>
+                  <span className="inline-flex min-w-0 items-center gap-1">
+                    <span className={cn("num min-w-5 rounded-full px-1 text-center font-semibold", d === today ? "bg-ac-primary text-ac-primary-fg" : "text-ac-fg")}>{Number(d.slice(8))}</span>
+                    <span className="truncate">{dayLabel(d).split(" ")[2]}</span>
+                  </span>
                 </span>
                 {/* A zero day shows a dash in muted text, not the design's --faint: faint fails
                     contrast as placeholder text (candidate accessibility.md). */}
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "num text-[18px] leading-6 font-semibold",
+                    "num flex h-6 min-w-0 items-center justify-between gap-2 text-[18px] leading-6 font-semibold",
                     h > 0 ? "text-ac-fg" : "text-ac-muted",
                   )}
                 >
-                  {h > 0 ? hoursShort(h) : "–"}
+                  {h === 0 && holiday ? <span className="truncate text-[12px] text-ac-holiday">{holiday}</span> : h > 0 ? hoursShort(h) : "–"}
+                  <ProjectDots entries={es} colours={colours} />
                 </span>
                 <span
                   aria-hidden="true"
@@ -111,6 +121,8 @@ export function DayStrip({
                   {h > 0
                     ? `${hrs(h)} on ${dayLabel(d)}`
                     : `nothing on ${dayLabel(d)}`}
+                  {es.length > 0 ? `: ${dayProjects(es).map((p) => p.name).join(", ")}` : ""}
+                  {holiday ? `, holiday: ${holiday}` : ""}
                   {d === today ? ", today" : ""}
                 </span>
               </a>
@@ -244,6 +256,7 @@ export function EntriesTable({
   week,
   days,
   today,
+  holidays,
   canEdit,
   deleting,
   actions,
@@ -251,12 +264,14 @@ export function EntriesTable({
   week: TimesheetWeek;
   days: string[];
   today: string;
+  holidays: Holidays;
   canEdit: boolean;
   deleting: string | null;
   actions: EntryActions;
 }) {
   const done = week.rules.donePercentEnabled;
   const grid = done ? GRID_DONE : GRID;
+  const colours = projectColours(week);
   const n = week.entries.length;
   return (
     <section
@@ -302,7 +317,7 @@ export function EntriesTable({
               >
                 <div
                   role="row"
-                  className="flex min-h-11 items-center gap-2.5 bg-ac-surface-2 px-4 py-2"
+                  className={cn("flex min-h-[52px] items-center gap-2.5 px-4 py-2", daySurface(d, holidays, "bg-ac-surface-2"))}
                 >
                   <span
                     role="rowheader"
@@ -311,26 +326,23 @@ export function EntriesTable({
                       dayTone(d, today),
                     )}
                   >
-                    {dayLabel(d)}
+                    <DateTile date={d} today={today} holidays={holidays} />
                     {d === today && (
                       <span className="h-5 rounded-xs bg-ac-primary-soft px-1.5 text-[11px] leading-5 font-semibold text-ac-primary-soft-fg">
                         Today
                       </span>
                     )}
-                    {isWeekend(d) && (
-                      <span className="text-[12px] font-normal text-ac-muted">
-                        Weekend
-                      </span>
-                    )}
+                    <DayTag date={d} holidays={holidays} />
                   </span>
                   <span
                     role="cell"
-                    className="ml-auto inline-flex items-center gap-2.5"
+                    className="ml-auto inline-flex shrink-0 items-center gap-2.5"
                   >
                     {/* A day without entries is this one row (IMP-421): the words stand where the
                         total would, not on a second row under it. */}
                     {es.length === 0 ? (
-                      <span className="text-[13px] text-ac-muted">
+                      <span className="inline-flex items-center gap-1.5 text-[12px] text-ac-muted">
+                        <span aria-hidden="true" className="size-1.5 rounded-full border border-ac-border-strong" />
                         {d > today && !isWeekend(d) ? "Not logged yet" : d === today && canEdit ? "No entries yet" : "No entries"}
                       </span>
                     ) : (
@@ -346,7 +358,13 @@ export function EntriesTable({
                         type="button"
                         aria-label={`Add entry for ${dayLabel(d)}`}
                         onClick={() => actions.onAdd(d)}
-                        className="ac-hit inline-flex h-7 items-center gap-1 rounded-xs border border-transparent px-2 text-[12px] font-semibold text-ac-link outline-none transition-colors duration-(--duration-fast) hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
+                        // A soft pill that fills on hover; today's is filled already, as the likeliest one to use (IMP-422).
+                        className={cn(
+                          "ac-hit inline-flex h-7 items-center gap-1 rounded-full border pr-3 pl-2 text-[12px] font-semibold outline-none transition-colors duration-(--duration-fast) hover:border-ac-primary hover:bg-ac-primary hover:text-ac-primary-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                          d === today
+                            ? "border-ac-primary bg-ac-primary text-ac-primary-fg"
+                            : "border-ac-border bg-ac-card text-ac-link",
+                        )}
                       >
                         <Plus aria-hidden="true" className="size-3.5" />
                         Add
@@ -363,12 +381,15 @@ export function EntriesTable({
                       "items-center border-t border-ac-border px-4 py-2.5 text-[13px]",
                     )}
                   >
-                    <div role="cell" className="min-w-0">
-                      <div className="truncate font-medium text-ac-fg">
-                        {e.project.name}
-                      </div>
-                      <div className="truncate text-[12px] text-ac-muted">
-                        {e.client.name}
+                    <div role="cell" className="flex min-w-0 items-start gap-2">
+                      <ProjectDot id={e.project.id} colour={colours.get(e.project.id)} className="mt-1.5" />
+                      <div className="min-w-0">
+                        <div className="truncate font-medium text-ac-fg">
+                          {e.project.name}
+                        </div>
+                        <div className="truncate text-[12px] text-ac-muted">
+                          {e.client.name}
+                        </div>
                       </div>
                     </div>
                     <div role="cell" className="min-w-0">
@@ -458,6 +479,7 @@ export function MobileWeek({
   days,
   today,
   selected,
+  holidays,
   onSelect,
   canEdit,
   deleting,
@@ -467,6 +489,7 @@ export function MobileWeek({
   days: string[];
   today: string;
   selected: string;
+  holidays: Holidays;
   onSelect: (d: string) => void;
   canEdit: boolean;
   deleting: string | null;
@@ -475,6 +498,7 @@ export function MobileWeek({
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const sel = days.includes(selected) ? selected : days[0]!;
   const es = byDay(week, sel);
+  const colours = projectColours(week);
   function onKey(ev: KeyboardEvent, i: number) {
     const to =
       ev.key === "ArrowRight"
@@ -499,8 +523,10 @@ export function MobileWeek({
         className="grid grid-cols-7 gap-1"
       >
         {days.map((d, i) => {
-          const h = sumHours(byDay(week, d), "actualHours");
+          const des = byDay(week, d);
+          const h = sumHours(des, "actualHours");
           const on = d === sel;
+          const holiday = holidays.get(d);
           return (
             <button
               key={d}
@@ -516,12 +542,12 @@ export function MobileWeek({
               onClick={() => onSelect(d)}
               onKeyDown={(ev) => onKey(ev, i)}
               className={cn(
-                "flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 rounded-sm border py-1.5 outline-none transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                "flex h-[74px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-sm border py-1.5 outline-none transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
                 on
                   ? "border-ac-primary bg-ac-primary text-ac-primary-fg"
                   : cn(
-                      "border-ac-border bg-ac-card",
-                      isWeekend(d) ? "text-ac-muted" : "text-ac-fg",
+                      daySurface(d, holidays, "bg-ac-card"),
+                      holiday ? "border-ac-holiday/30 text-ac-holiday" : isWeekend(d) ? "border-ac-border text-ac-muted" : "border-ac-border text-ac-fg",
                       d === today && "border-ac-ring",
                     ),
               )}
@@ -544,8 +570,12 @@ export function MobileWeek({
               >
                 {h > 0 ? hrs(h) : "—"}
               </span>
+              {/* On the selected tab's blue the dots sit on their own light strip, to keep their colours. */}
+              <span className={cn("flex h-2.5 items-center rounded-full px-1", on && des.length > 0 && "bg-ac-card")}>
+                <ProjectDots entries={des} colours={colours} most={3} className="gap-0.5 [&_i]:size-1.5" />
+              </span>
               <span className="sr-only">
-                {`${dayLabel(d)}, ${h > 0 ? hrs(h) : "no time"}${d === today ? ", today" : ""}`}
+                {`${dayLabel(d)}, ${h > 0 ? hrs(h) : "no time"}${des.length > 0 ? `: ${dayProjects(des).map((p) => p.name).join(", ")}` : ""}${holiday ? `, holiday: ${holiday}` : ""}${d === today ? ", today" : ""}`}
               </span>
             </button>
           );
@@ -569,6 +599,11 @@ export function MobileWeek({
             </strong>
           </span>
         </div>
+        {(holidays.has(sel) || isWeekend(sel)) && (
+          <p className="flex px-1">
+            <DayTag date={sel} holidays={holidays} />
+          </p>
+        )}
         {es.length === 0 ? (
           <div className="flex flex-col items-center gap-1.5 rounded-md border border-dashed border-ac-border-strong px-4 py-7 text-center">
             <span className="grid size-10 place-items-center rounded-full bg-ac-surface-2 text-ac-muted">
@@ -580,7 +615,9 @@ export function MobileWeek({
             <p className="max-w-[240px] text-[12px] text-ac-muted">
               {!canEdit
                 ? "Nothing was logged on this day."
-                : isWeekend(sel)
+                : holidays.has(sel)
+                  ? "Holiday. Add time only if you worked."
+                  : isWeekend(sel)
                   ? "Weekend. Add time only if you worked."
                   : "Tap Add entry to log time for this day."}
             </p>
@@ -598,6 +635,7 @@ export function MobileWeek({
                 className={cn(cardClass, "flex min-w-0 flex-col gap-2 rounded-md p-3.5")}
               >
                 <div className="flex items-start gap-2.5">
+                  <ProjectDot id={e.project.id} colour={colours.get(e.project.id)} className="mt-[7px]" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[14px] font-semibold text-ac-fg">
                       {e.project.name}
